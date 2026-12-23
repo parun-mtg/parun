@@ -38,10 +38,8 @@ import qualified Parun.Engine.Event.Choice as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Library as Event
-import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Outside as Event
-import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
@@ -2451,20 +2449,13 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
       named = Slots.playerRefPlayers legal resolving source controller gs ref
       -- A player PlayerRef.Together names twice gains twice as much as ONE
       -- event (Angel of Destiny's ruling), not twice.
-      -- In APNAP order (CR 616.1): the scenario
-      -- cr-616-1-two-players-life-gains-are-replaced-in-turn-order proves it.
-      gainers = Replacement.bySeat gs Just (ListUtils.nubOrd named)
       times pid = toInteger (Foldable.length (filter (== pid) named))
-  Event.simultaneously . Foldable.for_ gainers $ \pid ->
-    case fmap (* times pid) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity) of
-      Just n
-        -- Through Event.resolveLifeGain, CR 614.1's funnel for the gain class,
-        -- LoseLife's road above one direction over: a LifeGainR row resizes the
-        -- gain and the SETTLED amount is what moves the total.
-        | n > 0 -> do
-            settled <- Event.resolveLifeGain settle pid (Integer.toNaturalSaturating n)
-            Event.gainLifeTotal pid settled
-      _ -> pure ()
+      gain pid = fmap (* times pid) (Common.evaluateForRecipient viewOf context gs resolving source pid quantity)
+      gains = Map.fromList (Maybe.mapMaybe (\pid -> fmap ((,) pid . Seq.singleton . Integer.toNaturalSaturating) (Monad.mfilter (> 0) (gain pid))) (ListUtils.nubOrd named))
+  -- A loop of gains makes them all as it ends (Common.poolFor), LoseLife's road.
+  case Scratch.loopPool (GameState.scratch gs) of
+    Just (LoopPool.Gains earlier) -> State.modify' (Common.setPool (Just (LoopPool.Gains (Map.unionWith (<>) earlier gains))))
+    _ -> Event.simultaneously (Common.gainTogether settle gains)
 
 -- CR 701.12c: both sides reach each other's PREVIOUS total, so both deltas are
 -- read off the same game state before either is written. Written as a gain and

@@ -31,6 +31,7 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.CommittedCrime as CommittedCrime
+import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.DestructionCause as DestructionCause
@@ -40,9 +41,9 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -478,11 +479,14 @@ exileProhibited live gs oid =
 -- {1}{B} beside the Gorger's), and the prompt is raised only where two differ.
 -- Parun.CastSpec's "CR 616.1 Bloodmad Vampire under the Gorger casts for the
 -- madness cost chosen" proves it.
-madnessChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> [MadnessCost.MadnessCost Keyword.Type.Keyword] -> Game.Type.Game (Maybe (MadnessCost.MadnessCost Keyword.Type.Keyword))
+--
+-- Unprinted: a card with two madness abilities and two faces to cast, whose
+-- options would differ by face.
+madnessChoice :: PlayerId.PlayerId -> ObjectId.ObjectId -> [KeywordCost.KeywordCost Keyword.Type.Keyword] -> Game.Type.Game (Maybe (KeywordCost.KeywordCost Keyword.Type.Keyword))
 madnessChoice pid oid payloads = do
   gs <- State.get
   let manaCost = PC.manaCost (Projection.project oid gs)
-      bySettled = Map.fromListWith (\_ kept -> kept) (fmap (\p -> (Keyword.madnessCostFor manaCost p, p)) payloads)
+      bySettled = Map.fromListWith (\_ kept -> kept) (fmap (\p -> (Maybe.fromMaybe (Cost.MkCost {Cost.mana = Nothing, Cost.components = []}) (Keyword.keywordCostFor manaCost p), p)) payloads)
   case Map.toAscList bySettled of
     [] -> pure Nothing
     [(_, only)] -> pure (Just only)

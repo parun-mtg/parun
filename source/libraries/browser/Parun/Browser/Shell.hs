@@ -1542,8 +1542,9 @@ work shell =
               Just byFile
                 | ready Loading.MkRules,
                   Maybe.isNothing (registry now) -> Just $ do
-                    built <- Registry.defaultRegistry Browser.dataRoot (LazyMap.toList byFile)
-                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just (Registry.withCharacteristics (Registry.rootIn Browser.dataRoot) (characteristics now) built)}
+                    let files = LazyMap.toList byFile
+                    built <- Registry.defaultRegistry Browser.dataRoot files
+                    IORef.modifyIORef' (loaded shell) $ \l -> l {registry = Just (Registry.withCharacteristics (Registry.rootIn Browser.dataRoot) files (characteristics now) built)}
               _ -> Nothing
             readColours = case (cards now, unread now) of
               (Just byFile, _ : _) -> Just $ do

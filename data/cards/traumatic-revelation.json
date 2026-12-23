@@ -43,35 +43,55 @@
               {
                 "effects": [
                   {
-                    "type": "Discard",
+                    "type": "BindObjects",
                     "value": {
-                      "type": "These",
-                      "value": {
-                        "cards": {
-                          "type": "ChosenCardFromAmong",
-                          "value": {
-                            "filter": {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Battle"
-                                }
-                              ]
-                            },
-                            "slot": "revealed"
-                          }
+                      "objects": {
+                        "type": "ChosenCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Or",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Battle"
+                              }
+                            ]
+                          },
+                          "slot": "revealed"
                         }
-                      }
+                      },
+                      "slot": "chosen"
                     }
                   }
                 ],
                 "optionality": {
                   "type": "Optional"
+                }
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "These",
+                      "value": {
+                        "cards": {
+                          "type": "InSlot",
+                          "value": "chosen"
+                        }
+                      }
+                    }
+                  }
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    1
+                  ]
                 }
               },
               {

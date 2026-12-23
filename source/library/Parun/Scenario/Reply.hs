@@ -53,6 +53,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.BuybackDecision as BuybackDecision
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CommandZoneDecision as CommandZoneDecision
 import qualified Parun.Types.Concession as Concession
@@ -60,6 +61,7 @@ import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
 import qualified Parun.Types.EntwineDecision as EntwineDecision
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.GuessAnswer as GuessAnswer
@@ -234,6 +236,23 @@ tripleOf sa sb sc =
           _ -> Failed (Text.pack "expected a triple")
     )
     (\namer (a, b, c) -> R.Array [encode sa namer a, encode sb namer b, encode sc namer c])
+
+-- | One cast a resolving effect offers: the card and the half, and the facing
+-- where it is face down (CR 708.4).
+offeredCast :: Shape (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
+offeredCast =
+  let up = pairOf object (viaCodec Codec.CardName.codec)
+      down = tripleOf object (viaCodec Codec.CardName.codec) (viaCodec Codec.Facing.codec)
+   in MkShape
+        ( elements
+            >=> \xs -> case xs of
+              [_, _] -> fmap (\(oid, name) -> (oid, name, Facing.FaceUp)) (decode up (R.Array xs))
+              _ -> decode down (R.Array xs)
+        )
+        ( \namer (oid, name, facing) -> case facing of
+            Facing.FaceUp -> encode up namer (oid, name)
+            Facing.FaceDown _ -> encode down namer (oid, name, facing)
+        )
 
 -- | A map as an array of [key, value] pairs, so a key may be an object.
 mapOf :: (Ord k) => Shape k -> Shape v -> Shape (Map.Map k v)
@@ -541,7 +560,7 @@ shapeOf prompt = case prompt of
   Prompt.ChooseClause {} -> maybeOf (wrapped ClauseIndex.MkClauseIndex ClauseIndex.unwrap)
   Prompt.OfferedCast {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.OfferedTokenCopy {} -> viaCodec Codec.OptionalDecision.codec
-  Prompt.ChooseOfferedCastSpell {} -> pairOf object (viaCodec Codec.CardName.codec)
+  Prompt.ChooseOfferedCastSpell {} -> offeredCast
   Prompt.OfferedMiracleReveal {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.OfferedExtra {} -> viaCodec Codec.OptionalDecision.codec
   Prompt.ChooseToPay {} -> viaCodec Codec.PaymentDecision.codec

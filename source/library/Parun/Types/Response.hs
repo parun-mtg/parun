@@ -803,14 +803,15 @@ data Response
     -- offered them (Prompt.OfferedTokenCopy).
     ChoseOfferedTokenCopy OptionalDecision.OptionalDecision
   | -- | CR 601.3 / 709.3 / 712.8b / 716.3: which cast a player chose to make
-    -- when a resolving effect offered them several -- the object and the half.
+    -- when a resolving effect offered them several -- the object, the half and
+    -- the facing.
     -- Distinct from ChoseOfferedCast, which records whether that cast was taken
     -- at all: the two are asked one after the other about the same object, so
     -- both in one replay are not a duplicate. Distinct from CastWhileSearched,
     -- which carries a Maybe because CR 601.3's library offer may be declined
     -- outright, and from ChoseCardName, which is a name named out of the whole
     -- card pool rather than one picked from an offer already made.
-    ChoseOfferedCastSpell (ObjectId.ObjectId, CardName.CardName)
+    ChoseOfferedCastSpell (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
   | -- | CR 702.94a / CR 121.9: whether a player revealed the card they were
     -- drawing as they drew it. Distinct from ChoseOfferedCast, which records the
     -- LINKED ability's later "may": one reveal can be followed by a declined

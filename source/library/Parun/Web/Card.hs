@@ -53,6 +53,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
 import qualified Parun.Types.ObjectChoices as ObjectChoices
@@ -717,10 +718,10 @@ stats o = case ObjectView.characteristics o of
 
 -- | The faces the seat may read the object by (Wording.cardNames), a side
 -- each, those it shows first; then the cards merged under it
--- (ObjectView.merged), as printed; or why the card data could not say. The
--- faces the object has say what its abilities are now (wording), together as
--- one side where they differ from what they print; every other face says what
--- is printed on it.
+-- (ObjectView.merged); or why the card data could not say. Rendered, the
+-- faces the object has say what its abilities are now (wording), as one side
+-- where it has several and their abilities differ from what they print; every
+-- other face says what its own card data does.
 sidesOf :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Side.Side]
 sidesOf lookUp o = do
   let names = Wording.cardNames o
@@ -751,49 +752,89 @@ sidesOf lookUp o = do
         -- A Room with no door unlocked has neither door's rules text (CR 709.5).
         (Just c, []) | Just card <- room, placed -> Just (wording own c (Engine.Card.roomFace Set.empty card))
         _ -> Nothing
-      body f = case (now, had) of
-        (Just c, [one]) | Face.name one == Face.name f -> said (wording own c f) (printed f)
-        _ -> printed f
       standing f
         | locked f = Side.MkLocked
         | Set.member (Face.name f) names || Foldable.null shown = Side.MkCurrent
         | otherwise = Side.MkOther
-      side f = Side.MkSide {Side.name = CardName.unwrap (Face.name f), Side.face = Just f, Side.standing = standing f, Side.text = body f}
-      -- A note on the whole object, ahead of its first side's text.
-      noted note xs = case xs of
-        first : rest -> first {Side.text = note <> Side.text first} : rest
-        [] -> []
+      side f = printedSide (CardName.unwrap (Face.name f)) (standing f) [f]
+      single f = case (now, had) of
+        (Just c, [one]) | Face.name one == Face.name f -> opened (wording own c f) (side f)
+        _ -> side f
       faced = case whole of
-        -- Faces it has whose abilities differ say them once, as one side.
-        Just (MkWorded worded) ->
-          Side.MkSide {Side.name = Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had), Side.face = Nothing, Side.standing = Side.MkCurrent, Side.text = said (MkWorded worded) []}
-            : fmap side (filter (\x -> Foldable.notElem x had) faces)
-        Just MkUnworded -> noted (said MkUnworded []) (fmap side faces)
-        _ -> fmap side faces
-      -- A merged card's face it shows (CR 731.2), as printed.
+        Just how
+          | changed how ->
+              -- Rendered, the faces it has say their abilities once, as one side
+              -- beside the rest; the Oracle text stays each face's.
+              let together =
+                    opened how $
+                      Side.MkSide
+                        { Side.name = Text.intercalate (Text.pack " // ") (fmap (CardName.unwrap . Face.name) had),
+                          Side.face = Nothing,
+                          Side.standing = Side.MkCurrent,
+                          Side.oracle = Nothing,
+                          Side.rendered = Nothing,
+                          Side.opening = Side.MkOracle,
+                          Side.outOfDate = False
+                        }
+                  apart f = if Foldable.elem f had then (side f) {Side.rendered = Nothing, Side.opening = Side.opening together} else side f
+               in case fmap apart faces of
+                    -- The note is on the Oracle text, which `together` lacks.
+                    first : rest -> together {Side.outOfDate = False} : first {Side.outOfDate = Side.outOfDate together} : rest
+                    [] -> [together]
+        _ -> fmap single faces
+      -- A merged card's face it shows (CR 731.2), as its card data has it.
       merged component = case component of
-        Just (n, card) ->
-          let named = filter ((== n) . Face.name) (foldMap (Foldable.toList . Card.faces) card)
-           in Side.MkSide {Side.name = CardName.unwrap n, Side.face = Maybe.listToMaybe named, Side.standing = Side.MkMerged, Side.text = Foldable.concatMap printed named}
-        Nothing -> Side.MkSide {Side.name = Text.pack "A face-down card", Side.face = Nothing, Side.standing = Side.MkMerged, Side.text = []}
-  pure ((if Foldable.null faces then unprinted (foldMap abilityLines now) else faced) <> fmap merged under)
+        Just (n, card) -> printedSide (CardName.unwrap n) Side.MkMerged (filter ((== n) . Face.name) (foldMap (Foldable.toList . Card.faces) card))
+        Nothing -> printedSide (Text.pack "A face-down card") Side.MkMerged []
+      -- Over merged cards that have Oracle text, it keeps its place without any.
+      bare = fmap (\x -> if Foldable.null under then x else x {Side.oracle = Just []}) (unprinted (foldMap abilityLines now))
+  pure ((if Foldable.null faces then bare else faced) <> fmap merged under)
 
--- | The sides' text as lines, a side's name heading its own where there are
--- several, with how it stands where it is not current.
+-- | A side reading these faces, each as its own card data has it: its Oracle
+-- text, or that data rendered.
+printedSide :: Text.Text -> Side.Standing -> [Face.Face Card.Card] -> Side.Side
+printedSide name standing faces =
+  Side.MkSide
+    { Side.name = name,
+      Side.face = Maybe.listToMaybe faces,
+      Side.standing = standing,
+      Side.oracle = Just (Foldable.concatMap printed faces),
+      Side.rendered = Just (Foldable.concatMap (\f -> said (rendering False (printedMana f) f)) faces),
+      Side.opening = Side.MkOracle,
+      Side.outOfDate = False
+    }
+
+-- | The side saying, rendered, what this wording does, and opening on it
+-- where the abilities differ and the renderer words every one.
+opened :: Wording -> Side.Side -> Side.Side
+opened how x =
+  let whole = complete (abilities how)
+   in x
+        { Side.rendered = Just (said (abilities how)),
+          Side.opening = if changed how && whole then Side.MkRendered else Side.MkOracle,
+          Side.outOfDate = changed how && not whole
+        }
+
+-- | The sides' text as lines, each in the view it opens in
+-- (Side.opening), under the note where that may be out of date (Side.outOfDate);
+-- a side's name heads its own where there are several, with how it stands where
+-- it is not current.
 flatten :: [Side.Side] -> [Text.Text]
-flatten xs = case xs of
-  [one] -> Side.text one
-  _ ->
-    let suffix x = case Side.standing x of
-          Side.MkCurrent -> ""
-          Side.MkOther -> " (other face)"
-          Side.MkLocked -> " (locked)"
-          Side.MkMerged -> " (merged under it)"
-        headed x = (Monad.guard (not (Text.null (Side.name x))) *> [Side.name x <> Text.pack (suffix x <> ":")]) <> Side.text x
-     in Foldable.concatMap headed xs
+flatten xs =
+  let suffix x = case Side.standing x of
+        Side.MkCurrent -> ""
+        Side.MkOther -> " (other face)"
+        Side.MkLocked -> " (locked)"
+        Side.MkMerged -> " (merged under it)"
+      heading x = Monad.guard (not (Text.null (Side.name x))) *> [Side.name x <> Text.pack (suffix x <> ":")]
+      body (x, text) = (Monad.guard (Side.outOfDate x) *> [outOfDate]) <> text
+   in case Maybe.mapMaybe (\x -> fmap ((,) x) (Side.textIn (Side.opening x) x)) xs of
+        [one] -> body one
+        several -> Foldable.concatMap (\one -> heading (fst one) <> body one) several
 
--- | The Oracle text of the faces the seat may read the object by (sidesOf), a
--- line each.
+-- | What the faces the seat may read the object by (sidesOf) say, a line
+-- each: their Oracle text, or the renderer's wording where their abilities
+-- have changed.
 oracle :: (CardName.CardName -> Either e (Maybe Card.Card)) -> ObjectView.ObjectView -> Either e [Text.Text]
 oracle lookUp o = fmap flatten (sidesOf lookUp o)
 
@@ -801,19 +842,41 @@ oracle lookUp o = fmap flatten (sidesOf lookUp o)
 printed :: Face.Face Card.Card -> [Text.Text]
 printed = foldMap Text.lines . Face.oracleText
 
--- | What faces say of the object's abilities (CR 113.1a), given how they
--- stand (wording) and their printed text: that text while the abilities are
--- what it says, the renderer's wording of them once they differ, and otherwise
--- that text under a note that it may be out of date.
-said :: Wording -> [Text.Text] -> [Text.Text]
-said how asPrinted = case how of
-  MkAsPrinted -> asPrinted
-  MkWorded [] -> [Text.pack "It has no abilities."]
-  MkWorded worded -> worded
-  -- Not implemented: wording an ability the renderer can't (#8955).
-  MkUnworded -> outOfDate : asPrinted
+-- | Abilities as the renderer words them.
+data Rendering = MkRendering
+  { -- | Those it words, a line each.
+    phrases :: [Text.Text],
+    -- | Whether it words every one.
+    complete :: Bool
+  }
+  deriving (Eq, Show)
 
--- | The note over printed text the object's abilities have left behind (said).
+-- | What rendered abilities (CR 113.1a) say, under a note where the renderer
+-- can't word one.
+said :: Rendering -> [Text.Text]
+said r
+  -- Not implemented: wording an ability the renderer can't, which the note
+  -- stands for (#8955).
+  | not (complete r) = phrases r <> [Text.pack "It has abilities this can't word yet."]
+  | Foldable.null (phrases r) = [Text.pack "It has no abilities."]
+  | otherwise = phrases r
+
+-- | A face's abilities rendered, with these intrinsic mana abilities (CR
+-- 305.6); incomplete where it has `more` that no face field holds.
+rendering :: Bool -> [ManaType.ManaType] -> Face.Face Card.Card -> Rendering
+rendering more intrinsic face =
+  let lines' = Oracle.faceAbilities face
+      mana t = Text.pack "({T}: Add {" <> Oracle.Cost.manaType t <> Text.pack "}.)"
+   in MkRendering {phrases = Foldable.concatMap (take 1) lines' <> fmap mana intrinsic, complete = not (more || Foldable.any Foldable.null lines')}
+
+-- | The intrinsic mana abilities of a face's basic land types (CR 305.6).
+printedMana :: Face.Face Card.Card -> [ManaType.ManaType]
+printedMana face =
+  let line = Face.typeLine face
+   in Subtype.intrinsicMana (TypeLine.types line) (Set.fromList (TypeLine.subtypes line))
+
+-- | The note over Oracle text the object's abilities have left behind
+-- (Side.outOfDate).
 outOfDate :: Text.Text
 outOfDate = Text.pack "Its abilities have changed; this text may be out of date."
 
@@ -822,51 +885,46 @@ outOfDate = Text.pack "Its abilities have changed; this text may be out of date.
 -- the first face's spell alone (CR 709.3b), so a later face's spell abilities
 -- can't be worded from it.
 wordingOf :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> NonEmpty.NonEmpty (Face.Face Card.Card) -> Wording
-wordingOf own c faces = case wording own c (Engine.Card.foldSplit faces) of
-  MkWorded _ | Foldable.any ((/= Face.defaultSpell) . Face.spell) (NonEmpty.tail faces) -> MkUnworded
-  how -> how
+wordingOf own c faces =
+  let how = wording own c (Engine.Card.foldSplit faces)
+      dropped = Foldable.any ((/= Face.defaultSpell) . Face.spell) (NonEmpty.tail faces)
+   in how {abilities = (abilities how) {complete = complete (abilities how) && not dropped}}
 
 -- | How a face's text stands to the object's abilities now.
-data Wording
-  = -- | They are the face's printed abilities.
-    MkAsPrinted
-  | -- | They differ, and the renderer words every one, a line each.
-    MkWorded [Text.Text]
-  | -- | They differ, and the renderer can't word one.
-    MkUnworded
+data Wording = MkWording
+  { -- | Whether they differ from the face's printed abilities.
+    changed :: Bool,
+    -- | The abilities now.
+    abilities :: Rendering
+  }
   deriving (Eq, Show)
 
 -- | Whether the abilities `c` gives the object are what its face says,
 -- compared as card data (current) together with CR 305.6's intrinsic mana
--- abilities, and if not whether the renderer words each. What the face says
+-- abilities, and what the renderer words them as. What the face says
 -- is the object under its own static abilities alone (ObjectView.ownEffects,
 -- `own`), where one applies to it or it is merged: a Sliver's grant to itself
 -- is its printed text, as Karlov Watchdog's "during your turn" is, and a
 -- mutated permanent's abilities from under it its cards' (CR 702.140e).
 wording :: Maybe ProjectedCharacteristics.ProjectedCharacteristics -> ProjectedCharacteristics.ProjectedCharacteristics -> Face.Face Card.Card -> Wording
 wording own c face =
-  let now = current c face
-      printedLine = Face.typeLine face
-      intrinsicPrinted = Subtype.intrinsicMana (TypeLine.types printedLine) (Set.fromList (TypeLine.subtypes printedLine))
+  let present = current c face
       intrinsicNow = Subtype.intrinsicManaOf c
       baseline = maybe face (\x -> current x face) own
-      intrinsicBaseline = maybe intrinsicPrinted Subtype.intrinsicManaOf own
+      intrinsicBaseline = maybe (printedMana face) Subtype.intrinsicManaOf own
       -- What `current` leaves out.
       extras p = (ProjectedCharacteristics.lentKeywords p, ProjectedCharacteristics.grantedSpendManaAsThough p, ProjectedCharacteristics.characteristicPT p)
-      intrinsic t = Text.pack "({T}: Add {" <> Oracle.Cost.manaType t <> Text.pack "}.)"
-      unworded =
-        -- What no face field holds.
+      -- What no face field holds.
+      unheld =
         not (Foldable.null (ProjectedCharacteristics.lentKeywords c))
           || not (Foldable.null (ProjectedCharacteristics.grantedSpendManaAsThough c))
           -- A characteristic-defining P/T other than the printed one, which
           -- the projection holds with its star already substituted.
           || maybe False (\pt -> Just pt /= Projection.View.seedCharacteristicPT face) (ProjectedCharacteristics.characteristicPT c)
-   in if now == baseline && intrinsicNow == intrinsicBaseline && extras c == maybe (mempty, mempty, Projection.View.seedCharacteristicPT face) extras own
-        then MkAsPrinted
-        else
-          if unworded
-            then MkUnworded
-            else maybe MkUnworded (MkWorded . (<> fmap intrinsic intrinsicNow)) (traverse Maybe.listToMaybe (Oracle.faceAbilities now))
+   in MkWording
+        { changed = not (present == baseline && intrinsicNow == intrinsicBaseline && extras c == maybe (mempty, mempty, Projection.View.seedCharacteristicPT face) extras own),
+          abilities = rendering unheld intrinsicNow present
+        }
 
 -- | The face with the abilities `c` gives the object written over its own
 -- (CR 613.1f): the lists the layers write as they stand, the lists no layer
@@ -914,8 +972,8 @@ abilityLines :: ProjectedCharacteristics.ProjectedCharacteristics -> [Text.Text]
 abilityLines c =
   let self = CardName.MkCardName (Wording.selfName (ProjectedCharacteristics.names c))
       bare = Oracle.Face.bare self Nothing Nothing Set.empty TypeLine.empty Nothing Nothing Map.empty
-      worded = Oracle.faceAbilities (current c bare)
-   in Foldable.concatMap (take 1) worded <> (Monad.guard (Foldable.any Foldable.null worded) *> [Text.pack "It has abilities this can't word yet."])
+      r = rendering False [] (current c bare)
+   in if complete r then phrases r else said r
 
 -- | What the sheet shows of the object it reads.
 data Reading = MkReading
@@ -923,14 +981,47 @@ data Reading = MkReading
     -- | Its faces, a side each (sidesOf), or why the card data can't say.
     sides :: [Side.Side],
     -- | Opened by a tap, rather than previewed under a resting pointer.
-    pinned :: Bool
+    pinned :: Bool,
+    -- | The view the reader picked for every side, until the sheet closes;
+    -- Nothing for the one it opens on (viewOf).
+    choice :: Maybe Side.View
   }
   deriving (Eq, Show)
 
+-- | The view the sheet shows: the one picked, while a side has it; else
+-- rendered, where a side's abilities have changed and the renderer words them
+-- or no side has Oracle text; else the Oracle text.
+viewOf :: Reading -> Side.View
+viewOf reading = Maybe.fromMaybe (if Foldable.elem Side.MkRendered (fmap Side.opening (sides reading)) then Side.MkRendered else Side.MkOracle) (Monad.mfilter (\v -> Foldable.elem v (views (sides reading))) (choice reading))
+
+-- | The views the sheet can show: those any side has a text in.
+views :: [Side.Side] -> [Side.View]
+views xs = filter (\v -> Foldable.any (Maybe.isJust . Side.textIn v) xs) [minBound .. maxBound]
+
+-- | The control over a sheet's text, a button for each view, the one shown
+-- pressed; none where there is nothing to switch between.
+switcher :: (Side.View -> msg) -> Side.View -> [Side.Side] -> [Html.Html msg]
+switcher switch shown xs =
+  let label v = case v of
+        Side.MkOracle -> ("Oracle", "The card's Oracle text, which no effect changes")
+        Side.MkRendered -> ("Rendered", "The abilities it has now, as Parun words them")
+      option v =
+        let on = v == shown
+            (name, tip) = label v
+         in Element.el
+              "button"
+              (Monad.guard on *> ["on"])
+              [Element.attr "type" (Text.pack "button"), Element.attr "title" (Text.pack tip), Element.attr "aria-pressed" (Text.pack (if on then "true" else "false")), Element.on "click" (switch v)]
+              [Element.string name]
+      offered = views xs
+   in Monad.guard (Foldable.length offered > 1)
+        *> [Element.el "div" ["segmented"] [Element.attr "role" (Text.pack "group"), Element.attr "aria-label" (Text.pack "Text shown")] (fmap option offered)]
+
 -- | The one side of an object no card data prints, saying these lines: an
--- emblem's abilities (abilityLines), or why the card data could not say.
+-- emblem's abilities (abilityLines), or why the card data could not say. It
+-- has no Oracle text to switch to.
 unprinted :: [Text.Text] -> [Side.Side]
-unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.text = xs}]
+unprinted xs = [Side.MkSide {Side.name = Text.empty, Side.face = Nothing, Side.standing = Side.MkCurrent, Side.oracle = Nothing, Side.rendered = Just xs, Side.opening = Side.MkRendered, Side.outOfDate = False}]
 
 -- | Where the sheet reads a face's characteristics: the object as it is now
 -- (its projection), or a face as printed.
@@ -943,10 +1034,12 @@ data Source
 -- its own (sidesOf), side by side where they fit, then these buttons, the
 -- seat's options for it. The one face it has now is the object large, its
 -- full type line, status and Oracle text; an ability's text as `texts` words
--- it (quoted). Every other face is as printed.
-sheet :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> Reading -> [Html.Html msg] -> msg -> Html.Html msg
-sheet naming texts view o reading actions close =
-  let given = case sides reading of
+-- it (quoted). Every other face is as printed. A tapped sheet's text has a
+-- control over it (switcher), each of its buttons sending what `switch` makes.
+sheet :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> Reading -> [Html.Html msg] -> (Side.View -> msg) -> msg -> Html.Html msg
+sheet naming texts view o reading actions switch close =
+  let shown = viewOf reading
+      given = case filter (Maybe.isJust . Side.textIn shown) (sides reading) of
         [] -> unprinted []
         xs -> xs
       currents = filter ((== Side.MkCurrent) . Side.standing) given
@@ -965,7 +1058,12 @@ sheet naming texts view o reading actions close =
         )
           <> (Monad.guard (pinned reading) *> [Element.button ["close"] close [Element.string "Close"]])
       labelled x = Element.el "p" ["face-label"] [] [Element.string (standingWord (Side.standing x))]
-      card i x =
+      note = Monad.guard (shown == Side.MkOracle && Foldable.any Side.outOfDate (sides reading)) *> [Element.el "p" ["out-of-date"] [] [Element.text outOfDate]]
+      -- Over the text: the control, then the note on the Oracle text.
+      control = case (Monad.guard (pinned reading) *> switcher switch shown (sides reading)) <> note of
+        [] -> []
+        xs -> [Element.el "div" ["views"] [] xs]
+      card over i x =
         let source = sourceOf x
             lively = i == live
          in sideHeader view source x
@@ -973,11 +1071,11 @@ sheet naming texts view o reading actions close =
                      Monad.guard lively
                      fmap (Element.el "p" ["status"] [] . Mana.rich) (status naming texts view o)
                  )
+              <> over
               <> ( do
-                     Monad.guard (not (Foldable.null (Side.text x)))
-                     -- The note alone would say nothing once the text is hidden.
-                     let (notes, text) = List.partition (== outOfDate) (Side.text x)
-                     [Element.el "div" ["oracle"] [] (Mana.oracle [] notes <> Mana.oracle [] text)]
+                     text <- Maybe.maybeToList (Side.textIn shown x)
+                     Monad.guard (not (Foldable.null text))
+                     [Element.el "div" ["oracle"] [] (Mana.oracle [] text)]
                  )
               <> ( let corner = if lively then badges o <> stats o else foldMap printedStats (Side.face x)
                     in Monad.guard (not (Foldable.null corner)) *> [Element.el "div" ["stats-row"] [] corner]
@@ -992,18 +1090,15 @@ sheet naming texts view o reading actions close =
               [Element.button ["scrim"] close [Element.el "span" ["sr-only"] [] [Element.string "Close"]]]
           )
           <> [ case given of
-                 [one] -> Element.el "section" ["sheet", colourOf one] [] (card 0 one <> ending)
+                 [one] -> Element.el "section" ["sheet", colourOf one] [] (card control 0 one <> ending)
                  _ ->
                    Element.el
                      "section"
                      ["sheet", "faced", maybe "c-none" colourOf (lookup live (zip [0 ..] given))]
                      []
-                     ( Element.el
-                         "div"
-                         ["faces"]
-                         []
-                         (zipWith (\i x -> Element.el "article" (["face", colourOf x] <> (Monad.guard (Side.standing x == Side.MkCurrent) *> ["current"])) [] (labelled x : card i x)) [0 ..] given)
-                         : ending
+                     ( control
+                         <> [Element.el "div" ["faces"] [] (zipWith (\i x -> Element.el "article" (["face", colourOf x] <> (Monad.guard (Side.standing x == Side.MkCurrent) *> ["current"])) [] (labelled x : card [] i x)) [0 ..] given)]
+                         <> ending
                      )
              ]
 

@@ -95,13 +95,14 @@ admitsName gs chooser restriction found = case found of
 -- characteristics are read off. A face of the card chosenCard answers with,
 -- else CR 201.4e's combined back face of a meld pair. No card prints that face
 -- whole (CR 713.1b), so the registry never answers to it and a deck list or
--- Prompt.LookUpCard never finds it: the reference's meld cards are walked for
--- it instead, and only when the name is no face's.
+-- Prompt.LookUpCard never finds it: the reference's meld cards, which
+-- Registry.characteristics reads whole, are walked for it instead, and only
+-- when the name is no face's.
 chosenFace :: (Monad m) => Registry.Registry m -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Maybe (Face.Face Card.Type.Card)))
 chosenFace registry name = do
   found <- chosenCard registry name
   case fmap (>>= Card.faceNamed name) found of
-    Right Nothing -> fmap (fmap (Maybe.listToMaybe . Foldable.concatMap (Maybe.mapMaybe (Card.faceNamed name) . melded))) (Registry.cards registry)
+    Right Nothing -> fmap (fmap (Maybe.listToMaybe . Foldable.concatMap (Maybe.mapMaybe (Card.faceNamed name) . melded))) (Registry.characteristics registry)
     answer -> pure answer
 
 -- CR 201.4e: a meld card's combined back faces, none for any other card.
@@ -129,12 +130,19 @@ choosableFaces card = Foldable.concatMap (NonEmpty.toList . Card.Type.faces) (ca
 -- CR 201.4 / 723.5: the card a chosen name answers to. The card the registry
 -- answers with, else, for a name several cards hold only as an alternative and
 -- none owns (Parun.Registry.index), the first of them the reference lists:
--- they print the same spell under it (CR 723.4), so any serves.
+-- they print the same spell under it (CR 723.4), so any serves. That card is
+-- found by its characteristics and fetched by its first face's name: reading
+-- the whole reference keeps a browser waiting seconds.
 chosenCard :: (Monad m) => Registry.Registry m -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Maybe Card.Type.Card))
 chosenCard registry name = do
   found <- Registry.fetchCard registry name
   case found of
-    Right Nothing -> fmap (fmap (Foldable.find (Maybe.isJust . Card.faceNamed name))) (Registry.cards registry)
+    Right Nothing -> do
+      holder <- fmap (fmap (Foldable.find (Maybe.isJust . Card.faceNamed name))) (Registry.characteristics registry)
+      case holder of
+        Left corpus -> pure (Left corpus)
+        Right Nothing -> pure (Right Nothing)
+        Right (Just card) -> Registry.fetchCard registry (Face.name (NonEmpty.head (Card.Type.faces card)))
     answer -> pure answer
 
 -- CR 201.4's "the player must choose the name of a card", enforced over an

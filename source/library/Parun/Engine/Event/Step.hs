@@ -57,7 +57,7 @@ import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 -- left (CR 731.3e) never reach the event; and a share of 0 (CR 615.7,
 -- Replacement.allocatedOut) means the countdown's whole remainder went to other
 -- events (Replacement.askAllocation spends all of a share), leaving none for a
--- part moved off. Proved by the scenarios
+-- part moved off; what those events leave of it comes back (Deal.reopened). Proved by the scenarios
 -- battletide-alchemist-declined-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player,
 -- battletide-alchemist-exhausted-earlier-stays-applied-to-a-part-moved-onto-an-unhit-player
 -- and hedron-field-purists-spent-earlier-stay-applied-to-a-part-moved-onto-an-unhit-creature.

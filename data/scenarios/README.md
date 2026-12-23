@@ -167,7 +167,9 @@ subdirectory named for that spec.
   candidates (CR 601.2c), are bound unasked: nothing names them, except a
   variable slot's count, whose names must then be exactly its candidates. A
   `Cast` of a card offering both a face-up and a face-down
-  cast (CR 702.37c) says which with `"faceDown": false` or `true`, and a
+  cast (CR 702.37c) says which with `"faceDown": false` or `true` (an answer to
+  `ChooseOfferedCastSpell` adds the facing to the card and the half, and only
+  for a face-down cast), and a
   `Cast` of a split card names the half it casts (CR 709.3), `"face": "Consume"`.
   A cast's `yields` answers each `ChooseManaYield` its `mana` raises, in
   order, by the units the yield adds, restriction and tags included.

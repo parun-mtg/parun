@@ -963,8 +963,8 @@ effectObjectRefs effect = case effect of
 -- an ObjectRef: the arms carrying a Duration join durationPlayerRefs in exactly
 -- where slotsOf joins durationSlots. The arms that do NOT are the ones with
 -- nothing to join -- ownSlotsAreExhaustive already refuses a slot-naming
--- duration on eight of them, and ArmDelayedTrigger captures the whole
--- environment (CR 603.7c) rather than enumerating it -- save the player its
+-- duration on eight of them, and what ArmDelayedTrigger captures (CR
+-- 603.7c) is the ability it arms' to say -- save the player its
 -- onset names, which the arming itself reads.
 -- Exhaustive, not over Parun.Engine.Children: a classification, each arm choosing which nested references (a duration's, a rider's, an onset's) it joins.
 effectPlayerRefs :: Effect.Effect card ability -> [PlayerRef.PlayerRef]
@@ -2414,7 +2414,7 @@ riderSlotsOf rider =
 -- only for an ability that reads nothing.
 --
 -- Four ways this and slotsOf come apart, one per False or guard below:
--- ArmDelayedTrigger captures the whole environment (CR 603.7c); a Duration
+-- ArmDelayedTrigger captures what the ability it arms reads (CR 603.7c); a Duration
 -- slotsOf's arm drops can still name a slot (CR 611.2b); a PlayerRef nested in a
 -- Quantity is Quantity.slotsAreExhaustive's half; CR 726.2's ControllerOfSource
 -- reads the trigger-source slot, which is not a target.
@@ -2660,7 +2660,8 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.GainControl (GainControl.MkGainControl duration _ _ _) ->
     Map.null (durationSlots duration) && durationSlotsAreExhaustive duration
   Effect.ExchangeControl _ -> True
-  -- CR 603.7c: the armed ability inherits this object's whole environment.
+  -- CR 603.7c: the armed ability inherits what it reads of this object's
+  -- environment.
   Effect.ArmDelayedTrigger {} -> False
   -- GainControl's reason for the Duration.
   Effect.AffectPlayers (AffectPlayers.MkAffectPlayers duration _ playerEffect) ->

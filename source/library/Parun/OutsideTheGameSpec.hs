@@ -713,7 +713,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         townshipName = CardName.MkCardName (Text.pack "Hanweir, the Writhing Township")
         answer :: Prompt.Prompt r -> r
         answer p = case p of
-          Prompt.ChooseOfferedCastSpell _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find ((== townshipName) . snd) (NonEmpty.toList offered))
+          Prompt.ChooseOfferedCastSpell _ _ offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (\(_, name, _) -> name == townshipName) (NonEmpty.toList offered))
           Prompt.OfferedCast {} -> OptionalDecision.Exercises
           _ -> S.identityAnswer p
         after = case List.unsnoc (Projection.abilitiesOf spawnsireId sub) of

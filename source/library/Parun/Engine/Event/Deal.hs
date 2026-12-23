@@ -14,7 +14,9 @@ import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Damage as Damage
 import qualified Parun.Engine.Event.Record as Record
+import qualified Parun.Engine.Event.Step as Step
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Turn as Turn
@@ -27,6 +29,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prevention as Prevention
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
 
@@ -42,26 +45,26 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- counted redirection (Harm's Way) moves part of an event and leaves the rest
 -- where it was, so one proposed damage event can come out of the loop as two.
 -- Every other class comes out as at most one, which applyReplacementsIn reads
--- off the first component alone.
+-- off the first component alone. Each survivor carries what applied to it (CR
+-- 614.5), for a countdown left unspent to meet it afterwards (`reopened`).
 --
 -- `earlier` is what the batch has already prevented and let through, and the
 -- answer extends it: CR 702.64b's ceiling and CR 615.10's floor span one
 -- source's damage to one recipient across the batch (Replacement.Tally).
-applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([ProposedEvent.ProposedEvent], [Replacement.DamageThread], Replacement.Tally)
+applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
 applyReplacementsReporting asOf batch allowances spent earlier event = do
-  (outcome, residue, prevented, _, _, _, _, _) <- Core.loop Settle.none asOf batch Nothing allowances spent earlier Nothing False [] Map.empty event
+  (outcome, residue, prevented, _, _, _, _, applied) <- Core.loop Settle.none asOf batch Nothing allowances spent earlier Nothing False [] Map.empty event
   let (added, dealt) = Either.partitionEithers residue
-  pure (Maybe.maybeToList outcome <> dealt, added, prevented)
+  pure (fmap (\de -> (de, applied)) (Maybe.maybeToList (outcome >>= Replacement.asDamageEvent)) <> dealt, added, prevented)
 
 -- CR 615: settle one proposed damage event. Empty means it does not happen; two
 -- or more is CR 614.9's counted redirection having moved part of it (Harm's
 -- Way). The second answer is what comes back unsettled (`DamageThread`), and the
 -- third `earlier`, the batch's tally so far (Replacement.Tally), extended by
 -- what each prevention effect applying to THIS event prevented or let through.
-resolveDamage :: Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> DamageEvent.DamageEvent -> Game.Type.Game ([DamageEvent.DamageEvent], [Replacement.DamageThread], Replacement.Tally)
-resolveDamage allowances spent earlier de = do
-  (outcome, added, prevented) <- applyReplacementsReporting Nothing Set.empty allowances spent earlier (ProposedEvent.WouldDealDamage de)
-  pure (Maybe.mapMaybe Replacement.asDamageEvent outcome, added, prevented)
+resolveDamage :: Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> DamageEvent.DamageEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
+resolveDamage allowances spent earlier de =
+  applyReplacementsReporting Nothing Set.empty allowances spent earlier (ProposedEvent.WouldDealDamage de)
 
 -- CR 608.2f / 510.2: settle a whole batch of SIMULTANEOUS damage events, and
 -- answer the survivors. The typed door Parun.Engine.Damage uses, so Damage never
@@ -104,7 +107,7 @@ resolveDamage allowances spent earlier de = do
 resolveDamageBatch :: [DamageEvent.DamageEvent] -> Game.Type.Game ([DamageEvent.DamageEvent], [Prevention.Prevention])
 resolveDamageBatch events = do
   before <- State.get
-  (dealt, (prevented, _, insteads)) <- settleThreads Nothing mempty (fmap (\de -> (de, Set.empty)) events)
+  (dealt, (prevented, _, insteads)) <- settleThreads Nothing mempty [] (fmap (\de -> (de, Set.empty)) events)
   State.modify' (\gs -> gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingReplacementEffects = StoredEffects.pendingReplacementEffects (GameState.stored gs) <> Seq.fromList (Replacement.joinInsteads insteads)}})
   Replacement.spendPrevented prevented
   Foldable.for_ (Replacement.shieldsApplied prevented) $ \oid -> do
@@ -133,8 +136,11 @@ resolveDamageBatch events = do
 -- then, where no order is observable. The team scenarios
 -- cr-805-6-the-active-team-names-which-teammate-s-damage-choice-comes-first
 -- and its control prove it.
-settleThreads :: Maybe [PlayerId.PlayerId] -> Replacement.Tally -> [Replacement.DamageThread] -> Game.Type.Game ([DamageEvent.DamageEvent], Replacement.Tally)
-settleThreads named earlier threads = do
+--
+-- `done` is the damage earlier rounds settled. Once nothing waits, what of it a
+-- countdown still has points for settles again (`reopened`).
+settleThreads :: Maybe [PlayerId.PlayerId] -> Replacement.Tally -> [Replacement.DamageThread] -> [Replacement.DamageThread] -> Game.Type.Game ([DamageEvent.DamageEvent], Replacement.Tally)
+settleThreads named earlier done threads = do
   gs0 <- State.gets Game.eventBoard
   chosen <- case named of
     Just order -> pure (Just order)
@@ -151,8 +157,42 @@ settleThreads named earlier threads = do
   ((dealt, added, prevented), later) <- Replacement.orderBatch order earlier first (Damage.settlingSeat order earlier gs threads) step ([], [], earlier) threads
   settled <- State.gets Game.eventBoard
   let waiting = Replacement.oneThreadPerRecipient (Damage.declinable prevented settled) (added <> later)
+      allDone = done <> dealt
+      (closed, open) = Either.partitionEithers (reopened prevented settled allDone)
   if Foldable.null waiting
-    then pure (dealt, prevented)
-    else do
-      (dealt2, prevented2) <- settleThreads chosen prevented waiting
-      pure (dealt <> dealt2, prevented2)
+    then
+      if Foldable.null open
+        then pure (fmap fst allDone, prevented)
+        else settleThreads chosen prevented closed open
+    else settleThreads chosen prevented allDone waiting
+
+-- CR 615.7 / 616.1f: settled damage, on the Right where a countdown a division
+-- kept from it, or gave only part of it, still has points, another row having
+-- taken the damage its share was for; that row can apply again, so a shield is
+-- never left unspent while damage it covers is dealt. A prevention is taken off
+-- what has applied, since it prevents each 1 damage until it is at 0, but
+-- not from damage that can't be prevented, which it meets once (CR 615.12a). A
+-- redirect stays spent on what it moved (CR 614.5).
+--
+-- Each round spends a countdown or ends one row's chance at an event, so this
+-- terminates. Proved by the scenarios
+-- a-shield-circle-of-protection-red-left-unspent-stops-the-other-giant,
+-- a-shield-left-unspent-meets-the-rest-of-the-hit-eye-for-an-eye-answered,
+-- cover-of-winter-left-unspent-on-you-stops-more-of-your-blockers-damage,
+-- harms-way-left-unspent-on-a-player-redirects-a-creatures-damage and
+-- a-second-shields-surplus-meets-damage-furnace-of-rath-adds.
+reopened :: Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> [Either Replacement.DamageThread Replacement.DamageThread]
+reopened tally gs threads =
+  let -- One walk of the board's rows for every thread; see #11568.
+      affecting = Projection.replacementsAffecting gs
+      viewOf = Projection.viewsOf gs
+      owed (de, spent) =
+        let offered = snd (Step.freshCandidates affecting Nothing gs Set.empty Map.empty Set.empty tally Map.empty (ProposedEvent.WouldDealDamage de))
+            meets candidate =
+              Set.notMember (ReplacementCandidate.identity candidate) spent
+                || (Foldable.any Replacement.prevents (Replacement.damageRewriteOf candidate) && Replacement.preventable viewOf gs de)
+         in Set.fromList (fmap ReplacementCandidate.identity (filter (\candidate -> Replacement.hasCountdown gs candidate && meets candidate) offered))
+      reopen thread@(de, spent) =
+        let rows = owed thread
+         in if Set.null rows then Left thread else Right (de, Set.difference spent rows)
+   in fmap reopen threads

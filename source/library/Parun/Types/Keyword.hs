@@ -18,11 +18,10 @@ import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.Filter as Filter
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.Morph as Morph
 import qualified Parun.Types.Ninjutsu as Ninjutsu
 import qualified Parun.Types.PartnerText as PartnerText
@@ -459,7 +458,7 @@ data Keyword
   | -- | 702.94a: miracle [cost] -- a static ability linked (CR 603.11) to a
     -- triggered one, letting the card be revealed as the turn's first draw and
     -- then cast for [cost].
-    Miracle (Cost.Cost Keyword)
+    Miracle (KeywordCost.KeywordCost Keyword)
   | -- | 702.95a: soulbond -- two triggered abilities that may pair this creature
     -- with another unpaired creature its controller controls, on either one's
     -- entry.
@@ -665,7 +664,7 @@ data Keyword
     -- CR 702.143d's other producer -- an effect that makes an exiled card
     -- foretold and may give it a foretell cost -- is Effect.MakeForetold, and
     -- needs no keyword at all.
-    Foretell (ForetellCost.ForetellCost Keyword)
+    Foretell (KeywordCost.KeywordCost Keyword)
   | -- | 702.144a: demonstrate -- a cast trigger under which you may copy the
     -- spell, and an opponent you then choose copies it too.
     Demonstrate
@@ -882,7 +881,7 @@ data Keyword
     -- (Parun.Engine.Keyword.handReplacementsOf); the triggered one then offers
     -- its owner the cast for [cost], or the graveyard
     -- (Parun.Engine.Keyword.madnessCast).
-    Madness (MadnessCost.MadnessCost Keyword)
+    Madness (KeywordCost.KeywordCost Keyword)
   | -- | 702.88a: a spell cast from its controller's hand is exiled as it
     -- resolves instead of going to the graveyard, and a delayed triggered
     -- ability offers its controller the cast from exile for nothing at the

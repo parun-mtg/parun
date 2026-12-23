@@ -26,9 +26,9 @@
               {
                 "effects": [
                   {
-                    "type": "BindObjects",
+                    "type": "MoveToZone",
                     "value": {
-                      "objects": {
+                      "ref": {
                         "type": "EachMatching",
                         "value": {
                           "type": "And",
@@ -44,47 +44,33 @@
                           ]
                         }
                       },
-                      "slot": "exiled"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "exiled"
-                      },
+                      "slot": "exiled",
                       "zone": "Exile"
                     }
                   },
                   {
-                    "type": "ForEach",
+                    "type": "Draw",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Draw",
-                          "value": {
-                            "player": {
-                              "type": "HolderOfBound",
-                              "value": {
-                                "holder": "Controller",
-                                "hop": "Itself",
-                                "slot": "victim"
-                              }
-                            },
-                            "quantity": {
-                              "type": "Literal",
-                              "value": 1
-                            }
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "HeldByRecipient",
+                            "value": "Controller"
+                          },
+                          "scope": {
+                            "type": "OverBoundBeforeMove",
+                            "value": "exiled"
                           }
                         }
-                      ],
-                      "individually": true,
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "exiled"
-                      },
-                      "slot": "victim"
+                      }
                     }
                   }
                 ]

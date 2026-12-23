@@ -1529,7 +1529,7 @@ adapt resolving source controller legal quantity = do
 --
 -- The land is bound under Binding.earthbentLand BEFORE the arming opcode and
 -- after the counters, which is CR 608.2c's written order plus CR 603.7c: the
--- delayed ability captures the resolving object's whole environment, and this
+-- delayed ability captures what it names of the resolving object's environment, and this
 -- is the slot its condition names.
 earthbendArm :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Earthbend.Type.Earthbend -> Game.Type.Game ()
 earthbendArm applyEffectWith runSubgame resolving source controller legal chosen earthbend = do

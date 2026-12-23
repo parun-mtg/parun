@@ -25,6 +25,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 303.4b / 301.5a: does this activated or triggered ability, or a delayed
@@ -51,6 +52,17 @@ granterReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.Triggered
 granterReferredTo delayed ability =
   let asked granter = either (activatedAnswer (Mentions.refersToGranter granter) delayed) (triggeredAnswer (Mentions.refersToGranter granter) delayed) ability
    in Monad.mfilter (Monoid.getAny . asked) (Binding.firstGranter (either ActivatedAbility.name TriggeredAbility.name ability))
+
+-- | CR 603.7c / 609.7a: does the delayed ability `armed`, which `arm` creates,
+-- or one it arms in turn, refer to what `slot` holds? The arm's own words count,
+-- how long it waits among them, and so does naming the host by the attachment
+-- (hostReferredTo). `delayed` is the declarations its arms name. The scenario
+-- cr-609-7a-a-waiting-delayed-trigger-refers-to-the-attacker-only-if-it-names-it
+-- proves it.
+slotReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> ArmDelayedTrigger.ArmDelayedTrigger (GrantedAbility.GrantedAbility Card.Card) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> SlotName.SlotName -> Bool
+slotReferredTo delayed arm armed slot =
+  let asking = if slot == Binding.attachedHost then Mentions.refersToHost else Mentions.refersToSlot slot
+   in Monoid.getAny (Mentions.effectNames asking (const mempty) (const mempty) (Effect.ArmDelayedTrigger arm) <> triggeredAnswer asking delayed armed)
 
 -- An activated ability's own text, and the delayed abilities it arms. Not an
 -- ability or a card it quotes, whose words are another object's.

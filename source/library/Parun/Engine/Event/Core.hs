@@ -719,7 +719,9 @@ applyReplacementsIn settle asOf batch spent event = do
 -- The second component is the RESIDUE: the events a partial cover split off
 -- this one (Replacement.partialCoverage), each settled through its own
 -- continuation of the loop, and on the Left the threads handed back to the batch
--- (`DamageThread`). Empty for every class but damage.
+-- (`DamageThread`). Each carries what applied to it, less the row whose cover
+-- it was split from: that row took the other part, so it may still meet this
+-- one (Deal.reopened). Empty for every class but damage.
 --
 -- The last component is CR 614.5's applied set where the event ended, `spent`
 -- included, which drawInstruction hands to the instruction's draws.
@@ -729,13 +731,13 @@ applyReplacementsIn settle asOf batch spent event = do
 -- and carried in per event: it caps what a countdown covers here, and a share of 0
 -- keeps its row out of CR 616.1's offer entirely. Empty for every caller but
 -- the batch, which is every caller but resolveDamage.
-applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyReplacementsFully settle asOf batch allowances spent = loop settle asOf batch Nothing allowances spent mempty Nothing False [] Map.empty
 
 -- The last accumulator is the component split: CR 903.9c's, taken when the
 -- owner accepted CR 903.9b's offer for a melded or merged commander inside the
 -- loop (`offerCommandZoneFirst`), and CR 731.3e's (`chooseAndApply`).
-loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
@@ -821,7 +823,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
 -- The CR 616.1 choice among the card-borne candidates of one bucket, and its
 -- application. Split out of `loop` so `offerCommandZoneFirst` can stand in front
 -- of it.
-chooseAndApply :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+chooseAndApply :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event bucket = do
   picked <- Replacement.choose gs event (Step.inCreationOrder gs event bucket)
   case picked of
@@ -834,13 +836,13 @@ chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy
 
 -- The application of the candidate CR 616.1 picked, once its share of a
 -- spanning ceiling's surplus is settled (Replacement.claimSurplus).
-applyPicked :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyPicked :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyPicked settle asOf batch diverting allowances0 applied prevented exiledBy shuffling arriving split gs event candidate = do
   allowances <- Replacement.claimSurplus prevented allowances0 candidate event
   applyClaimed settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
 
 -- `applyPicked`'s application, by the shape of what the candidate covers.
-applyClaimed :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyClaimed :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyClaimed settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
   -- CR 614.9 over a countdown (CR 615.7's shape, which that rule states
   -- only for preventions; Harm's Way's rulings supply the redirect's):
@@ -882,11 +884,12 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
           | Just whole <- Step.rejoinUnmoved rewritten rest ->
               loop settle asOf batch diverting allowances appliedFront prevented1 exiledBy1 shuffling1 arriving1 split whole
         _ -> do
-          (survivor, residue1, prevented1, exiledBy1, shuffling1, arriving1, split1, _) <- case stepped of
+          (survivor, residue1, prevented1, exiledBy1, shuffling1, arriving1, split1, appliedFront1) <- case stepped of
             Left done -> pure done
             Right (appliedFront, prevented1, exiledBy1, shuffling1, arriving1, rewritten) -> loop settle asOf batch diverting allowances appliedFront prevented1 exiledBy1 shuffling1 arriving1 split rewritten
           (leftover, residue2, prevented2, exiledBy2, shuffling2, arriving2, split2, applied2) <- loop settle asOf batch diverting allowances applied1 prevented1 exiledBy1 shuffling1 arriving1 split1 rest
-          pure (survivor, residue1 <> fmap Right (Maybe.maybeToList leftover) <> residue2, prevented2, exiledBy2, shuffling2, arriving2, split2, applied2)
+          let dealt = fmap (\de -> Right (de, Set.delete (ReplacementCandidate.identity candidate) applied2)) (Maybe.maybeToList (leftover >>= Replacement.asDamageEvent))
+          pure (survivor, residue1 <> dealt <> residue2, prevented2, exiledBy2, shuffling2, arriving2, split2, if Maybe.isJust survivor then appliedFront1 else applied2)
   -- CR 614.5: Eye for an Eye's two damages are one modified event, so each
   -- thread carries what has applied so far, and what applies later may reach
   -- both. CR 615.7: the batch gets both back, since a shield may be asked to
@@ -918,7 +921,7 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
 -- One iteration of `loop`: apply the chosen candidate to the event and continue
 -- with what comes back. Split out so the partial-cover branch above and the
 -- ordinary one apply a candidate the same way.
-applyChosen :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyChosen :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyChosen settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split candidate event = do
   stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event
   case stepped of
@@ -928,7 +931,7 @@ applyChosen settle asOf batch diverting allowances applied prevented exiledBy sh
 -- The application itself, short of continuing the loop: Left for an outcome that
 -- ends this thread, Right for the rewritten event and the accumulators the loop
 -- continues it with.
-stepChosen :: Settle.Settle -> Set.Set ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Either (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread ProposedEvent.ProposedEvent], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId) (Set.Set CandidateId.CandidateId, Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, ProposedEvent.ProposedEvent))
+stepChosen :: Settle.Settle -> Set.Set ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Either (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId) (Set.Set CandidateId.CandidateId, Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, ProposedEvent.ProposedEvent))
 stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event = do
   gs <- State.get
   -- CR 615.12: the chosen effect is a prevention effect and this damage

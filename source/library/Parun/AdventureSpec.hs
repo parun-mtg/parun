@@ -105,6 +105,6 @@ spec s registry = Spec.describe s "Adventure" $ do
 preferringTheCreature :: Prompt.Prompt r -> r
 preferringTheCreature p = case p of
   Prompt.ChooseOfferedCastSpell _ _ options ->
-    Maybe.fromMaybe (NonEmpty.head options) (Foldable.find ((== shieldbreakerName) . snd) (NonEmpty.toList options))
+    Maybe.fromMaybe (NonEmpty.head options) (Foldable.find (\(_, name, _) -> name == shieldbreakerName) (NonEmpty.toList options))
   Prompt.OfferedCast {} -> OptionalDecision.Exercises
   _ -> S.identityAnswer p

@@ -174,8 +174,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 801.11: Teyo's last ability finds the nearest opponent among the players in its controller's range",
-  "note": "Range 2: dave, next to carol's left, is out of alice's range, so her ability does not see him, and carol may attack only erin. The -unlimited file is the same board at an unlimited range.",
+  "description": "CR 801.10: Teyo's last ability lets a player attack nobody while their nearest opponent is out of its controller's range",
+  "note": "Range 2: dave, next to carol's left, is out of alice's range, so carol may not attack him, nor erin beyond him (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md). The -unlimited file is the same board at an unlimited range.",
   "timeline": [
     {
       "do": {
@@ -206,25 +206,14 @@
       "turn": 1
     },
     {
-      "do": {
-        "Attack": [
-          "$piker"
-        ]
-      },
-      "player": "carol",
-      "step": "DeclareAttackers",
-      "turn": 3
-    },
-    {
       "check": {
-        "Attackers": {
-          "attackers": {
-            "$piker": "$erin"
-          }
+        "View": {
+          "is": [],
+          "of": "Asked"
         }
       },
       "player": "carol",
-      "step": "DeclareAttackers",
+      "step": "PostcombatMain",
       "turn": 3
     }
   ]

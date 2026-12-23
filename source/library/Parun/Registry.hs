@@ -154,19 +154,28 @@ loadDefault :: (Stack.HasCallStack, Applicative m) => DataRoot.DataRoot -> IO (R
 loadDefault dataRoot = do
   let root = rootIn dataRoot
   files <- readRoot root
-  fmap (withCharacteristics root (fmap (fmap parseCharacteristics) files)) (defaultRegistry dataRoot (fmap (fmap parseCard) files))
+  let loaded = fmap (fmap parseCard) files
+  fmap (withCharacteristics root loaded (fmap (fmap parseCharacteristics) files)) (defaultRegistry dataRoot loaded)
 
--- The registry answering `characteristics` from the files given, each parsed
--- by 'parseCharacteristics', or InvalidCorpus naming each that will not parse.
--- Two cards owning one name go unreported, unlike in 'registryOver', since the
--- index that finds them would add seconds in a browser.
-withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
-withCharacteristics root loaded registry =
-  registry
-    { characteristics = pure $ case unparsed loaded of
-        [] -> Right (Maybe.mapMaybe referenceCard loaded)
-        problems -> Left InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = problems}
-    }
+-- The registry over the cards `loaded` answering `characteristics` from the
+-- same files each parsed by 'parseCharacteristics', or InvalidCorpus naming
+-- each that will not parse. Two cards owning one name go unreported, unlike in
+-- 'registryOver', since the index that finds them would add seconds in a
+-- browser.
+--
+-- A lookup falls back to the characteristics too, reading whole only the cards
+-- with a face of exactly that name, so a misfiled card answers to its name
+-- here but not to its slug.
+withCharacteristics :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> [(FilePath, Either Text.Text Card.Card)] -> Registry m -> Registry m
+withCharacteristics root loaded read' registry =
+  let sound = usable root $ case unparsed read' of
+        [] -> Right read'
+        problems -> Left problems
+      holding name = Set.fromList . fmap fst . filter (either (const False) (Maybe.isJust . EngineCard.faceNamed name) . snd)
+      find = lookingUp root loaded $ \name -> do
+        paths <- fmap (holding name) sound
+        fmap (Map.lookup (slugFor name)) (usable root (index (filter (flip Set.member paths . fst) loaded)))
+   in registry {fetchCard = pure . find, characteristics = pure (fmap (Maybe.mapMaybe referenceCard) sound)}
 
 -- The printing table a file holds.
 loadPrintings :: FilePath -> IO (Either Text.Text PrintingTable.PrintingTable)
@@ -197,10 +206,9 @@ fileRegistry root = do
 -- any other holder of the same list, so each file is parsed at most once (#265)
 -- without a lock or unsafeInterleaveIO. A lookup parses the files whose names
 -- hold its slug as a run of words, which under filedAs is every file the name
--- can belong to, indexed at most once per registry by a lazy thunk per run;
--- failing that, it falls back to one index of the whole root, built once,
--- which is what still finds a card in a misfiled root and what answers
--- Nothing. `cards` forces that same index.
+-- can belong to ('lookingUp'); failing that, it falls back to one index of the
+-- whole root, built once, which is what still finds a card in a misfiled root
+-- and what answers Nothing. `cards` forces that same index.
 --
 -- A lookup or enumeration that reaches a file that will not parse, or a name
 -- two cards own, answers InvalidCorpus naming every such problem among the
@@ -212,18 +220,25 @@ fileRegistry root = do
 -- of m.
 registryOver :: (Applicative m) => FilePath -> [(FilePath, Either Text.Text Card.Card)] -> Registry m
 registryOver root loaded =
-  let usable :: Either [String] a -> Either InvalidCorpus.InvalidCorpus a
-      usable = Bifunctor.first (\problems -> InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = problems})
-      whole = usable (index loaded)
-      byRun = Map.Lazy.map (usable . index) (Map.fromListWith (<>) (Foldable.concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded))
-      find name = do
-        let slug = slugFor name
-        near <- Map.findWithDefault (Right Map.empty) slug byRun
-        case Map.lookup slug near of
-          Just card -> Right (Just card)
-          Nothing -> fmap (Map.lookup slug) whole
+  let whole = usable root (index loaded)
+      find = lookingUp root loaded (\name -> fmap (Map.lookup (slugFor name)) whole)
       every = fmap (const (Maybe.mapMaybe referenceCard loaded)) whole
    in MkRegistry {fetchCard = pure . find, cards = pure every, characteristics = pure every, printings = PrintingTable.empty, firstPrinted = Map.empty, stickerSheets = Map.empty}
+
+-- A lookup among the files whose names hold the name's slug as a run of words,
+-- indexed at most once by a lazy thunk per run, which an application to the
+-- first three arguments shares; `fallback` answers a name none of them does.
+lookingUp :: FilePath -> [(FilePath, Either Text.Text Card.Card)] -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)
+lookingUp root loaded fallback =
+  let byRun = Map.Lazy.map (usable root . index) (Map.fromListWith (<>) (Foldable.concatMap (\entry -> fmap (\run -> (run, [entry])) (Set.toList (runs (stemOf (fst entry))))) loaded))
+   in \name -> do
+        let slug = slugFor name
+        near <- Map.findWithDefault (Right Map.empty) slug byRun
+        maybe (fallback name) (Right . Just) (Map.lookup slug near)
+
+-- The problems found in a root's files, as the InvalidCorpus a lookup answers.
+usable :: FilePath -> Either [String] a -> Either InvalidCorpus.InvalidCorpus a
+usable root = Bifunctor.first (\problems -> InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = problems})
 
 -- The slug a card file is named by: its file name, less the directory and the
 -- extension.

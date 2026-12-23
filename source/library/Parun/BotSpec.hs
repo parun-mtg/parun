@@ -87,6 +87,7 @@ import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LandOrNonland as LandOrNonland
 import qualified Parun.Types.LearnMode as LearnMode
@@ -482,7 +483,7 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "takes or declines each offer" $ do
     let decisions = Set.fromList [OptionalDecision.Exercises, OptionalDecision.Declines]
     Spec.assertEqWith s "reversals" (drawn (Prompt.ReverseManaAbilities decider S.alice (oid :| []))) decisions
-    Spec.assertEqWith s "casts" (drawn (Prompt.OfferedCast decider S.alice oid (CardName.MkCardName (Text.pack "Grizzly Bears")))) decisions
+    Spec.assertEqWith s "casts" (drawn (Prompt.OfferedCast decider S.alice oid (CardName.MkCardName (Text.pack "Grizzly Bears")) Facing.FaceUp)) decisions
     Spec.assertEqWith s "calls" (drawn (Prompt.CallCoin decider S.alice)) (Set.fromList [CoinFace.Heads, CoinFace.Tails])
 
   -- CR 608.2d: Alchemist's Gift's "deathtouch or lifelink" is either; Tolarian
@@ -516,7 +517,7 @@ spec s registry = Spec.describe s "Bot" $ do
             ("attachments", Prompt.ChooseTurnUpAttachment decider S.alice oid),
             ("unleashes", Prompt.ChooseUnleash decider S.alice oid),
             ("extras", Prompt.OfferedExtra decider S.alice oid PlayerEffect.CantCastSpells),
-            ("miracles", Prompt.OfferedMiracleReveal decider S.alice oid (CardName.MkCardName (Text.pack "Temporal Mastery")) free),
+            ("miracles", Prompt.OfferedMiracleReveal decider S.alice oid (CardName.MkCardName (Text.pack "Temporal Mastery")) (KeywordCost.Stated free)),
             ("rerolls", Prompt.Rethrow decider S.alice ((Nothing, ThrowResult.DieCameUp 3) :| []) 0 Nothing)
           ]
         both = Set.fromList [OptionalDecision.Exercises, OptionalDecision.Declines]
@@ -527,7 +528,7 @@ spec s registry = Spec.describe s "Bot" $ do
         cheaper = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2]), Cost.components = []}
         dearer = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 3]), Cost.components = []}
         costs = [CandidateCost.plain Nothing cheaper, CandidateCost.plain Nothing dearer]
-        casts = (ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Fire")) :| [(ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Ice"))]
+        casts = (ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Fire"), Facing.FaceUp) :| [(ObjectId.MkObjectId 8, CardName.MkCardName (Text.pack "Ice"), Facing.FaceUp)]
     Spec.assertEqWith s "sources" (drawn (Prompt.ChooseDamageSource decider S.alice oid candidates)) (Set.fromList (NonEmpty.toList candidates))
     Spec.assertEqWith s "hand" (drawn (Prompt.ChooseCardInHand decider S.alice oid candidates)) (Set.fromList (NonEmpty.toList candidates))
     Spec.assertEqWith s "colors" (drawn (Prompt.ChooseColor decider S.alice oid (Color.Red :| [Color.Green]))) (Set.fromList [Color.Red, Color.Green])
@@ -586,7 +587,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- hit taking at most its own damage.
   Spec.it s "allocates a shield every way that spends it" $ do
     let hit n = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
-    Spec.assertEqWith s "shares" (drawn (Prompt.AllocateDamage decider S.alice [hit 2, hit 3] 3)) (Set.fromList [[0, 3], [1, 2], [2, 1]])
+    Spec.assertEqWith s "shares" (drawn (Prompt.AllocateDamage decider S.alice oid [hit 2, hit 3] 3)) (Set.fromList [[0, 3], [1, 2], [2, 1]])
 
   -- Each candidate the caller found legal, CR 118.13's payable routes included.
   Spec.it s "picks any one of the offer" $ do

@@ -622,7 +622,7 @@ wildEvocationSpec s registry =
       -- option here being a half of the one card the offer names.
       choosingHalf :: CardName.CardName -> Prompt.Prompt r -> r
       choosingHalf want p = case p of
-        Prompt.ChooseOfferedCastSpell _ _ options -> (fst (NonEmpty.head options), want)
+        Prompt.ChooseOfferedCastSpell _ _ options -> case NonEmpty.head options of (oid, _, facing) -> (oid, want, facing)
         _ -> rolling 0 p
       -- CR 118.8c's question alone, counted, with CR 709.3's half pinned by name:
       -- "bob was asked whether to cast" on a board whose offered card has two

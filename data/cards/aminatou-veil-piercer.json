@@ -63,14 +63,18 @@
           },
           "modifications": [
             {
-              "type": "GainKeywordAtManaCost",
+              "type": "GainKeyword",
               "value": {
-                "Miracle": [
-                  {
-                    "type": "Generic",
-                    "value": 4
-                  }
-                ]
+                "type": "Miracle",
+                "value": {
+                  "type": "ManaCostReducedBy",
+                  "value": [
+                    {
+                      "type": "Generic",
+                      "value": 4
+                    }
+                  ]
+                }
               }
             }
           ]

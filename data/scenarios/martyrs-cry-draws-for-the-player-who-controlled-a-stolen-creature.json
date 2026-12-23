@@ -77,7 +77,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2h: Martyr's Cry has the last controller of an exiled creature draw, not its owner",
-  "note": "Bob controls carol's Serra Angel beside his own Pearled Unicorn, so he draws both cards and the two are one group to order (CR 608.2f); by owner, bob and carol would draw one each.",
+  "note": "Bob controls carol's Serra Angel beside his own Pearled Unicorn, so he draws both cards; by owner, bob and carol would draw one each.",
   "timeline": [
     {
       "do": {
@@ -104,20 +104,6 @@
     {
       "do": "Pass",
       "player": "carol",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1
-          ]
-        }
-      },
-      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },

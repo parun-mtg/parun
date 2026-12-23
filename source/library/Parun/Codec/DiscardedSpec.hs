@@ -9,7 +9,8 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Discarded as Discarded
-import qualified Parun.Types.MadnessCost as MadnessCost
+import qualified Parun.Types.KeywordCost as KeywordCost
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -41,12 +42,12 @@ spec s = Spec.describe s "Parun.Codec.Discarded" $ do
           { Discarded.player = PlayerId.MkPlayerId 1,
             Discarded.card = ObjectId.MkObjectId 5,
             Discarded.cause = DiscardCause.Ordinary,
-            Discarded.madness = Just MadnessCost.OwnManaCost,
+            Discarded.madness = Just (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost [])),
             Discarded.causedBy = Nothing,
             Discarded.announcedX = Nothing
           }
       )
-      " {\"player\":1,\"card\":5,\"cause\":\"Ordinary\",\"madness\":{\"type\":\"OwnManaCost\"}} "
+      " {\"player\":1,\"card\":5,\"cause\":\"Ordinary\",\"madness\":{\"type\":\"ManaCostReducedBy\",\"value\":[]}} "
   -- CR 609.1's cause: a discard an opponent's effect made, the one shape the
   -- defaulted key appears in.
   Spec.it s "MkDiscarded, CR 609.1's discard an effect made" $

@@ -40,11 +40,11 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostedSpecialAction as CostedSpecialAction
 import qualified Parun.Types.EntryRiders as EntryRiders
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
@@ -88,7 +88,7 @@ actionCost =
 --
 -- `offBoard` is a Projection.projectOffBoard map of `gs`, or empty to project
 -- the card afresh (#9709).
-foretellCostsOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ForetellCost.ForetellCost Keyword.Type.Keyword]
+foretellCostsOf :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [KeywordCost.KeywordCost Keyword.Type.Keyword]
 foretellCostsOf offBoard oid gs = case Game.cardOfHandMember oid gs of
   Nothing -> []
   Just _ -> Keyword.foretellCosts (Map.keysSet (PC.keywords (Projection.projectEachGiven offBoard oid gs)))
@@ -204,10 +204,10 @@ foretell perform pid oid = do
 -- Scryfall @o:"foretell" -kw:foretell@, 2026-09-26, names none (Dream Devourer
 -- and Bohn, Beguiling Balladeer both grant the reduction). Both grant the same
 -- {2}, so the first reduction is the only one.
-reductionOf :: ForetellCost.ForetellCost Keyword.Type.Keyword -> Maybe ManaCost.ManaCost
+reductionOf :: KeywordCost.KeywordCost Keyword.Type.Keyword -> Maybe ManaCost.ManaCost
 reductionOf payload = case payload of
-  ForetellCost.Stated _ -> Nothing
-  ForetellCost.ManaCostReducedBy amount -> Just amount
+  KeywordCost.Stated _ -> Nothing
+  KeywordCost.ManaCostReducedBy amount -> Just amount
 
 -- CR 406.3's rider and nothing else: every other rider is battlefield-only, and
 -- this move names exile.

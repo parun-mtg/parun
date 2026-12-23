@@ -50,6 +50,7 @@ import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HandActionIndex as HandActionIndex
 import qualified Parun.Types.HybridPayment as HybridPayment
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LandOrNonland as LandOrNonland
@@ -849,9 +850,10 @@ data Prompt r where
   OrderTriggers :: Decider.Decider -> PlayerId.PlayerId -> [TriggerEntry.TriggerEntry] -> Prompt [Natural.Natural]
   -- | CR 615.7: how much of a counted shield's or redirect's remaining points
   -- goes to each of two or more simultaneous damage events it covers, one
-  -- Natural per offered event and the payload's Natural what there is to
-  -- divide; asked only where two or more divisions differ.
-  AllocateDamage :: Decider.Decider -> PlayerId.PlayerId -> [DamageEvent.DamageEvent] -> Natural.Natural -> Prompt [Natural.Natural]
+  -- Natural per offered event, each at what the divisions already made leave
+  -- of it; the ObjectId is the effect's source and the payload's Natural what
+  -- there is to divide; asked only where two or more divisions differ.
+  AllocateDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [DamageEvent.DamageEvent] -> Natural.Natural -> Prompt [Natural.Natural]
   -- | CR 616.1: which of the applicable replacement effects applies next, an
   -- index into the candidates, re-asked per iteration (CR 616.1f); elided
   -- where the candidates are indistinguishable in effect and, where
@@ -1155,8 +1157,9 @@ data Prompt r where
   ChooseClause :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> Maybe Recipient.Recipient -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Bool -> Seq.Seq (PlayerId.PlayerId, Maybe ClauseIndex.ClauseIndex) -> Prompt (Maybe ClauseIndex.ClauseIndex)
   -- | CR 608.2g: whether the player casts the card a resolving effect allows
   -- them to (CR 310.12b), the CardName being the half CR 712.8a puts on the
-  -- stack; never elided, and not raised for CR 608.2g's "instructs".
-  OfferedCast :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Prompt OptionalDecision.OptionalDecision
+  -- stack and the Facing how it is cast (CR 708.4); never elided, and not raised
+  -- for CR 608.2g's "instructs".
+  OfferedCast :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> Prompt OptionalDecision.OptionalDecision
   -- | CR 111.1 / 707.2: whether the player creates a token that's a copy of the
   -- card a resolving effect copied outside the game (Maelstrom Archangel
   -- Avatar's "you may create a token that's a copy of that card"), the ObjectId
@@ -1165,16 +1168,17 @@ data Prompt r where
   -- | CR 601.3 / 709.3 / 712.8b / 716.3: WHICH CAST an OfferedCast makes, from
   -- those Cast.castableWhenOffered admits; asked before the "may".
   --
-  -- An object AND a name per option, because CR 601.3's offer ranges over a set
+  -- An object, a name AND a facing (CR 702.37c, 702.168b) per option, because
+  -- CR 601.3's offer ranges over a set
   -- of cards (Shell of the Last Kappa's exiled pile) as readily as over the
   -- halves of one (CR 709.3), and one prompt has to carry both -- a card with two
   -- castable halves contributes two options naming the same object. Elided when
   -- only one survives the gate.
-  ChooseOfferedCastSpell :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (ObjectId.ObjectId, CardName.CardName) -> Prompt (ObjectId.ObjectId, CardName.CardName)
+  ChooseOfferedCastSpell :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> Prompt (ObjectId.ObjectId, CardName.CardName, Facing.Facing)
   -- | CR 702.94a / 121.9: whether the drawn card is revealed for miracle, the
   -- cast being OfferedCast's separate "may"; asked once per miracle ability,
   -- named by its cost, until one is taken (CR 702.94b).
-  OfferedMiracleReveal :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Cost.Cost Keyword.Keyword -> Prompt OptionalDecision.OptionalDecision
+  OfferedMiracleReveal :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> KeywordCost.KeywordCost Keyword.Keyword -> Prompt OptionalDecision.OptionalDecision
   -- | CR 701.25b / 701.38d / 121.9: whether the player takes up the "may" grant
   -- the permanent's static ability gives them -- a surveil's extra cards, a
   -- vote's extra ballots, God-Eternal Kefnet's reveal of the card just drawn;

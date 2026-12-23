@@ -119,6 +119,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
@@ -258,7 +259,7 @@ offerCast runSubgame context reading admits named caster optionality verb retake
       -- TotalCap.weight's read; a negative one is unobserved, mana value having
       -- none (CR 202.3).
       weighs weight oid view = Maybe.fromMaybe 0 (reading (Just (oid, view)) weight)
-      again :: ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+      again :: ([ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool) -> Maybe (ObjectId.ObjectId -> Filter.View -> Integer, Integer) -> Maybe Integer -> [ObjectId.ObjectId] -> Set.Set (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
       again joins budget casts cast dropped remaining = case casts of
         Just left | left <= 0 -> pure []
         _ -> do
@@ -272,7 +273,7 @@ offerCast runSubgame context reading admits named caster optionality verb retake
             OfferOutcome.Declined -> pure []
             -- CR 601.2: no cast was made, so neither the count, the total nor
             -- OnePer's cards have changed.
-            OfferOutcome.Reversed oid name _ -> again joins budget casts cast (Set.insert (oid, name) dropped) remaining
+            OfferOutcome.Reversed oid name facing _ -> again joins budget casts cast (Set.insert (oid, name, facing) dropped) remaining
             OfferOutcome.Played oid -> next oid []
             OfferOutcome.Cast oid sid -> next oid [sid]
    in do
@@ -338,10 +339,12 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 --      Game.castableFacesOf (CR 709.3, CR 712.8b, CR 716.3, CR 721.3) plus CR
 --      702.102a's fused face for a fuse card in the caster's hand, less the face
 --      CR 702.162a's or CR 702.146a's alternative cost is the only road to, when
---      this offer states an alternative cost of its own (CR 118.9a).
+--      this offer states an alternative cost of its own (CR 118.9a); and in
+--      WHICH FACING, face down being an alternative cost too (CR 702.37c).
 --   3. WHAT IT COSTS (CR 118.9): `withoutPayingManaCost`, the half's own mana
 --      value (`payingManaValue`), or `payingInstead`'s stated cost (CR 702.94a)
---      or the half's own suspend cost (CR 702.62a);
+--      or one read off the half itself (CR 702.62a's suspend cost, a granted
+--      madness cost);
 --      otherwise CR 601.2b's own candidates, and
 --      how mana may be spent toward it (CR 118.14's `spending`).
 --   4. MAY IT BE CAST AT ALL -- Cast.castableWhenOffered, asked BEFORE the
@@ -349,8 +352,8 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 --      beside it whatever quality the offer's own CastOffer.restriction states of
 --      the resulting spell (CR 702.85a).
 --
--- Questions 3 and 4 are asked of EACH half of EACH named card separately (CR
--- 709.3a, CR 712.8c); where more than one survives, CR 608.2d's choice is put
+-- Questions 3 and 4 are asked of EACH half and facing of EACH named card
+-- separately (CR 709.3a, 712.8c, 708.4); where more than one survives, CR 608.2d's choice is put
 -- to the caster before
 -- the "may" below, since CR 118.8c's excuse is a property of the spell being
 -- cast. At CastObligation.Mandatory the cast is not a decision, so
@@ -389,8 +392,8 @@ instructionGatePaid runSubgame resolving source controller legal gate = do
 -- (docs/decisions/whether-a-forced-cast-must-pay-an-optional-cost.md). The
 -- scenarios wild-evocation-casts-*-twice prove it.
 --
--- `dropped` is the halves offerCast no longer offers.
-offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
+-- `dropped` is the halves, each in a facing, offerCast no longer offers.
+offerCastOnce :: Game.Type.Game Result.Result -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
 offerCastOnce runSubgame context fits dropped named caster optionality verb retake offer =
   let attempt bare failed = do
         (outcome, answered) <- Replay.recording (offerCastAttempt runSubgame bare context fits dropped named caster optionality verb retake offer)
@@ -403,11 +406,11 @@ offerCastOnce runSubgame context fits dropped named caster optionality verb reta
    in do
         outcome <- attempt False Set.empty
         case outcome of
-          OfferOutcome.Reversed _ _ True -> attempt True Set.empty
+          OfferOutcome.Reversed _ _ _ True -> attempt True Set.empty
           _ -> pure outcome
 
 -- One making of offerCastOnce's offer.
-offerCastAttempt :: Game.Type.Game Result.Result -> Bool -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
+offerCastAttempt :: Game.Type.Game Result.Result -> Bool -> Filter.Context -> (ObjectId.ObjectId -> Filter.View -> Bool) -> Set.Set (ObjectId.ObjectId, CardName.CardName, Facing.Facing) -> [ObjectId.ObjectId] -> PlayerId.PlayerId -> CastObligation.CastObligation -> PermissionVerb.PermissionVerb -> Maybe PlayerId.PlayerId -> CastOffer.CastOffer -> Game.Type.Game OfferOutcome.OfferOutcome
 offerCastAttempt runSubgame bare context fits dropped named caster optionality verb retake offer = do
   gs <- State.get
   let -- Whether this offer states CR 118.9's alternative cost, in any of the
@@ -449,27 +452,28 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       -- fusedProposals is this same offer on the ordinary-action road, and the two
       -- read the same zone and seat for the same reason.
       --
-      -- FACE UP alone, that road's other narrowing: `faces` below offers a
-      -- face-down cast its one proposal before this is asked.
+      -- FACE UP alone, that road's other narrowing.
       fusedFaces oid
         | Foldable.elem oid (Game.zoneMembers Zone.Hand caster gs) = Maybe.maybeToList (Cast.fusedFaceOf oid gs)
         | otherwise = []
-      -- CR 708.4: CastOffer.faceDown's cast is turned face down before it is put
-      -- onto the stack, as CR 708.2a's 2/2 under the offer's own reason and with
-      -- the events the offer turns it face up before; every other offer is cast
-      -- face up.
-      facing = case CastOffer.faceDown offer of
-        Nothing -> Facing.FaceUp
-        Just events -> Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.CastFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = events}
+      -- Each face beside the facing it is cast in.
       faces oid card
-        -- A face-down spell has no halves to choose among (CR 708.2 leaves it
-        -- the listed characteristics alone), so the card is proposed once,
-        -- under its front face's name -- the face it shows when turned up.
-        | Facing.isFaceDown facing = Just [Card.frontFace card]
-        | CastOffer.transformed offer = fmap pure (Card.backFace card)
-        | alternative = Just (filter (\face -> fmap Face.name (Card.convertedFace card) /= Just (Face.name face)) (Game.castableFacesOfId oid gs) <> fusedFaces oid)
-        | otherwise = Just (Cast.castableFacesFor oid gs <> fusedFaces oid)
-      -- One proposal per half, gated on its own (CR 709.3a, CR 712.8c), which
+        -- CR 708.4: CastOffer.faceDown's cast is turned face down before it is put
+        -- onto the stack, as CR 708.2a's 2/2 under the offer's own reason and with
+        -- the events the offer turns it face up before. A face-down spell has no
+        -- halves to choose among (CR 708.2 leaves it the listed characteristics
+        -- alone), so the card is proposed once, under its front face's name -- the
+        -- face it shows when turned up.
+        | Just events <- CastOffer.faceDown offer = Just [(Card.frontFace card, Facing.FaceDown FaceDownState.MkFaceDownState {FaceDownState.reason = FaceDownReason.CastFaceDown, FaceDownState.listed = FaceDownCharacteristics.defaultValue, FaceDownState.turnsUpBefore = events})]
+        | CastOffer.transformed offer = fmap (pure . faceUp) (Card.backFace card)
+        | alternative = Just (fmap faceUp (filter (\face -> fmap Face.name (Card.convertedFace card) /= Just (Face.name face)) (Game.castableFacesOfId oid gs) <> fusedFaces oid))
+        -- CR 702.37c / 702.168b: face down is an alternative cost, so only an
+        -- offer stating none of its own reaches it (CR 118.9a), as the scenario
+        -- cr-118-9a-a-free-offer-of-skirk-marauder-is-face-up-alone proves.
+        | otherwise = Just (Foldable.concatMap (\face -> fmap ((,) face) (facingsOf oid face)) (Cast.castableFacesFor oid gs) <> fmap faceUp (fusedFaces oid))
+      faceUp face = (face, Facing.FaceUp)
+      facingsOf oid face = Cast.castFacings (Projection.project oid (Cast.asProposed oid (Face.name face) Facing.FaceUp (Cast.underHeld oid Nothing gs)))
+      -- One proposal per half and facing, gated on its own (CR 709.3a, CR 712.8c), which
       -- is why the whole tuple is built per face rather than once per card.
       --
       -- The excuse below being the HALF's and not the card's is what CR 709.3a
@@ -477,7 +481,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
       -- so one half is offered and the other forced" is the board that proves it:
       -- one mandatory offer of a split card whose front half states a hidden-zone
       -- additional cost and whose back half states none.
-      proposal oid face =
+      proposal oid (face, facing) =
         let name = Face.name face
             -- CR 118.9a: at most ONE alternative cost, so the applied one
             -- replaces the candidates rather than joining them; the riders
@@ -514,8 +518,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             -- That is also all The Face of Boe's "a spell with suspend" needs:
             -- the scenario the-face-of-boe-casts-ancestral-vision-for-its-suspend-cost
             -- proves a card with none is not offered at its mana cost.
-            insteadOn board instead = case instead of
+            insteadOn board priced instead = case instead of
               InsteadCost.Stated c -> Just c
+              InsteadCost.ManaCostReducedBy amount -> Keyword.keywordCostFor (Face.manaCost priced) (KeywordCost.ManaCostReducedBy amount)
               InsteadCost.SuspendCost -> fmap suspendPriced (Keyword.suspend (Map.keysSet (Cost.spellKeywords caster oid board)))
             suspendPriced ability =
               let c = Suspend.cost ability
@@ -526,7 +531,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
               -- What a keyword offers is lent only where the card does not print
               -- it, which Cost.lentBy reads off the keyword.
-              | otherwise = fmap (\c -> (CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) {CandidateCost.stated = if Maybe.isNothing (CastOffer.offeredBy offer) then Cost.Type.components c else []}) (CastOffer.payingInstead offer >>= insteadOn board)
+              | otherwise = fmap (\c -> (CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) {CandidateCost.stated = if Maybe.isNothing (CastOffer.offeredBy offer) then Cost.Type.components c else []}) (CastOffer.payingInstead offer >>= insteadOn board priced)
             appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne board priced))
             applied =
               appliedOn proposed (pricedOn proposed)
@@ -600,7 +605,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             atSomeValue candidate =
               let board = boardFor candidate
                in Foldable.any admitsAt (PlayerEffect.proposedViews (faceView candidate) (Maybe.fromMaybe (Filter.Type.And []) (CastOffer.restriction offer)) oid (Cast.candidateChoice caster oid board candidate) board)
-         in if Set.notMember (oid, name) dropped
+         in if Set.notMember (oid, name, facing) dropped
               && (Maybe.isNothing (CastOffer.restriction offer) || Exile.mayLookAt caster oid gs)
               && Cast.castableWhenOffered (CastOffer.spending offer) caster oid name candidates proposed
               then
@@ -612,7 +617,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
                 let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
-                 in Just (oid, name, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
+                 in Just (oid, name, facing, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per
       -- castable half (CR 709.3a) -- Shell of the Last Kappa's whole exiled pile
@@ -642,8 +647,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
         | otherwise = []
       everything = fmap Left landOffers <> fmap Right offers
       keyOf entry = case entry of
-        Left (oid, _, name) -> (oid, name)
-        Right (oid, name, _, _, _, _) -> (oid, name)
+        Left (oid, _, name) -> (oid, name, Facing.FaceUp)
+        Right (oid, name, facing, _, _, _, _) -> (oid, name, facing)
   -- No survivor is no offer; one survivor is one outcome, so CR 608.2d's choice
   -- is elided there rather than asked.
   chosen <- case everything of
@@ -652,15 +657,15 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
     first : rest -> do
       let decider = Decide.deciderFor caster gs
       picked <- Game.choose (Prompt.ChooseOfferedCastSpell decider caster (fmap keyOf (first :| rest)))
-      -- Reject-not-repair: a pair the offer did not include is no cast at all.
-      -- The PAIR and not the name alone, for castWhileSearching's reason: one
+      -- Reject-not-repair: a triple the offer did not include is no cast at all.
+      -- The TRIPLE and not the name alone, for castWhileSearching's reason: one
       -- card's half must not answer another card's.
       pure (Foldable.find ((== picked) . keyOf) everything)
   let -- The SAME prompt on both paths: CR 118.8c creates no new decision. A land
       -- play's "may" is this prompt too.
-      mayDo oid name act = do
+      mayDo oid name facing act = do
         let decider = Decide.deciderFor caster gs
-        decision <- Game.choose (Prompt.OfferedCast decider caster oid name)
+        decision <- Game.choose (Prompt.OfferedCast decider caster oid name facing)
         case decision of
           OptionalDecision.Declines -> pure OfferOutcome.Declined
           OptionalDecision.Exercises -> act
@@ -672,8 +677,8 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             pure (OfferOutcome.Played oid)
       case optionality of
         CastObligation.Mandatory -> play
-        CastObligation.Optional -> mayDo oid name play
-    Just (Right (oid, name, applied, excused, admitsAtValue, narrows)) -> do
+        CastObligation.Optional -> mayDo oid name Facing.FaceUp play
+    Just (Right (oid, name, facing, applied, excused, admitsAtValue, narrows)) -> do
       let obligation = if excused then CastObligation.Optional else optionality
           cast = do
             stackBefore <- State.gets (TurnRegisters.stack . GameState.turn)
@@ -702,10 +707,10 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                         PlayerControl.timestamp = stamp
                       }
               _ -> pure ()
-            pure (maybe (OfferOutcome.Reversed oid name (narrows && obligation == CastObligation.Mandatory)) (OfferOutcome.Cast oid) spell)
+            pure (maybe (OfferOutcome.Reversed oid name facing (narrows && obligation == CastObligation.Mandatory)) (OfferOutcome.Cast oid) spell)
       case obligation of
         CastObligation.Mandatory -> cast
-        CastObligation.Optional -> mayDo oid name cast
+        CastObligation.Optional -> mayDo oid name facing cast
 
 -- CR 609.1: `body` as the effect of the spell or ability resolving as
 -- `resolving`. The cause is read BEFORE the body runs, while the resolving
@@ -2525,7 +2530,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.addedPast (ActivatedAbility.cost ability)) (Cost.totalWith adjustments announced)
+  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) Set.empty (Cost.addedPast (ActivatedAbility.cost ability)) (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2891,8 +2896,11 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
               entries <- Foldable.foldlM (agreeOne earlier payer) Seq.empty (offeredTo payer)
               case NonEmpty.nonEmpty (agreedIn entries) of
                 Nothing -> pure ((tried, Nothing), entries)
-                Just agreed@((slots, _) :| _) -> do
-                  let cost = Cost.together (fmap snd agreed)
+                Just agreed -> do
+                  -- One payment for every member agreed to, so its slots hold
+                  -- them all (Cost.pickedBy).
+                  let slots = Map.unionsWith Set.union (fmap fst (NonEmpty.toList agreed))
+                      cost = Cost.together (fmap snd agreed)
                   (bound, answers) <- payGateCost runSubgame moment slots (Common.gateSubject resolving gate gs) payer source cost
                   let attempts = tried |> (slots, cost, answers)
                   Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)

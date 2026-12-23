@@ -223,7 +223,7 @@ subjectOf prompt = case prompt of
   Prompt.ChoosePlayer _ pid _ _ -> Just pid
   Prompt.ChooseActivePlayer _ pid _ -> Just pid
   Prompt.OrderTriggers _ pid _ -> Just pid
-  Prompt.AllocateDamage _ pid _ _ -> Just pid
+  Prompt.AllocateDamage _ pid _ _ _ -> Just pid
   Prompt.ChooseReplacement _ pid _ -> Just pid
   Prompt.ChooseDredge _ pid _ _ -> Just pid
   Prompt.ChooseLandOrNonland _ pid _ -> Just pid
@@ -272,7 +272,7 @@ subjectOf prompt = case prompt of
   Prompt.OpeningHandAction _ pid _ -> Just pid
   Prompt.ChooseOptional _ pid _ _ _ _ -> Just pid
   Prompt.ChooseClause _ pid _ _ _ _ _ _ -> Just pid
-  Prompt.OfferedCast _ pid _ _ -> Just pid
+  Prompt.OfferedCast _ pid _ _ _ -> Just pid
   Prompt.OfferedTokenCopy _ pid _ _ -> Just pid
   Prompt.ChooseOfferedCastSpell _ pid _ -> Just pid
   Prompt.OfferedMiracleReveal _ pid _ _ _ -> Just pid
@@ -436,7 +436,7 @@ deciderOf prompt = case prompt of
   Prompt.ChoosePlayer decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseActivePlayer decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderTriggers decider _ _ -> Just (Decider.unwrap decider)
-  Prompt.AllocateDamage decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.AllocateDamage decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReplacement decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseSacrifices decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseExilesFromGraveyard decider _ _ _ _ -> Just (Decider.unwrap decider)
@@ -472,7 +472,7 @@ deciderOf prompt = case prompt of
   Prompt.OpeningHandAction decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseOptional decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseClause decider _ _ _ _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.OfferedCast decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.OfferedCast decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.OfferedTokenCopy decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseOfferedCastSpell decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OfferedMiracleReveal decider _ _ _ _ -> Just (Decider.unwrap decider)

@@ -1,0 +1,91 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Leyline of Abundance",
+            "label": "leyline"
+          },
+          {
+            "card": "Illuminor Szeras",
+            "label": "illuminor",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "grizzly"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "hill"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Llanowar Elves",
+            "label": "llanowar"
+          },
+          {
+            "card": "Centaur Courser",
+            "label": "centaur"
+          },
+          {
+            "card": "Kalonian Tusker",
+            "label": "kalonian"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.4a / 601.2g The {G} Leyline of Abundance adds as Illuminor Szeras taps pays for Llanowar Elves",
+  "note": "Szeras makes {B}{B} or {B}{B}{B}{B} beside it; Kalonian Tusker's {G}{G} is more green than there is.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $llanowar",
+            "Cast $centaur",
+            "ActivateManaAbility $illuminor"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

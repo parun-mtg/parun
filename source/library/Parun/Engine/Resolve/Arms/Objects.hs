@@ -49,6 +49,7 @@ import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
@@ -1353,10 +1354,17 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
       -- than once" (o:"next end step" or o:"when you do"), 2026-10-09, finds
       -- one delayed ability, Cabaretti Confluence's, and its sacrifice names
       -- the token rather than the target.
-      let bound = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
+      --
+      -- CR 609.7a: less every object the delayed ability never mentions
+      -- (Referent.slotReferredTo), which would be a source it refers to
+      -- (Common.referredToSources) while it waits and once it has triggered.
+      -- What names no object stays, read or not.
+      let declared = Projection.delayedReadBy resolving source gs
+          mentioned slot binding = Foldable.null (Common.referentsOfBindings (Map.singleton slot binding)) || Referent.slotReferredTo declared arm ability slot
+          bound = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
           handedDown recipients binding = binding {Binding.Type.targets = if Set.null recipients then Nothing else Just recipients}
           captured =
-            Map.delete Binding.announcedTargets . Map.filter (/= Binding.Type.empty) $
+            Map.filterWithKey mentioned . Map.delete Binding.announcedTargets . Map.filter (/= Binding.Type.empty) $
               Map.union (Map.intersectionWith handedDown legal bound) (Map.union bound (Map.map (\x -> handedDown x Binding.Type.empty) legal))
        in -- CR 603.7a's other end: the BOUNDARY, not a turn number, for one
           -- printed "on your next turn". Which turn that names is settled as
@@ -1368,7 +1376,7 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
                 Nothing -> (DelayedKind.Ordinary, Just controller)
                 Just ref -> (DelayedKind.OneTimeBoon, Common.oneSeat legal resolving source controller gs ref)
            in Foldable.for_ holders $ \holder ->
-                State.put (Event.armDelayed kind ability (Projection.delayedReadBy resolving source gs) source (Game.readingAcquisition resolving source gs source) (Just resolving) holder captured (Event.armOnset (Common.oneSeat legal resolving source controller gs) source controller gs onset) (duration >>= \d -> Expiry.arm (Just resolving) legal controller source d gs) gs)
+                State.put (Event.armDelayed kind ability declared source (Game.readingAcquisition resolving source gs source) (Just resolving) holder captured (Event.armOnset (Common.oneSeat legal resolving source controller gs) source controller gs onset) (duration >>= \d -> Expiry.arm (Just resolving) legal controller source d gs) gs)
 
 replace :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 replace resolving source controller legal (Replace.MkReplace duration uses origin condition re) =

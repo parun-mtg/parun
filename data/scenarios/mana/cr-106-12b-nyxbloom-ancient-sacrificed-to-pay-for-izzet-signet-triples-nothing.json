@@ -1,0 +1,82 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "izzet"
+          },
+          {
+            "card": "Nyxbloom Ancient",
+            "label": "nyxbloom"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thran Dynamo",
+            "label": "thran"
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "phyrexian"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.12b / 605.3a Nyxbloom Ancient sacrificed to pay for Izzet Signet triples none of its mana",
+  "note": "Kinnan's board with a replacement in place of his trigger: three mana.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $phyrexian",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $izzet"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

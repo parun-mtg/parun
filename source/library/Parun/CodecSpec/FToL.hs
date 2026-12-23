@@ -27,7 +27,6 @@ import qualified Parun.Codec.ForbidBeingBlockedSpec
 import qualified Parun.Codec.ForbiddenActSpec
 import qualified Parun.Codec.ForbiddenCausingSpec
 import qualified Parun.Codec.ForbiddenPaymentSpec
-import qualified Parun.Codec.ForetellCostSpec
 import qualified Parun.Codec.FormatSpec
 import qualified Parun.Codec.FreeCastSpec
 import qualified Parun.Codec.FromAnywhereSpec
@@ -81,6 +80,7 @@ import qualified Parun.Codec.KeepOneOfTopSpec
 import qualified Parun.Codec.KeptDrawUnrevealedSpec
 import qualified Parun.Codec.KeywordCostPartSpec
 import qualified Parun.Codec.KeywordCostRestrictionSpec
+import qualified Parun.Codec.KeywordCostSpec
 import qualified Parun.Codec.KeywordCountSpec
 import qualified Parun.Codec.KeywordDesignatorSpec
 import qualified Parun.Codec.KeywordFamilySpec
@@ -178,7 +178,7 @@ spec s = do
   Parun.Codec.ForbidBeingBlockedSpec.spec s
   Parun.Codec.ForEachNumberSpec.spec s
   Parun.Codec.ForEachSpec.spec s
-  Parun.Codec.ForetellCostSpec.spec s
+  Parun.Codec.KeywordCostSpec.spec s
   Parun.Codec.FromOutsideTheGameSpec.spec s
   Parun.Codec.FromReferenceSpec.spec s
   Parun.Codec.GainControlSpec.spec s

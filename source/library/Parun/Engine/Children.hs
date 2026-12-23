@@ -314,7 +314,6 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
@@ -345,6 +344,7 @@ import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -373,7 +373,6 @@ import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1867,6 +1866,7 @@ castOfferChildren c offer = case offer of
       <$> traverse
         ( \instead -> case instead of
             InsteadCost.Stated cost -> InsteadCost.Stated <$> onCost c cost
+            InsteadCost.ManaCostReducedBy _ -> pure instead
             InsteadCost.SuspendCost -> pure instead
         )
         payingInstead
@@ -2330,7 +2330,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.BattleCry -> pure keyword_
   Keyword.LivingWeapon -> pure keyword_
   Keyword.Undying -> pure keyword_
-  Keyword.Miracle cost -> fmap Keyword.Miracle (keywordCost c cost)
+  Keyword.Miracle (KeywordCost.Stated cost) -> fmap (Keyword.Miracle . KeywordCost.Stated) (keywordCost c cost)
+  Keyword.Miracle (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Soulbond -> pure keyword_
   Keyword.Overload cost -> fmap Keyword.Overload (keywordCost c cost)
   Keyword.Unleash -> pure keyword_
@@ -2383,8 +2384,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Companion (CompanionCondition.EachCard filter_) -> fmap (Keyword.Companion . CompanionCondition.EachCard) (keywordFilter c filter_)
   Keyword.Companion (CompanionCondition.DifferentNames filter_) -> fmap (Keyword.Companion . CompanionCondition.DifferentNames) (keywordFilter c filter_)
   Keyword.Companion (CompanionCondition.SharedCardType filter_) -> fmap (Keyword.Companion . CompanionCondition.SharedCardType) (keywordFilter c filter_)
-  Keyword.Foretell (ForetellCost.Stated cost) -> fmap (Keyword.Foretell . ForetellCost.Stated) (keywordCost c cost)
-  Keyword.Foretell (ForetellCost.ManaCostReducedBy _) -> pure keyword_
+  Keyword.Foretell (KeywordCost.Stated cost) -> fmap (Keyword.Foretell . KeywordCost.Stated) (keywordCost c cost)
+  Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Demonstrate -> pure keyword_
   Keyword.Daybound -> pure keyword_
   Keyword.Nightbound -> pure keyword_
@@ -2434,8 +2435,8 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.UmbraArmor -> pure keyword_
   Keyword.Retrace -> pure keyword_
   Keyword.Mayhem cost -> keywordLooksBack c HistoryRead.Discards *> fmap Keyword.Mayhem (traverse (keywordCost c) cost)
-  Keyword.Madness (MadnessCost.Stated cost) -> fmap (Keyword.Madness . MadnessCost.Stated) (keywordCost c cost)
-  Keyword.Madness MadnessCost.OwnManaCost -> pure keyword_
+  Keyword.Madness (KeywordCost.Stated cost) -> fmap (Keyword.Madness . KeywordCost.Stated) (keywordCost c cost)
+  Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> pure keyword_
   Keyword.Rebound -> pure keyword_
   Keyword.Scavenge cost -> fmap Keyword.Scavenge (keywordCost c cost)
   Keyword.Encore cost -> fmap Keyword.Encore (keywordCost c cost)
@@ -4292,7 +4293,6 @@ modificationChildren c modification = case modification of
       CostKeyword.Mayhem -> pure costKeyword
       CostKeyword.Replicate -> pure costKeyword
       CostKeyword.Emerge -> pure costKeyword
-      CostKeyword.Miracle _ -> pure costKeyword
       CostKeyword.Escape _ -> pure costKeyword
       CostKeyword.BeamMeUp unreturnable -> CostKeyword.BeamMeUp <$> traverse (modificationFilter c) unreturnable
   Modification.GainEnchant targetSlot -> Modification.GainEnchant <$> modificationTargetSlot c targetSlot
