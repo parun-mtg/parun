@@ -3133,7 +3133,8 @@ onStackKind resolving gs = if Game.zoneOf resolving gs == Just Zone.Stack then G
 -- cards, so an arrival cannot be confused with a card already in exile (CR
 -- 400.7). The INNERMOST filing wins, which is what insertWith keeps, since
 -- applyEffectWith recurses. Then RESTRICTED to what is still in exile, so the
--- map cannot grow over a game.
+-- map cannot grow over a game, but for the rows of a source that counts every
+-- card it has exiled (LinkReaders.countsOwnExiles).
 --
 -- What insertWith ALSO keeps is CR 614.14's link, which Parun.Engine.Event's
 -- EntryRewrite.ExileFromGraveyard arm files as the entry replacement applies --
@@ -3165,7 +3166,8 @@ recordExiledWith :: ExileLink.ExileLink -> Set.Set ObjectId.ObjectId -> GameStat
 recordExiledWith link before gs =
   let arrived = Set.difference (GameState.exile gs) before
       file oid = Map.insertWith (\_ inner -> inner) oid link
-      filed = gs {GameState.exiledWith = Map.restrictKeys (Foldable.foldr file (GameState.exiledWith gs) arrived) (GameState.exile gs)}
+      kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.countsOwnExiles gs (ExileLink.source row)
+      filed = gs {GameState.exiledWith = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed
         else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link) (ExileLink.controller link)) filed

@@ -96,6 +96,15 @@
                     }
                   },
                   {
+                    "type": "GrantLookAtExiled",
+                    "value": {
+                      "cards": {
+                        "type": "InSlot",
+                        "value": "exiled"
+                      }
+                    }
+                  },
+                  {
                     "type": "GrantPlayFromExile",
                     "value": {
                       "duration": {

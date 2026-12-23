@@ -4496,6 +4496,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.PermanentsDiedThisTurn -> []
   Quantity.Type.TurnIs _ -> []
   Quantity.Type.DamagePreventedThisWay -> []
+  Quantity.Type.CardsExiledWithSource -> []
   Quantity.Type.SpellsCastUsingThisTurn {} -> []
   Quantity.Type.PhasesBegunThisTurn {} -> []
   Quantity.Type.SubgamesThisMatch -> []

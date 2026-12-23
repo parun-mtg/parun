@@ -41,6 +41,13 @@ readsOwnLinks = readsOwn Mentions.readsSourceLinks
 readsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnExiles = readsOwn Mentions.readsExilePile
 
+-- | CR 607.2a: does `source` read how many cards it has ever exiled?
+-- readsOwnLinks' search, for the count, which a card that has left exile is
+-- still part of. Parun.FragmentedSpec's departed-link case and the scenario
+-- colfenor-s-urn-counts-a-card-that-has-left-exile prove it.
+countsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
+countsOwnExiles = readsOwn Mentions.readsExileTally
+
 -- | Does anything `source` is, was, made or has on the stack answer `asking`?
 readsOwn :: Mentions.Asking Monoid.Any -> GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwn asking gs source =

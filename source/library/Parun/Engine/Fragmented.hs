@@ -141,7 +141,9 @@ import qualified Text.Read as Read
 -- keyed by the noting source; of `haunting` (CR 702.55b), `encoded` (CR
 -- 702.99b) and `exilePiles` (CR 406.4), keyed by the card in exile; and the
 -- stored rows fixed to TheseObjects (CR 611.2c), each kept while it names one
--- such id. None of them applies to a departed object, and what reads one -- a
+-- such id. None of them applies to a departed object, but for an `exiledWith`
+-- row whose source counts it (LinkReaders.countsOwnExiles), kept while the
+-- state holds the source, and what reads one -- a
 -- dies trigger, an ability on the stack -- holds its id. The Animate Dead
 -- loop scenario in data/scenarios/fragmented proves the entry and fixed rows,
 -- and Parun.FragmentedSpec's departed-link and departed-note cases the others.
@@ -180,7 +182,8 @@ digest gs =
       unkeyed = without blankRendered (show unlinked {GameState.movedUntil = Map.empty, GameState.exiledWith = Map.empty, GameState.enteredWith = Map.empty, GameState.counteredWith = Map.empty, GameState.notes = Map.empty, GameState.notedCards = Map.empty, GameState.namedCopyChoices = Map.empty, GameState.haunting = Map.empty, GameState.encoded = Map.empty, GameState.exilePiles = Map.empty, GameState.stored = (GameState.stored unlinked) {StoredEffects.continuousEffects = filter (Maybe.isNothing . fixedTo) effects}})
       linked = rankedIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
-      exiled = Map.restrictKeys (GameState.exiledWith unlinked) linked
+      -- A departed card's row stays where its source counts it (CR 607.2a).
+      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (Set.member (ExileLink.source link) linked && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
       countered = Map.restrictKeys (GameState.counteredWith unlinked) linked
       noted = Map.restrictKeys (GameState.notes unlinked) linked
@@ -564,6 +567,7 @@ historyReads =
       Mentions.prevention = Set.empty,
       Mentions.sourceLinks = Set.empty,
       Mentions.exilePile = Set.empty,
+      Mentions.exileTally = Set.empty,
       Mentions.defending = Set.empty,
       Mentions.melded = id
     }

@@ -977,6 +977,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       Quantity.DamagePreventedThisWay
       " {\"type\":\"DamagePreventedThisWay\"} "
+  Spec.it s "CardsExiledWithSource is nullary" $
+    Common.assertCodec
+      s
+      Quantity.codec
+      Quantity.CardsExiledWithSource
+      " {\"type\":\"CardsExiledWithSource\"} "
   -- CR 508.1a: the combat's record, naming no player.
   Spec.it s "AttackersDeclaredThisCombat is nullary" $
     Common.assertCodec

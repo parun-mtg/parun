@@ -236,6 +236,8 @@ data Asking r = MkAsking
     sourceLinks :: r,
     -- | A read of the cards in exile linked to the source (CR 607.2).
     exilePile :: r,
+    -- | A read of how many cards the source has ever exiled (CR 607.2a).
+    exileTally :: r,
     -- | A Filter atom reading the defending player its context frames (CR
     -- 506.2 / 508.5 / 802.2a).
     defending :: r,
@@ -258,6 +260,7 @@ combinedBackFaces =
             prevention = mempty,
             sourceLinks = mempty,
             exilePile = mempty,
+            exileTally = mempty,
             defending = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
@@ -276,6 +279,7 @@ readsPrevention =
             prevention = Monoid.Any True,
             sourceLinks = mempty,
             exilePile = mempty,
+            exileTally = mempty,
             defending = mempty,
             melded = id
           }
@@ -298,6 +302,7 @@ readsSourceLinks =
       prevention = mempty,
       sourceLinks = Monoid.Any True,
       exilePile = mempty,
+      exileTally = mempty,
       defending = mempty,
       melded = id
     }
@@ -314,6 +319,7 @@ slotReads =
       prevention = Set.empty,
       sourceLinks = Set.empty,
       exilePile = Set.empty,
+      exileTally = Set.empty,
       defending = Set.empty,
       melded = id
     }
@@ -324,6 +330,11 @@ slotReads =
 -- pile" holds it to the pool.
 readsExilePile :: Asking Monoid.Any
 readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any True}
+
+-- | CR 607.2a: the question whose answer is whether a tree reads how many cards
+-- its source has ever exiled (Parun.Engine.LinkReaders.countsOwnExiles).
+readsExileTally :: Asking Monoid.Any
+readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
 
 -- | CR 802.2a: does this mode read "defending player" outside its target
 -- slots, whose announcement already chose one
@@ -341,6 +352,7 @@ readsDefendingPlayer =
             prevention = mempty,
             sourceLinks = mempty,
             exilePile = mempty,
+            exileTally = mempty,
             defending = Monoid.Any True,
             melded = id
           }
@@ -1336,6 +1348,7 @@ quantityNames asking x =
         Quantity.RollTotalsThisTurn _ -> mempty
         Quantity.PermanentsDiedThisTurn -> history asking HistoryRead.Deaths
         Quantity.DamagePreventedThisWay -> prevention asking
+        Quantity.CardsExiledWithSource -> exilePile asking <> exileTally asking
         Quantity.SpellsCastUsingThisTurn _ -> history asking HistoryRead.Casts
         Quantity.Measure measure -> measureNames asking measure
         Quantity.PhasesBegunThisTurn _ -> history asking HistoryRead.StepBegins

@@ -1035,6 +1035,7 @@ quantityChildren children quantity =
         Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn ref total) -> fmap Quantity.RollTotalsThisTurn (RollTotalsThisTurn.MkRollTotalsThisTurn <$> player children ref <*> term children total)
         Quantity.PermanentsDiedThisTurn -> pure quantity
         Quantity.DamagePreventedThisWay -> pure quantity
+        Quantity.CardsExiledWithSource -> pure quantity
         Quantity.SpellsCastUsingThisTurn _ -> pure quantity
         Quantity.PhasesBegunThisTurn _ -> pure quantity
         Quantity.SubgamesThisMatch -> pure quantity

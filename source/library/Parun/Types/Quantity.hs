@@ -461,6 +461,9 @@ data Quantity
     -- quantity's source exiled LAST among those the filter matches (Duplicant);
     -- Nothing when none does.
     AgainstLastCardExiledWith (AgainstLastCardExiledWith.AgainstLastCardExiledWith Quantity)
+  | -- | CR 607.2a: how many cards this quantity's source has exiled, those that
+    -- have since left exile included (Colfenor's Urn).
+    CardsExiledWithSource
   | -- | CR 702.184c: the tapped creature's power as its station TapsCounting
     -- grants count it, or its toughness where that is greater and the
     -- ability's controller has ControllerGrant.StationsUsingToughness.

@@ -608,6 +608,7 @@ unread oid =
       Mentions.prevention = mempty,
       Mentions.sourceLinks = mempty,
       Mentions.exilePile = mempty,
+      Mentions.exileTally = mempty,
       Mentions.defending = mempty,
       Mentions.melded = id
     }
