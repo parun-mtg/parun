@@ -326,9 +326,10 @@ amountsIn caps answer =
 
 -- | Whether amounts, one per item of the offer's @"amounts"@ in amountLeaves'
 -- order, fit the offer (amounts): each at most its cap and at least its floor,
--- adding up within the least and most, from one permanent where "fromOne" says
--- so, of one kind where "oneKind" does, and each kind within its tally under
--- "counters". The web client's reader and onOffer both ask it.
+-- adding up within the least and most, or to none where "orNone" says so, from
+-- one permanent where "fromOne" does, of one kind where "oneKind" does, and
+-- each kind within its tally under "counters". The web client's reader and
+-- onOffer both ask it.
 amountsFit :: R.Reply -> [Natural.Type.Natural] -> Bool
 amountsFit offer typed =
   let leaves = foldMap amountLeaves (field "amounts" offer)
@@ -350,7 +351,7 @@ amountsFit offer typed =
         _ -> Nothing
    in Foldable.length typed == Foldable.length leaves
         && Foldable.and (zipWith (\(path, cap) n -> n <= cap && n >= floorOf path) leaves typed)
-        && Foldable.all (spent >=) (field "least" offer >>= naturalOf)
+        && (Foldable.all (spent >=) (field "least" offer >>= naturalOf) || (spent == 0 && field "orNone" offer == Just (R.Boolean True)))
         && Foldable.all (spent <=) (field "most" offer >>= naturalOf)
         && (field "fromOne" offer /= Just (R.Boolean True) || Foldable.length (ListUtils.nubOrd (Maybe.mapMaybe (firstKey . fst) chosen)) <= 1)
         && Foldable.all (\n -> case kinds of [kind] -> spent == min n (maybe 0 snd (Foldable.find ((== kind) . fst) supply)); _ -> False) oneKind

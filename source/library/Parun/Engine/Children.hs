@@ -1405,7 +1405,7 @@ effectChildren c effect = case effect of
     fmap Effect.Counter (Counter.MkCounter <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onSlot c) sources <*> traverse (counterDestinationChildren c) instead)
   Effect.PutCounters (PutCounters.MkPutCounters kind alternatives quantity ref totalAtMost placed putter also) ->
     fmap Effect.PutCounters (PutCounters.MkPutCounters <$> onCounterKind c kind <*> traverse (onCounterKind c) alternatives <*> onQuantity c quantity <*> onObjectRef c ref <*> pure totalAtMost <*> traverse (onSlot c) placed <*> traverse (onPlayer c) putter <*> traverse (putCountersPartChildren c) also)
-  Effect.Divide (Divide.MkDivide quantity among chooser named) -> fmap Effect.Divide (Divide.MkDivide <$> onQuantity c quantity <*> onObjectRef c among <*> onPlayer c chooser <*> onSlot c named)
+  Effect.Divide (Divide.MkDivide quantity among chooser fewest named) -> fmap Effect.Divide (Divide.MkDivide <$> onQuantity c quantity <*> onObjectRef c among <*> onPlayer c chooser <*> onQuantity c fewest <*> onSlot c named)
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref tally) ->
     fmap Effect.RemoveCounters (RemoveCounters.MkRemoveCounters <$> onCounterKind c kind <*> onQuantity c quantity <*> onObjectRef c ref <*> traverse (onSlot c) tally)
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count from kind tally) ->

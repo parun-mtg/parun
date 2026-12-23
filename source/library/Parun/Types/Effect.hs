@@ -455,7 +455,7 @@ data Effect card ability
     -- ObjectRef names, with any further placements of the same instruction
     -- (CR 608.2f), each permanent's counters one event to CR 614.16.
     PutCounters PutCounters.PutCounters
-  | -- | CR 608.2d: divide an amount among any number of the objects a ref
+  | -- | CR 608.2d: divide an amount among some of the objects a ref
     -- names, as a player chooses, bound for a later instruction to read.
     Divide Divide.Divide
   | -- | CR 122: remove this many counters of this kind from the slot's target

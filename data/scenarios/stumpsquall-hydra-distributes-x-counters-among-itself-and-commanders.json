@@ -115,6 +115,30 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseDistribution",
+          "with": [
+            [
+              "Stumpsquall Hydra",
+              1
+            ],
+            [
+              "$mine",
+              1
+            ],
+            [
+              "$giant",
+              1
+            ]
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseDistribution",

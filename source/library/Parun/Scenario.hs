@@ -63,6 +63,7 @@ import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Seating as Seating
@@ -1595,7 +1596,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseCounterRemovalAmong _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
   Prompt.Type.ChooseCounterRemovalAtLeast _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
   Prompt.Type.ChooseCounterRemovalUpTo _ _ _ _ bearers -> Map.isSubmapOfBy (<=) chosen bearers
-  Prompt.Type.ChooseDistribution _ _ _ _ candidates -> Foldable.all (\y -> Foldable.elem y candidates) (Map.keys chosen)
+  Prompt.Type.ChooseDistribution _ _ _ fewest total candidates -> Resolve.Common.distributes fewest total candidates chosen
   Prompt.Type.ChooseDivision _ _ _ dividing targets -> Target.divides dividing targets chosen
   Prompt.Type.ChooseAttachment _ _ _ objects -> Foldable.elem chosen objects
   Prompt.Type.ChoosePlayPermission _ _ _ permissions -> Foldable.elem chosen permissions

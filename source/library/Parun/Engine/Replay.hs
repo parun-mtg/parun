@@ -1060,7 +1060,7 @@ defaultAnswer p = case p of
   -- Under a cap, removing nothing is an answer.
   Prompt.ChooseCounterRemovalUpTo {} -> Map.empty
   -- CR 608.2d: the whole total on the first candidate, a legal division.
-  Prompt.ChooseDistribution _ _ _ total candidates -> Map.singleton (NonEmpty.head candidates) total
+  Prompt.ChooseDistribution _ _ _ _ total candidates -> Map.singleton (NonEmpty.head candidates) total
   -- CR 601.2d / 115.7f: Target.defaultDivision's, a legal division.
   Prompt.ChooseDivision _ _ _ dividing candidates -> Target.defaultDivision dividing candidates
   -- The same by permanent and kind, off the first permanent alone under a

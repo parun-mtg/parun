@@ -8,8 +8,8 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's Divide arm: CR 608.2d's division of an
--- amount among any number of the untargeted objects a ref names, each chosen
--- one getting at least one, bound for a later instruction to read as
+-- amount among some of the untargeted objects a ref names, each chosen one
+-- getting at least one, bound for a later instruction to read as
 -- Quantity.Share -- Master of the Wild Hunt's "damage equal to its power
 -- divided as its controller chooses among any number of those Wolves".
 --
@@ -19,6 +19,9 @@ data Divide = MkDivide
   { quantity :: Quantity.Quantity,
     among :: ObjectRef.ObjectRef,
     chooser :: PlayerRef.PlayerRef,
+    -- | The fewest objects that may be chosen: 0 for "any number" (CR 107.1c),
+    -- whose chooser may divide nothing.
+    fewest :: Quantity.Quantity,
     -- | Where the chosen objects are bound, as a group, each with its part
     -- (Binding.division). Nothing is bound where nothing is divided.
     slot :: SlotName.SlotName

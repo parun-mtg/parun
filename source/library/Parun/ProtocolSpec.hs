@@ -639,7 +639,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         mixed spread = Prompt.ChooseMixedCounterRemoval alice S.alice o7 spread 2 (Map.singleton o9 kinds)
         moved = Prompt.ChooseMovedCounters alice S.alice o7 o9 kinds
         distributed spread = Prompt.ChooseDistributedMovedCounters alice S.alice o7 spread kinds (o9 :| [o11])
-        distribution = Prompt.ChooseDistribution alice S.alice o7 3 (o9 :| [o11])
+        distribution = Prompt.ChooseDistribution alice S.alice o7 1 3 (o9 :| [o11])
         stored = Map.singleton (StoredResult.MkStoredResult 20 7) (2 :: Natural.Natural)
         redistribution = Prompt.ChooseRedistribution alice S.alice [(S.alice, 20), (S.bob, -3)]
         player = Reply.encode Reply.player Protocol.namer
@@ -664,7 +664,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 609.3 that many of one kind" (told (distributed (MoveSpread.OneKind 2)) ["oneKind", "least", "most"]) [Just (R.Number 2), Nothing, Just (R.Number 2)]
     Spec.assertEqWith s "one or more, and up to one" (told (distributed MoveSpread.AtLeastOne) ["least"] <> told (distributed MoveSpread.UpToOne) ["most"]) [Just (R.Number 1), Just (R.Number 1)]
     Spec.assertEqWith s "CR 608.2d the whole count on any candidate" (caps distribution) (Just (Right (Map.fromList [(o9, 3), (o11, 3)])))
-    Spec.assertEqWith s "divided exactly" (told distribution ["source", "least", "most"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 3), Just (R.Number 3)]
+    Spec.assertEqWith s "divided exactly" (told distribution ["source", "least", "most", "orNone"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Number 3), Just (R.Number 3), Nothing]
+    Spec.assertEqWith s "CR 107.1c or none" (told (Prompt.ChooseDistribution alice S.alice o7 0 3 (o9 :| [o11])) ["least", "most", "orNone"]) [Just (R.Number 3), Just (R.Number 3), Just (R.Boolean True)]
     Spec.assertEqWith s "CR 706.8b each stored result by how many" (caps (Prompt.ChooseStoredRerolls alice S.alice o7 stored)) (Just (Right stored))
     Spec.assertEqWith s "CR 119.7 each candidate beside its life total" (told redistribution ["totals"]) [Just (R.Array [R.Array [player S.alice, R.Number 20], R.Array [player S.bob, R.Number (-3)]])]
     Spec.assertEqWith s "and a swap reads back" (Protocol.decodeAnswer redistribution (R.Array [R.Array [player S.alice, player S.bob], R.Array [player S.bob, player S.alice]])) (Right (Map.fromList [(S.alice, S.bob), (S.bob, S.alice)]))

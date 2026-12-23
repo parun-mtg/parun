@@ -1633,7 +1633,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Divide (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "wolves"))) (PlayerRef.Relative PlayerRelation.You) (SlotName.MkSlotName (Text.pack "split"))))
+      (Effect.Divide (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "wolves"))) (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 0) (SlotName.MkSlotName (Text.pack "split"))))
       " {\"type\":\"Divide\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3},\"among\":{\"type\":\"InSlot\",\"value\":\"wolves\"},\"slot\":\"split\"}} "
   -- CR 122.5: a third tag, not the other two in sequence -- the move is atomic
   -- where the pair is not, so a card file must be able to say which it printed.

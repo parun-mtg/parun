@@ -5476,10 +5476,12 @@ removableFromPlayers gs legal which fromRef = case (which, fromRef) of
   _ -> Map.empty
 
 -- CR 608.2d: does this answer divide the total among offered permanents, each
--- one it names getting at least one?
-distributes :: Natural.Type.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Bool
-distributes total offered answer =
-  Foldable.sum answer == total
+-- one it names getting at least one and no fewer named than the fewest? Naming
+-- none hands out nothing (CR 107.1c).
+distributes :: Natural.Type.Natural -> Natural.Type.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Map.Map ObjectId.ObjectId Natural.Type.Natural -> Bool
+distributes fewest total offered answer =
+  (Map.null answer || Foldable.sum answer == total)
+    && Natural.length answer >= fewest
     && Foldable.all (> 0) answer
     && Foldable.all (\x -> Foldable.elem x offered) (Map.keys answer)
 

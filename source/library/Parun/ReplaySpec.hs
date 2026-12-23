@@ -1962,7 +1962,7 @@ combatReplaySpec s =
         Spec.it s "ChooseDistribution round-trips through the transcript" $ do
           let a = ObjectId.MkObjectId 11
               b = ObjectId.MkObjectId 13
-              p = Prompt.ChooseDistribution decider S.alice oid 3 (a :| [b])
+              p = Prompt.ChooseDistribution decider S.alice oid 1 3 (a :| [b])
               split = Map.fromList [(a, 2 :: Natural.Natural), (b, 1)]
           Spec.assertEqWith s "a split round trips" (Replay.decode p (Replay.encode p split)) (Just split)
           -- Discriminating: fails if it shares a removal prompt's response.
