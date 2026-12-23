@@ -163,8 +163,9 @@ plottable snapshot pid gs =
 -- data/scenarios/special-action/cr-702-170f-a-card-plotted-from-the-top-*.json is the proof.
 --
 -- REJECT-NOT-REPAIR, the posture Room.unlock, FaceDown.turnFaceUp and
--- Cast.castSpell all take: a payment that fails puts back the state from before
--- the action, exile included, and the card stays where it was.
+-- Cast.castSpell all take: inside Cost.payAction, a payment that fails puts back
+-- the state from before the action, exile included, but for the mana abilities
+-- the payer keeps (CR 734.1), and the card stays where it was.
 --
 -- CR 107.3d's X, which a mana cost granted as a plot cost can hold, is named
 -- in Cost.payAction, with CR 118.13c's announcement and CR 734.1's reversal.
@@ -194,12 +195,10 @@ plot perform pid oid printed = do
     -- its gates are read against -- knows it.
     announced <- Cost.announceReductions pid oid before cost adjustments
     paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid oid (Cost.totalWith announced cost)
-    case paid of
-      Nothing -> State.put before
-      -- One stamp per arrival: the funnel answers with more than one only for a
-      -- melded permanent leaving the battlefield (CR 713.8), and this special
-      -- action exiles a card from a hand or a library.
-      Just _ -> Foldable.for_ exiled (State.modify' . becomePlotted)
+    -- One stamp per arrival: the funnel answers with more than one only for a
+    -- melded permanent leaving the battlefield (CR 713.8), and this special
+    -- action exiles a card from a hand or a library.
+    Foldable.for_ paid $ \_ -> Foldable.for_ exiled (State.modify' . becomePlotted)
 
 -- "It becomes a plotted card" -- the stamp and the event together, which is the
 -- WHOLE of what becoming plotted is.

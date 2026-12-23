@@ -825,7 +825,7 @@ choose p = do
     _ -> LoopTally.restart
   pure answer
 
--- | CR 734.1: notes why `pid`'s cast, activation or combat declaration was
+-- | CR 734.1: notes why `pid`'s action at priority or combat declaration was
 -- reversed, once the reversal has put back the state the action began in
 -- (Bookkeeping.undone).
 noteUndoing :: PlayerId.PlayerId -> Undoing.Undoing -> Game.Game ()

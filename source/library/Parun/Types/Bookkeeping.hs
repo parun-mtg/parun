@@ -64,7 +64,7 @@ data Bookkeeping = MkBookkeeping
     -- picks and refusals (Parun.Engine.Resolve.Arms.Zones.repeatIf), a pick
     -- recorded before the move it names is tried.
     repeatPicks :: !(Maybe RepeatPicks.RepeatPicks),
-    -- | CR 734.1: why each player's cast, activation or combat declaration
+    -- | CR 734.1: why each player's action at priority or combat declaration
     -- was last reversed, since that player last chose an action at priority
     -- (Parun.Engine.Engine.priorityLoop) or made a declaration
     -- (Parun.Engine.Combat). Parun.Engine.PlayerView shows a seat its own.

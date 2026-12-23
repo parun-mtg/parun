@@ -1148,10 +1148,12 @@ answerScheduled asked = do
       | subChoiceFor key prompt decider choices -> answerActionChoice key verb choices asked
       -- CR 734.1: a refused action ends either reversed, the state back
       -- where it was taken, or standing, which fails the scenario.
+      -- Which it is shows only once its player is asked for the next one (CR
+      -- 734.2): a prompt before then can precede anything the action does.
       | Just (_, _, actor, before) <- undoing ->
-          if reversed actor before gs
+          if (if atPriority prompt then reversed else unmoved) actor before gs
             then do
-              State.modify' (\rehearsal -> rehearsal {pending = Nothing, reversing = Nothing})
+              Monad.when (atPriority prompt) (State.modify' (\rehearsal -> rehearsal {pending = Nothing, reversing = Nothing}))
               answerTopPrompt decider asked
             else do
               -- A prompt the refused action raises on its way to being
@@ -1176,6 +1178,14 @@ answerScheduled asked = do
       State.modify' (\rehearsal -> rehearsal {pending = Nothing})
       answerTopPrompt decider asked
     Nothing -> answerTopPrompt decider asked
+
+-- | Whether a prompt opens a priority decision: the action, or the concession
+-- asked ahead of it (CR 104.3a).
+atPriority :: Prompt.Type.Prompt r -> Bool
+atPriority prompt = case prompt of
+  Prompt.Type.ChooseAction {} -> True
+  Prompt.Type.Concede {} -> True
+  _ -> False
 
 -- | Whether a prompt of kind `kind` asks again what one of kind `answered`
 -- asked: the same prompt, or a target choice's announcement (CR 603.3d).
@@ -2047,16 +2057,32 @@ namedCandidate choices candidate =
    in Foldable.all ((== Cost.mana (CandidateCost.cost candidate)) . Just) (Choices.cost choices)
         && Foldable.all offered (Choices.costOffer choices)
 
--- | Whether a refused action left the state as it found it: the stack and the
--- acting player's hand unchanged, and no permanent added to the battlefield,
--- whoever owns it (CR 108.3). A kept mana ability's cost may have taken one
--- away (CR 734.1; the scenario
--- leaves-trigger/cr-734-1-market-gnome-exiled-by-a-kept-food-chain-during-a-reversed-craft-still-triggers).
+-- | Whether the engine reversed a refused action (CR 734.1): its marks are gone,
+-- and it changed nothing or the engine noted the reversal (Bookkeeping.undone).
+-- The note is what tells a reversal keeping mana abilities from an action that
+-- stood, Mystic Gate's kept {C} being a mana ability of its own.
 reversed :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Bool
 reversed actor before after =
-  TurnRegisters.stack (GameState.turn before) == TurnRegisters.stack (GameState.turn after)
-    && Game.zoneMembers Zone.Hand actor before == Game.zoneMembers Zone.Hand actor after
-    && Set.isSubsetOf (GameState.battlefield after) (GameState.battlefield before)
+  unmoved actor before after
+    && (Map.member actor (Bookkeeping.undone (GameState.bookkeeping after)) || untouched before after)
+
+-- | Whether a refused action's marks are off the state: the acting player's hand
+-- unchanged, nothing new on the stack but triggered abilities, and no permanent
+-- added to the battlefield, whoever owns it (CR 108.3). A kept mana ability may
+-- have triggered some, and its cost taken a permanent away (CR 734.1; the
+-- scenario
+-- leaves-trigger/cr-734-1-market-gnome-exiled-by-a-kept-food-chain-during-a-reversed-craft-still-triggers).
+unmoved :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Bool
+unmoved actor before after =
+  let stack = TurnRegisters.stack . GameState.turn
+      (added, stood) = List.splitAt (Foldable.length (stack after) - Foldable.length (stack before)) (stack after)
+      triggered oid = case fmap Object.source (Game.lookupObject oid after) of
+        Just (Source.OfTrigger _) -> True
+        _ -> False
+   in stood == stack before
+        && Foldable.all triggered added
+        && Game.zoneMembers Zone.Hand actor before == Game.zoneMembers Zone.Hand actor after
+        && Set.isSubsetOf (GameState.battlefield after) (GameState.battlefield before)
 
 answerManaSource :: GameState.GameState -> When.When -> Move.Move -> Choices.Choices -> Text.Text -> NonEmpty.NonEmpty ObjectId.ObjectId -> Run (Maybe ObjectId.ObjectId)
 answerManaSource gs key verb choices kind candidates = case Seq.viewl (Choices.manaSources choices) of

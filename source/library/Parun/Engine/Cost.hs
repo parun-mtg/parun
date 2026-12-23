@@ -7694,7 +7694,8 @@ pay perform began moment subject announced spending pid oid cost = fmap (\(payme
 -- rules' order: gate at the least X (`actionPayableAt`), name CR 107.3d's X
 -- "immediately before they pay that cost", gate again at the named X, announce
 -- CR 118.13c's symbols, pay. Answers the X named (0 for a cost with none) when
--- the cost was paid, and Nothing when the action does not happen.
+-- the cost was paid, and Nothing when the action does not happen, which it
+-- notes (Bookkeeping.undone).
 --
 -- `leastX` is CR 101.1's least legal X: 0, or a card's own ("Suspend X ... X
 -- can't be 0"). The X prompt's bound is advisory (Prompt.ChooseX) and states no
@@ -7722,8 +7723,10 @@ payAction :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState ->
 payAction perform before unannounced leastX pid oid printed =
   let subject = announcingFor printed unannounced
       payableAt x = actionPayableAt subject x pid oid printed before
+      reversed = Nothing <$ Game.noteUndoing pid Undoing.UnpaidCost
+      withdrawn = restoreKeepingLibraryActions before >> reversed
    in if not (payableAt leastX)
-        then pure Nothing
+        then withdrawn
         else do
           answered <-
             if hasVariable printed
@@ -7734,11 +7737,11 @@ payAction perform before unannounced leastX pid oid printed =
               | not (hasVariable printed && named < leastX) && payableAt named -> do
                   (announced, _, _) <- announce subject ManaSpending.AsProduced pid oid pure (substituteX named printed)
                   payment <- pay perform before PaymentMoment.OutsideResolution subject Nothing ManaSpending.AsProduced pid oid announced
-                  pure $ case payment of
-                    Payment.Unpaid -> Nothing
-                    Payment.Paid _ -> Just named
+                  case payment of
+                    Payment.Unpaid -> reversed
+                    Payment.Paid _ -> pure (Just named)
             -- A withdrawal takes the action away as a refused X does.
-            _ -> pure Nothing
+            _ -> withdrawn
 
 -- CR 107.3d: is a special action's cost payable with its X named as this
 -- number? Cost.canPay and not CR 601.2f's totalling, `payAction`'s reason. The
