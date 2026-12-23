@@ -3365,12 +3365,19 @@ textChangesGiven statics oid gs =
 -- CR 612.1: an ability of `oid` as its copiable values print it, before the
 -- text changes affecting `oid` rewrote it -- the same ability under either
 -- text, so a memory keyed by it survives the change. An ability no printed one
--- rewrites to (a layer-6 grant, CR 612.3) is its own key. `rewrite` and
+-- rewrites to (a layer-6 grant, CR 612.3) is its own key. A source that has left
+-- answers from its last known information (CR 113.7a), which data/scenarios'
+-- harvestrite-host-dying-before-its-trigger-is-placed-still-counts-its-earlier-resolution
+-- proves. `rewrite` and
 -- `printed` pick the kind: printedTriggeredAbility and printedActivatedAbility.
 printedAbility :: (Eq a) => ([(TextWord.TextWord, TextWord.TextWord)] -> a -> a) -> (PC.ProjectedCharacteristics -> [a]) -> ObjectId.ObjectId -> GameState.GameState -> a -> a
-printedAbility rewrite printed oid gs ability = case textChangesAffecting oid gs of
-  [] -> ability
-  changes -> Maybe.fromMaybe ability (Foldable.find (\candidate -> rewrite changes candidate == ability) (printed (View.copiableCharacteristics oid gs)))
+printedAbility rewrite printed oid gs ability =
+  let (changes, prints) = case Game.lookupObject oid gs of
+        Just _ -> (textChangesAffecting oid gs, printed (View.copiableCharacteristics oid gs))
+        Nothing -> case Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) of
+          Just known -> (Rewrite.composeWordChanges (fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) (PC.wordChanges (LastKnown.characteristics known))), printed (LastKnown.copiable known))
+          Nothing -> ([], [])
+   in if Foldable.null changes then ability else Maybe.fromMaybe ability (Foldable.find (\candidate -> rewrite changes candidate == ability) prints)
 
 -- printedAbility for Object.chosenModes. data/scenarios'
 -- captive-audience-remembers-its-modes-through-a-text-change proves it.
@@ -3382,6 +3389,12 @@ printedTriggeredAbility = printedAbility Rewrite.rewriteTriggeredAbility PC.trig
 -- skinshifter-* text-change pairs prove it, spent before the change and after.
 printedActivatedAbility :: ObjectId.ObjectId -> GameState.GameState -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 printedActivatedAbility = printedAbility Rewrite.rewriteActivatedAbility PC.activatedAbilities
+
+-- printedTriggeredAbility where a text change rewrote the ability, and Nothing
+-- where none did, for the records that freeze it (TriggeredAbilitySource.printed,
+-- AbilityTriggered.printed).
+unrewrittenTriggeredAbility :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+unrewrittenTriggeredAbility oid gs ability = Foldable.find (/= ability) [printedTriggeredAbility oid gs ability]
 
 -- CR 613.1c: the stored resolution effects' layer-3 parts, gathered WITHOUT
 -- gather, which asks textChangesAffecting.

@@ -3704,11 +3704,16 @@ stateTriggersOn given gs =
         let isInstance sid = case Game.lookupObject sid gs of
               -- The SOURCE and the ABILITY, rather than the whole record: CR
               -- 603.7a's creation moment also rides on that arm, and an instance
-              -- of this ability is an instance of it however it got here.
+              -- of this ability is an instance of it however it got here. As
+              -- printed, a text change leaving it the same ability (CR 612.1):
+              -- data/scenarios'
+              -- dandan-s-ability-on-the-stack-is-not-doubled-by-a-text-change and
+              -- dandan-s-ability-triggered-under-one-text-change-is-not-doubled-by-another
+              -- prove it.
               Just obj
                 | Source.OfTrigger triggered <- Object.source obj ->
                     TriggeredAbilitySource.source triggered == srcId
-                      && TriggeredAbilitySource.ability triggered == ab
+                      && Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered) == Projection.printedTriggeredAbility srcId gs ab
                       && Foldable.all (\x -> Map.lookup Binding.became (Object.bindings obj) == Just (Binding.toObject x)) watched
               _ -> False
          in Foldable.length (filter isInstance (Game.allStacks gs))

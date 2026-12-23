@@ -883,7 +883,7 @@ reactions samples boards incoming = do
       -- The per-GAME rider's own record, written beside the log because the log
       -- is cleared at the turn handoff. Only that rider's bearers are stored, so
       -- the record stays the size of the rider's use rather than the game's.
-      State.modify' (\g -> g {GameState.history = (GameState.history g) {History.triggeredThisGame = History.triggeredThisGame (GameState.history g) <> Seq.fromList (Maybe.mapMaybe perGameRecord batch)}})
+      State.modify' (\g -> g {GameState.history = (GameState.history g) {History.triggeredThisGame = History.triggeredThisGame (GameState.history g) <> Seq.fromList (Maybe.mapMaybe (perGameRecord before) batch)}})
       -- The boards the batch's events left are put back for the gather, which
       -- reads an entrant as it entered (CR 603.6a, Event.Match.atEntry).
       gs <- State.gets (\g -> g {GameState.snapshots = (GameState.snapshots g) {Snapshots.boardAfterEvent = Map.union (Snapshots.boardAfterEvent (GameState.snapshots g)) boards}})
@@ -959,7 +959,8 @@ triggeredEvent samples boards gs pending =
                     (TriggeringMove.Entering, foldMap entrantOf fired)
                   ]
               (TriggerSource.Sourceless, Just fired) -> Map.singleton TriggeringMove.Entering (foldMap entrantOf fired)
-              _ -> Map.empty
+              _ -> Map.empty,
+            AbilityTriggered.printed = Event.unrewrittenPending gs pending
           }
 
 -- CR 603.3: reserve the id one triggered ability takes on the stack.
@@ -976,8 +977,8 @@ stackIdOf pending gs = maybe (Game.freshObjectId gs) (\abilId -> (abilId, gs)) (
 -- `triggeredEvent`'s payload, kept only for an ability whose rider is per-GAME
 -- (Parun.Types.TriggerLimit's OncePerGame). A classification of the ABILITY, never
 -- of its effect.
-perGameRecord :: PendingTrigger.PendingTrigger -> Maybe AbilityTriggered.AbilityTriggered
-perGameRecord pending = case TriggeredAbility.limit (PendingTrigger.ability pending) of
+perGameRecord :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe AbilityTriggered.AbilityTriggered
+perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability pending) of
   TriggerLimit.Unlimited -> Nothing
   TriggerLimit.PerTurn _ -> Nothing
   TriggerLimit.OncePerGame ->
@@ -987,7 +988,8 @@ perGameRecord pending = case TriggeredAbility.limit (PendingTrigger.ability pend
           AbilityTriggered.controller = PendingTrigger.controller pending,
           AbilityTriggered.ability = PendingTrigger.ability pending,
           AbilityTriggered.stackObject = Nothing,
-          AbilityTriggered.causers = Map.empty
+          AbilityTriggered.causers = Map.empty,
+          AbilityTriggered.printed = Event.unrewrittenPending gs pending
         }
 
 -- CR 807.5b: put `pending` on the stack its controller chooses, asked only
@@ -1208,7 +1210,8 @@ placeBorne srcId pending = do
                   TriggeredAbilitySource.delayed = PendingTrigger.delayed pending,
                   -- CR 607.5: the pair the ability belongs to, as it goes on the
                   -- stack. A delayed one belongs to none of the source's.
-                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionOf srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending)
+                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionOf srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending),
+                  TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability
                 }
           )
           Zone.Stack

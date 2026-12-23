@@ -14,6 +14,7 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
@@ -133,8 +134,7 @@ triggeredSources gs =
 -- proves the two granters' grants.
 withinTriggerLimit :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
 withinTriggerLimit gs =
-  let spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (AbilityTriggered.ability record)
-      perTurn record = case TriggeredAbility.limit (AbilityTriggered.ability record) of
+  let perTurn record = case TriggeredAbility.limit (AbilityTriggered.ability record) of
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
         TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
         TriggerLimit.Unlimited -> False
@@ -143,7 +143,7 @@ withinTriggerLimit gs =
       tally = Foldable.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
       go spent pendings = case pendings of
         [] -> []
-        pending : rest -> case limitedKey pending of
+        pending : rest -> case limitedKey gs pending of
           Nothing -> pending : go spent rest
           Just key
             | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending * allowance (PendingTrigger.ability pending) -> go spent rest
@@ -181,7 +181,12 @@ allowance ability = case TriggeredAbility.limit ability of
 --
 -- A grant is told apart by its name, drawn from its granter
 -- (Binding.acquiredFrom), so a new granter's grant is unspent; the Well Rested
--- and Tyvar the Bellicose files in data/scenarios prove it.
+-- and Tyvar the Bellicose files in data/scenarios prove it. The ability is the
+-- one printed, before any text change (CR 612.1), as
+-- Projection.printedActivatedAbility keys an activation's rider; data/scenarios'
+-- elvish-warmaster-* text-change pair proves it, spent before the change and
+-- under one, and baron-strucker-s-instruction-taken-under-one-text-change-stays-spent-under-another
+-- CR 603.2h's.
 type LimitKey = (TriggerSource.TriggerSource, Maybe PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card))
 
 limitKey :: TriggerSource.TriggerSource -> PlayerId.PlayerId -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> LimitKey
@@ -199,11 +204,24 @@ limitKey src ctrl ability =
     ability
   )
 
+-- The key a record of an ability having triggered, or of its instruction having
+-- been taken, spent.
+spentKey :: AbilityTriggered.AbilityTriggered -> LimitKey
+spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (Maybe.fromMaybe (AbilityTriggered.ability record) (AbilityTriggered.printed record))
+
+-- CR 612.1: a pending trigger's ability as printed where a text change rewrote
+-- it (AbilityTriggered.printed), and Nothing for a sourceless one, which no text
+-- change reaches.
+unrewrittenPending :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card))
+unrewrittenPending gs pending = case PendingTrigger.source pending of
+  TriggerSource.Sourceless -> Nothing
+  TriggerSource.OfObject oid -> Projection.unrewrittenTriggeredAbility oid gs (PendingTrigger.ability pending)
+
 -- The key one pending trigger spends, or Nothing when its ability prints no
 -- rider.
-limitedKey :: PendingTrigger.PendingTrigger -> Maybe LimitKey
-limitedKey pending =
-  let key = limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (PendingTrigger.ability pending)
+limitedKey :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe LimitKey
+limitedKey gs pending =
+  let key = limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (Maybe.fromMaybe (PendingTrigger.ability pending) (unrewrittenPending gs pending))
    in case TriggeredAbility.limit (PendingTrigger.ability pending) of
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.PerTurn _ -> Just key
@@ -227,7 +245,8 @@ instructionRecord controller src =
                   AbilityTriggered.controller = controller,
                   AbilityTriggered.ability = ability,
                   AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty
+                  AbilityTriggered.causers = Map.empty,
+                  AbilityTriggered.printed = TriggeredAbilitySource.printed src
                 }
             )
         TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
@@ -240,8 +259,7 @@ instructionRecord controller src =
 -- withinTriggerLimit.
 instructionSpent :: GameState.GameState -> AbilityTriggered.AbilityTriggered -> Bool
 instructionSpent gs record =
-  let key r = limitKey (AbilityTriggered.source r) (AbilityTriggered.controller r) (AbilityTriggered.ability r)
-   in Foldable.any ((== key record) . key) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
+  Foldable.any ((== spentKey record) . spentKey) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
 
 -- CR 603.2h: spend the instruction's turn.
 instructionTaken :: AbilityTriggered.AbilityTriggered -> GameState.GameState -> GameState.GameState

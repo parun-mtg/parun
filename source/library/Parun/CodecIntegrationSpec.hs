@@ -356,7 +356,8 @@ gameStateRoundTripSpec s registry corpus = do
                   AbilityTriggered.controller = S.alice,
                   AbilityTriggered.ability = ability,
                   AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty
+                  AbilityTriggered.causers = Map.empty,
+                  AbilityTriggered.printed = Nothing
                 }
          in roundTrips "a spent per-game rider" gs {GameState.history = (GameState.history gs) {History.triggeredThisGame = Seq.singleton spent}}
 
@@ -375,7 +376,8 @@ gameStateRoundTripSpec s registry corpus = do
                   AbilityTriggered.controller = S.alice,
                   AbilityTriggered.ability = ability,
                   AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty
+                  AbilityTriggered.causers = Map.empty,
+                  AbilityTriggered.printed = Nothing
                 }
          in roundTrips
               "a taken instruction"

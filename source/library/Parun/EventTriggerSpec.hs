@@ -277,7 +277,7 @@ wellRestedSpec s registry =
         [] -> Spec.assertFailure s "Acrobatic Cheerleader should declare one triggered ability"
         ability : _ -> do
           let (oid, g0) = S.addPermanent cheerleader S.alice (Setup.emptyGame S.bothPlayers)
-              record = AbilityTriggered.MkAbilityTriggered (TriggerSource.OfObject oid) S.alice ability Nothing Map.empty
+              record = AbilityTriggered.MkAbilityTriggered (TriggerSource.OfObject oid) S.alice ability Nothing Map.empty Nothing
               spent = Event.recordEvent (GameEvent.AbilityTriggered record) g0 {GameState.history = (GameState.history g0) {History.triggeredThisGame = Seq.singleton record}}
               pending n = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) S.alice ability Map.empty Nothing Nothing EventGroup.first n Map.empty Nothing
           Spec.assertEqWith s "the second of two instances still triggers" (Foldable.length (Event.withinTriggerLimit spent [pending 2])) 1

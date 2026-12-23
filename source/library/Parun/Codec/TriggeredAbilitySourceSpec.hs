@@ -64,7 +64,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.ability = ability,
           TriggeredAbilitySource.createdAt = Nothing,
           TriggeredAbilitySource.delayed = Map.empty,
-          TriggeredAbilitySource.acquisition = Acquisition.Own
+          TriggeredAbilitySource.acquisition = Acquisition.Own,
+          TriggeredAbilitySource.printed = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   -- CR 603.7a: the same record for an ability that fired from a delayed entry,
@@ -78,7 +79,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.ability = ability,
           TriggeredAbilitySource.createdAt = Just (Timestamp.MkTimestamp 3),
           TriggeredAbilitySource.delayed = Map.empty,
-          TriggeredAbilitySource.acquisition = Acquisition.Own
+          TriggeredAbilitySource.acquisition = Acquisition.Own,
+          TriggeredAbilitySource.printed = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"createdAt\":3} "
   -- CR 113.7a: the delayed declarations frozen as the ability triggered.
@@ -91,7 +93,8 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.ability = ability,
           TriggeredAbilitySource.createdAt = Nothing,
           TriggeredAbilitySource.delayed = Map.singleton (AbilityName.MkAbilityName (Text.pack "later")) ability,
-          TriggeredAbilitySource.acquisition = Acquisition.Own
+          TriggeredAbilitySource.acquisition = Acquisition.Own,
+          TriggeredAbilitySource.printed = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"delayed\":{\"later\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
   -- CR 607.5: an ability a copy effect gave its source, which is the one case
@@ -105,8 +108,23 @@ spec s = Spec.describe s "Parun.Codec.TriggeredAbilitySource" $ do
           TriggeredAbilitySource.ability = ability,
           TriggeredAbilitySource.createdAt = Nothing,
           TriggeredAbilitySource.delayed = Map.empty,
-          TriggeredAbilitySource.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 4)
+          TriggeredAbilitySource.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 4),
+          TriggeredAbilitySource.printed = Nothing
         }
       " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"acquisition\":{\"type\":\"Copied\",\"value\":4}} "
+  -- CR 612.1: the ability as printed, present only where a text change rewrote it.
+  Spec.it s "a triggered ability a text change rewrote" $
+    Common.assertCodec
+      s
+      TriggeredAbilitySource.codec
+      TriggeredAbilitySource.MkTriggeredAbilitySource
+        { TriggeredAbilitySource.source = ObjectId.MkObjectId 6,
+          TriggeredAbilitySource.ability = ability,
+          TriggeredAbilitySource.createdAt = Nothing,
+          TriggeredAbilitySource.delayed = Map.empty,
+          TriggeredAbilitySource.acquisition = Acquisition.Own,
+          TriggeredAbilitySource.printed = Just ability
+        }
+      " {\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"printed\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s TriggeredAbilitySource.codec

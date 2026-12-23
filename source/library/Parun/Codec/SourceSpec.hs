@@ -92,7 +92,8 @@ spec s = Spec.describe s "Parun.Codec.Source" $ do
               TriggeredAbilitySource.ability = TriggeredAbilitySourceSpec.ability,
               TriggeredAbilitySource.createdAt = Nothing,
               TriggeredAbilitySource.delayed = Map.empty,
-              TriggeredAbilitySource.acquisition = Acquisition.Own
+              TriggeredAbilitySource.acquisition = Acquisition.Own,
+              TriggeredAbilitySource.printed = Nothing
             }
       )
       " {\"type\":\"OfTrigger\",\"value\":{\"source\":6,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
