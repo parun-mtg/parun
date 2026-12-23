@@ -94,12 +94,8 @@
                   {
                     "effects": [
                       {
-                        "type": "LoseLife",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          },
                           "quantity": {
                             "type": "Count",
                             "value": {
@@ -132,6 +128,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "equipment"
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "equipment"
                           }
                         }
                       },
@@ -143,37 +153,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Equipment"
-                                  },
-                                  {
-                                    "type": "IsAttachedTo",
-                                    "value": {
-                                      "type": "Source"
-                                    }
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "equipment"
                           }
                         }
                       }

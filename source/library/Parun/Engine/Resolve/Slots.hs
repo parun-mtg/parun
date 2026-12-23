@@ -4260,6 +4260,26 @@ clauseSlots clause =
       maybe Map.empty conditionSlots (Clause.condition clause)
     ]
 
+-- Every slot a mode reads but those holding a number an earlier instruction of
+-- the same clause worked out (workedOutSlots): what it is told. A clause's
+-- instructions are followed together or not at all, in order (CR 608.2c), so
+-- the earlier one has run.
+outsideSlots :: Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set SlotName.SlotName
+outsideSlots mode =
+  let instruction (inside, outside) effect = (Set.union inside (workedOutSlots effect), Set.union outside (Set.difference (Map.keysSet (slotsOf effect)) inside))
+      ofClause clause = Set.union (Map.keysSet (clauseSlots clause {Clause.effects = mempty})) (snd (Foldable.foldl' instruction (Set.empty, Set.empty) (Clause.effects clause)))
+   in Set.union
+        (Foldable.foldMap ofClause (Mode.clauses mode))
+        (Foldable.foldMap (Map.keysSet . targetSlotSlots) (Mode.targetSlots mode))
+
+-- The slots an instruction binds that hold a number worked out off the board
+-- and nothing it did. Every other effect answers none, the safe direction: a
+-- batch reading what it binds is still asked about (Engine.orderInert).
+workedOutSlots :: Effect.Effect card ability -> Set.Set SlotName.SlotName
+workedOutSlots effect = case effect of
+  Effect.BindAmount payload -> Set.singleton (BindAmount.slot payload)
+  _ -> Set.empty
+
 -- Every slot a CR 118.12 gate reads, wherever it rides (a clause, or a CR
 -- 608.2f loop's ForEach.payGate). Its payer; its "for each" multiplier
 -- (Parun.Types.PayGate.perEach) and its chosen X (PayGate.x), which payGatePaidBy

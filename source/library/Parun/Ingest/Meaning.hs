@@ -220,7 +220,8 @@ sourced v = case v of
   _ -> v
 
 -- | An amount worked out first for the one instruction after it, which may
--- change its objects in more than one way, as that instruction's own.
+-- change its objects in more than one way, as that instruction's own; and for
+-- several, in a slot of one name, which means nothing.
 worked :: Value.Value -> Value.Value
 worked effects = case effects of
   Value.Array (Array.MkArray (bound : used))
@@ -235,6 +236,16 @@ worked effects = case effects of
               Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (filled x)) ps))
               _ -> v
          in Value.array (fmap filled used)
+    | tagOf bound == Just "BindAmount",
+      Just fs <- fields bound >>= lookup "value" >>= fields,
+      Just slot <- lookup "slot" fs ->
+        let named v = case v of
+              _ | v == tagged "InSlot" slot -> tagged "InSlot" (Value.string "counted")
+              Value.Array (Array.MkArray vs) -> Value.array (fmap named vs)
+              Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (named x)) ps))
+              _ -> v
+         in Value.array (tagged "BindAmount" (object (("slot", Value.string "counted") : filter ((/= "slot") . fst) fs)) : fmap named used)
+    | otherwise -> Value.array (bound : elements (worked (Value.array used)))
   _ -> effects
 
 -- | A conjunction without "you control".

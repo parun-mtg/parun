@@ -438,7 +438,7 @@ entering =
       failing = Grammar.partial (\c -> Just (tapped, Just c)) (\(r, c) -> Monad.guard (r == tapped) *> c)
       holding :: Grammar a -> Grammar (a, Maybe Condition.Type.Condition)
       holding g = Grammar.partial (\(r, c) -> Just (r, Just c)) (\(r, c) -> fmap ((,) r) c) (Grammar.both g (Grammar.before " if " Condition.condition))
-      with = Grammar.before "with " (Count.defining laden)
+      with = Grammar.before "with " (Count.defining (const id) (const Nothing) laden)
       -- "That player", after "as ~ enters, choose an opponent".
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s

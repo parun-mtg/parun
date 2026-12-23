@@ -129,12 +129,8 @@
                   {
                     "effects": [
                       {
-                        "type": "Draw",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
                           "quantity": {
                             "type": "Quotient",
                             "value": {
@@ -178,6 +174,20 @@
                               },
                               "rounding": "Down"
                             }
+                          },
+                          "slot": "halfArtifacts"
+                        }
+                      },
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "halfArtifacts"
                           }
                         }
                       },
@@ -189,48 +199,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Quotient",
-                            "value": {
-                              "divisor": {
-                                "type": "Literal",
-                                "value": 2
-                              },
-                              "quantity": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Artifact"
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "AnyPlayer"
-                                      },
-                                      "zone": "Battlefield"
-                                    }
-                                  }
-                                }
-                              },
-                              "rounding": "Down"
-                            }
+                            "type": "InSlot",
+                            "value": "halfArtifacts"
                           }
                         }
                       }

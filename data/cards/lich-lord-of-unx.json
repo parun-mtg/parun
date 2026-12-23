@@ -116,12 +116,8 @@
                   {
                     "effects": [
                       {
-                        "type": "LoseLife",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "InSlot",
-                            "value": "target"
-                          },
                           "quantity": {
                             "type": "Count",
                             "value": {
@@ -155,6 +151,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "zombies"
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "zombies"
                           }
                         }
                       },
@@ -166,38 +176,8 @@
                             "value": "target"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Zombie"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "zombies"
                           }
                         }
                       }

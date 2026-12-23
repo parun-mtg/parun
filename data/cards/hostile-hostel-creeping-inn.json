@@ -271,12 +271,8 @@
                   {
                     "effects": [
                       {
-                        "type": "LoseLife",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "Opponent"
-                          },
                           "quantity": {
                             "type": "Count",
                             "value": {
@@ -309,6 +305,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "creatureCards"
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "creatureCards"
                           }
                         }
                       },
@@ -320,37 +330,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "IsExiledWithSource",
-                                    "value": {
-                                      "type": "OwnAbilities"
-                                    }
-                                  },
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Exile"
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "creatureCards"
                           }
                         }
                       }

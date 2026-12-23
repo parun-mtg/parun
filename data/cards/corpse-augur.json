@@ -43,12 +43,8 @@
                   {
                     "effects": [
                       {
-                        "type": "Draw",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
                           "quantity": {
                             "type": "Count",
                             "value": {
@@ -70,6 +66,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "creatureCards"
+                        }
+                      },
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "creatureCards"
                           }
                         }
                       },
@@ -81,26 +91,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "InSlot",
-                                    "value": "target"
-                                  },
-                                  "zone": "Graveyard"
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "creatureCards"
                           }
                         }
                       }

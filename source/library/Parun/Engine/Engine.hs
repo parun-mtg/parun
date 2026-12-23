@@ -1463,13 +1463,14 @@ interchangeable entries = case entries of
 -- the engine's canonical order without asking? Five conditions -- no intervening
 -- "if" (CR 603.4), which is re-checked as the ability resolves; one mode and a
 -- ChooseExactly 1 selection, so CR 603.3c / 700.2b has nothing to announce; no
--- target slots, CR 603.3d importing CR 601.2c; the mode reads NO slot at all
--- (Resolve.modeSlots); and that answer is complete (Resolve.slotsAreExhaustive),
--- which is where an opcode carrying a nested payload has to be caught. Reading no
--- slot AT ALL rather than "no slot that varies across the batch" is deliberately
--- conservative -- Binding.you and Binding.triggerSource are constant across a
--- batch of equal entries -- so do not widen it without a card that needs the
--- width. Not a case on any effect's IDENTITY.
+-- target slots, CR 603.3d importing CR 601.2c; the mode reads NO slot but a
+-- number it worked out itself (Resolve.outsideSlots), as Sanctum of Stone Fangs
+-- reads its X; and that answer is complete (Resolve.slotsAreExhaustive), which
+-- is where an opcode carrying a nested payload has to be caught. Reading no
+-- other slot AT ALL rather than "no slot that varies across the batch" is
+-- deliberately conservative -- Binding.you and Binding.triggerSource are
+-- constant across a batch of equal entries -- so do not widen it without a card
+-- that needs the width. Not a case on any effect's IDENTITY.
 orderInert :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
 orderInert ability =
   let modal = TriggeredAbility.modal ability
@@ -1478,7 +1479,7 @@ orderInert ability =
         && case Foldable.toList (Modal.Type.modes modal) of
           [mode] ->
             Map.null (Mode.targetSlots mode)
-              && Map.null (Resolve.modeSlots mode)
+              && Set.null (Resolve.outsideSlots mode)
               && Foldable.all Resolve.slotsAreExhaustive (Mode.allEffects mode)
           _ -> False
 

@@ -192,12 +192,8 @@
                   {
                     "effects": [
                       {
-                        "type": "LoseLife",
+                        "type": "BindAmount",
                         "value": {
-                          "player": {
-                            "type": "InSlot",
-                            "value": "target"
-                          },
                           "quantity": {
                             "type": "Times",
                             "value": {
@@ -240,6 +236,20 @@
                                 }
                               }
                             }
+                          },
+                          "slot": "twiceArtifacts"
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "quantity": {
+                            "type": "InSlot",
+                            "value": "twiceArtifacts"
                           }
                         }
                       },
@@ -251,47 +261,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "Times",
-                            "value": {
-                              "factor": {
-                                "type": "Literal",
-                                "value": 2
-                              },
-                              "quantity": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasCardType",
-                                        "value": "Artifact"
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "AnyPlayer"
-                                      },
-                                      "zone": "Battlefield"
-                                    }
-                                  }
-                                }
-                              }
-                            }
+                            "type": "InSlot",
+                            "value": "twiceArtifacts"
                           }
                         }
                       }
