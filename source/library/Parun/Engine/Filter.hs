@@ -110,6 +110,7 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
@@ -121,6 +122,7 @@ import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SelfInclusion as SelfInclusion
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StickerContent as StickerContent
@@ -136,7 +138,6 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
@@ -1627,6 +1628,9 @@ data Context = MkContext
     -- active team under shared team turns -- for ControlledByRole Active.
     -- Filled by contextIn from the game it reads (Turn.activePlayers).
     activePlayers :: [PlayerId.PlayerId],
+    -- CR 726.3 / 727.3: the player who has a designation, for ControlledByRole
+    -- Holding. Filled by contextIn (Turn.holderOf); empty, nobody has any.
+    designee :: SoleDesignation.SoleDesignation -> Maybe PlayerId.PlayerId,
     -- CR 800.5 / 103.1: the players still in the game in seating order, each
     -- seated to the left of the one before and the first to the left of the
     -- last, for ControllerRelation.Neighbor. Filled by contextIn; empty, every
@@ -2349,22 +2353,25 @@ data Context = MkContext
 --
 -- CR 102.1's active-player role (ControlledByRole Active, Nettling Imp;
 -- IsPlayerInRole Active, Cmdr. Troi) reads the empty `activePlayers` here and
--- matches nothing. What keeps a card out of that position is construction rather
--- than a lint: every engine Context built over a game comes from contextIn below,
--- which fills it, leaving only Parun.Engine.Projection.View's slot-amount view,
--- which judges no controller and no player.
+-- matches nothing, as a designation's holder (Azure Fleet Admiral) does off
+-- the empty `designee`. What keeps a card out of that position is construction
+-- rather than a lint: every engine Context built over a game comes from
+-- contextIn below, which fills both, leaving only
+-- Parun.Engine.Projection.View's slot-amount view, which judges no controller
+-- and no player.
 -- An atom added
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
--- 805.4a), its draft notes (CR 905.2b), what was exiled before it (CR
--- 607.2n), its players (CR 109.5) and who is still seated (CR 800.5)
--- filled from the state, the facts about the table a match may ask.
+-- 805.4a), who has each designation (CR 726.3, 727.3), its draft notes (CR
+-- 905.2b), what was exiled before it (CR 607.2n), its players (CR 109.5) and
+-- who is still seated (CR 800.5) filled from the state, the facts about the
+-- table a match may ask.
 contextIn :: GameState.GameState -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerRecords = GameState.players gs}
+contextIn gs p s = (contextFor (GameSettings.teams (MatchScope.settings (GameState.match gs))) p s) {activePlayers = Turn.activePlayers gs, designee = \designation -> Turn.holderOf designation gs, seated = filter (\pid -> maybe False ((== Status.Playing) . Player.status) (Map.lookup pid (GameState.players gs))) (GameState.seating gs), draftNotes = fmap Player.draftNotes (GameState.players gs), exiledBeforeGame = GameState.exiledBeforeGame gs, playerRecords = GameState.players gs}
 
 -- CR 122.6 / 122.6a: how many counters of this kind, or of any kind for
 -- Nothing, moved this way on the candidate earlier this turn, a put's putter
@@ -4086,13 +4093,15 @@ windowPlayer which context = case which of
   WhichTurn.TheirLastTurn -> recipient context
   WhichTurn.ThisGame -> Nothing
 
--- | The players the Context hands a role: its active players (CR 102.1 / 805.4a)
--- or its defending players (CR 506.2 / 508.5). The one reading
+-- | The players the Context hands a role: its active players (CR 102.1 / 805.4a),
+-- its defending players (CR 506.2 / 508.5) or a designation's holder (CR 726.3
+-- / 727.3). The one reading
 -- ControlledByRole and IsPlayerInRole share.
-roleHolders :: Context -> TurnRole.TurnRole -> [PlayerId.PlayerId]
+roleHolders :: Context -> PlayerRole.PlayerRole -> [PlayerId.PlayerId]
 roleHolders context role = case role of
-  TurnRole.Active -> activePlayers context
-  TurnRole.Defending -> defendingPlayers context
+  PlayerRole.Active -> activePlayers context
+  PlayerRole.Defending -> defendingPlayers context
+  PlayerRole.Holding designation -> Maybe.maybeToList (designee context designation)
 
 -- Parun.Types.ActivationCriteria asked of an ability's facts. Each is compared
 -- and never inspected further. The one reading of every criterion, shared by

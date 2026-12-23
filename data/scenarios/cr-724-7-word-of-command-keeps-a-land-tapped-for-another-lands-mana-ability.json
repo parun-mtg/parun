@@ -1,0 +1,213 @@
+{
+  "description": "CR 724.7 Word of Command keeps a land tapped to pay for another land's mana ability, and the mana of it the cost leaves",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Word of Command",
+            "label": "woc"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          },
+          {
+            "card": "Island",
+            "label": "spare"
+          },
+          {
+            "card": "Sungrass Prairie",
+            "label": "prairie"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          },
+          {
+            "card": "Mountain",
+            "label": "decoy"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$woc",
+          "mana": [
+            "$s1",
+            "$s2"
+          ]
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": "Pass",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardFromAmong",
+          "with": "$elves"
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$prairie"
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$swamp"
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Llanowar Elves"
+          ]
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$swamp",
+          "tapped": true
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$prairie",
+          "tapped": true
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$spare",
+          "tapped": false
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "bob",
+          "is": [
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "White"
+              },
+              "tags": [
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ]
+        }
+      },
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice"
+    }
+  ],
+  "note": "Sungrass Prairie's {1} is the Swamp's mana, and its {G}{W} pays {G}: some of its mana is spent, so it stands with the {W}."
+}

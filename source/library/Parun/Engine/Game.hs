@@ -144,7 +144,6 @@ import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
-import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
@@ -661,6 +660,7 @@ blankScratch =
       Scratch.openSearches = Seq.empty,
       Scratch.activating = [],
       Scratch.casting = [],
+      Scratch.mustCast = Set.empty,
       Scratch.replacementAcquisitions = Map.empty,
       Scratch.substituting = Map.empty,
       Scratch.spentReplacements = Set.empty,
@@ -825,7 +825,7 @@ choose p = do
     _ -> LoopTally.restart
   pure answer
 
--- | CR 734.1: notes why `pid`'s cast, activation or combat declaration was
+-- | CR 734.1: notes why `pid`'s action at priority or combat declaration was
 -- reversed, once the reversal has put back the state the action began in
 -- (Bookkeeping.undone).
 noteUndoing :: PlayerId.PlayerId -> Undoing.Undoing -> Game.Game ()
@@ -3814,12 +3814,6 @@ primaryOf gs pid =
            ) of
         primary : _ -> primary
         [] -> pid
-
--- | CR 726.3 / 727.3: the one player who has the designation, if any.
-holderOf :: SoleDesignation.SoleDesignation -> GameState.GameState -> Maybe PlayerId.PlayerId
-holderOf designation gs = case designation of
-  SoleDesignation.Crown crown -> Map.lookup crown (GameState.crowns gs)
-  SoleDesignation.Initiative -> GameState.initiative gs
 
 -- CR 726.4 / 727.4: who a departing holder's monarch or initiative passes to --
 -- the active player, else the next player in turn order, `eligible` answering

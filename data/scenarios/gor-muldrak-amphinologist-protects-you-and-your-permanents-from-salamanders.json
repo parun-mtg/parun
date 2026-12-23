@@ -1,6 +1,6 @@
 {
   "board": {
-    "active": "bob",
+    "active": "alice",
     "seats": [
       {
         "battlefield": [
@@ -10,7 +10,8 @@
           },
           {
             "card": "Memnite",
-            "label": "mine"
+            "label": "mine",
+            "ready": true
           }
         ],
         "library": [
@@ -41,6 +42,9 @@
             "card": "Amphin Cutthroat",
             "label": "sal",
             "ready": true
+          },
+          {
+            "card": "Grizzly Bears"
           }
         ],
         "library": [
@@ -69,22 +73,35 @@
     "step": "BeginningOfCombat"
   },
   "description": "You have protection from Salamanders: their damage to you is prevented, and your permanents cannot be blocked by them",
+  "note": "Grizzly Bears could block, so the declaration is asked; Amphin Cutthroat could not.",
   "timeline": [
     {
       "do": {
         "Attack": [
-          "$sal"
+          "$mine"
         ]
       },
-      "player": "bob",
+      "player": "alice",
       "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "Block": {
+          "$sal": [
+            "$mine"
+          ]
+        }
+      },
+      "step": "DeclareBlockers",
       "turn": 1
     },
     {
       "do": {
         "Block": {}
       },
-      "player": "alice",
+      "player": "bob",
       "step": "DeclareBlockers",
       "turn": 1
     },
@@ -105,9 +122,38 @@
           "object": "$mine"
         }
       },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$sal"
+        ]
+      },
       "player": "bob",
       "step": "DeclareAttackers",
-      "turn": 1
+      "turn": 2
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 2
     },
     {
       "check": {
@@ -118,7 +164,7 @@
       },
       "player": "bob",
       "step": "EndOfCombat",
-      "turn": 1
+      "turn": 2
     }
   ]
 }

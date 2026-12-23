@@ -113,7 +113,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 601.2e / 107.3c / 202.3e: Electrodominance at X 2 offers Spoils of War through carol's X 1, but alice chooses bob, X 3, mana value 4, so the cast is taken back",
+  "description": "CR 601.2e / 107.3c / 202.3e: Electrodominance at X 2 offers Spoils of War through carol's X 1, but alice chooses bob, X 3, mana value 4, so the cast is taken back, and offered again",
   "note": "Bob's graveyard holds 3 creature cards, carol's 1. Differs from the control only in the opponent chosen.",
   "timeline": [
     {
@@ -152,6 +152,17 @@
         "Answer": {
           "prompt": "ChooseOpponent",
           "with": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OfferedCast",
+          "with": "Declines"
         }
       },
       "player": "alice",

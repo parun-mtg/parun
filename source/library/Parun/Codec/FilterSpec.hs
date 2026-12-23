@@ -73,6 +73,7 @@ import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -84,7 +85,6 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.Trait as Trait
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.Zone as Zone
 
 -- | The `keyword` parameter is instantiated at 'Keyword.Keyword', the only
@@ -172,19 +172,19 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.ControlledByRole TurnRole.Defending)
+      (Filter.ControlledByRole PlayerRole.Defending)
       " {\"type\":\"ControlledByRole\",\"value\":\"Defending\"} "
   Spec.it s "ControlledByRole Active" $
     Common.assertCodec
       s
       codec
-      (Filter.ControlledByRole TurnRole.Active)
+      (Filter.ControlledByRole PlayerRole.Active)
       " {\"type\":\"ControlledByRole\",\"value\":\"Active\"} "
   Spec.it s "IsPlayerInRole Active" $
     Common.assertCodec
       s
       codec
-      (Filter.IsPlayerInRole TurnRole.Active)
+      (Filter.IsPlayerInRole PlayerRole.Active)
       " {\"type\":\"IsPlayerInRole\",\"value\":\"Active\"} "
   Spec.it s "HeldByBound" $
     Common.assertCodec

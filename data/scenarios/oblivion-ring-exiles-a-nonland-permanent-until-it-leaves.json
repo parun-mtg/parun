@@ -1,5 +1,5 @@
 {
-  "description": "CR 603.2 / 603.6c / 610.3: Oblivion Ring exiles another target nonland permanent and returns it under its owner's control when the Ring leaves the battlefield",
+  "description": "CR 603.2 / 603.6c / 607.2a: Oblivion Ring exiles another target nonland permanent and returns it under its owner's control when the Ring leaves the battlefield",
   "note": "Bob's Forest, a land, and the Ring itself are not legal targets. Naturalize destroys the Ring and Bob's Hill Giant comes back to Bob.",
   "board": {
     "active": "alice",

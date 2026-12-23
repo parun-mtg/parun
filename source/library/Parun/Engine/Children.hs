@@ -141,6 +141,7 @@ import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CommanderColors as CommanderColors
 import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
@@ -160,6 +161,7 @@ import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyChoice as CopyChoice
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
@@ -265,6 +267,7 @@ import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryBlock as EntryBlock
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.EntryFlip as EntryFlip
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryOption as EntryOption
@@ -375,12 +378,15 @@ import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
+import qualified Parun.Types.ManaInstead as ManaInstead
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRider as ManaRider
 import qualified Parun.Types.ManaRiderEffect as ManaRiderEffect
 import qualified Parun.Types.ManaSpecification as ManaSpecification
+import qualified Parun.Types.ManaSpent as ManaSpent
+import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
 import qualified Parun.Types.Measures as Measures
@@ -646,7 +652,10 @@ data Children keyword f = MkChildren
     -- recipients through player and nest.
     scope :: Scope.Scope keyword -> f (Scope.Scope keyword),
     -- | A player reference, whole.
-    player :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef
+    player :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
+    -- | A colour a node states as a colour word (CR 612.2): the mana symbols it
+    -- looks for (CR 107.4), the mana spent it counts (CR 601.2h).
+    colorWord :: Color.Color -> f Color.Color
   }
 
 -- | Every child left as it is: the base a walk overrides.
@@ -662,7 +671,8 @@ leaves =
       member = pure,
       redirected = pure,
       scope = pure,
-      player = pure
+      player = pure,
+      colorWord = pure
     }
 
 -- | Every nested Filter, connective or nest alike, handed to one recursion.
@@ -695,7 +705,7 @@ filterChildren children predicate = case predicate of
   Filter.Measures measures -> fmap Filter.Measures (measuresChildren children measures)
   Filter.MeasureParity {} -> pure predicate
   Filter.ManaCostRepeatsSymbol -> pure predicate
-  Filter.ManaCostHasSymbol _ -> pure predicate
+  Filter.ManaCostHasSymbol kind -> fmap Filter.ManaCostHasSymbol (manaSymbolKindChildren (colorWord children) kind)
   Filter.HasManaCost _ -> pure predicate
   -- ONE: a neighbor of the one player the slot binds.
   Filter.HeldBy holder (ControllerRelation.Neighbor neighbor (Just name)) -> fmap (Filter.HeldBy holder . ControllerRelation.Neighbor neighbor . Just) (slot children SlotArity.One name)
@@ -943,6 +953,52 @@ designatorChildren children designator = case designator of
   KeywordDesignator.Printed _ -> pure designator
   KeywordDesignator.OfInstance k n -> fmap (\renamed -> KeywordDesignator.OfInstance renamed n) (keyword children k)
 
+-- | A mana type's colour, where it has one (CR 106.1b).
+manaTypeChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaType.ManaType -> f ManaType.ManaType
+manaTypeChildren onColorWord manaType = case manaType of
+  ManaType.Colored color -> fmap ManaType.Colored (onColorWord color)
+  ManaType.Colorless -> pure manaType
+
+-- | The mana a clause speaks of, whose colour is always stated as a word
+-- (Omnath, Locus of Mana's "green mana").
+manaFilterChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaFilter.ManaFilter -> f ManaFilter.ManaFilter
+manaFilterChildren onColorWord f = case f of
+  ManaFilter.Any -> pure f
+  ManaFilter.OfType manaType -> fmap ManaFilter.OfType (manaTypeChildren onColorWord manaType)
+  ManaFilter.NotOfType manaType -> fmap ManaFilter.NotOfType (manaTypeChildren onColorWord manaType)
+  -- A production tag is no colour word.
+  ManaFilter.Produced _ -> pure f
+
+-- | A mana type's colour, visited only where a word states it.
+wordedManaTypeChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ColorWording.ColorWording -> ManaType.ManaType -> f ManaType.ManaType
+wordedManaTypeChildren onColorWord wording manaType = case wording of
+  ColorWording.Written -> manaTypeChildren onColorWord manaType
+  ColorWording.Unwritten -> pure manaType
+
+-- | The mana a ManaR row produces instead.
+manaInsteadChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaInstead.ManaInstead -> f ManaInstead.ManaInstead
+manaInsteadChildren onColorWord instead = case instead of
+  ManaInstead.OfType manaType wording -> fmap (\visited -> ManaInstead.OfType visited wording) (wordedManaTypeChildren onColorWord wording manaType)
+  ManaInstead.AnyColor -> pure instead
+  ManaInstead.ChosenColor -> pure instead
+
+-- | The mana spent that a count reads.
+manaSpentChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSpent.ManaSpent -> f ManaSpent.ManaSpent
+manaSpentChildren onColorWord spent = case spent of
+  ManaSpent.Total -> pure spent
+  ManaSpent.OfType manaType portion wording -> fmap (\visited -> ManaSpent.OfType visited portion wording) (wordedManaTypeChildren onColorWord wording manaType)
+  ManaSpent.Colors -> pure spent
+  ManaSpent.Tagged _ -> pure spent
+
+-- | A kind of mana symbol, whose colour is always stated as a word (Light from
+-- Within's "each white mana symbol").
+manaSymbolKindChildren :: (Applicative f) => (Color.Color -> f Color.Color) -> ManaSymbolKind.ManaSymbolKind -> f ManaSymbolKind.ManaSymbolKind
+manaSymbolKindChildren onColorWord kind = case kind of
+  ManaSymbolKind.VariableSymbol -> pure kind
+  ManaSymbolKind.ColorlessSymbol -> pure kind
+  ManaSymbolKind.PhyrexianSymbol -> pure kind
+  ManaSymbolKind.ColoredSymbol color -> fmap ManaSymbolKind.ColoredSymbol (traverse onColorWord color)
+
 -- | A Quantity's immediate children, each through its visitor.
 quantityChildren :: (Applicative f) => Children Keyword.Keyword f -> Quantity.Quantity -> f Quantity.Quantity
 quantityChildren children quantity =
@@ -958,7 +1014,7 @@ quantityChildren children quantity =
         Quantity.Literal _ -> pure quantity
         Quantity.Measure _ -> pure quantity
         Quantity.Intensity -> pure quantity
-        Quantity.ManaSymbolCount _ -> pure quantity
+        Quantity.ManaSymbolCount kind -> fmap Quantity.ManaSymbolCount (manaSymbolKindChildren (colorWord children) kind)
         -- AMOUNT, for each of the six: the slot's number (Binding.amountOf), its
         -- division (CR 601.2d), whether it is bound at all (CR 701.4b), or a tally,
         -- never one recipient, so none reaches Filter.soleInSlot.
@@ -1014,7 +1070,7 @@ quantityChildren children quantity =
           NoteReading.Latest -> pure quantity
           NoteReading.TotalFor ref -> fmap (Quantity.NotedNumber . NoteReading.TotalFor) (player children ref)
           NoteReading.GreatestThisTurn -> pure quantity
-        Quantity.ManaSpent _ -> pure quantity
+        Quantity.ManaSpent spent -> fmap Quantity.ManaSpent (manaSpentChildren (colorWord children) spent)
         Quantity.WasToken -> pure quantity
         Quantity.WasAttacking _ -> pure quantity
         Quantity.WasBlocking _ -> pure quantity
@@ -1261,7 +1317,7 @@ effectChildren c effect = case effect of
           <*> pure upTo
           <*> pure destination
           <*> fmap Map.fromList (traverse (\(kind, count) -> (,) <$> onCounterKind c kind <*> onQuantity c count) (Map.toList counters))
-          <*> traverse (entryControllerChildren (onPlayer c)) under
+          <*> traverse (entryControllerChildren (onPlayer c) (onSlot c)) under
           <*> traverse (onSlot c) subject
           <*> traverse (onSlot c) named
           <*> traverse (onSlot c) handSlot
@@ -2520,6 +2576,7 @@ costAmountChildren :: (Applicative f) => CostChildren keyword f -> CostAmount.Co
 costAmountChildren c amount = case amount of
   CostAmount.Fixed _ -> pure amount
   CostAmount.Announced announced -> CostAmount.Announced <$> costSlot c announced
+  CostAmount.PlayerCount _ -> pure amount
 
 -- | How many objects a component takes: only an exact amount holds a child.
 objectCountChildren :: (Applicative f) => CostChildren keyword f -> ObjectCount.ObjectCount -> f ObjectCount.ObjectCount
@@ -2635,7 +2692,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.IncreaseMaximumHandSize _ -> pure effect
   PlayerEffect.IncreaseDevotion _ -> pure effect
   PlayerEffect.ReduceMaximumHandSize _ -> pure effect
-  PlayerEffect.DontLoseUnspentMana which becomes -> (\named -> PlayerEffect.DontLoseUnspentMana named becomes) <$> playerManaFilter c which
+  PlayerEffect.DontLoseUnspentMana which becomes -> PlayerEffect.DontLoseUnspentMana <$> playerManaFilter c which <*> traverse (manaTypeChildren (playerColor c)) becomes
   PlayerEffect.LoseLifeForUnspentMana -> pure effect
   PlayerEffect.MayPayLifeForMana _ _ -> pure effect
   PlayerEffect.MayPayLifeForSymbol _ -> pure effect
@@ -2711,7 +2768,7 @@ playerEffectChildren c effect = case effect of
       (\f -> PlayerEffect.Cant (ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing f) which)) <$> playerFilter c criterion
     ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife _ -> pure effect
     ForbiddenAct.GainLife -> pure effect
-    ForbiddenAct.LoseLife -> pure effect
+    ForbiddenAct.LoseLife _ -> pure effect
     ForbiddenAct.MoreThanEachTurn {} -> pure effect
     ForbiddenAct.BecomeMonarch -> pure effect
     ForbiddenAct.CausedTo (ForbiddenCausing.MkForbiddenCausing act cause kind matching) ->
@@ -2804,7 +2861,8 @@ data ReplacementChildren card ability effect f = MkReplacementChildren
     replacementKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | A subtype an entry option adds (CR 208.2b) or a choice of a quality lists (CR 205.3).
     replacementSubtype :: Subtype.Subtype -> f Subtype.Subtype,
-    -- | A colour a choice of a quality lists (CR 105.1).
+    -- | A colour a choice of a quality lists (CR 105.1), or a mana replacement
+    -- states as a word (CR 106.12b).
     replacementColor :: Color.Color -> f Color.Color,
     -- | A counter kind (CR 122.1), whole.
     replacementCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
@@ -2886,7 +2944,7 @@ replacementEffectChildren c replacement = case replacement of
   ReplacementEffect.CounteringR (CounteringR.MkCounteringR whose instead) -> fmap ReplacementEffect.CounteringR (CounteringR.MkCounteringR <$> replacementWhose c whose <*> traverse (replacementEffect c) instead)
   ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR whose cause rewrite) ->
     fmap ReplacementEffect.PlaneswalkR (PlaneswalkR.MkPlaneswalkR <$> replacementWhose c whose <*> pure cause <*> planeswalkRewriteChildren c rewrite)
-  ReplacementEffect.ManaR (ManaR.MkManaR matching produces amount atLeast producer whose which) -> fmap ReplacementEffect.ManaR (ManaR.MkManaR <$> replacementFilter c matching <*> pure produces <*> pure amount <*> pure atLeast <*> pure producer <*> pure whose <*> pure which)
+  ReplacementEffect.ManaR (ManaR.MkManaR matching produces amount atLeast producer whose which) -> fmap ReplacementEffect.ManaR (ManaR.MkManaR <$> replacementFilter c matching <*> traverse (manaInsteadChildren (replacementColor c)) produces <*> pure amount <*> pure atLeast <*> pure producer <*> pure whose <*> manaFilterChildren (replacementColor c) which)
   ReplacementEffect.PhaseR (PhaseR.MkPhaseR (PhasePattern.MkPhasePattern which whose) rewrite) ->
     fmap ReplacementEffect.PhaseR (PhaseR.MkPhaseR . PhasePattern.MkPhasePattern which <$> replacementWhose c whose <*> phaseRewriteChildren c rewrite)
 
@@ -4622,7 +4680,7 @@ entryRidersChildren c (EntryRiders.MkEntryRiders tapped attacking blocking trans
         <*> traverse block blocking
         <*> pure transformed
         <*> traverseEntryCounters counters
-        <*> entryControllerChildren (copyPlayer c) under
+        <*> entryControllerChildren (copyPlayer c) (copySlot c) under
         <*> pure exiledFaceDown
         <*> traverse host attachedTo
         <*> traverse (faceDownStateChildren c) faceDown
@@ -4641,12 +4699,13 @@ searchPortionChildren c portion = case portion of
   SearchPortion.Among named -> SearchPortion.Among <$> onSlot c named
 
 -- | Who puts an entry there and whose control it is under (CR 110.2a): the
--- named player, by the walk's player visit. An owner is left as it is.
-entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> EntryController.EntryController -> f EntryController.EntryController
-entryControllerChildren onWho u = case u of
+-- named players and slot, by the walk's visits. An owner is left as it is.
+entryControllerChildren :: (Applicative f) => (PlayerRef.PlayerRef -> f PlayerRef.PlayerRef) -> (SlotName.SlotName -> f SlotName.SlotName) -> EntryController.EntryController -> f EntryController.EntryController
+entryControllerChildren onWho onNamed u = case u of
   EntryController.Instructed who -> EntryController.Instructed <$> onWho who
   EntryController.EachOwner -> pure u
   EntryController.Stated who -> EntryController.Stated <$> traverse onWho who
+  EntryController.Divided (EntryDivision.MkEntryDivision putter named under) -> fmap EntryController.Divided (EntryDivision.MkEntryDivision <$> onWho putter <*> onNamed named <*> onWho under)
 
 -- | A face-down state's listing (CR 708.2). Why it is face down and the events
 -- turning it up are left as they are.
@@ -4887,6 +4946,15 @@ choiceAhead :: Effect.Effect card ability -> Bool
 choiceAhead effect = case effect of
   Effect.ChoosePermanents {} -> True
   Effect.Divide {} -> True
+  _ -> False
+
+-- CR 608.2g: an instruction that offers a cast or a play, which is carried out
+-- by the spell cast or the land played and nothing else.
+offersPlay :: Effect.Effect card ability -> Bool
+offersPlay effect = case effect of
+  Effect.OfferCast {} -> True
+  Effect.OfferNamedCopy named -> OfferNamedCopy.choice named == CopyChoice.CastOne
+  Effect.OfferNotedCopy {} -> True
   _ -> False
 
 -- CR 608.2d: an instruction that makes a choice and takes no action: a choice

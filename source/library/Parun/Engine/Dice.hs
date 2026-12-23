@@ -188,6 +188,7 @@ readsNoStater cost =
         CostComponent.TapPermanents tap -> case TapPermanents.count tap of
           CostAmount.Fixed _ -> candidateOnly (TapPermanents.whichPermanents tap)
           CostAmount.Announced _ -> False
+          CostAmount.PlayerCount _ -> False
         _ -> False
       candidateOnly f = case f of
         Filter.And fs -> Foldable.all candidateOnly fs

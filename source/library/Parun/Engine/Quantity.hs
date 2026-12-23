@@ -597,7 +597,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- this comparison by accident and would be the wrong claim about the rule.
         Quantity.IsMonarch (Crowned.MkCrowned designation ref) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> Game.holderOf designation gs == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Turn.holderOf designation gs == Just pid) pids then 1 else 0)
         -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
         -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
         -- entry still stored is unfired. Summed over the named seats.
@@ -889,7 +889,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           -- the mana the payer spent on X (Object.manaSpentOnX), 0 where none
           -- was. A unit counts by the type it IS, not one a spend-as-though
           -- clause let it pay as (CR 609.4b).
-          ManaSpent.OfType manaType portion ->
+          ManaSpent.OfType manaType portion _ ->
             let spentOn = case portion of
                   CostPortion.TotalCost -> Filter.manaSpent
                   CostPortion.OnX -> Filter.manaSpentOnX
@@ -1984,7 +1984,7 @@ hasRead wanted quantity = case quantity of
     -- A type read over the whole cost reads the total X's mana is part of
     -- (Bladecoil Serpent's "for each {U}{U} spent to cast it"), never X's
     -- share alone, so the payer is not asked which mana paid X.
-    ManaSpent.OfType _ portion -> case portion of
+    ManaSpent.OfType _ portion _ -> case portion of
       CostPortion.OnX -> wanted == StaticRead.ReadsManaSpentOnX
       CostPortion.TotalCost -> wanted == StaticRead.ReadsManaSpent
     -- The colors of the whole cost's mana, X's among them (Chamber Sentry).

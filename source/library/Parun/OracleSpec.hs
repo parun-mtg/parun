@@ -50,6 +50,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -629,7 +630,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     -- Catharsis), or at least as much of some color (Clockwork Servant's
     -- adamant, CR 207.2c), not of four colors alone, nor before an event has
     -- named the source.
-    let spent k color = compares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost)) Comparison.AtLeast k
+    let spent k color = compares (Quantity.ManaSpent (ManaSpent.OfType (ManaType.Colored color) CostPortion.TotalCost ColorWording.Unwritten)) Comparison.AtLeast k
         entering condition = withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [(triggered (TriggerCondition.Enters EntersTrigger.defaultValue) [clause [gainLife 1]] []) {TriggeredAbility.intervening = Just condition}]})
     Spec.assertBool s (Oracle.says (entering (spent 1 Color.Red)) spark (Text.pack "When Spark enters, if {R} was spent to cast it, you gain 1 life.")) "{R}"
     Spec.assertBool s (Oracle.says (entering (spent 2 Color.White)) spark (Text.pack "When Spark enters, if {W}{W} was spent to cast it, you gain 1 life.")) "{W}{W}"

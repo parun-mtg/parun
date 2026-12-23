@@ -18,7 +18,8 @@ data PlayerControl = MkPlayerControl
     duration :: ControlDuration.ControlDuration,
     -- | CR 724.7's restriction, in the one form a card prints it: Word of
     -- Command's "the player can activate mana abilities only if they're from
-    -- lands that player controls". Read by Parun.Engine.Mana.manaSourcesGiven.
+    -- lands that player controls and only if mana they produce is spent". Read
+    -- by Parun.Engine.Decide.landManaOnly.
     --
     -- A Bool for Parun.Types.CastOffer's reason -- it is the presence or absence
     -- of one printed clause, and rule 724.7 is open-ended enough that a second

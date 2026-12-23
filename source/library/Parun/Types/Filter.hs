@@ -51,6 +51,7 @@ import qualified Parun.Types.ParityOperand as ParityOperand
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.ProducedType as ProducedType
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProhibitedCost as ProhibitedCost
@@ -59,7 +60,6 @@ import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Trait as Trait
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.Zone as Zone
 
 -- | A first-order predicate over one candidate -- an object, or (CR 115.1) a
@@ -171,9 +171,10 @@ data Filter keyword
     -- evaluation comes from (CR 702.39a's provoke), or for the attacking
     -- creature a static ability of a source with no attack applies to (CR
     -- 508.5a, Snowblind), any defending player for a source with no attack
-    -- (CR 802.2a, Yare). Vacuously False where the Context
+    -- (CR 802.2a, Yare), or whoever has a designation (CR 726.3, Azure Fleet
+    -- Admiral). Vacuously False where the Context
     -- holds no such player.
-    ControlledByRole TurnRole.TurnRole
+    ControlledByRole PlayerRole.PlayerRole
   | -- | CR 603.2 / 115.1: the candidate's holder is the PLAYER BOUND at this
     -- slot -- Trygon Predator's "that player controls", Hurkyl's Recall's
     -- "artifacts target player owns". Answered by rewriting
@@ -347,7 +348,7 @@ data Filter keyword
     -- an object candidate rather than who the candidate is (CR 109.1, CR 108.4).
     IsPlayer ControllerRelation.ControllerRelation
   | -- | CR 102.1 / 115.1: the candidate is a PLAYER holding this role (Cmdr. Troi's "target opponent whose turn it is").
-    IsPlayerInRole TurnRole.TurnRole
+    IsPlayerInRole PlayerRole.PlayerRole
   | -- | The candidate PLAYER is the controller of the object a slot names --
     -- Spikeshell Harrier's "each OTHER player". Answered by rewriting at
     -- Parun.Engine.Count.bakePerspective, and vacuously False outside a filter

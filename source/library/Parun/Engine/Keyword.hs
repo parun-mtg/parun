@@ -237,6 +237,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -293,7 +294,6 @@ import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpProcedure as TurnUpProcedure
 import qualified Parun.Types.TurnUpR as TurnUpR
@@ -2103,15 +2103,12 @@ searchForSameManaValue cost filter_ destination =
 -- unblocked attacking creature you control to its owner's hand: Put this card
 -- onto the battlefield from your hand tapped and attacking."
 --
--- THE REVEAL IS NOT A COST COMPONENT, and rule 602.2a is why: an ability
--- activated from a hidden zone reveals the card that has it, which
--- Parun.Engine.Activate.revealIfHidden does on this road already. CR 701.20a gives
--- the two reveals -- the cost's and rule 602.2a's -- one duration, "from the time
--- the spell or ability is announced until the time it leaves the stack", so the
--- component would only reveal a card that is already revealed.
--- CostComponent.RevealCardsFromHand is a different shape -- revealing ANOTHER card
--- the payer chooses, as Living Destiny's additional cost does -- and ninjutsu is
--- not one of its producers.
+-- THE REVEAL is CostComponent.RevealThis, which asks that the card still be there
+-- as the cost is paid (CR 118.3): it can't be exiled to Cadaverous Bloom for the
+-- mana. Paying it reveals nothing more, rule 602.2a having revealed the card as
+-- the ability was announced (Parun.Engine.Activate.revealIfHidden) for the one
+-- duration CR 701.20a gives both. data/scenarios/activate's
+-- cr-702-49a-a-ninja-can-t-be-exiled-for-its-own-ninjutsu-s-mana proves it.
 --
 -- THE RETURN is Parun.Types.CostComponent's ReturnPermanents, appended to the
 -- printed cost the way cycling appends its discard: rule 702.49a puts it before
@@ -2176,7 +2173,7 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
-          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.ReturnPermanents returned]},
+          ActivatedAbility.cost = cost {Cost.components = Cost.components cost <> [CostComponent.RevealThis, CostComponent.ReturnPermanents returned]},
           ActivatedAbility.modal =
             Mint.oneMode (Seq.singleton effect),
           ActivatedAbility.maximumX = [],
@@ -5130,7 +5127,8 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- started to apply").
 --
 -- CR 702.16a's "protection from each color among permanents you control"
--- likewise (Empty-Shrine Kannushi): `shared` answers a Filter.Shares anchor
+-- (Empty-Shrine Kannushi) and "each mana value among artifacts you control"
+-- (Rebbec, Architect of Ascension) likewise: `shared` answers a Filter.Shares anchor
 -- with the values it reads in the granter's frame (withShared), since unbaked
 -- the quality's "you" is the OTHER object's controller, and Earnest
 -- Fellowship's "each of its colors", the receiver's, which the host's frame
@@ -7250,7 +7248,7 @@ decayedSacrifice =
 -- never a target (CR 115.10a).
 provoke :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 provoke =
-  let slot = TargetSlot.required Pool.Creatures (Just (Filter.ControlledByRole TurnRole.Defending))
+  let slot = TargetSlot.required Pool.Creatures (Just (Filter.ControlledByRole PlayerRole.Defending))
       requirement =
         Effect.RequireBlock
           ( RequireBlock.MkRequireBlock

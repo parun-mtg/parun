@@ -49,6 +49,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Cost as Cost
+import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Delayed as Event
@@ -699,6 +700,24 @@ movedManaCostOffends surveyed =
         pure (MoveCardsFromGraveyard.count exile)
       written = Foldable.sum (fmap (Foldable.length . filter (== CostComponent.PayManaCostOf ManaCostSource.OfMovedCard) . Cost.Type.components) naming)
    in Foldable.any (\cost -> moving cost /= [ObjectCount.Exactly (CostAmount.Fixed 1)]) naming || written /= CardSpec.surveyedAtoms (Text.pack "OfMovedCard") surveyed
+
+-- CR 601.2f: does a face write CostAmount.PlayerCount anywhere but as a
+-- component's amount in the activation cost of an ability that isn't a mana
+-- ability? The encoding's count of the tag against those costs' is the
+-- "anywhere else".
+--
+-- Unprinted: Parun.Engine.Cost.withPlayerCounts fixes only such an amount, and
+-- any other is unpayable; this keeps every other out of card data (Araumi of
+-- the Dead Tide has the shape).
+playerCountOffends :: CardSpec.Surveyed -> Bool
+playerCountOffends surveyed =
+  let face = CardSpec.surveyedFace surveyed
+      costs = fmap ActivatedAbility.cost (filter (not . ManaAbility.isManaAbility) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
+      counting = do
+        component <- Cost.Type.components =<< costs
+        amount@(CostAmount.PlayerCount _) <- Const.getConst (CostAmount.Engine.traverseAmount (Const.Const . pure) component)
+        pure amount
+   in Foldable.length counting /= CardSpec.surveyedAtoms (Text.pack "PlayerCount") surveyed
 
 -- CR 605.1a / 601.2h: does a mana ability's yield read a slot its cost's payment
 -- binds (manaPaymentSlots) that Parun.Engine.Mana.pricedCostSlots does not
@@ -1373,6 +1392,24 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (fmap twice)))) "a move of two cards is rejected"
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (filter (not . moves))))) "no move is rejected"
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey ((recost (filter (/= paying))) {Face.additionalCosts = [paying]}))) "a spell's additional cost paying it is rejected"
+  -- See playerCountOffends. When a printed card trips this, its PR has that
+  -- cost pass through Parun.Engine.Cost.withPlayerCounts, proves it on that card
+  -- and deletes the lint.
+  Spec.it s "CR 601.2f no card writes a count of players but as an amount in a nonmana ability's activation cost" $ do
+    let offenders = fmap fst (filter (Foldable.any playerCountOffends . snd) pool)
+    Spec.assertBool s (Foldable.any (Foldable.any (\surveyed -> CardSpec.surveyedAtoms (Text.pack "PlayerCount") surveyed > 0) . snd) pool) "the pool counts players in a cost"
+    Spec.assertEqWith s "every count of players is an amount in an activation cost" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The lint itself, on a doctored Araumi: its own cost is accepted; a spell's
+  -- additional cost counting players is rejected.
+  Spec.it s "the lint itself catches a count of players in a spell's additional cost" $ do
+    araumi <- S.printingOf s registry "Araumi of the Dead Tide"
+    let face = S.combinedFace araumi
+        exiles component = case component of
+          CostComponent.MoveCardsFromGraveyard _ -> True
+          _ -> False
+        moved = filter exiles (foldMap (Cost.Type.components . ActivatedAbility.cost) (Face.activatedAbilities face))
+    Spec.assertBool s (not (playerCountOffends (CardSpec.survey face))) "the real Araumi is accepted"
+    Spec.assertBool s (playerCountOffends (CardSpec.survey face {Face.activatedAbilities = [], Face.additionalCosts = moved})) "a spell's additional cost counting players is rejected"
   -- See stillResolvesOffends. When a printed card trips this, its PR has
   -- Parun.Engine.Resolve.fizzles answer for that shape, proves it on that card
   -- and deletes the lint.
@@ -3146,11 +3183,19 @@ granterUnreachedOffends face =
 -- (Binding.grantingPermanent, CR 201.5a) anywhere but a token's
 -- characteristic-defining abilities, where Projection.bakeCreator does not
 -- descend. No printing has the shape, so this keeps it out of card data.
+--
+-- A name inside an ability the minted face's static ability grants is that face
+-- itself, the granter (CR 201.5a): Toggo's Rock.
 creatorUnreachedOffends :: Face.Face Card.Type.Card -> Bool
 creatorUnreachedOffends face =
-  let reachable (kind, minted) = case kind of
-        CardSpec.MintedToken -> minted {Face.characteristicPT = Nothing}
-        _ -> minted
+  let lends = Foldable.all grantsAbility . StaticAbility.modifications
+      grantsAbility modification = case modification of
+        Modification.GainAbility _ -> True
+        _ -> False
+      unlent minted = minted {Face.staticAbilities = filter (not . lends) (Face.staticAbilities minted)}
+      reachable (kind, minted) = case kind of
+        CardSpec.MintedToken -> unlent minted {Face.characteristicPT = Nothing}
+        _ -> unlent minted
       names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent) . CardSpec.encodeFace . reachable
    in Foldable.any names (CardSpec.mintedFacesTagged face)
 

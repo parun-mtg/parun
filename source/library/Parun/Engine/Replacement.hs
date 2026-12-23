@@ -733,7 +733,7 @@ manaRewrites gs =
             -- CR 608.2h: the colors the row's source chose (candidateContext);
             -- none keeps the type.
             instead chosen produces = case produces of
-              ManaInstead.OfType manaType -> [manaType]
+              ManaInstead.OfType manaType _ -> [manaType]
               ManaInstead.AnyColor -> fmap ManaType.Colored [minBound .. maxBound]
               ManaInstead.ChosenColor -> fmap ManaType.Colored (Set.toList chosen)
             scaled by outcome = case by of

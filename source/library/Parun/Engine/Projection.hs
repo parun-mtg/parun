@@ -94,6 +94,7 @@ import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -440,13 +441,17 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             -- 406.1: the card types of the exiled cards the group admits, the
             -- granter's pile among them (Mirror Golem). CR 702.16a / 613.1f:
             -- the receiver's own colours, as layer 5 left them, for "each of
-            -- its colors" (Earnest Fellowship).
+            -- its colors" (Earnest Fellowship). CR 202.3: the mana values of
+            -- the permanents the group admits, a permanent's X being 0 (CR
+            -- 202.3e; Rebbec, Architect of Ascension).
             admitted group = Seq.filter (\v -> Filter.matches context v group)
             shared trait anchor = case (trait, anchor) of
               (Trait.Color, Anchor.Evaluated) ->
                 Just (fmap Filter.Type.HasColor (Set.toList (PC.colors receiver)))
               (Trait.Color, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasColor (Set.toList (foldMap Filter.colors (admitted group (Filter.battlefieldViews context)))))
+              (Trait.ManaValue, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
+                Just (fmap (Filter.Type.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly . Operand.Literal) (Set.toList (foldMap (foldMap Set.singleton . Filter.manaValue) (admitted group (Filter.battlefieldViews context)))))
               (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
@@ -5604,7 +5609,7 @@ filterReads f = case f of
   Filter.Type.Measures m -> measureReads (Measures.measure m) <> operandReads (Measures.operand m)
   Filter.Type.ControllerIs holder -> holderReads Holder.Controller <> holderReads holder
   Filter.Type.HeldBy holder _ -> holderReads holder
-  -- The candidate's controller; who defends is a combat-record fact.
+  -- The candidate's controller; who holds the role is a fact about the game.
   Filter.Type.ControlledByRole _ -> Set.singleton Controller
   Filter.Type.HeldByBound holder _ -> holderReads holder
   Filter.Type.HeldByPlayer holder _ -> holderReads holder
@@ -8100,8 +8105,10 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- shield counters, CR 122.1h's finality counters, a minting keyword printed on,
 -- copied by, or granted by a face, one of the three TYPES the rules mint an entry
 -- replacement from printed on or copied by a face (copiableMintsType), a
--- static ability writing one of those three (grantsMintingType), or a static
--- ability granting a quoted replacement ability outright (grantsReplacement).
+-- static ability writing one of those three (grantsMintingType), a static
+-- ability granting a quoted replacement ability outright (grantsReplacement),
+-- or an exchange of text boxes (CR 612.5, grantsKeywordWhere's
+-- ExchangeTextBoxes arm).
 -- The disjuncts that read a face are copy-aware -- through copiableReplacementsOf,
 -- copiableMintsType, anyCopiableKeyword and staticAbilitiesOf -- so a copy
 -- answers off the text it copied rather than the copier's (CR 707.2), which is
@@ -8600,15 +8607,22 @@ grantsKeywordWhere p m = case m of
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
-  -- CR 612.5 MOVES whatever keywords the other text box printed rather than
-  -- handing out one this arm could name, so no predicate over a Keyword can
-  -- be answered here.
-  Modification.ExchangeTextBoxes -> False
+  -- CR 612.5 moves whatever keywords and replacement effects the other text box
+  -- holds, which this function cannot see, onto a permanent whose own copiable
+  -- values show none; True, since a wrong True costs only a projection. It opens
+  -- replacementsAffecting's gate and Parun.Engine.CombatRestriction.inForce's,
+  -- which the scenarios
+  -- data/scenarios/projection/cr-612-5-anafenza-s-replacement-effect-moves-to-the-bears.json
+  -- and cr-612-5-the-bears-keep-white-knight-s-protection-after-it-dies.json
+  -- prove.
+  Modification.ExchangeTextBoxes -> True
   Modification.AddNamesMatching _ -> False
   Modification.SetName _ -> False
   Modification.InsertNameWords _ -> False
-  -- CR 612.6 copies whatever keywords the top card prints, ExchangeTextBoxes'
-  -- answer; its extra text is whole abilities, never a keyword.
+  -- CR 612.6 copies whatever keywords the top card prints, which are asked
+  -- about elsewhere: grantsMintingType opens replacementsAffecting's gate, and
+  -- Parun.Engine.CombatRestriction reads fullTextOf. Its extra text is whole
+  -- abilities, never a keyword.
   Modification.HasFullText _ -> False
   -- Neither marker hands out a Keyword, whatever the station one's name says.
   Modification.AssignCombatDamage _ -> False

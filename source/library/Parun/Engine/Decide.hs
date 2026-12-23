@@ -30,12 +30,17 @@ deciderFor pid gs = maybe (Decider.MkDecider pid) PlayerControl.decider (Map.loo
 privyTo :: PlayerId.PlayerId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 privyTo pid gs = Set.fromList [pid, Decider.unwrap (deciderFor pid gs)]
 
+-- | CR 724.7: whether `pid` may activate mana abilities only of lands they
+-- control, and only for mana the play under way spends (Word of Command).
+landManaOnly :: PlayerId.PlayerId -> GameState.GameState -> Bool
+landManaOnly pid gs = maybe False PlayerControl.manaFromLandsOnly (Map.lookup pid (GameState.control gs) >>= effective)
+
 -- CR 724.1a: "the last one to be created is the one that works" -- the latest
 -- PlayerControl.timestamp, not the latest pushed, since an Opposition Agent's
 -- row is pushed when a search begins but was created when the Agent entered.
 -- Rows of one timestamp keep push order. The row that WORKS,
 -- which is also the row whose CR 724.7 restriction applies
--- (Parun.Engine.Mana.manaSourcesGiven).
+-- (`landManaOnly`).
 --
 -- Less the DORMANT rows, CR 724.2's control waiting for its spell to resolve
 -- (Parun.Engine.Stack.beginResolutionControl), which does not work yet.

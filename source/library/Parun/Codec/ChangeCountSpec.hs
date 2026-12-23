@@ -16,6 +16,12 @@ spec s = Spec.describe s "Parun.Codec.ChangeCount" $ do
       ChangeCount.codec
       ChangeCount.Every
       " \"Every\" "
+  Spec.it s "EveryAlike" $
+    Common.assertCodec
+      s
+      ChangeCount.codec
+      ChangeCount.EveryAlike
+      " \"EveryAlike\" "
   Spec.it s "One" $
     Common.assertCodec
       s

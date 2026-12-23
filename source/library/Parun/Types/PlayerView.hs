@@ -67,7 +67,7 @@ data PlayerView = MkPlayerView
     -- | CR 732.1: day or night, Nothing until it first becomes either.
     daytime :: Maybe Daytime.Daytime,
     result :: Maybe Result.Result,
-    -- | CR 734.1: why the seat's last cast, activation or combat declaration
+    -- | CR 734.1: why the seat's last action at priority or combat declaration
     -- was reversed, until it next chooses one (Bookkeeping.undone).
     undone :: Maybe Undoing.Undoing
   }

@@ -26,10 +26,10 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerMeasure as PlayerMeasure
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
-import qualified Parun.Types.TurnRole as TurnRole
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
@@ -177,7 +177,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
     Common.assertCodec
       s
       PlayerRef.codec
-      (PlayerRef.InRole TurnRole.Defending)
+      (PlayerRef.InRole PlayerRole.Defending)
       " {\"type\":\"InRole\",\"value\":\"Defending\"} "
   -- Barroom Brawl's "the opponent to your left".
   Spec.it s "Neighbor" $

@@ -120,6 +120,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.LandAllowance as LandAllowance
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
@@ -150,6 +151,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlotFromZone as PlotFromZone
@@ -180,7 +182,6 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
 import qualified Parun.Types.TurnOrdinal as TurnOrdinal
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
@@ -1269,7 +1270,7 @@ declarationRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd)
 
 -- CR 508.1a / 509.1a: whether this effect hands that declaration on, and to
 -- whom: Nothing for CR 109.5's "you" of the row, else the role's holder.
-handedBy :: CombatDeclaration.CombatDeclaration -> PlayerEffect.PlayerEffect -> Maybe (Maybe TurnRole.TurnRole)
+handedBy :: CombatDeclaration.CombatDeclaration -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
 handedBy declaration effect = case effect of
   PlayerEffect.YouChoose chooser handed | handed == declaration -> Just chooser
   _ -> Nothing
@@ -5327,10 +5328,11 @@ forbids reaches pid live =
         PlayerEffect.Shows _ -> False
    in Foldable.any (prohibits . snd) (applying pid gs)
 
--- CR 119.8: does an effect say this player can't lose life? prohibitsGainingLife
--- one direction over, read by Parun.Engine.Event.Core.resolveLifeLoss ahead of its
--- proposal and by Event.canPayLife, which rule 119.8's last sentence makes
--- refuse every amount but CR 119.4b's 0.
+-- CR 119.8: does an effect say this player can't lose life for this cause?
+-- prohibitsGainingLife one direction over, read by
+-- Parun.Engine.Event.Core.resolveLifeLoss ahead of its proposal and by
+-- Event.canPayLife, which rule 119.8's last sentence makes refuse every amount
+-- but CR 119.4b's 0.
 --
 -- CR 120.3a is what makes this reach DAMAGE: damage dealt to a player causes
 -- that player to lose life, and it is the RESULT that this stops. The damage is
@@ -5338,9 +5340,14 @@ forbids reaches pid live =
 -- all still happen -- Parun.DamageSpec's Platinum Emperion case is the proof.
 --
 -- CR 810.9h: asked of every player sharing this one's life total, the
--- prohibitsGainingLife reading; data/scenarios/team/cr-810-9h-* prove it.
-prohibitsLosingLife :: PlayerId.PlayerId -> GameState.GameState -> Bool
-prohibitsLosingLife pid gs = Foldable.any (\member -> forbids (== ForbiddenAct.LoseLife) member gs) (Game.lifeSharers pid gs)
+-- prohibitsGainingLife reading; data/scenarios/team/cr-810-9h-* prove it. One
+-- cause's effect (Archon of Coronation's "damage doesn't cause you to lose
+-- life") does not say the player can't lose life, so it is asked of this player
+-- alone (CR 810.9): data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
+prohibitsLosingLife :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> GameState.GameState -> Bool
+prohibitsLosingLife cause pid gs =
+  Foldable.any (\member -> forbids (== ForbiddenAct.LoseLife Nothing) member gs) (Game.lifeSharers pid gs)
+    || forbids (== ForbiddenAct.LoseLife (Just cause)) pid gs
 
 -- CR 121.3 / 614.17: does an effect say this player can't draw another card?
 -- Read by Parun.Engine.Event.Core.drawCardSpentReturning AHEAD of its proposal, since
@@ -5383,7 +5390,7 @@ prohibitsMore act count pid gs =
       reaches forbidden = case forbidden of
         ForbiddenAct.MoreThanEachTurn limited limit -> limited == act && done + count > limit
         ForbiddenAct.GainLife -> False
-        ForbiddenAct.LoseLife -> False
+        ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.PayToCastOrActivate {} -> False
         ForbiddenAct.BecomeMonarch -> False
         ForbiddenAct.CausedTo {} -> False
@@ -5405,7 +5412,7 @@ prohibitsPayingLife subject pid gs =
         ForbiddenAct.PayToCastOrActivate ForbiddenPayment.PayingLife which -> paymentReaches which subject
         ForbiddenAct.PayToCastOrActivate (ForbiddenPayment.Sacrificing _) _ -> False
         ForbiddenAct.GainLife -> False
-        ForbiddenAct.LoseLife -> False
+        ForbiddenAct.LoseLife _ -> False
         ForbiddenAct.MoreThanEachTurn {} -> False
         ForbiddenAct.BecomeMonarch -> False
         ForbiddenAct.CausedTo {} -> False

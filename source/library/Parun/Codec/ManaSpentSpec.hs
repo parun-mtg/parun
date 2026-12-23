@@ -7,6 +7,7 @@ import qualified Parun.Codec.ManaSpent as ManaSpent
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.ColorWording as ColorWording
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.ManaType as ManaType
@@ -21,8 +22,14 @@ spec s = Spec.describe s "Parun.Codec.ManaSpent" $ do
     Common.assertCodec
       s
       ManaSpent.codec
-      (ManaSpent.OfType (ManaType.Colored Color.Black) CostPortion.OnX)
+      (ManaSpent.OfType (ManaType.Colored Color.Black) CostPortion.OnX ColorWording.Unwritten)
       " {\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"Black\"},\"portion\":\"OnX\"}} "
+  Spec.it s "OfType, a color word" $
+    Common.assertCodec
+      s
+      ManaSpent.codec
+      (ManaSpent.OfType (ManaType.Colored Color.White) CostPortion.TotalCost ColorWording.Written)
+      " {\"type\":\"OfType\",\"value\":{\"manaType\":{\"type\":\"Colored\",\"value\":\"White\"},\"portion\":\"TotalCost\",\"wording\":\"Written\"}} "
   Spec.it s "Colors" $
     Common.assertCodec s ManaSpent.codec ManaSpent.Colors " {\"type\":\"Colors\"} "
   Spec.it s "Tagged" $

@@ -14,6 +14,10 @@
             "ready": true
           },
           {
+            "attached": "krenko",
+            "card": "Basilisk Collar"
+          },
+          {
             "card": "Grizzly Bears",
             "label": "bears",
             "ready": true
@@ -108,8 +112,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 120.1, 603.2: Kediss has a commander that deals combat damage to an opponent deal that much to each other opponent",
-  "note": "Three seats. Krenko's 3 also reaches carol; the Bears' 2 doesn't.",
+  "description": "CR 120.1, 120.3f, 603.2: Kediss has a commander that deals combat damage to an opponent deal that much to each other opponent",
+  "note": "Three seats. Krenko's 3 also reaches carol; the Bears' 2 doesn't. Krenko's lifelink gains alice 3 for each, so Kediss isn't the dealer.",
   "timeline": [
     {
       "do": {
@@ -163,7 +167,7 @@
     {
       "check": {
         "Life": {
-          "life": 20,
+          "life": 26,
           "player": "alice"
         }
       },

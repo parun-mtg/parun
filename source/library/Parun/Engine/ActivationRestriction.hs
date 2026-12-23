@@ -54,12 +54,12 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PastActivation as PastActivation
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RiderClause as RiderClause
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnRole as TurnRole
 
 -- CR 602.5: does every clause of this ability's printed "activate only ..."
 -- rider permit activating it right now?
@@ -250,7 +250,7 @@ onlyIfHolds aiming pid srcId board condition =
   let unaimed = Projection.sourceContext board (Just pid) srcId
       framed = if Map.null aiming then unaimed else Projection.framedBySlots board aiming unaimed
       holdsIn context = Condition.holds (Projection.fullView board) context board srcId condition
-   in case Turn.roleHolders TurnRole.Defending board of
+   in case Turn.roleHolders PlayerRole.Defending board of
         designated@(_ : _) | Foldable.null (Filter.defendingPlayers framed) -> Foldable.any (\one -> holdsIn framed {Filter.defendingPlayers = [one]}) designated
         _ -> holdsIn framed
 

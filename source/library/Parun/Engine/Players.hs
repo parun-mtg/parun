@@ -382,7 +382,7 @@ namedUncut given gs ref =
         -- superlative's relation alone: CR 801.11 gives a spell or ability no
         -- information from outside its controller's range.
         PlayerRef.Superlative leading -> fmap (\compared -> superlative (controllerOf given) (viewOf given) (numbersChosen given gs) compared gs leading) (related' (Superlative.among leading))
-        -- CR 102.1 / 802.2: read off the turn, PlayerScope.InRole's answer.
+        -- CR 102.1 / 802.2: read off the game, PlayerScope.InRole's answer.
         PlayerRef.InRole role -> Just (filter (\x -> Foldable.elem x (Turn.roleHolders role gs)) (roster given))
         -- CR 103.1 / 800.5: the seat walk Filter's relation takes, read as the
         -- effect applies.

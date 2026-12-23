@@ -26,8 +26,8 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnRole as TurnRole
 
 -- CR 506.2 / CR 802.2: the players defending the combat in progress, in APNAP
 -- order (CR 101.4) -- the order CR 802.4 has them declare blockers in and CR
@@ -56,7 +56,7 @@ defendingPlayers = Combat.defenders . (TurnRegisters.combat . GameState.turn)
 -- controller chooses from the whole group (Yare, Kusari-Gama).
 -- Parun.Engine.Turn.roleHolders holds the definition.
 designatedPlayers :: GameState.GameState -> [PlayerId.PlayerId]
-designatedPlayers = Turn.roleHolders TurnRole.Defending
+designatedPlayers = Turn.roleHolders PlayerRole.Defending
 
 -- CR 508.5 / CR 802.2a: the defending player an attacking creature's ability
 -- refers to -- "the player that creature is attacking, the controller of the
