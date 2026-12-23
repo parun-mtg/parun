@@ -1,0 +1,395 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Walking Corpse",
+            "label": "corpse",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hogaak, Arisen Necropolis",
+            "label": "hogaak"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Goblin Piker",
+            "label": "g1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g3"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g4"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g5"
+          }
+        ],
+        "manaPool": "BGGGGGG"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Hogaak's payer splits its generic mana between a red convoker and the graveyard, offered no way that spends mana",
+  "note": "Two ways pay the cost with no mana: five delved cards, or four and the Piker. Convoke and delve cover the same {5} together, never more (CR 702.51a, 702.66a), and none of the splits leaving mana to pay from the pool is offered.",
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "AnnounceHybridHalf",
+          "with": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseCost",
+            "offer": {
+              "source": "Hogaak, Arisen Necropolis",
+              "costs": [
+                {
+                  "mana": [],
+                  "components": [
+                    {
+                      "type": "MoveCardsFromGraveyard",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 5
+                        },
+                        "whichCards": {
+                          "type": "And",
+                          "value": []
+                        }
+                      }
+                    },
+                    {
+                      "type": "TapPermanents",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 1
+                        },
+                        "whichPermanents": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsTapped"
+                              }
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            {
+                              "type": "HasColor",
+                              "value": "Black"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "TapPermanents",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 1
+                        },
+                        "whichPermanents": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsTapped"
+                              }
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            {
+                              "type": "HasColor",
+                              "value": "Green"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "mana": [],
+                  "components": [
+                    {
+                      "type": "TapPermanents",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 1
+                        },
+                        "whichPermanents": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsTapped"
+                              }
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "MoveCardsFromGraveyard",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 4
+                        },
+                        "whichCards": {
+                          "type": "And",
+                          "value": []
+                        }
+                      }
+                    },
+                    {
+                      "type": "TapPermanents",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 1
+                        },
+                        "whichPermanents": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsTapped"
+                              }
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            {
+                              "type": "HasColor",
+                              "value": "Black"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "type": "TapPermanents",
+                      "value": {
+                        "count": {
+                          "type": "Fixed",
+                          "value": 1
+                        },
+                        "whichPermanents": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsTapped"
+                              }
+                            },
+                            {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            {
+                              "type": "HasColor",
+                              "value": "Green"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ],
+              "keywords": [
+                null,
+                null
+              ],
+              "earlier": []
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCost",
+          "with": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExilesFromGraveyard",
+          "with": [
+            "$g1",
+            "$g2",
+            "$g3",
+            "$g4"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$hogaak",
+          "costOrder": [
+            1,
+            2,
+            0
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Tapped": {
+          "object": "$piker",
+          "tapped": true
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "is": [
+            "$g5"
+          ],
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Hogaak, Arisen Necropolis",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    }
+  ]
+}

@@ -921,6 +921,7 @@ rewriteManaSpecification pairs specified = case specified of
   ManaSpecification.OfType ManaType.Colorless -> specified
   -- A production tag passes through, as Children passes Filter.TagWasSpent's.
   ManaSpecification.ProducedBy _ -> specified
+  ManaSpecification.NoMana -> specified
 
 -- CR 612.1 through a Duration, which Parun.Types.Duration holds as the card
 -- prints it: a CR 611.2b "for as long as ..." clause is rules text like any

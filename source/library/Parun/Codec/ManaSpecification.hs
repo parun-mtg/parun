@@ -16,7 +16,8 @@ codec =
     [ Arm.nullary "AnyMana" ManaSpecification.AnyMana,
       Arm.nullary "ChosenColor" ManaSpecification.ChosenColor,
       Arm.payload "OfType" ManaType.codec ManaSpecification.OfType (\x -> case x of ManaSpecification.OfType y -> Just y; _ -> Nothing),
-      Arm.payload "ProducedBy" (Common.set ProductionTag.codec) ManaSpecification.ProducedBy (\x -> case x of ManaSpecification.ProducedBy y -> Just y; _ -> Nothing)
+      Arm.payload "ProducedBy" (Common.set ProductionTag.codec) ManaSpecification.ProducedBy (\x -> case x of ManaSpecification.ProducedBy y -> Just y; _ -> Nothing),
+      Arm.nullary "NoMana" ManaSpecification.NoMana
     ]
 
 tagOf :: ManaSpecification.ManaSpecification -> String
@@ -25,3 +26,4 @@ tagOf x = case x of
   ManaSpecification.ChosenColor {} -> "ChosenColor"
   ManaSpecification.OfType {} -> "OfType"
   ManaSpecification.ProducedBy {} -> "ProducedBy"
+  ManaSpecification.NoMana {} -> "NoMana"
