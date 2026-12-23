@@ -86,7 +86,8 @@ data Scope keyword
     -- (Shadowgrange Archfiend's creatures "sacrificed this way").
     -- findableAfterMove asks CR 400.7j of where an ARRIVAL landed; a DEPARTURE
     -- is found by nothing, and the fold reads its CR 608.2h last known
-    -- information wherever it went. BoundReading.BeforeMove reads each arrival
+    -- information wherever it went. A discard's arrival that has moved again is
+    -- still asked where it landed. BoundReading.BeforeMove reads each arrival
     -- as that departure (Flood of Tears).
     OverBound BoundReading.BoundReading SlotName.SlotName
   | -- | CR 401.2 / 404.1: the cards at this position of each library or graveyard
