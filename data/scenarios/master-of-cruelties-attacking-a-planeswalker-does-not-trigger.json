@@ -8,6 +8,9 @@
             "card": "Master of Cruelties",
             "label": "master",
             "ready": true
+          },
+          {
+            "card": "Endless Foot Assault"
           }
         ],
         "library": [
@@ -73,7 +76,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 508.3a / 509.3g: Master of Cruelties attacking a planeswalker unblocked does not trigger, so it deals its combat damage",
-  "note": "Its ruling of 2024-01-12: it triggers for an attacked player only. Bob stays at 20 and the planeswalker loses a counter.",
+  "note": "Its ruling of 2024-01-12: it triggers for an attacked player only. Endless Foot Assault's Ninja attacks bob unblocked, another creature's attack, so bob loses 1 and Jace a loyalty counter.",
   "timeline": [
     {
       "do": {
@@ -97,7 +100,7 @@
     {
       "check": {
         "Life": {
-          "life": 20,
+          "life": 19,
           "player": "bob"
         }
       },
