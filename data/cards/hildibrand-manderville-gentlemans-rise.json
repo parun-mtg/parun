@@ -90,8 +90,17 @@
                             "type": "UntilEndOfYourNextTurn"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "became"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Owner",
+                                  "relation": "You"
+                                }
+                              },
+                              "slot": "became"
+                            }
                           },
                           "verb": "CastAsAdventure",
                           "zone": "Graveyard"
