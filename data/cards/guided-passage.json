@@ -157,28 +157,21 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "creatureCard"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "landCard"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "otherCard"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "creatureCard"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "landCard"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "otherCard"
+                          }
+                        ]
                       },
                       "zone": "Hand"
                     }
