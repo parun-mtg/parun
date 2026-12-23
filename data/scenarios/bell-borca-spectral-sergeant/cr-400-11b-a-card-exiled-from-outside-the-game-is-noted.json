@@ -1,8 +1,10 @@
 {
+  "description": "CR 400.11b: a card brought into exile from outside the game is noted",
+  "note": "Bob's Opposition Agent has alice's Invasion of Arcavios exile the Fog (1) found outside the game, which was in no zone to move from. Alice's own Mindslaver, activated on herself after the Agent entered, is the newer control (CR 724.1a, 724.9), so she decides the search and may find a card outside the game, while the Agent's exile still applies.",
   "board": {
-    "active": "alice",
     "seats": [
       {
+        "name": "alice",
         "battlefield": [
           {
             "card": "Island",
@@ -23,11 +25,26 @@
           {
             "card": "Island",
             "label": "i5"
-          }
-        ],
-        "graveyard": [
+          },
           {
-            "card": "Sign in Blood"
+            "card": "Mindslaver",
+            "label": "slaver"
+          },
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2"
+          },
+          {
+            "card": "Swamp",
+            "label": "s3"
+          },
+          {
+            "card": "Swamp",
+            "label": "s4"
           }
         ],
         "hand": [
@@ -37,6 +54,10 @@
           }
         ],
         "library": [
+          {
+            "card": "Plains",
+            "label": "draw"
+          },
           {
             "card": "Lightning Bolt",
             "label": "bolt"
@@ -50,7 +71,11 @@
             "label": "l2"
           }
         ],
-        "name": "alice",
+        "graveyard": [
+          {
+            "card": "Sign in Blood"
+          }
+        ],
         "outsideTheGame": [
           {
             "key": "Island",
@@ -63,6 +88,7 @@
         ]
       },
       {
+        "name": "bob",
         "battlefield": [
           {
             "card": "Opposition Agent",
@@ -73,44 +99,82 @@
             "label": "bell"
           }
         ],
-        "name": "bob"
+        "library": [
+          {
+            "card": "Swamp"
+          },
+          {
+            "card": "Swamp"
+          }
+        ]
       }
     ],
+    "active": "alice",
     "step": "PrecombatMain"
   },
-  "description": "CR 400.11b: a card brought into exile from outside the game is noted",
-  "note": "Bob's Opposition Agent has alice's Invasion of Arcavios exile the Fog (1) found outside the game, which was in no zone to move from.",
   "timeline": [
     {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Activate": {
+          "object": "$slaver",
+          "targets": [
+            "$alice"
+          ],
+          "mana": [
+            "$s1",
+            "$s2",
+            "$s3",
+            "$s4",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "DeclareAttackers",
+      "player": "bob",
+      "do": {
+        "Attack": []
+      }
+    },
+    {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Cast": {
+          "object": "$invasion",
           "mana": [
             "$i1",
             "$i2",
             "$i3",
             "$i4",
-            "$i5"
-          ],
-          "object": "$invasion"
+            "$i5",
+            null
+          ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
-      "do": "Pass",
-      "player": "alice",
+      "turn": 3,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "alice",
+      "do": "Pass"
     },
     {
-      "do": "Pass",
-      "player": "alice",
+      "turn": 3,
       "step": "PrecombatMain",
-      "turn": 1
+      "player": "alice",
+      "do": "Pass"
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseSearchZones",
@@ -119,39 +183,39 @@
             null
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Search",
           "with": []
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseFromOutsideTheGame",
           "with": [
             {
               "type": "InPool",
-              "value": 7
+              "value": 9
             }
           ]
         }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -161,37 +225,34 @@
             "$l2"
           ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "View": {
-          "is": [
-            "Fog"
-          ],
           "of": "Zone",
           "player": "alice",
-          "zone": "Exile"
+          "zone": "Exile",
+          "is": [
+            "Fog"
+          ]
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     },
     {
+      "turn": 3,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "PowerToughness": {
           "object": "$bell",
           "power": 1,
           "toughness": 5
         }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      }
     }
   ]
 }

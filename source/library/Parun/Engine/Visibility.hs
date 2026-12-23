@@ -19,7 +19,6 @@ import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
-import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -195,12 +194,13 @@ handsShown printed gs =
         pure (oid, Set.fromList seers)
     )
 
--- | CR 724.5: the players whose decisions this player makes, by the reading
--- Parun.Engine.Decide.deciderFor makes, so a dormant row waiting for its spell
--- (CR 724.2) or one overwritten by a later control (CR 724.1a) lends no sight.
+-- | CR 724.4: the players this player controls, directly or through another
+-- they control, by Parun.Engine.Decide.privyTo's reading, so a dormant row
+-- waiting for its spell (CR 724.2) or one overwritten by a later control (CR
+-- 724.1a) lends no sight.
 controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 controlledBy pid gs =
-  filter (\seat -> (seat /= pid) && (Decider.unwrap (Decide.deciderFor seat gs) == pid)) (Map.keys (GameState.control gs))
+  filter (\seat -> (seat /= pid) && Set.member pid (Decide.privyTo seat gs)) (Map.keys (GameState.control gs))
 
 -- One player's own sight, before CR 724.4.
 base :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
