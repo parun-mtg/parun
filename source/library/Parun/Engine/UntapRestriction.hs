@@ -76,7 +76,7 @@ import qualified Parun.Types.UntapScope as UntapScope
 -- same word swap. `pcs` is `gs`'s whole-board projection.
 gathered :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [ObjectId.ObjectId] -> GameState.GameState -> [(UntapHold.UntapHold, Set.Set ObjectId.ObjectId)]
 gathered pcs candidates gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- One grant walk for the whole walk, it and `pcs` both unforced until
       -- some permanent actually reaches `named`.
@@ -98,7 +98,7 @@ gathered pcs candidates gs =
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if Projection.liveAfterLayers setEffs source gs
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then Foldable.concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []

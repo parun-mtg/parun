@@ -147,6 +147,63 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "CallCoin",
+            "offer": {
+              "member": [
+                "Object",
+                "$giant"
+              ],
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "CallCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "CallCoin",
+            "offer": {
+              "member": [
+                "Object",
+                "$wurm"
+              ],
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "CallCoin",
@@ -161,17 +218,6 @@
       "do": {
         "Answer": {
           "prompt": "FlipCoin",
-          "with": "Heads"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "CallCoin",
           "with": "Heads"
         }
       },

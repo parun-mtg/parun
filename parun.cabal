@@ -1602,6 +1602,8 @@ library
     Parun.Codec.OutsidePickSpec
     Parun.Codec.OwnedZone
     Parun.Codec.OwnedZoneSpec
+    Parun.Codec.OwnPrice
+    Parun.Codec.OwnPriceSpec
     Parun.Codec.PaidExpiry
     Parun.Codec.PaidExpirySpec
     Parun.Codec.PaidResource
@@ -2586,6 +2588,7 @@ library
     Parun.Engine.QuantitySlot
     Parun.Engine.Rad
     Parun.Engine.Recruit
+    Parun.Engine.Referent
     Parun.Engine.Replacement
     Parun.Engine.Replay
     Parun.Engine.Requirement
@@ -2664,8 +2667,11 @@ library
     Parun.ExpirySpec
     Parun.Extra.Builder
     Parun.Extra.BuilderSpec
+    Parun.Extra.Clock
     Parun.Extra.Either
     Parun.Extra.EitherSpec
+    Parun.Extra.Encoding
+    Parun.Extra.EncodingSpec
     Parun.Extra.Exception
     Parun.Extra.ExceptionSpec
     Parun.Extra.Int
@@ -3777,6 +3783,7 @@ library
     Parun.Types.OutsidePick
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
+    Parun.Types.OwnPrice
     Parun.Types.PaidExpiry
     Parun.Types.PaidResource
     Parun.Types.PairedAction

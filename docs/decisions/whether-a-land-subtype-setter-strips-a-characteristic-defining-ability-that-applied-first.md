@@ -16,7 +16,7 @@
   the CDA ahead of the setter, and CR 613.8a(c) rules out a dependency that
   could reorder them, so removal would undo an effect already applied in
   that layer, which nothing in CR 613 does.
-- **Site**: `Parun.Engine.Projection.liveGiven`'s `spared`, proved by the
-  scenario
+- **Site**: `Parun.Engine.Projection.projectDecidingFrom`'s `tier`, proved by
+  the scenario
   `blood-moon-leaves-an-ashaya-made-stonework-packbeast-its-party-types`.
 - **Issue**: #10242.

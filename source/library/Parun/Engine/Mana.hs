@@ -1597,6 +1597,7 @@ admitsUnder subject cost pid gs =
         PaymentSubject.Unlocking oid -> Just (ManaRestriction.unlocks, oid)
         PaymentSubject.TurningFaceUp oid _ _ -> Just (ManaRestriction.turnsFaceUp, oid)
         PaymentSubject.Foretelling oid -> Just (ManaRestriction.foretells, oid)
+        PaymentSubject.SettingAside _ _ -> Nothing
       -- The halves asked of the ACTION rather than of an object, no view
       -- needed: CR 717.2c's and CR 702.24a's keyword stamp against the
       -- designator, and CR 708.7's turn-face-up procedure.
@@ -1678,6 +1679,7 @@ narrowingOf subject = case subject of
   PaymentSubject.Unlocking _ -> ManaNarrowing.none
   PaymentSubject.TurningFaceUp _ _ narrowing -> narrowing
   PaymentSubject.Foretelling _ -> ManaNarrowing.none
+  PaymentSubject.SettingAside _ narrowing -> narrowing
 
 -- CR 601.2a before CR 601.2g: a source activated DURING this payment makes its
 -- mana once the card being cast has already left exile, so the card it last

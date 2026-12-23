@@ -65,7 +65,7 @@ costsOn :: ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState
 costsOn blocker blocked gs =
   let -- Hoisted out of the walk as AttackCost.costsOn hoists them, and both
       -- unforced until some permanent actually declares a cost.
-      setEffs = Projection.setLandSubtypeEffects gs
+      anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- CR 613.11 puts these effects after every layer, so the subject set is
       -- read against the FULL projection rather than a partial one.
@@ -88,7 +88,7 @@ costsOn blocker blocked gs =
           -- animated Hollow Warrior set to Mountain costs nothing to block",
           -- which is where the group's per-reader case for this copy of the
           -- guard lives.
-          if Projection.liveAfterLayers setEffs source gs
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then
               -- CR 612.1 over the source's own text, CombatRestriction.gathered's

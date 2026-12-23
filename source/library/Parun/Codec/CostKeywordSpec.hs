@@ -10,6 +10,7 @@ import qualified Parun.Types.CostKeyword as CostKeyword
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.OwnPrice as OwnPrice
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
@@ -45,6 +46,13 @@ spec s = Spec.describe s "Parun.Codec.CostKeyword" $ do
       CostKeyword.codec
       (CostKeyword.Miracle (ManaCost.MkManaCost [ManaSymbol.Generic 4]))
       " {\"Miracle\":[{\"type\":\"Generic\",\"value\":4}]} "
+  -- Sliver Gravemother's "encore {X}, where X is its mana value".
+  Spec.it s "Encore at the mana value" $
+    Common.assertCodec
+      s
+      CostKeyword.codec
+      (CostKeyword.Encore OwnPrice.ManaValue)
+      " {\"Encore\":\"ManaValue\"} "
   -- Confession Dial's "plus exile three other cards from your graveyard".
   Spec.it s "Escape plus exiled cards" $
     Common.assertCodec

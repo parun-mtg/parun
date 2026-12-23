@@ -100,7 +100,6 @@ import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CostSubject as CostSubject
@@ -499,7 +498,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Baked by `granting` as GainKeyword's is: Scotty, Miracle Worker's
         -- Filter.IsSource names Scotty (Parun.Types.BeamMeUp's unreturnable).
         Modification.GainKeywordAtManaCost keyword ->
-          granting (Keyword.withCost keyword (Cost.MkCost (PC.manaCost pc) []))
+          granting (Keyword.withCost keyword (Just pc))
         -- CR 613.1f layer 6 / CR 702.5c: an APPEND, since "if an Aura has
         -- multiple instances of enchant, all of them apply" -- the printed
         -- instances are in the seed and this adds to them, so
@@ -977,8 +976,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
           ChangeMode.InAddition -> gainSubtype unitTypes s pc
         -- The two arms above, with the type read off the source's own entry
         -- choice (CR 614.1c). A source with no choice sets and strips nothing
-        -- (CR 607.5a), and setLandSubtypeEffectsGiven leaves it off its list for
-        -- the same reason. A resolution stores this arm already baked
+        -- (CR 607.5a): the scenario
+        -- cr-607-5a-a-convincing-mirage-copy-with-no-chosen-type-leaves-urborg-its-ability
+        -- proves it. A resolution stores this arm already baked
         -- (freezeQuantities).
         Modification.ChosenSubtype ordinal mode family ->
           case ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs of
@@ -1245,7 +1245,7 @@ lentKeywordsOf triggered extra lender pc =
 -- slot (readsGranter). An ability a resolving lend named (Resolve.Common's
 -- expandGrant) keeps that name on every receiver: CR 609.4b's "those abilities"
 -- (ActivationScope.lentBy) reads the resolving ability off it, and
--- Binding.setGranter the first granter. The scenarios
+-- Binding.firstGranter the first granter. The scenarios
 -- grell-philosopher-s-horror-pays-a-lent-ability-as-any-color-with-blue and
 -- quicksilver-elemental-counts-the-arrows-on-the-aura-that-granted-a-gained-ability
 -- prove it.
@@ -1551,9 +1551,7 @@ readerTextChanges oid gs = if Maybe.isJust (fullTextOf oid gs) then [] else text
 -- CR 305.7's strip, shared by both modifications that set a land's subtype. It
 -- does the subtype and ability clauses; the new basic type's mana ability rides
 -- the subtype and is read at the mana call site (CR 305.6). An ability landing on
--- OTHER objects is gated instead: setSubtypeStripped for an ability whose effect
--- had not started applying by the end of layer 4, which is where an object that
--- became a land AT layer 4 is caught, and liveGiven for the rest.
+-- OTHER objects is dropped from the gathered list instead (landTypesSettled).
 --
 -- CR 305.7's copiable-effects clause needs nothing beyond this one strip: the
 -- fold is SEEDED from copiableCharacteristics (CR 613.2c), so an ability a layer-1
@@ -1635,6 +1633,14 @@ data Gathered = MkGathered
     -- CR 122.1 / 613.7c: from a counter, which is not an effect, so CR 613.8a
     -- never makes it or anything else wait on it.
     gCounter :: Bool,
+    -- CR 305.7: from a static ability in a battlefield permanent's own rules
+    -- text, which setting that permanent's land subtype removes.
+    gRulesText :: Bool,
+    -- Where landTypesSettled's walk applied this part's effect in layer 4 (CR
+    -- 613.8c); Nothing for another layer's part, or where no walk was needed.
+    -- A regression fence for the answer: a fold deriving the order again finds
+    -- the same one on every board in the suite (2026-12-23), at more cost.
+    gOrder :: Maybe Int,
     gModification :: Rewrite.Modification,
     -- The ability's "as long as" clause (CR 611.3a), as gatherStatic asked it,
     -- so conditionHolds can ask it again of a peer; Nothing for an
@@ -2571,17 +2577,6 @@ applySubtypeDefining pc =
     then pc {PC.subtypes = Set.union (gainableSubtypes (PC.cardTypes pc) Subtype.everyCreatureType) (PC.subtypes pc)}
     else pc
 
--- affects evaluated against an object's BASE characteristics (used by
--- source-liveness, which must not recurse into the projection it feeds). BASE
--- here is the layer-1 value, copiableCharacteristics, never the printed card: CR
--- 613.1a applies copy effects before every layer these gates decide for, so a
--- land that became a copy of a nonland creature is no land to them. A
--- regression fence on its own: the scenario "CR 613.1 Blood Moon spares a land
--- Mirrorweave made a Lord of Atlantis" reddens only when liveGiven's land test
--- reads the printed card too.
-affectsBase :: ObjectId.ObjectId -> ObjectId.ObjectId -> Affected.Affected -> GameState.GameState -> Bool
-affectsBase source oid a gs = affectsGiven (baseView gs) source oid a (View.copiableCharacteristics oid gs) gs
-
 -- The ViewOf that reads every object at its BASE characteristics, for a caller
 -- feeding the projection rather than reading it. fullView and viewUpTo are the
 -- counterparts. Nothing for an id naming no object. Parun.ProjectionSpec's
@@ -2951,251 +2946,87 @@ setsLandSubtype m = case m of
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
--- One CR 305.7 subtype-setting effect: its source, the source's static ability
--- generating it (permanentParts' index; Nothing for a stored effect), and its
--- affected set.
-type SetEffect = (ObjectId.ObjectId, Maybe Natural.Type.Natural, Affected.Affected)
+-- Could anything in the game set a land's subtype (CR 305.7)? The cheap test
+-- liveAfterLayers takes before it spends a projection, so a superset: a static
+-- ability counts whatever its "as long as" clause answers and whoever it is
+-- granted to, and a full text (CR 612.6) may bring one.
+anySetsLandSubtype :: GameState.GameState -> Bool
+anySetsLandSubtype gs =
+  let sets m = case m of
+        Modification.GainAbility (GrantedAbility.Static inner) -> staticSets inner
+        Modification.HasFullText _ -> True
+        _ -> setsLandSubtype m
+      staticSets sa = Foldable.any sets (StaticAbility.modifications sa)
+      fromPermanent oid = Foldable.any staticSets (View.staticAbilitiesOf oid gs) || Foldable.any (staticSets . snd) (View.grantedStaticAbilitiesOf oid gs)
+   in Foldable.any (sets . ContinuousEffect.modification) (StoredEffects.continuousEffects (GameState.stored gs))
+        || Foldable.any fromPermanent (View.abilitySources gs)
 
--- Every LandSubtype Replace and land ChosenSubtype Replace effect in the game,
--- for a reader OUTSIDE the layer fold. A legitimate case-on-Modification --
--- Projection is its sole home. The "as long as"
--- gate (CR 611.3a) is answered here against the same seed list gather feeds its
--- own gates, so a static ability whose clause is false strips nothing under CR
--- 305.7 either. The seed costs a whole extra walk, so it is spent only on a
--- board that has a conditional static ability at all.
-setLandSubtypeEffects :: GameState.GameState -> [SetEffect]
-setLandSubtypeEffects gs =
-  let functioning =
-        if anyConditional gs
-          then conditionHolds (gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing gs) gs
-          else alwaysFunctioning
-   in setLandSubtypeEffectsGiven functioning gs
+-- Can CR 305.7 take this part's ability before its effect starts to apply? One
+-- that started below layer 4 goes on applying (CR 613.6).
+strippable :: Gathered -> Bool
+strippable c = gRulesText c && gLowest c >= Layer.Type
 
--- setLandSubtypeEffects with the "as long as" gate (CR 611.3a) left open, for a
--- caller INSIDE the layer fold. The gated reader above is never called from
--- anywhere the projection can reach.
-setLandSubtypeEffectsGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [SetEffect]
-setLandSubtypeEffectsGiven functioning gs =
-  let -- CR 607.5a: a type nobody chose sets nothing, as applyModification's
-      -- ChosenSubtype arm has it. The scenario
-      -- cr-607-5a-a-convincing-mirage-copy-with-no-chosen-type-leaves-urborg-its-ability
-      -- proves it.
-      isSet src m =
-        setsLandSubtype m && case m of
-          Modification.ChosenSubtype ordinal _ _ -> Maybe.isJust (ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs)
-          _ -> True
-      statics = textChangeStaticsGiven functioning gs
-      fromStored eff =
-        if isSet (ContinuousEffect.source eff) (ContinuousEffect.modification eff)
-          then [(ContinuousEffect.source eff, Nothing, ContinuousEffect.affected eff)]
-          else []
-      -- The affected set is REWRITTEN here, the same CR 612 word swap gatherStatic
-      -- applies to the same ability's set. The two must agree, or the halves
-      -- of one rule disagree about which permanents an ability names. Hoisted out
-      -- of gather's walk so the fold runs once per battlefield permanent rather
-      -- than once per permanent per projection. The MODIFICATIONS stay unrewritten,
-      -- which is sound because a word swap cannot change whether an arm is a set
-      -- arm.
-      fromPerm permId =
-        let changes = textChangesGiven statics permId gs
-            -- The "as long as" clause (CR 611.3a), asked exactly as
-            -- gatherStatic asks it. Free for an unconditional ability, since
-            -- staticLives answers first.
-            lives sa = staticLives (functioning permId) changes (Foldable.minimum (fmap layer (staticParts changes sa))) sa
-            -- A granted ability is asked unrewritten, CR 612.3 being why
-            -- permanentParts gathers it with no word pairs.
-            grantedLives sa = staticLives (functioning permId) [] (Foldable.minimum (fmap layer (staticParts [] sa))) sa
-            printed = View.staticAbilitiesOf permId gs
-            -- Numbered as permanentParts numbers them: printed from 0, then
-            -- granted after the printed list.
-            setter ok (_, sa) = Foldable.any (isSet permId) (StaticAbility.modifications sa) && View.functionsFromZone Zone.Battlefield sa && ok sa
-         in fmap (\(n, sa) -> (permId, Just n, Rewrite.rewriteAffected changes (StaticAbility.affected sa))) (filter (setter lives) (zip [0 ..] printed))
-              <> fmap (\(n, sa) -> (permId, Just n, StaticAbility.affected sa)) (filter (setter grantedLives) (zip [List.genericLength printed ..] (fmap snd (View.grantedStaticAbilitiesOf permId gs))))
-   in Foldable.concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs))
-        <> Foldable.concatMap fromPerm (View.abilitySources gs)
-
--- CR 305.7: a land whose subtype is set to a basic type loses its rules-text
--- abilities. The GATE half, for readers whose ability lands on objects other than
--- the bearer; every other rules-text ability is stripped inside the fold by
--- setLandSubtypeTo. The effect list is hoisted so a caller computes it once rather
--- than once per permanent. Which effects apply is CR 613.8's question, answered by
--- appliedSetEffects.
+-- CR 305.7 / 613.8: `cands` less the effects whose ability a land-subtype set
+-- removed before they started to apply, and with layer 4's order written on
+-- what is left (gOrder), so the readers of the list and every fold over it
+-- agree.
 --
--- The INSIDE-THE-FOLD gate, and gather (via permanentParts) is its one caller.
--- "Applies to" reads BASE characteristics so nothing recurses into the projection
--- being built -- which is also CR 613.8's own answer for an ability deciding AT
--- layer 4, base being the state as that layer begins: a setter that already
--- reaches the permanent there is one the ability's effect depends on, so the
--- setter applies first and CR 613.6 rescues nothing. An ability deciding LATER is
--- setSubtypeStripped's, judged against the projection through layer 4. Readers
--- outside the fold use liveAfterLayers. The layer-2 control fold asks NEITHER
--- gate -- see controlGrants.
+-- One walk of layer 4 answers for the whole board: projectDecidingFrom's
+-- `resolve`, which applies one effect at a time and asks again after each which
+-- abilities remain (CR 613.8c). An effect starting in layer 4 is gone if the
+-- walk never applied it, and one starting later if its source had lost its
+-- rules text by the walk's end. A granted ability is no rules text, so it stays
+-- (CR 305.7's "Note"), as does a stored effect (CR 611.2a): the scenario
+-- cr-611-2a-urborg-stays-stripped-once-the-unstable-frontier-that-set-it-is-an-island
+-- proves that.
 --
--- The exception is a layer-4 effect the setter applies after (CR 613.8a): one
--- that takes the permanent OUT of the setter's set or puts it IN, so membership
--- is judged once those effects have applied. Parun.ProjectionSpec's Rootpath
--- Purifier and Synthetic Primeval Claim cases prove the first, and its
--- Ashaya-animated Slivdrazi Monstrosity pair the second.
---
--- The land test reads layer 1 (see affectsBase) where nothing applies first, plus
--- the setter's own layer-4 parts: a setter that makes the permanent a land as it
--- sets the subtype strips it too (CR 305.7, 205.3d), even though base saw no land.
--- The scenario "CR 613.1 an
--- Island Mirrorweave made a Lord of Atlantis keeps its lord ability" proves the
--- first, and Parun.ProjectionSpec's "CR 305.7 the Grove makes a Convincing Mirage
--- a Forest land" pair the second.
---
--- Answered per ABILITY, by the index permanentParts gives it. CR 613.6 spares
--- only an ability that had started applying by the time a strip landed: the
--- permanent's own setter, the strip itself included, so a land inside its own
--- setter's set keeps that one setter and loses the rest; its own layer-4
--- ability the setter depends on, Ashaya's; and its own characteristic-defining
--- one, applied first in layer 4 (CR 613.3). Parun.ProjectionSpec's "CR
--- 305.7/613.6 a land inside its own Mountain set" cases prove the first,
--- Ashaya's Blood Moon cases the second, and data/scenarios'
--- blood-moon-leaves-an-ashaya-made-stonework-packbeast-its-party-types the
--- third.
-liveGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [SetEffect] -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Bool
-liveGiven functioning setEffs oid gs =
-  let statics = textChangeStaticsGiven functioning gs
-      applied = appliedSetEffects statics setEffs gs
-      changers = typeChangersGiven functioning gs
-      -- Each applied setter that strips `oid`, as the setters applied up to and
-      -- including it, and the abilities of `oid`'s own it spares.
-      strippers =
-        do
-          upTo@((src, _, aff) : _) <- fmap reverse (drop 1 (List.inits applied))
-          let first = firstOf src aff
-          Monad.guard (reaches (fmap fst first) src aff)
-          pure (fmap key upTo <> spared first src aff)
-      key (src, n, _) = (src, n)
-      -- CR 613.8a/613.8b: the other layer-4 effects that apply before this setter.
-      -- One the setter would strip (a rules-text ability of a land it reaches)
-      -- depends on it too, and that loop falls back to timestamps; any other the
-      -- setter merely waits for. A characteristic-defining one applies first
-      -- whatever its timestamp (CR 613.3), CR 613.8a(c) joining it to no setter:
-      -- a fence, since no printed CDA sits on a land at layer 1.
-      firstOf src aff =
-        let stamp = fmap Object.timestamp (Game.lookupObject src gs)
-            strippedBy c = affectsBase src (gSource c) aff gs && hasLandType (View.copiableCharacteristics (gSource c) gs)
-            before (c, printed) = gDefining c || not (Maybe.isJust printed && strippedBy c) || maybe True (gTimestamp c <) stamp
-         in filter before changers
-      -- Does the setter reach `oid`, a land, once those effects have applied? They
-      -- can move it out of reach (Rootpath Purifier) or into it (Ashaya making a
-      -- creature a land, Parun.ProjectionSpec's Slivdrazi pair). CR 305.7's subject
-      -- is a land once those effects and the setter itself have applied: one they make
-      -- a land (Parun.ProjectionSpec's Convincing Mirage pair), and not one they take
-      -- the card type from, which the setter does nothing to (CR 205.3d; the scenario
-      -- cr-613-8a-a-land-one-with-the-stars-made-no-land-keeps-its-ability-under-jinx).
-      -- With nothing applying first, layer 1 answers and no projection is spent.
-      -- The setter's own parts are stamped last, the question being what it leaves
-      -- as it applies: a setter giving the Land type itself strips the permanent
-      -- whatever an older or newer effect does to that type. The projection scenarios
-      -- cr-305-7-song-of-the-dryads-strips-an-urborg-* prove it.
-      reaches parts src aff =
-        let landWith ps = hasLandType (projectWith (<= Layer.Type) ps oid gs)
-         in if Foldable.null parts
-              then affectsBase src oid aff gs && (hasLandType (View.copiableCharacteristics oid gs) || landWith (setterPartsOf statics src aff gs))
-              else affectsGiven (baseView gs) src oid aff (projectWith (<= Layer.Type) parts oid gs) gs && landWith (parts <> fmap (stampedAfter parts) (setterPartsOf statics src aff gs))
-      stampedAfter parts part = part {gTimestamp = Timestamp.MkTimestamp (1 + Foldable.foldl' max 0 (fmap (Timestamp.unwrap . gTimestamp) parts))}
-      -- CR 613.6: an ability of `oid`'s own that applied first had started
-      -- applying, so the strip does not stop it: one the setter depends on for
-      -- what it applies to (CR 613.8a), Ashaya's, which keeps her animation
-      -- standing under Blood Moon; and a characteristic-defining one (CR 613.3,
-      -- docs/decisions/whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md),
-      -- Stonework Packbeast's.
-      spared first src aff =
-        let own =
-              Set.toList
-                ( Set.fromList
-                    ( do
-                        (c, Just k) <- first
-                        Monad.guard (gSource c == oid)
-                        pure k
-                    )
-                )
-            partsOf k = do
-              (c, Just k') <- first
-              Monad.guard (gSource c == oid)
-              Monad.guard (k' == k)
-              pure c
-            appliedFirst k = case partsOf k of
-              [] -> False
-              ps@(c : _) -> Foldable.any gDefining ps || movesSetBy ps (gSource c) (gAffected c) src aff gs
-         in fmap (\k -> (oid, Just k)) (filter appliedFirst own)
-   in \n -> not (Foldable.any (Foldable.notElem (oid, Just n)) strippers)
+-- The layer-2 control fold does not ask this -- see controlGrants.
+landTypesSettled :: GameState.GameState -> [Gathered] -> [Gathered]
+landTypesSettled gs cands =
+  let unordered = unorderedTypes cands
+      settledBy walk =
+        let order = Map.fromList (zip (walkOrder walk) [0 :: Int ..])
+            units = zip [0 :: Int ..] (effectUnits (filter ((== Layer.Type) . gLayer) unordered))
+            -- One entry per layer-4 part, in the list's order.
+            orders = Foldable.concatMap (\(i, u) -> fmap (const (Map.lookup i order)) (NonEmpty.toList u)) units
+            applied = Set.fromList (Maybe.mapMaybe (\(i, u) -> Map.lookup i order *> gEffect (NonEmpty.head u)) units)
+            lost c = maybe False PC.lostRulesText (Map.lookup (gSource c) (walkBoard walk))
+            keep rest c
+              | gLayer c == Layer.Type = case rest of
+                  Just i : others -> (others, Just c {gOrder = Just i})
+                  Nothing : others -> (others, Nothing)
+                  [] -> ([], Just c)
+              | strippable c && (if gLowest c == Layer.Type then maybe False (\k -> Set.notMember k applied) (gEffect c) else lost c) = (rest, Nothing)
+              | otherwise = (rest, Just c)
+         in Maybe.catMaybes (snd (Traversable.mapAccumL keep orders unordered))
+   in case filter strippable unordered of
+        c : _
+          | Foldable.any (setsLandSubtype . gModification) unordered ->
+              maybe unordered settledBy (snd (snd (projectDecidingFrom View.controlGrants (\_ _ -> id) View.copiableCharacteristics (<= Layer.Type) unordered (gSource c) gs)))
+        _ -> unordered
 
--- Every layer-4 part of an effect that sets no land's subtype, for liveGiven's CR
--- 613.8a question. Walked as setLandSubtypeEffectsGiven walks the setters: stored
--- effects, then each permanent's printed and granted static abilities, under the
--- same CR 611.3a and CR 612 reads. The index marks a PRINTED ability, the one
--- kind CR 305.7 can strip, numbered as permanentParts numbers it; gDefining
--- marks a printed characteristic-defining one, as gatherStatic does.
-typeChangersGiven :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [(Gathered, Maybe Natural.Type.Natural)]
-typeChangersGiven functioning gs =
-  let statics = textChangeStaticsGiven functioning gs
-      part src ts aff defining m =
-        MkGathered
-          { gEffect = Nothing,
-            gSource = src,
-            gAffected = aff,
-            gLayer = Layer.Type,
-            gLowest = Layer.Type,
-            gTimestamp = ts,
-            gDefining = defining,
-            gCounter = False,
-            gModification = m,
-            gClause = Nothing
-          }
-      typeParts = filter ((== Layer.Type) . layer) . NonEmpty.toList
-      keeps sa = not (Foldable.any setsLandSubtype (StaticAbility.modifications sa)) && View.functionsFromZone Zone.Battlefield sa
-      fromStored eff =
-        let m = ContinuousEffect.modification eff
-         in (Monad.guard ((layer m == Layer.Type) && not (setsLandSubtype m)) *> [(part (ContinuousEffect.source eff) (ContinuousEffect.timestamp eff) (ContinuousEffect.affected eff) False m, Nothing)])
-      fromPerm permId = case Game.lookupObject permId gs of
-        Nothing -> []
-        Just obj ->
-          let changes = textChangesGiven statics permId gs
-              ts = View.staticTimestampOf permId obj gs
-              printedOf n sa =
-                let parts = staticParts changes sa
-                 in if keeps sa && staticLives (functioning permId) changes (Foldable.minimum (fmap layer parts)) sa
-                      then fmap (\m -> (part permId ts (Rewrite.rewriteAffected changes (StaticAbility.affected sa)) (StaticAbility.characteristicDefining sa) m, Just n)) (typeParts parts)
-                      else []
-              grantedOf (grantTs, sa) =
-                let parts = staticParts [] sa
-                 in if keeps sa && staticLives (functioning permId) [] (Foldable.minimum (fmap layer parts)) sa
-                      then fmap (\m -> (part permId (max (Object.timestamp obj) grantTs) (StaticAbility.affected sa) False m, Nothing)) (typeParts parts)
-                      else []
-           in Foldable.concat (zipWith printedOf [0 ..] (View.staticAbilitiesOf permId gs)) <> Foldable.concatMap grantedOf (View.grantedStaticAbilitiesOf permId gs)
-   in Foldable.concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs)) <> Foldable.concatMap fromPerm (View.abilitySources gs)
+-- `cands` with any earlier walk's order taken off, for a caller about to change
+-- the list: the order holds only for the effects it was taken over.
+unorderedTypes :: [Gathered] -> [Gathered]
+unorderedTypes cands =
+  if Foldable.any (Maybe.isJust . gOrder) cands
+    then fmap (\c -> c {gOrder = Nothing}) cands
+    else cands
 
--- CR 305.7's subject: only a LAND loses its rules text to a subtype set. CR 205.3d
--- is what makes that a precondition rather than a description of every board a
--- setter can reach -- a setter reaching an object with no Land card type sets no
--- subtype there (setLandSubtypeTo), so it takes no abilities either. The three
--- gates ask it of the characteristics each is judged against: base, then
--- through the effects applying first and the setter's own parts, for liveGiven;
--- as the setter applies, for liveAfterLayers; through layer 4 for
--- setSubtypeStripped.
-hasLandType :: PC.ProjectedCharacteristics -> Bool
-hasLandType = Set.member CardType.Land . PC.cardTypes
-
--- The same CR 305.7 gate for a reader OUTSIDE the layer fold. CR 613.10 and CR
--- 613.11 run such readers after the projection is finished, so this may read the
--- projection where liveGiven must read base. Not a fixpoint: liveGiven bottoms out
--- at copiableCharacteristics, which folds nothing. The answer is the fold's own
--- record of the strip, made as the setter applied (setLandSubtypeTo): a setter
--- can move the land out of its own set, as Conversion does, so the finished
+-- CR 305.7's strip for a reader OUTSIDE the layer fold. CR 613.10 and CR
+-- 613.11 run such readers after the projection is finished, so this may read
+-- it. The answer is the fold's own record of the strip, made as the setter
+-- applied (setLandSubtypeTo): a setter can move the land out of its own set, as Conversion does, so the finished
 -- type line can't say. The scenario
 -- cr-305-7-conversion-strips-a-reliquary-tower-prismatic-omen-made-a-mountain
--- proves it. The list only spares a board without a setter the projection.
-liveAfterLayers :: [SetEffect] -> ObjectId.ObjectId -> GameState.GameState -> Bool
-liveAfterLayers setEffs oid gs = Foldable.null setEffs || not (PC.lostRulesText (project oid gs))
+-- proves it. `anySetter` (anySetsLandSubtype) only spares a board without a
+-- setter the projection.
+liveAfterLayers :: Bool -> ObjectId.ObjectId -> GameState.GameState -> Bool
+liveAfterLayers anySetter oid gs = not anySetter || not (PC.lostRulesText (project oid gs))
 
 -- CR 305.7's strip written into `oid`'s finished projection: the rules-text
 -- lists the fold leaves to their readers' gates, liveAfterLayers and
--- permanentParts', emptied where the land lost its rules text. What a granted
+-- landTypesSettled, emptied where the land lost its rules text. What a granted
 -- list holds stays (CR 305.7's "Note"). An ability CR 613.6 keeps applying is
 -- gone all the same: the rule keeps its effect, not the ability.
 --
@@ -3205,152 +3036,21 @@ liveAfterLayers setEffs oid gs = Foldable.null setEffs || not (PC.lostRulesText 
 -- built from.
 withRulesTextStrip :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withRulesTextStrip oid gs pc =
-  let setEffs = setLandSubtypeEffects gs
-   in if liveAfterLayers setEffs oid gs
-        then pc
-        else
-          pc
-            { PC.staticAbilities = [],
-              PC.playerAbilities = [],
-              PC.ruleAbilities = mempty,
-              PC.specialActions = [],
-              PC.additionalCosts = [],
-              PC.additionalCostChoices = [],
-              PC.optionalCosts = [],
-              PC.alternativeCosts = [],
-              PC.costReductions = [],
-              PC.castingRestrictions = []
-            }
-
--- CR 305.7's strip, asked of ONE ability rather than of the whole permanent: does
--- a subtype-setting effect reach `oid` by the time layer 4 has finished? The
--- caller pairs it with CR 613.6 -- see permanentParts' `removed` -- so only an
--- ability whose effect had not yet started applying is stripped by this.
---
--- The membership test reads the projection THROUGH layer 4 (inclusive), which is
--- the whole point: a permanent another effect animated into a land is one CR
--- 305.7 reaches, and base characteristics cannot see that. Bounded there rather
--- than at the finished projection because CR 613.1d is where a setter applies;
--- WHICH setters apply is still appliedSetEffects's question, judged against base.
---
--- Not a fixpoint: the candidate list is gather's SEED pass, built with every
--- ability gate wired open, so the projection behind this gate never re-enters it.
--- The seed can only over-project (gather says why), and here that can only widen
--- the set a setter reaches.
-setSubtypeStripped :: [Gathered] -> [Gathered] -> [SetEffect] -> GameState.GameState -> ObjectId.ObjectId -> Bool
-setSubtypeStripped statics cands setEffs gs = case appliedSetEffects statics setEffs gs of
-  -- Almost every board sets no land's subtype, and then no projection is spent on
-  -- the question.
-  [] -> const False
-  applied ->
-    let -- The peers a setter's own filter reaches, at the setter's decision point.
-        peers = viewUpTo Layer.Type cands gs
-        -- Bound before `oid`, so the candidate-only work is shared across the walk.
-        throughType = projectWith (<= Layer.Type) cands
-     in \oid ->
-          let partial = throughType oid gs
-           in -- CR 305.7's subject, asked of the projection through layer 4 --
-              -- where the setter applies, and the state affectsGiven judges
-              -- membership against.
-              hasLandType partial
-                && Foldable.any (\(src, _, aff) -> affectsGiven peers src oid aff partial gs) applied
-
--- CR 613.8: which of the CR 305.7 subtype-setting effects actually apply, in the
--- order the rule applies them. An effect that strips a land's rules-text abilities
--- can switch OFF another such effect, which CR 613.8a makes a dependency; CR
--- 613.8b's last sentence falls back to timestamp order inside a loop, and CR
--- 613.8c is why this is a loop rather than a sort.
---
--- A static ability's effect whose source has already been stripped is dropped
--- rather than applied; one that strips its OWN source still applies. A stored
--- effect (no index) outlives its source's abilities (CR 611.2a, 113.7a), so no
--- strip drops it: the scenario
--- cr-611-2a-urborg-stays-stripped-once-the-unstable-frontier-that-set-it-is-an-island
--- proves it. Timestamps are the SOURCE
--- PERMANENT's (CR 613.7d), and a source that has left has none, sorting last.
--- Indices carry the identity, since two permanents can generate equal pairs.
---
--- CR 613.8a clause (b)'s two limbs that can hold between two setters: the other
--- strips this one's source (existence), or applying it moves an object into or
--- out of this one's set (what it applies to). A setter strips a source only if
--- that source is a land, at layer 1 or by the setter's own parts: CR 205.3d gives
--- a nonland no land type, so CR 305.7 takes nothing from it. Parun.ProjectionSpec's
--- Synthetic Muddled Veil pair proves it for the drop; for the existence limb it
--- is a regression fence, since no board orders two setters differently by it.
-appliedSetEffects :: [Gathered] -> [SetEffect] -> GameState.GameState -> [SetEffect]
-appliedSetEffects statics setEffs gs =
-  let indexed = zip [0 :: Int ..] setEffs
-      stampOf (_, (src, _, _)) = fmap Object.timestamp (Game.lookupObject src gs)
-      -- CR 613.8a, for these effects: does `other` strip `e`'s source, or move
-      -- what `e` applies to?
-      dependsOn (_, (src, n, aff)) (_, (osrc, _, oaff)) = strips osrc oaff src n || movesSet osrc oaff src aff
-      strips osrc oaff src n =
-        Maybe.isJust n
-          && affectsBase osrc src oaff gs
-          && ( hasLandType (View.copiableCharacteristics src gs)
-                 || hasLandType (projectWith (<= Layer.Type) (setterPartsOf statics osrc oaff gs) src gs)
-             )
-      movesSet osrc oaff src aff = movesSetBy (setterPartsOf statics osrc oaff gs) osrc oaff src aff gs
-      earliest :: [(Int, SetEffect)] -> (Int, SetEffect)
-      earliest = Foldable.minimumBy (Ord.comparing (\e -> (stampOf e, fst e)))
-      go remaining applied = case remaining of
-        [] -> reverse applied
-        _ ->
-          let waiting e = Foldable.any (dependsOn e) (filter (\o -> fst o /= fst e) remaining)
-              ready = filter (not . waiting) remaining
-              -- CR 613.8b: nothing ready means every remaining effect is in a loop.
-              next = earliest (if Foldable.null ready then remaining else ready)
-              (nsrc, nindex, _) = snd next
-              stripped = Foldable.any (\(src, _, aff) -> strips src aff nsrc nindex) applied
-           in go (filter (\o -> fst o /= fst next) remaining) (if stripped then applied else snd next : applied)
-   in go indexed []
-
--- CR 613.8a's "what it applies to", for two layer-4 effects: does applying
--- `parts`, one effect's layer-4 parts from `osrc` over `oaff`, move an object it
--- reaches into or out of (`src`, `aff`)'s set? Judged from layer 1, one pair at
--- a time.
-movesSetBy :: [Gathered] -> ObjectId.ObjectId -> Affected.Affected -> ObjectId.ObjectId -> Affected.Affected -> GameState.GameState -> Bool
-movesSetBy parts osrc oaff src aff gs =
-  let reached = filter (\x -> affectsBase osrc x oaff gs) (Set.toList (candidatesFor oaff gs))
-      before x = affectsGiven (baseView gs) src x aff (projectWith (<= Layer.Type) [] x gs) gs
-      after x = affectsGiven (baseView gs) src x aff (projectWith (<= Layer.Type) parts x gs) gs
-   in not (Foldable.null parts) && Foldable.any (\x -> before x /= after x) reached
-
--- The layer-4 parts of the setter setLandSubtypeEffectsGiven listed as (`src`,
--- `aff`), for appliedSetEffects' "what it applies to" test and liveGiven's land
--- test. Matched on the affected set, which setLandSubtypeEffectsGiven stores
--- rewritten. Every layer-4 part of a setting ability, not only the set: the
--- Grove's "are Forest lands" makes its Aura a land in the same effect.
-setterPartsOf :: [Gathered] -> ObjectId.ObjectId -> Affected.Affected -> GameState.GameState -> [Gathered]
-setterPartsOf statics src aff gs =
-  let part m =
-        MkGathered
-          { gEffect = Nothing,
-            gSource = src,
-            gAffected = aff,
-            gLayer = Layer.Type,
-            gLowest = Layer.Type,
-            gTimestamp = Timestamp.MkTimestamp 0,
-            gDefining = False,
-            gCounter = False,
-            gModification = m,
-            gClause = Nothing
-          }
-      changes = textChangesGiven statics src gs
-      stored = fmap ContinuousEffect.modification (filter (\eff -> (ContinuousEffect.source eff == src) && (ContinuousEffect.affected eff == aff)) (StoredEffects.continuousEffects (GameState.stored gs)))
-      setting sa = Foldable.any setsLandSubtype (StaticAbility.modifications sa)
-      typeParts sa = filter ((== Layer.Type) . layer) (NonEmpty.toList (StaticAbility.modifications sa))
-      printed = do
-        sa <- View.staticAbilitiesOf src gs
-        Monad.guard (setting sa)
-        Monad.guard (Rewrite.rewriteAffected changes (StaticAbility.affected sa) == aff)
-        typeParts sa
-      granted = do
-        (_, sa) <- View.grantedStaticAbilitiesOf src gs
-        Monad.guard (setting sa)
-        Monad.guard (StaticAbility.affected sa == aff)
-        typeParts sa
-   in fmap part (filter setsLandSubtype stored <> printed <> granted)
+  if liveAfterLayers (anySetsLandSubtype gs) oid gs
+    then pc
+    else
+      pc
+        { PC.staticAbilities = [],
+          PC.playerAbilities = [],
+          PC.ruleAbilities = mempty,
+          PC.specialActions = [],
+          PC.additionalCosts = [],
+          PC.additionalCostChoices = [],
+          PC.optionalCosts = [],
+          PC.alternativeCosts = [],
+          PC.costReductions = [],
+          PC.castingRestrictions = []
+        }
 
 -- CR 612.1: the word swaps the rules text `oid` carries has taken, as one
 -- lookup table -- every word paired with the word it ends up as. CR 612.2's
@@ -3447,6 +3147,8 @@ storedTextCandidates gs =
                       gTimestamp = ContinuousEffect.timestamp eff,
                       gDefining = False,
                       gCounter = False,
+                      gRulesText = False,
+                      gOrder = Nothing,
                       gModification = m,
                       gClause = Nothing
                     }
@@ -3456,7 +3158,7 @@ storedTextCandidates gs =
 -- CR 612.1 / 613.1c: the word swaps permanents' static abilities make (Swirl
 -- the Mists), each at CR 613.7a's timestamp, for a reader OUTSIDE the layer
 -- fold. The "as long as" clause (CR 611.3a) is judged against gather's seed
--- list, as setLandSubtypeEffects judges its own, and forced only for a
+-- list, and forced only for a
 -- word-swapping ability that carries one.
 textChangeStatics :: GameState.GameState -> [Gathered]
 textChangeStatics gs = textChangeStaticsGiven (conditionHolds (gatherUngated gs) gs) gs
@@ -3492,6 +3194,8 @@ textChangeStaticsGiven functioning gs =
                         gTimestamp = View.staticTimestampOf permId permObj gs,
                         gDefining = False,
                         gCounter = False,
+                        gRulesText = False,
+                        gOrder = Nothing,
                         gModification = m,
                         gClause = Nothing
                       }
@@ -3515,26 +3219,26 @@ wordSwapOf m = case m of
 -- so the parts of one static ability all carry that ability's key. A stored
 -- effect or counter is a single part and carries none.
 --
--- Three ability losses: CR 305.7's land-subtype strip (liveGiven) drops the
--- permanent outright, CR 613.1f's layer-6 removal (abilitiesRemovedBy) drops only
--- an ability with no part below layer 6 (removalReaches), whatever zone its
--- object is in, and the "as long as"
--- gate (CR 611.3a) drops one whose clause is currently false. Neither of the
--- first two touches a stored effect or a counter (CR 611.2a; CR 122.1a/613.4c).
--- Each needs a projection, so it is answered against the SEED list below,
--- which is built with every gate open -- nothing here re-enters gather. The
--- layer-6 removal reads the seed with each clause asked (gatedFrom).
+-- Three ability losses. CR 305.7's land-subtype strip drops an ability that had
+-- not started applying; landTypesSettled answers it on each list gatherGiven
+-- builds. CR 613.1f's layer-6 removal (abilitiesRemovedBy) drops only an ability
+-- with no part below layer 6 (removalReaches), whatever zone its object is in,
+-- and the "as long as" gate (CR 611.3a) drops one whose clause is currently
+-- false. Neither of the first two touches a stored effect or a counter (CR
+-- 611.2a; CR 122.1a/613.4c). The last two need a projection of the finished list,
+-- so they are answered against the SEED list below, which is built with both
+-- gates open -- nothing here re-enters gather. The layer-6 removal reads the
+-- seed with each clause asked (gatedFrom).
 gather :: GameState.GameState -> [Gathered]
 gather gs =
   let ungated = gatherUngated gs
-   in -- Almost every board has no ability-removing effect, no conditional static
-      -- ability and nothing setting a land's subtype, and then the gathered list
-      -- IS the ungated one.
-      if Foldable.any (removesAbilities . gModification) ungated || anyConditional gs || Foldable.any (setsLandSubtype . gModification) ungated
+   in -- Almost every board has no ability-removing effect and no conditional
+      -- static ability, and then the gathered list IS the ungated one.
+      if Foldable.any (removesAbilities . gModification) ungated || anyConditional gs
         then
           let functioning = conditionHolds ungated gs
               (stripped, waited) = layerSixGate functioning ungated gs
-           in gatherGiven stripped waited functioning (Just ungated) gs
+           in gatherGiven stripped waited functioning gs
         else ungated
 
 -- | CR 601.2b / 613.1f: the filters by which layer-6 effects choose objects off
@@ -3552,9 +3256,10 @@ offBattlefieldAbilityFilters gs =
    in Foldable.concatMap (filterOf . gAffected) (filter ((== Layer.Ability) . gLayer) (gatherUngated gs))
 
 -- gather's seed pass: every effect gathered with every gate open, whatever its
--- "as long as" clause (CR 611.3a) and whatever removes it (CR 613.1f, 305.7).
+-- "as long as" clause (CR 611.3a) and whatever layer-6 effect removes it (CR
+-- 613.1f).
 gatherUngated :: GameState.GameState -> [Gathered]
-gatherUngated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing
+gatherUngated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning
 
 -- The open "as long as" gate (CR 611.3a): every "as long as" clause answered
 -- true without being looked at. What the seed pass gets, so the list the real
@@ -3646,8 +3351,9 @@ carriesCondition sa =
 -- host is read live, so an Aura moved by CR 701.3a names its new host on the
 -- next pass.
 conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
-conditionHolds cands gs =
-  let -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
+conditionHolds seed gs =
+  let cands = unorderedTypes seed
+      -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
       -- peer read from it applies even when its own clause is false. Each
       -- admitted peer with a clause is therefore asked it before it is read:
       -- Ray of Frost with its host not red takes nothing from Manor Gargoyle,
@@ -3913,15 +3619,9 @@ viewAsEntering base gs =
 
 -- gather's body with both ability gates left open. Called twice by gather --
 -- once wired shut to build the list the gates read, once with the real answers.
-gatherGiven :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> Maybe [Gathered] -> GameState.GameState -> [Gathered]
-gatherGiven stripped waited functioning seed gs =
-  let setEffs = setLandSubtypeEffectsGiven functioning gs
-      -- CR 305.7's post-layer-4 half, wired open in the seed pass for the reason
-      -- `stripped` is: the list this gate projects against is the seed itself.
-      setStripped = case seed of
-        Nothing -> const False
-        Just cands -> setSubtypeStripped statics cands setEffs gs
-      -- A stored effect carries exactly one modification, and its set is CR
+gatherGiven :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
+gatherGiven stripped waited functioning gs =
+  let -- A stored effect carries exactly one modification, and its set is CR
       -- 611.2c's TheseObjects, locked when the effect began -- every writer of
       -- StoredEffects.continuousEffects stores that arm, the CR 611.2c freeze in
       -- frozenStaticParts included.
@@ -3955,6 +3655,8 @@ gatherGiven stripped waited functioning seed gs =
                   gTimestamp = ContinuousEffect.timestamp eff,
                   gDefining = False,
                   gCounter = False,
+                  gRulesText = False,
+                  gOrder = Nothing,
                   gModification = m,
                   gClause = Nothing
                 }
@@ -3962,7 +3664,7 @@ gatherGiven stripped waited functioning seed gs =
       stored = Foldable.concatMap fromStored (StoredEffects.continuousEffects (GameState.stored gs))
       -- Walked once here rather than once per permanent (textChangesGiven).
       statics = textChangeStaticsGiven functioning gs
-      static = Foldable.concatMap (fmap snd . permanentParts statics stripped waited functioning setEffs setStripped gs) (View.abilitySources gs)
+      static = Foldable.concatMap (fmap snd . permanentParts statics stripped waited functioning gs) (View.abilitySources gs)
       -- The parts of the static abilities of `face` that `keeps` admits, for an
       -- object off the battlefield. CR 604.2: one an effect took from the object
       -- (removedFrom) generates none, Anger's under Yixlid Jailer say. The
@@ -3970,7 +3672,7 @@ gatherGiven stripped waited functioning seed gs =
       -- patriars-humiliation/cr-604-2-* prove it in a graveyard and on the
       -- stack; in the other zones it is a regression fence.
       fromElsewhere oid obj keeps face =
-        let partsOf n sa = gatherStatic (functioning oid) oid (Object.timestamp obj) [] (removedFrom stripped waited oid n sa) n sa
+        let partsOf n sa = gatherStatic (functioning oid) oid (Object.timestamp obj) [] (removedFrom stripped waited oid n sa) False n sa
          in Foldable.concatMap (uncurry partsOf) (filter (keeps . snd) (zip [0 :: Natural.Type.Natural ..] (Face.staticAbilities face)))
       fromCommandZone commandId = case Game.lookupObject commandId gs of
         Nothing -> []
@@ -4103,7 +3805,7 @@ gatherGiven stripped waited functioning seed gs =
       castGrants = castGrantGathered gs
       encodings = encodedGathered gs
       stickers = stickerGathered gs
-   in withStaticGrants stripped waited setStripped functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
+   in withStaticGrants stripped waited functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
 
 -- CR 613.1f / 113.7: `base` with the effects of the static abilities that other
 -- static abilities grant appended -- Rune of Flight's "Equipped creature has
@@ -4140,13 +3842,13 @@ gatherGiven stripped waited functioning seed gs =
 -- the fold judges. They are the receiver's rules text rather than a grant, so
 -- they take its own timestamp (CR 613.7a), go before its granted ones in the
 -- index, and answer to CR 613.1f's and CR 305.7's removals as a printed ability
--- does (permanentParts) -- a regression fence: no test takes one away. The fold
+-- does (removedFrom, landTypesSettled) -- a regression fence: no test takes one away. The fold
 -- has already applied CR 612.1's word swaps to them, so none is applied here. The generating ability itself goes on being
 -- gathered off the copiable values though its text is gone, which is CR 613.6.
 -- Parun.ProjectionSpec's "CR 612.6 the Shapeshifter as Lord of Atlantis pumps
 -- the other Merfolk" proves it.
-withStaticGrants :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
-withStaticGrants stripped waited setStripped functioning gs base =
+withStaticGrants :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
+withStaticGrants stripped waited functioning gs base =
   let -- A stored grant's set is fixed (CR 611.2c), and permanentParts has
       -- already gathered its effect through View.grantedStaticAbilitiesOf.
       readsBack c = case (gModification c, gAffected c) of
@@ -4176,26 +3878,25 @@ withStaticGrants stripped waited setStripped functioning gs base =
         Nothing -> []
         Just obj ->
           let offset = List.genericLength (View.staticAbilitiesOf oid gs) + List.genericLength (View.grantedStaticAbilitiesOf oid gs) :: Natural.Type.Natural
-              removed n sa lowest =
-                removedFrom stripped waited oid n sa lowest || (lowest > Layer.Type && setStripped oid)
               fromText n sa =
                 if View.functionsFromZone Zone.Battlefield sa
-                  then gatherStatic (functioning oid) oid (View.staticTimestampOf oid obj gs) [] (removed n sa) n sa
+                  then gatherStatic (functioning oid) oid (View.staticTimestampOf oid obj gs) [] (removedFrom stripped waited oid n sa) True n sa
                   else []
               one n (stamp, sa) =
                 if View.functionsFromZone Zone.Battlefield sa
-                  then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) n (asGranted sa)
+                  then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) False n (asGranted sa)
                   else []
            in Foldable.concat (zipWith fromText [offset ..] text) <> Foldable.concat (zipWith one [offset + List.genericLength text ..] abilities)
+      settledBase = landTypesSettled gs base
       settle rounds received =
         let granted = partsOf received
-            cands = base <> granted
+            cands = landTypesSettled gs (base <> granted)
          in if rounds <= (0 :: Natural.Type.Natural) || Foldable.all (\c -> gLayer c > Layer.Ability) granted
               then cands
               else
                 let received' = receivedGiven cands
                  in if received' == received then cands else settle (rounds - 1) received'
-   in if Foldable.any readsBack base then settle staticGrantRounds (receivedGiven base) else base
+   in if Foldable.any readsBack base then settle staticGrantRounds (receivedGiven settledBase) else settledBase
 
 -- withStaticGrants' bound on re-reading who a static grant reaches.
 staticGrantRounds :: Natural.Type.Natural
@@ -4323,32 +4024,25 @@ spellStaticTypes = Set.fromList [CardType.Instant, CardType.Sorcery]
 
 -- ONE battlefield permanent's static-ability parts, each tagged with the index
 -- of the ability it came from -- gatherStatic's `n`, the key half of CR 613.6's
--- decision memo. Hoisted out of gatherGiven's battlefield walk so that
--- frozenStaticParts gathers a permanent's parts by exactly the walk the fold
--- uses, gates and CR 612 rewrite included; a second copy of this body would
--- freeze a set the fold never applied.
+-- decision memo.
 --
 -- `stripped name keep` is CR 613.1f's answer for the permanent's ability
 -- carrying `name`, counting only the removers `keep` admits
 -- (abilitiesRemovedBy): every one for a printed ability, and for a granted one
 -- only those applied after the grant.
-permanentParts :: [Gathered] -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [SetEffect] -> (ObjectId.ObjectId -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> [(Natural.Type.Natural, Gathered)]
-permanentParts statics stripped waited functioning setEffs setStripped gs permId =
+permanentParts :: [Gathered] -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> [(Natural.Type.Natural, Gathered)]
+permanentParts statics stripped waited functioning gs permId =
   let printedParts printed permObj =
-        -- CR 305.7's base-characteristics gate, asked per ability (liveGiven).
-        let live = if Foldable.null setEffs then const True else liveGiven functioning setEffs permId gs
-            -- CR 612: rewrite each static ability's subtype words by the text
+        let -- CR 612: rewrite each static ability's subtype words by the text
             -- changes the text box THIS source carries has taken, before its
             -- effect is folded on.
             changes = textChangesGiven statics permId gs
-            -- CR 613.1f's layer-6 removal and CR 305.7's layer-4 strip, asked
-            -- of ONE ability at CR 613.6's decision point rather than of the
-            -- permanent as a whole. Each spares an ability whose effect had
-            -- ALREADY started applying when the stripper did: rule 613.6 keeps
-            -- such an effect applying even though the ability generating it is
-            -- gone. An ability deciding AT layer 4 is spared here and left to
-            -- the base-characteristics gate above, which is CR 613.8's order
-            -- for it -- see liveGiven.
+            -- CR 613.1f's layer-6 removal, asked of ONE ability at CR 613.6's
+            -- decision point rather than of the permanent as a whole. It spares
+            -- an ability whose effect had ALREADY started applying when the
+            -- remover did: rule 613.6 keeps such an effect applying even though
+            -- the ability generating it is gone. CR 305.7's strip is asked of
+            -- the whole gathered list instead (landTypesSettled).
             --
             -- An unnamed ability asks only whether a wipe reached the permanent,
             -- one answer per permanent shared by all of them; a named one asks
@@ -4357,10 +4051,9 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
             removed n sa lowest =
               (removalReaches sa lowest && maybe wiped (\nm -> stripped (Just nm) (const True) permId) (StaticAbility.name sa))
                 || (waitsOnRemoval sa lowest && waited (permId, n))
-                || (lowest > Layer.Type && setStripped permId)
             -- Bound here, OUTSIDE the zipWith, so every ability shares it.
             ts = View.staticTimestampOf permId permObj gs
-            partsOf n sa = gatherStatic (functioning permId) permId ts changes (removed n sa) n sa
+            partsOf n sa = gatherStatic (functioning permId) permId ts changes (removed n sa) True n sa
             -- CR 113.6b, applied WITHOUT disturbing the index: `n` is the key
             -- half of CR 613.6's decision memo and Parun.Engine.Event's
             -- departure handover indexes the SAME list by it, so an ability
@@ -4368,7 +4061,7 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
             -- neighbours up. That handover reads staticAbilitiesOf too, and
             -- it must: the moment the two walks index different lists, `n`
             -- means two different things and the join is silently wrong.
-            tagged n sa = if View.functionsFromZone Zone.Battlefield sa && live n then fmap ((,) n) (partsOf n sa) else []
+            tagged n sa = if View.functionsFromZone Zone.Battlefield sa then fmap ((,) n) (partsOf n sa) else []
          in Foldable.concat (zipWith tagged [0 ..] printed)
    in case Game.lookupObject permId gs of
         Nothing -> []
@@ -4385,7 +4078,7 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
               -- change reaches it, so no word pairs. CR 613.1f in timestamp order:
               -- only a removal applied AFTER the grant takes it away.
               --
-              -- Outside printedParts' CR 305.7 gate: a land-subtype setter does not
+              -- Not gRulesText: a land-subtype setter does not
               -- remove an ability another effect granted. Parun.KeywordTriggerSpec's Backup group proves the grant
               -- and the Blood Moon case through Streetwise Negotiator, and
               -- data/scenarios/keyword-trigger/'s CR 613.1f cases the removal order.
@@ -4394,7 +4087,7 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
                       (removalReaches sa lowest && stripped (StaticAbility.name sa) ((> grantTs) . gTimestamp) permId)
                         || (waitsOnRemoval sa lowest && waited (permId, n))
                  in if View.functionsFromZone Zone.Battlefield sa
-                      then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter n (asGranted sa))
+                      then fmap ((,) n) (gatherStatic (functioning permId) permId (max (Object.timestamp permObj) grantTs) [] removedAfter False n (asGranted sa))
                       else []
               grantedParts = Foldable.concat (zipWith granted [List.genericLength printed ..] (View.grantedStaticAbilitiesOf permId gs))
            in printedParts printed permObj <> grantedParts
@@ -4416,15 +4109,14 @@ permanentParts statics stripped waited functioning setEffs setStripped gs permId
 frozenStaticParts :: ObjectId.ObjectId -> GameState.GameState -> [(Natural.Type.Natural, Timestamp.Timestamp, Rewrite.Modification, Set.Set ObjectId.ObjectId)]
 frozenStaticParts src gs =
   let cands = gather gs
-      -- gather's own seed list, from which it builds both gates' lists.
-      ungated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning Nothing gs
-      -- gather's "as long as" gate (CR 611.3a), shared by the two readers that
-      -- must agree on it.
-      functioning = conditionHolds ungated gs
-      setEffs = setLandSubtypeEffectsGiven functioning gs
-      (stripped, waited) = layerSixGate functioning ungated gs
-      statics = textChangeStaticsGiven functioning gs
-      parts = permanentParts statics stripped waited functioning setEffs (setSubtypeStripped statics ungated setEffs gs) gs src
+      -- The parts of `src`'s own printed and stored-grant abilities, which
+      -- permanentParts indexes first; a static ability's grant comes after.
+      ownCount = List.genericLength (View.staticAbilitiesOf src gs) + List.genericLength (View.grantedStaticAbilitiesOf src gs) :: Natural.Type.Natural
+      parts = do
+        c <- cands
+        Just (o, n) <- [gEffect c]
+        Monad.guard (o == src && n < ownCount)
+        pure (n, c)
       grants = View.controlGrants gs
       applies c oid =
         let lyr = gLowest c
@@ -4478,7 +4170,7 @@ candidatesFor a gs = case a of
 --
 -- The "as long as" gate (CR 611.3a) IS asked, unlike inside gather: this reader
 -- is outside the fold, so it answers the gate against the seed list the way
--- setLandSubtypeEffects does rather than wiring it open.
+-- gather does rather than wiring it open.
 abilityRemoval :: GameState.GameState -> ObjectId.ObjectId -> Bool
 abilityRemoval gs = namedAbilityRemoval gs Nothing
 
@@ -4535,7 +4227,7 @@ removalsApplied gs =
 gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
 gatedFrom functioning ungated gs =
   if anyConditional gs
-    then gatherGiven (\_ _ _ -> False) (const False) functioning Nothing gs
+    then gatherGiven (\_ _ _ -> False) (const False) functioning gs
     else ungated
 
 -- abilityRemoval asked AT A TIMESTAMP: "were this object's abilities removed by a
@@ -4763,7 +4455,7 @@ removesNamed name m = case m of
 --
 -- Not asked of the remover's own source: order WITHIN layer 6 is CR 613.7
 -- timestamp, settled by the fold. CR 305.7's gate asks a related question one
--- level up and settles it by CR 613.8 -- see appliedSetEffects.
+-- level up and settles it by CR 613.8 -- see landTypesSettled.
 --
 -- `name` is the name of the ability asked about. A WIPE counts for every
 -- ability (wipesAbilities); a named removal only for the static ability
@@ -4942,9 +4634,9 @@ notWaited waits = maybe True (\x -> Set.notMember x waits) . gEffect
 -- `functioning` is the "as long as" gate (CR 611.3a), answered by
 -- conditionHolds at the ability's lowest layer, and costs the ability all its
 -- parts unconditionally: a clause that is false never let the effect start to
--- apply.
-gatherStatic :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> ObjectId.ObjectId -> Timestamp.Timestamp -> [(TextWord.TextWord, TextWord.TextWord)] -> (Layer.Layer -> Bool) -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> [Gathered]
-gatherStatic functioning src ts changes removed n sa =
+-- apply. `rulesText` is gRulesText.
+gatherStatic :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> ObjectId.ObjectId -> Timestamp.Timestamp -> [(TextWord.TextWord, TextWord.TextWord)] -> (Layer.Layer -> Bool) -> Bool -> Natural.Type.Natural -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> [Gathered]
+gatherStatic functioning src ts changes removed rulesText n sa =
   let ms = staticParts changes sa
       key = Just (src, n)
       -- CR 613.6's decision point, computed once for the whole ability and
@@ -4967,12 +4659,12 @@ gatherStatic functioning src ts changes removed n sa =
             gTimestamp = ts,
             gDefining = StaticAbility.characteristicDefining sa,
             gCounter = False,
+            gRulesText = rulesText,
+            gOrder = Nothing,
             gModification = m2,
             gClause = clauseOf changes sa
           }
       parts = fmap one (NonEmpty.toList ms)
-      -- The "as long as" clause (CR 611.3a), shared with
-      -- setLandSubtypeEffects -- see staticLives.
       lives = staticLives functioning changes lowest sa
    in -- Cheap test first: `removed`'s projection is forced only if it matters.
       if not lives || removed lowest then [] else parts
@@ -4990,7 +4682,7 @@ staticParts changes sa = StaticAbility.modifications sa >>= grantedDefiningParts
 
 -- The "as long as" gate (CR 611.3a) for ONE printed static ability, asked at CR
 -- 613.6's decision point -- the minimum layer over its parts. Shared so
--- gatherStatic and setLandSubtypeEffects agree. CR 612.1: the clause is printed
+-- gatherStatic and textChangeStaticsGiven agree. CR 612.1: the clause is printed
 -- text like the affected clause beside it, so the same word swap reaches it.
 staticLives :: (Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [(TextWord.TextWord, TextWord.TextWord)] -> Layer.Layer -> StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 staticLives functioning changes lowest sa =
@@ -5057,6 +4749,8 @@ stickerGathered gs =
             gTimestamp = StickerPlacement.timestamp placement,
             gDefining = False,
             gCounter = False,
+            gRulesText = False,
+            gOrder = Nothing,
             gModification = m,
             gClause = Nothing
           }
@@ -5135,6 +4829,8 @@ counterGathered gs =
                     gTimestamp = Map.findWithDefault (Object.timestamp obj) kind (Object.counterTimestamps obj),
                     gDefining = False,
                     gCounter = True,
+                    gRulesText = False,
+                    gOrder = Nothing,
                     gModification = m,
                     gClause = Nothing
                   }
@@ -5277,6 +4973,8 @@ bestowGathered gs =
                         gTimestamp = Object.timestamp obj,
                         gDefining = False,
                         gCounter = False,
+                        gRulesText = False,
+                        gOrder = Nothing,
                         gModification = m,
                         gClause = Nothing
                       }
@@ -5353,6 +5051,8 @@ designationGathered gs =
                     gTimestamp = Object.timestamp obj,
                     gDefining = False,
                     gCounter = False,
+                    gRulesText = False,
+                    gOrder = Nothing,
                     gModification = Modification.GainKeyword Keyword.Type.Menace,
                     gClause = Nothing
                   }
@@ -5388,7 +5088,7 @@ designationGathered gs =
 castGrantGathered :: GameState.GameState -> [Gathered]
 castGrantGathered gs =
   let fromObject oid obj =
-        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gCounter = False, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
+        fmap (\keyword -> (MkGathered {gEffect = Nothing, gSource = oid, gAffected = Affected.TheseObjects (Set.singleton oid), gLayer = Layer.Ability, gLowest = Layer.Ability, gTimestamp = Object.timestamp obj, gDefining = False, gCounter = False, gRulesText = False, gOrder = Nothing, gModification = Modification.GainKeyword keyword, gClause = Nothing})) (Object.castGrants obj)
       onStack oid obj rest = if Object.zone obj == Zone.Stack then fromObject oid obj <> rest else rest
    in Map.foldrWithKey onStack [] (GameState.objects gs)
 
@@ -5421,6 +5121,8 @@ encodedGathered gs =
                     gTimestamp = Object.timestamp cardObj,
                     gDefining = False,
                     gCounter = False,
+                    gRulesText = False,
+                    gOrder = Nothing,
                     gModification = Modification.GainAbility (GrantedAbility.Triggered (Keyword.cipherTrigger card)),
                     gClause = Nothing
                   }
@@ -6695,6 +6397,12 @@ data Unit = MkUnit
     uDefining :: Bool,
     -- CR 122.1: from a counter (gCounter).
     uCounter :: Bool,
+    -- CR 305.7: does it set a land's subtype, and is it one a set can stop from
+    -- starting in this layer?
+    uSetsLand :: Bool,
+    uStrippable :: Bool,
+    -- gOrder.
+    uOrder :: Maybe Int,
     uReads :: Set.Set Aspect,
     uWrites :: Set.Set Aspect,
     uMovable :: Maybe (Set.Set Aspect),
@@ -6704,6 +6412,13 @@ data Unit = MkUnit
     -- The Boxes are CR 612.5's partners as the order has left them; see
     -- applyUnit.
     uApply :: Count.ViewOf -> Boxes -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+  }
+
+-- What `resolve` did in layer 4: the units it applied, by position and in order,
+-- and the board it left. landTypesSettled's record.
+data TypeWalk = MkTypeWalk
+  { walkOrder :: [Int],
+    walkBoard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
   }
 
 -- CR 612.5: another object's characteristics as the layer being folded has so
@@ -6718,8 +6433,8 @@ definingReads cda = quantityReads (CharacteristicPT.power cda) <> quantityReads 
 
 -- CR 613: apply continuous effects layer by layer, ascending. Within a layer, CR
 -- 613.8's dependency ordering falling back to CR 613.7 timestamp order. CR
--- 613.8's EXISTENCE dependency is the exception, handled by source-liveness
--- rather than the reorder. design.md section 2.5.
+-- 613.8's EXISTENCE dependency is asked there in layer 4 alone (CR 305.7), and
+-- by layerSixGate for layer 6. design.md section 2.5.
 project :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 project oid gs = projectFrom (gather gs) oid gs
 
@@ -6845,7 +6560,9 @@ projectWith admits cands =
 -- here and cannot be re-derived from a layer-bounded view without contradicting
 -- either CR 613.6 or CR 613.7/613.8.
 projectDeciding :: (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
-projectDeciding = projectDecidingFrom View.controlGrants noncreaturePT View.copiableCharacteristics
+projectDeciding admits cands =
+  let forObject = projectDecidingFrom View.controlGrants noncreaturePT View.copiableCharacteristics admits cands
+   in \oid gs -> Bifunctor.second fst (forObject oid gs)
 
 -- CR 612.5: the seed textBoxAt folds an exchange partner from -- its copiable
 -- values while it exists, and CR 608.2h's record of them once it has left.
@@ -6854,8 +6571,9 @@ textBoxSeed oid gs = maybe (View.copiableCharacteristics oid gs) LastKnown.copia
 
 -- projectDeciding with its closing gate and its CR 613.2c seed named: `snapshot`
 -- departs from the gate, and textBoxAt from copiableCharacteristics. `grantsOf`
--- is View.controlGrants, or the list a caller already holds for this `gs`.
-projectDecidingFrom :: (GameState.GameState -> [View.ControlGrant]) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics) -> (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool)
+-- is View.controlGrants, or the list a caller already holds for this `gs`. The
+-- TypeWalk is Nothing where layer 4 held nothing `resolve` could reorder.
+projectDecidingFrom :: (GameState.GameState -> [View.ControlGrant]) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics) -> (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, (Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool, Maybe TypeWalk))
 -- Candidates-in, then a worker taking the object: everything derived from the
 -- candidate list alone is bound before `oid`, so projectAll shares it.
 projectDecidingFrom grantsOf finish seedOf admits cands =
@@ -6870,7 +6588,10 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       -- whose affected set another can move, and those holding an effect whose
       -- MAGNITUDE another can move. Deliberately coarser than the fold's own test,
       -- so it over-admits -- costing the general path, never a different answer.
-      movableLayers = Set.union (Set.fromList (fmap gLayer (filter staticallyMovable cands))) countingLayers
+      movableLayers = Set.unions [Set.fromList (fmap gLayer (filter staticallyMovable cands)), countingLayers, if stripping then Set.singleton Layer.Type else Set.empty]
+      -- CR 305.7 / 613.8a: could a land-subtype set end an ability here before it
+      -- starts? Not once landTypesSettled has answered and ordered layer 4.
+      stripping = Foldable.any (\c -> setsLandSubtype (gModification c) && Maybe.isNothing (gOrder c)) cands && Foldable.any strippable cands
       -- CR 613.8a clause (b)'s "what it does to" limb, screened statically: a
       -- layer holding an effect whose quantities read an aspect that same layer
       -- writes. Same-layer is the whole of it -- a count reading only EARLIER
@@ -6917,7 +6638,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
             -- and none where the caller holds one already. A thunk, so an
             -- object no effect is asked about pays nothing.
             grants = grantsOf gs
-            applyLayer (partial, decided) lyr =
+            applyLayer (partial, (decided, walked)) lyr =
               let -- This layer's candidates, shared by the three readers below that
                   -- ask for them.
                   here = filter (\c -> gLayer c == lyr) cands
@@ -7023,6 +6744,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             uTimestamp = gTimestamp c,
                             uDefining = gDefining c,
                             uCounter = gCounter c,
+                            uSetsLand = Foldable.any (setsLandSubtype . gModification) cs,
+                            uStrippable = strippable c && gLowest c == Layer.Type,
+                            uOrder = gOrder c,
                             uReads = unitReads cs,
                             uWrites = unitWrites cs,
                             uMovable = movableAspects c,
@@ -7045,6 +6769,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                         uTimestamp = ts,
                         uDefining = True,
                         uCounter = False,
+                        uSetsLand = False,
+                        uStrippable = False,
+                        uOrder = Nothing,
                         uReads = definingReads cda,
                         uWrites = Set.singleton PowerA,
                         uMovable = Nothing,
@@ -7086,7 +6813,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- afterwards. Proved by Parun.PowerToughnessSpec's "CR 208.5
                   -- mid-fold under an anthem".
                   snapshot o =
-                    let (p, d) = projectDecidingFrom (const grants) (\_ _ -> id) View.copiableCharacteristics (\l -> admits l && l < lyr) cands o gs
+                    let (p, (d, _)) = projectDecidingFrom (const grants) (\_ _ -> id) View.copiableCharacteristics (\l -> admits l && l < lyr) cands o gs
                      in (noValueAt lyr (seedFor o p), d)
                   -- Keyed rather than an association list, because resolve's ViewOf
                   -- looks an object up once per candidate a Count folds over.
@@ -7101,7 +6828,12 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- applies to has the same state on the running board as under the
                   -- bound, so scanning it could not change an answer, and paying for
                   -- every library card on every board would.
-                  reachable = Set.unions (GameState.battlefield gs : definingReach : fmap (\c -> candidatesFor (gAffected c) gs) here)
+                  --
+                  -- And the sources whose rules text CR 305.7 could take, should one be
+                  -- off the battlefield mid-entry (CR 614.12).
+                  reachable = Set.unions (GameState.battlefield gs : definingReach : strippedSources : fmap (\c -> candidatesFor (gAffected c) gs) here)
+                  strippedSources = if strippingHere then Set.fromList (fmap gSource (filter strippable cands)) else Set.empty
+                  strippingHere = lyr == Layer.Type && stripping
                   -- CR 604.3 / 613.4a: where this object's own CDA reads power,
                   -- every object off the battlefield whose CDA defines one --
                   -- Mastercraft Raptor totalling the power of a Tarmogoyf it was
@@ -7114,14 +6846,27 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                       then Set.filter (Maybe.isJust . PC.characteristicPT . (\z -> View.copiableCharacteristics z gs)) (Set.difference (Map.keysSet (GameState.objects gs)) (GameState.battlefield gs))
                       else Set.empty
                   otherBoards = Map.fromSet snapshot (Set.delete oid reachable)
+                  lostAbility board u = uStrippable u && maybe False (PC.lostRulesText . fst) (Map.lookup (uSource u) board)
                   -- CR 613.8b: an effect that depends on another waits for it, and
                   -- CR 613.7 timestamp order picks the next among those waiting on
                   -- nothing. Re-deriving `ready` each round IS CR 613.8c, and
                   -- removing one effect per pass makes it terminate. An empty
                   -- `ready` means a dependency loop, which CR 613.8b applies in
-                  -- timestamp order. `pending` holds EFFECTS, not modifications.
-                  resolve (pc, ds) others pending = case pending of
-                    [] -> (pc, ds)
+                  -- timestamp order. `pending` holds EFFECTS, not modifications, and
+                  -- `applied` the positions already applied, newest first.
+                  --
+                  -- CR 305.7 / 613.6: a pending effect whose ability the board has
+                  -- lost never starts, and is decided against everywhere, so its
+                  -- parts in later layers go with it.
+                  resolve applied (pc, ds) others pending = case pending of
+                    [] -> ((pc, ds), if lyr == Layer.Type then Just (MkTypeWalk (reverse applied) (Map.insert oid pc (fmap fst others))) else Nothing)
+                    _
+                      | strippingHere,
+                        stopped@(_ : _) <- filter (lostAbility (Map.insert oid (pc, ds) others) . snd) pending ->
+                          let gone = Set.fromList (fmap fst stopped)
+                              never = Map.fromList (fmap (\k -> (k, False)) (Maybe.mapMaybe (uEffect . snd) stopped))
+                              forget (p, d) = (p, Map.union d never)
+                           in resolve applied (forget (pc, ds)) (fmap forget others) (filter (flip Set.notMember gone . fst) pending)
                     _ ->
                       let -- One applicability answer per effect per round per
                           -- object, shared by the dependency scan -- this is the
@@ -7201,7 +6946,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- 613.8b's loop becomes visible. Clause (c)'s CDA
                           -- exclusion needs no test -- layer 7a's units are all
                           -- CDAs and no other layer holds one (Unit); clause (b)'s
-                          -- "existence" half is liveGiven's.
+                          -- "existence" limb is endsAbility's.
                           movesSet x@(_, a) (j, b) =
                             case uMovable a of
                               Nothing -> False
@@ -7300,10 +7045,10 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                     boards
                           -- `b` applied to every object whose set holds it, judged
                           -- against the board as it stands (CR 613.6).
-                          appliedEverywhere b =
-                            Map.mapWithKey
-                              (\o (p, d) -> (if appliesTo view o d p b then uApply b view boxes o p else p, d))
-                              running
+                          appliedEverywhere = appliedOver running
+                          appliedOver board b =
+                            let viewOf = viewOfBoard board
+                             in Map.mapWithKey (\o (p, d) -> (if appliesTo viewOf o d p b then uApply b viewOf boxes o p else p, d)) board
                           -- CR 613.8a clause (b)'s last limb a third time, for an
                           -- effect that reads the KEYWORDS or ABILITIES of objects
                           -- it does not apply to (CR 702.1c's grant, CR 613.1f's
@@ -7361,7 +7106,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- 613.7c's timestamp order:
                           -- data/scenarios/snowblind-applies-before-a-later-minus-one-counter.json
                           -- proves it.
-                          dependsOnOne x@(i, a) y@(j, b) =
+                          waitsOnOne x@(i, a) y@(j, b) =
                             j /= i
                               && not (uCounter a || uCounter b)
                               && ( movesSet x y
@@ -7369,6 +7114,41 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                             && (changesText x y || changesMagnitude x y || changesGrant x y || changesTypes x y)
                                         )
                                  )
+                          -- CR 613.8a clause (b)'s "existence": applying `b` sets
+                          -- the land subtype of `a`'s source, which removes the
+                          -- ability generating `a` (CR 305.7). The scenario
+                          -- cr-613-8a-spreading-seas-on-an-ashaya-animated-magus-of-the-moon-ends-it
+                          -- proves it.
+                          --
+                          -- Asked of the board as it stands, and of the one `b` will
+                          -- meet once the effects it waits for have applied, unless
+                          -- `a` is itself one of those
+                          -- (docs/decisions/when-a-land-type-setters-reach-is-judged-for-a-dependency.md).
+                          endsAbility x@(i, a) y@(j, b) =
+                            strippingHere
+                              && i /= j
+                              && uStrippable a
+                              && uSetsLand b
+                              && ( strips running a b
+                                     || ( not (waitsOnOne y x)
+                                            && let earlier = List.sortOn (uTimestamp . snd) (filter ((/= j) . fst) (awaited i [] (awaiting y)))
+                                                in not (Foldable.null earlier) && strips (Foldable.foldl' (\board c -> appliedOver board (snd c)) running earlier) a b
+                                        )
+                                 )
+                          strips board a b = case Map.lookup (uSource a) board of
+                            Nothing -> False
+                            Just (p, d) ->
+                              let viewOf = viewOfBoard board
+                               in appliesTo viewOf (uSource a) d p b && PC.lostRulesText (uApply b viewOf boxes (uSource a) p)
+                          awaiting y = filter (waitsOnOne y) pending
+                          -- Everything `queue` waits for, itself included, with
+                          -- nothing reached through the effect at `without`.
+                          awaited without seen queue = case queue of
+                            [] -> seen
+                            c : cs
+                              | fst c == without || Foldable.elem (fst c) (fmap fst seen) -> awaited without seen cs
+                              | otherwise -> awaited without (c : seen) (awaiting c <> cs)
+                          dependsOnOne x y = waitsOnOne x y || endsAbility x y
                           -- CR 613.3: the CDAs still pending go first, and CR
                           -- 613.8a(c) lets a dependency join only two of them,
                           -- so the scan below runs over that tier alone.
@@ -7400,8 +7180,13 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                               cyclic -> cyclic
                           -- CR 613.7a gives every part of one ability the source
                           -- permanent's timestamp.
-                          (chosen, next) = Foldable.minimumBy (Ord.comparing (uTimestamp . snd)) batch
-                       in resolve (applyOne view boxes oid (pc, ds) next) (Map.mapWithKey (\o st -> applyOne view boxes o st next) others) (filter ((/= chosen) . fst) pending)
+                          (chosen, next) =
+                            if ordered
+                              then Foldable.minimumBy (Ord.comparing (uOrder . snd)) pending
+                              else Foldable.minimumBy (Ord.comparing (uTimestamp . snd)) batch
+                       in resolve (chosen : applied) (applyOne view boxes oid (pc, ds) next) (Map.mapWithKey (\o st -> applyOne view boxes o st next) others) (filter ((/= chosen) . fst) pending)
+                  -- Has landTypesSettled ordered this layer already?
+                  ordered = lyr == Layer.Type && Foldable.all (Maybe.isJust . gOrder) here
                   -- Is there anything at this layer CR 613.8 could reorder?
                   movableHere = Set.member lyr movableLayers || definingMovable
                   -- CR 613.8a clause (c) at layer 7a: two P/T-defining abilities
@@ -7440,7 +7225,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                       | gLayer c /= lyr || Map.member k ds -> ds
                       | otherwise -> Map.insert k (affectsWith grants bounded (gSource c) oid (gAffected c) gatedSeed gs) ds
                in if movableHere
-                    then resolve (seeded, decided) otherBoards (zip [0 :: Int ..] pendingHere)
+                    then
+                      let ((pc, ds), walk) = resolve [] (seeded, decided) otherBoards (zip [0 :: Int ..] pendingHere)
+                       in (pc, (ds, if lyr == Layer.Type then walk else walked))
                     else
                       -- Nothing here can be moved, so no candidate depends on any
                       -- other: CR 613.8 says nothing, CR 613.7 timestamp order
@@ -7465,9 +7252,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           applies c = case gEffect c of
                             Nothing -> affectsWith grants bounded (gSource c) oid (gAffected c) gatedSeed gs
                             Just k -> Map.findWithDefault False k decided2
-                          ordered = effectUnits (List.sortOn gTimestamp (filter applies reached))
-                       in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded ordered, decided2)
-            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), Map.empty) throughSetPT)) fromModify
+                          inOrder = effectUnits (List.sortOn (\c -> (gOrder c, gTimestamp c)) (filter applies reached))
+                       in (Foldable.foldl' (applyUnit bounded (const Nothing) oid) seeded inOrder, (decided2, walked))
+            (folded, decisions) = Foldable.foldl' applyLayer (stampBase (Foldable.foldl' applyLayer (View.withAnnouncedX oid gs (seedOf oid gs), (Map.empty, Nothing)) throughSetPT)) fromModify
          in (finish oid gs folded, decisions)
    in forObject
 
@@ -7699,7 +7486,7 @@ keywordInstances keyword oid gs =
       grants keyed c = case gModification c of
         Modification.GainKeyword k -> k == keyword && keyed (gSource c, gTimestamp c)
         -- One pricing the keyword otherwise loses the fold no `keyword`.
-        Modification.GainKeywordAtManaCost k -> Keyword.familyOf (Keyword.withCost k (Cost.MkCost Nothing [])) == Keyword.familyOf keyword && keyed (gSource c, gTimestamp c)
+        Modification.GainKeywordAtManaCost k -> Keyword.familyOf (Keyword.withCost k Nothing) == Keyword.familyOf keyword && keyed (gSource c, gTimestamp c)
         _ -> False
       origins =
         Set.toAscList
@@ -8626,7 +8413,7 @@ grantsKeywordWhere p m = case m of
   -- this of an ability on the GRAVEYARD CARD itself, where no card in the pool
   -- grants a computed flashback -- Lier grants one from the battlefield. So
   -- flipping this arm to False leaves the suite green.
-  Modification.GainKeywordAtManaCost keyword -> p (Keyword.withCost keyword (Cost.MkCost Nothing []))
+  Modification.GainKeywordAtManaCost keyword -> p (Keyword.withCost keyword Nothing)
   -- Hands out CR 702.5a's enchant, which is not a Parun.Types.Keyword at all, so
   -- there is nothing here for `p` to be asked about.
   Modification.GainEnchant _ -> False

@@ -368,8 +368,8 @@ offerOf namer gs prompt = case prompt of
   -- CR 608.2f: the flips made at once, and which of them this one is, where
   -- there is more than one.
   Prompt.ChooseCoinResult _ _ faces flips place ->
-    let together = if Foldable.length flips > 1 then [("flips", R.Array (fmap (R.Array . fmap (snd . thrown . ThrowResult.CoinCameUp)) flips)), ("place", natural place)] else []
-     in choosing namer prompt "options" Nothing (together <> thrownBeside namer gs) (NonEmpty.toList faces)
+    let together = if Foldable.length flips > 1 then [("flips", R.Array (fmap (R.Array . fmap (snd . thrown . ThrowResult.CoinCameUp) . snd) flips)), ("place", natural place)] else []
+     in choosing namer prompt "options" Nothing (together <> thrownWith namer gs place (fmap fst flips)) (NonEmpty.toList faces)
   Prompt.ChooseDefender _ _ players -> choosing namer prompt "players" Nothing [] (NonEmpty.toList players)
   Prompt.ChooseRingBearer _ _ candidates -> choosing namer prompt "options" Nothing [] (NonEmpty.toList candidates)
   Prompt.ChooseBolster _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
@@ -463,7 +463,7 @@ offerOf namer gs prompt = case prompt of
   -- CR 608.2f / 701.44d / 707.10d: the first named handled first.
   Prompt.OrderForEach _ _ source recipients -> listing namer "order" (Just source) [] (fmap (Reply.encode Reply.recipient namer) recipients)
   -- CR 705.2.
-  Prompt.CallCoin _ _ -> choosing namer prompt "options" Nothing [] [CoinFace.Heads, CoinFace.Tails]
+  Prompt.CallCoin _ _ -> choosing namer prompt "options" Nothing (thrownFor namer gs) [CoinFace.Heads, CoinFace.Tails]
   -- CR 701.30c: the seat's own card, every card revealed beside who revealed
   -- it, and (CR 101.4b) where earlier clashers put theirs.
   Prompt.ChooseClash _ _ source card revealed earlier ->
@@ -492,7 +492,7 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChoosePreventionRider _ _ source damagers amount -> choosing namer prompt "options" (Just source) [("damageSources", objects namer (Set.toAscList damagers)), ("amount", natural amount)] yesOrNo
   Prompt.ChoosePrevention _ _ source damager recipient amount -> choosing namer prompt "options" (Just source) [("damageSource", object namer damager), ("recipient", Reply.encode Reply.recipient namer recipient), ("amount", natural amount)] yesOrNo
   Prompt.ChooseRiot _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
-  Prompt.ChooseSubstitute _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
+  Prompt.ChooseSubstitute _ _ source -> choosing namer prompt "options" (Just source) (thrownFor namer gs) yesOrNo
   Prompt.ChooseTribute _ _ source count -> choosing namer prompt "options" (Just source) [("count", natural count)] yesOrNo
   Prompt.ChooseTurnUpAttachment _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
   Prompt.ChooseUnleash _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
@@ -515,19 +515,20 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.2a: the result rerolled, every die of the roll in roll order and
   -- its place among them, and what rerolling costs where it costs.
   Prompt.Rethrow _ _ dice index cost ->
-    let landed = Maybe.fromMaybe (NonEmpty.head dice) (Maybe.listToMaybe (List.genericDrop index (NonEmpty.toList dice)))
+    let landed = snd . Maybe.fromMaybe (NonEmpty.head dice) $ Maybe.listToMaybe (List.genericDrop index (NonEmpty.toList dice))
      in choosing
           namer
           prompt
           "options"
           Nothing
-          ( [thrown landed, ("results", R.Array (fmap (snd . thrown) (NonEmpty.toList dice))), ("place", natural index)] <> thrownBeside namer gs <> do
+          ( [thrown landed, ("results", R.Array (fmap (snd . thrown . snd) (NonEmpty.toList dice))), ("place", natural index)] <> thrownWith namer gs index (fmap fst (NonEmpty.toList dice)) <> do
               Just c <- [cost]
               pure ("cost", payment namer c)
           )
           yesOrNo
-  -- CR 616.1: each entry as its source and, where it renders, its Oracle text.
-  Prompt.ChooseReplacement _ _ entries -> indexing namer prompt Nothing [] (fmap (replacementEntry namer gs) entries)
+  -- CR 616.1: each entry as its source and, where it renders, its Oracle text,
+  -- for a throw replaced beside whom it is for.
+  Prompt.ChooseReplacement _ _ entries -> indexing namer prompt Nothing (thrownFor namer gs) (fmap (replacementEntry namer gs) entries)
   -- CR 208.2b / 614.1c: each shape's power, toughness, keywords and subtypes.
   Prompt.ChooseEntryOption _ _ source options -> indexing namer prompt (Just source) [] (fmap (Reply.encode (Reply.viaCodec Codec.EntryOption.codec) namer) options)
   -- CR 603.7b: each event, or null for one the seat did not witness.
@@ -824,11 +825,35 @@ thrown landed = case landed of
   ThrowResult.CoinCameUp face -> ("face", R.Text (Text.pack (show face)))
 
 -- | CR 608.2f: what was thrown at the same time as the throw a question is
--- over, each throw's results beside its thrower; no field where nothing was.
+-- over, and whom that throw is for (`thrownWith`), where the prompt doesn't
+-- say.
 thrownBeside :: Reply.Namer -> GameState.GameState -> [(String, R.Reply)]
-thrownBeside namer gs = case Foldable.toList (Scratch.thrownBeside (GameState.scratch gs)) of
-  [] -> []
-  throws -> [("beside", R.Array (fmap (\throw -> fields [("thrower", Reply.encode Reply.player namer (ThrownBeside.thrower throw)), ("results", R.Array (fmap (snd . thrown) (ThrownBeside.results throw)))]) throws))]
+thrownBeside namer gs = thrownWith namer gs 0 [Scratch.thrownFor (GameState.scratch gs)]
+
+-- | CR 608.2d: under @"member"@, the object or player the one throw a question
+-- is over is for, where it is for one.
+thrownFor :: Reply.Namer -> GameState.GameState -> [(String, R.Reply)]
+thrownFor namer gs = foldMap (\one -> ("member", Reply.encode Reply.recipient namer one) : departed namer gs (Foldable.toList (Recipient.objectOf one))) (Scratch.thrownFor (GameState.scratch gs))
+
+-- | CR 608.2d / 608.2f: of the throws a question lists, the object or player
+-- the one at this place is for under @"member"@, and, where they differ, each
+-- one's under @"members"@; then what others threw at the same time under
+-- @"beside"@, each throw's results beside its thrower, and whom each is for
+-- where any is for more than its thrower. No field where there is nothing to
+-- say.
+thrownWith :: Reply.Namer -> GameState.GameState -> Natural.Type.Natural -> [Maybe Recipient.Recipient] -> [(String, R.Reply)]
+thrownWith namer gs place owners =
+  let throws = Foldable.toList (Scratch.thrownBeside (GameState.scratch gs))
+      named = Reply.encode Reply.recipient namer
+      members ms = [("members", R.Array (fmap (maybe R.Null named) ms))]
+      others throw =
+        let ms = fmap fst (ThrownBeside.results throw)
+         in Monad.guard (Foldable.any (Foldable.any (/= Recipient.ToPlayer (ThrownBeside.thrower throw))) ms) *> members ms
+      shown throw = fields ([("thrower", Reply.encode Reply.player namer (ThrownBeside.thrower throw)), ("results", R.Array (fmap (snd . thrown . snd) (ThrownBeside.results throw)))] <> others throw)
+   in foldMap (\one -> [("member", named one)]) (Monad.join (Maybe.listToMaybe (List.genericDrop place owners)))
+        <> (Monad.guard (Foldable.any (/= take 1 owners) (fmap List.singleton owners)) *> members owners)
+        <> (Monad.guard (not (Foldable.null throws)) *> [("beside", R.Array (fmap shown throws))])
+        <> departed namer gs (Maybe.mapMaybe (>>= Recipient.objectOf) (owners <> Foldable.concatMap (fmap fst . ThrownBeside.results) throws))
 
 choosing :: Reply.Namer -> Prompt.Prompt r -> String -> Maybe ObjectId.ObjectId -> [(String, R.Reply)] -> [r] -> R.Reply
 choosing namer prompt key source told = listing namer key source told . fmap (Reply.encode (Reply.shapeOf prompt) namer)

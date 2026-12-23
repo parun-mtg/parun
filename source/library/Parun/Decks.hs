@@ -14,8 +14,8 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Data.Traversable as Traversable
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.DataRoot as DataRoot
 
@@ -53,4 +53,4 @@ deckFiles dir = do
 -- | One deck file's text, decoded as UTF-8 explicitly for
 -- Parun.Registry.parseCard's reason.
 loadFile :: FilePath -> IO (Either Text.Text Text.Text)
-loadFile = fmap (either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right . Encoding.decodeUtf8') . ByteString.readFile
+loadFile = fmap Encoding.Extra.decodeUtf8 . ByteString.readFile
