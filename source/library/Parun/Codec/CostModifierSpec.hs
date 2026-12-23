@@ -3,6 +3,7 @@
 module Parun.Codec.CostModifierSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.CostModifier as CostModifier
@@ -148,22 +149,28 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
               && Either.isLeft (decodeOptional spells ",\"perEach\":{\"type\":\"Literal\",\"value\":1}")
           )
           "expected a decode failure only beside an activation, a target criterion or a count"
-  -- Memory Crystal's shape accepted, beside each refused variation of it.
-  Spec.it s "refuses a keyword's cost changed other than by a plain generic reduction of buyback's, or counting anything" $
-    let decodeKeyword family extra change = Codec.decode CostModifier.codec =<< Common.parse (Text.pack ("{\"subject\":{\"type\":\"KeywordCosts\",\"value\":\"" <> family <> "\"},\"matching\":{\"type\":\"And\",\"value\":[]}" <> extra <> ",\"change\":" <> change <> "}"))
+  -- Memory Crystal's, Catalyst Stone's and Henzie "Toolbox" Torre's shapes
+  -- accepted, beside each refused variation.
+  Spec.it s "refuses a keyword's cost changed other than by plain generic mana, for some objects or by target or ordinal" $
+    let decodeWith matching family extra change = Codec.decode CostModifier.codec =<< Common.parse (Text.pack ("{\"subject\":{\"type\":\"KeywordCosts\",\"value\":\"" <> family <> "\"},\"matching\":" <> matching <> extra <> ",\"change\":" <> change <> "}"))
+        decodeKeyword = decodeWith "{\"type\":\"And\",\"value\":[]}"
         reduce = "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}]}}"
+        blue = "[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]"
      in Spec.assertBool
           s
-          ( Either.isRight (decodeKeyword "Buyback" "" reduce)
+          ( Foldable.all (\family -> Either.isRight (decodeKeyword family "" reduce)) ["Blitz", "Buyback", "Dash", "Equip", "Flashback"]
+              && Either.isRight (decodeKeyword "Flashback" "" "{\"type\":\"Increase\",\"value\":[{\"type\":\"Generic\",\"value\":2}]}")
+              && Either.isRight (decodeKeyword "Blitz" ",\"perEach\":{\"type\":\"Literal\",\"value\":1}" reduce)
               && Either.isLeft (decodeKeyword "Kicker" "" reduce)
-              && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Increase\",\"value\":[{\"type\":\"Generic\",\"value\":2}]}")
-              && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}]}}")
+              && Either.isLeft (decodeWith "{\"type\":\"IsSource\"}" "Buyback" "" reduce)
+              && Either.isLeft (decodeKeyword "Buyback" "" ("{\"type\":\"Increase\",\"value\":" <> blue <> "}"))
+              && Either.isLeft (decodeKeyword "Buyback" "" ("{\"type\":\"Reduce\",\"value\":{\"amount\":" <> blue <> "}}"))
               && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"atLeast\":1}}")
               && Either.isLeft (decodeKeyword "Buyback" "" "{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"reducesOnly\":{\"type\":\"Any\"}}}")
               && Either.isLeft (decodeKeyword "Buyback" ",\"whichTargets\":{\"type\":\"IsSource\"}" reduce)
-              && Either.isLeft (decodeKeyword "Buyback" ",\"perEach\":{\"type\":\"Literal\",\"value\":1}" reduce)
+              && Either.isLeft (decodeKeyword "Buyback" ",\"perTarget\":{\"matching\":{\"type\":\"IsSource\"}}" reduce)
           )
-          "expected a decode failure only off a generic reduction of buyback's, unfloored and unconfined, counting nothing"
+          "expected a decode failure only off generic mana, unfloored and unconfined, for every object, reading no target"
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s CostModifier.codec
 
 -- An activation reduction limited to the nth each turn, its criteria as given.

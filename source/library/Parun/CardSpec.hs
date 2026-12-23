@@ -8734,7 +8734,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (writes (survey face))) "the real Drain Life is accepted"
     Spec.assertBool s (writes (survey doctored)) "its cost doctored to a confined X symbol is rejected"
   -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
-  -- which would let the chosen player pay the confined X (Cost.genericOf).
+  -- which would let the chosen player pay the confined X (CostAdjustments.costGenericOf).
   Spec.it s "no card has assist and spends only some mana on X" $ do
     let offends face = Map.member Keyword.Assist (Face.keywords face) && Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
     Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends . surveyedFace) . snd) pool)) []

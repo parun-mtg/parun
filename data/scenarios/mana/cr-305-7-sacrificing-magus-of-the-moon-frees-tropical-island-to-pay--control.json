@@ -1,0 +1,74 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Mind Stone",
+            "label": "stone",
+            "ready": true
+          },
+          {
+            "card": "Magus of the Moon",
+            "label": "magus",
+            "ready": true
+          },
+          {
+            "card": "Tropical Island",
+            "label": "tropical",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 305.7 without a sacrifice outlet Tropical Island stays a Mountain and pays for no Grizzly Bears",
+  "note": "The board beside this one with a Mind Stone for the Altar: as much mana, and nothing to sacrifice the Magus.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $stone",
+            "ActivateManaAbility $stone",
+            "ActivateManaAbility $tropical"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

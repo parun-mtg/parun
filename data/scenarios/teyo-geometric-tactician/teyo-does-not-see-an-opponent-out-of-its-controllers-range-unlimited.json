@@ -168,7 +168,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 801.11: Teyo's last ability finds the nearest opponent among the players in its controller's range, here everyone",
+  "description": "Teyo's last ability lets a player attack only their nearest opponent in the chosen direction, everyone being in its controller's range",
   "note": "The control at an unlimited range: carol may attack only dave.",
   "timeline": [
     {

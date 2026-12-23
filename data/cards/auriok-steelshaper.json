@@ -37,13 +37,8 @@
                 "value": []
               },
               "subject": {
-                "type": "Activations",
-                "value": {
-                  "grantedBy": {
-                    "type": "OfFamily",
-                    "value": "Equip"
-                  }
-                }
+                "type": "KeywordCosts",
+                "value": "Equip"
               }
             }
           },

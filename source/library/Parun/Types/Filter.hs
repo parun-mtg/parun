@@ -841,8 +841,8 @@ data Filter keyword
     PaidWithManaFromSource
   | -- | CR 601.2b: a cost the designated keywords offer was declared for the
     -- candidate, Quantity.TimesPaid's read at least once or Quantity.CastUsing's
-    -- -- Hallar's "if that spell was kicked", Henzie "Toolbox" Torre's "blitz
-    -- costs you pay".
+    -- -- Hallar's "if that spell was kicked", Unblinking Observer's "to pay a
+    -- disturb cost".
     Paid (KeywordDesignator.KeywordDesignator keyword)
   | -- | CR 400.7: the candidate, as this object, was put onto the battlefield by
     -- an ability of a keyword the designator names -- Malfegor Avatar's "if it
