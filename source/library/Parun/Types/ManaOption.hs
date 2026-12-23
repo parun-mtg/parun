@@ -11,12 +11,13 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | CR 106.12: ONE way to tap a permanent for mana -- the cost CR 602.2b makes
 -- that activation pay, paired with the whole yield it adds.
 --
--- FIVE parts, strictly. The RIDER the ability prints about when it may be
+-- SIX parts, strictly. The RIDER the ability prints about when it may be
 -- activated (CR 602.5) rides along with the cost, because CR 605.3b gives a mana
 -- ability no stack window for Parun.Engine.Activate to gate it in and
 -- Parun.Engine.Cost.manaActivations is where CR 605.3a's two windows both ask
@@ -26,7 +27,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 --
 -- The ABILITY the route came from rides along for CR 602.5b's counted rider,
 -- which is a fact about the ability rather than about the route and so can be
--- read off none of the other four parts:
+-- read off none of the other parts:
 -- Parun.Engine.ActivationRestriction.restrictionMet needs it to ask which ability
 -- of this object has already been spent, and Parun.Engine.Cost.tapForManaWith
 -- needs it to record the one it just spent. Nothing for CR 305.6's intrinsic
@@ -87,6 +88,10 @@ data ManaOption = MkManaOption
     -- and two routes alike in cost and yield but not in what else they do are
     -- two options rather than one (ListUtils.nubOrd in
     -- Parun.Engine.Production.manaOptionsOfGiven compares this too).
-    steps :: [(Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card), Map.Map PlayerRef.PlayerRef Mana.Mana)]
+    steps :: [(Clause.Clause Card.Card (GrantedAbility.GrantedAbility Card.Card), Map.Map PlayerRef.PlayerRef Mana.Mana)],
+    -- | CR 109.5: the player who picks this among the options alike but for its
+    -- types, where a replacement gives that choice to somebody other than the
+    -- activator (Parun.Types.ManaRewrite.chooser).
+    chooser :: Maybe PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)

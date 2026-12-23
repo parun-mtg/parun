@@ -151,7 +151,8 @@ oneMana color =
           ManaOption.ability = Nothing,
           ManaOption.yield = yield,
           -- CR 305.6's intrinsic ability: one clause, adding the whole yield.
-          ManaOption.steps = [(Mint.intrinsicManaClause (ManaType.Colored color), yield)]
+          ManaOption.steps = [(Mint.intrinsicManaClause (ManaType.Colored color), yield)],
+          ManaOption.chooser = Nothing
         }
 
 combatReplaySpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()

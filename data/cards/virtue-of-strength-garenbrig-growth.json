@@ -42,16 +42,10 @@
                   {
                     "type": "HasCardType",
                     "value": "Land"
-                  },
-                  {
-                    "type": "HeldBy",
-                    "value": {
-                      "holder": "Controller",
-                      "relation": "You"
-                    }
                   }
                 ]
-              }
+              },
+              "player": "You"
             }
           }
         }

@@ -52,21 +52,10 @@
                                 "value": 1
                               },
                               "matching": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Land"
                               },
+                              "player": "You",
                               "produces": {
                                 "type": "AnyColor"
                               }

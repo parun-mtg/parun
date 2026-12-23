@@ -12,7 +12,7 @@ spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ManaProducer" $ do
   Spec.it s "TappedForMana" $
     Common.assertCodec s ManaProducer.codec ManaProducer.TappedForMana " \"TappedForMana\" "
-  Spec.it s "YourSpellOrAbility" $
-    Common.assertCodec s ManaProducer.codec ManaProducer.YourSpellOrAbility " \"YourSpellOrAbility\" "
+  Spec.it s "SpellOrAbility" $
+    Common.assertCodec s ManaProducer.codec ManaProducer.SpellOrAbility " \"SpellOrAbility\" "
   Spec.it s "round trips every constructor" $ Common.assertEnumCodec s ManaProducer.codec
   Spec.it s "has a schema" $ Common.assertHasSchema s ManaProducer.codec

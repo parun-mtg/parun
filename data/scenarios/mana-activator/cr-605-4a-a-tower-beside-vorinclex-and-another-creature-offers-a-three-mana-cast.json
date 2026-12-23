@@ -1,0 +1,84 @@
+{
+  "description": "CR 605.4a Phyrexian Tower sacrificing a Grizzly Bears triggers Vorinclex, Voice of Hunger, so it offers a {1}{B}{B} cast",
+  "note": "The pair of the board where Vorinclex is the only creature.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Phyrexian Tower",
+            "ready": true,
+            "label": "tower"
+          },
+          {
+            "card": "Vorinclex, Voice of Hunger",
+            "ready": true,
+            "label": "vorinclex"
+          },
+          {
+            "card": "Grizzly Bears",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hypnotic Specter",
+            "label": "specter"
+          },
+          {
+            "card": "Sign in Blood",
+            "label": "sign"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Cast $specter",
+            "Cast $sign",
+            "ActivateManaAbility $tower"
+          ]
+        }
+      }
+    }
+  ]
+}

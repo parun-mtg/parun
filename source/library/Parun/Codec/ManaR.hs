@@ -8,6 +8,7 @@ import qualified Parun.Codec.ManaFilter as ManaFilter
 import qualified Parun.Codec.ManaInstead as ManaInstead
 import qualified Parun.Codec.ManaProducer as ManaProducer
 import qualified Parun.Codec.ManaScale as ManaScale
+import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -15,6 +16,7 @@ import qualified Parun.Types.ManaFilter as ManaFilter.Type
 import qualified Parun.Types.ManaProducer as ManaProducer.Type
 import qualified Parun.Types.ManaR as ManaR
 import qualified Parun.Types.ManaScale as ManaScale.Type
+import qualified Parun.Types.PlayerRelation as PlayerRelation.Type
 
 codec :: Codec.Codec ManaR.ManaR
 codec =
@@ -25,4 +27,5 @@ codec =
       <*> Fields.defaulted "amount" ManaScale.Type.Keeps ManaScale.codec ManaR.amount
       <*> Fields.defaulted "atLeast" Nothing (Common.maybe Common.natural) ManaR.atLeast
       <*> Fields.defaulted "producer" ManaProducer.Type.TappedForMana ManaProducer.codec ManaR.producer
+      <*> Fields.defaulted "player" PlayerRelation.Type.AnyPlayer PlayerRelation.codec ManaR.player
       <*> Fields.defaulted "which" ManaFilter.Type.Any ManaFilter.codec ManaR.which

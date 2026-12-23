@@ -9,7 +9,7 @@ import qualified Parun.Types.ManaType as ManaType
 data ManaInstead
   = -- | CR 106.1b: this type (Naked Singularity's "Plains produce {R}").
     OfType ManaType.ManaType
-  | -- | CR 105.4: one color, chosen by the player tapping it (Pulse of Llanowar).
+  | -- | CR 105.4: one color, chosen by the row's controller (Pulse of Llanowar).
     AnyColor
   | -- | CR 608.2h: the color the row's source chose, as the row began (Hall of Gemstone).
     ChosenColor

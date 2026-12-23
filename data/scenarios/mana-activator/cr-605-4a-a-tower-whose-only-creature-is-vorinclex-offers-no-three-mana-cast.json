@@ -1,0 +1,79 @@
+{
+  "description": "CR 605.4a Vorinclex, Voice of Hunger, the only creature Phyrexian Tower can sacrifice, is not there to trigger, so the Tower offers a {B}{B} cast and no {1}{B}{B} one",
+  "note": "Vorinclex would add a third mana to a tap that left it on the battlefield.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Phyrexian Tower",
+            "ready": true,
+            "label": "tower"
+          },
+          {
+            "card": "Vorinclex, Voice of Hunger",
+            "ready": true,
+            "label": "vorinclex"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Hypnotic Specter",
+            "label": "specter"
+          },
+          {
+            "card": "Sign in Blood",
+            "label": "sign"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Cast $sign",
+            "ActivateManaAbility $tower"
+          ]
+        }
+      }
+    }
+  ]
+}
