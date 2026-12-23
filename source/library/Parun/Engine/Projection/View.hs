@@ -2777,7 +2777,7 @@ manaCostColors mc = case mc of
 -- effects that already exist", and a sibling's are neither.
 --
 -- Empty of exclusions at every priority window, so outside an entry loop this is
--- the battlefield. Three walks read it -- this module's static-ability gather,
+-- the battlefield. Three layer walks read it -- this module's static-ability gather,
 -- its CR 305.7 set-subtype scan and its layer-2 control grants -- which together
 -- are every place a permanent's own static ability becomes a continuous effect.
 -- All three read that ability list through staticAbilitiesOf, so a copy's rules
@@ -2795,6 +2795,27 @@ manaCostColors mc = case mc of
 -- Event.loop already drops by SOURCE (channel 2 of applyReplacementsIn's note).
 abilitySources :: GameState.GameState -> [ObjectId.ObjectId]
 abilitySources gs = Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs)))
+
+-- CR 614.17a / 614.17d: abilitySources without the entering permanents
+-- themselves, for an effect on the game or on other objects: a choice made as a
+-- permanent enters is made before it does (CR 614.12a), so its own ability is no
+-- effect that already exists either. That last cut is a regression fence: no
+-- permanent in data/cards/ forbids players or other permanents what its own
+-- entry asks.
+establishedSources :: GameState.GameState -> [ObjectId.ObjectId]
+establishedSources gs = filter (\oid -> Map.notMember oid (Scratch.enteringSubjects (GameState.scratch gs))) (abilitySources gs)
+
+-- CR 614.17d: is the "can't" effect one of the abilitySources makes over
+-- `affected` in force? An entering permanent's own is only where it affects that
+-- permanent alone. Proved by the scenarios
+-- counter-restriction/cr-614-17d-melira-persisting-enters-with-the-counter-her-own-ability-forbids
+-- and counter-restriction/cr-614-17d-melira-s-keepers-persisting-refuse-the-counter-themselves.
+prohibitionStands :: GameState.GameState -> ObjectId.ObjectId -> Affected.Affected -> Bool
+prohibitionStands gs source affected =
+  let confined = case affected of
+        Affected.Matching filter_ -> Filter.confinedToSource filter_
+        _ -> False
+   in Map.notMember source (Scratch.enteringSubjects (GameState.scratch gs)) || confined
 
 -- CR 113.6b: does this static ability function from `zone`? THE zone
 -- classification -- one question, asked by each of gatherGiven's static-ability

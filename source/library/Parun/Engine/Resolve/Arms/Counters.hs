@@ -309,9 +309,11 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
         offered = ListUtils.nubOrd (kind : alternatives)
     -- PutCounters.alternatives: the controller's kind for each permanent, every
     -- one chosen before any counter lands (CR 608.2d), FILTERED, NOT TRUSTED
-    -- (Game.chooseAmong), and not asked where one kind is offered.
+    -- (Game.chooseAmong), and not asked where one kind is offered. A kind the
+    -- permanent can't have is no option (CR 608.2d), proved by the scenario
+    -- counter-restriction/cr-608-2d-assaultron-dominator-is-not-offered-the-counter-blightbeetle-forbids.
     Traversable.for amounts $ \(target, n) ->
-      fmap (\picked -> ((target, Maybe.fromMaybe kind picked), n)) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.PlacedOn target)) controller offered)
+      fmap (\picked -> ((target, Maybe.fromMaybe kind picked), n)) (Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.PlacedOn target)) controller (filter (Event.takes gs target) offered))
   -- Parts putting one kind on one permanent are one placement of the sum
   -- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md),
   -- and every kind on it is one event (Event.putCountersTogether),

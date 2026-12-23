@@ -4699,10 +4699,9 @@ movablePair :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> 
 movablePair gs from to = from /= to && Set.member from (GameState.battlefield gs) && Set.member to (GameState.battlefield gs)
 
 -- CR 101.2 / 122.6: can a counter of any of these kinds be put on this
--- permanent? Event.putCountersTogether's gate, a loyalty that is toughness
--- moving no counter to refuse.
+-- permanent (Event.takes)?
 takesAnyOf :: GameState.GameState -> [CounterKind.CounterKind Keyword.Type.Keyword] -> ObjectId.ObjectId -> Bool
-takesAnyOf gs kinds oid = Foldable.any (\kind -> Event.loyaltyAsToughness oid kind gs || not (CounterRestriction.prohibited oid kind gs)) kinds
+takesAnyOf gs kinds oid = Foldable.any (Event.takes gs oid) kinds
 
 -- CR 122.8: the counters the `from` object HAD, which Effect.PutCountersFrom
 -- puts on what it names. Shared by its arm and effectIsImpossible, so the offer

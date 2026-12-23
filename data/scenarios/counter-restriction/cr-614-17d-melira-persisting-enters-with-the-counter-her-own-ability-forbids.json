@@ -1,0 +1,131 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cauldron of Souls",
+            "label": "cauldron",
+            "ready": true
+          },
+          {
+            "card": "Melira, Sylvok Outcast",
+            "label": "m"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Murder",
+            "label": "kill"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "BBB",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.17d Melira persisting enters with the counter her own ability forbids",
+  "final": [
+    {
+      "Count": {
+        "card": "Melira, Sylvok Outcast",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Counters": {
+        "count": 1,
+        "kind": {
+          "type": "MinusOneMinusOne"
+        },
+        "object": "Melira, Sylvok Outcast"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Melira, Sylvok Outcast",
+        "power": 1,
+        "toughness": 1
+      }
+    }
+  ],
+  "note": "Her ability names every creature its controller controls, a general subset that includes her, so it is no effect that already exists as she enters.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$cauldron",
+          "targets": [
+            "$m"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$kill"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
