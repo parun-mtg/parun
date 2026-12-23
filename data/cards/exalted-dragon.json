@@ -24,7 +24,9 @@
               "mana": []
             }
           },
-          "scope": "EveryAttack",
+          "scope": {
+            "type": "EveryAttack"
+          },
           "subject": {
             "type": "Matching",
             "value": {

@@ -8,8 +8,8 @@
 --
 -- This module's question is wider than its siblings' by its second argument,
 -- which comes from the card read through CR 508.1b's announcement -- Ghostly
--- Prison says "attacking YOU", Sphere of Safety "attacking you or planeswalkers
--- you control" -- rather than from any rule about costs.
+-- Prison says "attacking YOU", Onakke Oathkeeper "attacking a planeswalker you
+-- control" -- rather than from any rule about costs.
 --
 -- Parun.Engine.Combat asks this module for COSTS and never learns which card
 -- wrote one -- each cost is tagged with the PERMANENT it is printed on, or the
@@ -24,6 +24,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -55,19 +56,18 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- announcements nobody has made.
 --
 -- The "you" -- where the printing has one -- is the source's controller (CR
--- 109.5), or the player a stored row applies to, asked of the TARGET rather than of the defending player. WHICH announcements that covers is the card's
--- own Parun.Types.AttackCostScope: Ghostly Prison's ruling is that a creature
--- that can't attack you can still attack a planeswalker you control, so under
--- the narrow arm an AttackTarget.OfPlaneswalker is untaxed even when the
--- planeswalker's controller holds the Prison, while Sphere of Safety's "or
--- planeswalkers you control" (CR 306.6) taxes exactly that attack. The direction
--- matters as much as the exemption under both arms: a Prison its own controller
--- is attacking WITH taxes nothing.
+-- 109.5), or the player a stored row applies to, asked of the TARGET rather than
+-- of the defending player. WHICH announcements that covers is the card's own
+-- Parun.Types.AttackCostScope: Ghostly Prison's ruling is that a creature that
+-- can't attack you can still attack a planeswalker you control, Sphere of Safety
+-- taxes both attacks, and Onakke Oathkeeper only the one on the planeswalker (CR
+-- 306.6). The direction matters as much as the exemption: a Prison its own
+-- controller is attacking WITH taxes nothing.
 --
--- AttackTarget.OfBattle is untaxed under both PROTECTING arms, and that is a rule
--- rather than an omission: attacking a battle someone protects is not attacking
--- that player at all (CR 310.9b). Under EveryAttack it is taxed like any other
--- announcement, Oppressive Rays' sentence naming no player to be protected.
+-- AttackTarget.OfBattle is untaxed by every PROTECTING cost: attacking a battle
+-- someone protects is not attacking that player (CR 310.9b), nor a planeswalker
+-- they control. Under EveryAttack it is taxed like any other announcement,
+-- Oppressive Rays' sentence naming no player to be protected.
 --
 -- Each share is TAGGED with the permanent that printed it, and that pairing is
 -- the answer to "what object is a cost to attack on?". CR 508.1h adds several
@@ -113,29 +113,25 @@ costsOn attacker target gs =
               let changes = Projection.readerTextChanges source gs
                in Foldable.concatMap (fromCost source) (if Foldable.null changes then costs else fmap (Projection.rewriteAttackCost changes) costs)
             else []
-      -- CR 508.1b's announcement judged against the protected player. The
-      -- wide arm asks the same question of the planeswalker's controller, which
-      -- is CR 306.6's separate thing to attack rather than a second player: the
-      -- guard is deliberately `Just c ==` on a controller that must EXIST, since
-      -- two Nothings would otherwise tax an attack on a planeswalker nobody
-      -- controls.
+      -- CR 508.1b's announcement judged against the protected player: whose side
+      -- of the board it is on, and which of CR 506.3's kinds it names. A
+      -- planeswalker is on its CONTROLLER's side, and `protected` must EXIST,
+      -- since two Nothings would otherwise tax an attack on a planeswalker
+      -- nobody controls.
       --
-      -- EveryAttack is the arm that reads NEITHER the target nor the controller:
-      -- Oppressive Rays taxes the creature and not a player, so it covers an
-      -- attack on a battle (CR 310.9b) as readily as one on its own controller.
-      -- Ordered ahead of the controller lookup for that reason -- a taxing
-      -- permanent nobody controls would otherwise stop taxing.
+      -- EveryAttack reads NEITHER the target nor the controller: Oppressive Rays
+      -- taxes the creature and not a player, so it covers an attack on a battle
+      -- (CR 310.9b) as readily as one on its own controller.
       protects protected ac = case AttackCost.scope ac of
         AttackCostScope.EveryAttack -> True
-        AttackCostScope.Controller -> case protected of
-          Nothing -> False
-          Just owner -> target == AttackTarget.OfPlayer owner
-        AttackCostScope.ControllerAndPlaneswalkers -> case protected of
-          Nothing -> False
-          Just owner -> case target of
-            AttackTarget.OfPlayer pid -> pid == owner
-            AttackTarget.OfPlaneswalker pw -> Projection.controllerOf pw gs == Just owner
-            AttackTarget.OfBattle _ -> False
+        AttackCostScope.Protecting kinds ->
+          Set.member (Game.attackTargetKind target) kinds
+            && Maybe.isJust protected
+            && attacked == protected
+      attacked = case target of
+        AttackTarget.OfPlayer pid -> Just pid
+        AttackTarget.OfPlaneswalker pw -> Projection.controllerOf pw gs
+        AttackTarget.OfBattle _ -> Nothing
       -- CR 508.1h reads the share LIVE, here, from the board the caller handed
       -- this function; the lock-in belongs to Parun.Engine.Combat.declareAttackers,
       -- which binds totalCost's answer once. CR 109.5's "you" for the count is
