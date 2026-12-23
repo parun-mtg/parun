@@ -53,8 +53,8 @@
                             "value": "Land"
                           },
                           "players": {
-                            "type": "InRole",
-                            "value": "Defending"
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",

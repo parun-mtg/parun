@@ -180,6 +180,15 @@ chooserOffer you gs relation = case offer you gs relation of
      in take 1 (filter stands (drop 1 (Game.seatsFrom you gs)))
   inRange -> inRange
 
+-- | CR 802.2a: the defending players @chooser@ may choose among where no
+-- attacking creature settles "defending player", CR 811.4's barred ones
+-- included, but only those still in the game (CR 102.1, 800.4a) and within
+-- @chooser@'s range of influence (CR 801.5a): 'table'.
+defendersToChoose :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+defendersToChoose chooser gs =
+  let legal = table (Just chooser) gs
+   in filter (\pid -> Foldable.elem pid legal) (Defender.designatedPlayers gs)
+
 -- | CR 608.2d / 614.12a / 601.2c: @chooser@ picks one of the candidates, for
 -- @source@, through Game.chooseAmong. Prompt.ChoosePlayer where the offer holds
 -- the chooser and Prompt.ChooseOpponent where it cannot, so the prompt follows
@@ -357,7 +366,7 @@ namedUncut given gs ref =
         -- ability's own slots hold.
         PlayerRef.AtGrant _ -> Nothing
         -- CR 614.1c / CR 702.174b: the player the object a slot names chose,
-        -- read off Object.chosenPlayers rather than any view -- a choice is a
+        -- read off ObjectChoices.players rather than any view -- a choice is a
         -- record, not a characteristic (CR 707.2) -- through CR 608.2h's
         -- look-back. Parun.CastSpec's Scrapshooter killed in response still has
         -- the promised opponent draw.
@@ -463,7 +472,7 @@ superlative controllerOf' viewOf' chosen roster' gs leading =
    in fmap fst (filter stands tallies)
 
 -- | CR 608.2d: the number each player last chose for the position's source
--- (Object.chosenNumberBy) under the acquisition it reads (CR 607.5), through
+-- (ObjectChoices.numberBy) under the acquisition it reads (CR 607.5), through
 -- CR 608.2h's last known information.
 numbersChosen :: Reads -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Natural
 numbersChosen given gs = Maybe.fromMaybe Map.empty (sourceObject given >>= \oid -> Game.choiceWithLastKnown Chosen.NumberBy (acquisitionOf given oid) oid gs)

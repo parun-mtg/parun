@@ -1842,7 +1842,7 @@ affectsCandidate frame grants peers source oid a view onBattlefield inReach gs =
 -- source's controller, and CR 607.2d's link puts the SOURCE's choices beside it
 -- (SourceContext.sourceContext), since the ability that chose and the affected
 -- clause that reads the choice are printed on the one permanent. Read off the
--- OBJECT and not its card: Object.chosenColors is per-incarnation, and CR 707.6
+-- OBJECT and not its card: ObjectChoices.colors is per-incarnation, and CR 707.6
 -- leaves a copy to make its own choice, so two permanents of the one printing
 -- answer differently.
 --
@@ -3220,14 +3220,15 @@ wordSwapOf m = case m of
 --
 -- Three ability losses. CR 305.7's land-subtype strip drops an ability that had
 -- not started applying; landTypesSettled answers it on each list gatherGiven
--- builds. CR 613.1f's layer-6 removal (abilitiesRemovedBy) drops only an ability
--- with no part below layer 6 (removalReaches), whatever zone its object is in,
--- and the "as long as" gate (CR 611.3a) drops one whose clause is currently
--- false. Neither of the first two touches a stored effect or a counter (CR
--- 611.2a; CR 122.1a/613.4c). The last two need a projection of the finished list,
--- so they are answered against the SEED list below, which is built with both
--- gates open -- nothing here re-enters gather. The layer-6 removal reads the
--- seed with each clause asked (gatedFrom).
+-- builds, but for a seed holding a clause (gatherUngated). CR 613.1f's layer-6
+-- removal (abilitiesRemovedBy) drops only an ability with no part below layer 6
+-- (removalReaches), whatever zone its object is in, and the "as long as" gate
+-- (CR 611.3a) drops one whose clause is currently false. Neither of the first
+-- two touches a stored effect or a counter (CR 611.2a; CR 122.1a/613.4c). The
+-- last two need a projection of the finished list, so they are answered against
+-- the SEED list below, which is built with both gates open -- nothing here
+-- re-enters gather. The layer-6 removal reads the seed with each clause asked
+-- (gatedFrom).
 gather :: GameState.GameState -> [Gathered]
 gather gs =
   let ungated = gatherUngated gs
@@ -3237,7 +3238,7 @@ gather gs =
         then
           let functioning = conditionHolds ungated gs
               (stripped, waited) = layerSixGate functioning ungated gs
-           in gatherGiven stripped waited functioning gs
+           in gatherGiven landTypesSettled stripped waited functioning gs
         else ungated
 
 -- | CR 601.2b / 613.1f: the filters by which layer-6 effects choose objects off
@@ -3256,9 +3257,15 @@ offBattlefieldAbilityFilters gs =
 
 -- gather's seed pass: every effect gathered with every gate open, whatever its
 -- "as long as" clause (CR 611.3a) and whatever layer-6 effect removes it (CR
--- 613.1f).
+-- 613.1f). CR 305.7's strip waits too while the list holds a clause, since a
+-- setter whose clause is false removes nothing (CR 604.2): conditionHolds
+-- settles it once each peer's clause is asked. The scenario
+-- cr-604-2-zhao-with-no-counter-leaves-yavimaya-a-forest-for-kird-ape proves
+-- it. With no clause anywhere the list is gather's answer, so it is settled.
 gatherUngated :: GameState.GameState -> [Gathered]
-gatherUngated = gatherGiven (\_ _ _ -> False) (const False) alwaysFunctioning
+gatherUngated =
+  let settledUnlessConditional gs cands = if Foldable.any (Maybe.isJust . gClause) cands then cands else landTypesSettled gs cands
+   in gatherGiven settledUnlessConditional (\_ _ _ -> False) (const False) alwaysFunctioning
 
 -- The open "as long as" gate (CR 611.3a): every "as long as" clause answered
 -- true without being looked at. What the seed pass gets, so the list the real
@@ -3350,9 +3357,8 @@ carriesCondition sa =
 -- host is read live, so an Aura moved by CR 701.3a names its new host on the
 -- next pass.
 conditionHolds :: [Gathered] -> GameState.GameState -> ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool
-conditionHolds seed gs =
-  let cands = unorderedTypes seed
-      -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
+conditionHolds cands gs =
+  let -- `cands` is the seed list, every clause open (alwaysFunctioning), so a
       -- peer read from it applies even when its own clause is false. Each
       -- admitted peer with a clause is therefore asked it before it is read:
       -- Ray of Frost with its host not red takes nothing from Manor Gargoyle,
@@ -3449,8 +3455,15 @@ conditionHolds seed gs =
               Just bound -> min lowest bound
               Nothing -> lowest
             living = filter lives others
-            live = viewAdmitting (View.controlGrants gs) (<= through) living gs
-            beside = viewAdmitting (View.controlGrants board) (<= through) (filter (\c -> Set.notMember (gSource c) subjects) living) board
+            -- CR 305.7's strip, which the seed leaves open, by the setters left
+            -- once the clauses are asked. It reads nothing above layer 4 and
+            -- drops nothing below, so a clause read lower needs none. The
+            -- scenario
+            -- cr-305-7-zhao-with-a-conqueror-counter-ends-galerider-sliver-for-escaped-shapeshifter
+            -- proves it.
+            settledOn b = if through >= Layer.Type then landTypesSettled b else id
+            live = viewAdmitting (View.controlGrants gs) (<= through) (settledOn gs living) gs
+            beside = viewAdmitting (View.controlGrants board) (<= through) (settledOn board (filter (\c -> Set.notMember (gSource c) subjects) living)) board
             viewOf oid = if Set.member oid subjects then live oid else beside oid
          in Condition.holds viewOf (SourceContext.staticContext viewOf gs (View.controllerOf src gs) src) board src clause
       -- An asker whose clause the sweep settled takes that answer rather than
@@ -3618,8 +3631,9 @@ viewAsEntering base gs =
 
 -- gather's body with both ability gates left open. Called twice by gather --
 -- once wired shut to build the list the gates read, once with the real answers.
-gatherGiven :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
-gatherGiven stripped waited functioning gs =
+-- `typesSettled` is landTypesSettled, or gatherUngated's looser one.
+gatherGiven :: (GameState.GameState -> [Gathered] -> [Gathered]) -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered]
+gatherGiven typesSettled stripped waited functioning gs =
   let -- A stored effect carries exactly one modification, and its set is CR
       -- 611.2c's TheseObjects, locked when the effect began -- every writer of
       -- StoredEffects.continuousEffects stores that arm, the CR 611.2c freeze in
@@ -3804,7 +3818,7 @@ gatherGiven stripped waited functioning gs =
       castGrants = castGrantGathered gs
       encodings = encodedGathered gs
       stickers = stickerGathered gs
-   in withStaticGrants stripped waited functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
+   in withStaticGrants typesSettled stripped waited functioning gs (stored <> static <> inCommand <> spells <> graveyards <> hands <> libraries <> exiles <> counters <> designations <> bestows <> castGrants <> encodings <> stickers)
 
 -- CR 613.1f / 113.7: `base` with the effects of the static abilities that other
 -- static abilities grant appended -- Rune of Flight's "Equipped creature has
@@ -3846,8 +3860,8 @@ gatherGiven stripped waited functioning gs =
 -- gathered off the copiable values though its text is gone, which is CR 613.6.
 -- Parun.ProjectionSpec's "CR 612.6 the Shapeshifter as Lord of Atlantis pumps
 -- the other Merfolk" proves it.
-withStaticGrants :: (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
-withStaticGrants stripped waited functioning gs base =
+withStaticGrants :: (GameState.GameState -> [Gathered] -> [Gathered]) -> (Maybe AbilityName.AbilityName -> (Gathered -> Bool) -> ObjectId.ObjectId -> Bool) -> ((ObjectId.ObjectId, Natural.Type.Natural) -> Bool) -> (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> GameState.GameState -> [Gathered] -> [Gathered]
+withStaticGrants typesSettled stripped waited functioning gs base =
   let -- A stored grant's set is fixed (CR 611.2c), and permanentParts has
       -- already gathered its effect through View.grantedStaticAbilitiesOf.
       readsBack c = case (gModification c, gAffected c) of
@@ -3886,10 +3900,10 @@ withStaticGrants stripped waited functioning gs base =
                   then gatherStatic (functioning oid) oid (max (Object.timestamp obj) stamp) [] (const False) False n (asGranted sa)
                   else []
            in Foldable.concat (zipWith fromText [offset ..] text) <> Foldable.concat (zipWith one [offset + List.genericLength text ..] abilities)
-      settledBase = landTypesSettled gs base
+      settledBase = typesSettled gs base
       settle rounds received =
         let granted = partsOf received
-            cands = landTypesSettled gs (base <> granted)
+            cands = typesSettled gs (base <> granted)
          in if rounds <= (0 :: Natural.Type.Natural) || Foldable.all (\c -> gLayer c > Layer.Ability) granted
               then cands
               else
@@ -4226,7 +4240,7 @@ removalsApplied gs =
 gatedFrom :: (ObjectId.ObjectId -> Layer.Layer -> NonEmpty.NonEmpty Rewrite.Modification -> Condition.Type.Condition -> Bool) -> [Gathered] -> GameState.GameState -> [Gathered]
 gatedFrom functioning ungated gs =
   if anyConditional gs
-    then gatherGiven (\_ _ _ -> False) (const False) functioning gs
+    then gatherGiven landTypesSettled (\_ _ _ -> False) (const False) functioning gs
     else ungated
 
 -- abilityRemoval asked AT A TIMESTAMP: "were this object's abilities removed by a
@@ -5784,7 +5798,7 @@ filterReadsPeers f = case f of
   -- Parun.Engine.Resolve.Slots.effectContext -- no peer projection is read here.
   Filter.Type.ControllerRelatesToBound {} -> False
   Filter.Type.HasChosenName {} -> False
-  -- The source's chosen colour arrives on the Context, read off Object.chosenColors
+  -- The source's chosen colour arrives on the Context, read off ObjectChoices.colors
   -- rather than off a projection; the candidate's own colours come from its
   -- partial, so no PEER is projected, but for an anchor's, as Shares reads it.
   Filter.Type.HasChosenColor anchor -> Foldable.any anchorReadsPeers anchor

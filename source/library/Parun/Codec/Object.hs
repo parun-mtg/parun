@@ -9,10 +9,8 @@ import qualified Parun.Codec.Binding as Binding
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardIdentity as CardIdentity
 import qualified Parun.Codec.CardName as CardName
-import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.CastOrigin as CastOrigin
 import qualified Parun.Codec.ClassLevel as ClassLevel
-import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.ControlClock as ControlClock
 import qualified Parun.Codec.CostReduction as CostReduction
 import qualified Parun.Codec.CounterKind as CounterKind
@@ -26,9 +24,9 @@ import qualified Parun.Codec.KeywordInstance as KeywordInstance
 import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ModeIndex as ModeIndex
+import qualified Parun.Codec.ObjectChoices as ObjectChoices
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.Pairing as Pairing
-import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PrintingId as PrintingId
 import qualified Parun.Codec.ProjectedCharacteristics as ProjectedCharacteristics
@@ -42,7 +40,6 @@ import qualified Parun.Codec.Source as Source
 import qualified Parun.Codec.StackedAbility as StackedAbility
 import qualified Parun.Codec.StickerPlacement as StickerPlacement
 import qualified Parun.Codec.StoredResult as StoredResult
-import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.TapState as TapState
 import qualified Parun.Codec.Timestamp as Timestamp
 import qualified Parun.Codec.Zone as Zone
@@ -126,15 +123,7 @@ codec =
       <*> Fields.defaulted "counters" (Object.counters defaults) (Common.multiset (CounterKind.codec Keyword.codec)) Object.counters
       <*> Fields.defaulted "counterTimestamps" (Object.counterTimestamps defaults) (Common.keyedList counterTimestamp) Object.counterTimestamps
       <*> Fields.defaulted "attachedTo" (Object.attachedTo defaults) (Common.maybe Recipient.codec) Object.attachedTo
-      <*> Fields.defaulted "chosenColors" (Object.chosenColors defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set Color.codec))) Object.chosenColors
-      <*> Fields.defaulted "chosenColorless" (Object.chosenColorless defaults) (Common.keySet Acquisition.codec) Object.chosenColorless
-      <*> Fields.defaulted "chosenSubtype" (Object.chosenSubtype defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Subtype.codec))) Object.chosenSubtype
-      <*> Fields.defaulted "chosenCardType" (Object.chosenCardType defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty CardType.codec))) Object.chosenCardType
-      <*> Fields.defaulted "chosenNames" (Object.chosenNames defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec (Common.set CardName.codec)))) Object.chosenNames
-      <*> Fields.defaulted "chosenPlayers" (Object.chosenPlayers defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.keyedList (Common.keyValue PlayerChoice.codec PlayerId.codec)))) Object.chosenPlayers
-      <*> Fields.defaulted "chosenNumber" (Object.chosenNumber defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.nonEmpty Common.natural))) Object.chosenNumber
-      <*> Fields.defaulted "chosenNumberBy" (Object.chosenNumberBy defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) Object.chosenNumberBy
-      <*> Fields.defaulted "chosenObjects" (Object.chosenObjects defaults) (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) Object.chosenObjects
+      <*> Fields.contramap Object.chosen ObjectChoices.fields
       <*> Fields.required "timestamp" Timestamp.codec Object.timestamp
       <*> Fields.defaulted "face" (Object.face defaults) (Common.maybe CardName.codec) Object.face
       <*> Fields.defaulted "turnedOverAt" (Object.turnedOverAt defaults) (Common.maybe Timestamp.codec) Object.turnedOverAt

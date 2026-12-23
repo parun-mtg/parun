@@ -81,6 +81,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTally as LoopTally
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -534,7 +535,7 @@ windbriskHeights s registry = Spec.describe s "Windbrisk Heights" $ do
     let mutavault = CardName.MkCardName (Text.pack "Mutavault")
         naming name gs =
           let (chamber, withChamber) = S.addPermanent nullChamber S.alice gs
-           in withChamber {GameState.objects = Map.adjust (\o -> o {Object.chosenNames = Map.singleton Acquisition.Own (Map.singleton S.alice (Set.singleton name))}) chamber (GameState.objects withChamber)}
+           in withChamber {GameState.objects = Map.adjust (\o -> o {Object.chosen = (Object.chosen o) {ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton S.alice (Set.singleton name))}}) chamber (GameState.objects withChamber)}
         mutavaults = S.countOnBattlefieldByName mutavault S.alice
         named = legWith (naming mutavault) 0 3 land
         unnamed = legWith (naming (CardName.MkCardName (Text.pack "Goblin Piker"))) 0 3 land

@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Zhao, the Moon Slayer",
+            "label": "zhao",
+            "ready": true
+          },
+          {
+            "card": "Yavimaya, Cradle of Growth",
+            "label": "yavimaya",
+            "ready": true
+          },
+          {
+            "card": "Kird Ape",
+            "label": "ape",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2/611.3a an inactive Zhao, the Moon Slayer takes nothing from Yavimaya, so Kird Ape is 2/3",
+  "note": "Zhao's clause is false, so he sets no land type; Yavimaya is a Forest by its own ability and Kird Ape's clause holds.",
+  "timeline": [
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$ape",
+          "power": 2,
+          "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Subtypes": {
+          "object": "$yavimaya",
+          "subtypes": [
+            "Forest"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

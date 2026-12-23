@@ -632,7 +632,7 @@ resampleEntry oid gs = case Game.entryGroup oid gs of
 -- Resolve.Arms.Zones.moveToZone), before what an
 -- event's "until" returns or phases in (CR 610.3, MoveDuration.returnDue; CR
 -- 610.4, Phasing.phaseInDue), as each part of a cost is paid
--- (CR 601.2h, Cost.payInOrder), as each spell is cast (CR 601.2i,
+-- (CR 601.2h, Cost.payPart), as each spell is cast (CR 601.2i,
 -- Cast.castProposed), as each land is played (CR 305.1, Cast.playLand) and
 -- before each state-based action check
 -- (Sba.performStateBasedActions). The first filing stands, and a group a
@@ -2007,16 +2007,21 @@ eventTriggersGiven scope standing events gs =
       -- permanent became. Every PUBLIC destination, the rule's "in the zone it
       -- moved to ... if that zone is a public zone", so Rest in Peace's exile
       -- (CR 614.1) is found as a graveyard is; a hand or library contributes
-      -- nothing.
+      -- nothing. Every card a melded or merged permanent became (CR 713.8c,
+      -- 731.3c).
       becameInPublicZone =
         Map.fromList
           ( Maybe.mapMaybe
-              (fmap (\zc -> (ZoneChange.departed zc, ZoneChange.object zc)) . publicDeparture . LoggedEvent.event)
+              (publicDeparture . LoggedEvent.event)
               events
           )
-      publicDeparture event = do
-        change <- Game.movedChange event
-        if ZoneChange.from change == Zone.Battlefield && not (Game.isHiddenZone (ZoneChange.to change)) then Just change else Nothing
+      publicDeparture event = case event of
+        GameEvent.Moved m
+          | let change = Moved.change m,
+            ZoneChange.from change == Zone.Battlefield,
+            not (Game.isHiddenZone (ZoneChange.to change)) ->
+              Just (ZoneChange.departed change, Moved.arrivals m)
+        _ -> Nothing
       -- The batch cut into its CR 704.3 / CR 608.2f events, by the one reading of
       -- simultaneity delayedPending shares (`eventGroups` above).
       groups = eventGroups events

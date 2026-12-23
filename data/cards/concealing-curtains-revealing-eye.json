@@ -131,22 +131,39 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "ChosenCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "HasCardType",
+                                  "value": "Land"
+                                }
+                              },
+                              "slot": "revealed"
+                            }
+                          },
+                          "slot": "chosen"
+                        }
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "Discard",
                         "value": {
                           "type": "These",
                           "value": {
                             "cards": {
-                              "type": "ChosenCardFromAmong",
-                              "value": {
-                                "filter": {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  }
-                                },
-                                "slot": "revealed"
-                              }
+                              "type": "InSlot",
+                              "value": "chosen"
                             }
                           }
                         }
@@ -165,8 +182,11 @@
                         }
                       }
                     ],
-                    "optionality": {
-                      "type": "Optional"
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        1
+                      ]
                     }
                   }
                 ],

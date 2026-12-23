@@ -80,6 +80,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
@@ -848,7 +849,7 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
     let (nemesisId, base1) = S.addPermanent nemesis S.bob S.threePlayerGame
         (auraId, base2) = S.addPermanent pacifism S.alice base1
         wearing = S.attach auraId nemesisId base2
-        chose who = S.settleSba (wearing {GameState.objects = Map.adjust (\o -> o {Object.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) who)}) nemesisId (GameState.objects wearing)})
+        chose who = S.settleSba (wearing {GameState.objects = Map.adjust (\o -> o {Object.chosen = (Object.chosen o) {ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) who)}}) nemesisId (GameState.objects wearing)})
         choseAlice = chose S.alice
         choseCarol = chose S.carol
     Spec.assertBool s (Set.member auraId (GameState.battlefield (S.settleSba wearing))) "before any choice the Aura is legally attached"

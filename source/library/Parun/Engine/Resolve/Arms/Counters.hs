@@ -134,6 +134,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
@@ -224,13 +225,13 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
   --
   -- Decided per spell off the board BEFORE the funnel (CR 608.2f), against
   -- the spell as it stands on the stack: Desertion's "if an artifact or
-  -- creature spell is countered this way". A copy of a spell is no card, so
-  -- Desertion's "put that card" has nothing to move and the copy takes CR
-  -- 701.6a's ending, where CR 704.5e ends it; for the other destinations the
-  -- copy ceases wherever it lands, so the reading is the same.
+  -- creature spell is countered this way". A copy of a spell is a spell (CR
+  -- 707.10) and is redirected too, so its own "would be put into a graveyard"
+  -- never sees one; the cr-616-1a-dissipate-exiles-a-copy-* scenario proves
+  -- it. A card saying "that card" excludes copies in its `only`.
   let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       viewOf = Slots.effectViewOf resolving source legal gs
-      applies destination oid = Game.isCardObject oid gs && maybe True (\only -> maybe False (\view -> Filter.matches context view only) (viewOf oid)) (CounterDestination.only destination)
+      applies destination oid = maybe True (\only -> maybe False (\view -> Filter.matches context view only) (viewOf oid)) (CounterDestination.only destination)
       -- Hinder's "your choice of the top or bottom": the countering spell's
       -- controller is asked (CR 401.2's end), and only once the funnel has
       -- passed the can't-be-countered gates, so a spell that is not
@@ -353,10 +354,15 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
   -- player puts", and Promise of Loyalty's "each player puts", one placement
   -- per iteration. A putter naming nobody, or several where no printing
   -- writes one, puts nothing (Common.oneSeat).
+  --
+  -- One member's part of a loop's placement is put with every other's as the
+  -- pass ends (Common.poolFor), and binds nothing.
   gs <- State.get
   mCause <- traverse (State.gets . Event.resolvingCounterCause) (maybe (Just controller) (Common.oneSeat legal resolving source controller gs) mPutter)
-  placed <- case mCause of
-    Just cause
+  placed <- case (mCause, Scratch.loopPool (GameState.scratch gs)) of
+    (Just cause, Just (LoopPool.Counters earlier)) ->
+      [] <$ State.modify' (Common.setPool (Just (LoopPool.Counters (earlier <> Seq.fromList (fmap (fmap (Map.singleton cause)) placements)))))
+    (Just cause, _)
       | not (Foldable.null placements) -> do
           landed <- Event.simultaneously (Event.putCountersTogether totalAtMost cause placements)
           pure (filter ((> 0) . snd) (zip (fmap fst placements) (fmap Foldable.sum landed)))
@@ -465,7 +471,7 @@ putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachK
 -- and the names are stamped on the SOURCE, each under its chooser, so a later
 -- clause of the same resolution can read them (Ancient Vendetta, Petra Sphinx,
 -- Conundrum Sphinx's "the name they chose").
--- Object.chosenNames is the same store CR 614.1c's as-enters twin writes
+-- ObjectChoices.names is the same store CR 614.1c's as-enters twin writes
 -- (Parun.Engine.Event's EntryRewrite.ChooseCardNames arm), and
 -- Parun.Engine.Filter's HasChosenName is the one reader on the match side.
 --

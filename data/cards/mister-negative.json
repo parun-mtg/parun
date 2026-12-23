@@ -60,7 +60,14 @@
                           },
                           "tally": "lost"
                         }
-                      },
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "Draw",
                         "value": {
@@ -74,10 +81,7 @@
                           }
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ],
                 "targetSlots": {

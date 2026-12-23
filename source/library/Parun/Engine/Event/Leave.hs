@@ -22,12 +22,14 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry.Type
+import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -321,15 +323,7 @@ lastKnownFrom gs oid obj =
         (Map.fromDistinctAscList (Maybe.mapMaybe (\x -> fmap (\snapshot -> forced snapshot (x, snapshot)) (Projection.objectSnapshot x gs)) (Set.toAscList (Game.attachments oid gs))))
         -- CR 303.4b in its own direction: what it was attached to (CR 608.2h).
         (Object.attachedTo obj)
-        (Object.chosenNames obj)
-        (Object.chosenPlayers obj)
-        (Object.chosenColors obj)
-        (Object.chosenColorless obj)
-        (Object.chosenSubtype obj)
-        (Object.chosenCardType obj)
-        (Object.chosenNumber obj)
-        (Object.chosenNumberBy obj)
-        (Object.chosenObjects obj)
+        (Object.chosen obj)
         -- CR 607.5: which of its abilities' links a leave trigger reads.
         (Game.acquisitionOf oid gs)
         -- CR 508.1k / 509.1g.
@@ -419,7 +413,8 @@ lastKnownFrom gs oid obj =
 -- effect there is anything to continue.
 --
 -- Records no event: when each departure's events are recorded, and which zones
--- they name, is the caller's (leavingReveals is the CR 708.9 one).
+-- they name, is the caller's (leavingReveals is the CR 708.9 one,
+-- leavingUnattachment CR 701.3d's).
 leaveTheGame :: GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> GameState.GameState
 leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
   Nothing -> g
@@ -443,3 +438,14 @@ leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
             GameState.exilePiles = Map.delete oid (GameState.exilePiles g1),
             GameState.exiledBeforeGame = Map.delete oid (GameState.exiledBeforeGame g1)
           }
+
+-- | CR 701.3d: the unattachment of an Aura, Equipment or Fortification leaving
+-- the game off the battlefield, read off `asOf`; the board CR 603.10c looks back
+-- to is the caller's to file. None for a phased-out one (CR 702.26k), which
+-- GameState.battlefield does not hold: a fence, since such an object's own
+-- ability is offered only off the LeftTheGame it does not record either.
+leavingUnattachment :: GameState.GameState -> ObjectId.ObjectId -> Maybe GameEvent.GameEvent
+leavingUnattachment asOf oid
+  | Set.member oid (GameState.battlefield asOf) =
+      fmap (GameEvent.BecameUnattached . BecameUnattached.MkBecameUnattached oid) (Game.lookupObject oid asOf >>= Object.attachedTo)
+  | otherwise = Nothing

@@ -11,8 +11,8 @@
         ],
         "hand": [
           {
-            "card": "Raise the Alarm",
-            "label": "alarm"
+            "card": "Strike It Rich",
+            "label": "rich"
           }
         ],
         "library": [
@@ -41,7 +41,7 @@
             "card": "Forest"
           }
         ],
-        "manaPool": "WC",
+        "manaPool": "R",
         "name": "alice"
       },
       {
@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Idol of Oblivion's draw waits for a token created this turn",
+  "description": "Idol of Oblivion's draw waits for a token created this turn, and one that has left the battlefield counts",
   "timeline": [
     {
       "player": "alice",
@@ -92,7 +92,7 @@
     {
       "do": {
         "Cast": {
-          "object": "$alarm"
+          "object": "$rich"
         }
       },
       "player": "alice",
@@ -101,6 +101,51 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility Treasure Token",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Red"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "Subtype": "Treasure"
+                  },
+                  {
+                    "CardType": "Artifact"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Treasure Token",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

@@ -39,6 +39,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -114,15 +115,18 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
                   ObjectSnapshot.lapsedGrants = Set.empty
                 },
           LastKnown.host = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 11)),
-          LastKnown.chosenNames = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 8) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker")))),
-          LastKnown.chosenPlayers = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 5)) (Map.singleton (PlayerChoice.Promised Gift.Food (KeywordInstance.Own 1)) (PlayerId.MkPlayerId 3)),
-          LastKnown.chosenColors = Map.singleton Acquisition.Own (Set.singleton Color.Green),
-          LastKnown.chosenColorless = Map.empty,
-          LastKnown.chosenSubtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 6)) (NonEmpty.singleton Subtype.Goblin),
-          LastKnown.chosenCardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
-          LastKnown.chosenNumber = Map.singleton Acquisition.Own (5 :| [7]),
-          LastKnown.chosenNumberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
-          LastKnown.chosenObjects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
+          LastKnown.chosen =
+            ObjectChoices.MkObjectChoices
+              { ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 8) (Set.singleton (CardName.MkCardName (Text.pack "Goblin Piker")))),
+                ObjectChoices.players = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 5)) (Map.singleton (PlayerChoice.Promised Gift.Food (KeywordInstance.Own 1)) (PlayerId.MkPlayerId 3)),
+                ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Green),
+                ObjectChoices.colorless = Map.empty,
+                ObjectChoices.subtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 6)) (NonEmpty.singleton Subtype.Goblin),
+                ObjectChoices.cardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
+                ObjectChoices.number = Map.singleton Acquisition.Own (5 :| [7]),
+                ObjectChoices.numberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
+                ObjectChoices.objects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11))
+              },
           LastKnown.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 5),
           LastKnown.attacking = False,
           LastKnown.attackingAlone = Set.empty,
@@ -204,15 +208,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.face = Nothing,
           LastKnown.attached = Map.empty,
           LastKnown.host = Nothing,
-          LastKnown.chosenNames = Map.empty,
-          LastKnown.chosenPlayers = Map.empty,
-          LastKnown.chosenColors = Map.empty,
-          LastKnown.chosenColorless = Map.empty,
-          LastKnown.chosenSubtype = Map.empty,
-          LastKnown.chosenCardType = Map.empty,
-          LastKnown.chosenNumber = Map.empty,
-          LastKnown.chosenNumberBy = Map.empty,
-          LastKnown.chosenObjects = Map.empty,
+          LastKnown.chosen = ObjectChoices.empty,
           LastKnown.acquisition = Acquisition.Own,
           LastKnown.attacking = True,
           LastKnown.attackingAlone = Set.singleton AloneAmong.EveryAttacker,

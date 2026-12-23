@@ -11,8 +11,8 @@
         ],
         "hand": [
           {
-            "card": "Muscle Sliver",
-            "label": "muscle"
+            "card": "Metallic Sliver",
+            "label": "metallic"
           }
         ],
         "library": [
@@ -41,7 +41,7 @@
             "card": "Forest"
           }
         ],
-        "manaPool": "GGCC",
+        "manaPool": "CC",
         "name": "alice"
       },
       {
@@ -81,7 +81,7 @@
     {
       "do": {
         "Cast": {
-          "object": "$muscle"
+          "object": "$metallic"
         }
       },
       "player": "alice",
@@ -120,7 +120,7 @@
     {
       "check": {
         "Count": {
-          "card": "Muscle Sliver",
+          "card": "Metallic Sliver",
           "count": 2,
           "player": "alice",
           "zone": "Battlefield"

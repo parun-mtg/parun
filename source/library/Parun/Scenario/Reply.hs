@@ -521,7 +521,6 @@ shapeOf prompt = case prompt of
   Prompt.ChoosePlayPermission {} -> maybeOf (pairOf object (viaCodec Codec.CastFromZone.codec))
   Prompt.ChooseHeldPermission _ _ _ offered -> indexed (NonEmpty.toList offered)
   Prompt.OrderCostComponents {} -> list natural
-  Prompt.OrderCombatTolls {} -> list natural
   Prompt.OrderComponentCards {} -> list natural
   Prompt.ChooseStickerKeeper {} -> natural
   Prompt.ChooseTokenKind {} -> natural

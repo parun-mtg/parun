@@ -1,6 +1,6 @@
 {
   "board": {
-    "active": "bob",
+    "active": "alice",
     "seats": [
       {
         "battlefield": [
@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Wake the Dead is cast only in combat on an opponent's turn, returns X creature cards, and sacrifices them at the next end step",
+  "description": "Wake the Dead is cast only in combat on an opponent's turn, not your own, returns X creature cards, and sacrifices them at the next end step",
   "timeline": [
     {
       "player": "alice",
@@ -124,8 +124,29 @@
           "x": 2
         }
       },
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$s0",
+            "$s1",
+            "$w0",
+            "$w1"
+          ],
+          "object": "$wake",
+          "targets": [
+            "$a",
+            "$b"
+          ],
+          "x": 2
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 2
     },
     {
       "do": {
@@ -146,13 +167,13 @@
       },
       "player": "alice",
       "step": "BeginningOfCombat",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": "Pass",
       "player": "alice",
       "step": "BeginningOfCombat",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": {
@@ -163,7 +184,7 @@
       },
       "player": "alice",
       "step": "BeginningOfCombat",
-      "turn": 1
+      "turn": 2
     },
     {
       "check": {
@@ -176,7 +197,7 @@
       },
       "player": "alice",
       "step": "BeginningOfCombat",
-      "turn": 1
+      "turn": 2
     },
     {
       "check": {
@@ -189,7 +210,7 @@
       },
       "player": "alice",
       "step": "BeginningOfCombat",
-      "turn": 1
+      "turn": 2
     },
     {
       "check": {
@@ -202,7 +223,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 2
+      "turn": 3
     },
     {
       "check": {
@@ -215,7 +236,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 2
+      "turn": 3
     }
   ]
 }

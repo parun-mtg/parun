@@ -1594,14 +1594,13 @@ applyCrossings finalSub parent =
       -- CR 708.9's first sentence: a face-down permanent moving from the
       -- battlefield to any other zone is revealed by its owner, and a subgame's
       -- zone is another zone. Recorded in the LeftTheGame's own group, ahead of
-      -- it, as Departure.objectsLeaveWith does. Parun.FaceDownSpec's "CR 708.9 the
+      -- it, as Departure.objectsLeaveWith does, and CR 701.3d's unattachment
+      -- between them. Parun.FaceDownSpec's "CR 708.9 the
       -- Witness draws when a subgame takes a face-down permanent" proves it.
       cross g oid =
         let gone = Event.leaveTheGame g g oid
             left zone = GameEvent.LeftTheGame (LeftTheGame.MkLeftTheGame oid zone GameExit.IntoSubgame (Event.leavingSeen g oid))
-            recordLeft zone = case Event.leavingReveals g oid of
-              [] -> Event.recordEvent (left zone)
-              revealed -> Event.simultaneouslyPure (Event.recordEvent (left zone) . (\g1 -> Foldable.foldl' (flip Event.recordEvent) g1 revealed))
+            recordLeft zone = Event.simultaneouslyPure (\g1 -> Foldable.foldl' (flip Event.recordEvent) g1 (Event.leavingReveals g oid <> Maybe.maybeToList (Event.leavingUnattachment g oid) <> [left zone]))
          in if Set.member oid (GameState.battlefield g)
               then recordLeft Zone.Battlefield (Event.fileBoardBefore g gone)
               else case fmap Object.zone (Map.lookup oid (GameState.objects g)) of

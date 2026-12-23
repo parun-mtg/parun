@@ -91,7 +91,7 @@ attackCostSpec s registry = Spec.describe s "AttackCosts" $ do
             asked <- State.get
             State.put (asked + 1)
             pure (if asked == 0 then ids else [])
-          Prompt.OrderCombatTolls _ _ tags -> pure (Maybe.mapMaybe (\oid -> Int.toNatural =<< List.elemIndex oid tags) mine)
+          Prompt.OrderCostComponents _ _ parts -> pure (Maybe.mapMaybe (\oid -> Int.toNatural =<< List.elemIndex oid (fmap fst parts)) mine)
           _ -> pure (S.aggressiveAnswer p)
         after = snd (State.evalState (Engine.runGame answer board (Combat.declareAttackers S.manaPerformer S.alice)) 0)
         revealed = do

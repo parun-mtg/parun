@@ -464,8 +464,6 @@ selfBlocksOneOrMoreSpec s registry =
         ours <- traverse (S.printingOf s registry) mine
         yours <- traverse (S.printingOf s registry) theirs
         pure (S.combatBoardOf ours yours)
-      atDamage :: (forall r. Prompt.Prompt r -> r) -> GameState.GameState -> GameState.GameState
-      atDamage = S.runToStep (Phase.Combat CombatStep.CombatDamage)
    in Spec.describe s "SelfBlocksOneOrMore" $ do
         -- The proving test for the BLOCKING half, and its control: two boards
         -- differing only in the attacker's colour.
@@ -477,7 +475,7 @@ selfBlocksOneOrMoreSpec s registry =
               Spec.assertEqWith
                 s
                 "5/3 against the Wraith, 3/3 against the Giant"
-                (S.powerToughnessOf blocking (atDamage S.aggressiveAnswer black), S.powerToughnessOf control (atDamage S.aggressiveAnswer other))
+                (S.powerToughnessOf blocking (S.atDamage S.aggressiveAnswer black), S.powerToughnessOf control (S.atDamage S.aggressiveAnswer other))
                 (Just (5, 3), Just (3, 3))
             _ -> Spec.assertFailure s "fixture should give bob one Serra Inquisitors on each board"
 

@@ -219,8 +219,8 @@ committedCrime announced source criminal chosen =
         $ GameEvent.CommittedCrime CommittedCrime.MkCommittedCrime {CommittedCrime.player = criminal, CommittedCrime.object = source}
 
 -- CR 701.3d: record that `subject` BECAME UNATTACHED from `host`. The funnel every
--- route rule 701.3d lists goes through, so a condition watching for one sees them
--- all: `Core.attach` for a move to another host, `detachIn` below for a detach that
+-- route rule 701.3d lists goes through but an attachment leaving the game
+-- (Leave.leavingUnattachment): `Core.attach` for a move to another host, `detachIn` below for a detach that
 -- leaves the permanent on the battlefield, and Core's zone-change funnel for the
 -- attachment leaving the battlefield. The HOST leaving its zone reaches a bestowed
 -- Aura through `unbestowFrom` below; any other attachment, and CR 800.4a's
