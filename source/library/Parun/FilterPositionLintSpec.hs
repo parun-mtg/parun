@@ -4304,6 +4304,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Riveteers Charm", 1),
             ("Shadowgrange Archfiend", 1),
             ("Soul Shatter", 1),
+            ("Szat's Will", 1),
             ("Stronghold Gambit", 1), -- an EachCardFromAmong
             ("Tariff", 1),
             ("Topple", 1), -- a target slot
