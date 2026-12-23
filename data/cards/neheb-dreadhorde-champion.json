@@ -89,7 +89,11 @@
                             }
                           }
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "Draw",
                         "value": {
@@ -120,7 +124,13 @@
                           "retention": "UntilEndOfTurn"
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }

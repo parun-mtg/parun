@@ -21,6 +21,10 @@ data Repeat effect = MkRepeat
     again :: Again.Again,
     -- | The process, run in written order (CR 608.2c) before each ask.
     body :: Seq.Seq effect,
+    -- | CR 118.12: a run's "If you do" half, run only if `body` was started --
+    -- Kindle the Carnage's damage, Forbidden Ritual's drain. Its presence makes
+    -- `body` that rule's cost, paid on resolution. Clause.ifTaken's reading.
+    ifDone :: Seq.Seq effect,
     -- | CR 706.3c: what must hold, after a run, for the chooser to be asked --
     -- Delina, Wild Mage's "15--20 | ... You may roll again". Absent asks every
     -- time. Read only beside Again.AskPlayer; Parun.EffectLintSpec rejects one

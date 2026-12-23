@@ -26,29 +26,22 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "PutIntoZone",
+            "type": "Leaves",
             "value": {
-              "card": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ],
+              "permanent": {
                 "type": "Matching",
                 "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "IsCard"
-                    },
-                    {
-                      "type": "Not",
-                      "value": {
-                        "type": "IsToken"
-                      }
-                    }
-                  ]
+                  "type": "Not",
+                  "value": {
+                    "type": "IsToken"
+                  }
                 }
-              },
-              "from": [
-                "Battlefield"
-              ],
-              "to": "Graveyard"
+              }
             }
           },
           "modal": {
@@ -65,7 +58,7 @@
                             "value": {
                               "holder": "Owner",
                               "hop": "Itself",
-                              "slot": "became"
+                              "slot": "thatDepartedPermanent"
                             }
                           },
                           "quantity": {

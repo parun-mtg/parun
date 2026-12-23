@@ -665,7 +665,7 @@ manaProduced effect = case effect of
   -- (Parun.Types.ManaAddition).
   Effect.ForEach loop -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (Children.loopBodies loop)))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList body))
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifAgain)))
+  Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (body <> ifDone <> ifAgain)))
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Maybe.listToMaybe (Maybe.mapMaybe manaProduced (Foldable.toList (process <> ifHolds)))
   Effect.Heal _ -> Nothing
   Effect.ChooseNewTargets _ -> Nothing
@@ -1411,7 +1411,7 @@ movesLibraryCard effect = case effect of
   -- of THIS effect.
   Effect.ForEach loop -> Foldable.any movesLibraryCard (Children.loopBodies loop)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body _ _) -> Foldable.any movesLibraryCard body
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> Foldable.any movesLibraryCard (body <> ifAgain)
+  Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> Foldable.any movesLibraryCard (body <> ifDone <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> Foldable.any movesLibraryCard (process <> ifHolds)
   Effect.Heal _ -> False
   Effect.ChooseNewTargets _ -> False
