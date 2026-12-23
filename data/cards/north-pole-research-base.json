@@ -232,13 +232,38 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 1
-                          }
+                          },
+                          "slot": "tokens"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "tap target nontoken creature"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "tap target nontoken creature"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasName",
+                                "value": "Alien Token"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "tokens"
+                              }
+                            }
+                          }
                         }
                       }
                     ]

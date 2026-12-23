@@ -65,6 +65,7 @@
                       {
                         "type": "Draw",
                         "value": {
+                          "counted": "drawn",
                           "player": {
                             "type": "Relative",
                             "value": "You"
@@ -120,8 +121,7 @@
                               },
                               "rounding": "Down"
                             }
-                          },
-                          "slot": "drawn"
+                          }
                         }
                       }
                     ]
@@ -132,26 +132,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "IsBound",
-                              "value": "drawn"
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Hand"
-                              }
-                            }
-                          }
+                          "type": "BoundCount",
+                          "value": "drawn"
                         },
                         "threshold": {
                           "type": "Literal",

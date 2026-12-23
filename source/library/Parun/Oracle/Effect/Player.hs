@@ -61,7 +61,8 @@ import qualified Parun.Types.Zone as Zone
 -- here.
 drew :: Target.Context -> Draw.Draw -> [Predicate.Predicate]
 drew context d
-  | Maybe.isNothing (Draw.slot d) = do
+  | Maybe.isNothing (Draw.slot d),
+    Maybe.isNothing (Draw.counted d) = do
       a <- Target.amounts context (Draw.quantity d)
       count <- case Target.reading a of
         Target.Stated q -> Target.cards q

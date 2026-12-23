@@ -101,13 +101,48 @@
                       "quantity": {
                         "type": "Literal",
                         "value": 2
-                      }
+                      },
+                      "slot": "tokens"
                     }
                   },
                   {
-                    "type": "ArmDelayedTrigger",
+                    "type": "ForEachNumber",
                     "value": {
-                      "name": "tap target creature"
+                      "body": [
+                        {
+                          "type": "ArmDelayedTrigger",
+                          "value": {
+                            "name": "tap target creature"
+                          }
+                        }
+                      ],
+                      "slot": "occurrence",
+                      "upTo": {
+                        "type": "Quotient",
+                        "value": {
+                          "divisor": {
+                            "type": "Literal",
+                            "value": 2
+                          },
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasName",
+                                "value": "Faerie Token"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "tokens"
+                              }
+                            }
+                          },
+                          "rounding": "Down"
+                        }
+                      }
                     }
                   }
                 ]

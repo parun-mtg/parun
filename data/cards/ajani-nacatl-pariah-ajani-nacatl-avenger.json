@@ -282,13 +282,38 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 1
-                          }
+                          },
+                          "slot": "tokens"
                         }
                       },
                       {
-                        "type": "ArmDelayedTrigger",
+                        "type": "ForEachNumber",
                         "value": {
-                          "name": "avenge"
+                          "body": [
+                            {
+                              "type": "ArmDelayedTrigger",
+                              "value": {
+                                "name": "avenge"
+                              }
+                            }
+                          ],
+                          "slot": "occurrence",
+                          "upTo": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasName",
+                                "value": "Cat Warrior Token"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "tokens"
+                              }
+                            }
+                          }
                         }
                       }
                     ]
