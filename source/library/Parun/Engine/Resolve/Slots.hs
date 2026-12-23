@@ -210,6 +210,7 @@ import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.InitiativeTarget as InitiativeTarget
 import qualified Parun.Types.InstructionR as InstructionR
@@ -228,6 +229,7 @@ import qualified Parun.Types.LifeLossPattern as LifeLossPattern
 import qualified Parun.Types.LifeLossR as LifeLossR
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
+import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaCount as ManaCount
@@ -239,6 +241,7 @@ import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.MillTally as MillTally
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeInstance as ModeInstance
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MonarchTarget as MonarchTarget
@@ -282,6 +285,7 @@ import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -320,6 +324,7 @@ import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollExtreme as RollExtreme
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Scaling as Scaling
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchPortion as SearchPortion
@@ -442,18 +447,25 @@ quantitySlots quantity =
           <> fmap (either playerRefSlots (\x -> Map.singleton x SlotArity.Many)) (Set.toList (QuantitySlot.nestedRefs quantity))
     )
 
--- The slots a CR 608.2g repetition's budget reads, Rod of Absorption's X.
+-- The slots a CR 608.2g repetition's budget or per-quality bound reads, Rod of
+-- Absorption's X.
 repetitionSlots :: CastRepetition.CastRepetition -> Map.Map SlotName.SlotName SlotArity.SlotArity
 repetitionSlots = joinSlots . fmap quantitySlots . repetitionQuantities
 
 -- The Quantities a CR 608.2g repetition carries: Rod of Absorption's weight
--- and budget.
+-- and budget, or what a per-quality bound counts among.
 repetitionQuantities :: CastRepetition.CastRepetition -> [Quantity.Type.Quantity]
-repetitionQuantities repetition = case repetition of
-  CastRepetition.Once -> []
-  CastRepetition.AnyNumber -> []
-  CastRepetition.WithinTotal total -> totalCapQuantities (Just total)
-  CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> casts : totalCapQuantities total
+repetitionQuantities repetition =
+  let membersOf within filter_ = Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members)
+   in case repetition of
+        CastRepetition.Once -> []
+        CastRepetition.AnyNumber -> []
+        CastRepetition.OnePer per -> case per of
+          OnePer.ColorAmong among -> [membersOf (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) among]
+          OnePer.CardType among -> foldMap (\(KeywordTally.MkKeywordTally within filter_) -> [membersOf within filter_]) among
+          OnePer.Owner -> []
+        CastRepetition.WithinTotal total -> totalCapQuantities (Just total)
+        CastRepetition.UpTo (UpToCasts.MkUpToCasts casts total) -> casts : totalCapQuantities total
 
 -- The Quantities an entry rider carries: CR 122.6's count per counter kind, which
 -- a card may write as anything a Quantity spells. A position the three walkers
@@ -562,7 +574,7 @@ riderSlots riders =
    in joinSlots [attacked, blocked, hosted, foldMap oneSlot (EntryRiders.countersOf riders)]
 
 -- The slots a PlayerRef reads. InSlot, HolderOfBound, OwnersOfExiledBy,
--- ChosenPlayerOfBound and Attacking name one at arity One, EachInSlot,
+-- ChosenPlayerOfBound, RelativeToBound and Attacking name one at arity One, EachInSlot,
 -- EachPlayerExcept and EachOpponentExcept one at arity Many, and HoldersOfBound
 -- each of its slots at arity Many; the rest name
 -- none, and the arms below carry the reason for each arity that is not
@@ -574,6 +586,8 @@ playerRefSlots ref = case ref of
   PlayerRef.EachPlayerExcept slot -> Map.singleton slot SlotArity.Many
   -- CR 702.116a's excluded seat, read the same way.
   PlayerRef.EachOpponentExcept slot -> Map.singleton slot SlotArity.Many
+  -- Read at arity one: a slot naming several players is no one perspective.
+  PlayerRef.RelativeToBound _ slot -> Map.singleton slot SlotArity.One
   PlayerRef.Relative _ -> Map.empty
   PlayerRef.InSlot slot -> Map.singleton slot SlotArity.One
   -- Read at arity MANY, which is the whole of what parts it from the arm above.
@@ -1187,7 +1201,10 @@ effectPlayerRefs effect = case effect of
   Effect.MakePlotted {} -> []
   Effect.MakeForetold {} -> []
   Effect.MakeWarped {} -> []
-  Effect.ForEach loop -> Maybe.maybeToList (ForEach.startingWith loop)
+  Effect.ForEach loop -> case ForEach.order loop of
+    LoopOrder.Apnap -> []
+    LoopOrder.StartingWith player -> [player]
+    LoopOrder.ByController -> []
   Effect.ForEachNumber {} -> []
   Effect.Repeat (Repeat.MkRepeat again _ _ otherChooser _ _ _) -> case again of
     Again.AskPlayer chooser -> chooser : Maybe.maybeToList otherChooser
@@ -2365,6 +2382,7 @@ damageRecipientSlotsOf = foldMap (Map.delete Binding.announcedTargets . filterSl
 onePerSlotsOf :: OnePer.OnePer -> Map.Map SlotName.SlotName SlotArity.SlotArity
 onePerSlotsOf per = case per of
   OnePer.ColorAmong among -> filterSlotsOf among
+  OnePer.Owner -> Map.empty
   OnePer.CardType among -> foldMap (\(KeywordTally.MkKeywordTally within filter_) -> quantitySlots (Quantity.Type.Count (Count.Type.MkCount within filter_ Aggregation.Members))) among
 
 -- filterSlotsOf over a sweep's optional Filter: none names no slot.
@@ -3368,6 +3386,24 @@ playerRefPlayers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> O
 playerRefPlayers legal resolving source controller gs =
   Maybe.fromMaybe [] . Players.named (resolutionReads legal resolving source controller gs) gs
 
+-- CR 608.2h: who controls this object, or, where it is a card with no controller
+-- (CR 108.4) that was a permanent or spell before the move that made it, who
+-- controlled that: Winds of Abandon's "for each creature exiled this way, its
+-- controller", whose slot names the arrivals. A card that was neither keeps CR
+-- 108.4a's owner. The scenarios
+-- martyrs-cry-draws-for-the-player-who-controlled-a-stolen-creature and
+-- winds-of-abandon-overloaded-* prove it.
+controllerAsMoved :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+controllerAsMoved oid gs =
+  let uncontrolled = maybe False (not . Count.heldByController . Object.zone) (Game.lookupObject oid gs)
+      departed = do
+        Monad.guard uncontrolled
+        before <- Count.departedAs gs oid
+        record <- Game.lastKnownOf before gs
+        Monad.guard (Count.heldByController (LastKnown.zone record))
+        Just (LastKnown.controller record)
+   in Foldable.asum [departed, Projection.controllerWithLastKnown oid gs]
+
 -- What a resolution of `resolving`, an ability of @source@, reads
 -- (Players.resolution), off CR 608.2h's last known controller and owner and
 -- the choices of the abilities it came with (Game.readingAcquisition), cut to
@@ -3377,7 +3413,7 @@ playerRefPlayers legal resolving source controller gs =
 resolutionReads :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Players.Reads
 resolutionReads legal resolving source controller gs =
   let groups = Binding.objectsBySlot legal (slotBindings resolving gs)
-   in (Players.resolution (\x -> Projection.controllerWithLastKnown x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
+   in (Players.resolution (\x -> controllerAsMoved x gs) (\x -> Game.ownerWithLastKnown x gs) (\x -> Just (Projection.viewOfObject x gs)) (Game.readingAcquisition resolving source gs) legal (Plane.rangePerspective source controller gs) controller gs)
         { Players.slotObjects = \slot -> fmap Set.toList (Map.lookup slot groups),
           Players.sourceObject = Just source
         }
@@ -4389,6 +4425,34 @@ resolvingRequirements resolving gs = case Game.lookupObject resolving gs of
           foldMap (Target.requirementsOf enchant . Face.spell) (Projection.spellFaceOf resolving gs)
             <> Map.elems (Game.splicedTargetSlots obj gs)
      in fmap (Projection.rewriteTargetSlot (Projection.textChangesAffecting resolving gs)) printed
+
+-- A resolving spell's PROJECTED modes: only its chosen ones (CR 608.2c/700.2),
+-- with every text change affecting it applied (CR 612). Modes rather than a flat
+-- effect list because CR 603.5's "may" belongs to a clause within a mode.
+--
+-- The mode's TARGET SLOTS are rewritten by targetSlotsOf instead: CR 608.2b
+-- re-reads them off the spell's face (Projection.spellFaceOf), which unions in
+-- CR 303.4a's enchant slot and, for CR 702.96b's overloaded spell, drops them
+-- all.
+modesOf :: ObjectId.ObjectId -> GameState.GameState -> [(ModeInstance.ModeInstance, Mode.Mode Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
+modesOf oid gs = case Game.lookupObject oid gs of
+  Nothing -> []
+  Just obj -> case Projection.spellFaceOf oid gs of
+    Nothing -> []
+    Just face ->
+      let chosen = Binding.modesOf (Object.bindings obj)
+          changes = Projection.textChangesAffecting oid gs
+          rewrite = Projection.rewriteEffect changes
+          rewriteClause c =
+            c
+              { Clause.effects = fmap rewrite (Clause.effects c),
+                -- A clause gate's Filters are printed words CR 612.1 changes.
+                Clause.condition = fmap (Projection.rewriteCondition changes) (Clause.condition c)
+              }
+          rewriteMode m = m {Mode.clauses = fmap rewriteClause (Mode.clauses m)}
+       in -- CR 702.47b: the spliced text after the spell's own, and CR 702.47c
+          -- makes it the spell's text, so CR 612's changes reach it too.
+          fmap (fmap rewriteMode) (Card.chosenModes chosen face <> Game.splicedModes obj gs)
 
 -- The ref a Parun.Types.RestrictedCreatures names, when its Named arm does; the
 -- Matching arm is a Filter, read by matchingSlots instead.

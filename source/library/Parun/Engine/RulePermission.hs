@@ -134,7 +134,7 @@ grantedBy sources candidates gs =
         -- Every source in almost every game.
         [] -> []
         permissions ->
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then Foldable.concatMap (fromPermission source (Projection.readerTextChanges source gs)) permissions
             else []

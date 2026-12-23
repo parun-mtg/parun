@@ -51,7 +51,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 303.4 / 611.2a / 702.18a: Pemmin's Aura's four activated abilities act on the enchanted creature: untap, flying, shroud and +1/-1 or -1/+1",
+  "description": "CR 303.4 / 611.2a / 702.18a: Pemmin's Aura's four activated abilities act on the enchanted creature: untap, flying, shroud and +1/-1 or -1/+1, chosen as it resolves (CR 608.2d)",
   "note": "Alice's tapped Bears carry the Aura; she pays {U} to untap it, {U} for flying, {U} for shroud, then {1} twice to choose each pump. A second, unenchanted Bears is untouched.",
   "timeline": [
     {
@@ -199,19 +199,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            0
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
@@ -220,6 +207,17 @@
     {
       "do": "Pass",
       "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 0
+        }
+      },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -247,19 +245,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseModes",
-          "with": [
-            1
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
@@ -268,6 +253,17 @@
     {
       "do": "Pass",
       "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClause",
+          "with": 1
+        }
+      },
+      "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
     },

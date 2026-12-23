@@ -182,6 +182,7 @@ withoutAnnouncement before entry between closed =
         boardAsCast <- mapOf (Snapshots.boardAsCast . GameState.snapshots)
         enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
         unbegunRows <- one (Snapshots.unbegunRows . GameState.snapshots)
+        waitingPeriods <- mapOfMaps (Snapshots.waitingPeriods . GameState.snapshots)
         damageScannedThrough <- one (TurnRegisters.damageScannedThrough . GameState.turn)
         delayedTriggers <- seqOf (StoredEffects.delayedTriggers . GameState.stored)
         continuousEffects <- listOf (StoredEffects.continuousEffects . GameState.stored)
@@ -461,7 +462,8 @@ withoutAnnouncement before entry between closed =
                     Snapshots.heldBoards = heldBoards,
                     Snapshots.boardAsCast = boardAsCast,
                     Snapshots.enclosingEvent = enclosingEvent,
-                    Snapshots.unbegunRows = unbegunRows
+                    Snapshots.unbegunRows = unbegunRows,
+                    Snapshots.waitingPeriods = waitingPeriods
                   },
               GameState.stored =
                 StoredEffects.MkStoredEffects

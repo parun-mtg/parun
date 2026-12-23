@@ -84,6 +84,7 @@ import qualified Parun.Engine.Sticker as Sticker
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.WaitingPeriod as WaitingPeriod
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -682,8 +683,7 @@ onOneBoard effect act
 -- choices to agree with the funnel's (Event.sacrificeIn), and for a move's
 -- picks, hosts and entries (Arms.Zones.moveToZone): the enclosing event's
 -- where one is open (onOneBoard), else the live one. What the resolution has
--- bound since is read live, a departed source's off the resolving object as
--- bindAmountSlot writes it. A permanent the action already took is still
+-- bound since is read live, off the resolving object (bindAmountSlot). A permanent the action already took is still
 -- on it, so a caller offering a choice drops those (stillPresent). The scenarios
 -- oath-of-lim-dul-s-second-sacrifice-is-not-the-creature-the-first-let-go and
 -- fade-away-asks-the-player-who-controlled-the-creature-as-it-began prove it,
@@ -700,10 +700,8 @@ actionBoard resolving source = State.gets $ \live ->
           -- The object as the board has it, under its live bindings; one the
           -- board lacks, as it is live.
           carried oid = maybe id (\now -> Map.insertWith (\_ was -> under now was) oid now) (Game.lookupObject oid live)
-          departed = Maybe.isNothing (Game.lookupObject source live)
-          ofSource = if departed then maybe id (\now -> Map.adjust (under now) source) (Game.lookupObject resolving live) else carried source
        in board
-            { GameState.objects = ofSource (carried resolving (GameState.objects board)),
+            { GameState.objects = carried source (carried resolving (GameState.objects board)),
               GameState.detachedBindings = GameState.detachedBindings live,
               GameState.scratch = GameState.scratch live,
               GameState.snapshots = (GameState.snapshots board) {Snapshots.stackArchive = Snapshots.stackArchive (GameState.snapshots live)}
@@ -931,7 +929,8 @@ recordLoopPick pick gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch
 -- seat that was asked, pickCounted's; nobody for a pick made at random.
 --
 -- CR 608.2d: a seat is offered only what `offered` says the instruction can act
--- on. A random pick is not narrowed (Tyrant of Discord's ruling).
+-- on. A random pick is not narrowed (Tyrant of Discord's and Metzali, Tower of
+-- Triumph's rulings).
 chosenPermanents :: Members -> AnyNumberOf.AnyNumberOf -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ChosenPermanents.ChosenPermanents -> Game.Type.Game (Maybe PlayerId.PlayerId, [ObjectId.ObjectId])
 chosenPermanents offered purpose legal resolving controller source choice = do
   gs <- boardOf offered
@@ -1141,7 +1140,7 @@ canEnter resolving source controller legal entry target g =
 -- filters the answer rather than trusting it.
 --
 -- `offered` is the calling opcode's, read by every arm that asks a player to
--- choose;
+-- choose and by OneAmong's draw;
 -- `forKind`, the counter kind the pick is for, by the chosen OneAmong arm alone
 -- (Prompt.ChoosePermanent's, Exotic Pets).
 askingObjects ::
@@ -1176,8 +1175,15 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
         -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
         -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
+        --
+        -- `offered` narrows the pool for a draw too: one instruction both picks and
+        -- acts (Haphazard Bombardment's 2018-04-27 and Chaos Defiler's 2022-10-07
+        -- rulings). A card choosing at random in an instruction of its own
+        -- (Metzali, Tower of Triumph) writes ChoosePermanents, whose draw
+        -- chosenPermanents leaves whole.
         ObjectRef.OneAmong selection inner -> do
-          pool <- askingObjects offered Nothing resolving source controller legal chosen inner
+          named <- askingObjects offered Nothing resolving source controller legal chosen inner
+          pool <- fmap (\gs -> possibleAmong offered gs named) (boardOf offered)
           Maybe.maybeToList <$> case selection of
             CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
             CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
@@ -1697,17 +1703,26 @@ forEachOrder resolving start chooserFor recipients = do
       seatOf = recipientSeat gs
       rank recipient = maybe last_ (\pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)) (seatOf recipient)
       groups = List.groupBy (\a b -> rank a == rank b) (List.sortOn (\recipient -> (rank recipient, recipient)) recipients)
-      pick group = case group of
-        first_ : _ : _ | Just chooser <- chooserFor (seatOf first_) -> do
-          answer <- Game.choose (Prompt.OrderForEach (Decide.deciderFor chooser gs) chooser resolving group)
-          pure (Game.permute group answer)
-        _ -> pure group
+      pick group = case Maybe.listToMaybe group >>= chooserFor . seatOf of
+        Just chooser -> askOrder resolving chooser id group
+        Nothing -> pure group
   fmap Foldable.concat (traverse pick groups)
+
+-- The order `chooser` puts these in, each shown as the recipient it stands for
+-- (Prompt.OrderForEach). Fewer than two have one order, so nobody is asked.
+askOrder :: ObjectId.ObjectId -> PlayerId.PlayerId -> (a -> Recipient.Recipient) -> [a] -> Game.Type.Game [a]
+askOrder resolving chooser shown members = case members of
+  _ : _ : _ -> do
+    gs <- State.get
+    fmap (Game.permute members) (Game.choose (Prompt.OrderForEach (Decide.deciderFor chooser gs) chooser resolving (fmap shown members)))
+  _ -> pure members
 
 -- WHOSE a recipient is: a player recipient is that seat, an object's is its
 -- controller (CR 110.2) -- and CR 608.2h's last known information for an object
 -- the board no longer holds, which is reachable rather than defensive (CR
 -- 400.7): Effect.ForEach walks the permanents a destruction already removed.
+-- Read as playerRefPlayers reads it (Slots.controllerAsMoved), so the order and
+-- the printed "its controller" agree about a stolen creature's exiled card.
 -- CR 701.44c asks for the same read by name, and reading it here is what keeps
 -- this and exploreOne agreeing about whose a departed permanent is.
 -- Nothing only where neither answer exists; each caller says what it does with
@@ -1715,7 +1730,7 @@ forEachOrder resolving start chooserFor recipients = do
 recipientSeat :: GameState.GameState -> Recipient.Recipient -> Maybe PlayerId.PlayerId
 recipientSeat gs recipient = case recipient of
   Recipient.ToPlayer pid -> Just pid
-  _ -> Recipient.objectOf recipient >>= \oid -> Projection.controllerWithLastKnown oid gs
+  _ -> Recipient.objectOf recipient >>= \oid -> Slots.controllerAsMoved oid gs
 
 -- CR 701.21a: which player one Effect.Sacrifice instructs, as a pairing rather
 -- than a performance -- the whole sweep goes to Event.sacrificeAll as one CR
@@ -2693,7 +2708,8 @@ chooseCardsInHand offered resolving source controller legal (ChosenCardInHand.Mk
 -- (CR 105.1) of the permanents a ColorAmong's Filter matches, read here off the
 -- projection, or every card type (CR 205.2a), or those among a CardType tally's
 -- members. A card of two of them answers for either (CR 105.2b, 205.2a).
--- Shared by chooseCardFromAmong and chooseCardsInHand.
+-- Shared by chooseCardFromAmong, chooseCardsInHand and a CR 608.2g offer
+-- (CastRepetition.OnePer).
 onePerAdmits :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> OnePer.OnePer -> [ObjectId.ObjectId] -> ObjectId.ObjectId -> Bool
 onePerAdmits legal resolving source controller gs per =
   let viewOf = Slots.effectViewOf resolving source legal gs
@@ -2704,6 +2720,11 @@ onePerAdmits legal resolving source controller gs per =
         OnePer.ColorAmong among ->
           let palette = foldMap colorsOf (Slots.battlefieldMatching legal resolving controller source gs among)
            in \taken oid -> distinctlyAssigned (fmap (Set.toList . Set.intersection palette . colorsOf) (oid : taken))
+        -- The player whose the card is (CR 108.3), and so whose library or
+        -- graveyard gave it (CR 400.3): Jetsam, The Ur-Sphinx.
+        OnePer.Owner ->
+          let ownersOf oid = foldMap (pure . Object.owner) (Game.lookupObject oid gs)
+           in \taken oid -> distinctlyAssigned (fmap ownersOf (oid : taken))
         OnePer.CardType among ->
           let present (KeywordTally.MkKeywordTally within inner) cardType = maybe False (> 0) (weighs source (Quantity.Type.Count (Count.Type.MkCount within (Filter.Type.And [inner, Filter.Type.HasCardType cardType]) Aggregation.Members)))
               answerable = maybe id (\tally -> Set.intersection (Set.fromList (List.filter (present tally) [minBound .. maxBound]))) among
@@ -3007,7 +3028,8 @@ causable act performer resolving source controller gs candidates = case PlayerEf
 -- CR 101.2 / 608.2d: may this resolution have `act` performed on `oid`? By the
 -- player the act's rule names: a permanent's controller sacrifices it (CR
 -- 701.21a), a card's owner discards it (CR 701.9a), and an effect's controller
--- exiles (Event.exileProhibited).
+-- exiles (Event.exileProhibited). A destruction asks only the permanent (CR
+-- 702.12b).
 mayBeActedOn :: CausedAct.CausedAct -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBeActedOn act resolving source controller oid gs =
   let by performer = not (Foldable.null (causable act performer resolving source controller gs [oid]))
@@ -3015,6 +3037,7 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Discard -> Foldable.all (by . Object.owner) (Game.lookupObject oid gs)
         CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by controller
+        CausedAct.Destroy -> Event.destructible oid gs
 
 -- CR 608.2d / 701.21a: may this resolution have the player its instruction
 -- addresses (sacrificerFor) sacrifice `oid`? Only a permanent that player
@@ -3083,7 +3106,7 @@ recordExiledWith link before gs =
       filed = gs {GameState.exiledWith = Map.restrictKeys (Foldable.foldr file (GameState.exiledWith gs) arrived) (GameState.exile gs)}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed
-        else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link)) filed
+        else Expiry.sweep (Expiry.ExiledWith (ExileLink.source link) (ExileLink.controller link)) filed
 
 -- CR 406.4's separate piles, filed off the same window: "face-down cards in exile
 -- should be kept in separate piles based on when they were exiled and how they
@@ -3359,12 +3382,7 @@ copyForEachTargets controller copier resolving source legal original candidateRe
       other candidate = not (Foldable.any (Recipient.sameReferent candidate) targeted)
       candidates = filter other (objectRefRecipients legal resolving controller source live candidateRef)
       picks = foldMap (\seat -> Slots.copyRetargets seat original gs candidates) caster
-  ordered <- case picks of
-    _ : _ : _ -> do
-      answer <- Game.choose (Prompt.OrderForEach (Decide.deciderFor copier live) copier resolving (fmap fst picks))
-      pure (Game.permute picks answer)
-    _ -> pure picks
-  pure (fmap snd ordered)
+  fmap (fmap snd) (askOrder resolving copier fst picks)
 
 -- CR 707.10c: "the player may leave any number of the targets unchanged, even if
 -- those targets would be illegal. If the player chooses to change some or all of
@@ -5270,11 +5288,15 @@ endOwnChoices resolving source before effects =
 --
 -- bindPlayersSlot is NOT given the same fallback: its one caller is CR
 -- 118.12a's per-player gate, which cannot lose its holder. bindAmountSlot is,
--- for a SPELL's source is the same id a subgame can take.
+-- for a spell is what a subgame can take.
 bindPlayerSlot :: ObjectId.ObjectId -> SlotName.SlotName -> Set.Set PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-bindPlayerSlot holder slot players gs =
-  let binding = Binding.toPlayers players
-      put obj = obj {Object.bindings = Map.insert slot binding (Object.bindings obj)}
+bindPlayerSlot holder slot players = bindOrDetach holder slot (Binding.toPlayers players)
+
+-- One binding into `slot` on `holder`, or into GameState.detachedBindings once
+-- `holder` names nothing: bindPlayerSlot's and bindAmountSlot's one writer.
+bindOrDetach :: ObjectId.ObjectId -> SlotName.SlotName -> Binding.Type.Binding -> GameState.GameState -> GameState.GameState
+bindOrDetach holder slot binding gs =
+  let put obj = obj {Object.bindings = Map.insert slot binding (Object.bindings obj)}
    in if Map.member holder (GameState.objects gs)
         then gs {GameState.objects = Map.adjust put holder (GameState.objects gs)}
         else gs {GameState.detachedBindings = Map.insertWith Map.union holder (Map.singleton slot binding) (GameState.detachedBindings gs)}
@@ -5369,38 +5391,28 @@ rescopeRun resolving bodyDefined gs0 =
           }
 
 -- CR 701.8b: bind how many permanents a destruction actually destroyed into
--- `slot` on `holder`, readable as Quantity.InSlot. Binds a NUMBER, which rides
--- the binding field CR 601.2b's chosen X rides. Left behind after the resolution,
--- harmless and unreadable: only an effect naming this slot can see it, and a
--- second sweep overwrites the value before reading it.
+-- `slot` on `resolving`, readable as Quantity.InSlot. Binds a NUMBER, which
+-- rides the binding field CR 601.2b's chosen X rides.
 --
--- The holder is the effect's `source`, NOT `resolving`, because an amount is
--- read back by Quantity.evaluateFor aimed at `source` (CR 608.2h) while an
--- object binding is read back by ArmDelayedTrigger off the stack object. Where
--- the source has LEFT (CR 400.7) -- Sensational Spider-Man bounced with its
--- trigger on the stack -- the amount goes on `resolving`, the object
--- Quantity.InSlot falls back to, since CR 113.7a resolves the ability anyway.
--- Parun.RemoveCounterSpec's bounced Spider-Man proves it.
+-- The holder is the resolving object and never the effect's source: the number
+-- belongs to this one resolution. A source still on the battlefield would keep
+-- it, and lend it to another of its abilities waiting on the stack (CR 603.12)
+-- or to a later resolution whose own instruction was declined (CR 608.2c). The
+-- scenarios
+-- cr-608-2b-isareth-s-waiting-trigger-judges-its-target-by-the-x-paid-for-it and
+-- cr-608-2c-goblin-bomb-declined-repeats-neither-a-won-flip-nor-a-lost-one
+-- prove each. The source is also free to leave (CR 113.7a), which
+-- flameblast-dragon-keeps-its-x-when-sacrificed-to-pay-for-it proves.
 --
--- A copy goes on `resolving` as well when the source is written, so a source
--- that leaves LATER in the same resolution does not take the amount with it
--- (CR 113.7a): Flameblast Dragon sacrificed to Ashnod's Altar while paying for
--- the X it just chose. The scenario
--- flameblast-dragon-keeps-its-x-when-sacrificed-to-pay-for-it proves it.
+-- A permanent is written only where it is itself the resolving object, having
+-- no stack object to stand for it (Effect.runCarrying).
 --
--- Where neither exists -- CR 730.5's resumed resolution, a wish inside the
--- subgame having taken the spell's own card -- the amount goes to
--- GameState.detachedBindings under `resolving`, bindPlayerSlot's fallback, which
--- Quantity.InSlot reads back. Parun.OutsideTheGameSpec's Synthetic Subgame Tithe
--- case proves it.
-bindAmountSlot :: ObjectId.ObjectId -> ObjectId.ObjectId -> SlotName.SlotName -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
-bindAmountSlot resolving source slot n gs =
-  let binding = Binding.toAmount n
-      put obj = obj {Object.bindings = Map.insert slot binding (Object.bindings obj)}
-      holder = if Map.member source (GameState.objects gs) then source else resolving
-   in if Map.member holder (GameState.objects gs)
-        then gs {GameState.objects = Map.adjust put resolving (Map.adjust put holder (GameState.objects gs))}
-        else gs {GameState.detachedBindings = Map.insertWith Map.union resolving (Map.singleton slot binding) (GameState.detachedBindings gs)}
+-- Where that object has ceased -- CR 730.5's resumed resolution, a wish inside
+-- the subgame having taken the spell's own card -- the amount goes to
+-- GameState.detachedBindings, which Quantity.InSlot reads back.
+-- Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case proves it.
+bindAmountSlot :: ObjectId.ObjectId -> SlotName.SlotName -> Natural.Type.Natural -> GameState.GameState -> GameState.GameState
+bindAmountSlot resolving slot n = bindOrDetach resolving slot (Binding.toAmount n)
 
 -- CR 119.7 / 119.8: does an effect forbid the gain or loss this delta to a
 -- player's life total is?
@@ -6149,6 +6161,7 @@ observeAction settle resolving = do
         -- control it handed back is observed; one this resolution stored that has
         -- yet to begin, begun or held off the board likewise.
         swept <- Expiry.sweepConditional resolving
+        State.modify' (WaitingPeriod.sample resolving)
         -- CR 704.5k: what became world by this action, ahead of what the returns
         -- below put down. The scenario
         -- cr-704-5k-of-two-world-enchantments-eureka-puts-down-in-turn-the-later-stays
@@ -6493,7 +6506,7 @@ chooseGateX resolving source controller legal gate = case PayGate.x gate of
         if most == 0
           then pure 0
           else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most) Set.empty))
-    State.modify' (bindAmountSlot resolving source slot named)
+    State.modify' (bindAmountSlot resolving slot named)
   _ -> pure ()
 
 -- CR 118.3 for "pay any amount of mana" and "pay {1}{W} any number of times"

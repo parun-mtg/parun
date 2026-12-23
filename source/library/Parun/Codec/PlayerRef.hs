@@ -25,6 +25,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The wire format is the hand-written pair's, which 'Arm.tagged' emits
@@ -38,6 +39,9 @@ codec =
       -- who doesn't win the subgame".
       Arm.payload "EachPlayerExcept" SlotName.codec PlayerRef.EachPlayerExcept (\x -> case x of PlayerRef.EachPlayerExcept y -> Just y; _ -> Nothing),
       Arm.payload "EachOpponentExcept" SlotName.codec PlayerRef.EachOpponentExcept (\x -> case x of PlayerRef.EachOpponentExcept y -> Just y; _ -> Nothing),
+      -- Relative from a bound player's perspective, which a card writes:
+      -- Standstill's "each of that player's opponents".
+      Arm.payload "RelativeToBound" relativeToBound (uncurry PlayerRef.RelativeToBound) (\x -> case x of PlayerRef.RelativeToBound y z -> Just (y, z); _ -> Nothing),
       Arm.payload "Relative" PlayerRelation.codec PlayerRef.Relative (\x -> case x of PlayerRef.Relative y -> Just y; _ -> Nothing),
       Arm.payload "InSlot" SlotName.codec PlayerRef.InSlot (\x -> case x of PlayerRef.InSlot y -> Just y; _ -> Nothing),
       -- InSlot's plural, which a card writes: Jungle Wayfinder's searchers are
@@ -93,6 +97,7 @@ tagOf :: PlayerRef.PlayerRef -> String
 tagOf x = case x of
   PlayerRef.EachPlayerExcept {} -> "EachPlayerExcept"
   PlayerRef.EachOpponentExcept {} -> "EachOpponentExcept"
+  PlayerRef.RelativeToBound {} -> "RelativeToBound"
   PlayerRef.Relative {} -> "Relative"
   PlayerRef.InSlot {} -> "InSlot"
   PlayerRef.EachInSlot {} -> "EachInSlot"
@@ -117,6 +122,14 @@ tagOf x = case x of
   PlayerRef.InRole {} -> "InRole"
   PlayerRef.Neighbor {} -> "Neighbor"
   PlayerRef.Together {} -> "Together"
+
+-- | The relation, and the slot naming the player it is judged from.
+relativeToBound :: Codec.Codec (PlayerRelation.PlayerRelation, SlotName.SlotName)
+relativeToBound =
+  Fields.object $
+    (,)
+      <$> Fields.required "relation" PlayerRelation.codec fst
+      <*> Fields.required "slot" SlotName.codec snd
 
 -- | The object-player read keyed by name: which of its players, which object,
 -- and the slot naming the object it starts from.

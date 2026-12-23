@@ -40,6 +40,7 @@
           "effect": {
             "type": "DamageR",
             "value": {
+              "eachSource": true,
               "matching": {
                 "whatRecipient": {
                   "type": "And",

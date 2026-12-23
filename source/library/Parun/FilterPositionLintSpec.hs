@@ -2965,13 +2965,14 @@ productionTagPayloads key =
         Value.Number _ -> []
    in go . CardSpec.surveyedEncoding
 
--- A face naming ManaSpecification.ProducedBy anywhere but a spend rule on
--- casting it: an alternative cost's, or its own CastingRestriction.SpendOnly.
-producedByOffends :: Face.Face Card.Type.Card -> Bool
-producedByOffends face =
-  let producedBy = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack "ProducedBy")))
+-- A face naming ManaSpecification.ProducedBy or NoMana anywhere but a spend rule
+-- on casting it: an alternative cost's, or its own CastingRestriction.SpendOnly.
+castOnlySpendRuleOffends :: Face.Face Card.Type.Card -> Bool
+castOnlySpendRuleOffends face =
+  let tagged name = Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack name)))
+      castOnly = [tagged "ProducedBy", tagged "NoMana"]
       go value = case value of
-        Value.Object o -> Foldable.elem producedBy (Object.unwrap o) || Foldable.any (go . Pair.value) (Object.unwrap o)
+        Value.Object o -> Foldable.any (\pair -> Foldable.elem pair castOnly) (Object.unwrap o) || Foldable.any (go . Pair.value) (Object.unwrap o)
         Value.Array a -> Foldable.any go (Array.unwrap a)
         Value.String _ -> False
         Value.Null _ -> False
@@ -3230,6 +3231,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Brain Pry", 1), -- its discard's ObjectRef
         ("Day of the Moon", 3), -- each chapter's goad
         ("Cabal Therapy", 1), -- its discard's hand sweep
+        ("Cabal Therapist", 1), -- Cabal Therapy's discard, in a reflexive ability
         ("Nebuchadnezzar", 1), -- its discard of the revealed cards with the name
         ("Isperia the Inscrutable", 1), -- its clause gate
         ("Lost Legacy", 1), -- its own search
@@ -4661,6 +4663,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("So Shiny", 1), -- Claustrophobia's tap, behind a token check
         ("Frozen in Ice", 1), -- Claustrophobia's wording
         ("Starlight Snare", 1), -- Claustrophobia's wording
+        ("Winter's Rest", 1), -- Claustrophobia's wording
         ("Ringing Strike Mastery", 1), -- Claustrophobia's wording
         ("Singing Bell Strike", 1), -- Ringing Strike Mastery's wording
         ("Tractor Beam", 1), -- Claustrophobia's entering tap
@@ -7312,26 +7315,30 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Subtype Subtype.Cave))))) "and the same count from a Cave is not"
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Enchantment)))) "a count of mana from an enchantment is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.CardType CardType.Creature))))) "and the same count from a creature is not"
-  -- Unprinted: ManaSpecification.ProducedBy is spent only by a spend rule on
-  -- casting a spell, an alternative cost's (Security Rhox) or the spell's own
-  -- (Myr Superion); a mana trigger's (Parun.Engine.Event.Match's
-  -- producedSpecified) or an activation's would go unread or unproved.
-  Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced" $ do
+  -- Unprinted: ManaSpecification.ProducedBy and NoMana are spent only by a spend
+  -- rule on casting a spell, an alternative cost's (Security Rhox) or the
+  -- spell's own (Myr Superion, Hogaak); a mana trigger's
+  -- (Parun.Engine.Event.Match's producedSpecified) or an activation's would go
+  -- unread or unproved.
+  Spec.it s "no card narrows a mana trigger or an activation to mana a kind of source produced, or to none" $ do
     ps <- S.allPrintings s corpus
     Spec.assertEqWith
       s
-      "ProducedBy rides only a spend rule on a cast"
-      (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace producedByOffends . Printing.card) ps))
+      "ProducedBy and NoMana ride only a spend rule on a cast"
+      (fmap (S.nameOf . Printing.card) (filter (CardSpec.anyFace castOnlySpendRuleOffends . Printing.card) ps))
       []
     rhox <- S.printingOf s registry "Security Rhox"
-    Spec.assertBool s (not (producedByOffends (S.combinedFace rhox))) "Security Rhox's spend rule is accepted"
+    Spec.assertBool s (not (castOnlySpendRuleOffends (S.combinedFace rhox))) "Security Rhox's spend rule is accepted"
     superion <- S.printingOf s registry "Myr Superion"
-    Spec.assertBool s (not (producedByOffends (S.combinedFace superion))) "Myr Superion's spend rule is accepted"
+    Spec.assertBool s (not (castOnlySpendRuleOffends (S.combinedFace superion))) "Myr Superion's spend rule is accepted"
+    hogaak <- S.printingOf s registry "Hogaak, Arisen Necropolis"
+    Spec.assertBool s (not (castOnlySpendRuleOffends (S.combinedFace hogaak))) "Hogaak's spend rule is accepted"
     throne <- S.printingOf s registry "Throne of Eldraine"
-    let treasureOnly ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure)))]}
-        doctored = (S.combinedFace throne) {Face.activatedAbilities = fmap treasureOnly (Face.activatedAbilities (S.combinedFace throne))}
-    Spec.assertBool s (not (producedByOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
-    Spec.assertBool s (producedByOffends doctored) "and the same ability spending only Treasures' mana is an offence"
+    let spending specified ability = ability {ActivatedAbility.restrictions = [ActivationRestriction.SpendOnly specified]}
+        doctored specified = (S.combinedFace throne) {Face.activatedAbilities = fmap (spending specified) (Face.activatedAbilities (S.combinedFace throne))}
+    Spec.assertBool s (not (castOnlySpendRuleOffends (S.combinedFace throne))) "Throne of Eldraine's chosen colour is accepted"
+    Spec.assertBool s (castOnlySpendRuleOffends (doctored (ManaSpecification.ProducedBy (Set.singleton (ProductionTag.Subtype Subtype.Treasure))))) "and the same ability spending only Treasures' mana is an offence"
+    Spec.assertBool s (castOnlySpendRuleOffends (doctored ManaSpecification.NoMana)) "and the same ability spending no mana is an offence"
   -- CR 613.6: see earlyTypedHostOffends.
   Spec.it s "CR 613.6 no card asks its host's card type for an effect that starts below layer 4" $ do
     Spec.assertEqWith

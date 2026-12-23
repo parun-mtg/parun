@@ -54,6 +54,7 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
@@ -3667,6 +3668,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         byColor per = case per of
           OnePer.ColorAmong _ -> True
           OnePer.CardType _ -> False
+          OnePer.Owner -> False
         keptApart ref = case ref of
           ObjectRef.ChosenCardFromAmong chosen -> not (Set.null (ChosenCardFromAmong.differentIn chosen))
           _ -> False
@@ -5777,6 +5779,17 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
     Spec.assertEqWith s "only the cards whose question is the live board, or whose answer matters to the source alone" (List.sort (fmap (S.nameOf . Printing.card) offenders)) (List.sort (fmap (CardName.MkCardName . Text.pack) standingSourceReaders))
+  -- CR 607.2: Mentions.readsExilePile, which decides whether two effects exiling
+  -- a card are a choice (Replacement.linkedSource), against the tags a card's
+  -- data names a pile with. Replacement.linkedSource's scenarios are the
+  -- gameplay half.
+  Spec.it s "CR 607.2b a card reads what its source exiled exactly where its data names a pile" $ do
+    let named entry = Foldable.any (\card -> Foldable.any (\tag -> CardSpec.surveyedAtoms tag card /= 0) exilePileTags) (snd entry)
+        reads' = Monoid.getAny . Mentions.cardNames Mentions.readsExilePile . Printing.card . fst
+        disagreeing = filter (\entry -> named entry /= reads' entry) pool
+    -- Its X's card is chosen from its pile under a key no tag names (DefinedX.choice).
+    Spec.assertEqWith s "the walk and the data agree" (fmap (S.nameOf . Printing.card . fst) disagreeing) [CardName.MkCardName (Text.pack "Caller of the Untamed")]
+    Spec.assertBool s (Foldable.any reads' pool) "and some card reads one"
   -- The REJECTING direction: real cards' last known reads rewritten as
   -- battlefield counts, one per position; and positions that stay allowed.
   Spec.it s "the lint itself catches a source read off the battlefield" $ do
@@ -6351,6 +6364,24 @@ resolvingReads offends =
         Value.Number _ -> 0
    in go False
 
+-- The wire tags of every read of a pile linked to the source (CR 607.2).
+exilePileTags :: [Text.Text]
+exilePileTags =
+  fmap
+    Text.pack
+    [ "AgainstExiledPile",
+      "AgainstLastCardExiledWith",
+      "EachCardInExiledPile",
+      "ExiledCard",
+      "InExiledPile",
+      "InPile",
+      "IsExiledWithSource",
+      "IsLastExiledWithSource",
+      "OwnersOfExiledBy",
+      "SetCreatureSubtypesOfLastCardExiledWith",
+      "SourceExiledCard"
+    ]
+
 -- The cards standingSourceReads finds, and why each stays.
 standingSourceReaders :: [String]
 standingSourceReaders =
@@ -6577,6 +6608,8 @@ namesOneSeat player = case player of
   PlayerRef.EachPlayerExcept _ -> False
   -- The opponents but one seat -- the arm above's answer, for its reason.
   PlayerRef.EachOpponentExcept _ -> False
+  -- One seat only for You -- Relative's answer, from another perspective.
+  PlayerRef.RelativeToBound relation _ -> namesOneSeat (PlayerRef.Relative relation)
   -- One seat -- InSlot's answer. Unreachable from card data, which
   -- Parun.FilterPositionLintSpec's Specific sweep enforces.
   PlayerRef.Specific _ -> True

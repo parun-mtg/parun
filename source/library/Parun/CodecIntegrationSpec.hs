@@ -88,6 +88,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -461,6 +462,13 @@ gameStateRoundTripSpec s registry corpus = do
     mountain <- S.printingOf s registry "Mountain"
     let board = S.oneMountainState mountain Phase.PrecombatMain
     roundTrips "unbegun rows" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.unbegunRows = Just board}}
+
+  -- Snapshots.waitingPeriods, CR 611.2b's durations of abilities yet to resolve.
+  Spec.it s "waiting periods round trip" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let board = S.oneMountainState mountain Phase.PrecombatMain
+        condition = Condition.Type.Any []
+    roundTrips "waiting periods" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.waitingPeriods = Map.singleton (ObjectId.MkObjectId 8) (Map.singleton condition WaitingPeriod.Resumed)}}
 
   -- Snapshots.heldBoards, CR 603.8's boards across CR 725.1c's check, likewise.
   Spec.it s "a held board round trips" $ do

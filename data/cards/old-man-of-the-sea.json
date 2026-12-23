@@ -42,13 +42,6 @@
                                               "type": "IsSource"
                                             },
                                             {
-                                              "type": "HeldBy",
-                                              "value": {
-                                                "holder": "Controller",
-                                                "relation": "You"
-                                              }
-                                            },
-                                            {
                                               "type": "IsTapped"
                                             }
                                           ]

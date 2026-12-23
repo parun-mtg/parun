@@ -160,7 +160,7 @@ barredBy narrow pcs subject host gs =
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       fromRestriction source changes printed =

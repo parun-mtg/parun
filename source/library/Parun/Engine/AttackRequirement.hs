@@ -169,7 +169,7 @@ gathering candidates targets gs =
           -- requirement that has started to apply is argued there. Why CR
           -- 613.11 also lets the CR 305.7 gate be liveAfterLayers rather than
           -- liveGiven is argued there too.
-          if (Foldable.null setEffs || Projection.liveAfterLayers setEffs source gs)
+          if Projection.liveAfterLayers setEffs source gs
             && not (removed source)
             then
               -- CR 612.1's word swap over the source's own text, computed HERE

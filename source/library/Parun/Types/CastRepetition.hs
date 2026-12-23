@@ -2,6 +2,7 @@
 
 module Parun.Types.CastRepetition where
 
+import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.UpToCasts as UpToCasts
 
@@ -31,4 +32,8 @@ data CastRepetition
   | -- | Talent of the Telepath's "up to two": @AnyNumber@ capped at that many
     -- casts, and Invoke Calamity's at a total as well (CR 608.2h).
     UpTo UpToCasts.UpToCasts
+  | -- | @AnyNumber@ with each card cast answering for a value of its own (CR
+    -- 608.2d) -- one card per player, in any order (CR 608.2g): Jetsam's "a
+    -- spell from each opponent's graveyard".
+    OnePer OnePer.OnePer
   deriving (Eq, Ord, Show)
