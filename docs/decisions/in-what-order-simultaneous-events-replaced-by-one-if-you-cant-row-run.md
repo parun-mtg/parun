@@ -15,7 +15,10 @@
   it makes alice's choice for her. One joint exile of the sum, judged
   together: CR 614.6 replaces each event separately, and CR 608.2f, by
   analogy, processes what can't be simultaneous one at a time in an order
-  the player chooses.
+  the player chooses. Force Bubble's ruling (2004-10-04) and CR 700.1
+  make damage dealt at once one event for choosing WHICH effect applies
+  (whether-one-choice-between-damage-replacements-covers-simultaneous-damage.md);
+  they don't say how that effect's instructions are then carried out.
 - **Site**: `Parun.Engine.Replacement.contestedResource`, proved by
   data/scenarios/nefarious-lich/nefarious-lich-hit-by-two-at-once-lets-alice-run-the-smaller-exile-first.json
   and its `--control`.

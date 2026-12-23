@@ -90,15 +90,19 @@ import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
+import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.Chooser as Chooser
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostBasis as CostBasis
@@ -114,6 +118,7 @@ import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DamagedParty as DamagedParty
 import qualified Parun.Types.DealtDamageTo as DealtDamageTo
 import qualified Parun.Types.DeclaredRole as DeclaredRole
+import qualified Parun.Types.DefinedX as DefinedX
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DungeonRoom as DungeonRoom
@@ -165,6 +170,7 @@ import qualified Parun.Types.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
+import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -228,6 +234,8 @@ data Asking r = MkAsking
     -- 607.5): the counters they moved, or the permanents they put onto the
     -- battlefield.
     sourceLinks :: r,
+    -- | A read of the cards in exile linked to the source (CR 607.2).
+    exilePile :: r,
     -- | A Filter atom reading the defending player its context frames (CR
     -- 506.2 / 508.5 / 802.2a).
     defending :: r,
@@ -249,6 +257,7 @@ combinedBackFaces =
             history = const mempty,
             prevention = mempty,
             sourceLinks = mempty,
+            exilePile = mempty,
             defending = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
@@ -266,6 +275,7 @@ readsPrevention =
             history = const mempty,
             prevention = Monoid.Any True,
             sourceLinks = mempty,
+            exilePile = mempty,
             defending = mempty,
             melded = id
           }
@@ -287,9 +297,33 @@ readsSourceLinks =
       history = const mempty,
       prevention = mempty,
       sourceLinks = Monoid.Any True,
+      exilePile = mempty,
       defending = mempty,
       melded = id
     }
+
+-- | The question whose answer is the slots a tree reads.
+slotReads :: Asking (Set.Set SlotName.SlotName)
+slotReads =
+  MkAsking
+    { names = const Set.empty,
+      context = Set.empty,
+      slotRead = Set.singleton,
+      keyed = Set.empty,
+      history = const Set.empty,
+      prevention = Set.empty,
+      sourceLinks = Set.empty,
+      exilePile = Set.empty,
+      defending = Set.empty,
+      melded = id
+    }
+
+-- | CR 607.2: the question whose answer is whether a tree reads the cards its
+-- source exiled (Parun.Engine.LinkReaders.readsOwnExiles). Parun.EffectLintSpec's
+-- "CR 607.2b a card reads what its source exiled exactly where its data names a
+-- pile" holds it to the pool.
+readsExilePile :: Asking Monoid.Any
+readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any True}
 
 -- | CR 802.2a: does this mode read "defending player" outside its target
 -- slots, whose announcement already chose one
@@ -306,6 +340,7 @@ readsDefendingPlayer =
             history = const mempty,
             prevention = mempty,
             sourceLinks = mempty,
+            exilePile = mempty,
             defending = Monoid.Any True,
             melded = id
           }
@@ -416,6 +451,8 @@ filterNames asking criterion = case criterion of
   Filter.BecameSource -> keyed asking <> history asking HistoryRead.Moves
   Filter.EnteredWithSource -> keyed asking <> sourceLinks asking
   Filter.CounterLinkedToSource _moved -> keyed asking <> sourceLinks asking
+  Filter.IsExiledWithSource _pile -> exilePile asking
+  Filter.IsLastExiledWithSource -> exilePile asking
   Filter.AttachedNoLaterThanSource -> contextNames asking
   Filter.CanHostSubject -> contextNames asking
   Filter.CanAttachToSubject -> contextNames asking
@@ -431,7 +468,9 @@ filterNames asking criterion = case criterion of
         criterion
 
 activatedAbilityNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> ActivatedAbility.ActivatedAbility card ability -> r
-activatedAbilityNames asking onCard onAbility = Const.getConst . Children.activatedAbilityChildren (abilityVisitors asking onCard onAbility (const mempty))
+activatedAbilityNames asking onCard onAbility x =
+  foldMap (foldMap (const (exilePile asking)) . DefinedX.choice) (ActivatedAbility.definedX x)
+    <> Const.getConst (Children.activatedAbilityChildren (abilityVisitors asking onCard onAbility (const mempty)) x)
 
 activationProhibitionNames :: (Monoid r) => Asking r -> ActivationProhibition.ActivationProhibition -> r
 activationProhibitionNames asking = Const.getConst . Children.activationProhibitionChildren (ruleVisitors asking)
@@ -471,7 +510,12 @@ onsetNames asking x = case x of
   Onset.FromThatCombatPhase _ -> mempty
 
 asCopyNames :: (Monoid r) => Asking r -> (ability -> r) -> (effect -> r) -> AsCopy.AsCopy ability effect -> r
-asCopyNames asking onAbility onEffect = Const.getConst . Children.asCopyChildren (copyVisitors asking onAbility onEffect)
+asCopyNames asking onAbility onEffect copy =
+  let own = case AsCopy.among copy of
+        CopyDomain.InPile _ -> exilePile asking
+        CopyDomain.InZone _ -> mempty
+        CopyDomain.InSlot _ -> mempty
+   in own <> Const.getConst (Children.asCopyChildren (copyVisitors asking onAbility onEffect) copy)
 
 attachRestrictionNames :: (Monoid r) => Asking r -> AttachRestriction.AttachRestriction -> r
 attachRestrictionNames asking = Const.getConst . Children.attachRestrictionChildren (ruleVisitors asking)
@@ -732,12 +776,20 @@ dungeonRoomNames asking onCard x = case x of
 
 -- Parun.Engine.Children's traversal at Const.
 durationNames :: (Monoid r) => Asking r -> Duration.Duration -> r
-durationNames asking = Const.getConst . Children.durationChildren (durationVisitors asking)
+durationNames asking x =
+  let own = case x of
+        Duration.UntilEvent DurationEvent.SourceExiledCard -> exilePile asking
+        _ -> mempty
+   in own <> Const.getConst (Children.durationChildren (durationVisitors asking) x)
 
 -- The event that ends a duration, through the same visitors: Expiry.OnEvent
 -- holds one too.
 durationEventNames :: (Monoid r) => Asking r -> DurationEvent.DurationEvent -> r
-durationEventNames asking = Const.getConst . Children.durationEventChildren (durationVisitors asking)
+durationEventNames asking x =
+  let own = case x of
+        DurationEvent.SourceExiledCard -> exilePile asking
+        _ -> mempty
+   in own <> Const.getConst (Children.durationEventChildren (durationVisitors asking) x)
 
 durationVisitors :: (Monoid r) => Asking r -> Children.DurationChildren (Const.Const r)
 durationVisitors asking =
@@ -755,7 +807,15 @@ durationVisitors asking =
 -- itself (ChooseCastSpell's casts). Every other read of the history or
 -- prevention sits in a child (a Quantity, an ObjectRef, a keyword).
 effectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect.Effect card ability -> r
-effectNames asking onCard onAbility =
+effectNames asking onCard onAbility x =
+  let own = case x of
+        Effect.ChooseQuality chosen | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
+        _ -> mempty
+   in own <> effectParts asking onCard onAbility x
+
+-- What the children answer, effectNames' reads of its own aside.
+effectParts :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect.Effect card ability -> r
+effectParts asking onCard onAbility =
   Const.getConst
     . Children.effectChildren
       Children.MkEffectChildren
@@ -1036,7 +1096,15 @@ modalVisitors asking onCard onAbility =
 -- Parun.Engine.Children's traversal at Const. A lost ability's name names the
 -- objects that acquired it; a subtype or colour names none.
 modificationNames :: (Monoid r) => Asking r -> (ability -> r) -> Modification.Modification ability -> r
-modificationNames asking onAbility =
+modificationNames asking onAbility x =
+  let own = case x of
+        Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> exilePile asking
+        _ -> mempty
+   in own <> modificationParts asking onAbility x
+
+-- What the children answer, modificationNames' reads of its own aside.
+modificationParts :: (Monoid r) => Asking r -> (ability -> r) -> Modification.Modification ability -> r
+modificationParts asking onAbility =
   Const.getConst
     . Children.modificationChildren
       Children.MkModificationChildren
@@ -1065,7 +1133,11 @@ movedKindsNames :: (Monoid r) => Asking r -> MovedKinds.MovedKinds -> r
 movedKindsNames asking = Const.getConst . Children.movedKindsChildren (countVisitors asking)
 
 objectRefNames :: (Monoid r) => Asking r -> ObjectRef.ObjectRef -> r
-objectRefNames asking = Const.getConst . Children.objectRefChildren (objectRefVisitors asking)
+objectRefNames asking ref =
+  let own = case ref of
+        ObjectRef.EachCardInExiledPile _ -> exilePile asking
+        _ -> mempty
+   in own <> Const.getConst (Children.objectRefChildren (objectRefVisitors asking) ref)
 
 operandNames :: (Monoid r) => Asking r -> Operand.Operand -> r
 operandNames asking x = case x of
@@ -1116,7 +1188,15 @@ activationCriteriaNames asking x = case x of
   ActivationCriteria.MkActivationCriteria grantedBy _whichKind _whichLoyalty _whichAbility _whichCost _thisAbility -> foldMap (keywordDesignatorNames asking) grantedBy
 
 playerEffectNames :: (Monoid r) => Asking r -> PlayerEffect.PlayerEffect -> r
-playerEffectNames asking =
+playerEffectNames asking x =
+  let own = case x of
+        PlayerEffect.CastFrom grant | PermissionPool.InExiledPile _ <- CastFromZone.pool grant -> exilePile asking
+        _ -> mempty
+   in own <> playerEffectParts asking x
+
+-- What the children answer, playerEffectNames' reads of its own aside.
+playerEffectParts :: (Monoid r) => Asking r -> PlayerEffect.PlayerEffect -> r
+playerEffectParts asking =
   Const.getConst
     . Children.playerEffectChildren
       Children.MkPlayerEffectChildren
@@ -1167,7 +1247,7 @@ playerRefNames asking x = case x of
   PlayerRef.Candidate -> mempty
   PlayerRef.HolderOfBound _holder _hop slotName -> slotNames asking slotName
   PlayerRef.HoldersOfBound _holder _hop slotNames' -> foldMap (slotNames asking) slotNames'
-  PlayerRef.OwnersOfExiledBy _exiledPile slotName -> slotNames asking slotName
+  PlayerRef.OwnersOfExiledBy _exiledPile slotName -> exilePile asking <> slotNames asking slotName
   PlayerRef.PlayerHostOfBound slotName -> slotNames asking slotName
   PlayerRef.AttackedByBound during slotName -> slotNames asking slotName <> foldMap (const (history asking HistoryRead.Attacks)) during
   PlayerRef.HolderOfObject _holder objectId -> names asking (== objectId)
@@ -1211,6 +1291,8 @@ quantityNames :: (Monoid r) => Asking r -> Quantity.Quantity -> r
 quantityNames asking x =
   let own = case x of
         Quantity.WasBlockedThisTurn -> history asking HistoryRead.Blocks
+        Quantity.AgainstExiledPile _ -> exilePile asking
+        Quantity.AgainstLastCardExiledWith _ -> exilePile asking
         Quantity.Convokers -> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
         Quantity.AttackersDeclaredThisTurn _ -> history asking HistoryRead.Attacks
         Quantity.AttackersInTheirLastTurn _ -> history asking HistoryRead.Attacks
