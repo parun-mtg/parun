@@ -1,0 +1,108 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Marneus Calgar",
+            "label": "marneus"
+          },
+          {
+            "card": "Parallel Lives",
+            "label": "lives"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "token": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Wake the Reflections",
+            "label": "wake"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "W",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.36a / 614.1a / 603.2c: populating under Parallel Lives is one creation of two tokens, so Marneus Calgar draws one card",
+  "final": [
+    {
+      "Count": {
+        "card": "Island",
+        "count": 1,
+        "player": "alice",
+        "zone": "Hand"
+      }
+    },
+    {
+      "Count": {
+        "card": "Goblin Piker",
+        "count": 3,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "An event per token draws two.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$wake"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

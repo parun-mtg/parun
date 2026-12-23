@@ -186,6 +186,18 @@
       "turn": 2
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Clue Token",
+          "Food Token",
+          "Treasure Token"
+        ]
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 2
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "EndStep",

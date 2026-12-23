@@ -70,6 +70,17 @@
   "note": "Bob kills alice's Engine, so both tokens going to alice shows 'create' is the trigger controller's; the first token has deathtouch and not lifelink, the second lifelink and not deathtouch.",
   "timeline": [
     {
+      "do": {
+        "OrderTimestamps": [
+          "Phyrexian Wurm Token",
+          "Phyrexian Wurm Token#2"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",

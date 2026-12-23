@@ -84,4 +84,4 @@ populate settle pid resolving = do
     -- the state from before the prompt would drop that.
     minting <- State.get
     fmap Foldable.concat . Traversable.for (Event.copiedTokenCard token minting) $ \card ->
-      Event.createTokens settle pid (NonEmpty.singleton (card, Just (Event.copiedToken token minting))) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty
+      Event.createTokens settle pid (NonEmpty.singleton (card, Just (Event.copiedToken token minting), 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty

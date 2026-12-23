@@ -25,6 +25,7 @@
                   {
                     "type": "Draw",
                     "value": {
+                      "counted": "drawn",
                       "player": {
                         "type": "Relative",
                         "value": "You"
@@ -66,8 +67,7 @@
                             }
                           }
                         }
-                      },
-                      "slot": "drawn"
+                      }
                     }
                   },
                   {

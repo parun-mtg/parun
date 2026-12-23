@@ -167,6 +167,7 @@
                               "type": "Transforming"
                             }
                           },
+                          "individually": true,
                           "quantity": {
                             "type": "InSlot",
                             "value": "X"

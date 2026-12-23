@@ -53,6 +53,7 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
@@ -926,7 +927,7 @@ noting context es = context {Target.earlier = Target.earlier context <> Foldable
 -- tokens. ... create five of those tokens instead." (Gather the Townsfolk).
 madeOf :: Effect.Effect Card.Card ability -> [Card.Card]
 madeOf e = case e of
-  Effect.Create c -> [Create.card c]
+  Effect.Create c -> fmap CreatePart.card (NonEmpty.toList (Create.parts c))
   _ -> []
 
 -- | The slot an instruction binds one coin flip of yours at, won or lost (CR

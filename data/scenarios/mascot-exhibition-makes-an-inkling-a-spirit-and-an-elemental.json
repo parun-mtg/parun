@@ -75,6 +75,18 @@
   "timeline": [
     {
       "do": {
+        "OrderTimestamps": [
+          "Inkling Token",
+          "Spirit Token",
+          "Elemental Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Cast": {
           "object": "$ex"
         }

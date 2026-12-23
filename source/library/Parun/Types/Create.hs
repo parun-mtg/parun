@@ -2,6 +2,8 @@
 
 module Parun.Types.Create where
 
+import qualified Data.List.NonEmpty as NonEmpty
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -53,6 +55,26 @@ data Create card ability = MkCreate
     -- effect-defined text, read as the effect executes (The Book of Vile
     -- Darkness's "all triggered abilities of the exiled cards", copiable values
     -- by its ruling). Nothing for every other token.
-    triggeredAbilitiesOf :: Maybe ObjectRef.ObjectRef
+    triggeredAbilitiesOf :: Maybe ObjectRef.ObjectRef,
+    -- | CR 608.2c: the instruction makes one token and is performed `quantity`
+    -- times, each its own creation: "incubate 2 twice" (CR 701.53a), Glissa,
+    -- Herald of Predation. `investigate` says so by itself. ForEach's
+    -- `individually`, for a count
+    -- (docs/decisions/whether-a-token-keyword-action-performed-several-times-is-one-creation.md).
+    individually :: Bool,
+    -- | CR 608.2f: the other kinds of token this one instruction makes, in the
+    -- same action, by the same creators and under the same riders: Bestial
+    -- Menace's "a 2/2 green Wolf creature token, and a 3/3 green Elephant
+    -- creature token". Empty for one kind. A second "create" is its own Create
+    -- (docs/decisions/whether-two-create-instructions-joined-by-and-are-one-creation.md).
+    --
+    -- Unprinted: further kinds beside `investigate`, `individually`, `die`,
+    -- `triggeredAbilitiesOf`, or riders that define characteristics or name a
+    -- host, which Parun.Codec.Create refuses.
+    also :: [CreatePart.CreatePart card]
   }
   deriving (Eq, Ord, Show)
+
+-- | Every kind the instruction makes, its own first.
+parts :: Create card ability -> NonEmpty.NonEmpty (CreatePart.CreatePart card)
+parts create = CreatePart.MkCreatePart (quantity create) (card create) NonEmpty.:| also create

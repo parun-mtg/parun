@@ -110,6 +110,7 @@
                       {
                         "type": "Draw",
                         "value": {
+                          "counted": "drawn",
                           "player": {
                             "type": "InSlot",
                             "value": "thatPlayer"
@@ -120,8 +121,7 @@
                               "type": "Named",
                               "value": "growth"
                             }
-                          },
-                          "slot": "drawn"
+                          }
                         }
                       },
                       {

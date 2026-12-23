@@ -10341,7 +10341,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
             settled <- Event.resolveLifeGain (ManaAbilityPerformer.settle perform) player amount
             Event.gainLifeTotal player settled
           PlayerCostAction.CreateToken token ->
-            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing)) Nothing 1 TapState.Untapped Map.empty Nothing Set.empty))
+            Monad.void (Event.payingOnResolution True (Event.Create.createTokens (ManaAbilityPerformer.settle perform) player (NonEmpty.singleton (Keyword.vanillaCreatureToken token, Nothing, 1)) Nothing TapState.Untapped Map.empty Nothing Set.empty))
         pure bindsNothing
   -- CR 106.3 / 106.4: one mana of the type into the payer's pool, its source
   -- the object the cost is on. CR 605.5a: paid while a triggered ability

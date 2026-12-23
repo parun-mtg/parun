@@ -211,6 +211,18 @@
       "player": "bob",
       "step": "EndOfCombat",
       "turn": 2
+    },
+    {
+      "do": {
+        "OrderTimestamps": [
+          "Clue Token",
+          "Food Token",
+          "Junk Token"
+        ]
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

@@ -1839,7 +1839,7 @@ cycling cost searchFor =
   -- activated it, and rule 702.29e prints "your library". The reveal is part of
   -- the destination because it is part of that same sentence (CR 701.23e).
   let effect = case searchFor of
-        Nothing -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing)
+        Nothing -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing)
         -- CR 702.29e's "search your library for a [quality] card", so one card is
         -- the whole instruction's count.
         Just filter_ ->
@@ -4896,7 +4896,7 @@ whilePaid paid modifications =
 -- battlefield, draw a card" -- CR 700.4's "dies", a CR 603.10a look-back.
 blitzDraw :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 blitzDraw =
-  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton effect)
 
 -- CR 702.161a: "During your turn, this permanent is an artifact creature in
@@ -6245,7 +6245,9 @@ mobilize n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
       arm =
         Effect.ArmDelayedTrigger
@@ -7358,7 +7360,7 @@ giftEffect :: Gift.Gift -> KeywordInstance.KeywordInstance -> Effect.Effect Card
 giftEffect something instance_ =
   let chosen = PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.Promised (printedGift something) instance_)
    in case something of
-        Gift.Card -> Effect.Draw Draw.MkDraw {Draw.player = chosen, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+        Gift.Card -> Effect.Draw Draw.MkDraw {Draw.player = chosen, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
         Gift.TappedFish subtype -> giftToken chosen TapState.Tapped (blueCreatureToken subtype 1 1)
         Gift.Octopus subtype -> giftToken chosen TapState.Untapped (blueCreatureToken subtype 8 8)
         Gift.Food -> giftToken chosen TapState.Untapped foodToken
@@ -7383,7 +7385,9 @@ giftToken chosen tapped token =
         Create.linked = False,
         Create.investigate = False,
         Create.die = Nothing,
-        Create.triggeredAbilitiesOf = Nothing
+        Create.triggeredAbilitiesOf = Nothing,
+        Create.individually = False,
+        Create.also = []
       }
 
 -- | CR 702.174f's 1\/1 and CR 702.174i's 8\/8 blue creature token of this type,
@@ -7481,7 +7485,9 @@ afterlife n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.trigger (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)) (Seq.singleton spawn)
 
@@ -7588,7 +7594,7 @@ spiritToken =
 -- Draw.slot is Nothing: rule 702.156a names no later clause that reads the card.
 ravenous :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 ravenous =
-  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing}
+  let effect = Effect.Draw Draw.MkDraw {Draw.player = PlayerRef.Relative PlayerRelation.You, Draw.quantity = Quantity.Literal 1, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}
    in Mint.triggerIf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
         ( Condition.Compares
@@ -7649,7 +7655,9 @@ fabricate n =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
@@ -7867,7 +7875,9 @@ attachToOwnToken token =
               Create.linked = False,
               Create.investigate = False,
               Create.die = Nothing,
-              Create.triggeredAbilitiesOf = Nothing
+              Create.triggeredAbilitiesOf = Nothing,
+              Create.individually = False,
+              Create.also = []
             }
    in Mint.trigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Seq.fromList [spawn, Effect.Attach attachedTokenSlot])
 

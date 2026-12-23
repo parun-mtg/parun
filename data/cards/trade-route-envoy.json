@@ -86,6 +86,7 @@
                       {
                         "type": "Draw",
                         "value": {
+                          "counted": "drawn",
                           "player": {
                             "type": "Relative",
                             "value": "You"
@@ -99,6 +100,20 @@
                     ]
                   },
                   {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "BoundCount",
+                          "value": "drawn"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 0
+                        }
+                      }
+                    },
                     "effects": [
                       {
                         "type": "PutCounters",
@@ -116,13 +131,7 @@
                           }
                         }
                       }
-                    ],
-                    "ifTaken": {
-                      "type": "NoneTaken",
-                      "value": [
-                        0
-                      ]
-                    }
+                    ]
                   }
                 ]
               }
