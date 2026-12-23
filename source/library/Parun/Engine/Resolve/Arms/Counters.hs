@@ -134,6 +134,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManifestDread as ManifestDread.Type
@@ -353,10 +354,15 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
   -- player puts", and Promise of Loyalty's "each player puts", one placement
   -- per iteration. A putter naming nobody, or several where no printing
   -- writes one, puts nothing (Common.oneSeat).
+  --
+  -- One member's part of a loop's placement is put with every other's as the
+  -- pass ends (Common.poolFor), and binds nothing.
   gs <- State.get
   mCause <- traverse (State.gets . Event.resolvingCounterCause) (maybe (Just controller) (Common.oneSeat legal resolving source controller gs) mPutter)
-  placed <- case mCause of
-    Just cause
+  placed <- case (mCause, Scratch.loopPool (GameState.scratch gs)) of
+    (Just cause, Just (LoopPool.Counters earlier)) ->
+      [] <$ State.modify' (Common.setPool (Just (LoopPool.Counters (earlier <> Seq.fromList (fmap (fmap (Map.singleton cause)) placements)))))
+    (Just cause, _)
       | not (Foldable.null placements) -> do
           landed <- Event.simultaneously (Event.putCountersTogether totalAtMost cause placements)
           pure (filter ((> 0) . snd) (zip (fmap fst placements) (fmap Foldable.sum landed)))
