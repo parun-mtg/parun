@@ -108,8 +108,16 @@
             "type": "PermanentSacrificed",
             "value": {
               "filter": {
-                "type": "HasCardType",
-                "value": "Artifact"
+                "type": "Or",
+                "value": [
+                  {
+                    "type": "IsSource"
+                  },
+                  {
+                    "type": "HasCardType",
+                    "value": "Artifact"
+                  }
+                ]
               },
               "player": "You"
             }

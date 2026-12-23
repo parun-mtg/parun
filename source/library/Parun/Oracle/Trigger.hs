@@ -112,8 +112,8 @@ data Event = MkEvent
 -- whether it is a creature. "At" opens a step or phase beginning (CR
 -- 603.1). Several events of the source's own read as one: "When this
 -- creature enters or dies". Only the events below render yet.
-event :: Target.Context -> Bool -> [String] -> TriggerCondition.TriggerCondition -> [Event]
-event context creature kinds c =
+event :: Target.Context -> Bool -> TriggerCondition.TriggerCondition -> [Event]
+event context creature c =
   let self = Text.unpack (Target.self context)
       itself openings happens slots mine = fmap (\word -> MkEvent (Text.pack (word <> " " <> self <> " ") <> happens) True (slotted slots) mine) openings
       other happens slots = MkEvent (Text.pack happens) False (slotted slots) []
@@ -122,16 +122,15 @@ event context creature kinds c =
       thd3 (_, _, x) = x
       slotted :: [(SlotName.SlotName, String)] -> Map.Map SlotName.SlotName Text.Text
       slotted = Map.fromList . fmap (fmap Text.pack)
-      -- Free for a creature's event on objects it may be one of: they are named
-      -- alone (Promise of Tomorrow) or after the source (Zulaport Cutthroat's
-      -- "this creature or another creature you control"), as the source is one
-      -- of them or not, which is not read here.
-      also one = case words one of
-        article : rest | creature, article /= "another" -> [one, self <> " or another " <> unwords rest]
-        -- The same for a source that is not a creature but is of the kind named
-        -- (Serum Tank's "this artifact or another artifact").
-        article : kind : rest | article /= "another", Foldable.elem kind kinds -> [one, self <> " or another " <> unwords (kind : rest)]
-        _ -> [one]
+      -- CR 700.7: the source is named beside the others whatever it is by then
+      -- (Zulaport Cutthroat's "this creature or another creature you control").
+      watched f = case f of
+        Filter.Type.Or [Filter.Type.IsSource, g] -> do
+          (one, that) <- described context g
+          case words one of
+            article : rest | article /= "another" -> [(self <> " or another " <> unwords rest, that)]
+            _ -> []
+        _ -> described context f
    in case c of
         -- One description of the creature for both: "blocks or becomes blocked by
         -- a creature" (Inferno Elemental).
@@ -141,7 +140,7 @@ event context creature kinds c =
         -- CR 701.31d: the plane's own arrival, then a step beginning: "When you
         -- planeswalk to Amy's Home and at the beginning of your upkeep".
         TriggerCondition.AnyOf [TriggerCondition.TurnedUpOffDeck ActingPermanent.Self, begins@TriggerCondition.StepBegins {}] -> do
-          later <- event context creature kinds begins
+          later <- event context creature begins
           rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
           [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
         TriggerCondition.AnyOf cs@(_ : _ : _) -> do
@@ -162,11 +161,11 @@ event context creature kinds c =
           (openings, happens, slots) <- own
           itself openings (Text.pack happens) slots (ownership c)
         TriggerCondition.Enters t@(EntersTrigger.MkEntersTrigger (ActingPermanent.Matching f) _) | t == EntersTrigger.matching f -> do
-          (one, that) <- described context f
+          (one, that) <- watched f
           -- Free: the entrant is "it" (Aether Flash) or "that creature" (Agent's
           -- Toolkit).
           word <- ["it", that]
-          subject <- also one >>= andOr
+          subject <- andOr one
           -- Landfall is the ability word (CR 207.2c) Oracle text prints before
           -- this event and no other (Sporemound). Free for alliance: printed (EPF
           -- Point Squad) or not (Beast-Kin Ranger).
@@ -198,7 +197,7 @@ event context creature kinds c =
               ones <- traverse (\g -> fmap fst (described context (Filter.Type.And (g : common)))) gs
               [other ("Whenever " <> List.intercalate " or " ones <> " is put into a graveyard from the battlefield") [(becameSlot, "it"), (departedPermanent, "it")]]
         TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f) _ _ _ _ _) | t == LeavesTrigger.dies (LeavingPermanent.Matching f) -> do
-          (one, that) <- described context f
+          (one, that) <- watched f
           word <- ["it", that, "that card"]
           -- Free: "a legendary permanent other than ~" (Yomiji, Who Bars the
           -- Way) for the source's exclusion.
@@ -206,7 +205,7 @@ event context creature kinds c =
                 rest <- Maybe.maybeToList (List.stripPrefix "another " one)
                 Monad.guard (Foldable.elem (Filter.Type.Not Filter.Type.IsSource) (topConjuncts f))
                 pure (Text.unpack (Prose.article (Text.pack rest)) <> " " <> rest <> " other than ~")
-          subject <- also =<< one : exceptSource
+          subject <- one : exceptSource
           -- CR 700.4: only a creature "dies"; a kind naming another card type and not
           -- creature keeps the long form (Knight of Doves). A creature takes either:
           -- "creature or artifact ... dies" (Judge Magister Gabranth), "artifact or
@@ -222,15 +221,13 @@ event context creature kinds c =
           opening' <- recurring
           [other (opening' <> " " <> subject <> " " <> verb) [(becameSlot, word), (departedPermanent, word)]]
         TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker f BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing) -> do
-          (one, that) <- described context f
+          (subject, that) <- described context f
           -- Free: the attacker is "it" (Somberwald Alpha) or "that creature".
           word <- ["it", that]
-          subject <- also one
           [other ("Whenever " <> subject <> " becomes blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
         TriggerCondition.Attacks (AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger f Batching.EachOccurrence)) -> do
-          (one, that) <- described context f
+          (subject, that) <- described context f
           word <- ["it", that]
-          subject <- also one
           [other ("Whenever " <> subject <> " attacks and isn't blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
         TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) (Just DamageKind.Combat) recipients Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
           | [DamageRecipient.Player relation] <- Set.toList recipients -> do
