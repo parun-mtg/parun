@@ -664,6 +664,9 @@ eventBindingsOver board atEvent gs bearerBecame becameInGraveyard bearer you con
   -- searcher. Unconditional given a match.
   (TriggerCondition.PlayerActs _, GameEvent.PlayerActed acted) ->
     Binding.setTriggerPlayer (PlayerActed.player acted) Map.empty
+  -- CR 603.9: the player who lost. Unconditional given a match.
+  (TriggerCondition.PlayerLosesGame _, GameEvent.LostTheGame loser) ->
+    Binding.setTriggerPlayer loser Map.empty
   -- And a counted act, with its count under the event amount: Curator of Sun's
   -- Creation's "for the same value", The Temporal Anchor's "that many", Farideh,
   -- Devil's Chosen's highest result of a numbered roll, whose total goes under
@@ -1931,8 +1934,8 @@ eventBindingSlots cond = case cond of
   -- win.
   TriggerCondition.PlayerActs t | Set.member (PlayerActed.action (PlayerActsTrigger.acted t)) Game.countedActions -> Set.fromList [Binding.triggerPlayer, Binding.eventAmount]
   TriggerCondition.PlayerActs _ -> Set.singleton Binding.triggerPlayer
-  -- Nothing: Withengar Unbound's payload points at no one -- it grows itself.
-  TriggerCondition.PlayerLosesGame _ -> Set.empty
+  -- CR 603.9's loser, Sengir, the Dark Baron's "that player's life total".
+  TriggerCondition.PlayerLosesGame _ -> Set.singleton Binding.triggerPlayer
   -- CR 305.1's player and the land, every event the condition admits carrying
   -- both (eventBindings' arm).
   TriggerCondition.PlayerPlaysLand _ -> Set.fromList [Binding.castSpell, Binding.triggerPlayer]

@@ -88,6 +88,7 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WaitingPeriod as WaitingPeriod
 import qualified Parun.Types.Zone as Zone
@@ -493,15 +494,20 @@ gameStateRoundTripSpec s registry corpus = do
     roundTrips "a board as cast" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.boardAsCast = Map.singleton (ObjectId.MkObjectId 8) (ObjectId.MkObjectId 7, board)}}
 
   -- TurnRegisters.asTurnBegan, CR 500.12's record.
-  Spec.it s "the permanents as the turn began round trip" $ do
+  Spec.it s "the game as the turn began round trips" $ do
     mountain <- S.printingOf s registry "Mountain"
     let board = S.oneMountainState mountain Phase.PrecombatMain
     roundTrips
-      "the permanents as the turn began"
+      "the game as the turn began"
       board
         { GameState.turn =
             (GameState.turn board)
-              { TurnRegisters.asTurnBegan = Just (Map.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord board oid) (GameState.objects board))
+              { TurnRegisters.asTurnBegan =
+                  Just
+                    TurnOpening.MkTurnOpening
+                      { TurnOpening.objects = Map.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord board oid) (GameState.objects board),
+                        TurnOpening.lives = Map.fromList [(S.alice, 20), (S.bob, -3)]
+                      }
               }
         }
 

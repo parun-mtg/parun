@@ -17,7 +17,6 @@ import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
@@ -27,6 +26,7 @@ import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Timestamp as Timestamp
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnResume as TurnResume
 
 -- | CR 500 / 807.4b: a turn's position and its per-turn tallies, held whole as
@@ -79,13 +79,12 @@ data TurnRegisters = MkTurnRegisters
     -- | CR 500.7: the ExtraTurn.createdAt of the extra turn under way; Nothing
     -- on an ordinary turn.
     extraTurnUnderWay :: Maybe Timestamp.Timestamp,
-    -- | CR 500.12 / 502.1: every permanent and every card in a hand as this turn
-    -- began, phased-out permanents being none (CR 702.26b); Nothing until
+    -- | CR 500.12: the game as this turn began; Nothing until
     -- Parun.Engine.Engine.runStep files it at the turn's first step,
     -- Engine.beginTurn having cleared the last turn's. An unforced thunk over
     -- that board, whose own copy of this field is Nothing, so only a reader
     -- projects it, Reversal.withoutAnnouncement's comparison among them.
-    asTurnBegan :: Maybe (Map.Map ObjectId.ObjectId LastKnown.LastKnown),
+    asTurnBegan :: Maybe TurnOpening.TurnOpening,
     -- | CR 725.1: raised while an effect that ends the turn unwinds through the
     -- frames running the ended step; Engine.runStep lowers it as CR 725.1d's
     -- cleanup step begins.

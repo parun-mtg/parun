@@ -1068,9 +1068,9 @@ looksBack condition = case condition of
   -- bearer is routinely gone by the CR 117.5 boundary.
   TriggerCondition.AttachmentChanges t -> AttachmentTrigger.direction t == AttachDirection.Unattaches
   -- CR 603.10f names this one too, and CR 800.4a is why: the loser's
-  -- permanents leave the game in the departure's own event group. Kept because
-  -- the rule states it; nothing in data/cards/ observes it, Withengar Unbound's
-  -- payload naming only itself, which has left with its owner.
+  -- permanents leave the game in the departure's own event group:
+  -- data/scenarios's
+  -- sengir-the-dark-baron-triggers-as-it-leaves-the-game-with-the-player-who-lost.
   TriggerCondition.PlayerLosesGame _ -> True
   -- CR 603.6c's family too: CR 708.9's reveal happens only as the permanent
   -- leaves the battlefield, by a move or with its owner, so this triggers on

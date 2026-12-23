@@ -55,6 +55,7 @@ import qualified Parun.Codec.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.SoleDesignation as SoleDesignation
 import qualified Parun.Codec.SpellTally as SpellTally
+import qualified Parun.Codec.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Codec.Times as Times
 import qualified Parun.Codec.TimesHappened as TimesHappened
 import qualified Parun.Codec.VotesReceived as VotesReceived
@@ -137,7 +138,7 @@ codec =
       Arm.payload "Count" (Count.codec codec) Quantity.Count (\x -> case x of Quantity.Count y -> Just y; _ -> Nothing),
       Arm.payload "ManaCount" ManaCount.codec Quantity.ManaCount (\x -> case x of Quantity.ManaCount y -> Just y; _ -> Nothing),
       Arm.payload "LifeTotal" PlayerRef.codec Quantity.LifeTotal (\x -> case x of Quantity.LifeTotal y -> Just y; _ -> Nothing),
-      Arm.payload "StartingLifeTotal" PlayerRef.codec Quantity.StartingLifeTotal (\x -> case x of Quantity.StartingLifeTotal y -> Just y; _ -> Nothing),
+      Arm.payload "StartingLifeTotal" StartingLifeTotal.codec Quantity.StartingLifeTotal (\x -> case x of Quantity.StartingLifeTotal y -> Just y; _ -> Nothing),
       Arm.payload "StartingDeckSize" PlayerRef.codec Quantity.StartingDeckSize (\x -> case x of Quantity.StartingDeckSize y -> Just y; _ -> Nothing),
       Arm.payload "Speed" PlayerRef.codec Quantity.Speed (\x -> case x of Quantity.Speed y -> Just y; _ -> Nothing),
       -- CR 726.1's designation, with only a PlayerRef on the wire: the answer is

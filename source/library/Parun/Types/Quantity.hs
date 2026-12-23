@@ -54,6 +54,7 @@ import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
@@ -142,8 +143,8 @@ data Quantity
     ManaCount ManaCount.ManaCount
   | -- | CR 119.1: that player's life total.
     LifeTotal PlayerRef.PlayerRef
-  | -- | CR 103.4 / 119.1: that player's starting life total.
-    StartingLifeTotal PlayerRef.PlayerRef
+  | -- | CR 103.4 / 119.1: that player's life total as the game or the turn began.
+    StartingLifeTotal StartingLifeTotal.StartingLifeTotal
   | -- | CR 103.2a: how many cards that player's starting deck held, a
     -- commander included (CR 903.6).
     StartingDeckSize PlayerRef.PlayerRef

@@ -474,8 +474,9 @@ representatives pcs gs candidates =
 --     ended (CR 728.1), is read by the per-seat view alone, so no choice can
 --     turn on it.
 --   * TurnRegisters.asTurnBegan is keyed by every permanent and hand card, but no
---     choice this turn can change it and it is read only by a Count over the
---     whole record, so what two candidates' entries say cannot separate them.
+--     choice this turn can change it and its objects are read only by a Count
+--     over the whole record, so what two candidates' entries say cannot separate
+--     them. Its life totals name players and no object.
 --   * GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game
 --     this one is nested inside, and its value names no object -- an owner, a
 --     printing and a face-up/face-down status (CR 110.5); the id supplies of

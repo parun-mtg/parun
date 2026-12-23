@@ -554,6 +554,7 @@ import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendScope as SpendScope
 import qualified Parun.Types.Splice as Splice
+import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -980,7 +981,7 @@ quantityChildren children quantity =
         Quantity.Count c -> fmap Quantity.Count (countChildren children c)
         Quantity.ManaCount (ManaCount.MkManaCount ref manaFilter) -> fmap (\renamed -> Quantity.ManaCount (ManaCount.MkManaCount renamed manaFilter)) (player children ref)
         Quantity.LifeTotal ref -> fmap Quantity.LifeTotal (player children ref)
-        Quantity.StartingLifeTotal ref -> fmap Quantity.StartingLifeTotal (player children ref)
+        Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal ref start) -> fmap (\renamed -> Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal renamed start)) (player children ref)
         Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)
         Quantity.Speed ref -> fmap Quantity.Speed (player children ref)
         Quantity.IsMonarch (Crowned.MkCrowned crown ref) -> fmap (Quantity.IsMonarch . Crowned.MkCrowned crown) (player children ref)

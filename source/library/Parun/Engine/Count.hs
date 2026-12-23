@@ -142,6 +142,7 @@ import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
@@ -331,7 +332,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
           pids <- playersFor viewOf context gs (zoneHolder context ref)
           let holder record = if heldByController zone then LastKnown.controller record else LastKnown.owner record
               began record = LastKnown.zone record == zone && Foldable.elem (holder record) pids
-              views = Map.elems (Map.mapWithKey (\oid record -> lastKnownView viewOf oid gs record) (Map.filter began (Maybe.fromMaybe Map.empty (TurnRegisters.asTurnBegan (GameState.turn gs)))))
+              views = Map.elems (Map.mapWithKey (\oid record -> lastKnownView viewOf oid gs record) (Map.filter began (maybe Map.empty TurnOpening.objects (TurnRegisters.asTurnBegan (GameState.turn gs)))))
               kept = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) views)
           pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
         -- CR 400.1: every zone, each player's copy of the per-player ones, each
