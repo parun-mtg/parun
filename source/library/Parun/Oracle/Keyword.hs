@@ -22,6 +22,8 @@ import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostComponent as CostComponent
@@ -489,6 +491,10 @@ quality self f =
         -- "Mana value 3 or greater" (Mistmeadow Skulk).
         Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal n)) -> [Text.pack ("mana value " <> show n <> " or greater")]
         Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal n)) -> [Text.pack ("mana value " <> show n <> " or less")]
+        -- CR 607.2d.
+        Filter.Type.HasChosenColor Nothing -> [Text.pack "the chosen color"]
+        Filter.Type.HasChosenCardType ChoiceOrdinal.First -> [Text.pack "the chosen card type"]
+        Filter.Type.OfChosenPlayer -> [Text.pack "the chosen player"]
         -- CR 702.16j.
         Filter.Type.And [] -> [Text.pack "everything"]
         -- Free: a spell type's protection says "spells" (Devoted Caretaker's
@@ -504,15 +510,17 @@ keywordWord self k = fmap Text.toLower (printed self k)
 -- "snow swamp" for a snow Swamp, "nonbasic land" for a nonbasic land, and
 -- "artifact land" for an artifact land (CR 702.14a, CR 702.14c).
 landwalk :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
-landwalk self f = do
-  p <- Filter.phrase f (keywordWord self)
-  before <- Filter.adjectiveText Filter.Singular (Filter.adjectives p)
-  word <- case (Filter.nouns p, Filter.qualifiers p, f) of
-    ([], [], _) -> [Text.pack "landwalk"]
-    ([n], [], Filter.Type.HasCardType _) -> [Text.toLower (Filter.singular n) <> Text.pack " landwalk"]
-    ([n], [], _) -> [Text.toLower (Filter.singular n) <> Text.pack "walk"]
-    _ -> []
-  [Prose.capitalise (Text.unwords (before <> [word]))]
+landwalk self walked = case walked of
+  Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First) -> [Text.pack "Landwalk of the chosen type"]
+  f -> do
+    p <- Filter.phrase f (keywordWord self)
+    before <- Filter.adjectiveText Filter.Singular (Filter.adjectives p)
+    word <- case (Filter.nouns p, Filter.qualifiers p, f) of
+      ([], [], _) -> [Text.pack "landwalk"]
+      ([n], [], Filter.Type.HasCardType _) -> [Text.toLower (Filter.singular n) <> Text.pack " landwalk"]
+      ([n], [], _) -> [Text.toLower (Filter.singular n) <> Text.pack "walk"]
+      _ -> []
+    [Prose.capitalise (Text.unwords (before <> [word]))]
 
 -- | Every keyword 'printed' answers for with no payload: the words an
 -- ingested card's text may name alone.

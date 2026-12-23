@@ -20,6 +20,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
@@ -31,6 +32,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Times as Times
 import qualified Parun.Types.Zone as Zone
 
@@ -83,6 +85,7 @@ objects number =
               case final of
                 Filter.HeldByBound Holder.Controller slot -> [(rest, Held final), (rest, Began slot)]
                 Filter.HeldByRecipient Holder.Controller -> [(rest, Held final)]
+                Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen) -> [(rest, Held final)]
                 _ -> []
          in filter ((== Just c) . make) ([(fs, Within), (fs, OnTheBattlefield)] <> held <> (Monad.guard (Foldable.elem other fs) *> [(List.delete other fs, Beside)]))
       permanents =
@@ -104,14 +107,18 @@ place =
   let -- Whoever the instruction is applied to.
       recipient = Filter.HeldByRecipient Holder.Controller
       bound = Grammar.embed (Held . Filter.HeldByBound Holder.Controller) (\p -> case p of Held (Filter.HeldByBound Holder.Controller slot) -> Just slot; _ -> Nothing)
+      -- Whom "that player" is after "the chosen player" (CR 607.2d).
+      chosen = Filter.HeldBy Holder.Controller (ControllerRelation.NamedBySource SourcePlayer.Chosen)
+      ofChosen s = Scope.whom s == Just Reference.chosenPlayer
       -- A player an event befell is no recipient, but the one it named.
       befallen s = Scope.person s == Just Trigger.thatPlayer
    in Grammar.choice
         [ bound (Grammar.before " " (Grammar.after Reference.targetPlayer " controls")),
           bound (Grammar.before " " (Grammar.after Reference.thatPlayer " controls")),
           bound (Grammar.admitting (\s _ -> befallen s) (Grammar.before " " (Reference.they "they control"))),
-          Grammar.admitting (\s _ -> not (befallen s)) (Grammar.exactly " they control" (Held recipient)),
-          Grammar.admitting (\s _ -> Foldable.null (Scope.person s)) (Grammar.exactly " that player controls" (Held recipient)),
+          Grammar.admitting (\s _ -> not (befallen s) && not (ofChosen s)) (Grammar.exactly " they control" (Held recipient)),
+          Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && not (ofChosen s)) (Grammar.exactly " that player controls" (Held recipient)),
+          Grammar.admitting (\s _ -> ofChosen s) (Grammar.choice [Grammar.exactly " that player controls" (Held chosen), Grammar.exactly " they control" (Held chosen)]),
           Grammar.embed Began (\p -> case p of Began slot -> Just slot; _ -> Nothing) (Grammar.before " " (Reference.they "they controlled at the beginning of this turn")),
           Grammar.exactly " on the battlefield" OnTheBattlefield,
           Grammar.exactly (" other than " <> Reference.self) Beside,
@@ -130,8 +137,10 @@ pile =
             bound (Reference.they "their"),
             bound (Reference.possessed Reference.thatPlayer),
             bound (Reference.possessed Reference.targetPlayer),
+            Reference.possessed Reference.choosing,
+            Reference.chosenTheir,
             -- What each player of several does is counted for that player.
-            Grammar.admitting (\s _ -> Foldable.null (Scope.person s)) (Grammar.exactly "their" PlayerRef.Candidate)
+            Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && Scope.whom s /= Just Reference.chosenPlayer) (Grammar.exactly "their" PlayerRef.Candidate)
           ]
    in Grammar.partial (\(p, z) -> Just (z, p)) (\(z, p) -> Just (p, z)) (Grammar.before " in " (Grammar.both whose zones))
 

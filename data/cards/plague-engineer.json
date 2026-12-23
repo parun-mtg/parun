@@ -60,14 +60,14 @@
                   "value": "Creature"
                 },
                 {
+                  "type": "HasChosenSubtype"
+                },
+                {
                   "type": "HeldBy",
                   "value": {
                     "holder": "Controller",
                     "relation": "Opponent"
                   }
-                },
-                {
-                  "type": "HasChosenSubtype"
                 }
               ]
             }

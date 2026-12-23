@@ -19,6 +19,7 @@ import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Batching as Batching
@@ -28,8 +29,11 @@ import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.Count as Count
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -44,6 +48,7 @@ import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -58,8 +63,12 @@ import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
+import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TriggerCondition as TriggerCondition
@@ -78,8 +87,19 @@ condition =
     [ opening "When " "Whenever " once,
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
+      Grammar.before "When " lacking,
       befalling (Grammar.before "At the beginning of " hosted)
     ]
+
+-- | "You control no Islands": a state (CR 603.8).
+lacking :: Grammar TriggerCondition.TriggerCondition
+lacking =
+  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      none f = TriggerCondition.StateIs (StateTrigger.ofSelf (Condition.Compares (Compares.MkCompares (Quantity.Count Count.MkCount {Count.scope = Scope.Type.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)), Count.filter = Noun.conjunction (Noun.conjuncts f <> [yours]), Count.aggregation = Aggregation.Members}) Comparison.Exactly (Quantity.Literal 0))))
+      match c = case c of
+        TriggerCondition.StateIs t | Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- StateTrigger.condition t -> Just (Noun.conjunction (List.delete yours (Noun.conjuncts (Count.filter n))))
+        _ -> Nothing
+   in Grammar.embed none match (Grammar.before "you control no " (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)))
 
 -- | The word preferred, with the other read as well.
 opening :: String -> String -> Grammar a -> Grammar a
@@ -217,8 +237,9 @@ recurring =
           befalling (Grammar.before "a player mills " (milled (Just PlayerRelation.AnyPlayer))),
           befalling (Grammar.before "an opponent mills " (milled (Just PlayerRelation.Opponent))),
           Grammar.after (milled Nothing) " are milled",
-          befalling (Grammar.before "a player casts " (castBy PlayerRelation.AnyPlayer)),
-          befalling (Grammar.before "an opponent casts " (castBy PlayerRelation.Opponent)),
+          befalling (Grammar.before "a player casts " (castBy (ControllerRelation.Related PlayerRelation.AnyPlayer))),
+          befalling (Grammar.before "an opponent casts " (castBy (ControllerRelation.Related PlayerRelation.Opponent))),
+          befalling (Noun.having (Set.member Scope.Player) (Grammar.before "the chosen player casts " (castBy (ControllerRelation.NamedBySource SourcePlayer.Chosen)))),
           own "blocks" (blocking BlockRole.Blocker),
           own "attacks or blocks" (TriggerCondition.AnyOf [attacks, blocking BlockRole.Blocker]),
           own "enters or attacks" (TriggerCondition.AnyOf [enters, attacks]),
@@ -250,7 +271,7 @@ recurring =
             "attacks"
             (\f -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = f}))
             (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
-          Grammar.before "you cast " (castBy PlayerRelation.You)
+          Grammar.before "you cast " (castBy (ControllerRelation.Related PlayerRelation.You))
         ]
 
 -- | What one of a filter's permanents may be called: "Hero", "land".
@@ -288,13 +309,13 @@ milled miller =
 
 -- | "A noncreature spell": what a player so related to you casts (CR 601.2i),
 -- who controls it (CR 112.2).
-castBy :: PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+castBy :: ControllerRelation.ControllerRelation -> Grammar TriggerCondition.TriggerCondition
 castBy relation =
   noting (\s -> s {Scope.called = [Text.pack "spell"]}) (about [Trigger.castSpell] (castingBy relation))
 
-castingBy :: PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+castingBy :: ControllerRelation.ControllerRelation -> Grammar TriggerCondition.TriggerCondition
 castingBy relation =
-  let theirs = Monad.guard (relation /= PlayerRelation.AnyPlayer) *> [Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)]
+  let theirs = Monad.guard (relation /= ControllerRelation.Related PlayerRelation.AnyPlayer) *> [Filter.HeldBy Holder.Controller relation]
    in Grammar.partial
         (\f -> Just (TriggerCondition.SpellCast (SpellCast.matching (Noun.conjunction (Noun.conjuncts f <> theirs)))))
         ( \c -> case c of
@@ -318,7 +339,13 @@ hosted =
 -- | The step after "At the beginning of" (CR 603.2b): "your upkeep".
 step :: Grammar TriggerCondition.TriggerCondition
 step =
-  let begins phase ordinal relation = TriggerCondition.StepBegins (StepBegins.MkStepBegins phase ordinal (TurnScope.PlayersTurn (PlayerRef.Relative relation)))
+  let begins phase ordinal = beginsFor phase ordinal . PlayerRef.Relative
+      beginsFor phase ordinal who = TriggerCondition.StepBegins (StepBegins.MkStepBegins phase ordinal (TurnScope.PlayersTurn who))
+      ofChosen (literal, phase) =
+        Grammar.embed
+          (beginsFor phase Nothing)
+          (\c -> case c of TriggerCondition.StepBegins (StepBegins.MkStepBegins _ _ (TurnScope.PlayersTurn who)) -> Just who; _ -> Nothing)
+          (Grammar.after (Reference.possessed Reference.choosing) (" " <> literal))
       upkeep = Phase.Beginning BeginningStep.Upkeep
       draw = Phase.Beginning BeginningStep.DrawStep
       end = Phase.Ending EndingStep.EndStep
@@ -331,5 +358,6 @@ step =
             <> fmap (each draw) [("your draw step", PlayerRelation.You), ("each player's draw step", PlayerRelation.AnyPlayer), ("each opponent's draw step", PlayerRelation.Opponent)]
             <> fmap (each end) [("your end step", PlayerRelation.You), ("each end step", PlayerRelation.AnyPlayer), ("the end step", PlayerRelation.AnyPlayer), ("each player's end step", PlayerRelation.AnyPlayer), ("each opponent's end step", PlayerRelation.Opponent)]
             <> fmap (each combat) [("combat on your turn", PlayerRelation.You), ("each combat", PlayerRelation.AnyPlayer)]
+            <> fmap ofChosen [("upkeep", upkeep), ("draw step", draw), ("end step", end)]
             <> [Grammar.exactly "your first main phase" (begins Phase.PrecombatMain (Just 1) PlayerRelation.You)]
         )

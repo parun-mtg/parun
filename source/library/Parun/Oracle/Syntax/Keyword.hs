@@ -9,6 +9,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
@@ -21,6 +22,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.Cycling as Cycling
@@ -76,7 +78,7 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, equipping, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, chosenWalk, equipping, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword with nothing after its name but words of its own: "gift a card".
@@ -88,6 +90,10 @@ bare =
         t <- Keyword.printed Text.empty k
         pure (t, k)
     )
+
+-- | "Landwalk of the chosen type" (CR 702.14a).
+chosenWalk :: Grammar Keyword.Type.Keyword
+chosenWalk = Grammar.partial (Just . Keyword.Type.Landwalk) (const Nothing) (Grammar.before "landwalk of the " Noun.chosenQuality)
 
 -- | A keyword with a quality after "from" or "for": "protection from red" (CR
 -- 702.16b), "hexproof from artifacts", "affinity for Forests" (CR 702.41a).
@@ -111,6 +117,10 @@ quality =
    in Grammar.choice
         [ Grammar.spelled (Foldable.concatMap (\f -> fmap (\t -> (t, f)) (take 1 (Keyword.quality Text.empty f))) adjectives),
           Grammar.admitting (const valued) Noun.measured,
+          -- CR 702.16k.
+          Noun.having (Set.member Scope.Player) (Grammar.exactly "the chosen player" Filter.OfChosenPlayer),
+          Noun.having (Set.member Scope.CardType) (Grammar.exactly "the chosen card type" (Filter.HasChosenCardType ChoiceOrdinal.First)),
+          Grammar.before "the " Noun.chosenQuality,
           Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
         ]
 
