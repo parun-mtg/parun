@@ -6508,6 +6508,7 @@ quantityReads q = case q of
   Quantity.Type.RollTotalsThisTurn tally -> quantityReads (RollTotalsThisTurn.total tally)
   Quantity.Type.PermanentsDiedThisTurn -> Set.empty
   Quantity.Type.DamagePreventedThisWay -> Set.empty
+  Quantity.Type.CardsExiledWithSource -> Set.empty
   Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty
   Quantity.Type.PhasesBegunThisTurn _ -> Set.empty
   Quantity.Type.SubgamesThisMatch -> Set.empty

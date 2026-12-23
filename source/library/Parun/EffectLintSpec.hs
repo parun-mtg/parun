@@ -584,6 +584,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.PermanentsDiedThisTurn -> False
   Quantity.Type.TurnIs _ -> False
   Quantity.Type.DamagePreventedThisWay -> False
+  Quantity.Type.CardsExiledWithSource -> False
   Quantity.Type.SpellsCastUsingThisTurn {} -> False
   Quantity.Type.PhasesBegunThisTurn {} -> False
   Quantity.Type.SubgamesThisMatch -> False
@@ -6473,6 +6474,7 @@ exilePileTags =
     Text.pack
     [ "AgainstExiledPile",
       "AgainstLastCardExiledWith",
+      "CardsExiledWithSource",
       "EachCardInExiledPile",
       "ExiledCard",
       "InExiledPile",

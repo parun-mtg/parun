@@ -360,6 +360,19 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     Spec.assertEqWith s "CR 733.3 a return watch on the Island is a new state" (watched here) False
     Spec.assertEqWith s "CR 733.3 a return watch on the departed Island is no new state" (watched gone) True
 
+  Spec.it s "an exile link of a card that has left is a new state where its source counts it" $ do
+    urn <- S.printingOf s registry "Colfenor's Urn"
+    tomb <- S.printingOf s registry "Cyclopean Tomb"
+    island <- S.printingOf s registry "Island"
+    let (urnId, gs1) = S.addPermanent urn S.alice (Setup.emptyGame S.bothPlayers)
+        (tombId, gs2) = S.addPermanent tomb S.alice gs1
+        (islandId, here) = S.addPermanent island S.alice gs2
+        gone = S.runPure S.identityAnswer here (Event.changeZone Settle.none islandId Zone.Graveyard)
+        link source = ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty}
+        recurs source = Fragmented.digest gone {GameState.exiledWith = Map.singleton islandId (link source)} == Fragmented.digest gone
+    Spec.assertEqWith s "CR 733.3 one more card exiled with Colfenor's Urn is a new state" (recurs urnId) False
+    Spec.assertEqWith s "CR 733.3 one more exiled with a Cyclopean Tomb is not" (recurs tombId) True
+
   Spec.it s "a note or exile relation keyed by an object that has left is no new state" $ do
     tomb <- S.printingOf s registry "Cyclopean Tomb"
     island <- S.printingOf s registry "Island"

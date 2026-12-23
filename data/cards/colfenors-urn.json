@@ -94,28 +94,7 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "Count",
-                "value": {
-                  "aggregation": {
-                    "type": "Members"
-                  },
-                  "filter": {
-                    "type": "IsExiledWithSource",
-                    "value": {
-                      "type": "OwnAbilities"
-                    }
-                  },
-                  "scope": {
-                    "type": "InZone",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "AnyPlayer"
-                      },
-                      "zone": "Exile"
-                    }
-                  }
-                }
+                "type": "CardsExiledWithSource"
               },
               "threshold": {
                 "type": "Literal",

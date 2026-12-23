@@ -16,6 +16,7 @@ import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -26,6 +27,7 @@ import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -391,7 +393,8 @@ lastKnownFrom gs oid obj =
 --     leaves the battlefield, and Game.ceaseCombat keeps CR 508.5's defending
 --     player for it;
 --   * GameState.movedUntil (CR 610.3), GameState.haunting (CR 702.55b),
---     GameState.encoded (CR 702.99b), GameState.exiledWith (CR 607.2a),
+--     GameState.encoded (CR 702.99b), GameState.exiledWith (CR 607.2a)
+--     but where the link's source counts it (LinkReaders.countsOwnExiles),
 --     GameState.exilePiles (CR 406.4) and GameState.exiledBeforeGame (CR
 --     607.2n).
 --
@@ -429,7 +432,7 @@ leaveTheGame asOf g oid = case lastKnownRecord asOf oid of
             GameState.movedUntil = Map.delete oid (GameState.movedUntil g1),
             GameState.haunting = Map.delete oid (GameState.haunting g1),
             GameState.encoded = Map.delete oid (GameState.encoded g1),
-            GameState.exiledWith = Map.delete oid (GameState.exiledWith g1),
+            GameState.exiledWith = Map.update (\link -> if LinkReaders.countsOwnExiles g (ExileLink.source link) then Just link else Nothing) oid (GameState.exiledWith g1),
             GameState.exilePiles = Map.delete oid (GameState.exilePiles g1),
             GameState.exiledBeforeGame = Map.delete oid (GameState.exiledBeforeGame g1)
           }

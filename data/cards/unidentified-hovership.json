@@ -108,36 +108,21 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "ManifestDread",
                         "value": {
-                          "body": [
-                            {
-                              "type": "ManifestDread",
-                              "value": {
-                                "player": {
-                                  "type": "HolderOfBound",
-                                  "value": {
-                                    "holder": "Owner",
-                                    "hop": "Itself",
-                                    "slot": "exiled"
-                                  }
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "player": {
+                            "type": "OwnersOfExiledBy",
                             "value": {
                               "pile": {
                                 "type": "OwnAbilities"
-                              }
+                              },
+                              "slot": "self"
                             }
                           },
-                          "slot": "exiled"
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
                         }
                       }
                     ]
