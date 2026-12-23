@@ -702,7 +702,10 @@ poolingLosses settle cause act = do
   pure result
 
 -- CR 119.3: each player's losses made at once, answering how much life was lost
--- in all. One proposal for a player's whole loss, since the losses are one event
+-- in all, settled together in APNAP order (Event.settleLosses): the scenarios
+-- torment-of-hailfire-s-losses-meet-their-replacements-in-turn-order and
+-- torment-of-hailfire-s-loss-of-a-shared-life-total-meets-one-teammate-s-enduring-angel
+-- prove it. One proposal for a player's whole loss, since the losses are one event
 -- a replacement gets one opportunity to affect (CR 614.5), Damage.processDamage's
 -- posture: the scenario
 -- rottenmouth-viper-transforms-enduring-angel-once-for-two-blight-counters
@@ -711,16 +714,21 @@ poolingLosses settle cause act = do
 -- Viper's ruling of 2024-07-26), which
 -- exquisite-blood-triggers-for-each-of-rottenmouth-viper-s-losses proves.
 loseTogether :: Settle.Settle -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game Natural.Type.Natural
-loseTogether settle cause losses = fmap Foldable.sum . Traversable.for (Map.toAscList losses) $ \(pid, parts) -> do
-  let whole = Foldable.sum parts
-  settled <- Event.resolveLifeLoss settle cause pid whole
-  let (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
-  Foldable.for_ (if rest == 0 then fmap (* scale) parts else Seq.singleton settled) (Event.loseLifeTotal cause pid)
-  pure settled
+loseTogether settle cause losses = do
+  board <- State.gets (\live -> maybe live EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live)))
+  settlements <- Event.settleLosses settle board cause (fmap Foldable.sum losses)
+  Foldable.for_ settlements $ \(pid, settled) -> do
+    let parts = Map.findWithDefault Seq.empty pid losses
+        whole = Foldable.sum parts
+        (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
+    Foldable.for_ (if rest == 0 then fmap (* scale) parts else Seq.singleton settled) $ \n ->
+      Monad.when (n > 0) (State.modify' (\gs -> Event.recordEvent (Event.lifeLost cause pid n gs) gs))
+  pure (Foldable.sum (fmap snd settlements))
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
--- choices to agree with the funnel's (Event.sacrificeIn), and for a move's
--- picks, hosts and entries (Arms.Zones.moveToZone): the enclosing event's
+-- choices to agree with the funnel's (Event.sacrificeIn), for a move's
+-- picks, hosts and entries (Arms.Zones.moveToZone), and for damage's amount and
+-- source (Arms.Damage.dealDamage): the enclosing event's
 -- where one is open (onOneBoard), else the live one. What the resolution has
 -- bound since is read live, off the resolving object (bindAmountSlot). A permanent the action already took is still
 -- on it, so a caller offering a choice drops those (stillPresent). The scenarios

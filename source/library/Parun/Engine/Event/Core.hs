@@ -746,11 +746,18 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
       here = Projection.replacementsAffecting (Maybe.fromMaybe gs gathered)
+      -- What a damage row counts is read off the board its rows are: the
+      -- scenario
+      -- osseous-sticktwister-s-damage-is-prevented-by-a-battletide-alchemist-sacrificed-beside-it
+      -- proves it.
+      judged = case event of
+        ProposedEvent.WouldDealDamage _ -> Game.eventBoard gs
+        _ -> gs
       -- CR 614.5 / 616.1: a row an earlier answer in the batch spent on this
       -- source and recipient is not offered, and has had its one opportunity
       -- on this event, so a part moved off later carries it as applied
       -- (Step.freshCandidates).
-      (answered, fresh) = Step.freshCandidates here gathered gs batch allowances applied0 prevented split event
+      (answered, fresh) = Step.freshCandidates here gathered judged batch allowances applied0 prevented split event
       applied = applied0 <> Set.fromList (fmap ReplacementCandidate.identity answered)
   case Replacement.highestBucket fresh of
     -- CR 616.1c / 614.12: an entering object (`diverting`, the zone it leaves)
@@ -796,7 +803,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       first <- CommandZone.offerCommandZoneFirst gs event bucket split
       case first of
         Just (rewritten, split1) -> loop settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split1 rewritten
-        Nothing -> chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event bucket
+        Nothing -> chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split judged event bucket
 
 -- The CR 616.1 choice among the card-borne candidates of one bucket, and its
 -- application. Split out of `loop` so `offerCommandZoneFirst` can stand in front
@@ -939,7 +946,11 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   -- undiminished event -- enough for Parun.Engine.Damage to queue the
   -- rider, and not enough for CR 615.13's record. Phantom Tiger loses a
   -- +1/+1 counter to damage it could not prevent (Parun.ReplacementSpec).
-  let inert = Replacement.inertPrevention gs candidate event
+  --
+  -- Asked with what left in the same event (CR 101.4): the scenario
+  -- osseous-sticktwister-s-damage-is-not-prevented-beside-a-sacrificed-leyline-of-punishment
+  -- proves it.
+  let inert = Replacement.inertPrevention (Game.eventBoard gs) candidate event
   outcome <- case inert of
     Just rewrite -> Step.applyInertly candidate rewrite event
     Nothing -> apply settle batch applied prevented candidate event
@@ -2690,7 +2701,7 @@ apply settle batch applied batchPrevented candidate event =
           -- the row's own context: Shield of the Avatar's "creatures you control" is
           -- the candidate controller's, counted afresh for each event.
           DamageRewrite.PreventUpTo _ _ -> do
-            gs <- State.get
+            gs <- State.gets Game.eventBoard
             Replacement.consume (ReplacementCandidate.identity candidate)
             let amount = DamageEvent.amount de
                 -- Total on Natural: `stopped` is a min of the two operands.
@@ -2725,7 +2736,7 @@ apply settle batch applied batchPrevented candidate event =
           -- docs/decisions/whether-a-one-use-doubling-covers-every-event-of-its-instance.md.
           DamageRewrite.Scale scaling -> do
             Replacement.holdUse (ReplacementCandidate.identity candidate)
-            gs <- State.get
+            gs <- State.gets Game.eventBoard
             pure (Damage.dealing de {DamageEvent.amount = Replacement.scale gs candidate scaling (DamageEvent.amount de)})
           -- CR 614.9: a redirection effect replaces the damage's RECIPIENT with
           -- another and nothing else -- "the same damage dealt to another battle,
@@ -4562,17 +4573,22 @@ resolveLifeLossSpent settle asOf spent cause pid n =
           pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss))
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
--- cause is substitutedCause's.
+-- cause is substitutedCause's. A gain part of a wider event is judged on the
+-- board that event began on, as a loss is: the scenarios
+-- osseous-sticktwister-s-lifelink-gains-nothing-beside-a-sacrificed-leyline-of-punishment
+-- and osseous-sticktwister-s-lifelink-meets-a-tainted-remedy-sacrificed-beside-it
+-- prove it.
 resolveLifeGainSpent :: Settle.Settle -> Set.Set CandidateId.CandidateId -> Maybe Cause.Cause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 resolveLifeGainSpent settle spent cause pid n =
   if n == 0
     then pure 0
     else do
-      gs <- State.get
-      if PlayerEffect.prohibitsGainingLife pid gs
+      live <- State.get
+      let board = fmap EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live))
+      if PlayerEffect.prohibitsGainingLife pid (Maybe.fromMaybe live board)
         then pure 0
         else do
-          outcome <- applyReplacementsIn settle Nothing Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
+          outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldGainLife cause pid n)
           pure (maybe 0 snd (outcome >>= Replacement.asLifeGain))
 
 -- CR 705.1's flips, one for each of `calls`, made at once by one player. The

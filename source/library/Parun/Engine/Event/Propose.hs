@@ -37,6 +37,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
@@ -168,6 +169,27 @@ resolveCounterLoss settle asOf oid kind n =
     else do
       outcome <- Core.applyReplacementsIn settle asOf Set.empty Set.empty (ProposedEvent.WouldLoseCountersToDamage oid kind n)
       pure (maybe 0 (\(_, _, settled) -> settled) (outcome >>= Replacement.asCounterLoss))
+
+-- CR 119.3 / 608.2f: settle the losses of life several players have in one event,
+-- one proposal each, judged on `board`, the one the event began on; answer each
+-- with the settled amount, in the order settled. The life totals are written
+-- and the records left to the caller.
+--
+-- Teammates share a life total (CR 810.9), so each one's loss counts for the
+-- other's floor (CR 810.9a, 120.4d). Every proposal is written first; each
+-- player's own comes back off while it settles, so a teammate's loss counts
+-- settled if settled already and as proposed if not. Players settle in APNAP
+-- order (CR 101.4):
+-- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
+settleLosses :: Settle.Settle -> GameState.GameState -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game [(PlayerId.PlayerId, Natural.Type.Natural)]
+settleLosses settle board cause owed = do
+  let lose pid n = State.modify' (Game.adjustLife pid (negate n))
+  Foldable.for_ (Map.toList owed) (\(pid, total) -> lose pid (toInteger total))
+  Traversable.for (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList owed)) $ \(pid, total) -> do
+    lose pid (negate (toInteger total))
+    n <- Core.resolveLifeLossSpent settle (Just board) Set.empty cause pid total
+    lose pid (toInteger n)
+    pure (pid, n)
 
 -- CR 119.3 / 119.10 / 120.3f: settle how much life a player actually gains, and
 -- answer with the settled amount. resolveLifeLoss the other direction, and the

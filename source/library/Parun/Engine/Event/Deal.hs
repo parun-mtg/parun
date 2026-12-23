@@ -107,7 +107,7 @@ resolveDamageBatch events = do
     gs <- State.get
     Counters.removeCounters (Projection.controllerOf oid gs) oid CounterKind.Shield 1
   after <- State.get
-  pure (Replacement.oneEventPerRecipient (fmap (Damage.asThough after . Damage.asDealt before after) dealt), Replacement.groupPreventions prevented)
+  pure (Replacement.oneEventPerRecipient (fmap (Damage.asThough (Game.eventBoard after) . Damage.asDealt before after) dealt), Replacement.groupPreventions prevented)
 
 -- CR 615.7: a row owes its division over damage an Eye for an Eye adds as much
 -- as over what was proposed, so a batch holding a thread such a row reaches
@@ -131,21 +131,21 @@ resolveDamageBatch events = do
 -- and its control prove it.
 settleThreads :: Maybe [PlayerId.PlayerId] -> Replacement.Tally -> [Replacement.DamageThread] -> Game.Type.Game ([DamageEvent.DamageEvent], Replacement.Tally)
 settleThreads named earlier threads = do
-  gs0 <- State.get
+  gs0 <- State.gets Game.eventBoard
   chosen <- case named of
     Just order -> pure (Just order)
     Nothing
       | Damage.teamOrderMatters earlier gs0 threads (Turn.activePlayers gs0) ->
           Just <$> Record.inActiveTeamOrder (\now team -> Damage.teamOrderMatters earlier now threads team) (filter (\x -> Foldable.elem x (Game.stillPlaying gs0)) (Game.apnapOrder gs0)) (\pid order -> pure (order <> [pid])) []
       | otherwise -> pure Nothing
-  gs <- State.get
+  gs <- State.gets Game.eventBoard
   let order = Maybe.fromMaybe (Game.apnapOrder gs) chosen
       first = Damage.settlesFirst order earlier gs threads
       step (dealt0, added0, prevented0) ((de, spent), allowance) = do
         (survivors, added, prevented1) <- resolveDamage allowance spent prevented0 de
         pure (dealt0 <> survivors, added0 <> added, prevented1)
   ((dealt, added, prevented), later) <- Replacement.orderBatch order earlier first (Damage.settlingSeat order earlier gs threads) step ([], [], earlier) threads
-  settled <- State.get
+  settled <- State.gets Game.eventBoard
   let waiting = Replacement.oneThreadPerRecipient (Damage.declinable prevented settled) (added <> later)
   if Foldable.null waiting
     then pure (dealt, prevented)

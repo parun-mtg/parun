@@ -1602,13 +1602,9 @@ processDamage settle events = do
   -- event and the rest record nothing. Proved by the scenario
   -- `exquisite-blood-triggers-once-for-two-simultaneous-attackers`.
   --
-  -- Teammates sharing a life total (CR 810.9) are dealt their damage in the
-  -- same event, so each one's loss is another result of it for the other's
-  -- floor (CR 810.9a, 120.4d). Every proposal is written first; each player's
-  -- own comes back off while it settles, so a teammate's loss counts settled if
-  -- settled already and as proposed if not. Players settle in APNAP order (CR
-  -- 101.4): docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
-  -- The scenarios
+  -- Teammates sharing a life total are dealt their damage in the same event, so
+  -- each one's loss counts for the other's floor (Event.settleLosses). The
+  -- scenarios
   -- `cr-120-4d-worship-judges-both-teammates-combat-damage-to-the-shared-life-total-together`
   -- prove it.
   --
@@ -1624,19 +1620,8 @@ processDamage settle events = do
               Just pid <- [losingTo ev]
               pure (pid, DamageEvent.amount ev)
           )
-      loseLife pid n = State.modify' (Game.adjustLife pid (negate n))
-  Foldable.for_ (Map.toList damageTo) (\(pid, total) -> loseLife pid (toInteger total))
-  settledLoss <-
-    Map.fromList
-      <$> Traversable.for
-        (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList damageTo))
-        ( \(pid, total) -> do
-            loseLife pid (negate (toInteger total))
-            -- CR 614.4: with what the same event already took (Game.withDeparted).
-            n <- Event.resolveLifeLossSpent settle (Just (Maybe.fromMaybe board (Game.withDeparted board))) Set.empty LifeLossCause.ByDamage pid total
-            loseLife pid (toInteger n)
-            pure (pid, n)
-        )
+  -- CR 614.4: with what the same event already took.
+  settledLoss <- Map.fromList <$> Event.settleLosses settle (Game.eventBoard board) LifeLossCause.ByDamage damageTo
   let shareOf (seen, acc) ev = case losingTo ev of
         Just pid
           | Set.notMember pid seen -> (Set.insert pid seen, Map.findWithDefault 0 pid settledLoss : acc)
