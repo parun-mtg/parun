@@ -4288,6 +4288,12 @@ library
     Parun.Web.LobbySpec
     Parun.Web.Log
     Parun.Web.Mana
+    Parun.Web.Manabrew.Ask
+    Parun.Web.Manabrew.Host
+    Parun.Web.Manabrew.Match
+    Parun.Web.Manabrew.Paused
+    Parun.Web.Manabrew.View
+    Parun.Web.Manabrew.Wire
     Parun.Web.ManaSpec
     Parun.Web.Name
     Parun.Web.NameSpec
@@ -4309,6 +4315,8 @@ library
     Parun.Web.Side
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.WebManabrewHostSpec
+    Parun.WebManabrewSpec
     Parun.WebQuestionSpec
     Parun.Weights
     Parun.Zepto
@@ -4359,6 +4367,7 @@ library browser
     Parun.Browser
     Parun.Browser.Guest
     Parun.Browser.Hotseat
+    Parun.Browser.Manabrew
     Parun.Browser.Replay
     Parun.Browser.Shell
 
@@ -4375,7 +4384,7 @@ executable parun-web
   ghc-options:
     -no-hs-main
     -optl-mexec-model=reactor
-    "-optl-Wl,--export=start"
+    "-optl-Wl,--export=start,--export=manabrew"
 
   if !arch(wasm32)
     buildable: False

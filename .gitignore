@@ -4,6 +4,7 @@
 /.superpowers/
 /_scratch/
 /cabal.project.*
+/dist-manabrew/
 /dist-newstyle/
 /dist-opt/
 /dist-wasm/
