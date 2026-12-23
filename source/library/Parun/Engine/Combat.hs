@@ -851,7 +851,8 @@ barredAnnouncements candidates gs =
       -- teammate of the creature's controller may attack.
       beyondController oid target = not (withinControllerReach oid gs target)
       -- CR 508.1c: the creature's controller may attack only one player and that
-      -- player's planeswalkers (Teyo, Geometric Tactician), so no battle. Here
+      -- player's planeswalkers (Teyo, Geometric Tactician), so no battle
+      -- (docs/decisions/whether-teyo-leaves-battles-open-to-attack.md). Here
       -- and not in attackableBy, so everyone else still defends (CR 802.2), and
       -- a creature entering attacking is unaffected (CR 508.4c).
       soleAttackable = Map.fromSet (\pid -> PlayerEffect.soleAttackable pid gs) (Set.fromList (Maybe.mapMaybe (\oid -> Projection.controllerOf oid gs) candidates))
