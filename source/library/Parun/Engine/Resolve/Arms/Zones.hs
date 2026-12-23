@@ -1323,7 +1323,8 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             -- active team's seats in the order that team likes, each seat's members
             -- together (Event.inActiveTeamOrder): a pass making choices, and an
             -- individually processed loop, whose APNAP order (CR 608.2f) rule 805.6
-            -- modifies alike. APNAP order only: LoopOrder's other two set their own.
+            -- modifies alike. APNAP order only: LoopOrder's other two set their own,
+            -- ByController's half a fence: Zevlor's loop makes no choice pass.
             -- The nonactive teams keep seat order:
             -- docs/decisions/whether-a-nonactive-team-names-its-players-order.md.
             overMembers observable run state

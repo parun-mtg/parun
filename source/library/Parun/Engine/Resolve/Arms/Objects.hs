@@ -890,7 +890,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         let copiers = let named = Slots.playerRefPlayers legal resolving source controller gs copierRef in filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)
             originals = Common.copyStackSubjects legal resolving controller source gs ref
             copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
-            overCopiers act = Event.inActiveTeamOrder (\_ _ -> copies > 0 && not (Foldable.null originals)) copiers act []
+            overCopiers act = Event.inActiveTeamOrder (\_ _ -> True) copiers act []
         minted <- overCopiers $ \copier made -> do
           planned <- each originals $ \original ->
             -- CR 707.10's three nouns: a spell (Game.isSpell) and an activated or
