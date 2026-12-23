@@ -299,7 +299,7 @@ offerOf namer gs prompt = case prompt of
             Dividing.Parts parts -> [("parts", Reply.encode (Reply.list Reply.natural) namer (NonEmpty.toList parts))]
       )
   -- CR 615.7: each event's own amount, the points divided whole among them.
-  Prompt.AllocateDamage _ _ events share -> amounts namer prompt Nothing [("entries", R.Array (fmap (damageEvent namer) events))] (Just share, Just share) (fmap DamageEvent.amount events)
+  Prompt.AllocateDamage _ _ source events share -> amounts namer prompt (Just source) [("entries", R.Array (fmap (damageEvent namer) events))] (Just share, Just share) (fmap DamageEvent.amount events)
   -- CR 601.2c: each slot's count up to what the board supplies, from its least
   -- where that is above none, beside its legal recipients.
   Prompt.AnnounceTargets _ _ source offers ->

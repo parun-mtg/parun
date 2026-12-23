@@ -13,7 +13,9 @@
   616.1 choice: an asked division (X short of the proposed total) gives each
   event at most its proposed amount, and an unasked one gives each event its
   own amount plus whatever X has beyond the proposed total. A raised event
-  meets no more of X than that share, and the total never exceeds X. While
+  meets no more of X than that share, unless another effect leaves some of X
+  unspent (`docs/decisions/whether-two-shields-on-one-recipient-are-divided-together.md`),
+  and the total never exceeds X. While
   a later event may still draw on that surplus, how much of it a raised
   event takes, down to none, is asked as the row meets it.
 - **Rejected**: Dividing the replaced amounts: they depend on CR 616.1 choices

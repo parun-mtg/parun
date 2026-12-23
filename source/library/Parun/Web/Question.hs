@@ -1803,6 +1803,7 @@ form naming request texts picked focused typed =
             Just chooser <- picker naming request ->
               let self = foldMap (Offer.objectName shown) (Protocol.field "source" offer)
                   named key = foldMap (Offer.objectName shown) (Protocol.field key offer)
+                  with = if Text.null self then Text.empty else Text.pack " with " <> self
                   for' = if Text.null self then Text.empty else Text.pack " for " <> self
                   title' = case kind of
                     "AssignCombatDamage" -> Text.pack "Divide the combat damage."
@@ -1812,7 +1813,7 @@ form naming request texts picked focused typed =
                     "DeclareBands" -> Text.pack "Choose which attackers band together, if any."
                     "ChooseTimeTravel" -> Text.pack "Time travel: add a time counter to any of these, or remove one."
                     "ChooseWordSwap" -> Text.pack "Choose the words " <> self <> Text.pack " swaps."
-                    "AllocateDamage" -> Text.pack "Choose how much of each damage to prevent" <> inAll <> Text.pack "."
+                    "AllocateDamage" -> Text.pack "Choose how much of each damage to prevent" <> with <> inAll <> Text.pack "."
                     "AnnounceTargets" -> Text.pack "How many targets for " <> self <> Text.pack "?"
                     "ChooseStoredRerolls" -> Text.pack "Choose the stored results to reroll" <> for' <> Text.pack "."
                     "ChooseDistribution" -> Text.pack "Divide" <> for' <> inAll <> Text.pack "."

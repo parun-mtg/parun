@@ -5487,8 +5487,13 @@ questioned order tally gs threads =
 -- Reading the live board instead is proved wrong by the scenario
 -- eye-for-an-eye-added-after-a-shared-shield-takes-what-is-left.
 askSeat :: (DamageThread -> Bool) -> [DamageThread] -> [Division] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> PlayerId.PlayerId -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
-askSeat asked batch divisions allowances pid =
-  Foldable.foldlM (askAllocation asked batch) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) divisions)
+askSeat asked batch divisions allowances pid = do
+  gs <- State.gets Game.eventBoard
+  let viewOf = Projection.viewsOf gs
+      preventions = Set.fromList (fmap (\(candidate, _, _, _, _) -> ReplacementCandidate.identity candidate) (filter (\(candidate, _, _, _, _) -> Foldable.any prevents (damageRewriteOf candidate)) divisions))
+      -- A share of damage that can't be prevented stops none of it (CR 615.12).
+      stops event identity_ = Set.notMember identity_ preventions || preventable viewOf gs event
+  Foldable.foldlM (askAllocation stops asked batch) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) divisions)
 
 -- `allocations`, narrowed to the questions touching a thread `asked` admits.
 batchQuestions :: Tally -> (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> [Division]
@@ -5515,6 +5520,15 @@ batchQuestions tally asked gs batch =
 -- choice later makes of it:
 -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
 --
+-- Several rows' divisions over the same hits are made one after another, each of
+-- what the earlier ones leave of the damage as proposed, so no two shields are
+-- given the same damage:
+-- docs/decisions/whether-two-shields-on-one-recipient-are-divided-together.md.
+-- Proved by the scenarios two-healing-salves-on-one-player-stop-two-hill-giants
+-- and a-second-shield-divides-only-what-the-first-leaves. What a row's share
+-- finds taken by some other row goes back to the damage left
+-- (Event.Deal.reopened).
+--
 -- Where some of the chooser's hits wait for a later round (`asked`), which
 -- divides again what is left (`allocationPools`), only the hits settling now
 -- are asked about: how much they take, from what the waiting hits cannot
@@ -5525,48 +5539,53 @@ batchQuestions tally asked gs batch =
 -- Elided on the two readings the rule cannot tell apart: one hit, where the
 -- whole share is forced onto it, and a share large enough for every hit, where
 -- every division covers everything.
-askAllocation :: (DamageThread -> Bool) -> [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> Division -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
-askAllocation asked ordered allowances (candidate, left, pid, positions, pool) = do
+askAllocation :: (DamageEvent.DamageEvent -> CandidateId.CandidateId -> Bool) -> (DamageThread -> Bool) -> [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> Division -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+askAllocation stops asked ordered allowances (candidate, left, pid, positions, pool) = do
   gs <- State.get
   let identity_ = ReplacementCandidate.identity candidate
+      source = ReplacementCandidate.source candidate
       byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] ordered)
-      located = Maybe.mapMaybe (\i -> fmap (\thread -> (i, thread)) (Map.lookup i byPosition)) positions
-      group = fmap (fst . snd) located
+      -- Each hit less what earlier divisions stop of it.
+      unstopped i event =
+        let stopped = Foldable.sum (Map.filterWithKey (\row _ -> stops event row) (Map.findWithDefault Map.empty i allowances))
+         in event {DamageEvent.amount = DamageEvent.amount event - min (DamageEvent.amount event) stopped}
+      (covered, located) = List.partition ((== 0) . DamageEvent.amount . snd . snd) (Maybe.mapMaybe (\i -> fmap (\thread -> (i, (thread, unstopped i (fst thread)))) (Map.lookup i byPosition)) positions)
+      group = fmap (snd . snd) located
       committed = Foldable.sum (fmap (\i -> Map.findWithDefault 0 identity_ (Map.findWithDefault Map.empty i allowances)) pool)
       share = min (left - min left committed) (Foldable.sum (fmap DamageEvent.amount group))
-      (now, later) = List.partition (asked . snd) located
+      (now, later) = List.partition (asked . fst . snd) located
       record :: [(Natural.Type.Natural, Natural.Type.Natural)] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)
-      record = Foldable.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) allowances
+      record = Foldable.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) (Foldable.foldl' (\acc (i, _) -> Map.insertWith (<>) i (Map.singleton identity_ 0) acc) allowances covered)
   if Foldable.length group < 2 || share >= Foldable.sum (fmap DamageEvent.amount group)
     then pure (record (zip (fmap fst located) (spendDown share group)))
     else
       if Foldable.null later
-        then record . zip (fmap fst located) <$> divide pid gs share group
+        then record . zip (fmap fst located) <$> divide source pid gs share group
         else do
-          let nowEvents = fmap (fst . snd) now
-              laterEvents = fmap (fst . snd) later
+          let nowEvents = fmap (snd . snd) now
+              laterEvents = fmap (snd . snd) later
               laterTotal = Foldable.sum (fmap DamageEvent.amount laterEvents)
               lo = share - min share laterTotal
               hi = min share (Foldable.sum (fmap DamageEvent.amount nowEvents))
           taken <-
             if hi > lo
               then do
-                answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid (ReplacementCandidate.source candidate) lo NumberFloor.Least (Just hi) Set.empty)
+                answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid source lo NumberFloor.Least (Just hi) Set.empty)
                 pure (max lo (min hi answer))
               else pure hi
-          nowDivision <- divide pid gs taken nowEvents
+          nowDivision <- divide source pid gs taken nowEvents
           pure (record (zip (fmap fst now) nowDivision <> zip (fmap fst later) (spendDown (share - taken) laterEvents)))
 
 -- CR 615.7: `askAllocation`'s division of `share` over `group`, asked where two
 -- or more divisions differ.
-divide :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> [DamageEvent.DamageEvent] -> Game.Type.Game [Natural.Type.Natural]
-divide pid gs share group =
+divide :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> [DamageEvent.DamageEvent] -> Game.Type.Game [Natural.Type.Natural]
+divide source pid gs share group =
   let canonical = spendDown share group
    in if Foldable.length group < 2 || share >= Foldable.sum (fmap DamageEvent.amount group)
         then pure canonical
         else do
-          answer <- Game.choose (Prompt.AllocateDamage (Decide.deciderFor pid gs) pid group share)
+          answer <- Game.choose (Prompt.AllocateDamage (Decide.deciderFor pid gs) pid source group share)
           pure
             ( if Foldable.length answer == Foldable.length group && Foldable.sum answer == share && Foldable.and (zipWith (\n event -> n <= DamageEvent.amount event) answer group)
                 then answer
@@ -5721,6 +5740,13 @@ allocationSupply :: GameState.GameState -> ReplacementCandidate.ReplacementCandi
 allocationSupply gs candidate rewrite = case rewrite of
   DamageRewrite.PreventRemovingCounters kind -> Just (Projection.counterCount kind (ReplacementCandidate.source candidate) gs)
   _ -> remainingOf rewrite
+
+-- Whether a batch divides this row's count (`allocationPools`) and some of it is
+-- left; a spanning ceiling with none left is never offered (`ceilingLeft`).
+hasCountdown :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Bool
+hasCountdown gs candidate = case damageRewriteOf candidate of
+  Just rewrite -> spansRecipients rewrite || Foldable.any (> 0) (allocationSupply gs candidate rewrite)
+  Nothing -> False
 
 -- The damage rewrite a candidate carries, and Nothing for a candidate that
 -- rewrites some other class of event.

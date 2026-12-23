@@ -730,7 +730,7 @@ combatReplaySpec s =
         -- shared Response constructor would read a permutation as an
         -- allocation.
         Spec.it s "AllocateDamage records and replays a division" $ do
-          let p = Prompt.AllocateDamage decider S.alice allocatedDamageEvents 6
+          let p = Prompt.AllocateDamage decider S.alice oid allocatedDamageEvents 6
               answer = [4, 2] :: [Natural.Natural]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
@@ -742,7 +742,7 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "the 5 takes 5 of the 6, and the 3 takes the last 1"
-            (Replay.defaultAnswer (Prompt.AllocateDamage decider S.alice allocatedDamageEvents 6))
+            (Replay.defaultAnswer (Prompt.AllocateDamage decider S.alice oid allocatedDamageEvents 6))
             [5, 1 :: Natural.Natural]
         -- CR 601.2h's payment order, the second prompt carrying a [Natural]
         -- permutation, and discriminating against the one above for its own

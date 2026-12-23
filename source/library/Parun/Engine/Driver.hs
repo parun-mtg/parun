@@ -223,7 +223,7 @@ subjectOf prompt = case prompt of
   Prompt.ChoosePlayer _ pid _ _ -> Just pid
   Prompt.ChooseActivePlayer _ pid _ -> Just pid
   Prompt.OrderTriggers _ pid _ -> Just pid
-  Prompt.AllocateDamage _ pid _ _ -> Just pid
+  Prompt.AllocateDamage _ pid _ _ _ -> Just pid
   Prompt.ChooseReplacement _ pid _ -> Just pid
   Prompt.ChooseDredge _ pid _ _ -> Just pid
   Prompt.ChooseLandOrNonland _ pid _ -> Just pid
@@ -436,7 +436,7 @@ deciderOf prompt = case prompt of
   Prompt.ChoosePlayer decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseActivePlayer decider _ _ -> Just (Decider.unwrap decider)
   Prompt.OrderTriggers decider _ _ -> Just (Decider.unwrap decider)
-  Prompt.AllocateDamage decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.AllocateDamage decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReplacement decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseSacrifices decider _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseExilesFromGraveyard decider _ _ _ _ -> Just (Decider.unwrap decider)

@@ -599,7 +599,7 @@ aimAtBobChoosing src p = case p of
 -- RECIPIENT.
 orderedBy :: [Recipient.Recipient] -> Prompt.Prompt r -> r
 orderedBy wanted p = case p of
-  Prompt.AllocateDamage _ _ events share ->
+  Prompt.AllocateDamage _ _ _ events share ->
     S.allocateInOrder (\e -> Maybe.fromMaybe (Foldable.length wanted) (List.elemIndex (DamageEvent.target e) wanted)) events share
   _ -> S.identityAnswer p
 

@@ -1336,7 +1336,7 @@ defaultAnswer p = case p of
   -- CR 615.7: spending the countdown down the batch in its own order is always
   -- a legal division -- the one parun made before the division became the
   -- shielded side's to choose.
-  Prompt.AllocateDamage _ _ events countdown ->
+  Prompt.AllocateDamage _ _ _ events countdown ->
     snd (Traversable.mapAccumL (\left event -> let spend = min left (DamageEvent.amount event) in (left - spend, spend)) countdown events)
   -- CR 601.2h: likewise, and it is the cost's PRINTED order -- what parun paid in
   -- before the order became the payer's to choose.

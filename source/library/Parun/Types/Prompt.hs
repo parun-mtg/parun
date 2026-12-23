@@ -850,9 +850,10 @@ data Prompt r where
   OrderTriggers :: Decider.Decider -> PlayerId.PlayerId -> [TriggerEntry.TriggerEntry] -> Prompt [Natural.Natural]
   -- | CR 615.7: how much of a counted shield's or redirect's remaining points
   -- goes to each of two or more simultaneous damage events it covers, one
-  -- Natural per offered event and the payload's Natural what there is to
-  -- divide; asked only where two or more divisions differ.
-  AllocateDamage :: Decider.Decider -> PlayerId.PlayerId -> [DamageEvent.DamageEvent] -> Natural.Natural -> Prompt [Natural.Natural]
+  -- Natural per offered event, each at what the divisions already made leave
+  -- of it; the ObjectId is the effect's source and the payload's Natural what
+  -- there is to divide; asked only where two or more divisions differ.
+  AllocateDamage :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> [DamageEvent.DamageEvent] -> Natural.Natural -> Prompt [Natural.Natural]
   -- | CR 616.1: which of the applicable replacement effects applies next, an
   -- index into the candidates, re-asked per iteration (CR 616.1f); elided
   -- where the candidates are indistinguishable in effect and, where

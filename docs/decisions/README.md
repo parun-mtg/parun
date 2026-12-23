@@ -285,6 +285,7 @@ exist and on an entry the index misses.
 - [Whether a one-use replacement covers every simultaneous hit](whether-a-one-use-replacement-covers-every-simultaneous-hit.md)
 - [Which simultaneous hits the chosen of two one-use replacements covers](which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md)
 - [Whether one choice between damage replacements covers simultaneous damage](whether-one-choice-between-damage-replacements-covers-simultaneous-damage.md)
+- [Whether two shields on one recipient are divided together](whether-two-shields-on-one-recipient-are-divided-together.md)
 - [Whether a reversed craft activation fires Market Gnome](whether-a-reversed-craft-activation-fires-market-gnome.md)
 - [Whether "players being attacked" are only the attacking player's](whether-players-being-attacked-are-only-the-attacking-players.md)
 - [Whose planeswalker an opponent "attacked" this turn](whose-planeswalker-an-opponent-attacked-this-turn.md)

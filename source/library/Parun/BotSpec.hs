@@ -587,7 +587,7 @@ spec s registry = Spec.describe s "Bot" $ do
   -- hit taking at most its own damage.
   Spec.it s "allocates a shield every way that spends it" $ do
     let hit n = DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) n 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Noncombat False
-    Spec.assertEqWith s "shares" (drawn (Prompt.AllocateDamage decider S.alice [hit 2, hit 3] 3)) (Set.fromList [[0, 3], [1, 2], [2, 1]])
+    Spec.assertEqWith s "shares" (drawn (Prompt.AllocateDamage decider S.alice oid [hit 2, hit 3] 3)) (Set.fromList [[0, 3], [1, 2], [2, 1]])
 
   -- Each candidate the caller found legal, CR 118.13's payable routes included.
   Spec.it s "picks any one of the offer" $ do
