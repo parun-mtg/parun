@@ -61,9 +61,6 @@
               "player": "Opponent"
             }
           },
-          "functionsFrom": [
-            "Graveyard"
-          ],
           "modal": {
             "modes": [
               {

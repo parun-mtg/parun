@@ -49,6 +49,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -56,13 +57,18 @@ import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.MillTrigger as MillTrigger
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
+import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
@@ -88,6 +94,7 @@ condition =
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
       Grammar.before "When " lacking,
+      exerting,
       befalling (noting (\s -> s {Scope.befallen = [Target.hostSlot]}) (Grammar.before "At the beginning of " hosted))
     ]
 
@@ -184,21 +191,9 @@ recurring =
       against role other verb =
         noting (\s -> s {Scope.antecedent = [Target.selfSlot], Scope.joint = [other]}) $
           Grammar.embed (fighting role) fought (Grammar.before (Reference.self <> verb) (Cost.articled Noun.Permanent))
-      deals kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind (Set.fromList (fmap (DamageRecipient.Player . PlayerRef.Relative) recipients)) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
-      combat = Just DamageKind.Combat
-      life direction = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
-      permanent slot verb make match = Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs slot (foldMap Noun.conjuncts (match c))}) . about [slot] $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included]) (" " <> verb))
-      -- "That player", of a creature an opponent controls.
-      theirs slot fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
+      life direction who = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger direction who (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)
       -- Of one that entered, whoever controls it now (CR 603.2).
       under = noting (\s -> if Maybe.isJust (Scope.whom s) then s {Scope.whom = Nothing, Scope.person = Just Trigger.thatPlayer} else s)
-      another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
-      -- The source is named whatever it is by then (CR 700.7).
-      included =
-        Grammar.partial
-          (\f -> Just (Filter.Or [Filter.IsSource, f]))
-          (\f -> case f of Filter.Or [Filter.IsSource, g] -> Just g; _ -> Nothing)
-          another
       -- The same as two events, the source's own and any other's.
       apart verb event make match =
         Reference.laxly . about [Target.becameSlot] $
@@ -252,15 +247,13 @@ recurring =
               "becomes blocked"
               (\f -> TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Attacker f BlockCount.Once PairwiseFrame.Source Batching.EachOccurrence Nothing))
               (\c -> case c of TriggerCondition.Blocks t | BlockTrigger.count t == BlockCount.Once -> Just (BlockTrigger.creature t); _ -> Nothing),
-          own "enters or deals combat damage to a player" (TriggerCondition.AnyOf [enters, deals combat [PlayerRelation.AnyPlayer]]),
-          befalling $ own "deals combat damage to a player" (deals combat [PlayerRelation.AnyPlayer]),
-          befalling $ own "deals combat damage to an opponent" (deals combat [PlayerRelation.Opponent]),
-          befalling $ own "deals damage to a player" (deals Nothing [PlayerRelation.AnyPlayer]),
-          befalling $ own "deals damage to an opponent" (deals Nothing [PlayerRelation.Opponent]),
-          own "deals damage" (deals Nothing []),
-          own "is dealt damage" (TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime)),
-          Grammar.exactly "you gain life" (life LifeDirection.Gained),
-          Grammar.exactly "you lose life" (life LifeDirection.Lost),
+          own "enters or deals combat damage to a player" (TriggerCondition.AnyOf [enters, deals ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)))]),
+          damaging,
+          suffering,
+          amounting (Grammar.exactly "you gain life" (life LifeDirection.Gained PlayerRelation.You)),
+          amounting (Grammar.exactly "you lose life" (life LifeDirection.Lost PlayerRelation.You)),
+          amounting (befalling (Grammar.exactly "an opponent gains life" (life LifeDirection.Gained PlayerRelation.Opponent))),
+          amounting (befalling (Grammar.exactly "an opponent loses life" (life LifeDirection.Lost PlayerRelation.Opponent))),
           Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing))),
           under (uncurry (permanent Target.becameSlot "enters") entering),
           uncurry (apart "enters" enters) entering,
@@ -275,6 +268,92 @@ recurring =
             (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
           Grammar.before "you cast " (castBy (ControllerRelation.Related PlayerRelation.You))
         ]
+
+-- | "~ or another creature".
+another :: Grammar Noun.Conjunct
+another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
+
+-- | An event befalling a permanent of a description, which "it" names after it.
+permanent :: SlotName.SlotName -> String -> (Noun.Conjunct -> TriggerCondition.TriggerCondition) -> (TriggerCondition.TriggerCondition -> Maybe Noun.Conjunct) -> Grammar TriggerCondition.TriggerCondition
+permanent slot verb make match =
+  let -- "That player", of a creature an opponent controls.
+      theirs fs = Monad.guard (Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)) fs) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself slot)
+      -- The source is named whatever it is by then (CR 700.7).
+      included =
+        Grammar.partial
+          (\f -> Just (Filter.Or [Filter.IsSource, f]))
+          (\f -> case f of Filter.Or [Filter.IsSource, g] -> Just g; _ -> Nothing)
+          another
+   in Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
+        . about [slot]
+        $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included]) (" " <> verb))
+
+-- | An event in an amount, which "that much" is after it (CR 603.2).
+amounting :: Grammar a -> Grammar a
+amounting = noting (\s -> s {Scope.much = Just (Quantity.InSlot Target.thatMuchSlot)})
+
+deals :: ActingPermanent.ActingPermanent -> Maybe DamageKind.DamageKind -> Set.Set (DamageRecipient.DamageRecipient Keyword.Keyword) -> TriggerCondition.TriggerCondition
+deals actor kind recipients = TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger actor kind recipients Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+
+-- | What the source is attached to, as an event names it.
+attached :: String -> (ActingPermanent.ActingPermanent -> TriggerCondition.TriggerCondition) -> Grammar TriggerCondition.TriggerCondition
+attached verb make =
+  let c = make (ActingPermanent.Matching (Filter.HasAttached Filter.IsSource))
+   in Grammar.partial (const (Just c)) (\x -> Monad.guard (x == c) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.after Reference.host (" " <> verb))
+
+-- | "~ deals combat damage to a player", "equipped creature deals damage"
+-- (CR 120).
+damaging :: Grammar TriggerCondition.TriggerCondition
+damaging =
+  let players = DamageRecipient.Player . PlayerRef.Relative
+      permanents t = DamageRecipient.Permanent t (Filter.And [])
+      -- Whom "that player" is, or that "that creature" is the one dealt damage.
+      person = noting (\s -> s {Scope.person = Just Trigger.thatPlayer, Scope.whom = Nothing})
+      victim = noting (\s -> s {Scope.antecedent = [], Scope.befallen = [Target.becameSlot], Scope.called = [], Scope.whom = Nothing})
+      recipients =
+        [ (" to a player", [players PlayerRelation.AnyPlayer], person),
+          (" to an opponent", [players PlayerRelation.Opponent], person),
+          (" to a player or planeswalker", [players PlayerRelation.AnyPlayer, permanents CardType.Planeswalker], id),
+          (" to a player or battle", [players PlayerRelation.AnyPlayer, permanents CardType.Battle], id),
+          (" to a creature", [permanents CardType.Creature], victim),
+          ("", [], id)
+        ]
+      each (literal, whom, noted) (word, kind) =
+        let verb = "deals " <> word <> literal
+            event actor = deals actor kind (Set.fromList whom)
+            -- Only what is on the battlefield deals combat damage (CR 510.1).
+            matching = Monad.guard (kind == Just DamageKind.Combat) *> [permanent Trigger.combatDamager verb (event . ActingPermanent.Matching) (\c -> case c of TriggerCondition.DealsDamage t | ActingPermanent.Matching f <- DamageTrigger.actor t -> Just f; _ -> Nothing)]
+         in amounting (noted (Grammar.choice (own verb (event ActingPermanent.Self) : about [Trigger.combatDamager] (attached verb event) : matching)))
+   in Grammar.choice (each <$> recipients <*> [("combat damage", Just DamageKind.Combat), ("damage", Nothing)])
+
+-- | "~ is dealt damage", "you're dealt damage" (CR 120).
+suffering :: Grammar TriggerCondition.TriggerCondition
+suffering =
+  let dealt kind recipient = TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage recipient kind Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime)
+      matched c = case c of
+        TriggerCondition.IsDealtDamage t | ActingPermanent.Matching f <- DealtDamage.recipient (PermanentIsDealtDamage.dealt t) -> Just f
+        _ -> Nothing
+      player kind = TriggerCondition.PlayerIsDealtDamage (PlayerIsDealtDamage.watching (DealtDamage.MkDealtDamage (PlayerScope.Related PlayerRelation.You) kind Nothing))
+      each (what, kind) =
+        [ own ("is dealt " <> what) (dealt kind ActingPermanent.Self),
+          about [Target.becameSlot] (attached ("is dealt " <> what) (dealt kind)),
+          permanent Target.becameSlot ("is dealt " <> what) (dealt kind . ActingPermanent.Matching) matched,
+          Grammar.exactly ("you're dealt " <> what) (player kind)
+        ]
+   in amounting (Grammar.choice (Foldable.concatMap each [("damage", Nothing), ("combat damage", Just DamageKind.Combat)]))
+
+-- | "When you do", after "you may exert ~ as it attacks" (CR 701.43d), which
+-- 'Parun.Oracle.passages' leaves a passage of its own.
+exerting :: Grammar TriggerCondition.TriggerCondition
+exerting = about [Target.selfSlot] (Grammar.exactly "When you do" exerted)
+
+exerted :: TriggerCondition.TriggerCondition
+exerted =
+  TriggerCondition.PermanentActs
+    PermanentActsTrigger.MkPermanentActsTrigger
+      { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = PermanentAction.Exert, PermanentActed.permanent = ActingPermanent.Self, PermanentActed.revealed = Nothing, PermanentActed.spent = (), PermanentActed.payer = Nothing},
+        PermanentActsTrigger.batching = Batching.EachOccurrence
+      }
 
 -- | What one of a filter's permanents may be called: "Hero", "land".
 nounsOf :: Noun.Conjunct -> [Text.Text]

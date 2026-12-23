@@ -2,7 +2,7 @@
   "faces": [
     {
       "delayedAbilities": {
-        "deal 2 damage when you do": {
+        "when you do": {
           "condition": {
             "type": "Reflexive"
           },
@@ -155,7 +155,7 @@
                   {
                     "type": "ArmDelayedTrigger",
                     "value": {
-                      "name": "deal 2 damage when you do"
+                      "name": "when you do"
                     }
                   }
                 ],

@@ -183,27 +183,7 @@
                       "cost": {
                         "components": [
                           {
-                            "type": "TapPermanents",
-                            "value": {
-                              "count": {
-                                "type": "Fixed",
-                                "value": 1
-                              },
-                              "whichPermanents": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "IsSource"
-                                  },
-                                  {
-                                    "type": "Not",
-                                    "value": {
-                                      "type": "IsTapped"
-                                    }
-                                  }
-                                ]
-                              }
-                            }
+                            "type": "TapThis"
                           }
                         ],
                         "mana": []

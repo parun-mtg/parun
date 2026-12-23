@@ -2780,6 +2780,7 @@ library
     Parun.Oracle.Predefined
     Parun.Oracle.Predicate
     Parun.Oracle.Prose
+    Parun.Oracle.Reflexive
     Parun.Oracle.Replacement
     Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability

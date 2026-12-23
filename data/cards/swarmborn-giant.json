@@ -141,15 +141,14 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "PermanentsDealDamageToPlayer",
+            "type": "PlayerIsDealtDamage",
             "value": {
-              "anyController": true,
-              "filter": {
-                "type": "And",
-                "value": []
-              },
-              "kind": "Combat",
-              "recipient": "You"
+              "dealt": {
+                "kind": "Combat",
+                "recipient": {
+                  "type": "You"
+                }
+              }
             }
           },
           "modal": {
