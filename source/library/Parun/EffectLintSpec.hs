@@ -2564,26 +2564,24 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Vig, Simic Visionary Avatar) and a card played under PlayAsCopy (Dakkon
   -- Blackblade Avatar) copy one.
   Spec.it s "no effect makes a permanent a copy of a random reference card" $ do
-    ps <- S.allPrintings s corpus
     let becomesRandom effect = case effect of
           Effect.BecomeCopy x -> case BecomeCopy.original x of
             CopyOriginal.AtRandom _ -> True
             _ -> False
           _ -> False
-        offends = Foldable.any (Foldable.any becomesRandom . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
-    Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+        offenders = fmap fst (filter (Foldable.any (Foldable.any becomesRandom . CardSpec.surveyedAuthoredEffects) . snd) pool)
+    Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
   -- Unprinted: one target of several, or every target alike, changed at random
   -- (ChangeTargets' AtRandom under ChangeCount.One or EveryAlike), neither of
   -- which draws; Grip of Chaos reselects a single target.
   Spec.it s "no card changes one target, or every target alike, at random" $ do
-    ps <- S.allPrintings s corpus
     let undrawn effect = case effect of
           Effect.ChangeTargets x -> ChangeTargets.count x /= ChangeCount.Every && ChangeTargets.selection x == CardSelection.AtRandom
           _ -> False
-        offends = Foldable.any (Foldable.any undrawn . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
-    Spec.assertEqWith s "a random change of targets draws each target apart" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+        offenders = fmap fst (filter (Foldable.any (Foldable.any undrawn . CardSpec.surveyedAuthoredEffects) . snd) pool)
+    Spec.assertEqWith s "a random change of targets draws each target apart" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored Grip of Chaos offends under either count.
     let doctored count = Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) count Nothing [] CardSelection.AtRandom)
     Spec.assertBool s (undrawn (doctored ChangeCount.One)) "a random one-target change offends"
@@ -2591,28 +2589,26 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
   -- with a count other than one); Garth One-Eye copies one.
   Spec.it s "no card copies more than one unchosen name" $ do
-    ps <- S.allPrintings s corpus
     let severalUnchosen effect = case effect of
           Effect.OfferNamedCopy x -> case OfferNamedCopy.names x of
             NamedCopySource.Unchosen _ -> OfferNamedCopy.count x /= 1
             NamedCopySource.AtRandom _ -> False
             NamedCopySource.SameManaCostAs _ _ -> False
           _ -> False
-        offends = Foldable.any (Foldable.any severalUnchosen . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
-    Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+        offenders = fmap fst (filter (Foldable.any (Foldable.any severalUnchosen . CardSpec.surveyedAuthoredEffects) . snd) pool)
+    Spec.assertEqWith s "an unchosen-name copy is one copy" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored two-copy Garth offends.
     Spec.assertBool s (severalUnchosen (Effect.OfferNamedCopy (OfferNamedCopy.MkOfferNamedCopy (NamedCopySource.Unchosen (pure (CardName.MkCardName (Text.pack "Terror")))) 2 CastOffer.defaultValue Nothing CopyChoice.CastOne))) "two unchosen copies offend"
   -- Unprinted: anything but a mana-spent read aimed at a payment's mana
   -- (Binding.paidMana), which names no object, so it would read the resolving
   -- object itself (Parun.Engine.Quantity's AgainstSlot arm).
   Spec.it s "no card aims anything but a mana-spent read at a payment's mana" $ do
-    ps <- S.allPrintings s corpus
-    let offends = Foldable.any (Foldable.any (Foldable.any misaimedAtPaidMana . effectQuantities) . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
-    Spec.assertEqWith s "a payment's mana is read only for the mana spent" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    let offends effect = Foldable.any misaimedAtPaidMana (effectQuantities effect)
+    Spec.assertEqWith s "a payment's mana is read only for the mana spent" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedAuthoredEffects) . snd) pool)) []
     -- Not vacuous: Balduvian Fallen's {B}-or-{R} count passes, and a number
     -- aimed there offends, nested under a sum too.
     fallen <- S.printingOf s registry "Balduvian Fallen"
-    Spec.assertBool s (Foldable.any (Foldable.any (Monoid.getAny . foldMap (Monoid.Any . againstPaidMana) . effectQuantities) . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card fallen)) && not (offends fallen)) "Balduvian Fallen reads its payment and passes"
+    Spec.assertBool s (Foldable.any (Foldable.any (Monoid.getAny . foldMap (Monoid.Any . againstPaidMana) . effectQuantities) . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card fallen)) && not (Foldable.any (Foldable.any offends . CardSpec.cardAuthoredEffects) (Card.Type.faces (Printing.card fallen)))) "Balduvian Fallen reads its payment and passes"
     let aimed = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.paidMana (Quantity.Type.Literal 1))
     Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.Type.Literal 1) aimed)))) "a literal aimed at a payment's mana offends"
     Spec.assertBool s (misaimedAtPaidMana (Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot Binding.producedMana (Quantity.Type.ManaSpent ManaSpent.Total)))) "a count of a tap's mana offends"
@@ -4430,10 +4426,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- offender list is a fact about what those rows say rather than about the pool
   -- reaching TurnUpR at all.
   Spec.it s "no printing authors a turn-up procedure condition (CR 702.37b)" $ do
-    ps <- S.allPrintings s corpus
-    let writes p = CardSpec.anyFace (Foldable.any p . CardSpec.cardReplacementEffects) . Printing.card
-        offenders = filter (writes turnUpRequiringOffends) ps
-        rows = filter (writes isTurnUpR) ps
+    let writing p = fmap fst (filter (Foldable.any (Foldable.any p . CardSpec.surveyedReplacementEffects) . snd) pool)
+        offenders = writing turnUpRequiringOffends
+        rows = writing isTurnUpR
     Spec.assertBool s (not (Foldable.null rows)) "the pool prints a turn-up replacement at all (Gift of Doom, Bubble Smuggler)"
     Spec.assertEqWith s "requiring is baked by the engine, never authored" (fmap (S.nameOf . Printing.card) offenders) []
   -- The sweep passes because the pool is authored correctly, so the REJECTING
@@ -5033,8 +5028,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- counted share (Nils, Discipline Enforcer's "that creature"), and
   -- Parun.Engine.BlockCost.costsOn binds nothing. See combatShareSlotOffends.
   Spec.it s "a combat cost's counted share aims only at the slot its frame binds" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted (Foldable.any combatShareSlotOffends . combatShareSlots) . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (Foldable.any combatShareSlotOffends . combatShareSlots) . snd) pool)
     Spec.assertEqWith s "no counted share aims at a slot nothing binds" (fmap (S.nameOf . Printing.card) offenders) []
     nils <- S.printingOf s registry "Nils, Discipline Enforcer"
     myr <- S.printingOf s registry "Myr Prototype"

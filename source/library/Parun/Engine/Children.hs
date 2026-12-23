@@ -4,6 +4,7 @@ module Parun.Engine.Children where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -1291,9 +1292,14 @@ destroyedPermanentsChildren c permanents = case permanents of
   DestroyedPermanents.Destroyed named -> DestroyedPermanents.Destroyed <$> onSlot c named
   DestroyedPermanents.Died named -> DestroyedPermanents.Died <$> onSlot c named
 
+-- | 'effectChildren' gathering a list, for 'listFaceChildren''s reason.
+listEffectChildren :: EffectChildren card ability (Const.Const [a]) -> Effect.Effect card ability -> [a]
+listEffectChildren c = Const.getConst . effectChildren c
+
 -- | An Effect's immediate children, each through its visitor. A nested
 -- effect is handed to onEffect and not descended here.
 effectChildren :: (Applicative f) => EffectChildren card ability f -> Effect.Effect card ability -> f (Effect.Effect card ability)
+{-# SPECIALIZE effectChildren :: EffectChildren card ability (Const.Const [a]) -> Effect.Effect card ability -> Const.Const [a] (Effect.Effect card ability) #-}
 effectChildren c effect = case effect of
   Effect.DealDamage (DealDamage.MkDealDamage parts dealer dealers excess tally damaged excessTally unpreventable) ->
     fmap Effect.DealDamage (DealDamage.MkDealDamage <$> traverse (damagePartChildren c) parts <*> traverse (onSlot c) dealer <*> traverse (onObjectRef c) dealers <*> pure excess <*> traverse (onSlot c) tally <*> traverse (onSlot c) damaged <*> traverse (onSlot c) excessTally <*> pure unpreventable)
@@ -3650,6 +3656,7 @@ faceLeaves =
 
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
+{-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
 faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices optionalCosts modeCosts modeChooser maximumX minimumX definedX chosenPlayer alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
@@ -3717,6 +3724,11 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (faceHandAction c) openingHandActions
     <*> traverse (faceHandAction c) gameStartActions
     <*> traverse (faceSpecialAction c) specialActions
+
+-- | What each of a face's children answers, in order: 'faceChildren' gathering
+-- a list. Monomorphic so the unoptimized test layer calls the specialized walk.
+listFaceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> [a]
+listFaceChildren c = Const.getConst . faceChildren c
 
 -- | A card's children: each of its faces (CR 712.6), whole.
 cardChildren :: (Applicative f) => (Face.Face Card.Card -> f (Face.Face Card.Card)) -> Card.Card -> f Card.Card
