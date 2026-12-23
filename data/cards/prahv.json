@@ -25,7 +25,8 @@
             }
           },
           "effect": {
-            "type": "CantAttackWithCreatures"
+            "type": "CantAttackWithCreatures",
+            "value": {}
           },
           "scope": {
             "type": "You"

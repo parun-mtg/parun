@@ -365,6 +365,15 @@ namedUncut given gs ref =
         PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.Targeted ability target) -> do
           oid <- slotObject given slot
           Monad.mfilter (not . Foldable.null) (Just (Game.targetedBy ability target (acquisitionOf given oid) oid gs))
+        -- CR 607.2d: every chosen player but the one the inner slot names,
+        -- through the same look-back. Unanswered where that slot names no one
+        -- player. Sower of Discord's scenarios prove it.
+        PlayerRef.ChosenPlayerOfBound slot (PlayerChoice.OtherChosenPlayers named') -> do
+          oid <- slotObject given slot
+          chosen <- Game.choiceWithLastKnown Chosen.Players (acquisitionOf given oid) oid gs
+          case slotPlayers given named' of
+            Just [pid] -> Just (Set.toList (Set.delete pid (Game.chosenPlayersAmong chosen)))
+            _ -> Nothing
         PlayerRef.ChosenPlayerOfBound slot choice -> fmap pure (slotObject given slot >>= \oid -> Game.choiceWithLastKnown Chosen.Players (acquisitionOf given oid) oid gs >>= Map.lookup choice)
         -- CR 508.6: the players controlling a creature attacking the player a
         -- slot names, narrowed by the printed relation -- Curse of Vitality's

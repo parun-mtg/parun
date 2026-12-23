@@ -2741,7 +2741,7 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.YouChoose _ _ -> pure effect
   PlayerEffect.BlocksFromPiles -> pure effect
   PlayerEffect.ExilesFoundWhileSearching -> pure effect
-  PlayerEffect.CantAttackWithCreatures -> pure effect
+  PlayerEffect.CantAttackWithCreatures _ -> pure effect
   PlayerEffect.CostToAttack cost -> PlayerEffect.CostToAttack <$> playerAttackCost c cost
   PlayerEffect.CostToBlock cost -> PlayerEffect.CostToBlock <$> playerBlockCost c cost
   PlayerEffect.CantCastMatching filter_ amount -> PlayerEffect.CantCastMatching <$> playerFilter c filter_ <*> traverse (playerQuantity c) amount
@@ -2956,7 +2956,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ChoiceOf options -> EntryRewrite.ChoiceOf <$> traverse (entryOptionChildren c) options
   EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip heads tails) -> fmap EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip <$> entryOptionChildren c heads <*> entryOptionChildren c tails)
   EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
-  EntryRewrite.ChoosePlayer _ -> pure rewrite
+  EntryRewrite.ChoosePlayer _ _ -> pure rewrite
   EntryRewrite.ChooseCardNames names -> EntryRewrite.ChooseCardNames <$> replacementFilter c names
   EntryRewrite.WithCounters counters -> EntryRewrite.WithCounters <$> replacementCounters c counters
   EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters pool count) -> EntryRewrite.ChoiceOfCounters <$> (ChoiceOfCounters.MkChoiceOfCounters <$> replacementCounters c pool <*> pure count)
@@ -4268,7 +4268,7 @@ modificationChildren c modification = case modification of
       CostKeyword.Scavenge -> pure costKeyword
       CostKeyword.Unearth -> pure costKeyword
       CostKeyword.Embalm -> pure costKeyword
-      CostKeyword.Encore -> pure costKeyword
+      CostKeyword.Encore _ -> pure costKeyword
       CostKeyword.Disguise -> pure costKeyword
       CostKeyword.Blitz -> pure costKeyword
       CostKeyword.Harmonize -> pure costKeyword

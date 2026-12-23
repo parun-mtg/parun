@@ -74,8 +74,8 @@ data AttackCost = MkAttackCost
     -- half against the permanent that printed it.
     perAttacker :: PerCreature.PerCreature,
     -- | Which attacks the cost is on -- CR 508.1b's announcement judged against
-    -- the source's controller. Ghostly Prison's family protects that player
-    -- alone; Sphere of Safety's protects their planeswalkers too. See
+    -- the source's controller. Ghostly Prison protects that player alone,
+    -- Onakke Oathkeeper their planeswalkers alone, Sphere of Safety both. See
     -- Parun.Types.AttackCostScope.
     scope :: AttackCostScope.AttackCostScope,
     -- | CR 611.3a's "as long as" -- Archangel of Tithes' "as long as this

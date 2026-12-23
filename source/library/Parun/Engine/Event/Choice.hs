@@ -34,6 +34,7 @@ import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
@@ -59,12 +60,17 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 -- CR 614.1c / 701.27i / 701.32b: an "as [this permanent] enters" (Stuffy
 -- Doll), "as [this permanent] transforms" (Shinryu, Transcendent Rival) or "as
 -- you set this scheme in motion" (Bow to My Command) choice of a player in the
--- relation, made by the object's controller and written to
--- ObjectChoices.players, NOT to the copiable snapshot -- see
--- EntryRewrite.ChoosePlayer.
-choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ObjectId.ObjectId -> Game.Type.Game ()
-choosePlayerAs candidate relation oid = do
+-- relation, made by the object's controller other than the earlier ordinals'
+-- (Sower of Discord's ruling, 2018-07-13: two different players) and written to
+-- ObjectChoices.players at the ordinal, replacing it and every later one, NOT
+-- to the copiable snapshot -- see EntryRewrite.ChoosePlayer.
+choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> ChoiceOrdinal.Type.ChoiceOrdinal -> PlayerRelation.PlayerRelation -> ObjectId.ObjectId -> Game.Type.Game ()
+choosePlayerAs candidate ordinal relation oid = do
   gs <- State.get
+  let earlier choice = case choice of
+        PlayerChoice.ChosenPlayer other -> other < ordinal
+        _ -> False
+      taken = foldMap (Game.chosenPlayersAmong . Map.filterWithKey (\choice _ -> earlier choice)) (Game.choiceWithLastKnown Chosen.Players (Game.acquisitionOf oid gs) oid gs)
   picked <- case Projection.controllerOf oid gs of
     -- Unreachable, and defensive for ChoiceOf's reason: the object is on the
     -- battlefield (an entering one is materialized before the entry loop
@@ -76,9 +82,12 @@ choosePlayerAs candidate relation oid = do
     -- choose from is a board CR 104.2a has already ended the game on, and
     -- chooses nobody, the posture designateProtector takes for a battle
     -- with no legal protector.
-    Just controller -> Players.chooseOne controller oid Nothing (Players.offer controller gs relation)
+    Just controller -> Players.chooseOne controller oid Nothing (filter (\x -> Set.notMember x taken) (Players.offer controller gs relation))
   Replacement.consume (ReplacementCandidate.identity candidate)
-  let withPick held = case Map.alter (const picked) PlayerChoice.ChosenPlayer (Maybe.fromMaybe Map.empty held) of
+  let replaced choice = case choice of
+        PlayerChoice.ChosenPlayer other -> other >= ordinal
+        _ -> False
+      withPick held = case Map.alter (const picked) (PlayerChoice.ChosenPlayer ordinal) (Map.filterWithKey (\choice _ -> not (replaced choice)) (Maybe.fromMaybe Map.empty held)) of
         chosen | Map.null chosen -> Nothing
         chosen -> Just chosen
   State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) withPick oid g

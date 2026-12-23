@@ -58,6 +58,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Cause as Cause
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -659,6 +660,7 @@ blankScratch =
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
       Scratch.thrownBeside = Seq.empty,
+      Scratch.thrownFor = Nothing,
       Scratch.rerolling = Set.empty,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.openSearches = Seq.empty,
@@ -1301,9 +1303,14 @@ currentChoice :: Chosen.Chosen a -> ObjectId.ObjectId -> GameState.GameState -> 
 currentChoice field oid gs = Map.lookup (acquisitionOf oid gs) . choicesIn field . Object.chosen =<< lookupObject oid gs
 
 -- | CR 607.2d: "the chosen player" of this object's current abilities
--- (PlayerChoice.ChosenPlayer), Nothing where it chose nobody.
+-- (PlayerChoice.ChosenPlayer), its first, Nothing where it chose nobody.
 chosenPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-chosenPlayerOf oid gs = Map.lookup PlayerChoice.ChosenPlayer =<< currentChoice Chosen.Players oid gs
+chosenPlayerOf oid gs = Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) =<< currentChoice Chosen.Players oid gs
+
+-- | CR 607.2d: every player a record of choices holds as "the chosen player",
+-- one per ordinal (Sower of Discord's two).
+chosenPlayersAmong :: Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId -> Set.Set PlayerId.PlayerId
+chosenPlayersAmong choices = Set.fromList (Maybe.mapMaybe (\ordinal -> Map.lookup (PlayerChoice.ChosenPlayer ordinal) choices) [minBound .. maxBound])
 
 -- | CR 607.5: `change` the choice `field` holds for the abilities acquired as
 -- `acquisition`, on the live object, else on its last known information (CR
@@ -2292,6 +2299,26 @@ prepareSpellOf = faceUpCopiable (copiableOf PC.prepare Card.prepareFace)
 halvesOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Card.Type.Card
 halvesOf = faceUpCopiable halvesCardOf
 
+-- CR 709.5 / 709.5c: is this object's copiable rules text a set of HALVES it
+-- copied, to be read against its own unlocked designations? The fork
+-- Parun.Engine.Projection.View.copiableSnapshotOf and `manaCostFacesOf` below
+-- both make, so the values and the mana value agree.
+--
+-- The BATTLEFIELD conjunct is resolveFaceFor's own, which is what makes the
+-- two agree: only there do CR 709.5c's designations exist for the subtraction to
+-- read, so a card in a graveyard that became a copy of a Room keeps reading the
+-- frozen snapshot, which is CR 709.4's combined view of the copied card.
+--
+-- The second disjunct is a spell cast as one of its stamp's halves, or as its
+-- Adventure or Omen half (CR 709.3b, 716.3b, 721.3b): it has only that half's
+-- characteristics, which resolveFaceFor hands the seed.
+--
+-- `obj` is the object as stored, and `snapshot` its stamp as layer 1a leaves it.
+derivesFromCopiedHalves :: Object.Object -> PC.ProjectedCharacteristics -> Bool
+derivesFromCopiedHalves obj snapshot =
+  (Maybe.isJust (PC.halves snapshot) && Object.zone obj == Zone.Battlefield)
+    || Maybe.isJust (copiedHalfOf obj)
+
 -- The face of the card an object is showing. Nothing when the id is unknown or
 -- the object has no card behind it (an ability on the stack, CR 405.1).
 --
@@ -2393,19 +2420,33 @@ faceUpFaceOf oid gs = do
 -- mana value that falls out is CR 202.3a's 0. It is asked FIRST, ahead of the
 -- meld read, for the same reason: a face-down permanent has the listed
 -- characteristics and nothing else, however many cards represent it.
+--
+-- CR 707.2 / 709.5: an object rebuilt from copied halves has the mana costs
+-- those halves leave showing and none of its own card's, so it too is asked
+-- ahead of both the meld read (CR 202.3c) and the front face (CR 202.3b).
+-- data/scenarios/room's "CR 709.5, 202.3a" and "CR 709.5, 202.3c" and
+-- data/scenarios/conjure's "CR 709.3b, 202.3d" prove it.
 manaCostFacesOf :: ObjectId.ObjectId -> GameState.GameState -> Seq.Seq (Face.Face Card.Type.Card)
-manaCostFacesOf oid gs = case fmap Object.facing (lookupObject oid gs) of
-  Just (Facing.FaceDown state) -> Seq.singleton (Card.faceDownFace (FaceDownState.listed state))
-  _ -> case fmap (meldComponentsOf . Object.source) (lookupObject oid gs) of
-    -- CR 202.3c: each COMPONENT's front face, and never the combined face the
-    -- rest of the object's characteristics come off (CR 713.5c) -- that face
-    -- prints no mana cost of its own, and CR 202.3a's exception for a melded
-    -- permanent is what keeps the 0 it would otherwise have off the answer.
-    Just components | not (Seq.null components) -> foldMap (frontFaceOfPrinting gs) components
-    _ -> Seq.fromList . Maybe.maybeToList $ do
-      printing <- printingOfObject oid gs
-      let card = Printing.card printing
-      Just (Card.manaCostFace card (resolveFaceFor (lookupLayerOne oid gs) card))
+manaCostFacesOf oid gs =
+  let copiedHalvesFace = do
+        obj <- lookupObject oid gs
+        layered <- lookupLayerOne oid gs
+        stamp <- copyStampOf layered
+        Monad.guard (derivesFromCopiedHalves obj stamp)
+        faceOfObject gs layered
+   in case fmap Object.facing (lookupObject oid gs) of
+        Just (Facing.FaceDown state) -> Seq.singleton (Card.faceDownFace (FaceDownState.listed state))
+        _ | Just face <- copiedHalvesFace -> Seq.singleton face
+        _ -> case fmap (meldComponentsOf . Object.source) (lookupObject oid gs) of
+          -- CR 202.3c: each COMPONENT's front face, and never the combined face the
+          -- rest of the object's characteristics come off (CR 713.5c) -- that face
+          -- prints no mana cost of its own, and CR 202.3a's exception for a melded
+          -- permanent is what keeps the 0 it would otherwise have off the answer.
+          Just components | not (Seq.null components) -> foldMap (frontFaceOfPrinting gs) components
+          _ -> Seq.fromList . Maybe.maybeToList $ do
+            printing <- printingOfObject oid gs
+            let card = Printing.card printing
+            Just (Card.manaCostFace card (resolveFaceFor (lookupLayerOne oid gs) card))
 
 -- `componentsOf` NARROWED to CR 731.2's own subject, which is a merged permanent
 -- and nothing else, TOP TO BOTTOM. meldComponentsOf below is the same narrowing

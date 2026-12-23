@@ -284,7 +284,7 @@ rootedWardings forest piker pacifism wardings ashaya wardingsFirst =
 -- The Grove makes the Wild Growth a nonbasic land, which moves it into Blood
 -- Moon's set, so Blood Moon depends on the Grove (CR 613.8a) and its Mountain
 -- lands last in either order. Two land-subtype setters on one board is what
--- makes CR 305.7's gate (Projection.appliedSetEffects) ask whether the Grove
+-- makes CR 305.7's gate (Projection.landTypesSettled) ask whether the Grove
 -- reaches the Wild Growth -- a question about the Forest, read through
 -- Projection.baseView.
 entwinedGrove :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Bool -> (ObjectId.ObjectId, ObjectId.ObjectId, GameState.GameState)
@@ -1645,8 +1645,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertBool s (not (Set.member Subtype.Type.Island (Filter.subtypes view))) "and no land type there either"
 
   -- CR 612.1 reaching the OTHER read-point of the same affected clause: CR 305.7's
-  -- ability strip, which Projection.setLandSubtypeEffects gathers and
-  -- Projection.liveGiven answers. The layer fold above decides what a subtype
+  -- ability strip, which Projection.landTypesSettled answers. The layer fold above decides what a subtype
   -- BECOMES; this gate decides whose rules-text abilities survive, and the two must
   -- agree about which permanents Conversion names.
   --

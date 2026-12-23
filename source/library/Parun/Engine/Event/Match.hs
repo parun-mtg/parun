@@ -1583,12 +1583,17 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- With orTheirPlaneswalkers, CR 120.3c's planeswalker recipient too
         -- (dealtToRelated); on the turns the scope names (CR 102.1).
+        --
+        -- The players are read off `atEvent` (CR 603.10): a bearer the same
+        -- damage kills (CR 704.3) still names them, as
+        -- data/scenarios/damage/cr-113-7a-sower-of-discord-that-dies-to-the-same-damage-still-triggers.json
+        -- proves.
         TriggerCondition.PlayerIsDealtDamage watched -> case event of
           GameEvent.DamageDealt ev ->
             let dealt = PlayerIsDealtDamage.dealt watched
              in admitsTurn (PlayerIsDealtDamage.scope watched)
                   && Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) ev
-                  && dealtToRelated board atEvent gs (\pid -> PlayerEffect.inScopeWithin (Just bearer) (Just you) pid you gs (DealtDamage.recipient dealt)) (PlayerIsDealtDamage.orTheirPlaneswalkers watched) (DamageEvent.target ev)
+                  && dealtToRelated board atEvent gs (\pid -> PlayerEffect.inScopeWithin (Just bearer) (Just you) pid you atEvent (DealtDamage.recipient dealt)) (PlayerIsDealtDamage.orTheirPlaneswalkers watched) (DamageEvent.target ev)
           _ -> False
         -- CR 726.2: a creature dealt combat damage to the crown's holder, who is "you" --
         -- the ability's controller (Event.Trigger.inherentTriggers). The damager is

@@ -28,6 +28,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.CoEntering as CoEntering
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.EntryR as EntryR
@@ -89,7 +90,7 @@ bloodthirstSpec s _ =
 -- reads an object's choices after a zone change, and a recast asks again.
 stuffyDollSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stuffyDollSpec s registry =
-  let chosenOn oid g = Game.lookupObject oid g >>= Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . ObjectChoices.players . Object.chosen
+  let chosenOn oid g = Game.lookupObject oid g >>= Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) . Map.findWithDefault Map.empty Acquisition.Own . ObjectChoices.players . Object.chosen
       -- alice casts the Doll off five Mountains on a three-seat board and answers
       -- the choice with `who`, pinned to a PlayerId rather than an index.
       castDoll :: Printing.Printing -> Printing.Printing -> PlayerId.PlayerId -> (GameState.GameState, Maybe ObjectId.ObjectId)
@@ -118,7 +119,7 @@ stuffyDollSpec s registry =
               Spec.assertEqWith
                 s
                 "CR 400.7 the rebuilt object forgot the player it chose"
-                (fmap (Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . ObjectChoices.players . Object.chosen . Object.newIncarnation) (Game.lookupObject dollId gs))
+                (fmap (Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) . Map.findWithDefault Map.empty Acquisition.Own . ObjectChoices.players . Object.chosen . Object.newIncarnation) (Game.lookupObject dollId gs))
                 (Just Nothing)
             _ -> Spec.assertFailure s "the Doll did not reach the battlefield"
 

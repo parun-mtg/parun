@@ -139,7 +139,7 @@ removal row = case AttachRestriction.spares row of
 -- minted, each asked as a refusal or as a removal.
 barredBy :: (AttachRestriction.AttachRestriction -> AttachRestriction.AttachRestriction) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 barredBy narrow pcs subject host gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- Forced at most once, and only by a board on which some permanent
       -- actually declares a prohibition.
@@ -155,7 +155,7 @@ barredBy narrow pcs subject host gs =
         -- Every permanent in almost every game.
         [] -> False
         restrictions ->
-          Projection.liveAfterLayers setEffs source gs
+          Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             && Foldable.any (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
       fromRestriction source changes printed =

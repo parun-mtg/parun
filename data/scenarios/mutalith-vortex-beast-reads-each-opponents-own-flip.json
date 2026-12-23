@@ -73,6 +73,97 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "CallCoin",
+            "offer": {
+              "member": [
+                "Player",
+                "bob"
+              ],
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "CallCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "CallCoin",
+            "offer": {
+              "member": [
+                "Player",
+                "carol"
+              ],
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "CallCoin",
+          "with": "Heads"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "CallCoin",
+            "offer": {
+              "member": [
+                "Player",
+                "dave"
+              ],
+              "options": [
+                "Heads",
+                "Tails"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "CallCoin",
@@ -87,17 +178,6 @@
       "do": {
         "Answer": {
           "prompt": "FlipCoin",
-          "with": "Heads"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "CallCoin",
           "with": "Heads"
         }
       },
@@ -110,17 +190,6 @@
         "Answer": {
           "prompt": "FlipCoin",
           "with": "Tails"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "CallCoin",
-          "with": "Heads"
         }
       },
       "player": "alice",

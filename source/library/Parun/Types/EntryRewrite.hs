@@ -8,6 +8,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.ChoiceOfCounters as ChoiceOfCounters
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.EntersWith as EntersWith
 import qualified Parun.Types.EntryFlip as EntryFlip
@@ -61,9 +62,8 @@ data EntryRewrite ability effect
     ChoiceByCoinFlip EntryFlip.EntryFlip
   | -- | CR 614.1c / Painter's Servant, Callous Oppressor: a player in this relation to the controller, picked by the controller, chooses this quality as this enters.
     ChooseQuality PlayerRelation.PlayerRelation (ChosenQuality.ChosenQuality Keyword.Keyword)
-  | -- | CR 614.1c / Stuffy Doll, Booby Trap: choose a player in this relation to
-    -- the controller as this enters, written to ObjectChoices.players.
-    ChoosePlayer PlayerRelation.PlayerRelation
+  | -- | CR 614.1c / 607.2d: the controller chooses a player in this relation to them, other than the earlier choices', written to ObjectChoices.players at the ordinal, replacing it and every later one (Stuffy Doll, Sower of Discord).
+    ChoosePlayer ChoiceOrdinal.ChoiceOrdinal PlayerRelation.PlayerRelation
   | -- | CR 614.1c with CR 201.4a / Null Chamber: this object's controller and one
     -- opponent each choose a card name matching the Filter, both written to
     -- ObjectChoices.names.

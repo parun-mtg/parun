@@ -161,7 +161,12 @@
                                   ]
                                 }
                               },
-                              "scope": "Controller",
+                              "scope": {
+                                "type": "Protecting",
+                                "value": [
+                                  "OfPlayer"
+                                ]
+                              },
                               "subject": {
                                 "type": "Matching",
                                 "value": {
@@ -233,7 +238,12 @@
                                   ]
                                 }
                               },
-                              "scope": "Controller",
+                              "scope": {
+                                "type": "Protecting",
+                                "value": [
+                                  "OfPlayer"
+                                ]
+                              },
                               "subject": {
                                 "type": "Matching",
                                 "value": {

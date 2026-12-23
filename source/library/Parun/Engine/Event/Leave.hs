@@ -25,7 +25,6 @@ import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry.Type
@@ -38,7 +37,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -181,7 +179,7 @@ permissionRiders src gs played =
 staticGrantsTo :: ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Type.Card]
 staticGrantsTo spell gs =
   let priced modification = case modification of
-        Modification.GainKeywordAtManaCost keyword -> Modification.GainKeyword (Keyword.withCost keyword (Cost.MkCost (PC.manaCost (Projection.project spell gs)) []))
+        Modification.GainKeywordAtManaCost keyword -> Modification.GainKeyword (Keyword.withCost keyword (Just (Projection.project spell gs)))
         _ -> modification
       row (src, ts, modification) =
         ContinuousEffect.MkContinuousEffect

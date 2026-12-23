@@ -375,6 +375,7 @@ withoutAnnouncement before entry between closed =
         throwing <- one (Scratch.throwing . GameState.scratch)
         rethrowRequested <- one (Scratch.rethrowRequested . GameState.scratch)
         thrownBeside <- one (Scratch.thrownBeside . GameState.scratch)
+        thrownFor <- one (Scratch.thrownFor . GameState.scratch)
         rerolling <- one (Scratch.rerolling . GameState.scratch)
         pendingShuffles <- one (Scratch.pendingShuffles . GameState.scratch)
         openSearches <- one (Scratch.openSearches . GameState.scratch)
@@ -479,6 +480,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.throwing = throwing,
                     Scratch.rethrowRequested = rethrowRequested,
                     Scratch.thrownBeside = thrownBeside,
+                    Scratch.thrownFor = thrownFor,
                     Scratch.rerolling = rerolling,
                     Scratch.pendingShuffles = pendingShuffles,
                     Scratch.openSearches = openSearches,

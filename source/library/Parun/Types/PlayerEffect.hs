@@ -32,6 +32,7 @@ import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.PlayAsCopy as PlayAsCopy
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -248,8 +249,9 @@ data PlayerEffect
     -- row's "you" may play those cards, spending mana as though it were mana of
     -- any color.
     ExilesFoundWhileSearching
-  | -- | CR 508.1c / Angelic Arbiter: this player can't attack with creatures.
-    CantAttackWithCreatures
+  | -- | CR 508.1c / Angelic Arbiter, Teyo, Geometric Tactician: this player can't
+    -- attack with creatures, except the neighbor given and planeswalkers they control.
+    CantAttackWithCreatures (Maybe Neighbor.Neighbor)
   | -- | CR 508.1d / 508.1h / 611.2c / Forbidding Spirit, War Tax: creatures
     -- attacking this player, or what the cost's scope names beside them, cost
     -- this to attack; under EveryAttack, this player's attacking creatures do

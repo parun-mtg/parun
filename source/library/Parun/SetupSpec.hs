@@ -61,6 +61,7 @@ import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ControlClock as ControlClock
@@ -526,7 +527,7 @@ dirtied pid object =
           { ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Blue),
             ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Forest),
             ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton pid (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
-            ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.ChosenPlayer pid)
+            ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid)
           },
       Object.face = Just (CardName.MkCardName (Text.pack "Mountain")),
       Object.turnedOverAt = Just (Timestamp.MkTimestamp 1),

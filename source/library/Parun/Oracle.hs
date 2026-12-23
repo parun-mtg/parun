@@ -373,7 +373,7 @@ described face =
       -- Free: a spell's next sentence may open a paragraph (CR 113.3a).
       broken t =
         t : do
-          (before, after) <- Text.breakOnAll (Text.pack ". ") t
+          (before, after) <- Text.Extra.breakOnAll ('.' :| " ") t
           heading <- Text.empty : headings
           pure (before <> Text.pack ".\n" <> heading <> Text.drop 2 after)
       phrased = do
