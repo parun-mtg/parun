@@ -8,8 +8,8 @@ module Parun.StickerSheets where
 import qualified Data.ByteString as ByteString
 import qualified Data.List as List
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Parun.Codec.StickerSheet as StickerSheet
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Directory as Directory
@@ -24,7 +24,7 @@ rootIn dataRoot = DataRoot.unwrap dataRoot <> "/sticker-sheets"
 -- | What a sheet file's bytes mean, Parun.Registry.parseCard's posture.
 parse :: ByteString.ByteString -> Either Text.Text StickerSheet.Type.StickerSheet
 parse bytes = do
-  contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+  contents <- Encoding.Extra.decodeUtf8 bytes
   Common.parse contents >>= Codec.decode StickerSheet.codec
 
 -- | Every sheet file in a root, ascending by path, Parun.Registry.loadRoot's

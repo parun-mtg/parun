@@ -12,13 +12,13 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified Data.Traversable as Traversable
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified GHC.Stats as Stats
 import qualified Numeric.Natural as Natural
 import qualified Parun.Benchmark.Config as Config
 import qualified Parun.Benchmark.Flag as Flag
 import qualified Parun.CommandLine as CommandLine
+import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common

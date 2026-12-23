@@ -6,8 +6,8 @@ module Parun.Weights where
 
 import qualified Data.ByteString as ByteString
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Parun.Codec.Weights as Weights.Codec
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Types.Weights as Weights
@@ -17,5 +17,5 @@ load :: FilePath -> IO (Either Text.Text Weights.Weights)
 load path = do
   bytes <- ByteString.readFile path
   pure $ do
-    contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+    contents <- Encoding.Extra.decodeUtf8 bytes
     Common.parse contents >>= Codec.decode Weights.Codec.codec

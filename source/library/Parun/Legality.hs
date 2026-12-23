@@ -19,7 +19,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.Format as Format.Codec
 import qualified Parun.Codec.Legality as Legality.Codec
@@ -34,6 +33,7 @@ import qualified Parun.Engine.PregameExile as PregameExile.Engine
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RuleFamily as RuleFamily.Engine
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Ingest as Ingest
@@ -696,7 +696,7 @@ loadFormat root name
 
 decodeWith :: Codec.Codec a -> ByteString.ByteString -> Either Text.Text a
 decodeWith codec bytes = do
-  contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+  contents <- Encoding.Extra.decodeUtf8 bytes
   Common.parse contents >>= Codec.decode codec
 
 -- | A table as data/legalities.json holds it: Parun.Codec.LegalityTable's

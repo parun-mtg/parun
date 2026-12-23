@@ -32,6 +32,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonSchema.Define as Define
@@ -1106,8 +1107,8 @@ scenarioCase s registry path =
         -- cabal sdist packs a ustar archive, whose name field holds 100 bytes.
         Spec.assertBool s (ByteString.length (Encoding.encodeUtf8 (Text.pack name)) <= 100) (path <> ": a file name of at most 100 bytes")
         bytes <- ByteString.readFile path
-        case Encoding.decodeUtf8' bytes of
-          Left problem -> Spec.assertFailure s (path <> ": " <> show problem)
+        case Encoding.Extra.decodeUtf8 bytes of
+          Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
           Right contents -> case Common.parse contents of
             Left problem -> Spec.assertFailure s (path <> ": " <> Text.unpack problem)
             Right value -> Spec.assertEqWith s (path <> ": matches the scenario schema") (Validate.validate scenarioSchema value) []

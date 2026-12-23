@@ -12,10 +12,10 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Printing as Printing
 import qualified Parun.Codec.Schema as Schema
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
@@ -46,7 +46,9 @@ spec s dataRoot = Spec.describe s "Parun.Cards" $ do
   -- the other format's branch, and stops matching once the key its own root
   -- requires is dropped.
   Spec.it s "schema" $ do
-    let parsed path = either (Left . Text.pack . show) Common.parse . Encoding.decodeUtf8' <$> ByteString.readFile path
+    let parsed path = do
+          bytes <- ByteString.readFile path
+          pure (Encoding.Extra.decodeUtf8 bytes >>= Common.parse)
         without key value = case value of
           Value.Object o -> Value.Object (Object.MkObject (filter ((/= Text.pack key) . String.unwrap . Pair.name) (Object.unwrap o)))
           _ -> value
@@ -69,8 +71,8 @@ checkFile s root schema path = do
   -- khabal-ghoul.json's "á". Not parseCard alone -- this case wants the decoded
   -- JSON value to compare against, not only a Card.
   bytes <- ByteString.readFile path
-  case Encoding.decodeUtf8' bytes of
-    Left err -> Spec.assertFailure s (path <> ": not valid UTF-8: " <> show err)
+  case Encoding.Extra.decodeUtf8 bytes of
+    Left err -> Spec.assertFailure s (path <> ": " <> Text.unpack err)
     Right contents ->
       case Common.parse contents of
         Left err -> Spec.assertFailure s (path <> ": " <> Text.unpack err)
