@@ -42,7 +42,7 @@
             "label": "top1"
           },
           {
-            "card": "Island",
+            "card": "Shock",
             "label": "top2"
           },
           {
@@ -117,7 +117,7 @@
     "turn": 1
   },
   "description": "Duelist's Flame pumps a blocked creature, which looks at as many cards as the damage it deals a player and casts one free",
-  "note": "Three trample damage looks at three cards, so the Bolt third from the top is in reach; bob loses 3 to combat and 3 to it.",
+  "note": "Three trample damage looks at three cards, so the Bolt third from the top is in reach. Alice may not exile the Shock beside it, which goes to the bottom; bob loses 3 to combat and 3 to the Bolt.",
   "timeline": [
     {
       "do": {
@@ -189,6 +189,20 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "ChooseCardsFromAmong",
+          "with": [
+            "$top2",
+            "$top3"
+          ]
+        }
+      },
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseCardsFromAmong",
@@ -256,6 +270,19 @@
           "count": 1,
           "player": "alice",
           "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Shock",
+          "count": 1,
+          "player": "alice",
+          "zone": "Library"
         }
       },
       "player": "alice",

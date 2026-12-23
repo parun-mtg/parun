@@ -100,6 +100,13 @@
                                     "value": "Artifact"
                                   },
                                   {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  {
                                     "type": "HeldByBound",
                                     "value": {
                                       "holder": "Controller",
@@ -126,6 +133,13 @@
                                   {
                                     "type": "HasCardType",
                                     "value": "Creature"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
                                   },
                                   {
                                     "type": "HeldByBound",
@@ -156,6 +170,13 @@
                                     "value": "Enchantment"
                                   },
                                   {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  {
                                     "type": "HeldByBound",
                                     "value": {
                                       "holder": "Controller",
@@ -182,6 +203,13 @@
                                   {
                                     "type": "HasCardType",
                                     "value": "Planeswalker"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
                                   },
                                   {
                                     "type": "HeldByBound",
@@ -280,6 +308,13 @@
                                     "value": "Artifact"
                                   },
                                   {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  {
                                     "type": "HeldByBound",
                                     "value": {
                                       "holder": "Controller",
@@ -302,6 +337,13 @@
                                   {
                                     "type": "HasCardType",
                                     "value": "Creature"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
                                   },
                                   {
                                     "type": "HeldByBound",
@@ -328,6 +370,13 @@
                                     "value": "Enchantment"
                                   },
                                   {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  {
                                     "type": "HeldByBound",
                                     "value": {
                                       "holder": "Controller",
@@ -350,6 +399,13 @@
                                   {
                                     "type": "HasCardType",
                                     "value": "Planeswalker"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
                                   },
                                   {
                                     "type": "HeldByBound",

@@ -73,6 +73,10 @@
             "label": "peg"
           },
           {
+            "card": "Divination",
+            "label": "div"
+          },
+          {
             "card": "Island",
             "label": "i"
           }
@@ -110,7 +114,7 @@
     "turn": 1
   },
   "description": "CR 701.20 / 701.9 Noxious Vapors: each player reveals their hand, chooses one card of each color from it, then discards all other nonland cards",
-  "note": "Alice holds two red cards and bob holds two black ones: each keeps one of them and discards the other, keeps the one card of every other color they hold, and keeps every land; alice's Forest and bob's Island are lands, never discarded.",
+  "note": "Alice holds two red cards and bob holds two black ones: each keeps one of them and discards the other, keeps the one card of every other color they hold, and keeps every land; alice's Forest and bob's Island are lands, never discarded. A lone card of a color is chosen without being asked: neither player may decline to keep it.",
   "timeline": [
     {
       "do": {
@@ -137,10 +141,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$hg"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$hg"
         }
       },
       "player": "alice",
@@ -150,36 +152,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$bears"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$peg"
-          ]
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseAnyNumberOfPermanents",
-          "with": [
-            "$wc"
-          ]
+          "prompt": "ChoosePermanent",
+          "with": "$wc"
         }
       },
       "player": "bob",
@@ -281,6 +255,19 @@
       "check": {
         "Count": {
           "card": "Island",
+          "count": 1,
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Divination",
           "count": 1,
           "player": "bob",
           "zone": "Hand"

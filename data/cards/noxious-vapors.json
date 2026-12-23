@@ -63,13 +63,6 @@
                                 "type": "InSlot",
                                 "value": "player"
                               },
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              },
                               "filter": {
                                 "type": "And",
                                 "value": [
@@ -97,13 +90,6 @@
                               "chooser": {
                                 "type": "InSlot",
                                 "value": "player"
-                              },
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
                               },
                               "filter": {
                                 "type": "And",
@@ -133,13 +119,6 @@
                                 "type": "InSlot",
                                 "value": "player"
                               },
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              },
                               "filter": {
                                 "type": "And",
                                 "value": [
@@ -168,13 +147,6 @@
                                 "type": "InSlot",
                                 "value": "player"
                               },
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
-                              },
                               "filter": {
                                 "type": "And",
                                 "value": [
@@ -202,13 +174,6 @@
                               "chooser": {
                                 "type": "InSlot",
                                 "value": "player"
-                              },
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
                               },
                               "filter": {
                                 "type": "And",
