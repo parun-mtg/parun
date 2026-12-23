@@ -1261,7 +1261,10 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 614.1c: "enters with your choice of ..." (Boot Nipper, Grimdancer).
       -- The controller picks the kinds one at a time, each pick leaving the
       -- pool before the next, as the permanent enters, so a copy entering makes
-      -- its own choice. The arm above's funnel places the chosen kinds.
+      -- its own choice. The arm above's funnel places the chosen kinds. A kind
+      -- the permanent can't have put on it is not offered (CR 614.17d), proved by
+      -- the scenario
+      -- counter-restriction/cr-614-17d-tizerus-charger-escaping-under-blightbeetle-takes-flying-unasked.
       EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters pool) count) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
@@ -1271,7 +1274,7 @@ apply settle batch applied batchPrevented candidate event =
                 _ ->
                   Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.EnteringWith oid)) controller offered
                     >>= maybe (pure []) (\kind -> (kind :) <$> pick (n - 1 :: Natural.Type.Natural) (filter (/= kind) offered))
-          chosen <- pick count (Map.keys pool)
+          chosen <- pick count (filter (Counters.takes gs oid) (Map.keys pool))
           Counters.placeEntryCounters candidate oid (Map.restrictKeys pool (Set.fromList chosen))
         pure (Just event)
       -- CR 614.1c: "[This permanent] enters with [counters] ... and with
@@ -1830,17 +1833,13 @@ apply settle batch applied batchPrevented candidate event =
                 -- "For each creature card exiled this way": the cards that reached
                 -- exile, one choice of kind each.
                 exiled <- State.gets (\gs2 -> filter (\x -> Set.member x (GameState.exile gs2)) (foldMap Foldable.toList arrivals))
-                Foldable.for_ (NonEmpty.nonEmpty kinds) $ \offeredKinds ->
-                  Foldable.for_ exiled $ \_ -> do
-                    gs2 <- State.get
-                    kind <-
-                      if Foldable.length offeredKinds == 1
-                        then pure (NonEmpty.head offeredKinds)
-                        else do
-                          answer <- Game.choose (Prompt.ChooseCounterKind (Decide.deciderFor controller gs2) controller (CounterKindFor.EnteringWith oid) offeredKinds)
-                          -- FILTERED, NOT TRUSTED (#222).
-                          pure (if Foldable.elem answer offeredKinds then answer else NonEmpty.head offeredKinds)
-                    Counters.addEnteringCounters Nothing oid kind (amount each)
+                -- A kind the permanent can't have is not offered (CR 614.17d),
+                -- proved by the scenario
+                -- counter-restriction/cr-614-17d-frankenstein-s-monster-under-blightbeetle-is-not-offered-plus-one-plus-one.
+                Foldable.for_ exiled $ \_ -> do
+                  gs2 <- State.get
+                  picked <- Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.EnteringWith oid)) controller (filter (Counters.takes gs2 oid) (Foldable.toList kinds))
+                  Foldable.for_ picked $ \kind -> Counters.addEnteringCounters Nothing oid kind (amount each)
                 pure (Just event)
       -- CR 614.1c with CR 301.5e: "as this Equipment enters, choose a creature
       -- you control it could be attached to. If you do, it enters attached to
@@ -1956,11 +1955,14 @@ apply settle batch applied batchPrevented candidate event =
       -- CR 702.136a: riot. "You may have this permanent enter with an additional
       -- +1/+1 counter on it. If you don't, it gains haste."
       --
-      -- NEVER ELIDED. A +1/+1 counter and haste are two outcomes a player can
-      -- tell apart on any board -- the whole reason the keyword exists -- so this
-      -- prompt is raised every time the entering object has a controller to ask,
-      -- the posture chooseQuality takes and not ChoiceOf's one-option
-      -- elision.
+      -- NEVER ELIDED where the counter can be put. A +1/+1 counter and haste are
+      -- two outcomes a player can tell apart on any board -- the whole reason the
+      -- keyword exists -- so this prompt is raised every time the entering object
+      -- has a controller to ask, the posture chooseQuality takes and not
+      -- ChoiceOf's one-option elision. A permanent that can't have the counter
+      -- gains haste unasked (Zhur-Taa Goblin's 2019-01-25 ruling), proved by the
+      -- scenario
+      -- counter-restriction/cr-702-136a-zhur-taa-goblin-under-blightbeetle-gains-haste-unasked.
       --
       -- The counter goes into the pending map, exactly as the WithCounters arm
       -- above does, so CR 614.16 applies to it in this same loop and Doubling
@@ -1991,7 +1993,7 @@ apply settle batch applied batchPrevented candidate event =
           Nothing -> pure (Just event)
           Just controller -> do
             let decider = Decide.deciderFor controller gs
-            answer <- Game.choose (Prompt.ChooseRiot decider controller oid)
+            answer <- if Counters.takes gs oid CounterKind.PlusOnePlusOne then Game.choose (Prompt.ChooseRiot decider controller oid) else pure OptionalDecision.Declines
             case answer of
               OptionalDecision.Exercises -> Counters.addEnteringCounters Nothing oid CounterKind.PlusOnePlusOne 1
               OptionalDecision.Declines ->
@@ -2027,7 +2029,9 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- NEVER ELIDED, for riot's reason: the counter is what turns rule 702.98a's
       -- second static ability on, so the two answers are a bigger creature that
-      -- cannot block against a smaller one that can.
+      -- cannot block against a smaller one that can. Not asked where the counter
+      -- can't be put, both answers then being one, proved by the scenario
+      -- counter-restriction/cr-702-98a-gore-house-chainwalker-under-solemnity-is-not-offered-its-counter.
       --
       -- Into the pending map, exactly as riot's is, so CR 614.16 applies in this
       -- same loop and Doubling Season sees unleash's counter.
@@ -2039,7 +2043,7 @@ apply settle batch applied batchPrevented candidate event =
           Nothing -> pure (Just event)
           Just controller -> do
             let decider = Decide.deciderFor controller gs
-            answer <- Game.choose (Prompt.ChooseUnleash decider controller oid)
+            answer <- if Counters.takes gs oid CounterKind.PlusOnePlusOne then Game.choose (Prompt.ChooseUnleash decider controller oid) else pure OptionalDecision.Declines
             case answer of
               OptionalDecision.Exercises -> Counters.addEnteringCounters Nothing oid CounterKind.PlusOnePlusOne 1
               OptionalDecision.Declines -> pure ()
@@ -2053,7 +2057,10 @@ apply settle batch applied batchPrevented candidate event =
       -- decisions are a 4/4 with the card's trigger against a 7/7 without it.
       -- The opponent choice is elided at ONE opponent, ChooseCardNames' posture in
       -- this same loop -- one option is one outcome -- and the second question is
-      -- asked at every board, since Exercises and Declines always differ.
+      -- asked wherever the counters can be put, Exercises and Declines then
+      -- differing. Where they can't be, the opponent can't have the creature enter
+      -- with them, so tribute wasn't paid (CR 702.104b), proved by the scenario
+      -- counter-restriction/cr-702-104b-pharagax-giant-under-solemnity-has-its-tribute-unpaid-unasked.
       --
       -- The ANSWER is stamped on Object.tributePaid, not the counters read back:
       -- CR 702.104b defines "tribute wasn't paid" by the opponent's DECISION, so a
@@ -2081,7 +2088,7 @@ apply settle batch applied batchPrevented candidate event =
               Nothing -> pure ()
               Just opponent -> do
                 gs2 <- State.get
-                answer <- Game.choose (Prompt.ChooseTribute (Decide.deciderFor opponent gs2) opponent oid n)
+                answer <- if Counters.takes gs2 oid CounterKind.PlusOnePlusOne then Game.choose (Prompt.ChooseTribute (Decide.deciderFor opponent gs2) opponent oid n) else pure OptionalDecision.Declines
                 case answer of
                   OptionalDecision.Declines -> pure ()
                   OptionalDecision.Exercises -> do
@@ -6659,10 +6666,7 @@ drawCardSpentReturning kind settle spent pid = do
         -- already done its own work; nothing is left to do here and nothing is
         -- recorded.
         Nothing -> pure Nothing
-        -- The drawer half: a draw step's draw Plagiarize hands to another player
-        -- is no draw of that player's draw step (CR 504.1), proved by
-        -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json.
-        Just (drawer, drawn) -> performDraw settle (drawn == DrawKind.TurnBased drawer) drawer
+        Just (drawer, drawn) -> performDraw settle drawn drawer
 
 -- The CARD a draw by this player would take: their library's top one (CR 121.1),
 -- or its bottom one where an effect says so (River Song). A token shuffled in
@@ -6679,8 +6683,8 @@ nextDraw pid gs =
 -- rule 614.11's ordering is visible: the proposal above runs BEFORE the library
 -- is looked at, which is what makes a row apply "even if no cards could be drawn
 -- because there are no cards in the affected player's library".
-performDraw :: Settle.Settle -> Bool -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
-performDraw settle turnBased pid = do
+performDraw :: Settle.Settle -> DrawKind.DrawKind -> PlayerId.PlayerId -> Game.Type.Game (Maybe ObjectId.ObjectId)
+performDraw settle kind pid = do
   gs <- State.get
   case nextDraw pid gs of
     Nothing -> do
@@ -6701,7 +6705,11 @@ performDraw settle turnBased pid = do
                 tallied = g {GameState.turn = (GameState.turn g) {TurnRegisters.drawsThisTurn = tally}}
              in -- The ordinal counts every running turn's draws (Turn.drawsThisTurn).
                 (Natural.length (Map.findWithDefault Seq.empty pid (Turn.drawsThisTurn tallied)), tallied)
-          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth turnBased)))
+          -- The drawer is asked of the kind: a draw step's draw Plagiarize hands
+          -- to another player is no draw of that player's draw step (CR 504.1),
+          -- proved by
+          -- data/scenarios/cr-504-1-orcish-bowmasters-shoots-on-bob-s-draw-step-draw-carol-s-plagiarize-takes.json.
+          State.modify' (Record.recordEvent (GameEvent.Drew (Drew.MkDrew pid nth (kind == DrawKind.TurnBased pid))))
           -- CR 121.8: drawn while a spell is being cast or an ability
           -- activated, the card is kept face down and any reveal waits for
           -- `turnUpKeptDraws`, which is handed the ordinal for the gate below.
@@ -6711,8 +6719,11 @@ performDraw settle turnBased pid = do
             -- CR 702.94a's "if it's the FIRST card you've drawn this turn",
             -- and Rowen's "the first card you draw each turn", asked off the
             -- ordinal this draw was just stamped with rather than off a second
-            -- reading of the tally.
-            Nothing -> Reveal.offerDrawReveals pid drawn nth RevealTiming.AsDrawn
+            -- reading of the tally. An opening hand is drawn before any turn
+            -- (CR 103.5, 103.8), so its first card is no turn's:
+            -- data/scenarios/mulligan/cr-702-94a-a-miracle-card-in-an-opening-hand-is-not-offered-for-reveal.json
+            -- proves it.
+            Nothing -> Monad.unless (kind == DrawKind.OpeningHand) (Reveal.offerDrawReveals pid drawn nth RevealTiming.AsDrawn)
           pure (Just drawn)
 
 -- A second door rather than a return type on `discard`, the changeZoneReturning

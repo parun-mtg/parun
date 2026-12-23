@@ -115,6 +115,18 @@
   "timeline": [
     {
       "do": {
+        "OrderTimestamps": [
+          "Snake Token",
+          "Wolf Token",
+          "Elephant Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "Cast": {
           "mana": [
             "$f1",

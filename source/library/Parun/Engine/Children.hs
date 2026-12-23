@@ -204,6 +204,7 @@ import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
@@ -1282,7 +1283,7 @@ effectChildren c effect = case effect of
   Effect.Unattach ref -> fmap Effect.Unattach (onObjectRef c ref)
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration shuffled) ->
     fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration <*> pure shuffled)
-  Effect.Draw (Draw.MkDraw who quantity named drawers) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers)
+  Effect.Draw (Draw.MkDraw who quantity named drawers counted) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
   Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->
@@ -1316,8 +1317,8 @@ effectChildren c effect = case effect of
   Effect.RedistributeLifeTotals -> pure effect
   Effect.IncreaseSpeed x -> fmap Effect.IncreaseSpeed (playerQuantityChildren c x)
   Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease who quantity floor_) -> fmap Effect.DecreaseSpeed (SpeedDecrease.MkSpeedDecrease <$> onPlayer c who <*> onQuantity c quantity <*> pure floor_)
-  Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders) ->
-    fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders)
+  Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders individually also) ->
+    fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders <*> pure individually <*> traverse (createPartChildren c) also)
   Effect.Conjure (Conjure.MkConjure quantity cards selection drafted destination named conjurer) ->
     fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> pure destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders named exceptions creator linked linkExiled) ->
@@ -1636,6 +1637,11 @@ effectChildren c effect = case effect of
 damagePartChildren :: (Applicative f) => EffectChildren card ability f -> DamagePart.DamagePart -> f DamagePart.DamagePart
 damagePartChildren c part = case part of
   DamagePart.MkDamagePart ref quantity -> DamagePart.MkDamagePart <$> onObjectRef c ref <*> onQuantity c quantity
+
+-- | One kind of token's children: its amount and its card.
+createPartChildren :: (Applicative f) => EffectChildren card ability f -> CreatePart.CreatePart card -> f (CreatePart.CreatePart card)
+createPartChildren c part = case part of
+  CreatePart.MkCreatePart quantity card -> CreatePart.MkCreatePart <$> onQuantity c quantity <*> onCard c card
 
 -- | One counter placement's children: its kinds, its amount and its ObjectRef.
 putCountersPartChildren :: (Applicative f) => EffectChildren card ability f -> PutCountersPart.PutCountersPart -> f PutCountersPart.PutCountersPart

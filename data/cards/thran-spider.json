@@ -191,81 +191,18 @@
                               }
                             ]
                           },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "riders": {
-                            "tapped": "Tapped"
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
+                          "creator": {
+                            "type": "Together",
+                            "value": [
                               {
-                                "activatedAbilities": [
-                                  {
-                                    "cost": {
-                                      "components": [
-                                        {
-                                          "type": "TapThis"
-                                        }
-                                      ],
-                                      "mana": []
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "AddMana",
-                                                  "value": {
-                                                    "production": {
-                                                      "type": "OfType",
-                                                      "value": {
-                                                        "type": "Colorless"
-                                                      }
-                                                    },
-                                                    "restriction": {
-                                                      "casts": {
-                                                        "type": "Not",
-                                                        "value": {
-                                                          "type": "HasCardType",
-                                                          "value": "Artifact"
-                                                        }
-                                                      },
-                                                      "prohibits": true
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  }
-                                ],
-                                "name": "Powerstone Token",
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Powerstone"
-                                  ],
-                                  "types": [
-                                    "Artifact"
-                                  ]
-                                }
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "opponent"
                               }
                             ]
-                          },
-                          "creator": {
-                            "type": "InSlot",
-                            "value": "opponent"
                           },
                           "quantity": {
                             "type": "Literal",

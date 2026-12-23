@@ -937,11 +937,11 @@ removalAdmitted admits removal = case admits of
 -- leaving with its owner is no such crossing (Game.leftItsZone).
 --
 -- Batching is not read here, `leaves`' reason.
-leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
-leavesZone before board gs bearer you admitsTurn t event =
+leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
+leavesZone before board atEvent gs bearer you admitsTurn t event =
   let seen revealed = case LeavesZoneTrigger.card t of
         ActingPermanent.Self -> True
-        ActingPermanent.Matching _ -> standsThrough board gs bearer || revealed
+        ActingPermanent.Matching _ -> standsThrough board atEvent bearer || revealed
    in case event of
         GameEvent.Moved m
           | ZoneChange.from (Moved.change m) == LeavesZoneTrigger.from t,
@@ -1024,7 +1024,7 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event =
       watched revealed zc = case PutIntoZoneTrigger.card t of
         ActingPermanent.Self -> ZoneChange.object zc == bearer
         ActingPermanent.Matching f ->
-          (standsThrough board gs bearer || revealed)
+          (standsThrough board atEvent bearer || revealed)
             && (putIntoZoneLooksBack t || ZoneChange.departed zc /= bearer)
             && let arrived = ZoneChange.object zc
                 in maybe False (\view -> Filter.matches context view f) (Projection.viewWithLastKnown arrived gs arrived)
@@ -1034,12 +1034,12 @@ putIntoZone context board atEvent before gs bearer you admitsTurn t event =
         _ -> False
 
 -- CR 603.10 / 113.6p: did the bearer stand through the event -- on the board
--- immediately after it, or a command-zone object whose abilities function
--- there (PlayerEffect.commandCarrier), which no such move takes away?
+-- immediately after it, or in the command zone of `atEvent`, the game filed
+-- after it, with abilities that function there (PlayerEffect.commandCarrier)?
 -- data/scenarios/planechase/the-dark-barony-sees-a-discarded-nonblack-card.json
 -- is the proof of the second.
 standsThrough :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Bool
-standsThrough board gs bearer = Map.member bearer board || PlayerEffect.commandCarrier bearer gs
+standsThrough board atEvent bearer = Map.member bearer board || PlayerEffect.commandCarrier bearer atEvent
 
 -- CR 603.10a's third and fourth families for a card leaving a zone: a card
 -- leaving a graveyard, or one put into a hand or library (CR 400.2's hidden
@@ -1763,7 +1763,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           blocks bearerContext board atEvent gs t event
             && maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) bearerContext atEvent bearer) (BlockTrigger.while t)
         TriggerCondition.Leaves t -> leaves bindings bearerContext beforeEvent gs bearer you t event
-        TriggerCondition.LeavesZone t -> leavesZone beforeEvent board gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
+        TriggerCondition.LeavesZone t -> leavesZone beforeEvent board atEvent gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
         TriggerCondition.PutIntoZone t -> putIntoZone bearerContext board atEvent beforeEvent gs bearer you (admitsTurn . PutIntoZoneTrigger.scope) t event
         -- CR 603.2c's batch reading of DealsDamage's damage to a player (Pia Nalaar,
         -- Chief Mechanic's "whenever ONE OR MORE artifact creatures you control deal

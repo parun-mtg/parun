@@ -185,6 +185,7 @@ import qualified Parun.Codec.CountersPlacedSpec
 import qualified Parun.Codec.CraftSpec
 import qualified Parun.Codec.CreateCopySpec
 import qualified Parun.Codec.CreateEmblemSpec
+import qualified Parun.Codec.CreatePartSpec
 import qualified Parun.Codec.CreateSpec
 import qualified Parun.Codec.CrewRoleSpec
 import qualified Parun.Codec.CrewSpec
@@ -358,6 +359,7 @@ spec s = do
   Parun.Codec.CraftSpec.spec s
   Parun.Codec.CreateCopySpec.spec s
   Parun.Codec.CreateEmblemSpec.spec s
+  Parun.Codec.CreatePartSpec.spec s
   Parun.Codec.CreateSpec.spec s
   Parun.Codec.CrewRoleSpec.spec s
   Parun.Codec.CoinFlipTriggerSpec.spec s

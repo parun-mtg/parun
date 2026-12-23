@@ -5105,3 +5105,12 @@ blockPartner role = case role of
   DeclaredRole.Blocked partner -> partner
   DeclaredRole.BlockedBy partner -> Just partner
   DeclaredRole.Enlisted -> Nothing
+
+-- CR 614.12 / 614.17d: does this pattern confine itself to its own source ("this
+-- permanent"), rather than naming a general subset of permanents that happens
+-- to include it? A conjunct of Filter.IsSource is the only atom that confines.
+confinedToSource :: Filter.Filter keyword -> Bool
+confinedToSource pat = case pat of
+  Filter.IsSource -> True
+  Filter.And fs -> Foldable.any confinedToSource fs
+  _ -> False

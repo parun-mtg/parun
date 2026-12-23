@@ -1241,7 +1241,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         pileOf n = ExiledPile.OfAbility (named n)
         you = PlayerRef.Relative PlayerRelation.You
         positions =
-          [ ("quantity", \n -> Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile (pileOf n) (Quantity.Type.Literal 1))) Nothing Nothing)),
+          [ ("quantity", \n -> Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile (pileOf n) (Quantity.Type.Literal 1))) Nothing Nothing Nothing)),
             ("filter", \n -> Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices you Nothing (Filter.Type.IsExiledWithSource (pileOf n)) [] (Quantity.Type.Literal 1) Nothing CardSelection.ByChoice)),
             ("permission pool", \n -> Effect.AffectPlayers (AffectPlayers.MkAffectPlayers Duration.UntilEndOfTurn (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.CastFrom (CastFromZone.MkCastFromZone (Just (InZone.MkInZone Zone.Exile (PlayerRef.Relative PlayerRelation.AnyPlayer))) (Filter.Type.And []) PermissionLimit.Unlimited PermissionVerb.Cast (PermissionPool.InExiledPile (pileOf n)) [] 0 ManaSpending.AsProduced Nothing Nothing TapState.Untapped Nothing Nothing Set.empty False False))))
           ]
@@ -1333,7 +1333,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         unlock = AbilityName.MkAbilityName (Text.pack "unlock")
         face = S.combinedFace cryptex
         you = PlayerRef.Relative PlayerRelation.You
-        reader pile = CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile (Quantity.Type.Literal 1))) Nothing Nothing))
+        reader pile = CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw you (Quantity.Type.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile (Quantity.Type.Literal 1))) Nothing Nothing Nothing))
         nameBoth = zipWith (\name ability -> ability {ActivatedAbility.name = Just name}) [evidence, unlock]
         stripped ability = if ManaAbility.isManaAbility ability then ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = filter (not . isEvidence) (Cost.Type.components (ActivatedAbility.cost ability))}} else ability
         isEvidence component = case component of
@@ -1844,7 +1844,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         sweeps = CardSpec.anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted cardOffends . snd) pool)
         -- Rule 702.70a's shape, as a targetless read of "that player".
-        tokenDrawing condition = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing))]}
+        tokenDrawing condition = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger condition (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
     Spec.assertEqWith s "no dangling triggered-ability slot" (fmap (S.nameOf . Printing.card) offenders) []
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))))) "a token's dies trigger reading thatPlayer is caught"
     Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Mint.dealsCombatDamageToAPlayer)))) "and its combat-damage trigger reading thatPlayer is accepted"
@@ -1852,7 +1852,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- permanents sacrificed as it entered, which a trigger cannot read, beside
     -- the Goblins it devoured, which it can (Voracious Dragon).
     chomper <- S.printingOf s registry "Marrow Chomper"
-    let drawingBy quantity = (S.combinedFace chomper) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) quantity Nothing Nothing))]}
+    let drawingBy quantity = (S.combinedFace chomper) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) quantity Nothing Nothing Nothing))]}
         goblins = Filter.Type.HasSubtype Subtype.Goblin
         countOf scope filter_ = Quantity.Type.Count (Count.Type.MkCount scope filter_ Aggregation.Members)
         battlefield = Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))
@@ -1871,7 +1871,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let -- Endless Cockroaches' own payload: "return it to its owner's hand".
         returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
         -- Rule 702.70a's shape, as a targetless read of "that player".
-        thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing)
+        thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing Nothing)
     Spec.assertBool
       s
       (triggeredAbilityOffends (CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) returnIt))
@@ -1928,7 +1928,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         doctored f ability =
           let modal = TriggeredAbility.modal ability
            in ability {TriggeredAbility.modal = modal {Modal.modes = Seq.adjust' f 1 (Modal.modes modal)}}
-        creatorDraws mode = mode {Mode.clauses = Mode.clauses mode |> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing)))}
+        creatorDraws mode = mode {Mode.clauses = Mode.clauses mode |> Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot creator) (Quantity.Type.Literal 1) Nothing Nothing Nothing)))}
         sameAsCreator mode = mode {Mode.targetSlots = Map.adjust (\slot -> slot {TargetSlot.filter = Just (Filter.Type.IsBound creator)}) drawer (Mode.targetSlots mode)}
         triggers = Face.triggeredAbilities (S.combinedFace shadrix)
     Spec.assertBool s (not (Foldable.any triggeredAbilityOffends triggers)) "the real card's exclusions are accepted"
@@ -2191,7 +2191,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a slot read only from a clause's condition" $ do
     let gated condition =
           Mode.MkMode
-            (Seq.fromList [Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing))), Clause.MkClause Nothing (Just condition) Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))])
+            (Seq.fromList [Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing Nothing))), Clause.MkClause Nothing (Just condition) Nothing Optionality.Mandatory Nothing False (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing Nothing)))])
             Map.empty
         atLeastOne measured = Condition.Type.Compares (Compares.MkCompares measured Comparison.AtLeast (Quantity.Type.Literal 1))
         -- "if that player has gained life this turn", the reference nested in the
@@ -2239,7 +2239,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a slot read only from inside a number" $ do
     let drawsTally ref =
           Mode.MkMode
-            (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.AnyDiscard (Filter.Type.And []) WhichTurn.ThisTurn)) ref) Nothing Nothing)))))
+            (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Tallied (TurnTally.CardsDiscarded (DiscardTally.MkDiscardTally DiscardWay.AnyDiscard (Filter.Type.And []) WhichTurn.ThisTurn)) ref) Nothing Nothing Nothing)))))
             Map.empty
     Spec.assertBool
       s
@@ -2262,7 +2262,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches a slot read only from a damage look-back's recipient" $ do
     let drawsSources ref =
           Mode.MkMode
-            (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.SourceDealtDamage (SourceDealtDamage.MkSourceDealtDamage Nothing (Set.singleton (DamageRecipient.Player ref))))) (Filter.Type.And []) Aggregation.Members)) Nothing Nothing)))))
+            (Seq.singleton (Mint.mandatory (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.SourceDealtDamage (SourceDealtDamage.MkSourceDealtDamage Nothing (Set.singleton (DamageRecipient.Player ref))))) (Filter.Type.And []) Aggregation.Members)) Nothing Nothing Nothing)))))
             Map.empty
     Spec.assertBool
       s
@@ -2323,7 +2323,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                           }
                     )
                     False
-                    (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing)))
+                    (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 1) Nothing Nothing Nothing)))
                 )
             )
             Map.empty
@@ -2399,7 +2399,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         readsAnySlot (_, ab) = not (Foldable.all (Map.null . Resolve.slotsOf) (Modal.allEffects (ActivatedAbility.modal ab)))
         offends (face, ab) = activatedAbilityOffendsGiven (CardSpec.armedReads face) ab
         sweeps = Foldable.any offends . cardAbilities
-        tokenDrawing slot = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot slot) (Quantity.Type.Literal 1) Nothing Nothing))]}
+        tokenDrawing slot = (CardSpec.vanillaFace "Token" CardSpec.instantLine) {Face.activatedAbilities = [CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot slot) (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
     Spec.assertBool s (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.triggerPlayer))) "a token's ability reading thatPlayer is caught"
     Spec.assertBool s (not (sweeps (CardSpec.mintingSpell CardSpec.createToken (tokenDrawing Binding.you)))) "and one reading you is accepted"
     -- Guards the sweep against passing vacuously, in both directions: an empty
@@ -2583,13 +2583,13 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Endless Cockroaches' payload (CR 400.7e) and rule 702.70a's, the two
         -- event slots, neither of which an activation has an event to bind.
         returnIt = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot Binding.became) Zone.Hand EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
-        thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing)
+        thatPlayerDraws = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.triggerPlayer) (Quantity.Type.Literal 1) Nothing Nothing Nothing)
         -- CR 113.7's source slot, which every activation DOES bind.
         tapSelf = Effect.Tap (Tap.plain (ObjectRef.InSlot Binding.triggerSource))
         -- An ordinary slot this ability neither declares nor mints.
         tapGhost = Effect.Tap (Tap.plain (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "ghost"))))
         -- CR 601.2b's announced value, read as a slot rather than as Quantity.X.
-        drawX = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.InSlot Binding.variableX) Nothing Nothing)
+        drawX = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.InSlot Binding.variableX) Nothing Nothing Nothing)
         -- CR 700.3c: a search over a pile the ability never binds (Phyrexian
         -- Portal's portion), its slot read through Resolve.slotsOf.
         searchGhostPile = Effect.Search Search.MkSearch {Search.searcher = PlayerRef.Relative PlayerRelation.You, Search.owner = PlayerRef.Relative PlayerRelation.You, Search.zones = Set.singleton Zone.Library, Search.outsideTheGame = False, Search.quantity = Just (Quantity.Type.Literal 1), Search.filter = Filter.Type.And [], Search.descriptions = Seq.empty, Search.upTo = False, Search.destination = SearchDestination.Hand, Search.counters = Map.empty, Search.under = Nothing, Search.subject = Nothing, Search.slot = Nothing, Search.handSlot = Nothing, Search.librarySlot = Nothing, Search.differentIn = Set.empty, Search.exactly = False, Search.andOr = False, Search.portion = Just (SearchPortion.Among (SlotName.MkSlotName (Text.pack "ghost"))), Search.selection = CardSelection.ByChoice, Search.total = Nothing, Search.sharing = Nothing}

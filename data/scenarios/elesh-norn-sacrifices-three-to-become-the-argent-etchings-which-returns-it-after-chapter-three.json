@@ -250,20 +250,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "OrderTimestamps": [
-          "Incubator Token",
-          "Incubator Token#2",
-          "Incubator Token#3",
-          "Incubator Token#4",
-          "Incubator Token#5"
-        ]
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "check": {
         "Count": {
           "card": "Grizzly Bears",

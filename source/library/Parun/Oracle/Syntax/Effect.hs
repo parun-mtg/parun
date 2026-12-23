@@ -54,6 +54,7 @@ import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamagePart as DamagePart
@@ -588,7 +589,7 @@ investigated who = Effect.Create (creating who EntryRiders.defaultValue (Quantit
 
 -- | So many of a token, created by a player.
 creating :: PlayerRef.PlayerRef -> EntryRiders.EntryRiders Quantity.Quantity Ability -> Quantity.Quantity -> Card.Card -> Create.Create Card.Card Ability
-creating who riders n card = Create.MkCreate {Create.quantity = n, Create.card = card, Create.riders = riders, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing}
+creating who riders n card = Create.MkCreate {Create.quantity = n, Create.card = card, Create.riders = riders, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
 
 -- | A change to what permanents are until end of turn (CR 611.2): power and
 -- toughness first, then keywords.
@@ -738,7 +739,7 @@ action person who =
       life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.amount " life", Grammar.before "life equal to " Count.amount]
       pair = PlayerQuantity.MkPlayerQuantity who
       draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
-      draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
+      draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
       discards = Grammar.embed (\n -> Effect.Discard (Discard.Counted CountedDiscard.MkCountedDiscard {CountedDiscard.player = who, CountedDiscard.quantity = n, CountedDiscard.discarded = Nothing, CountedDiscard.revealed = False})) (\e -> case e of Effect.Discard (Discard.Counted d) | not (CountedDiscard.revealed d) -> Just (CountedDiscard.quantity d); _ -> Nothing) (Grammar.before (verb "discard" "discards") cards)
       mills = Grammar.embed (\n -> Effect.Mill Mill.MkMill {Mill.player = who, Mill.quantity = n, Mill.tally = Nothing, Mill.slot = Nothing}) (\e -> case e of Effect.Mill m -> Just (Mill.quantity m); _ -> Nothing) (Grammar.before (verb "mill" "mills") cards)
       scries = Grammar.embed (Effect.Scry . pair) (\e -> case e of Effect.Scry q -> Just (PlayerQuantity.quantity q); _ -> Nothing) (Grammar.before (verb "scry" "scries") Number.amount)
@@ -872,20 +873,30 @@ players mood =
 performed :: Person -> PlayerRef.PlayerRef -> Grammar [Effect]
 performed person who =
   let g = action person who
-      make (n, (tapped, c)) = Effect.Create (creating who EntryRiders.defaultValue {EntryRiders.tapped = tapped} n c)
+      -- One "create" is one instruction, however many kinds it lists (CR 608.2f),
+      -- its kinds entering alike.
+      make (tapped, (n, c) :| more) = Effect.Create (creating who EntryRiders.defaultValue {EntryRiders.tapped = tapped} n c) {Create.also = fmap (uncurry CreatePart.MkCreatePart) more}
       counted es = case es of
         _ | person /= Imperative -> Nothing
-        [e@(Effect.Create c)] | Quantity.Count n <- Create.quantity c, token <- (EntryRiders.tapped (Create.riders c), Create.card c), e == make (Quantity.Count n, token) -> Just (n, (Quantity.Literal 1, token))
+        [e@(Effect.Create c)] | Quantity.Count n <- Create.quantity c, tapped <- EntryRiders.tapped (Create.riders c), e == make (tapped, (Quantity.Count n, Create.card c) :| []) -> Just (n, (Quantity.Literal 1, (tapped, Create.card c)))
         _ -> Nothing
+      alike ks = do
+        (_, (tapped, _)) :| _ <- NonEmpty.nonEmpty ks
+        Monad.guard (Foldable.all ((== tapped) . fst . snd) ks)
+        fmap ((,) tapped) (NonEmpty.nonEmpty (fmap (fmap snd) ks))
       created :: Grammar Effect
-      created = Grammar.embed make (\e -> case e of Effect.Create c -> Just (Create.quantity c, (EntryRiders.tapped (Create.riders c), Create.card c)); _ -> Nothing) Token.tokens
+      created =
+        Grammar.embed
+          make
+          (\e -> case e of Effect.Create c -> Just (EntryRiders.tapped (Create.riders c), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
+          (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" Token.tokens))
    in Grammar.choice
         [ only g,
-          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.listed "and" created)),
+          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only created)),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g),
-          Grammar.before "for each " (Grammar.partial (\(c, (q, card)) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (Quantity.Count c, card)]) counted (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
+          Grammar.before "for each " (Grammar.partial (\(c, (q, (tapped, card))) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (tapped, (Quantity.Count c, card) :| [])]) counted (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
         ]
 
 -- | Whom one of 'action''s effects is about.

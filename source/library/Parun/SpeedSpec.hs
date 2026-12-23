@@ -108,7 +108,7 @@ increaseSpec s = Spec.describe s "Increase" $ do
     Spec.assertEqWith s "alice is the active player" (TurnRegisters.activePlayer (GameState.turn logged)) S.alice
     Spec.assertEqWith s "CR 702.179d alice's speed rose once" (speedOf S.alice after) (Just (Just 2))
     Spec.assertEqWith s "one sourceless trigger was spent" (inherentTriggersSpent after) [S.alice]
-    Spec.assertEqWith s "the gather fired once per group, not once per loss" (fmap PendingTrigger.controller (Trigger.inherentTriggers (fmap (\(pid, ability) -> (TriggerSource.Sourceless, pid, ability)) (Speed.abilities logged)) (Event.unscannedGrouped logged) logged)) [S.alice, S.alice]
+    Spec.assertEqWith s "the gather fired once per group, not once per loss" (fmap PendingTrigger.controller (Trigger.inherentTriggers (fmap (\(pid, ability) -> (TriggerSource.Sourceless, pid, ability)) . Speed.abilities) (Event.unscannedGrouped logged) logged)) [S.alice, S.alice]
 
 -- Place the pending enters trigger (CR 603.3b) and resolve it. No settle
 -- afterwards: nothing on these boards has a state-based action or a further

@@ -87,6 +87,17 @@
       "turn": 1
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Jace, Cunning Castaway#2",
+          "Jace, Cunning Castaway#3"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Jace, Cunning Castaway",

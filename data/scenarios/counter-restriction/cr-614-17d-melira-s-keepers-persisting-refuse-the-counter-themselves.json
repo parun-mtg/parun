@@ -1,0 +1,131 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cauldron of Souls",
+            "label": "cauldron",
+            "ready": true
+          },
+          {
+            "card": "Melira's Keepers",
+            "label": "m"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Murder",
+            "label": "kill"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "BBB",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.17d Melira's Keepers persisting refuse the counter themselves",
+  "final": [
+    {
+      "Count": {
+        "card": "Melira's Keepers",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Counters": {
+        "count": 0,
+        "kind": {
+          "type": "MinusOneMinusOne"
+        },
+        "object": "Melira's Keepers"
+      }
+    },
+    {
+      "PowerToughness": {
+        "object": "Melira's Keepers",
+        "power": 4,
+        "toughness": 4
+      }
+    }
+  ],
+  "note": "Their ability affects only them, so it applies to their own entry: the control for the Melira scenario beside this one.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$cauldron",
+          "targets": [
+            "$m"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$kill"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

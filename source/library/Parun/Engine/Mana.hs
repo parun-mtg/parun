@@ -3662,6 +3662,64 @@ data Entry = MkEntry
     entryMakers :: Set.Set ObjectId.ObjectId
   }
 
+-- Whose payment makes a demand: the cost's own, or a mana ability's, told by what
+-- a position reads of it (payableSparing's `standing`).
+type Whose = Maybe (Maybe [SpendManaAsThough.SpendManaAsThough], [Bool])
+
+-- What a relaxation reads of one option (payableSparing's `bounded`), a demand
+-- told by whose payment makes it.
+data Weighed = MkWeighed
+  { weighedLife :: Natural.Type.Natural,
+    weighedTakes :: Map.Map (Maybe ClaimAxis.ClaimAxis) Natural.Type.Natural,
+    weighedNext :: Bool,
+    weighedDoublings :: Natural.Type.Natural,
+    weighedSupplies :: Map.Map Supply Integer,
+    weighedDemands :: Map.Map (Whose, Demand) Integer,
+    -- | Several activations eating mana, which a board may put at different
+    -- positions: what each could be. Empty for any other option.
+    weighedApart :: Apart
+  }
+  deriving (Eq, Ord)
+
+-- What an option's activations are, one by one.
+data Apart
+  = -- | These, all of them taken.
+    Each [Weighed]
+  | -- | Each one of these, which of them unsaid.
+    Among [Weighed]
+  deriving (Eq, Ord)
+
+-- What a relaxation leaves the boards it admits to (payableSparing's `picked`).
+data Bound = MkBound
+  { -- | The life the cost's own resolution pays.
+    boundLife :: Natural.Type.Natural,
+    -- | How often a board could double the pool, or Nothing for any number.
+    boundDoublings :: Maybe (Set.Set Natural.Type.Natural),
+    -- | For each set of demands asked of a board: what an option is worth, what
+    -- the pool is, and whether so much is enough at a count of doublings.
+    boundChecks :: [(Weighed -> Integer, Integer, Natural.Type.Natural -> Integer -> Bool)]
+  }
+
+-- The sets of demands a relaxation counts, each beside the supplies serving it:
+-- a payment asks for no more of a set than that (Hall's condition), the mana
+-- abilities' own demands included.
+--
+-- `servers` is the supplies serving each demand, `costs` the demands of the cost
+-- being paid. A demand no supply outside a set's own serves joins it for free, so
+-- only the sets so closed are counted; past eight demands, the mana abilities'
+-- own join no other way.
+demandSets :: (Ord demand, Ord supply) => Set.Set demand -> Map.Map demand (Set.Set supply) -> [(Set.Set demand, Set.Set supply)]
+demandSets costs servers =
+  let (ofCost, ofOthers) = Map.partitionWithKey (\demand _ -> Set.member demand costs) servers
+      distinct demands = Set.toList (Set.fromList (Map.elems demands))
+      told = distinct ofCost
+      spanning = told <> take (8 - Foldable.length told) (filter (\each -> Foldable.notElem each told) (distinct ofOthers))
+      closed = Foldable.foldl' (\sofar each -> Set.union sofar (Set.map (Set.union each) sofar)) (Set.singleton Set.empty) spanning
+      withServers set = (set, Set.unions (Map.elems (Map.restrictKeys servers set)))
+      every = Map.keysSet servers
+      sets = Set.map (\reached -> Map.keysSet (Map.filter (\serving -> Set.isSubsetOf serving reached) servers)) closed
+   in fmap withServers (every : filter (\set -> set /= every && not (Set.disjoint costs set)) (Set.toList sets))
+
 -- The resolutions of `cost` this player could actually pay right now, in
 -- `resolutions`' order -- so the head costs the least life of any of them, which
 -- is what lifeNeeded reads. NOT the resolution `spend` will take: `spend` walks
@@ -3727,8 +3785,9 @@ data Entry = MkEntry
 -- the number of colours.
 -- `any` short-circuits, so a payable cost stops at the first board that pays it,
 -- and a relaxation refuses most unpayable ones before the walk starts
--- (payableResolutionsGiven's `bounded`). One the relaxation admits still walks
--- every board, each ordered only as far as some order could pay (`possible`).
+-- (payableResolutionsGiven's `bounded`). One the relaxation admits walks the
+-- boards that meet it (`picked`), each ordered only as far as some order could
+-- pay (`possible`).
 --
 -- Clause 1 is Hall's condition: a saturating matching exists iff no set of
 -- demands outruns the supplies that could serve it. Checked directly rather than
@@ -4410,11 +4469,6 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
               Monad.guard (Foldable.all (\((before, _, _, _), (after, _, _, _)) -> Activations.times after < Activations.times before) eating)
               pure oid
           )
-      leastLife = least (fmap (\(_, _, life) -> life) costResolutions)
-      leastSize = least (fmap demandSize costResolutions)
-      least amounts = case amounts of
-        [] -> 0
-        some -> Foldable.minimum some
       -- A class's members' options are aligned, so a multiset of indices is
       -- one option for each member, the most of the first index first as
       -- sourceOptions orders them. A class taking several `blocks` a member
@@ -4527,16 +4581,31 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
               let option = together each
               pure entry {entryOption = (fst (entryOption entry), option {optionClaims = sparingAll relevant (optionClaims option)}), entryAlike = likenessOf (rootOf entry)}
             -- One or more of an object's abilities, each open once (CR 605.3c).
-            openAs late = filter (not . Foldable.null) (fmap Maybe.catMaybes (traverse (\ways -> Nothing : fmap Just ways) (Map.elems (Map.fromListWith (flip (<>)) (fmap (\each -> (fst each, [each])) late)))))
+            -- Of several alike but for the card lending them, how many and
+            -- which way each is paid; of one the object is `making`, no more
+            -- than are `unsaid`, the activations `sharing` could take them from.
+            openAs unsaid late =
+              let lent = Map.fromListWith (flip (<>)) (fmap (\(key, option) -> (key, [option])) late)
+                  likeLent (key, ways) = (Map.lookup key making, standing key, Set.intersection atRisk (ownersOf key), ways)
+                  opening ((made, _, _, ways), keys) = do
+                    let most = maybe id (\each -> min (Map.findWithDefault 0 each unsaid)) made (Natural.length keys)
+                    k <- [0 .. most]
+                    zip keys <$> boundedMultisets k (fmap (\way -> (way, k)) ways)
+               in filter (not . Foldable.null) (Foldable.concat <$> traverse opening (Map.toList (Map.fromListWith (flip (<>)) (fmap (\each -> (likeLent each, [fst each])) (Map.toList lent)))))
             -- Of objects alike, the first to leave are the ones worth catching open.
             catching taken =
-              Foldable.concat
-                <$> traverse
-                  ( \members -> do
-                      caught <- List.inits (filter (\oid -> Foldable.elem oid taken) members)
-                      Foldable.concat <$> traverse (\oid -> fmap (fmap (\each -> MkEntry {entryClass = Nothing, entryOption = each, entryGone = Set.empty, entryAlike = likenessOf (Set.singleton oid), entryLate = Just oid, entryMakers = maybe Set.empty (\made -> Map.findWithDefault Set.empty made made_) (Map.lookup (fst each) making)})) (openAs (lateOf (Map.filter (\among -> Set.isSubsetOf among (Set.fromList taken)) made_) oid))) caught
-                  )
-                  kin
+              let open = Map.filter (\among -> Set.isSubsetOf among (Set.fromList taken)) made_
+                  madeBy (key, _) = Map.lookup key making
+                  unsaid = Map.fromListWith (+) (Maybe.mapMaybe (\entry -> fmap (\made -> (made, optionTimes (snd (entryOption entry)))) (makingOf (entryOption entry))) rest)
+                  catch (left, late) oid = do
+                    opened <- openAs left (lateOf open oid)
+                    let entering each = MkEntry {entryClass = Nothing, entryOption = each, entryGone = Set.empty, entryAlike = likenessOf (Set.singleton oid), entryLate = Just oid, entryMakers = maybe Set.empty (\made -> Map.findWithDefault Set.empty made made_) (madeBy each)}
+                        used = Map.fromListWith (+) (fmap (\made -> (made, 1 :: Natural.Type.Natural)) (Maybe.mapMaybe madeBy opened))
+                    pure (Map.differenceWith (\before n -> Just (Natural.minusSaturating before n)) left used, late <> fmap entering opened)
+                  catchAmong sofar members = do
+                    caught <- List.inits (filter (\oid -> Foldable.elem oid taken) members)
+                    Foldable.foldlM catch sofar caught
+               in fmap snd (Foldable.foldlM catchAmong (unsaid, []) kin)
          in if Set.null relevant
               then [(plainly, likeness)]
               else do
@@ -4559,7 +4628,8 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
                 without caught entries_ = case entries_ of
                   [] -> Monad.guard (Foldable.null caught) *> [[]]
                   entry : more -> do
-                    (mine, theirs) <- ListUtils.nubOrd (fmap Foldable.fold (traverse (\each -> [([each], []), ([], [each])]) caught))
+                    (mine, theirs) <- fmap Foldable.fold (traverse (\alike -> fmap (\n -> List.splitAt n alike) [0 .. Foldable.length alike]) (List.group caught))
+                    Monad.guard (Natural.length mine <= optionTimes (snd (entryOption entry)))
                     option <- take 1 (filter (\option -> level (together (option : mine)) == level (snd (entryOption entry))) (snd made))
                     rest <- without theirs more
                     pure (fmap (\left -> entry {entryOption = (fst (entryOption entry), left), entryMakers = among}) (filter ((> 0) . optionTimes) [option]) <> rest)
@@ -4674,29 +4744,43 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
       -- lent its ability (CR 613.1f), which `servesAt` reads.
       --
       -- Every group at one position first: the walk stops at the first board that
-      -- pays, and those are the fewer. And the boards doubling nothing before the
-      -- others, their walk being the cheaper.
-      boards =
-        let every = boardsOver (const 1) <> (if Foldable.any ((> 1) . blocks) options then boardsOver blocks else [])
-            doubled (_, _, eating) = Foldable.any (doubling . snd . snd) eating
-         in if doubles then filter (not . doubled) every <> filter doubled every else every
+      -- pays, and those are the fewer.
+      boardsWithin bound = boardsOver (picked atOnce taggedOnce bound) <> (if Foldable.any ((> 1) . blocks) options then boardsOver (picked blocks taggedSpread bound) else [])
+      atOnce = const 1 :: [((ObjectId.ObjectId, Maybe ObjectId.ObjectId), SourceOption)] -> Natural.Type.Natural
+      (taggedOnce, taggedSpread) = (tagged atOnce, tagged blocks)
+      tagged blocksOf = fmap (fmap (\taken -> (taken, fmap (weigh . snd) taken)) . chooseTagged blocksOf) (zip [0 :: Int ..] classes)
       -- What each class is taken for, one activation on the whole board being
       -- the one a reduction of only the nth reaches.
-      picked blocksOf spent pending = case pending of
-        [] -> [[]]
-        class_ : more -> do
-          taken <- chooseTagged blocksOf class_
-          let nexts = Foldable.length (filter (optionNext . snd . snd) taken)
-          Monad.guard (nexts <= (if spent then 0 else 1))
-          fmap (taken <>) (picked blocksOf (spent || nexts > 0) more)
-      boardsOver blocksOf = do
-        chosen <- picked blocksOf False (zip [0 :: Int ..] classes)
+      --
+      -- Built a class at a time, and gone on with only while the most the classes
+      -- left could add meets every set of `bound`, at a count of doublings it
+      -- allows: `bounded`'s question of the boards starting so.
+      picked blocksOf choices bound =
+        let checks = boundChecks bound
+            allowed holds = maybe True (Foldable.any holds) (boundDoublings bound)
+            valued = fmap (fmap (\(taken, weights) -> (taken, Foldable.length (filter weighedNext weights), Foldable.sum (fmap weighedLife weights), Foldable.sum (fmap weighedDoublings weights), fmap (\(value, _, _) -> Foldable.sum (fmap value weights)) checks))) choices
+            -- What one member adds at most, spread over positions or not.
+            mostOfOne value member
+              | blocksOf member == 1 = Foldable.foldl' max 0 (fmap (value . weigh) member)
+              | otherwise = toInteger (timesOf member) * Foldable.foldl' max 0 (fmap (\each -> negate (div (negate (value (weigh each))) (max 1 (toInteger (optionTimes (snd each)))))) member)
+            mosts = fmap (\(value, _, _) -> List.scanr (\class_ rest -> rest + Foldable.sum (fmap (mostOfOne value) (sparing class_))) 0 classes) checks
+            -- The same sums, by class: after it, one for each check.
+            after = drop 1 (List.transpose mosts) <> repeat []
+            go spent paid doubledBy sums pending = case pending of
+              [] -> Monad.guard (allowed (== doubledBy)) *> [[]]
+              (each, most) : more -> do
+                (taken, nexts, owed, doublings, worths) <- each
+                Monad.guard (nexts <= (if spent then 0 else 1))
+                Monad.guard (affordable (committed + boundLife bound + paid + owed))
+                let sums' = zipWith (+) sums worths
+                    reached = doubledBy + doublings
+                Monad.guard (allowed (>= reached))
+                Monad.guard (Foldable.and (List.zipWith3 (\(_, _, enough) sofar rest -> allowed (\count -> count >= reached && enough count (sofar + rest))) checks sums' most))
+                fmap (taken <>) (go (spent || nexts > 0) (paid + owed) reached sums' more)
+         in go False 0 0 (fmap (\(_, floating, _) -> floating) checks) (zip valued after)
+      boardsOver choosing = do
+        chosen <- choosing
         let taken = fmap snd chosen
-        -- CR 119.4 and the count `matched` holds a board to, asked of the least
-        -- any resolution of the cost needs before the board is ordered: most
-        -- boards of a repeated ability fail one or the other.
-        Monad.guard (affordable (committed + leastLife + Foldable.sum (fmap (optionLife . snd) taken)))
-        Monad.guard (Foldable.any (doubling . snd) taken || Natural.length pooled + Foldable.sum (fmap (Natural.length . optionSupplies . snd) taken) >= leastSize + Foldable.sum (fmap (Natural.length . optionDemands . snd) taken))
         Monad.guard (Claim.satisfiable (claimed <> Foldable.concatMap (optionClaims . snd) taken))
         Monad.guard (Claim.countersSatisfiable (committedCounters <> Foldable.concatMap (optionCounters . snd) taken))
         -- CR 107.14's one count of energy counters, held across the board's
@@ -4748,7 +4832,54 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
           (+)
           (fmap (\claim -> (Nothing, CounterClaim.count claim)) removed <> fmap (\claim -> (Just (Claim.Type.axis claim), Claim.objectsOf claim)) (filter (\claim -> Claim.contends reach [claim]) claims))
       within taken = Foldable.and (Map.intersectionWith (<=) taken room)
-      weighed = fmap (fmap (\(_, option) -> (option, takesOf (optionClaims option) (optionCounters option)))) options
+      -- What the relaxation reads of each option, those of a group it reads alike
+      -- being one.
+      weighed = fmap (ListUtils.nubOrd . fmap weigh) options
+      weigh (key, option)
+        | Foldable.null (optionDemands option) || optionTimes option <= 1 = weighing (Each []) key option
+        | Foldable.null (optionEach option) = weighing (Among (Map.findWithDefault [] key singly)) key option
+        | otherwise = weighing (Each (fmap (weighing (Each []) key) (optionEach option))) key option
+      -- Every way to activate an ability once, by whose it is.
+      singly = Map.fromListWith (<>) (fmap (\(key, option) -> (key, [weighing (Each []) key option])) (filter ((== 1) . optionTimes . snd) (Foldable.concat options)))
+      weighing apart key option =
+        MkWeighed
+          { weighedLife = optionLife option,
+            weighedTakes = takesOf (optionClaims option) (optionCounters option),
+            weighedNext = optionNext option,
+            weighedDoublings = Natural.length (optionDoublings option),
+            weighedSupplies = tally (optionSupplies option),
+            weighedDemands = tally (fmap ((,) (Just (standing key))) (optionDemands option)),
+            weighedApart = apart
+          }
+      tally :: (Ord a) => [a] -> Map.Map a Integer
+      tally = Map.fromListWith (+) . fmap (\each -> (each, 1))
+      -- Every demand a mana ability on the board makes, told by whose it is as far
+      -- as a position reads (`standing`), and whether a mana serves it.
+      eatenKinds :: Map.Map (Whose, Demand) (Supply -> Bool)
+      eatenKinds =
+        Map.fromList
+          ( do
+              (key@(oid, _), option) <- Foldable.concat options
+              demand <- ListUtils.nubOrd (optionDemands option)
+              pure ((Just (standing key), demand), \supply -> Set.member (nestedSubject oid) (supplyAdmits supply) && servesFor key supply demand)
+          )
+      -- Each supply a pool could hold, and everything it could be spent as: what
+      -- the conversions make of it and, where the pool is `doubled`, every copy.
+      weighable = Set.fromList (everySupply <> Foldable.concatMap (\supply -> fmap (madeAs supply) (Set.toList (supplyMade supply))) everySupply <> fmap (\(_, _, supply) -> supply) conversions)
+      madeAs supply manaType = supply {supplyTypes = spendableAs clauses (supplyTags supply) manaType, supplyMade = Set.singleton manaType}
+      everyBecoming = Foldable.concatMap (optionDoublings . snd) (Foldable.concat options)
+      spentAs doubled =
+        let grow seen new = case new of
+              [] -> seen
+              supply : more
+                | Set.member supply seen -> grow seen more
+                | otherwise ->
+                    let copies = if doubled then Foldable.concatMap (\becoming -> Foldable.concat (Map.elems (Map.restrictKeys becoming (supplyMade supply)))) everyBecoming else []
+                     in grow (Set.insert supply seen) (formsOf Set.empty supply <> copies <> more)
+         in Map.fromSet (\supply -> Set.toList (grow Set.empty [supply])) weighable
+      (spentPlainly, spentDoubled) = (spentAs False, spentAs True)
+      -- CR 701.10f: the most units one mana comes to in one doubling.
+      multiplying = 1 + Foldable.foldl' max 0 (fmap (toInteger . Foldable.length) (Foldable.concatMap Map.elems everyBecoming))
       -- CR 119.4's floor, asked of every board: the player effects walked once.
       affordable = sourceLifePayable swept
       payable (demands, generic, life) =
@@ -4777,7 +4908,8 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
                   -- less what it eats itself, and the whole must come to the
                   -- cost. A doubling's worth has no count.
                   fed floating left =
-                    let net entry = toInteger (Foldable.length (optionSupplies (snd (entryOption entry)))) - eats entry
+                    let net :: Entry -> Integer
+                        net entry = toInteger (Foldable.length (optionSupplies (snd (entryOption entry)))) - eats entry
                         eats entry = toInteger (Foldable.length (optionDemands (snd (entryOption entry))))
                         doubled :: [Entry] -> Bool
                         doubled = Foldable.any (doubling . snd . entryOption)
@@ -4806,12 +4938,26 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
                   named = Set.unions (fmap demandTypes (filter (/= anyTypeDemand) (wanted_ <> Foldable.concatMap (optionDemands . snd . snd) eating <> fmap (\(_, demand, _) -> demand) conversions)))
                   walked latest pools left = do
                     entry <- Maybe.listToMaybe latest
-                    let after = poolsAfter named (Set.unions (fmap entryGone latest)) (entryOption entry) pools
+                    let after = Set.filter (reaches left . fmap snd) (poolsAfter named (Set.unions (fmap entryGone latest)) (entryOption entry) pools)
                     pool <- Set.lookupMin after
                     Monad.guard (fed (toInteger (Foldable.length pool)) left)
                     pure after
                   poolAtStart :: Set.Set [(Set.Set ObjectId.ObjectId, Supply)]
                   poolAtStart = Set.singleton (List.sort (fmap ((,) Set.empty) (pooled <> Foldable.concatMap (optionSupplies . snd . snd) free)))
+                  -- Whether what is left could make of this pool what the cost
+                  -- asks, of every set: `bounded`'s question of one pool.
+                  reaches left pool =
+                    let (doublings, others) = List.partition (doubling . snd . entryOption) left
+                        weights = fmap (weigh . entryOption) others
+                        doubledBy = Foldable.sum (fmap (Natural.length . optionDoublings . snd . entryOption) doublings)
+                     in Foldable.null left
+                          || Foldable.all
+                            ( \counted ->
+                                let nets = fmap (worth counted) weights
+                                    before = servingIn counted pool + Foldable.sum (fmap (max 0) nets) + servingIn counted (Foldable.concatMap (optionSupplies . snd . entryOption) doublings)
+                                 in maybe False (\most -> asked counted <= most + Foldable.sum (fmap (min 0) nets)) (doublingFrom counted doubledBy before)
+                            )
+                            setsDoubled
                   walks (entries, likeness) = Foldable.any (Foldable.any leaves . snd) (orderings walked likeness poolAtStart entries)
                in if Foldable.any (doubling . snd . snd) eating
                     then affordable (committed + life + paid) && Foldable.any walks (caughtIn (departures free eating))
@@ -4862,42 +5008,96 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
             -- only CR 119.4's one life total and the contended objects' count
             -- (`within`) holding them together. `best` is that choice for one
             -- clause -- a knapsack over the life the options pay and the objects
-            -- they claim -- and Nothing when no choice at all clears both. A
+            -- they claim -- and nothing when no choice at all clears both. A
             -- Springleaf Drum beside n Llanowar Elves is n mana under it, the
             -- Drum's tap taking one of the Elves.
             --
-            -- Asked of Hall's condition over the cost's OWN demands, every supply
-            -- sitting before `costPosition`; and of the count every board is held
-            -- to below, where an option counts its supplies less the mana it eats.
-            -- A cost this refuses fails on every board, so only one it admits pays
-            -- for the walk.
+            -- A clause is a set of demands (`demandSets`): the cost and the mana
+            -- abilities taken ask for no more of it than there is mana serving it.
+            -- Two Blood Celebrants under K'rrik make a colored mana for 3 life, or
+            -- for 1 and a black one, which the set of every color counts too.
+            --
+            -- CR 701.10f: a doubling makes no more of what the pool holds than
+            -- `multiplying` times what its own cost leaves (`doublingFrom`), and
+            -- each activation adds the most by coming before every one, or, where
+            -- it costs more than it makes, after (`doubledly`).
+            --
+            -- The answer is what `picked` holds each board to: how many doublings
+            -- it could take and still pay, none of them apart from some, and the
+            -- sets no choice for the ones before them met.
             bounded =
-              let best value =
+              let better one other = if fst one >= fst other then one else other
+                  start :: Map.Map (Natural.Type.Natural, Map.Map (Maybe ClaimAxis.ClaimAxis) Natural.Type.Natural, Bool, Natural.Type.Natural) (Integer, [Weighed])
+                  start =
+                    let held = takesOf claimed committedCounters
+                     in if affordable (committed + life) && within held then Map.singleton (0, held, False, 0) (0, []) else Map.empty
+                  best valuing counted =
                     let step sofar choices =
                           Map.fromListWith
-                            max
+                            better
                             ( do
-                                ((spent, taken, nexts), total) <- Map.toList sofar
-                                (option, takes) <- choices
-                                let key@(_, more, _) = (spent + optionLife option, Map.unionWith (+) taken takes, nexts || optionNext option)
-                                Monad.guard (within more && not (nexts && optionNext option))
-                                Monad.guard (affordable (committed + life + spent + optionLife option))
-                                pure (key, total + value option)
+                                ((spent, taken, nexts, doubledBy), (total, chosen)) <- Map.toList sofar
+                                ((paid, takes, next, doublings), (value, option)) <- choices
+                                let key@(_, more, _, _) = (spent + paid, Map.unionWith (+) taken takes, nexts || next, doubledBy + doublings)
+                                Monad.guard (within more && not (nexts && next))
+                                Monad.guard (affordable (committed + life + spent + paid))
+                                pure (key, (total + value, option : chosen))
                             )
-                        held = takesOf claimed committedCounters
-                        start :: Map.Map (Natural.Type.Natural, Map.Map (Maybe ClaimAxis.ClaimAxis) Natural.Type.Natural, Bool) Integer
-                        start = if affordable (committed + life) && within held then Map.singleton (0, held, False) 0 else Map.empty
-                        reached = Foldable.foldl' step start weighed
-                     in if Map.null reached then Nothing else Just (Foldable.maximum (Map.elems reached))
-                  count :: [a] -> Integer
-                  count = toInteger . Foldable.length
-                  admits supply subset = Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) (formsOf Set.empty supply)
-                  servedBy subset = count . filter (\y -> admits y subset)
-                  demandedIn subset = count (filter (\y -> Foldable.elem y subset) wanted_)
-                  hallBound subset = maybe False (\most -> demandedIn subset <= servedBy subset pooled + most) (best (servedBy subset . optionSupplies))
-                  net option = count (optionSupplies option) - count (optionDemands option)
-               in maybe False (\most -> count wanted_ <= count pooled + most) (best net)
-                    && Foldable.all hallBound (List.subsequences (Set.toList (Set.fromList wanted_)))
+                        -- Of a group's options paying alike, the one worth most.
+                        choicesOf group = Map.toList (Map.fromListWith better (fmap (\option -> ((weighedLife option, weighedTakes option, weighedNext option, weighedDoublings option), (valuing counted option, option))) group))
+                     in Map.fromListWith better (fmap (\((_, _, _, doubledBy), reached) -> (doubledBy, reached)) (Map.toList (Foldable.foldl' step start (fmap choicesOf weighed))))
+                  plainly = worth
+                  -- What an option adds ahead of a doubling, the activations
+                  -- costing more than they make left until after it: where which
+                  -- those are is unsaid, no cost is counted.
+                  doubledly counted option
+                    | weighedDoublings option > 0 = supplied counted option
+                    | otherwise = case weighedApart option of
+                        Each [] -> max 0 (worth counted option)
+                        Each each -> Foldable.sum (fmap (max 0 . worth counted) each)
+                        Among ways
+                          | Foldable.null ways -> supplied counted option
+                          | Foldable.all ((>= 0) . worth counted) ways -> worth counted option
+                          | Foldable.all ((<= 0) . worth counted) ways -> 0
+                          | otherwise -> supplied counted option
+                  -- Narrowed one set at a time, stopping at the first to
+                  -- leave no count of doublings. Each count left carries the
+                  -- choices that met the sets before, since one that meets the
+                  -- next as well spares its knapsack.
+                  narrowing allowed valuing counted narrow found =
+                    let floating = servingIn counted pooled
+                        enough doubledBy total = maybe False (asked counted <=) (doublingFrom counted doubledBy (floating + total))
+                        meets doubledBy = Foldable.any (enough doubledBy . Foldable.sum . fmap (valuing counted))
+                        reached = Map.filterWithKey (\doubledBy (total, _) -> allowed doubledBy && enough doubledBy total) (best valuing counted)
+                        (next, telling) = case found of
+                          Nothing -> (fmap (\(_, chosen) -> [chosen]) reached, [counted])
+                          Just (seen, before)
+                            | Foldable.and (Map.mapWithKey meets seen) -> (seen, before)
+                            | otherwise -> (Map.intersectionWith (\others (_, chosen) -> chosen : others) seen reached, counted : before)
+                     in if Map.null next then Nothing else narrow (Just (next, telling))
+                  checked valuing counted = (valuing counted, servingIn counted pooled, \doubledBy total -> maybe False (asked counted <=) (doublingFrom counted doubledBy total))
+                  over allowed valuing sets = do
+                    (counts, telling) <- Foldable.foldr (narrowing allowed valuing) id sets Nothing
+                    pure MkBound {boundLife = life, boundDoublings = Just (Map.keysSet counts), boundChecks = fmap (checked valuing) telling}
+               in Maybe.maybeToList (over (== 0) plainly setsPlainly) <> (if doubles then Maybe.maybeToList (over (> 0) doubledly setsDoubled) else [])
+            setsPlainly = setsOf spentPlainly
+            setsDoubled = setsOf spentDoubled
+            costKinds :: Map.Map (Whose, Demand) (Supply -> Bool)
+            costKinds = Map.fromList (fmap (\demand -> ((Nothing, demand), \supply -> Set.member subject (supplyAdmits supply) && servesCost supply demand)) (ListUtils.nubOrd wanted_))
+            setsOf spent = demandSets (Map.keysSet costKinds) (fmap (\takes -> Map.keysSet (Map.filter (Foldable.any takes) spent)) (Map.union costKinds eatenKinds))
+            wantedTally :: Map.Map (Whose, Demand) Integer
+            wantedTally = tally (fmap ((,) Nothing) wanted_)
+            servingIn (_, serving) = toInteger . Foldable.length . filter (\supply -> Set.member supply serving)
+            charge (set, _) tallied = Foldable.sum (Map.restrictKeys tallied set)
+            asked counted = charge counted wantedTally
+            supplied (_, serving) option = Foldable.sum (Map.restrictKeys (weighedSupplies option) serving)
+            worth counted option = supplied counted option - charge counted (weighedDemands option)
+            doublingFrom counted doubledBy total =
+              let cheapest = case fmap (\option -> if weighedDoublings option > 1 then 0 else charge counted (weighedDemands option)) (filter ((> 0) . weighedDoublings) (Foldable.concat weighed)) of
+                    [] -> 0
+                    some -> Foldable.minimum some
+                  double left = if left < cheapest then Nothing else Just (multiplying * (left - cheapest))
+               in Foldable.foldlM (\left () -> double left) total (List.genericReplicate doubledBy ())
             -- CR 701.10f's board, walked in its order rather than matched,
             -- because a doubling's yield is the pool the positions before it
             -- leave: each position's demands are served out of what the
@@ -4950,7 +5150,9 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
               let hallHolds subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) . uncurry formsOf) pool)
                in Foldable.all hallHolds (List.subsequences (Set.toList (Set.fromList wanted_)))
             wanted_ = demands <> List.genericReplicate generic anyTypeDemand
-         in (not searching || doubles || bounded) && (Foldable.any (fitsSome False) boards || not (Set.null atRisk) && Foldable.any (fitsSome True) boards)
+            -- The boards the relaxation leaves, those doubling nothing first.
+            boards = Foldable.concatMap boardsWithin (if searching then bounded else [MkBound {boundLife = life, boundDoublings = Nothing, boundChecks = []}])
+         in Foldable.any (fitsSome False) boards || not (Set.null atRisk) && Foldable.any (fitsSome True) boards
       -- Two cheaper walks settle most costs, their orders being far the fewer:
       -- one with none of the sources at risk for what they take themselves ever
       -- taken, whose every payment is one here; and the relaxation (`loosely`).

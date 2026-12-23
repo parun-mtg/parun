@@ -26,6 +26,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.ModeMemory as ModeMemory
@@ -54,6 +55,9 @@ face (printed, power, toughness) = do
   Monad.unless (Set.disjoint (Set.fromList [CardType.Planeswalker, CardType.Battle]) types) (Left (Text.pack "type: loyalty or defense"))
   Monad.when (Oracle.qualified printed) (Left (Text.pack "text: a level, a station symbol or a solution"))
   abilities <- traverse one (Oracle.readings printed)
+  -- The text overload changes (CR 702.96a) is a second set of instructions,
+  -- which no passage prints.
+  Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) abilities) (Left (Text.pack "text: overload changes it"))
   p <- traverse number power
   t <- traverse number toughness
   whole <- Foldable.foldlM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
@@ -62,6 +66,11 @@ face (printed, power, toughness) = do
       defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
   Monad.unless (starred == defined) (Left (Text.pack "power/toughness: a star no ability defines, or a number one does"))
   Right whole
+
+overloads :: Keyword.Keyword -> Bool
+overloads k = case k of
+  Keyword.Overload _ -> True
+  _ -> False
 
 -- | A printed power or toughness: a star, or a number, which may be below zero
 -- (Char-Rumbler).

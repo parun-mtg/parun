@@ -46,51 +46,50 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Lifelink"
+                                      }
+                                    ],
+                                    "name": "Phyrexian Wurm Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Phyrexian",
+                                        "Wurm"
+                                      ],
+                                      "types": [
+                                        "Artifact",
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
                                 "keywords": [
                                   {
                                     "type": "Deathtouch"
-                                  }
-                                ],
-                                "name": "Phyrexian Wurm Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 3
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Phyrexian",
-                                    "Wurm"
-                                  ],
-                                  "types": [
-                                    "Artifact",
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "keywords": [
-                                  {
-                                    "type": "Lifelink"
                                   }
                                 ],
                                 "name": "Phyrexian Wurm Token",

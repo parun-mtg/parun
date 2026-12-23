@@ -18,6 +18,74 @@
                   {
                     "type": "Create",
                     "value": {
+                      "also": [
+                        {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "White",
+                                  "Red"
+                                ],
+                                "name": "Spirit Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 2
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Spirit"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        },
+                        {
+                          "card": {
+                            "faces": [
+                              {
+                                "colorIndicator": [
+                                  "Blue",
+                                  "Red"
+                                ],
+                                "name": "Elemental Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 4
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 4
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Elemental"
+                                  ],
+                                  "types": [
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      ],
                       "card": {
                         "faces": [
                           {
@@ -42,78 +110,6 @@
                             "typeLine": {
                               "subtypes": [
                                 "Inkling"
-                              ],
-                              "types": [
-                                "Creature"
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "Create",
-                    "value": {
-                      "card": {
-                        "faces": [
-                          {
-                            "colorIndicator": [
-                              "White",
-                              "Red"
-                            ],
-                            "name": "Spirit Token",
-                            "power": {
-                              "type": "Literal",
-                              "value": 3
-                            },
-                            "toughness": {
-                              "type": "Literal",
-                              "value": 2
-                            },
-                            "typeLine": {
-                              "subtypes": [
-                                "Spirit"
-                              ],
-                              "types": [
-                                "Creature"
-                              ]
-                            }
-                          }
-                        ]
-                      },
-                      "quantity": {
-                        "type": "Literal",
-                        "value": 1
-                      }
-                    }
-                  },
-                  {
-                    "type": "Create",
-                    "value": {
-                      "card": {
-                        "faces": [
-                          {
-                            "colorIndicator": [
-                              "Blue",
-                              "Red"
-                            ],
-                            "name": "Elemental Token",
-                            "power": {
-                              "type": "Literal",
-                              "value": 4
-                            },
-                            "toughness": {
-                              "type": "Literal",
-                              "value": 4
-                            },
-                            "typeLine": {
-                              "subtypes": [
-                                "Elemental"
                               ],
                               "types": [
                                 "Creature"

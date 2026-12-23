@@ -60,6 +60,47 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Black"
+                                    ],
+                                    "keywords": [
+                                      {
+                                        "type": "Lifelink"
+                                      }
+                                    ],
+                                    "name": "Phyrexian Wurm Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 2
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Phyrexian",
+                                        "Wurm"
+                                      ],
+                                      "types": [
+                                        "Artifact",
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -79,48 +120,6 @@
                                 "toughness": {
                                   "type": "Literal",
                                   "value": 2
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Phyrexian",
-                                    "Wurm"
-                                  ],
-                                  "types": [
-                                    "Artifact",
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Black"
-                                ],
-                                "keywords": [
-                                  {
-                                    "type": "Lifelink"
-                                  }
-                                ],
-                                "name": "Phyrexian Wurm Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 2
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 1
                                 },
                                 "typeLine": {
                                   "subtypes": [

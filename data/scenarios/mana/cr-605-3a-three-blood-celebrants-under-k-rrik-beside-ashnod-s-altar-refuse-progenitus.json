@@ -1,0 +1,92 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods1",
+            "ready": true
+          },
+          {
+            "card": "K'rrik, Son of Yawgmoth",
+            "label": "krrik1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood2",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a three Blood Celebrants under K'rrik beside Ashnod's Altar cannot pay for Progenitus at 20 life",
+  "note": "K'rrik pays each {B} with 2 life, so every colored mana costs 3 life in the end. Refused quickly: a black mana the Celebrants eat is worth as much as the one they make.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $ashnods1",
+            "ActivateManaAbility $blood1",
+            "ActivateManaAbility $blood2",
+            "ActivateManaAbility $blood3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

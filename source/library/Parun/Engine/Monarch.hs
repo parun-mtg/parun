@@ -47,7 +47,7 @@ endStepReward crown_ =
   Mint.trigger
     (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
     ( Seq.singleton $ case crown_ of
-        Crown.Monarch -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing)
+        Crown.Monarch -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing)
         Crown.HeadChef -> Keyword.giftToken (PlayerRef.Relative PlayerRelation.You) TapState.Untapped Keyword.foodToken
     )
 
@@ -62,16 +62,11 @@ crownSteal crown_ =
 -- CR 726.2: each crown's inherent abilities, each paired with its controller,
 -- for Event.Trigger.inherentTriggers. Present only while the crown is held,
 -- and controlled by "the player who was the monarch at the time the abilities
--- triggered", which is the monarch read here.
---
--- The monarch is read LIVE, where the crown steal's damager comes off CR
--- 603.10's sample, and that is sound: inside one settle only CR 726.4's
--- departure hand-off can move the crown between the damage and the gather, and
--- the steal it would then have gathered is controlled by the departed monarch,
--- whom CR 800.4d keeps off the stack -- so the active player holds the crown
--- either way. Proved by Parun.EventTriggerSpec's "CR 726.4/800.4d lethal combat
--- damage to the monarch crowns the active player, not the damager's
--- controller".
+-- triggered": inherentTriggers asks the game filed after the event. A steal
+-- off lethal damage is the departed monarch's, whom CR 800.4d keeps off the
+-- stack, so CR 726.4's hand-off stands. Proved by Parun.EventTriggerSpec's "CR
+-- 726.4/800.4d lethal combat damage to the monarch crowns the active player,
+-- not the damager's controller".
 abilities :: GameState.GameState -> [(PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))]
 abilities gs = do
   (crown_, holder) <- Map.toList (GameState.crowns gs)

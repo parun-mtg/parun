@@ -173,26 +173,10 @@
                               "type": "InSlot",
                               "value": "self"
                             }
-                          }
-                        }
-                      },
-                      {
-                        "type": "CreateCopy",
-                        "value": {
-                          "exceptions": [
-                            {
-                              "type": "RemoveSupertypes",
-                              "value": [
-                                "Legendary"
-                              ]
-                            }
-                          ],
-                          "original": {
-                            "type": "OfObject",
-                            "value": {
-                              "type": "InSlot",
-                              "value": "self"
-                            }
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 2
                           }
                         }
                       }

@@ -99,9 +99,13 @@ prohibited oid kind gs =
          in -- Nothing is Solemnity's "counters", every kind; Just is Melira's
             -- "-1/-1 counters" and refuses that kind alone.
             maybe True (== kind) (CounterRestriction.kind restriction)
+              && Projection.prohibitionStands gs source affected
               && named source (if Foldable.null changes then affected else Projection.rewriteAffected changes affected)
       -- CR 611.2a: a resolution's stored row (Suncleanser), every kind, read
       -- beside the printed ones; Parun.Types.ActiveObjectProhibition says why
       -- no ability loss reaches it.
       stored = Set.member oid (RestrictedCreatures.prohibited Prohibition.Counters [oid] gs)
-   in stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Set.toList (GameState.battlefield gs))
+   in -- CR 614.17a / 614.17d: a permanent entering beside `oid` has no effect
+      -- that already exists (Projection.abilitySources). Proved by the scenario
+      -- counter-restriction/cr-614-17d-solemnity-returned-beside-arcbound-worker-leaves-it-its-counter.
+      stored || Foldable.any (\source -> fromPermanent source || fromGrant source) (Projection.abilitySources gs)
