@@ -1307,6 +1307,7 @@ trampleSpec s registry =
       warMammoth <- S.printingOf s registry "War Mammoth"
       piker <- S.printingOf s registry "Goblin Piker"
       let (gs, _, _) = S.combatBoardOf [warMammoth] [piker]
+          cheat :: Prompt.Prompt r -> r
           cheat p = case p of
             Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
               case filter (not . S.isCreatureRecipient) (Map.keys thresholds) of
@@ -1325,6 +1326,7 @@ trampleSpec s registry =
       warMammoth <- S.printingOf s registry "War Mammoth"
       ogreSentry <- S.printingOf s registry "Ogre Sentry"
       let (gs, _, _) = S.combatBoardOf [warMammoth] [ogreSentry, ogreSentry]
+          dumpOne :: Prompt.Prompt r -> r
           dumpOne p = case p of
             Prompt.AssignCombatDamage _ _ _ thresholds _ _ n ->
               case filter S.isCreatureRecipient (Map.keys thresholds) of

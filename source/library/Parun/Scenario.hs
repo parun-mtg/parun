@@ -1346,19 +1346,20 @@ answerDedicated decider asked =
               announce = do
                 found <- takeForSource gs key named
                 case found of
-                  Just (index, Timed.MkTimed {Timed.entry = Entry.Do verb@(Move.ChooseTargets chosen)}) -> do
-                    knownSlots gs key verb asking chosen
-                    counts <- announceSlots key verb offered chosen
-                    forced <- forcedAnnouncement gs key verb offered chosen counts
-                    Monad.when forced (popAt key index)
-                    pure counts
-                  Just (index, Timed.MkTimed {Timed.entry = Entry.Refuse verb@(Move.ChooseTargets chosen)}) -> do
-                    knownSlots gs key verb asking chosen
-                    everyOffered <- offersAll gs offered chosen
-                    if everyOffered && countsOffered offered chosen
-                      then announceCounts key verb offered chosen
-                      else popAt key index >> announce
-                  Just (_, timed) -> failWith (Failure.MkUnexpectedPrompt key (Timed.entry timed) kind [])
+                  Just (index, timed) -> case Timed.entry timed of
+                    Entry.Do verb@(Move.ChooseTargets chosen) -> do
+                      knownSlots gs key verb asking chosen
+                      counts <- announceSlots key verb offered chosen
+                      forced <- forcedAnnouncement gs key verb offered chosen counts
+                      Monad.when forced (popAt key index)
+                      pure counts
+                    Entry.Refuse verb@(Move.ChooseTargets chosen) -> do
+                      knownSlots gs key verb asking chosen
+                      everyOffered <- offersAll gs offered chosen
+                      if everyOffered && countsOffered offered chosen
+                        then announceCounts key verb offered chosen
+                        else popAt key index >> announce
+                    entry -> failWith (Failure.MkUnexpectedPrompt key entry kind [])
                   Nothing -> unscheduled []
           announce
         -- Keyed by what is resolving, since two "may"s can share a moment: the
