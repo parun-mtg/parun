@@ -610,6 +610,8 @@ playerRefSlots ref = case ref of
   PlayerRef.PlayerHostOfBound slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason.
   PlayerRef.AttackedByBound _ slot -> Map.singleton slot SlotArity.One
+  -- Read at arity one: CR 508.5a determines it for one attacking creature.
+  PlayerRef.DefendingPlayerOfBound slot -> Map.singleton slot SlotArity.One
   -- Read at arity one for that arm's reason: a slot naming several objects names
   -- no one chooser.
   PlayerRef.ChosenPlayerOfBound slot _ -> Map.singleton slot SlotArity.One
@@ -3477,12 +3479,22 @@ battlefieldMatching legal resolving controller source gs filter_ =
         Just pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)
    in List.sortOn (\oid -> (seat oid, oid)) matching
 
--- CR 508.1b / 608.2h: what each creature the slot holds is attacking, read live,
--- or off CR 608.2h's record for one that has left (Game.attackTargetWithLastKnown).
--- A creature attacking nothing (CR 506.4c) names nothing.
-attackedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> [AttackTarget.AttackTarget]
+-- CR 508.1b / 608.2h: the player or planeswalker each creature the slot holds
+-- is attacking, read live, or off CR 608.2h's record for one that has left
+-- (Game.attackTargetWithLastKnown). A creature attacking a battle, or nothing
+-- (CR 506.4c), names nothing: Raid Bombardment's ruling (2023-09-01). A
+-- permanent answers by its card types now, not by the announcement, since CR
+-- 506.4e keeps one that is or was both a planeswalker and a battle attacked;
+-- proved by the scenario
+-- planeswalker-combat/cr-506-4e-raid-bombardment-damages-a-planeswalker-attacked-as-a-battle.
+attackedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> [Recipient.Recipient]
 attackedBy legal resolving controller source gs slot =
-  ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.attackTargetWithLastKnown x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+  let planeswalker oid = if Projection.isPlaneswalkerOf oid gs then Just (Recipient.ToPlaneswalker oid) else Nothing
+      attacked target = case target of
+        AttackTarget.OfPlayer pid -> Just (Recipient.ToPlayer pid)
+        AttackTarget.OfPlaneswalker oid -> planeswalker oid
+        AttackTarget.OfBattle oid -> planeswalker oid
+   in ListUtils.nubOrd (Maybe.mapMaybe (\x -> attacked =<< Game.attackTargetWithLastKnown x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
 
 -- The objects an ObjectRef names DURING a resolution, for every arm whose answer
 -- is a READ. The arms that are a CR 608.2d QUESTION answer [] here and are
@@ -3559,14 +3571,9 @@ objectRefObjects legal resolving controller source gs ref = case ref of
                 buried arrival = Game.zoneOf arrival gs == Just Zone.Graveyard && Filter.matches context (viewOf arrival) filter_
              in Foldable.concatMap (\oid -> filter buried (Game.arrivalsOf WhichTurn.ThisTurn oid gs)) (Set.toList (foldMap departedWith hosts))
           _ -> filter (\x -> Set.member x attached) (battlefieldMatching legal resolving controller source gs filter_)
-  -- The attacked planeswalkers and battles; an attacked player is no object, so
-  -- only objectRefRecipients names one.
-  ObjectRef.AttackedBy slot ->
-    let attackedObject target = case target of
-          AttackTarget.OfPlayer _ -> Nothing
-          AttackTarget.OfPlaneswalker oid -> Just oid
-          AttackTarget.OfBattle oid -> Just oid
-     in Maybe.mapMaybe attackedObject (attackedBy legal resolving controller source gs slot)
+  -- The attacked planeswalkers; an attacked player is no object, so only
+  -- objectRefRecipients names one.
+  ObjectRef.AttackedBy slot -> Maybe.mapMaybe Recipient.objectOf (attackedBy legal resolving controller source gs slot)
   -- CR 608.2h: the host each object the slot holds has now, or had as it last
   -- existed (Game.hostAsLastExisted), by the id it had then. A host that has
   -- since moved is a new object (CR 400.7), so an opcode over that id acts on

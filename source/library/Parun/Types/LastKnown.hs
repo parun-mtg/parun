@@ -266,8 +266,7 @@ data LastKnown = MkLastKnown
     -- was attacking before it was removed from combat" -- a question with no live
     -- object left to read, and one the declaration already asks of a battle
     -- sacrificed during CR 508.1i's mana window.
-    -- Parun.Engine.Battle.lastKnownProtectorOf is the reader, through
-    -- Parun.Engine.Defender.playerOf's battle arm.
+    -- Parun.Engine.Defender.playerOf's battle arm is the reader.
     protector :: !(Maybe PlayerId.PlayerId),
     -- | CR 400.7d: the optional additional costs paid for the spell that became
     -- it -- Object.paidCosts as it left. Not a characteristic, and gone with the

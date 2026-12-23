@@ -1688,13 +1688,8 @@ objectRefRecipients legal resolving controller source gs ref =
         ObjectRef.AttachedToBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
         ObjectRef.HostOfBound _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
         -- CR 120.3a: the attacked player is a damage recipient, and the attacked
-        -- permanent is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
-        ObjectRef.AttackedBy slot ->
-          let attacked target = case target of
-                AttackTarget.OfPlayer pid -> Recipient.ToPlayer pid
-                AttackTarget.OfPlaneswalker oid -> Recipient.ToPlaneswalker oid
-                AttackTarget.OfBattle oid -> Recipient.ToBattle oid
-           in filter (Foldable.all reached . Recipient.playerOf) (fmap attacked (Slots.attackedBy legal resolving controller source gs slot))
+        -- planeswalker is named by its own CR 115.4 tag, as Damage.combatRecipient names it.
+        ObjectRef.AttackedBy slot -> filter (Foldable.all reached . Recipient.playerOf) (Slots.attackedBy legal resolving controller source gs slot)
         -- CR 120.1 / 608.2h: the latest of this turn's damage to the resolving
         -- controller whose source the Filter admits as it dealt the damage
         -- (Filter.dealtByView), and who controlled that source then: a spell's last

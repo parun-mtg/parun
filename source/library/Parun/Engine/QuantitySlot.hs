@@ -192,6 +192,7 @@ overPlayerRefSlots f ref = case ref of
   PlayerRef.OwnersOfExiledBy pile slot -> fmap (PlayerRef.OwnersOfExiledBy pile) (f slot)
   PlayerRef.PlayerHostOfBound slot -> fmap PlayerRef.PlayerHostOfBound (f slot)
   PlayerRef.AttackedByBound during slot -> fmap (PlayerRef.AttackedByBound during) (f slot)
+  PlayerRef.DefendingPlayerOfBound slot -> fmap PlayerRef.DefendingPlayerOfBound (f slot)
   PlayerRef.Together refs -> fmap PlayerRef.Together (traverse (overPlayerRefSlots f) refs)
   -- The arm above's namespace, one record over.
   PlayerRef.ChosenPlayerOfBound slot choice -> fmap (\x -> PlayerRef.ChosenPlayerOfBound x choice) (f slot)

@@ -6784,6 +6784,8 @@ namesOneSeat player = case player of
   PlayerRef.AttackedByBound Nothing _ -> True
   -- A SET -- one creature may attack several players over a window's combats.
   PlayerRef.AttackedByBound (Just _) _ -> False
+  -- One seat -- CR 508.5a's one specific defending player.
+  PlayerRef.DefendingPlayerOfBound _ -> True
   -- One seat -- the arm above's answer, baked; unreachable from card
   -- data, Specific's answer.
   PlayerRef.HolderOfObject _ _ -> True

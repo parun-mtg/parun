@@ -72,7 +72,6 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
-import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.MoveToZone as MoveToZone
@@ -115,15 +114,6 @@ isBattle = Set.member CardType.Battle . PC.cardTypes
 -- while an attack stands moves the defending player with it (CR 310.9d).
 protectorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 protectorOf oid gs = Object.protector =<< Game.lookupObject oid gs
-
--- CR 608.2h for the same designation: who protected a battle that no longer
--- exists. CR 508.5's second sentence is the one caller -- a creature goes on
--- attacking a battle CR 506.4 removed from combat, or one sacrificed while CR
--- 508.1i's attack cost was paid, and "the protector of the battle that creature
--- was attacking" then has no live object to read
--- (Parun.Engine.Defender.playerOf's battle arm).
-lastKnownProtectorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-lastKnownProtectorOf oid gs = LastKnown.protector =<< Game.lastKnownOf oid gs
 
 -- CR 310.5 / CR 704.5x: is any attacking creature currently attacking this battle?
 --

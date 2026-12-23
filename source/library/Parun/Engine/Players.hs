@@ -13,6 +13,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
+import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Turn as Turn
@@ -340,6 +341,9 @@ namedUncut given gs ref =
         -- each names nobody.
         PlayerRef.AttackedByBound (Just AttackedDuring.TheirLastTurn) _ -> Nothing
         PlayerRef.AttackedByBound (Just AttackedDuring.SinceTheirLastUpkeep) _ -> Nothing
+        -- CR 508.5: unlike the attacked player above, answered for an attacked
+        -- planeswalker or battle too, as Mercadia's Downfall's scenarios prove.
+        PlayerRef.DefendingPlayerOfBound slot -> fmap pure (slotObject given slot >>= \oid -> Defender.defendingPlayerOf (const (viewOf given)) oid gs)
         -- CR 611.2b: the arm above, BAKED -- the object named outright, so a
         -- stored duration asks who controls or owns it NOW. Unanswered while the
         -- object is phased out, which CR 702.26b treats as not existing. Proved
