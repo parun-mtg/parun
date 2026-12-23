@@ -659,8 +659,8 @@ suffix (set, number) = Text.singleton '(' <> set <> Text.pack ") " <> number
 -- A name a face prints with "//" in it (SP//dr, Piloted by Peni) is looked up
 -- whole when its halves name no one card. The halves go first because a
 -- joined name no card has misses the registry's per-name index, and a miss
--- indexes the whole pool (Registry.registryOver), parsing every card file:
--- seconds in the browser (#12373).
+-- searches the whole pool (Registry.registryOver, Registry.withCharacteristics),
+-- reading every card file: seconds in the browser (#12373).
 resolve :: (Monad m) => Registry.Registry m -> Natural.Natural -> CardName.CardName -> m (Either InvalidCorpus.InvalidCorpus (Either Problem Card.Card))
 resolve registry number name =
   let halves = halvesOf name

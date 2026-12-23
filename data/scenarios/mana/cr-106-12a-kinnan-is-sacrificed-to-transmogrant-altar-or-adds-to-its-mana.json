@@ -1,0 +1,86 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Transmogrant Altar",
+            "label": "transmogrant"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          },
+          {
+            "card": "Kinnan, Bonder Prodigy",
+            "label": "kinnan"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "grizzly"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Thran Dynamo",
+            "label": "thran"
+          },
+          {
+            "card": "Glass Golem",
+            "label": "glass"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.12a / 605.4a Kinnan, Bonder Prodigy adds to Transmogrant Altar's mana where Grizzly Bears is sacrificed to it, and nothing where Kinnan is",
+  "note": "Off a Swamp, four mana with the Bears: Thran Dynamo is offered, and Glass Golem's five are more than there is.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $thran",
+            "ActivateManaAbility $transmogrant",
+            "ActivateManaAbility $swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -2,9 +2,9 @@
 
 module Parun.Types.RevealCause where
 
-import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.DrawnUnder as DrawnUnder
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 
 -- | CR 701.20a: why a reveal happened. Carried by Parun.Types.GameEvent's Revealed
 -- for Parun.Types.DiscardCause's reason -- one logged reveal answers both of the
@@ -25,7 +25,7 @@ data RevealCause
   | -- | CR 702.94a / CR 121.9 / 702.94b: revealed from a hand AS IT WAS DRAWN,
     -- under the miracle ability with this cost, whose linked trigger alone it
     -- fires (CR 607.2h).
-    ForMiracle (Cost.Cost Keyword.Keyword)
+    ForMiracle (KeywordCost.KeywordCost Keyword.Keyword)
   | -- | CR 603.11 / 607.2h / 121.8: revealed from a hand as it was drawn, or once
     -- CR 121.8's cast was done, under the draw-time reveal
     -- (PlayerEffect.RevealsDraw) of the payload's object, whose triggers alone

@@ -351,7 +351,6 @@ import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
@@ -385,6 +384,7 @@ import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -413,7 +413,6 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1518,11 +1517,11 @@ spellCostsOf face =
     -- A stated foretell cost too (CR 702.143a), cast from exile rather than
     -- hand, so not plainAlternativeCosts': Starnheim Unleashed's {X}{X}{W}.
     <> do
-      Keyword.Foretell (ForetellCost.Stated cost) <- Set.toList (Face.keywordSet face)
+      Keyword.Foretell (KeywordCost.Stated cost) <- Set.toList (Face.keywordSet face)
       pure cost
     -- A madness cost too (CR 702.35b), cast from exile: From Under the
     -- Floorboards' {X}{B}{B}.
-    <> fmap (KeywordEngine.madnessCostFor (Face.manaCost face)) (KeywordEngine.madnessCosts (Face.keywordSet face))
+    <> Maybe.mapMaybe (KeywordEngine.keywordCostFor (Face.manaCost face)) (KeywordEngine.madnessCosts (Face.keywordSet face))
     -- A warp cost (CR 702.185a) and a harmonize cost (CR 702.180a), each
     -- offered outside plainAlternativeCosts: Broodguard Elite's {X}{G} and
     -- Nature's Rhythm's {X}{G}{G}{G}{G}.
@@ -3655,8 +3654,8 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Disguise cost -> costFilters cost
   -- CR 702.143a: the foretell cost, reached the same way. A cost read off the
   -- card's own mana cost names no Filter.
-  Keyword.Foretell (ForetellCost.Stated cost) -> costFilters cost
-  Keyword.Foretell (ForetellCost.ManaCostReducedBy _) -> []
+  Keyword.Foretell (KeywordCost.Stated cost) -> costFilters cost
+  Keyword.Foretell (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.62a: the suspend cost, reached the same way; its N is a number. A
   -- granted suspend has no cost.
   Keyword.Suspend (Just (Suspend.MkSuspend _ cost)) -> costFilters cost
@@ -3671,7 +3670,8 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.21a's cost, and rule 702.21b's perEach as mobilize's N.
   Keyword.Ward w -> Foldable.concatMap costFilters (Ward.cost w) <> foldMap keywordCountFilters (Ward.perEach w)
   -- CR 702.94a's payload is a Cost too, so its filters are reached the same way.
-  Keyword.Miracle cost -> costFilters cost
+  Keyword.Miracle (KeywordCost.Stated cost) -> costFilters cost
+  Keyword.Miracle (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.37a: the morph cost, whose components may hold a Filter exactly as
   -- flashback's and entwine's may.
   Keyword.Morph (Morph.MkMorph cost _) -> costFilters cost
@@ -3999,8 +3999,8 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.Mayhem cost -> foldMap costFilters cost
   -- CR 702.35a's stated payload is a whole Cost, mayhem's shape; the card's own
   -- mana cost carries no filter.
-  Keyword.Madness (MadnessCost.Stated cost) -> costFilters cost
-  Keyword.Madness MadnessCost.OwnManaCost -> []
+  Keyword.Madness (KeywordCost.Stated cost) -> costFilters cost
+  Keyword.Madness (KeywordCost.ManaCostReducedBy _) -> []
   -- CR 702.88a carries no payload, retrace's position.
   Keyword.Rebound -> []
   -- CR 702.97a's and CR 702.141a's payloads are whole Costs, embalm's shape.
@@ -4033,6 +4033,7 @@ costFilters = Foldable.concatMap costComponentFilters . Cost.Type.components
 insteadFilters :: InsteadCost.InsteadCost -> [Filter.Type.Filter Keyword.Keyword]
 insteadFilters instead = case instead of
   InsteadCost.Stated cost -> costFilters cost
+  InsteadCost.ManaCostReducedBy _ -> []
   InsteadCost.SuspendCost -> []
 
 -- CR 118.9: an alternative cost reaches a Filter through its components, as any
@@ -4634,7 +4635,6 @@ modificationFilters amounts modification = case modification of
     CostKeyword.Mayhem -> []
     CostKeyword.Replicate -> []
     CostKeyword.Emerge -> []
-    CostKeyword.Miracle _ -> []
     CostKeyword.Escape _ -> []
     CostKeyword.BeamMeUp unreturnable -> keywordFramed (Maybe.maybeToList unreturnable)
   -- CR 702.5a again: the granted slot's own Filter, which is card text like any

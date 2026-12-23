@@ -155,7 +155,6 @@ import qualified Parun.Types.ExtraTurnPlacement as ExtraTurnPlacement
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.GateX as GateX
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.GrantLookAtExiled as GrantLookAtExiled
@@ -168,6 +167,7 @@ import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -186,7 +186,6 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
@@ -3612,27 +3611,33 @@ warpCosts keywords =
 -- madness abilities an object has.
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
-madnessCosts :: Set.Set Keyword.Keyword -> [MadnessCost.MadnessCost Keyword.Keyword]
+madnessCosts :: Set.Set Keyword.Keyword -> [KeywordCost.KeywordCost Keyword.Keyword]
 madnessCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Madness cost -> Just cost
         _ -> Nothing
    in Maybe.mapMaybe costOf (Set.toAscList keywords)
 
--- CR 702.35a: a madness payload settled against the exiled card's mana cost --
--- the stated cost as printed, or that mana cost itself (Falkenrath Gorger).
--- A card with no mana cost leaves the cost unpayable (CR 202.1b, 118.6), which
--- Cost.mana's Nothing already means.
-madnessCostFor :: Maybe ManaCost.ManaCost -> MadnessCost.MadnessCost Keyword.Keyword -> Cost.Cost Keyword.Keyword
-madnessCostFor manaCost payload = case payload of
-  MadnessCost.Stated cost -> cost
-  MadnessCost.OwnManaCost -> Cost.MkCost {Cost.mana = manaCost, Cost.components = []}
+-- A keyword's cost settled against the mana cost of the face being cast -- the
+-- stated cost as printed, or that mana cost reduced (CR 118.7). Nothing for a
+-- reduction off a face with no mana cost (CR 202.1b).
+keywordCostFor :: Maybe ManaCost.ManaCost -> KeywordCost.KeywordCost Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword)
+keywordCostFor manaCost payload = case payload of
+  KeywordCost.Stated cost -> Just cost
+  KeywordCost.ManaCostReducedBy amount -> fmap (\mana -> Cost.MkCost {Cost.mana = Just (CostAdjustments.Engine.reducedManaCost amount mana), Cost.components = []}) manaCost
+
+-- CR 118.9: what an offer made by a keyword has its spell pay, a reduction left
+-- for the cast to settle against its own face
+-- (docs/decisions/which-face-prices-a-granted-madness-or-miracle-cost.md).
+insteadCostOf :: KeywordCost.KeywordCost Keyword.Keyword -> InsteadCost.InsteadCost
+insteadCostOf payload = case payload of
+  KeywordCost.Stated cost -> InsteadCost.Stated cost
+  KeywordCost.ManaCostReducedBy amount -> InsteadCost.ManaCostReducedBy amount
 
 -- CR 702.34a / 702.97a / 702.84a / 702.128a / 702.141a / 702.168a / 702.152a /
--- 702.180a / 702.187b / 702.56a / 702.119a / 702.94a / 702.138a / 702.196a: the
+-- 702.180a / 702.187b / 702.56a / 702.119a / 702.138a / 702.196a: the
 -- keyword a Modification.GainKeywordAtManaCost names, its [cost] priced off the
--- receiving object: its mana cost, which a miracle's payload reduces (CR 118.7)
--- and an escape's adds to, or its mana value, which is 0 rather than unpayable
+-- receiving object: its mana cost, which an escape's payload adds to, or its mana value, which is 0 rather than unpayable
 -- with no mana cost (CR 202.3a) and announces no {X} (CR 107.3c). grantedBy
 -- bakes a beam me up's unreturnable. Nothing is a caller asking only which
 -- keyword this is.
@@ -3655,9 +3660,6 @@ withCost keyword receiver =
         CostKeyword.Replicate -> Keyword.Replicate cost
         -- CR 702.119a's plain emerge: the victim is any creature.
         CostKeyword.Emerge -> Keyword.Emerge (Emerge.MkEmerge cost Nothing)
-        -- Aminatou, Veil Piercer's "its mana cost reduced by {4}": a cost, never a
-        -- CR 601.2f reduction (Parun.Engine.CostAdjustments.reducedManaCost).
-        CostKeyword.Miracle reduction -> Keyword.Miracle cost {Cost.mana = fmap (CostAdjustments.Engine.reducedManaCost reduction) (Cost.mana cost)}
         -- Confession Dial's "plus exile three other cards from your graveyard",
         -- the component a printed escape cost states: the card itself is on the
         -- stack from CR 601.2a, so "other" needs no clause.
@@ -4605,12 +4607,11 @@ plotCosts keywords =
 -- Object.foretellCostReduction, and that module offers both.
 --
 -- The payload as stated, which may be a reduction off the card's own mana cost
--- (Dream Devourer's grant): Parun.Engine.Cost.foretellCostFor settles it against
--- a face.
+-- (Dream Devourer's grant): `keywordCostFor` settles it against a face.
 --
 -- A wildcard, and a LIST, morphCosts' shape: rule 702.143a's "any foretell cost
 -- it has" (Synthetic Twice-Foretold Omen). Distinct payloads only.
-foretellCosts :: Set.Set Keyword.Keyword -> [ForetellCost.ForetellCost Keyword.Keyword]
+foretellCosts :: Set.Set Keyword.Keyword -> [KeywordCost.KeywordCost Keyword.Keyword]
 foretellCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Foretell cost -> Just cost
@@ -8424,7 +8425,7 @@ hauntTarget = SlotName.MkSlotName (Text.pack "haunted")
 -- The cost rides the OFFER (CastOffer.payingInstead) rather than the card, CR
 -- 118.9 making it an alternative cost applied "from another effect": Thunderous
 -- Wrath in a hand nobody drew this turn still costs {4}{R}{R}.
-miracle :: Cost.Cost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+miracle :: KeywordCost.KeywordCost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 miracle cost =
   let offer =
         Effect.OfferCast
@@ -8435,7 +8436,7 @@ miracle cost =
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (InsteadCost.Stated cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.94a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -8452,7 +8453,7 @@ miracle cost =
 -- Asked of the card's PROJECTED keywords (Event.offerMiracleReveal): rule
 -- 702.94a's abilities function in the hand (CR 113.6b), where an effect may
 -- grant one (Molecule Man).
-miracleCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
+miracleCosts :: Set.Set Keyword.Keyword -> [KeywordCost.KeywordCost Keyword.Keyword]
 miracleCosts keywords =
   let costOf keyword = case keyword of
         Keyword.Miracle cost -> Just cost
@@ -8462,7 +8463,7 @@ miracleCosts keywords =
 -- The keywords a reveal for the miracle ability with this cost leaves live: every
 -- other miracle ability's linked trigger refers only to its own reveal (CR
 -- 607.2h), so the mint drops them.
-revealedForMiracle :: Cost.Cost Keyword.Keyword -> Set.Set Keyword.Keyword -> Set.Set Keyword.Keyword
+revealedForMiracle :: KeywordCost.KeywordCost Keyword.Keyword -> Set.Set Keyword.Keyword -> Set.Set Keyword.Keyword
 revealedForMiracle revealed =
   let keep keyword = case keyword of
         Keyword.Miracle cost -> cost == revealed
@@ -9365,10 +9366,9 @@ paradigmCopy =
 -- applying, and rule 702.35a's trigger must not fire then. Parun.CastSpec's "CR
 -- 702.35a Rest in Peace's row chosen over madness's offers no cast" is what
 -- proves it.
-madnessCast :: Maybe ManaCost.ManaCost -> MadnessCost.MadnessCost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-madnessCast manaCost payload =
-  let cost = madnessCostFor manaCost payload
-      offer =
+madnessCast :: KeywordCost.KeywordCost Keyword.Keyword -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+madnessCast payload =
+  let offer =
         Effect.OfferCast
           OfferCast.MkOfferCast
             { OfferCast.ref = Just (ObjectRef.InSlot Binding.triggerSource),
@@ -9378,7 +9378,7 @@ madnessCast manaCost payload =
               -- trigger's controller and the two seats coincide.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (InsteadCost.Stated cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf payload), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
               -- rule 702.35a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,

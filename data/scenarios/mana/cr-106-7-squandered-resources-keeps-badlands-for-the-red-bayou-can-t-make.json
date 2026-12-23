@@ -1,0 +1,83 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Squandered Resources",
+            "label": "squandered"
+          },
+          {
+            "card": "Badlands",
+            "label": "badlands",
+            "tapped": true
+          },
+          {
+            "card": "Bayou",
+            "label": "bayou",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Goblin Deathraiders",
+            "label": "goblin"
+          },
+          {
+            "card": "Kalonian Tusker",
+            "label": "kalonian"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.7 / 601.2g Squandered Resources makes black off Bayou and red off Badlands",
+  "note": "Badlands could give the black too, which would leave no red for Goblin Deathraiders; two green for Kalonian Tusker they can't.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $goblin",
+            "ActivateManaAbility $squandered"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

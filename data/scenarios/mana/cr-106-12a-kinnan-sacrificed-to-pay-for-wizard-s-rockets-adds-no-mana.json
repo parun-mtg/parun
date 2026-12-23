@@ -1,0 +1,82 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Wizard's Rockets",
+            "label": "wizards"
+          },
+          {
+            "card": "Kinnan, Bonder Prodigy",
+            "label": "kinnan"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Millstone",
+            "label": "millstone"
+          },
+          {
+            "card": "Sliver Construct",
+            "label": "sliver"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.12a / 601.2b / 605.3a Kinnan, Bonder Prodigy sacrificed to pay the {X} of Wizard's Rockets adds nothing as they are tapped",
+  "note": "Two mana whatever X is, so Millstone is offered and Sliver Construct is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $millstone",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $wizards"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

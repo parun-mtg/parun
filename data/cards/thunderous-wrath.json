@@ -5,15 +5,18 @@
         {
           "type": "Miracle",
           "value": {
-            "mana": [
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "Red"
+            "type": "Stated",
+            "value": {
+              "mana": [
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Red"
+                  }
                 }
-              }
-            ]
+              ]
+            }
           }
         }
       ],

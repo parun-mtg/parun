@@ -57,6 +57,8 @@ import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.EntryOption as EntryOption
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.FaceDownReason as FaceDownReason
+import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.ForageMode as ForageMode
 import qualified Parun.Types.Game as Game.Type
@@ -1545,8 +1547,8 @@ combatReplaySpec s =
         -- off an offer is a decision, so it has to survive a transcript like any
         -- other.
         Spec.it s "ChooseOfferedCastSpell round-trips through the transcript" $ do
-          let a = (oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"))
-              b = (oid, CardName.MkCardName (Text.pack "Battle Display"))
+          let a = (oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"), Facing.FaceUp)
+              b = (oid, CardName.MkCardName (Text.pack "Battle Display"), Facing.FaceUp)
               p = Prompt.ChooseOfferedCastSpell decider S.alice (a :| [b])
           Spec.assertEqWith s "choosing the Adventure half round trips" (Replay.decode p (Replay.encode p b)) (Just b)
           -- Discriminating: a decode that ignored the response and returned the
@@ -1555,14 +1557,18 @@ combatReplaySpec s =
           -- CR 601.3's other axis: two CARDS rather than two halves of one, which
           -- Shell of the Last Kappa's exiled pile offers. A response carrying only
           -- the name could not tell these apart.
-          let c = (otherOid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"))
+          let c = (otherOid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"), Facing.FaceUp)
               q = Prompt.ChooseOfferedCastSpell decider S.alice (a :| [c])
           Spec.assertEqWith s "choosing the second copy round trips" (Replay.decode q (Replay.encode q c)) (Just c)
+          -- CR 702.37c: and two facings of one card.
+          let down = (oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"), Facing.faceDown FaceDownReason.Morphed)
+              r = Prompt.ChooseOfferedCastSpell decider S.alice (a :| [down])
+          Spec.assertEqWith s "choosing the face-down cast round trips" (Replay.decode r (Replay.encode r down)) (Just down)
         Spec.it s "an offered cast does not decode as a named card" $ do
           -- Discriminating: fails if ChooseOfferedCastSpell reuses ChoseCardName
           -- rather than getting its own constructor.
           let a = CardName.MkCardName (Text.pack "Embereth Shieldbreaker")
-              p = Prompt.ChooseOfferedCastSpell decider S.alice ((oid, a) :| [])
+              p = Prompt.ChooseOfferedCastSpell decider S.alice ((oid, a, Facing.FaceUp) :| [])
           Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseCardName a)) Nothing
         Spec.it s "a short transcript casts the first cast offered" $
           -- CR 601.3 / 709.3a / 712.8c: every offered cast was gated on its own,
@@ -1574,10 +1580,10 @@ combatReplaySpec s =
                 ( Prompt.ChooseOfferedCastSpell
                     decider
                     S.alice
-                    ((oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker")) :| [(oid, CardName.MkCardName (Text.pack "Battle Display"))])
+                    ((oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"), Facing.FaceUp) :| [(oid, CardName.MkCardName (Text.pack "Battle Display"), Facing.FaceUp)])
                 )
             )
-            (oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"))
+            (oid, CardName.MkCardName (Text.pack "Embereth Shieldbreaker"), Facing.FaceUp)
         -- CR 709.5f / 709.5g: which half an effect locked or unlocked is a
         -- decision, so it has to survive a transcript like any other.
         Spec.it s "ChooseHalf round-trips through the transcript" $ do
@@ -1595,7 +1601,7 @@ combatReplaySpec s =
           -- constructor keeps a transcript of one from replaying as the other.
           let a = CardName.MkCardName (Text.pack "Roaring Furnace")
               p = Prompt.ChooseHalf decider S.alice oid (a :| [])
-          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseOfferedCastSpell (oid, a))) Nothing
+          Spec.assertEqWith s "mismatch" (Replay.decode p (Response.ChoseOfferedCastSpell (oid, a, Facing.FaceUp))) Nothing
         Spec.it s "a short transcript locks the first half offered" $
           -- CR 709.5f / 709.5g: every offered half is one the instruction admits,
           -- so the first in printed order is legal.

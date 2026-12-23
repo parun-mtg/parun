@@ -8,7 +8,7 @@ import qualified Parun.Types.Filter as Filter
 -- | The payload of Parun.Types.Keyword's Companion arm: CR 702.139a's
 -- [Condition], which the rule gives no fixed shape.
 --
--- PARAMETRIC in the keyword for Parun.Types.ForetellCost's reason. Only
+-- PARAMETRIC in the keyword for Parun.Types.KeywordCost's reason. Only
 -- @CompanionCondition Keyword.Keyword@ is ever written.
 data CompanionCondition keyword
   = -- | CR 702.139a: every card in the starting deck matches the Filter.

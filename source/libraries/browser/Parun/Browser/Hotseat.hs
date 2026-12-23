@@ -352,6 +352,7 @@ exchange lookUp page seatRef leave concede request =
           Screen.MkQuestion Web.Question.MkUnpeek
             | maybe False (not . Web.Card.pinned) reading -> asking pending picked Nothing focus typed
             | otherwise -> asking pending picked reading focus typed
+          Screen.MkQuestion (Web.Question.MkSwitch v) -> asking pending picked (fmap (\r -> r {Web.Card.choice = Just v}) reading) focus typed
           -- The home screen runs here, the question waiting; giving the game
           -- up unwinds it (game).
           Screen.MkQuestion Web.Question.MkHome -> do

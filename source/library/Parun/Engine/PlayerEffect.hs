@@ -1848,12 +1848,13 @@ prohibitsAttackingWithCreatures pid gs = Foldable.any (Maybe.isNothing . snd) (a
 -- now: Nothing where nobody is. Every one binds, so two naming different players
 -- leave nobody to attack (Teyo's ruling, 2023-07-28), as when one ability
 -- resolves twice: each effect keeps the direction chosen as it resolved (CR
--- 608.2h, 611.2d). The nearest is found among the players the effect's
--- controller has in range (Players.seats).
+-- 608.2h, 611.2d). A nearest opponent out of the effect's controller's range
+-- is nobody (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).
 -- Parun.Engine.Combat.barredAnnouncements reads it.
 soleAttackable :: PlayerId.PlayerId -> GameState.GameState -> [Maybe PlayerId.PlayerId]
 soleAttackable pid gs =
-  let nearest (source, except) = fmap (\neighbor -> Filter.neighborOf (Game.teams gs) (Players.seats (RowSource.controller source) gs) neighbor pid) except
+  let seen source x = Foldable.elem x (Players.table (RowSource.controller source) gs)
+      nearest (source, except) = fmap (\neighbor -> Monad.mfilter (seen source) (Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor pid)) except
    in Maybe.mapMaybe nearest (attackBans pid gs)
 
 -- CR 508.1c: every effect over `pid` forbidding attacks with creatures, as its

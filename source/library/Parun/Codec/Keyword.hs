@@ -17,11 +17,10 @@ import qualified Parun.Codec.Echo as Echo
 import qualified Parun.Codec.Emerge as Emerge
 import qualified Parun.Codec.Equip as Equip
 import qualified Parun.Codec.Filter as Filter
-import qualified Parun.Codec.ForetellCost as ForetellCost
 import qualified Parun.Codec.Gift as Gift
 import qualified Parun.Codec.Impending as Impending
+import qualified Parun.Codec.KeywordCost as KeywordCost
 import qualified Parun.Codec.KeywordCount as KeywordCount
-import qualified Parun.Codec.MadnessCost as MadnessCost
 import qualified Parun.Codec.Morph as Morph
 import qualified Parun.Codec.Ninjutsu as Ninjutsu
 import qualified Parun.Codec.PartnerText as PartnerText
@@ -220,7 +219,7 @@ codec =
       Arm.nullary "Training" Keyword.Training,
       Arm.nullary "Compleated" Keyword.Compleated,
       Arm.payload "Reconfigure" (Cost.codec codec) Keyword.Reconfigure (\x -> case x of Keyword.Reconfigure y -> Just y; _ -> Nothing),
-      Arm.payload "Miracle" (Cost.codec codec) Keyword.Miracle (\x -> case x of Keyword.Miracle y -> Just y; _ -> Nothing),
+      Arm.payload "Miracle" (KeywordCost.codec codec) Keyword.Miracle (\x -> case x of Keyword.Miracle y -> Just y; _ -> Nothing),
       Arm.nullary "Soulbond" Keyword.Soulbond,
       Arm.nullary "ReadAhead" Keyword.ReadAhead,
       Arm.nullary "BedtimeStory" Keyword.BedtimeStory,
@@ -230,7 +229,7 @@ codec =
       Arm.payload "Backup" (Backup.codec codec) Keyword.Backup (\x -> case x of Keyword.Backup y -> Just y; _ -> Nothing),
       Arm.payload "Disguise" (Cost.codec codec) Keyword.Disguise (\x -> case x of Keyword.Disguise y -> Just y; _ -> Nothing),
       Arm.payload "Plot" (Cost.codec codec) Keyword.Plot (\x -> case x of Keyword.Plot y -> Just y; _ -> Nothing),
-      Arm.payload "Foretell" (ForetellCost.codec codec) Keyword.Foretell (\x -> case x of Keyword.Foretell y -> Just y; _ -> Nothing),
+      Arm.payload "Foretell" (KeywordCost.codec codec) Keyword.Foretell (\x -> case x of Keyword.Foretell y -> Just y; _ -> Nothing),
       Arm.nullary "Demonstrate" Keyword.Demonstrate,
       Arm.payload "Escape" (Cost.codec codec) Keyword.Escape (\x -> case x of Keyword.Escape y -> Just y; _ -> Nothing),
       Arm.payload "Companion" (CompanionCondition.codec codec) Keyword.Companion (\x -> case x of Keyword.Companion y -> Just y; _ -> Nothing),
@@ -267,7 +266,7 @@ codec =
       -- CR 702.187c's costless mayhem (Oscorp Industries) is the ABSENT "value"
       -- key, Modular--Sunburst's spelling above.
       Arm.optionalPayload "Mayhem" (Cost.codec codec) Keyword.Mayhem (\x -> case x of Keyword.Mayhem y -> Just y; _ -> Nothing),
-      Arm.payload "Madness" (MadnessCost.codec codec) Keyword.Madness (\x -> case x of Keyword.Madness y -> Just y; _ -> Nothing),
+      Arm.payload "Madness" (KeywordCost.codec codec) Keyword.Madness (\x -> case x of Keyword.Madness y -> Just y; _ -> Nothing),
       Arm.nullary "Rebound" Keyword.Rebound,
       Arm.payload "Scavenge" (Cost.codec codec) Keyword.Scavenge (\x -> case x of Keyword.Scavenge y -> Just y; _ -> Nothing),
       Arm.payload "Transmute" (Cost.codec codec) Keyword.Transmute (\x -> case x of Keyword.Transmute y -> Just y; _ -> Nothing),

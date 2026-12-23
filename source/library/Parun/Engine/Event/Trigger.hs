@@ -43,6 +43,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
@@ -1544,19 +1545,15 @@ bearerRecord gs oid ability =
     (maybe (foldMap LastKnown.record (Game.lastKnownOf oid gs)) Object.bindings (Game.lookupObject oid gs))
 
 -- CR 608.2k: what the bearer was attached to on `at`, the board its condition
--- was read against, under Binding.attachedHost for an ability that reads it:
--- Aggression's "that creature" stays the one the Aura was on as it triggered
--- (its 2006-10-15 ruling).
+-- was read against, under Binding.attachedHost for an ability that refers to it
+-- (Referent.hostReferredTo): Aggression's "that creature" stays the one the Aura
+-- was on as it triggered (its 2006-10-15 ruling).
 -- data/scenarios/aggression-moved-in-response-still-destroys-the-creature-it-was-on.json
--- proves it. Bound unread it would be an object the ability refers to
+-- proves it. Bound unnamed it would be an object the ability refers to
 -- (arrivalsIfRead). `delayed` is the declarations its arms name.
---
--- Not implemented: an ability that names the host by the attachment, Curse of
--- Chains's "tap enchanted creature", binds none, so CR 609.7a does not offer it
--- once it has left (#15249).
-hostIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
-hostIfRead delayed at bearer ability =
-  if maybe True (Set.member Binding.attachedHost) (slotsRead delayed ability)
+hostIfReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> GameState.GameState -> ObjectId.ObjectId -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding
+hostIfReferredTo delayed at bearer ability =
+  if Referent.hostReferredTo delayed (Right ability)
     then maybe Map.empty (\host -> Binding.setAttachedHost host Map.empty) (Game.hostWithLastKnown bearer at)
     else Map.empty
 
@@ -2173,8 +2170,11 @@ eventTriggersGiven scope standing events gs =
       -- have ceased to exist there. No event says so, unlike a departure, so the
       -- filed boards say how long each stood: an ability is checked against the
       -- board after the group, or, looking back (CR 603.10a), the board before
-      -- it. So a dying token copy of Kozilek, Butcher of Truth triggers, and a
-      -- token Nether Traitor sees the deaths up to the check that ends it:
+      -- it. It was there immediately after the group that put it there, even when
+      -- no filed board holds it: one state-based action check both buries a token
+      -- and ends it. `notYetThere` drops its look-back conditions for that group.
+      -- So a dying token copy of Kozilek, Butcher of Truth triggers, and a token
+      -- Nether Traitor sees the deaths after its own up to the check that ends it:
       -- data/scenarios/leaves-trigger's cr-111-7-*, cr-704-5e-*, cr-702-55a-a-*
       -- and cr-603-10a-a-token-* prove it. In exile a regression fence: no board
       -- in the suite gives a token a trigger that functions there.
@@ -2182,11 +2182,12 @@ eventTriggersGiven scope standing events gs =
       ceasedAt zone =
         let gone = ceased zone
             standsIn board oid = maybe False ((== zone) . Object.zone) (Game.lookupObject oid board)
-            at group =
-              let after = Match.gameAfter group gs
+            at block arrived =
+              let group = LoggedEvent.group (NonEmpty.head block)
+                  after = Match.gameAfter group gs
                   before = Map.findWithDefault after group (Snapshots.boardBeforeEvent (GameState.snapshots gs))
-               in Map.filter (not . Foldable.null . snd) (Map.mapWithKey (\oid -> fmap (filter (\(condition, _) -> standsIn (if looksBack condition then before else after) oid))) gone)
-         in fmap (at . LoggedEvent.group . NonEmpty.head) groups
+               in Map.filter (not . Foldable.null . snd) (Map.mapWithKey (\oid -> fmap (filter (\(condition, _) -> Set.member oid arrived || standsIn (if looksBack condition then before else after) oid))) gone)
+         in zipWith at groups (arrivedSame zone)
       -- CR 603.10a on the ARRIVAL side: a look-back condition is checked against
       -- "the appearance of objects immediately prior to the event", when a card
       -- the event's OWN group put into a graveyard was not there yet. So such a
@@ -2339,14 +2340,13 @@ eventTriggersGiven scope standing events gs =
       -- card's keywords now. The trigger fires on the discard (CR 603.2), so a
       -- madness Falkenrath Gorger granted still triggers after the Gorger has
       -- left -- state-based actions run before triggers are gathered (CR
-      -- 117.5). The controller is the OWNER, `inExile`'s reason; the mana cost
-      -- is the exiled card's projected one. Parun.CastSpec's "CR 702.35a the
+      -- 117.5). The controller is the OWNER, `inExile`'s reason. Parun.CastSpec's "CR 702.35a the
       -- Gorger dying before the trigger is gathered still casts the Vampire"
       -- proves the grant case.
       exiledForMadness event = case event of
         GameEvent.Discarded (Discarded.MkDiscarded _ oid _ (Just payload) _ _)
           | Just obj <- Game.lookupObject oid gs ->
-              Map.singleton oid (Object.owner obj, [whole (Keyword.madnessCast (PC.manaCost (Projection.project oid gs)) payload)])
+              Map.singleton oid (Object.owner obj, [whole (Keyword.madnessCast payload)])
         _ -> Map.empty
       -- CR 603.10g: the planes and phenomena a planeswalk walked away from, read
       -- back in time. Each that is gone by the scan -- turned face down into a
@@ -2709,7 +2709,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfRead (delayedAsTriggered board oid gs) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfReferredTo (delayedAsTriggered board oid gs) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -3863,7 +3863,7 @@ stateTriggersOn given gs =
             armed (before, live) = 1 + Foldable.length (filter (live ==) before) > uncurry (instancesOnStack oid) live
             -- CR 400.7d and 608.2k, the event scan's stamps above on this road
             -- too. A fence: no state trigger in data/cards/ reads either.
-            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfRead (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
+            pend (ab, watched) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) ctrl ab (maybe id Binding.setBecame watched (Map.union (bearerRecord gs oid ab) (hostIfReferredTo (Projection.delayedSnapshotOf oid gs) gs oid ab))) Nothing Nothing (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (copiesIn abilities ab) (Projection.delayedSnapshotOf oid gs) Nothing
             -- CR 603.2d: a state trigger triggers additional times like any other,
             -- on a permanent; CR 603.8 holds each back while any is on the stack.
             instances ab = if Set.member oid (GameState.battlefield gs) then 1 + PlayerEffect.additionalTriggers ctrl oid ab gs else 1

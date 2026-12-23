@@ -1298,7 +1298,7 @@ graveyardsOf pids gs =
 -- other-zone half graveyardRecipients above is, and the second pool to leave the
 -- battlefield and the stack behind.
 --
--- Reads GameState.exile WHOLE, exactly as permanentRecipients reads
+-- Reads every card in exile (CR 109.2a), exactly as permanentRecipients reads
 -- GameState.battlefield, and takes no scope at all. That is CR 400.1's second
 -- sentence: the other zones are shared by all players, so there is no per-player
 -- copy of exile to fold over and no "whose" for the Context's perspective to
@@ -1323,7 +1323,7 @@ graveyardsOf pids gs =
 -- question in here would answer for whoever the first slot of the enumeration
 -- happened to belong to.
 exileRecipients :: GameState.GameState -> Set.Set Recipient.Recipient
-exileRecipients gs = Set.fromList (fmap Recipient.ToObject (Set.toList (GameState.exile gs)))
+exileRecipients gs = Set.fromList (fmap Recipient.ToObject (Game.cardsInExile gs))
 
 -- CR 407: the cards in the ante zone, tagged ToObject -- Darkpact's "target
 -- card in the ante". exileRecipients' read for its reason: a shared zone (CR

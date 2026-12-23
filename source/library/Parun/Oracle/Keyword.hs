@@ -36,14 +36,13 @@ import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
 import qualified Parun.Types.Filter as Filter.Type
-import qualified Parun.Types.ForetellCost as ForetellCost
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Loyalty as Loyalty
-import qualified Parun.Types.MadnessCost as MadnessCost
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
@@ -273,7 +272,9 @@ printed self keyword = case keyword of
   Keyword.BattleCry -> [Text.pack "Battle cry"]
   Keyword.LivingWeapon -> [Text.pack "Living weapon"]
   Keyword.Undying -> [Text.pack "Undying"]
-  Keyword.Miracle c -> Cost.keyworded self (keywordWord self) (Text.pack "Miracle") c
+  Keyword.Miracle m -> case m of
+    KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Miracle") c
+    KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Soulbond -> [Text.pack "Soulbond"]
   Keyword.Overload c -> Cost.keyworded self (keywordWord self) (Text.pack "Overload") c
   Keyword.Unleash -> [Text.pack "Unleash"]
@@ -333,8 +334,8 @@ printed self keyword = case keyword of
   Keyword.Escape c -> Cost.keyworded self (keywordWord self) (Text.pack "Escape") c {Cost.Type.components = fmap otherCards (Cost.Type.components c)}
   Keyword.Companion {} -> []
   Keyword.Foretell f -> case f of
-    ForetellCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Foretell") c
-    ForetellCost.ManaCostReducedBy _ -> []
+    KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Foretell") c
+    KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Demonstrate -> [Text.pack "Demonstrate"]
   Keyword.Daybound -> [Text.pack "Daybound"]
   Keyword.Nightbound -> [Text.pack "Nightbound"]
@@ -394,8 +395,8 @@ printed self keyword = case keyword of
   Keyword.Mayhem Nothing -> [Text.pack "Mayhem"]
   Keyword.Mayhem (Just c) -> Cost.keyworded self (keywordWord self) (Text.pack "Mayhem") c
   Keyword.Madness m -> case m of
-    MadnessCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Madness") c
-    MadnessCost.OwnManaCost -> []
+    KeywordCost.Stated c -> Cost.keyworded self (keywordWord self) (Text.pack "Madness") c
+    KeywordCost.ManaCostReducedBy _ -> []
   Keyword.Rebound -> [Text.pack "Rebound"]
   Keyword.Scavenge c -> Cost.keyworded self (keywordWord self) (Text.pack "Scavenge") c
   Keyword.Encore c -> Cost.keyworded self (keywordWord self) (Text.pack "Encore") c
@@ -714,7 +715,7 @@ costedKeywords =
     Keyword.Prowl,
     Keyword.Unearth,
     Keyword.LevelUp,
-    Keyword.Miracle,
+    Keyword.Miracle . KeywordCost.Stated,
     Keyword.Overload,
     Keyword.Outlast,
     Keyword.Dash,
@@ -724,7 +725,7 @@ costedKeywords =
     Keyword.Eternalize,
     Keyword.Spectacle,
     Keyword.Escape,
-    Keyword.Foretell . ForetellCost.Stated,
+    Keyword.Foretell . KeywordCost.Stated,
     Keyword.Cleave,
     Keyword.Reconfigure,
     Keyword.Blitz,
@@ -736,7 +737,7 @@ costedKeywords =
     Keyword.Bestow,
     Keyword.Mutate,
     Keyword.Mayhem . Just,
-    Keyword.Madness . MadnessCost.Stated,
+    Keyword.Madness . KeywordCost.Stated,
     Keyword.Scavenge,
     Keyword.Encore,
     Keyword.WebSlinging,

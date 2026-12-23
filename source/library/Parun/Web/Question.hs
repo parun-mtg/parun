@@ -73,6 +73,7 @@ import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Icon as Icon
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Mana as Mana
+import qualified Parun.Web.Side as Side
 
 -- | What a tap or a typed line does to the answer under way.
 data Event
@@ -94,6 +95,8 @@ data Event
     MkRead ObjectId.ObjectId
   | -- | Hides the card shown.
     MkClose
+  | -- | Shows the card's text in this view (Card.choice).
+    MkSwitch Side.View
   | -- | Concedes the game (CR 104.3a): at once where that decides it
     -- (decisive) or the seat has priority (atPriority), else passes now,
     -- and the hotseat answers its next concession question yes.
@@ -687,7 +690,7 @@ sheetFor naming request texts board marks r =
               MkAnswer reply -> [primary (MkAnswer reply) (Text.pack "Use")]
               MkFocus g -> [primary (MkFocus g) (Text.pack "Block with this")]
               _ -> []
-        pure (Card.sheet naming texts board o r actions MkClose)
+        pure (Card.sheet naming texts board o r actions MkSwitch MkClose)
 
 -- | Each object's actions in a ChooseAction offer, by index and label;
 -- every copy of a card in hand its own, though the prompt lists one
@@ -1091,6 +1094,7 @@ step naming request picked event typed = case event of
   MkClear -> MkPicking Set.empty
   MkRead _ -> MkPicking picked
   MkClose -> MkPicking picked
+  MkSwitch _ -> MkPicking picked
   MkFocus _ -> MkPicking picked
   MkPeek _ -> MkPicking picked
   MkUnpeek -> MkPicking picked
@@ -2133,7 +2137,7 @@ headingOf naming shown request =
         "ChooseFromOutsideTheGame" -> Just (Text.pack "Choose cards from outside the game")
         "ChooseCardFromAmong" -> Just (Text.pack "Choose a card for " <> self <> Text.pack ".")
         "ChooseExert" -> Just (Text.pack "Exert " <> self <> Text.pack " as it attacks?")
-        "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
+        "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Offer.castFacing offer <> Text.pack "?")
         "OfferedTokenCopy" -> Just (Text.pack "Create a token copy of " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")
         "ChooseCompanion" -> Just (Text.pack "Reveal a companion? It waits outside the game, and you may put it into your hand for {3}.")
