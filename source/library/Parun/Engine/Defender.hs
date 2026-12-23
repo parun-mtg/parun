@@ -8,20 +8,22 @@
 -- controls") and Combat itself imports Parun.Engine.Event.Core, which reaches Target,
 -- while Parun.Engine.Projection and Parun.Engine.CombatRestriction both read the
 -- designation and Combat imports both -- so the questions have to live under all
--- of them.
+-- of them. Below Parun.Engine.Players too, which names CR 508.5's player, and so
+-- below Parun.Engine.Count and Parun.Engine.Battle, which import that.
 module Parun.Engine.Defender where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
-import qualified Parun.Engine.Battle as Battle
-import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -52,8 +54,7 @@ defendingPlayers = Combat.defenders . (TurnRegisters.combat . GameState.turn)
 -- attackable part, which every combat rule reads; this is for CR 802.2a's
 -- "defending player" with no attacking creature to resolve it, which the
 -- controller chooses from the whole group (Yare, Kusari-Gama).
--- Parun.Engine.Turn.roleHolders holds the definition, since
--- Parun.Engine.Players reads it and sits below this module.
+-- Parun.Engine.Turn.roleHolders holds the definition.
 designatedPlayers :: GameState.GameState -> [PlayerId.PlayerId]
 designatedPlayers = Turn.roleHolders TurnRole.Defending
 
@@ -93,7 +94,7 @@ designatedPlayers = Turn.roleHolders TurnRole.Defending
 --
 -- Nothing means the target names no player: no defending player at all (outside
 -- combat), or a battle mid-repair with no designation (CR 310.11).
-playerOf :: (GameState.GameState -> Count.ViewOf) -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
+playerOf :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 playerOf viewOf target gs = case target of
   AttackTarget.OfPlayer pid -> Just pid
   AttackTarget.OfPlaneswalker pw -> Filter.controller =<< viewOf gs pw
@@ -117,14 +118,14 @@ playerOf viewOf target gs = case target of
   -- there", so a battle still in GameState.objects but in another zone reads as
   -- gone rather than carrying a stale designation forward.
   AttackTarget.OfBattle oid
-    | Set.member oid (GameState.battlefield gs) -> Battle.protectorOf oid gs
-    | otherwise -> Battle.lastKnownProtectorOf oid gs
+    | Set.member oid (GameState.battlefield gs) -> Object.protector =<< Game.lookupObject oid gs
+    | otherwise -> LastKnown.protector =<< Game.lastKnownOf oid gs
 
 -- CR 506.4e's third sentence: a permanent attacked as a planeswalker that is
 -- now a battle and no planeswalker is a battle being attacked, so CR 310.9d
 -- makes its protector the defending player relative to it. Proved by
 -- data/scenarios/planeswalker-combat's "only-a-battle-is-blocked-by-its-protector".
-onlyBattle :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Bool
+onlyBattle :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> GameState.GameState -> Bool
 onlyBattle viewOf pw gs =
   maybe
     False
@@ -156,7 +157,7 @@ onlyBattle viewOf pw gs =
 -- playerOf's own live arms answer for an attacker with no recorded seat: a combat
 -- record built by hand rather than declared. In a running game both writers of
 -- Combat.attackers record one.
-playerOfAttacker :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+playerOfAttacker :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 playerOfAttacker viewOf attacker gs =
   (\target -> defenderOfAttack viewOf attacker target gs)
     =<< Map.lookup attacker (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
@@ -167,7 +168,7 @@ playerOfAttacker viewOf attacker gs =
 -- creature, which can outlive the attack (Sensational Spider-Man's trigger,
 -- provoke). The combat callers keep playerOfAttacker: each asks about a
 -- creature still attacking.
-defendingPlayerOf :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+defendingPlayerOf :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
 defendingPlayerOf viewOf attacker gs =
   Foldable.asum
     [ playerOfAttacker viewOf attacker gs,
@@ -176,7 +177,7 @@ defendingPlayerOf viewOf attacker gs =
 
 -- playerOfAttacker with the target already in hand, for a caller walking
 -- Combat.attackers' own entries (Parun.Engine.Damage).
-defenderOfAttack :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
+defenderOfAttack :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> GameState.GameState -> Maybe PlayerId.PlayerId
 defenderOfAttack viewOf attacker target gs = case target of
   AttackTarget.OfPlayer {} -> playerOf viewOf target gs
   -- CR 506.4e: a battle being attacked, so its protector rather than the seat

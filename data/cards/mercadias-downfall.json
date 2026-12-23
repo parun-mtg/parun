@@ -94,8 +94,13 @@
                               }
                             ],
                             "ref": {
-                              "type": "AttackedBy",
-                              "value": "attacker"
+                              "type": "Players",
+                              "value": {
+                                "players": {
+                                  "type": "DefendingPlayerOfBound",
+                                  "value": "attacker"
+                                }
+                              }
                             },
                             "slot": "defender"
                           }

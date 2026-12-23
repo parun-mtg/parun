@@ -61,7 +61,22 @@
             "type": "Attacks",
             "value": {
               "type": "Unblocked",
-              "value": {}
+              "value": {
+                "creature": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "IsSource"
+                    },
+                    {
+                      "type": "IsAttackingPlayer",
+                      "value": {
+                        "type": "AnyPlayer"
+                      }
+                    }
+                  ]
+                }
+              }
             }
           },
           "modal": {
@@ -87,7 +102,7 @@
                         "type": "ModifyTarget",
                         "value": {
                           "duration": {
-                            "type": "UntilEndOfTurn"
+                            "type": "UntilEndOfCombat"
                           },
                           "modification": {
                             "type": "AssignCombatDamage",

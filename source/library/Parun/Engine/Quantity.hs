@@ -1764,6 +1764,7 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.PlayerHostOfBound _ -> False
   -- The arm above's answer: the attacker is named by a slot.
   PlayerRef.AttackedByBound _ _ -> False
+  PlayerRef.DefendingPlayerOfBound _ -> False
   -- Specific's answer: the baked half names its object outright.
   PlayerRef.HolderOfObject _ _ -> True
   -- The reference it wraps' answer, whose slots it reads as the grant applies.
@@ -1851,6 +1852,7 @@ forCandidate pid =
         PlayerRef.OwnersOfExiledBy _ _ -> ref
         PlayerRef.PlayerHostOfBound _ -> ref
         PlayerRef.AttackedByBound _ _ -> ref
+        PlayerRef.DefendingPlayerOfBound _ -> ref
         PlayerRef.HolderOfObject _ _ -> ref
         PlayerRef.AtGrant _ -> ref
         PlayerRef.ChosenPlayerOfBound _ _ -> ref
@@ -1918,6 +1920,7 @@ bakePlayerRef players objects ref = case ref of
   -- LEFT STANDING, the arm above's posture: what an attacker attacks is a board
   -- read.
   PlayerRef.AttackedByBound _ _ -> ref
+  PlayerRef.DefendingPlayerOfBound _ -> ref
   PlayerRef.HolderOfObject _ _ -> ref
   -- LEFT STANDING: baked as its grant applies (Resolve.Common.bakeAtGrant).
   PlayerRef.AtGrant _ -> ref
