@@ -81,10 +81,7 @@
                                   "type": "Or",
                                   "value": [
                                     {
-                                      "type": "HasAttached",
-                                      "value": {
-                                        "type": "IsSource"
-                                      }
+                                      "type": "IsHostOfSource"
                                     },
                                     {
                                       "type": "And",

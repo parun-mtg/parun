@@ -283,18 +283,22 @@ targetSpec s registry = Spec.describe s "Target" $ do
     let gs = Setup.emptyGame S.bothPlayers
         expected = Set.fromList [Recipient.ToPlayer S.alice, Recipient.ToPlayer S.bob]
     Spec.assertEqWith s "both players, no creatures" (Target.legalRecipients StackObjectKind.Spell Nothing S.noSource (TargetSlot.required Pool.Players Nothing) gs) expected
-  -- CR 115.1a / 700.2c: "target Wall" (Chaos Charm) restricts CreatureTarget to
-  -- creatures whose PROJECTED subtypes include Wall. Wall of Stone (a real 0/8
-  -- Creature - Wall, M4g) is the Wall; a Piker is the non-Wall control.
-  Spec.it s "CR 115.1a / 700.2c \"target Wall\" offers a Wall creature but not a non-Wall creature" $ do
+  -- CR 109.2 / 115.1a / 700.2c: "target Wall" (Chaos Charm) is any permanent
+  -- whose PROJECTED subtypes include Wall. Wall of Stone (a real 0/8 Creature -
+  -- Wall, M4g) and Firdoch Core (a noncreature with changeling) are the Walls; a
+  -- Piker is the non-Wall control.
+  Spec.it s "CR 109.2 / 115.1a / 700.2c \"target Wall\" offers a Wall, creature or not, but not a non-Wall creature" $ do
     wallOfStone <- S.printingOf s registry "Wall of Stone"
+    firdochCore <- S.printingOf s registry "Firdoch Core"
     piker <- S.printingOf s registry "Goblin Piker"
-    let (wallId, base) = S.addPermanent wallOfStone S.bob (Setup.emptyGame S.bothPlayers)
+    let (wallId, walled) = S.addPermanent wallOfStone S.bob (Setup.emptyGame S.bothPlayers)
+        (coreId, base) = S.addPermanent firdochCore S.bob walled
         (pikerId, gs) = S.addPermanent piker S.alice base
         slot = SlotName.MkSlotName (Text.pack "target")
-        legal = Map.findWithDefault Set.empty slot (Target.legalSets StackObjectKind.Spell Nothing [] Nothing False Map.empty S.noSource (Map.singleton slot (TargetSlot.required Pool.Creatures (Just (Filter.Type.HasSubtype Subtype.Wall)))) gs)
-    Spec.assertBool s (Set.member (Recipient.ToCreature wallId) legal) "the Wall is legal"
-    Spec.assertBool s (not (Set.member (Recipient.ToCreature pikerId) legal)) "the non-Wall creature is not legal"
+        legal = Map.findWithDefault Set.empty slot (Target.legalSets StackObjectKind.Spell Nothing [] Nothing False Map.empty S.noSource (Map.singleton slot (TargetSlot.required Pool.Permanents (Just (Filter.Type.HasSubtype Subtype.Wall)))) gs)
+    Spec.assertBool s (Set.member (Recipient.ToObject wallId) legal) "the Wall is legal"
+    Spec.assertBool s (Set.member (Recipient.ToObject coreId) legal) "the noncreature Wall is legal"
+    Spec.assertBool s (not (Set.member (Recipient.ToObject pikerId) legal)) "the non-Wall creature is not legal"
   Spec.it s "CR 115.1a ArtifactTarget is the battlefield's projected artifacts" $ do
     -- boardWithCreatureArtifactLand: alice has a Piker, a Mindslaver
     -- (Legendary Artifact) and a Mountain.

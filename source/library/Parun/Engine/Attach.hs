@@ -52,6 +52,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Zone as Zone
 
@@ -367,6 +368,16 @@ showingFace :: Maybe CardName.CardName -> ObjectId.ObjectId -> GameState.GameSta
 showingFace shown subject gs = case shown of
   Nothing -> gs
   Just name -> gs {GameState.objects = Map.adjust (\obj -> obj {Object.face = Just name}) subject (GameState.objects gs)}
+
+-- CR 608.2f / 303.4f: can a permanent of a group entering together be enchanted
+-- by a member's entry, on the live board `gs`? Not one of the group's own: an
+-- arrival (`batch`), a member still to move (Scratch.enteringPending) or the
+-- card one was (CR 400.7), which the board the group began on still holds.
+-- docs/decisions/whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md.
+hostStands :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Recipient.Recipient -> Bool
+hostStands batch gs host = case Recipient.objectOf host of
+  Nothing -> True
+  Just oid -> Set.notMember oid batch && Map.notMember oid (Scratch.enteringPending (GameState.scratch gs)) && Maybe.isJust (Game.lookupObject oid gs)
 
 -- CR 303.4f's choice over entryHostsFor's offer, made by `chooser`, the player
 -- the Aura enters under.

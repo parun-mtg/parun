@@ -111,7 +111,9 @@ import qualified Parun.Types.Zone as Zone
 -- each add mana read as one choice of mana: "Add {R} or {W}." (Skyshroud
 -- Elf), and modes that each add mana and then do the same thing read as that
 -- choice and then the rest: "Add {W} or {U}. This land deals 1 damage to
--- you." (Adarkar Wastes). Not rendered: shared clauses (Modal.shared).
+-- you." (Adarkar Wastes). Free: modes that each pump the same creature read
+-- as one choice of pump (eitherPump). Not rendered: shared clauses
+-- (Modal.shared).
 modal :: Target.Context -> Modal.Modal Card.Card Continuous.Ability -> [Text.Text]
 modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
   _ | not (Foldable.null (Modal.shared m)) -> []
@@ -136,8 +138,25 @@ modal context m = case (Foldable.toList (Modal.modes m), Modal.selection m) of
               pure (chosen <> Text.pack ". Each mode must target a different player.", plain)
         (heading, listed) <- differing <> [(heading', modes)]
         bodies <- traverse (mode context {Target.breaks = [Text.pack " "]}) listed
-        [heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)]
+        let bulleted = heading <> mconcat (zipWith (\b body -> Text.pack "\n" <> b <> body) (bullets selection) bodies)
+        bulleted : (Monad.guard ((selection, Modal.memory m) == (ModeSelection.ChooseExactly 1, ModeMemory.NoMemory)) *> Maybe.maybeToList (eitherPump bodies))
   _ -> []
+
+-- | Modes that each give the same creature one change until end of turn, as one
+-- sentence: "Enchanted creature gets +1/-1 or -1/+1 until end of turn."
+-- (Pemmin's Aura).
+eitherPump :: [Text.Text] -> Maybe Text.Text
+eitherPump bodies = do
+  let split body = do
+        let (creature, rest) = Text.breakOn (Text.pack " gets ") body
+        change <- Text.stripSuffix (Text.pack " until end of turn.") =<< Text.stripPrefix (Text.pack " gets ") rest
+        Monad.guard (not (Text.isInfixOf (Text.pack " ") change))
+        pure (creature, change)
+  pumps <- traverse split bodies
+  creature <- case ListUtils.nubOrd (fmap fst pumps) of
+    [creature] -> Just creature
+    _ -> Nothing
+  pure (creature <> Text.pack " gets " <> Prose.listing "or" (fmap snd pumps) <> Text.pack " until end of turn.")
 
 -- | The modes without the exclusions that make each target a different player
 -- (CR 700.2): each names one player, and each after the first excludes every
@@ -250,7 +269,7 @@ manaThen m = case Seq.viewl (Mode.clauses m) of
 
 -- | The clause with every rider dropped: mandatory and ungated.
 unridden :: Clause.Clause card ability -> Clause.Clause card ability
-unridden c = c {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing}
+unridden c = c {Clause.ifTaken = Nothing, Clause.condition = Nothing, Clause.orElse = Nothing, Clause.optionality = Optionality.Mandatory, Clause.payGate = Nothing, Clause.simultaneous = False}
 
 -- | A mode's sentences, each of its target slots named exactly once (CR
 -- 601.2c): a slot named twice, or never, means the text is not the mode's.

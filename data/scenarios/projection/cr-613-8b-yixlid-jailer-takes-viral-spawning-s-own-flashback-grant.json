@@ -1,0 +1,71 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Yixlid Jailer"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Viral Spawning"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "GGG",
+        "name": "alice"
+      },
+      {
+        "counters": [
+          {
+            "key": "Poison",
+            "value": 3
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.8b Viral Spawning in a graveyard under an older Yixlid Jailer gives itself no flashback",
+  "note": "Yixlid Jailer ruling (2021-03-19): it stops a card's own ability allowing it to be cast from the graveyard. The Jailer is the older, so timestamp order alone would leave the grant standing. cr-702-34a-113-6f-a-granted-flashback-is-castable-from-the-graveyard-and-exiles-.json casts it without the Jailer.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

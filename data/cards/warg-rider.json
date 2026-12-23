@@ -37,11 +37,11 @@
                   "value": [
                     {
                       "type": "HasSubtype",
-                      "value": "Goblin"
+                      "value": "Orc"
                     },
                     {
                       "type": "HasSubtype",
-                      "value": "Orc"
+                      "value": "Goblin"
                     }
                   ]
                 },

@@ -60,7 +60,8 @@ import qualified Parun.Types.Zone as Zone
 
 -- CR 614.6 / 608.2f / 704.3: run what a replacement put in place of a
 -- destruction as part of that destruction's one event, or a loop's action as the
--- one event it is (Resolve.Common.onOneBoard), whose board is `board`
+-- one event it is (Resolve.Common.onOneBoard), or an offer's payments as theirs
+-- (Resolve.Effect.payRehearsed), whose board is `board`
 -- (Snapshots.enclosingEvent): a destruction or a sacrifice among it reads
 -- its replacements off `board`, so CR 614.4's effects that existed before the
 -- event apply though the event has since removed their source, and a
@@ -72,10 +73,18 @@ asPartOf :: GameState.GameState -> DestructionCause.DestructionCause -> Game.Typ
 asPartOf board cause act = do
   outer <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
   let set replaced g = g {GameState.snapshots = (GameState.snapshots g) {Snapshots.enclosingEvent = replaced}}
-  State.modify' (set (Just EnclosingEvent.MkEnclosingEvent {EnclosingEvent.board = set Nothing board, EnclosingEvent.cause = cause}))
+  State.modify' (set (Just EnclosingEvent.MkEnclosingEvent {EnclosingEvent.board = set Nothing board, EnclosingEvent.cause = cause, EnclosingEvent.departed = Set.empty}))
   result <- act
   State.modify' (set outer)
   pure result
+
+-- CR 608.2f: note what the event under way has taken off the battlefield so far
+-- (EnclosingEvent.departed). Nothing to note outside one.
+noteDeparted :: Game.Type.Game ()
+noteDeparted = State.modify' $ \gs ->
+  let gone enclosing = Set.filter (\oid -> Maybe.isNothing (Game.lookupObject oid gs)) (GameState.battlefield (EnclosingEvent.board enclosing))
+      noted enclosing = enclosing {EnclosingEvent.departed = gone enclosing}
+   in gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.enclosingEvent = fmap noted (Snapshots.enclosingEvent (GameState.snapshots gs))}}
 
 -- The members a destruction reaches: still there on the live board, and not
 -- indestructible on the batch's (CR 702.12b).

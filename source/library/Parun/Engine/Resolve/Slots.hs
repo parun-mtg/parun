@@ -732,7 +732,7 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
   ObjectRef.AttackedBy slot -> Map.singleton slot SlotArity.Many
   -- The attached object is read out of the slot, and the Filter over its host
   -- may name slots of its own.
-  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ _) -> joinTwo (Map.singleton slot SlotArity.Many) (foldMap filterSlotsOf filter_)
   -- The Filter over the damage source may name slots of its own.
   ObjectRef.LastDamagerController filter_ -> filterSlotsOf filter_
   -- The Filters over the source and over a permanent dealt the damage, the
@@ -1728,9 +1728,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- (Parun.Engine.Resolve.clauseIsInert, Bruna, Light of Alabaster's "you may
   -- attach to it any number of Auras").
   --
-  -- Binding.chosenForOthers is the loop's definition as its member is.
+  -- Binding.chosenForOthers is the loop's definition as its member is, and so
+  -- is the "they" a loop over numbers' gate selects (Binding.gatePlayers).
   Effect.ForEach loop@(ForEach.MkForEach _ _ slot _ _ gate _ _) -> joinTwo (maybe Map.empty payGateSlots gate) (sequenceSlots (Set.fromList [slot, Binding.chosenForOthers]) (Foldable.toList (Children.loopBodies loop)))
-  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body gate) -> joinTwo (joinTwo (quantitySlots upTo) (maybe Map.empty payGateSlots gate)) (sequenceSlots (Set.singleton slot) (Foldable.toList body))
+  Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body gate) -> joinTwo (joinTwo (quantitySlots upTo) (maybe Map.empty payGateSlots gate)) (sequenceSlots (Set.insert slot (foldMap (const (Set.singleton Binding.gatePlayers)) gate)) (Foldable.toList body))
   Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifAgain)))
   -- What the process and the "if" read, and the condition itself: a read of
   -- what the process bound, which boundSlots below defines.
@@ -1870,7 +1871,7 @@ replacementRowReads re = case re of
   -- the arrival counters' amounts can name a slot beside the pattern.
   ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR pat _ _ _ _ _ counters _) -> ([ZoneChangePattern.whatObject pat], foldMap (Map.elems . WithCounters.counters) counters)
   ReplacementEffect.EntryR (EntryR.MkEntryR pat rewrite) -> addFilter pat (entryRewriteReads rewrite)
-  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR pat rewrite _ _ _) ->
     let (filters, quantities) = damageRewriteReads rewrite
      in (DamagePattern.whatSource pat : (Maybe.maybeToList (DamagePattern.whatRecipient pat) <> filters), foldMap (pure . ComparedTo.threshold) (DamagePattern.whatAmount pat) <> quantities)
   -- CR 614.1a's printed subject (Pyramids' "target land"); the rewrite's
@@ -2194,7 +2195,7 @@ replacementRowEffects re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entryRewriteEffects rewrite
   -- CR 615.5's rider and CR 614.1a's instead-effects both, and in that order:
   -- the rider is the card's own field beside the rewrite.
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _) -> Foldable.toList riders <> damageRewriteEffects rewrite
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _ _) -> Foldable.toList riders <> damageRewriteEffects rewrite
   -- CR 603.11's linked trigger resolves as its own ability, entryRewriteEffects'
   -- reason for AsCopy's. A redirect's riders (CR 614.6) are printed only on
   -- static abilities in data/cards/, which no resolution installs.
@@ -2367,7 +2368,7 @@ riderSlotsOf :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbi
 riderSlotsOf rider =
   Map.withoutKeys
     (joinSlots (fmap slotsOf (Foldable.toList rider)))
-    (Set.fromList [Binding.eventAmount, Binding.preventedDamageSource])
+    (Set.fromList [Binding.eventAmount, Binding.offeredDamage, Binding.preventedDamageSource])
 
 -- CR 603.3b: is slotsOf's answer the WHOLE of what applying this effect reads off
 -- the resolving object's bindings? A classification of effect SHAPE, never of
@@ -3550,8 +3551,11 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md.
   -- A departed host is a new object (CR 400.7) with no last known information
   -- here, so it matches nothing and the target stays unchanged (CR 115.7a).
-  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_) ->
-    let hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> Game.hostAsLastExisted x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
+  -- `leftFirst` keeps a host that left before the slot's object did:
+  -- docs/decisions/whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md.
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ leftFirst) ->
+    let hostOf = if leftFirst then Game.hostWithLastKnown else Game.hostAsLastExisted
+        hosts = ListUtils.nubOrd (Maybe.mapMaybe (\x -> hostOf x gs) (objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)))
      in maybe hosts (\f -> matchingFromAmong legal resolving controller source gs f hosts) filter_
   -- Names a player and so no object; objectRefRecipients names them.
   ObjectRef.LastDamagerController _ -> []

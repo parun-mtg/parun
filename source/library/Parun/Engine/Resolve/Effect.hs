@@ -96,6 +96,7 @@ import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryRun as EntryRun
@@ -938,16 +939,11 @@ runPreventionRiders runSubgame = do
 -- One queued prevention's additional effect; nothing runs unless the prevention
 -- carries a rider.
 --
--- Run ONCE PER SOURCE the application covered (preventionRuns), ascending by
--- id, each run with that source bound under the reserved
--- Binding.preventedDamageSource and that source's own amount: Comeuppance deals
--- each attacker the damage prevented from it, and Deflecting Palm's "that
--- source's controller" reads the one source bound. CR 615.5's "amount of damage
--- that was prevented" is the SUM over the recipients this application covered
--- from that source (two recipients of one source: one lot of 3, not a 2 and a
--- 1). Two sources run twice
--- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md). The
--- amount is a Quantity.InSlot read of the reserved Binding.eventAmount slot,
+-- Run as often as preventionRuns says, each run with the sources it covers bound
+-- under the reserved Binding.preventedDamageSource and its own amounts: CR
+-- 615.5's "amount of damage that was prevented" a Quantity.InSlot read of the
+-- reserved Binding.eventAmount slot, and the damage the effect was applied to,
+-- which CR 615.12 may have let through, of Binding.offeredDamage. Both are
 -- published through Scratch.ambientAmounts rather than bound onto an object,
 -- because the shielded recipient may be a PLAYER. Restored rather than cleared,
 -- so this cannot clobber an outer amount.
@@ -966,10 +962,10 @@ runPreventionRiders runSubgame = do
 -- no damage either way.
 runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> Game.Type.Game ()
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
-  Foldable.for_ (preventionRuns rider (Prevention.amounts prevention)) $ \(damager, recipients, amount) -> do
+  Foldable.for_ (preventionRuns rider prevention) $ \(damagers, recipients, (amount, offered)) -> do
     was <- State.gets (Scratch.ambientAmounts . GameState.scratch)
-    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount amount was}})
-    let targets = Map.insert Binding.became recipients (Map.insert Binding.preventedDamageSource (Set.singleton (Recipient.ToObject damager)) (PreventionRider.targets rider))
+    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount amount (Map.insert Binding.offeredDamage offered was)}})
+    let targets = Map.insert Binding.became recipients (Map.insert Binding.preventedDamageSource (Set.map Recipient.ToObject damagers) (PreventionRider.targets rider))
         src = PreventionRider.source rider
         controller = PreventionRider.controller rider
     runs <- case PreventionRider.obligation rider of
@@ -978,33 +974,46 @@ runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider preve
         gs <- State.get
         if Common.clauseIsImpossible Feasibility.AsOption src src controller targets gs (Mint.mandatory (PreventionRider.effects rider))
           then pure False
-          else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.ChoosePreventionRider (Decide.deciderFor controller gs) controller src damager amount)
+          else (== OptionalDecision.Exercises) <$> Game.choose (Prompt.ChoosePreventionRider (Decide.deciderFor controller gs) controller src damagers amount)
     Monad.when runs (runRider runSubgame targets rider)
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = was}})
 
--- The runs runPreventionRider makes of one rider: per source, ascending, with
--- the recipients it covered, bound under Binding.became ("that creature"), and
--- the amount prevented. A rider reading that slot runs once per recipient as
--- well, with that recipient's own share: Vigor's "put a +1/+1 counter on that
--- creature for each 1 damage prevented this way" counts each creature's damage
--- against that creature alone (CR 615.5). Any other runs once per source over
--- every recipient
+-- The runs runPreventionRider makes of one rider, each as the sources and the
+-- recipients it covers, the latter bound under Binding.became ("that creature"),
+-- and what was prevented and what was offered between them. One run for the
+-- whole application, as Phantom Wurm's ruling has it, but
+--
+--   * one per source where the text says "if a source would deal damage"
+--     (PreventionRider.eachSource; Nine Lives) or the rider names the source
+--     (Comeuppance's "deals that much damage to that creature"), and
+--   * one per recipient where the rider names the recipient: Vigor's "put a
+--     +1/+1 counter on that creature for each 1 damage prevented this way" counts
+--     each creature's damage against that creature alone (CR 615.5)
+--
 -- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
+-- Ascending by source and then by recipient.
+--
 -- The binding shadows a `became` a triggered installer snapshotted into a
--- floating rider's targets; no rider in data/cards/ reads one (a jq walk of
--- every PreventNextDamage, PreventAllDamage, NextDamageInstance and DamageR
--- for InSlot "became", 2026-12-10: Vigor alone).
--- The scenario
+-- floating rider's targets; no such rider in data/cards/ reads one (a walk of
+-- every rider for InSlot "became", 2026-12-22: Vigor, Panther Habit and Weeping
+-- Angel, all static abilities').
+-- The scenarios phantom-wurm-loses-one-counter-to-two-blockers,
+-- nine-lives-prevents-damage-to-you-and-counts-each-source and
 -- vigor-prevents-damage-to-each-other-creature-you-control-and-counts-each-one-s-own-share
--- proves the split.
-preventionRuns :: PreventionRider.PreventionRider -> Map.Map ObjectId.ObjectId (Map.Map Recipient.Recipient Natural.Type.Natural) -> [(ObjectId.ObjectId, Set.Set Recipient.Recipient, Natural.Type.Natural)]
-preventionRuns rider amounts =
-  let namesRecipient = Foldable.any (Map.member Binding.became . Slots.slotsOf) (PreventionRider.effects rider)
-   in do
-        (damager, share) <- Map.toAscList amounts
-        if namesRecipient
-          then fmap (\(recipient, amount) -> (damager, Set.singleton recipient, amount)) (Map.toAscList share)
-          else [(damager, Map.keysSet share, Foldable.sum share)]
+-- prove the three.
+preventionRuns :: PreventionRider.PreventionRider -> Prevention.Prevention -> [(Set.Set ObjectId.ObjectId, Set.Set Recipient.Recipient, (Natural.Type.Natural, Natural.Type.Natural))]
+preventionRuns rider prevention =
+  let names slot = Foldable.any (Map.member slot . Slots.slotsOf) (PreventionRider.effects rider)
+      splitsSources = PreventionRider.eachSource rider || names Binding.preventedDamageSource
+      splitsRecipients = names Binding.became
+      merge (d1, r1, (a1, o1)) (d2, r2, (a2, o2)) = (d1 <> d2, r1 <> r2, (a1 + a2, o1 + o2))
+   in Map.elems . Map.fromListWith merge $ do
+        (damager, share) <- Map.toList (Map.intersectionWith (Map.intersectionWith (,)) (Prevention.amounts prevention) (Prevention.offered prevention))
+        (recipient, both) <- Map.toList share
+        pure
+          ( (Monad.guard splitsSources *> Just damager, Monad.guard splitsRecipients *> Just recipient),
+            (Set.singleton damager, Set.singleton recipient, both)
+          )
 
 -- CR 116.2c: what a paid Parun.Engine.LaterPayment row runs, in the environment
 -- the resolution baked, runPreventionRider's way: `source` is both resolving and
@@ -1907,7 +1916,7 @@ throwSettled runSubgame roll perDie = do
         case (answer, stated, mCost) of
           (Just taken, Just oid, Just cost) -> do
             rollerWindow runSubgame roller payer cost
-            (paid, answered) <- payGateCost runSubgame Seq.empty Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
+            (paid, answered) <- payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer oid cost
             Common.payAgain failed (taken, answered) paid (fmap (const taken)) (\failed' -> askPaying failed' roller payer stated mCost ask)
           _ -> pure answer
       duringRoll natural = Common.withThrowing (ThrowResult.DieCameUp natural)
@@ -2367,7 +2376,7 @@ rerollShownDieWith runSubgame payer stated die = do
       Nothing -> pure True
       Just cost -> do
         rollerWindow runSubgame roller payer cost
-        fmap (Maybe.isJust . fst) (payGateCost runSubgame Seq.empty Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer stated cost)
+        fmap (Maybe.isJust . fst) (payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) Map.empty (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer stated cost)
     Monad.when paid $ do
       State.modify' (Dice.spendLimit (Just stated) offer)
       Damage.rerollShownDie throwDice runSubgame roller die
@@ -2517,45 +2526,18 @@ payOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.Objec
 payOffers runSubgame resolving source controller offer legal gate offers = do
   gs <- State.get
   let offerTo payer = Maybe.fromMaybe gate (List.lookup payer offers)
-      rehearse earlier payer = payGatePaidBy runSubgame resolving source controller offer (fmap (fmap (Common.payerAnswerOf gs)) earlier) legal payer (offerTo payer)
-  rehearsed <-
-    Foldable.foldlM
-      ( \earlier payer -> do
-          plan <- rehearse earlier payer
-          State.put gs
-          pure (earlier |> (payer, plan))
-      )
-      Seq.empty
-      (fmap fst offers)
-  -- CR 605.3a's activations ahead of the one event (CR 601.2g): each payer's
-  -- last attempt is replayed up to its mana window's close, and its earlier,
-  -- failed ones whole, in APNAP order, before any payment is made.
-  settles <-
-    Traversable.for rehearsed $ \(payer, (attempts, paid)) -> case Seq.viewr attempts of
-      Seq.EmptyR -> pure (payer, paid, pure Nothing)
-      failed :> (slots, cost, answers) -> do
-        let taken = Common.takenBy (fmap (fmap (Common.payerAnswerOf gs)) (Seq.takeWhileL ((/= payer) . fst) rehearsed))
-        Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame taken slots' (Common.gateSubject resolving (offerTo payer) gs) payer source cost'))
-        (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame taken slots (Common.gateSubject resolving (offerTo payer) gs) payer source cost)
-        pure (payer, paid, Replay.replaying unused settle)
-  let together = if Foldable.length (Seq.filter (Maybe.isJust . snd . snd) rehearsed) > 1 then Event.simultaneously else id
-  -- Each payer's answer carries the option the payment was made with
-  -- (Common.payGateOption), against the options the rehearsal offered.
-  --
-  -- Unprinted: a branch or mark naming that option here, off a loop's
-  -- per-member offer; Parun.CardSpec's "CR 118.12 no card names the option
-  -- paid outside a loop's per-member offer" keeps it out of card data.
-  let optionOf payer attempts = case Seq.viewr attempts of
+      rehearse earlier payer = fmap (flip (,) ()) (payGatePaidBy runSubgame resolving source controller offer (fmap (fmap (Common.payerAnswerOf gs . fst)) earlier) legal payer (offerTo payer))
+      -- Each payer's answer carries the option the payment was made with
+      -- (Common.payGateOption), against the options the rehearsal offered.
+      --
+      -- Unprinted: a branch or mark naming that option here, off a loop's
+      -- per-member offer; Parun.CardSpec's "CR 118.12 no card names the option
+      -- paid outside a loop's per-member offer" keeps it out of card data.
+      optionOf payer attempts = case Seq.viewr attempts of
         _ :> (_, cost, _) -> Common.payGateOption (snd (Common.gateCostOf resolving source controller legal (offerTo payer) gs)) cost
         Seq.EmptyR -> 0
-  answered <-
-    together . Traversable.for settles $ \(payer, paid, settle) -> do
-      replayed <- settle
-      let lastTried = maybe Seq.empty fst (List.lookup payer (Foldable.toList rehearsed))
-      (asked, option) <- case (paid, replayed) of
-        (Just _, Nothing) -> fmap (\(attempts, again) -> (again, optionOf payer attempts)) (rehearse (Seq.takeWhileL ((/= payer) . fst) rehearsed) payer)
-        _ -> pure (replayed, optionOf payer lastTried)
-      pure (payer, asked, option)
+  made <- payRehearsed runSubgame source (\payer -> Common.gateSubject resolving (offerTo payer) gs) False False rehearse (fmap fst offers)
+  let answered = fmap (\(payer, ((attempts, bound), ())) -> (payer, bound, optionOf payer attempts)) made
   let paid = Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (\(_, bound, _) -> bound) (Foldable.toList answered))
   State.modify' (Common.foldPaid resolving paid)
   -- PayGate.marks: the source performs each outcome's act. IfPaid once anybody
@@ -2684,14 +2666,16 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- another. CR 101.4: every payer answers all of their offers, one per member,
 -- before the next payer in APNAP order answers theirs -- Killing Wave's and
 -- Whirlwind Denial's rulings -- and is told what the payers before them
--- answered for THAT member (CR 101.4b). Affordability is of everything the
+-- answered for THAT member, or for their own offer where the members are the
+-- payers (CR 101.4b). Affordability is of everything the
 -- payer has agreed to so far (CR 118.3), plus the life their teammates sharing
 -- a total have agreed to pay (CR 810.9b): the scenario "CR 810.9b Killing Wave
 -- caps two teammates' payments at the team's life total" proves it.
 --
--- Only then does anybody pay, and each payer pays everything they agreed to as
--- ONE payment (Cost.together), which is those rulings' "then pays that amount"
--- and CR 101.4's "Then the actions happen simultaneously": Killing Wave paid for
+-- Each payer pays everything they agreed to as ONE payment (Cost.together), and
+-- every payer's is one event once all have chosen what they pay with
+-- (payRehearsed), CR 101.4's "Then the actions happen simultaneously" -- but
+-- for an offer of mana alone, paid in turn: Killing Wave paid for
 -- three creatures is one loss of 3X life, not three. A payer whose combined
 -- payment fails has paid for none of them, and is asked again (CR 734.1,
 -- payAgain): the scenario "CR 734.1 a Spirit owner whose payment for Cut the
@@ -2701,7 +2685,10 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- counts the life-loss events.
 --
 -- A loop over numbers (CR 608.2c) offers the same way, one offer per number
--- (numberOffers).
+-- (numberOffers), the players each number's branch selects handed back for the
+-- body: Rottenmouth Viper's opponents answer once per blight counter each. The
+-- scenario rottenmouth-viper-each-opponent-makes-every-choice-before-the-next
+-- proves the order.
 --
 -- Unprinted: a loop over numbers whose gate reads the loop's number, which no
 -- offer binds; Parun.EffectLintSpec's "no pay-gated ForEachNumber's gate reads
@@ -2710,9 +2697,9 @@ memberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.Ob
 memberOffers runSubgame resolving source controller slot legal =
   loopOffers runSubgame resolving source controller PayOffer.ForMember (\member -> Map.insert slot (Set.singleton member) legal)
 
-numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [Natural.Type.Natural]
+numberOffers :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)]
 numberOffers runSubgame resolving source controller legal numbers gate =
-  fmap (fmap fst . filter (not . Set.null . Common.branchSelects (PayGate.branch gate) . snd)) (loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) numbers gate)
+  fmap (filter (not . Set.null . snd) . fmap (fmap (Common.branchSelects (PayGate.branch gate)))) (loopOffers runSubgame resolving source controller PayOffer.ForNumber (const legal) numbers gate)
 
 -- Each member with its offer's answers (Common.branchSelects' reading), the
 -- offer made under the map `legalFor` gives it.
@@ -2725,65 +2712,110 @@ loopOffers :: (Eq member) => Game.Type.Game Result.Result -> ObjectId.ObjectId -
 loopOffers runSubgame resolving source controller offerOf legalFor members gate = do
   gs <- State.get
   let payersOf member = Common.apnapDecidersOf (PayGate.payer gate) (legalFor member) resolving source controller gs
-      order = Game.apnapOrder gs
-      offers = do
-        payer <- order
-        member <- members
-        Monad.guard (Foldable.elem payer (payersOf member))
-        pure (payer, member)
-      agreedBy payer answers = do
-        (p, _, Just taken) <- Foldable.toList answers
-        Monad.guard (p == payer)
+      offeredTo payer = filter (Foldable.elem payer . payersOf) members
+      payers = filter (not . Foldable.null . offeredTo) (Game.apnapOrder gs)
+      agreedIn entries = do
+        (_, Just taken) <- Foldable.toList entries
         pure taken
-      agreeOne acc payer member = do
+      -- A loop over players offering each their own payment: the members differ,
+      -- but the offer is the same one.
+      ownOffer payer member = offerOf member == PayOffer.ForMember (Recipient.ToPlayer payer)
+      agreeOne earlier payer entries member = do
         (slots, options) <- State.gets (Common.gateCostOf resolving source controller (legalFor member) gate)
-        let earlier =
-              Seq.fromList
-                (fmap (\(p, _, taken) -> (p, maybe PayerAnswer.Declined (\(_, cost) -> PayerAnswer.Paid cost Set.empty) taken)) (filter (\(_, m, _) -> m == member) (Foldable.toList acc)))
+        let told = do
+              (p, ((attempts, bound), theirs)) <- Foldable.toList earlier
+              (m, taken) <- Foldable.toList theirs
+              Monad.guard (m == member || (ownOffer p m && ownOffer payer member))
+              pure (p, maybe PayerAnswer.Declined (Common.narrowedTo (Common.payerAnswerOf gs (attempts, bound)) . snd) taken)
             teammates = do
-              (p, _, Just (_, cost)) <- Foldable.toList acc
-              Monad.guard (p /= payer)
+              (p, (_, theirs)) <- Foldable.toList earlier
               Monad.guard (Foldable.elem p (Game.lifeSharers payer gs))
-              pure (Cost.lifePart cost)
-            owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedBy payer acc) <> teammates))
-        agreed <- Common.payGateAgreed resolving source controller (offerOf member) earlier payer gate slots owed options
-        pure (payer, member, fmap ((,) slots) agreed)
-      -- One payer's offers answered again, in place, each against what was
-      -- answered before it; later payers' answers stand, CR 734.1 reversing
-      -- this payer's action alone.
-      reagree payer answers =
-        Foldable.foldlM
-          ( \sofar i -> case Seq.lookup i sofar of
-              Just (p, member, _) | p == payer -> fmap (\entry -> Seq.update i entry sofar) (agreeOne (Seq.take i sofar) p member)
-              _ -> pure sofar
-          )
-          answers
-          [0 .. Seq.length answers - 1]
-      -- Each payer pays everything they agreed to as one payment; a failed one
-      -- asks that payer again (payAgain). Its prompts name what the payers
-      -- before it took, read off the board before any payment (CR 101.4b).
-      payFor (done, answers) payer =
-        let attempt failed current = case NonEmpty.nonEmpty (agreedBy payer current) of
-              Nothing -> pure (Just (done, current))
-              Just taken -> do
-                let earlier =
-                      Seq.fromList
-                        ( do
-                            p <- takeWhile (/= payer) order
-                            Just bound <- [Map.lookup p done]
-                            pure (p, Common.publicObjectsOf gs bound)
-                        )
-                (bound, answered) <- payGateCost runSubgame earlier (fst (NonEmpty.head taken)) (Common.gateSubject resolving gate gs) payer source (Cost.together (fmap snd taken))
-                Common.payAgain failed (fst (NonEmpty.head taken), NonEmpty.toList (fmap snd taken), answered) (fmap (\b -> (Map.insert payer b done, current)) bound) id (\failed' -> reagree payer current >>= attempt failed')
-         in fmap (Maybe.fromMaybe (done, answers)) (attempt Set.empty answers)
-  asked <- Foldable.foldlM (\acc (payer, member) -> fmap (acc |>) (agreeOne acc payer member)) Seq.empty offers
-  (paid, answered) <- Foldable.foldlM payFor (Map.empty, asked) order
-  State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty paid))
+              fmap (Cost.lifePart . snd) (agreedIn theirs)
+            owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedIn entries) <> teammates))
+        agreed <- Common.payGateAgreed resolving source controller (offerOf member) (Seq.fromList told) payer gate slots owed options
+        pure (entries |> (member, fmap ((,) slots) agreed))
+      -- One payer's offers all answered, then paid as one payment. A failed one
+      -- asks them all again (CR 734.1, payAgain).
+      rehearse earlier payer =
+        let moment = PaymentMoment.DuringResolution (Common.takenBy (fmap (fmap (Common.payerAnswerOf gs . fst)) earlier)) True
+            attempt tried failed = do
+              entries <- Foldable.foldlM (agreeOne earlier payer) Seq.empty (offeredTo payer)
+              case NonEmpty.nonEmpty (agreedIn entries) of
+                Nothing -> pure ((tried, Nothing), entries)
+                Just agreed@((slots, _) :| _) -> do
+                  let cost = Cost.together (fmap snd agreed)
+                  (bound, answers) <- payGateCost runSubgame moment slots (Common.gateSubject resolving gate gs) payer source cost
+                  let attempts = tried |> (slots, cost, answers)
+                  Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)
+         in attempt Seq.empty Set.empty
+      manaAlone = Foldable.all (Foldable.null . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
+  made <- payRehearsed runSubgame source (const (Common.gateSubject resolving gate gs)) manaAlone True rehearse payers
+  State.modify' (Common.foldPaid resolving (Foldable.foldr Binding.mergePaid Map.empty (Maybe.mapMaybe (snd . fst . snd) (Foldable.toList made))))
   let optionsFor member = snd (Common.gateCostOf resolving source controller (legalFor member) gate gs)
       askedAbout member =
         Map.fromList
-          (fmap (\(p, _, taken) -> (p, if Map.member p paid then fmap (Common.payGateOption (optionsFor member) . snd) taken else Nothing)) (filter (\(_, m, _) -> m == member) (Foldable.toList answered)))
+          ( do
+              (p, ((_, bound), entries)) <- Foldable.toList made
+              (m, taken) <- Foldable.toList entries
+              Monad.guard (m == member)
+              pure (p, if Maybe.isJust bound then fmap (Common.payGateOption (optionsFor member) . snd) taken else Nothing)
+          )
   pure (fmap (\member -> (member, askedAbout member)) members)
+
+-- CR 101.4 / 608.2e: `payers`, in the order given, each choose and then all pay.
+-- `rehearse` asks one payer and makes their payment, told what the payers
+-- before them did; it is undone, so nobody chooses against another's payment
+-- (CR 101.4a). Then each payment is made again from its answers, as ONE event
+-- judged on the one board it began on (Event.asPartOf): a lone payer's too
+-- where the offers are a loop's (`looped`), whose parts nobody orders. One the
+-- others have since made fail asks its payer again (payAgain). `payOffers` and
+-- `loopOffers` share it, each keeping what it needs of a payer's answers in
+-- `x`.
+--
+-- Not implemented: what follows from not paying, life lost say, in the same
+-- event as the payments (#14929).
+--
+-- CR 605.3a's mana windows run ahead of the bracket (CR 601.2g): each payer's
+-- last attempt is replayed up to its window's close, and its earlier, failed
+-- ones whole, in APNAP order, before any payment is made.
+--
+-- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone,
+-- Whirlwind Denial's ruling (2020-01-24), "then pays that amount. Then each
+-- other opponent in turn order does the same", read for every such loop:
+-- docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md. The scenario
+-- whirlwind-denial-an-opponent-pays-before-the-next-one-chooses proves it.
+payRehearsed :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> (PlayerId.PlayerId -> PaymentSubject.PaymentSubject) -> Bool -> Bool -> (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> PlayerId.PlayerId -> Game.Type.Game ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)) -> [PlayerId.PlayerId] -> Game.Type.Game (Seq.Seq (PlayerId.PlayerId, ((Seq.Seq (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Cost.Type.Cost Keyword.Type.Keyword, [Response.Response]), Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)), x)))
+payRehearsed runSubgame source subjectOf inTurn looped rehearse payers = do
+  gs <- State.get
+  rehearsed <-
+    Foldable.foldlM
+      ( \earlier payer -> do
+          before <- State.get
+          plan <- rehearse earlier payer
+          Monad.unless inTurn (State.put before)
+          pure (earlier |> (payer, plan))
+      )
+      Seq.empty
+      payers
+  let before payer = Seq.takeWhileL ((/= payer) . fst) rehearsed
+      settling = do
+        settles <-
+          Traversable.for rehearsed $ \(payer, plan@((attempts, _), _)) -> case Seq.viewr attempts of
+            Seq.EmptyR -> pure (payer, plan, pure Nothing)
+            failed :> (slots, cost, answers) -> do
+              let moment = PaymentMoment.DuringResolution (Common.takenBy (fmap (fmap (Common.payerAnswerOf gs . fst)) (before payer))) looped
+              Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame moment slots' (subjectOf payer) payer source cost'))
+              (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame moment slots (subjectOf payer) payer source cost)
+              pure (payer, plan, Replay.replaying unused settle)
+        board <- State.get
+        let paying = Foldable.length (Seq.filter (Maybe.isJust . snd . fst . snd) rehearsed)
+            asOne = if paying > (if looped then 0 else 1 :: Int) then Event.simultaneously . Event.asPartOf board DestructionCause.ByEffect else id
+        asOne . Traversable.for settles $ \(payer, ((attempts, paid), x), settle) -> do
+          replayed <- settle
+          case (paid, replayed) of
+            (Just _, Nothing) -> fmap ((,) payer) (rehearse (before payer) payer)
+            _ -> pure (payer, ((attempts, replayed), x))
+  if inTurn then pure rehearsed else settling
 
 -- One player's answer to one gate. The cost is the PRINTED one with CR 107.3's X
 -- resolved (`announcedXOn`, or PayGate.x's chosen value) and then multiplied by the gate's "for each"
@@ -2842,7 +2874,7 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
           Nothing -> pure (tried, Nothing)
           Just cost -> do
             subject <- State.gets (Common.gateSubject resolving gate)
-            (paid, answered) <- payGateCost runSubgame (Common.takenBy earlier) slots subject payer source cost
+            (paid, answered) <- payGateCost runSubgame (PaymentMoment.DuringResolution (Common.takenBy earlier) False) slots subject payer source cost
             let attempts = tried |> (slots, cost, answered)
             Common.payAgain failed (cost, answered) paid ((,) attempts) (attempt attempts)
    in attempt Seq.empty Set.empty
@@ -2852,19 +2884,19 @@ payGatePaidBy runSubgame resolving source controller offer earlier legal payer g
 -- went through and the answers it was given (payAgain).
 payManaUnits :: Game.Type.Game Result.Result -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ManaCost.ManaCost -> Natural.Type.Natural -> Game.Type.Game (Bool, [Response.Response])
 payManaUnits runSubgame legal source payer unit n =
-  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame Seq.empty legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source (Common.manaUnitsCost unit n))
+  fmap (Bifunctor.first Maybe.isJust) (payGateCost runSubgame (PaymentMoment.DuringResolution Seq.empty False) legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source (Common.manaUnitsCost unit n))
 
 -- The payment of a cost the payer agreed to, against `source` (CR 113.7a): the
 -- slots it bound when it was paid (foldPaid), Nothing when it was not, and the
 -- answers the payment was given (payAgain). Its prompts tell the payer what the
--- earlier payers of the offer took (PaymentMoment.DuringResolution).
-payGateCost :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
-payGateCost runSubgame earlier slots subject payer source cost = Replay.recording (Monad.join (payGateCostThen runSubgame earlier slots subject payer source cost))
+-- earlier payers of the offer took (its `moment`, PaymentMoment.DuringResolution).
+payGateCost :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
+payGateCost runSubgame moment slots subject payer source cost = Replay.recording (Monad.join (payGateCostThen runSubgame moment slots subject payer source cost))
 
 -- `payGateCost` unrecorded and split at its mana window (Cost.payReadingThen),
 -- payGatePaid's two halves.
-payGateCostThen :: Game.Type.Game Result.Result -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
-payGateCostThen runSubgame earlier slots subject payer source cost = do
+payGateCostThen :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
+payGateCostThen runSubgame moment slots subject payer source cost = do
   gs <- State.get
   -- CR 118.13b: a symbol payable in multiple ways is announced by the
   -- PAYER "immediately before they pay that cost" -- after CR 118.12's
@@ -2895,5 +2927,5 @@ payGateCostThen runSubgame earlier slots subject payer source cost = do
   -- (Cost.pay). Taken after the announcement above, which writes no
   -- state of its own.
   began <- State.get
-  settle <- Cost.payReadingThen slots (performManaAbility runSubgame) began (PaymentMoment.DuringResolution earlier) subject ManaSpending.AsProduced payer source announced
+  settle <- Cost.payReadingThen slots (performManaAbility runSubgame) began moment subject ManaSpending.AsProduced payer source announced
   pure (fmap (\outcome -> case outcome of Payment.Paid bound -> Just bound; Payment.Unpaid -> Nothing) settle)

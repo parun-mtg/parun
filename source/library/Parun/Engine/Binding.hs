@@ -242,7 +242,8 @@ chosenDefendingPlayers = SlotName.MkSlotName (Text.pack "chosenDefendingPlayers"
 -- Resolve's legalSlot answers True for any slot that declares no target. `you`'s
 -- "no card's targetSlots may name it" rule applies here too, under the same
 -- sweep, and Parun.CardSpec's dataflow lint answers a read of it only for a mode
--- one of whose clauses states a gate.
+-- one of whose clauses states a gate. A loop over numbers with a gate binds
+-- it for its own body alone (Parun.Types.ForEachNumber).
 gatePlayers :: SlotName.SlotName
 gatePlayers = SlotName.MkSlotName (Text.pack "thosePlayers")
 
@@ -441,6 +442,15 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 -- card's own. Parun.CardSpec's reservedBindings is that sweep.
 eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
+
+-- CR 615.5 / 615.12: the reserved slot under which a prevention's rider reads
+-- the damage the effect was applied to, prevented or not: "prevent that damage
+-- and remove that many +1/+1 counters" (Polukranos, Unchained). `eventAmount`
+-- beside it is what was "prevented this way", 0 of damage that can't be. Written
+-- by Parun.Engine.Resolve.Effect.runPreventionRider alone, through
+-- Parun.Types.Scratch.ambientAmounts; the same sweeps as `eventAmount`.
+offeredDamage :: SlotName.SlotName
+offeredDamage = SlotName.MkSlotName (Text.pack "thatDamage")
 
 -- CR 706.2: the reserved slot under which a numbered roll's trigger binds the
 -- total of the results the roll kept, Vexing Puzzlebox's "the result", beside
@@ -1849,6 +1859,10 @@ exploitedCreature = SlotName.MkSlotName (Text.pack "thatExploitedCreature")
 -- two attachments are two events. Not a target (nothing was chosen), so the same
 -- CR 608.2b posture and the same "no card's targetSlots may name it" sweep as
 -- `blockingCreature`.
+--
+-- An activation stamps its source's host here as well
+-- (Parun.Engine.Activate.activateAbility): Plasma Caster's ruling judges its
+-- target against the creature equipped then.
 attachedHost :: SlotName.SlotName
 attachedHost = SlotName.MkSlotName (Text.pack "thatHost")
 

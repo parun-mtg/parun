@@ -19,12 +19,14 @@ import qualified Data.Text as Text
 import qualified Data.Text.IO as Text.IO
 import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
+import qualified Parun.Engine.Keyword as Engine.Keyword
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
+import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -42,6 +44,7 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
@@ -49,6 +52,7 @@ import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
@@ -110,9 +114,14 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- another keyword, splice, typecycling, emerge, impending, champion, offering,
   -- equip, devour and protection; and additional costs: a sacrifice whose power
   -- is read, an X with and without {X} in the mana cost, one of two costs, mana,
-  -- a card revealed, and one on a creature.
+  -- a card revealed, and one on a creature; tokens the rules define, one of them
+  -- tapped; and what CR 701 names: investigating twice, exploring, conniving,
+  -- incubating, amassing, discovering, adapting, monstrosity, bolstering,
+  -- earthbending, manifesting dread, detaining, populating, proliferating for a
+  -- cost, learning, time traveling, recruiting, venturing, Attractions and the
+  -- Ring; and an extra turn and a won game.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -147,6 +156,39 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ( \text ->
           Spec.assertEqWith s text (fmap (fmap (fmap Text.toLower . take 1 . Oracle.Keyword.printed Text.empty)) (Ability.keywords (Text.pack text))) [[[Text.pack text]]]
       )
+
+  -- What CR 701 names, in wordings the cards above do not hold, each read one way
+  -- and worded the same among others.
+  Spec.it s "reads a keyword action" $
+    Foldable.for_
+      [ "Create a tapped Gold token.",
+        "Create two Map tokens.",
+        "Investigate three times.",
+        "Proliferate twice.",
+        "Target creature you control fights target creature you don't control.",
+        "Target creature you control explores, then it connives 2.",
+        "Support 2.",
+        "You may investigate."
+      ]
+      ( \text -> do
+          let read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) Scope.empty) read_) (text <> ": worded otherwise")
+      )
+
+  -- CR 701.41a: a permanent supports others, a spell any.
+  Spec.it s "reads support as of other creatures where a permanent says it" $ do
+    let filters permanent = do
+          Ability.Spell m <- Ability.parse Scope.empty {Scope.permanent = permanent} [] (Text.pack "support 2.")
+          foldMap (fmap TargetSlot.filter . Map.elems . Mode.targetSlots) (Modal.modes m)
+    Spec.assertEqWith s "a spell" (filters False) [Nothing]
+    Spec.assertEqWith s "a permanent" (filters True) [Just (Filter.Not Filter.IsSource)]
+
+  -- CR 111.10: what "gift a Food" and "gift a Treasure" create (CR 702.174) is
+  -- what an instruction to create one does.
+  Spec.it s "reads a predefined token as the one a gift creates"
+    . Foldable.for_ [("Food", Engine.Keyword.foodToken), ("Treasure", Engine.Keyword.treasureToken)]
+    $ \(name, token) -> Spec.assertEqWith s name (lookup (Text.pack name) Predefined.tokens) (Just token)
 
   -- CR 118.8: each read one way and worded the same.
   Spec.it s "reads an additional cost" $

@@ -878,7 +878,7 @@ engineOnlyArmOffends replacement = case replacement of
   -- "to you"), it just may not name one by id. The REWRITE's destination is the
   -- same split one field over -- DamageRewrite.RedirectMatching describes and is
   -- printed (Pariah), a Fixed DamageRewrite.Redirect names and is swept.
-  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _ _) ->
     Maybe.isJust (DamagePattern.whichRecipient damagePattern) || Maybe.isJust (DamagePattern.whichSource damagePattern) || engineMintedDamage rewrite
   -- CR 122.1c's destruction half is engine-minted for the same reason its damage
   -- half is, so the sweep reaches it through this arm rather than through a lint
@@ -1054,7 +1054,7 @@ oneUseDamageEffects :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbili
 oneUseDamageEffects effect = case effect of
   Effect.Replace replace
     | Replace.uses replace == Uses.Once,
-      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _) <- Replace.effect replace ->
+      ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _ _) <- Replace.effect replace ->
         Foldable.toList (effects <> ifCant)
   _ -> []
 
@@ -1183,7 +1183,7 @@ isTurnUpR replacement = case replacement of
 -- that gains a riders field of its own must be classified here.
 riderWithoutPreventionOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 riderWithoutPreventionOffends replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _) -> not (Foldable.null riders) && not (preventsDamage rewrite)
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders _ _) -> not (Foldable.null riders) && not (preventsDamage rewrite)
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
   -- CR 614.1a's "instead exile it and ...": a redirect's riders are part of
@@ -1221,7 +1221,7 @@ riderWithoutPreventionOffends replacement = case replacement of
 -- pool's optional row.
 optionalDamageOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 optionalDamageOffends replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite riders optional _) ->
     let actsUnasked = case rewrite of
           DamageRewrite.PreventNext _ -> True
           DamageRewrite.PreventRemovingShieldCounter -> True
@@ -2921,7 +2921,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         clauseFace gate optionality =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate Seq.empty])
+                Mint.oneModeOf Map.empty (Seq.fromList [Mint.mandatory (Seq.singleton destruction), Clause.MkClause Nothing Nothing Nothing optionality gate False Seq.empty])
             }
         payerFace ref = clauseFace (Just (PayGate.MkPayGate ref PayerGrouping.Severally (CostChoice.MkCostChoice (Cost.Type.MkCost Nothing [] :| [])) Nothing PayBranch.IfNotPaid PayObligation.Optional Nothing Nothing Nothing mempty)) Optionality.Mandatory
         askerFace ref = clauseFace Nothing (Optionality.Optional ref MayPass.AllSeatsFirst)
@@ -4561,23 +4561,23 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- which is the sweep's own input either way.
     let printed = CardSpec.cardReplacementEffects (S.combinedFace fog)
         bakeRecipient replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders optional) ->
-            ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite riders optional eachSource) ->
+            ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern {DamagePattern.whichRecipient = Just (Recipient.ToPlayer (PlayerId.MkPlayerId 1))} rewrite riders optional eachSource)
           other -> other
         bakeShield replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.PreventNext 4) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.PreventNext 4) riders optional eachSource)
           other -> other
         bakeCounterShield replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern DamageRewrite.PreventRemovingShieldCounter riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern DamageRewrite.PreventRemovingShieldCounter riders optional eachSource)
           other -> other
         bakeRedirect replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7)))) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.Fixed (Recipient.ToCreature (ObjectId.MkObjectId 7)))) riders optional eachSource)
           other -> other
         redirectToController replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.ControllerOf DamageDirection.DealtBy)) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Redirect (RedirectDestination.ControllerOf DamageDirection.DealtBy)) riders optional eachSource)
           other -> other
         printRedirect replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.RedirectMatching Filter.Type.IsHostOfSource) riders optional eachSource)
           other -> other
     Spec.assertBool s (Foldable.any isDamageR printed) "setup: Fog prints a damage replacement to bake"
     Spec.assertBool s (not (Foldable.any engineOnlyOffends printed)) "the real Fog names no recipient and counts nothing"
@@ -4666,7 +4666,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     capridor <- S.printingOf s registry "Stormwild Capridor"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace capridor)
         unprevent replacement = case replacement of
-          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders optional)
+          ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern _ riders optional eachSource) -> ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern (DamageRewrite.Scale (Scaling.Multiply 2)) riders optional eachSource)
           other -> other
     Spec.assertBool s (Foldable.any hasRider printed) "setup: the Capridor prints a rider to move"
     Spec.assertBool s (not (Foldable.any riderWithoutPreventionOffends printed)) "the real Capridor hangs it off a prevention"
@@ -5714,6 +5714,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null slots)) "Nurturing Pixie binds its unrevealed return"
     Spec.assertBool s (hiddenMoveCountOffendsIn (CardSpec.cardAuthoredEffects face) (Value.Array (Array.MkArray (fmap asBound slots)))) "the return counted as bound is rejected"
 
+  -- CR 113.7a / 303.4b / 608.2h, swept over the pool. See standingHostReads.
+  Spec.it s "CR 608.2h no resolving ability asks HasAttached of its own source" $ do
+    let count = Foldable.sum . fmap (standingHostReads . CardSpec.encodeFace) . Card.Type.faces . Printing.card
+        offenders = fmap fst (filter (Foldable.any ((/= 0) . standingHostReads . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "only the cards no departure changes" (List.sort (fmap (S.nameOf . Printing.card) offenders)) (List.sort (fmap (CardName.MkCardName . Text.pack) standingHostReaders))
+    -- The accepted side: a duration, a trigger condition and a static ability
+    -- an effect gives are asked while the source is there.
+    aegis <- S.printingOf s registry "Assimilation Aegis"
+    earthbind <- S.printingOf s registry "Earthbind"
+    Spec.assertEqWith s "a duration and a given static ability are accepted" (count aegis, count earthbind) (0, 0)
+    -- The rejected side is the list above, whose reads are target slots, an
+    -- intervening "if" and an effect's subject.
+    secret <- S.printingOf s registry "Secret Invasion"
+    web <- S.printingOf s registry "Arachnus Web"
+    Spec.assertEqWith s "a target slot, a subject and an intervening if are rejected" (count secret, count web) (2, 1)
   -- CR 113.7a / 603.4 / 608.2h, swept over the pool. See standingSourceReads.
   Spec.it s "CR 608.2h no resolving ability reads its own source off the battlefield" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . standingSourceReads . CardSpec.surveyedEncoding) . snd) pool)
@@ -5842,8 +5857,8 @@ controllerOfDealtToOffends card =
       objectsOnly what who = Maybe.isJust what && Maybe.isNothing who
       rowOffends matching destination = toDamaged destination && not (objectsOnly (DamagePattern.whatRecipient matching) (DamagePattern.whoRecipient matching))
       replacementOffends replacement = case replacement of
-        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.Redirect destination) _ _) -> rowOffends matching destination
-        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.RedirectNext _ destination) _ _) -> rowOffends matching destination
+        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.Redirect destination) _ _ _) -> rowOffends matching destination
+        ReplacementEffect.DamageR (DamageR.MkDamageR matching (DamageRewrite.RedirectNext _ destination) _ _ _) -> rowOffends matching destination
         _ -> False
       effectOffends effect = case effect of
         Effect.RedirectDamage redirect ->
@@ -6228,25 +6243,52 @@ standingSourceReads :: Value.Value -> Int
 standingSourceReads =
   let source = FilterPositionLintSpec.atomJson Filter.Type.IsSource
       text = Value.String . String.MkString . Text.pack
-      under key pairs = fmap Pair.value (filter ((== Text.pack key) . String.unwrap . Pair.name) pairs)
       fields v = case v of Value.Object o -> Object.unwrap o; _ -> []
-      conjuncts v = case (under "type" (fields v), under "value" (fields v)) of
+      conjuncts v = case (valuesUnder "type" (fields v), valuesUnder "value" (fields v)) of
         ([t], [Value.Array a]) | t == text "And" -> Foldable.concatMap conjuncts (Array.unwrap a)
         _ -> [v]
-      onBattlefield v = under "type" (fields v) == [text "InZone"] && Foldable.concatMap (under "zone" . fields) (under "value" (fields v)) == [text "Battlefield"]
-      members v = under "type" (fields v) == [text "Members"]
+      onBattlefield v = valuesUnder "type" (fields v) == [text "InZone"] && Foldable.concatMap (valuesUnder "zone" . fields) (valuesUnder "value" (fields v)) == [text "Battlefield"]
+      members v = valuesUnder "type" (fields v) == [text "Members"]
       offends pairs =
-        let asked = Foldable.concatMap conjuncts (under "filter" pairs)
-         in Foldable.any onBattlefield (under "scope" pairs)
+        let asked = Foldable.concatMap conjuncts (valuesUnder "filter" pairs)
+         in Foldable.any onBattlefield (valuesUnder "scope" pairs)
               && Foldable.elem source asked
-              && (Foldable.any (/= source) asked || not (Foldable.all members (under "aggregation" pairs)))
-      resolves = fmap Text.pack ["intervening", "modes"]
+              && (Foldable.any (/= source) asked || not (Foldable.all members (valuesUnder "aggregation" pairs)))
+   in resolvingReads offends
+
+-- CR 113.7a / 608.2h / 303.4b: how many times a resolving ability asks what its
+-- own source is attached to by Filter.HasAttached, which a source that has left
+-- is no longer among. Filter.IsHostOfSource answers with the host it had.
+standingHostReads :: Value.Value -> Int
+standingHostReads =
+  let attached = FilterPositionLintSpec.atomJson (Filter.Type.HasAttached Filter.Type.IsSource)
+   in resolvingReads (\pairs -> Value.Object (Object.MkObject pairs) == attached)
+
+-- The cards standingHostReads finds, and why each stays.
+standingHostReaders :: [String]
+standingHostReaders =
+  -- The effect touches only the Aura.
+  ["Arachnus Web", "Domestication", "Kjeldoran Pride"]
+    -- The exclusion was settled as the target was chosen.
+    <> ["Due Diligence", "Pain for All", "Veteran's Voice"]
+    -- The same exclusion, and a copy that ends as the Aura leaves.
+    <> ["Secret Invasion"]
+
+-- The values under a key.
+valuesUnder :: String -> [Pair.Pair Value.Value] -> [Value.Value]
+valuesUnder key = fmap Pair.value . filter ((== Text.pack key) . String.unwrap . Pair.name)
+
+-- How many objects satisfying `offends` an encoding holds where a resolving
+-- ability reads them. A static ability an effect gives is read afterwards.
+resolvingReads :: ([Pair.Pair Value.Value] -> Bool) -> Value.Value -> Int
+resolvingReads offends =
+  let resolves = fmap Text.pack ["intervening", "modes"]
       stands = fmap Text.pack ["duration", "modifications", "replacementEffects", "restrictions", "staticAbilities", "while"]
       go resolving v = case v of
         Value.Array a -> Foldable.sum (fmap (go resolving) (Array.unwrap a))
         Value.Object o ->
           let pairs = Object.unwrap o
-              ability = not (Foldable.null (under "modal" pairs))
+              ability = not (Foldable.null (valuesUnder "modal" pairs)) || not (Foldable.null (valuesUnder "affected" pairs) || Foldable.null (valuesUnder "modifications" pairs))
               at key = Foldable.elem key resolves || (resolving && not ability && Foldable.notElem key stands)
            in fromEnum (resolving && offends pairs) + Foldable.sum (fmap (\p -> go (at (String.unwrap (Pair.name p))) (Pair.value p)) pairs)
         Value.String _ -> 0

@@ -61,67 +61,79 @@
                   {
                     "effects": [
                       {
-                        "type": "Create",
+                        "type": "ForEachNumber",
                         "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "activatedAbilities": [
-                                  {
-                                    "cost": {
-                                      "components": [
+                          "body": [
+                            {
+                              "type": "Create",
+                              "value": {
+                                "card": {
+                                  "faces": [
+                                    {
+                                      "activatedAbilities": [
                                         {
-                                          "type": "SacrificeThis"
+                                          "cost": {
+                                            "components": [
+                                              {
+                                                "type": "SacrificeThis"
+                                              }
+                                            ],
+                                            "mana": [
+                                              {
+                                                "type": "Generic",
+                                                "value": 2
+                                              }
+                                            ]
+                                          },
+                                          "modal": {
+                                            "modes": [
+                                              {
+                                                "clauses": [
+                                                  {
+                                                    "effects": [
+                                                      {
+                                                        "type": "Draw",
+                                                        "value": {
+                                                          "player": {
+                                                            "type": "Relative",
+                                                            "value": "You"
+                                                          },
+                                                          "quantity": {
+                                                            "type": "Literal",
+                                                            "value": 1
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
                                         }
                                       ],
-                                      "mana": [
-                                        {
-                                          "type": "Generic",
-                                          "value": 2
-                                        }
-                                      ]
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
-                                              "effects": [
-                                                {
-                                                  "type": "Draw",
-                                                  "value": {
-                                                    "player": {
-                                                      "type": "Relative",
-                                                      "value": "You"
-                                                    },
-                                                    "quantity": {
-                                                      "type": "Literal",
-                                                      "value": 1
-                                                    }
-                                                  }
-                                                }
-                                              ]
-                                            }
-                                          ]
-                                        }
-                                      ]
+                                      "name": "Clue Token",
+                                      "typeLine": {
+                                        "subtypes": [
+                                          "Clue"
+                                        ],
+                                        "types": [
+                                          "Artifact"
+                                        ]
+                                      }
                                     }
-                                  }
-                                ],
-                                "name": "Clue Token",
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Clue"
-                                  ],
-                                  "types": [
-                                    "Artifact"
                                   ]
+                                },
+                                "investigate": true,
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
                                 }
                               }
-                            ]
-                          },
-                          "investigate": true,
-                          "quantity": {
+                            }
+                          ],
+                          "slot": "number",
+                          "upTo": {
                             "type": "Count",
                             "value": {
                               "aggregation": {

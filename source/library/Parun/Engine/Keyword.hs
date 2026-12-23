@@ -405,7 +405,8 @@ expansionOf keyword = case keyword of
                         },
                     DamageR.rewrite = DamageRewrite.PreventAll,
                     DamageR.riders = Seq.empty,
-                    DamageR.optional = False
+                    DamageR.optional = False,
+                    DamageR.eachSource = False
                   }
             ],
         -- CR 702.16f: "Attacking creatures with protection can't be blocked by
@@ -840,7 +841,8 @@ expansionOf keyword = case keyword of
                         },
                     DamageR.rewrite = DamageRewrite.PreventUpTo CeilingSpan.EachRecipient (Quantity.Literal (toInteger n)),
                     DamageR.riders = Seq.empty,
-                    DamageR.optional = False
+                    DamageR.optional = False,
+                    DamageR.eachSource = False
                   }
             ]
       }
@@ -8679,6 +8681,7 @@ demonstrate =
           Nothing
           Optionality.Mandatory
           Nothing
+          False
           ( Seq.fromList
               [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) demonstrateOpponent Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
                 copyBy (PlayerRef.InSlot demonstrateOpponent)
@@ -9667,6 +9670,7 @@ championEnters quality =
           Nothing
           Optionality.Mandatory
           Nothing
+          False
           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot Binding.triggerSource, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
    in Mint.triggerOf
         (TriggerCondition.Enters EntersTrigger.defaultValue)
