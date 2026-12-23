@@ -90,11 +90,9 @@
                   ]
                 }
               },
+              "frequency": "FirstTimeEachTurn",
               "to": "Graveyard"
             }
-          },
-          "limit": {
-            "type": "PerTurn"
           },
           "modal": {
             "modes": [

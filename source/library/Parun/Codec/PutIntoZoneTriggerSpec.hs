@@ -13,6 +13,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
+import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.Zone as Zone
 
@@ -50,4 +51,11 @@ spec s = Spec.describe s "Parun.Codec.PutIntoZoneTrigger" $ do
           PutIntoZoneTrigger.batching = Batching.OneOrMore
         }
       " {\"card\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsCard\"}},\"to\":\"Exile\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"batching\":\"OneOrMore\"} "
+  -- Crawling Sensation: for the first time each turn.
+  Spec.it s "round-trips FirstTimeEachTurn" $
+    Common.assertCodec
+      s
+      PutIntoZoneTrigger.codec
+      (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.frequency = TriggerFrequency.FirstTimeEachTurn}
+      " {\"to\":\"Graveyard\",\"frequency\":\"FirstTimeEachTurn\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s PutIntoZoneTrigger.codec

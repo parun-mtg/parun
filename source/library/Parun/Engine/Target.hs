@@ -3232,13 +3232,21 @@ rememberedModes ability modal source gs =
         ModeMemory.ThisTurn -> Map.keysSet (Map.filter (== TurnRegisters.turnNumber (GameState.turn gs)) chosenBefore)
 
 -- CR 700.2a/b: rememberedModes' writer, stamping `chosen` with this turn's
--- number on `source`. Nothing for a modal that remembers nothing.
+-- number on `source`, or on its last known information once it is gone (CR
+-- 113.7a), which data/scenarios'
+-- genku-future-shaper-dying-with-four-others-still-makes-each-token-once proves.
+-- Nothing for a modal that remembers nothing.
 rememberModes :: StackedAbility.StackedAbility -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> Seq.Seq ModeIndex.ModeIndex -> GameState.GameState -> GameState.GameState
 rememberModes ability modal source chosen gs
   | Modal.memory modal == ModeMemory.NoMemory = gs
   | otherwise =
       let stamped = Map.fromList (fmap (\mi -> (mi, TurnRegisters.turnNumber (GameState.turn gs))) (Foldable.toList chosen))
-       in gs {GameState.objects = Map.adjust (\o -> o {Object.chosenModes = Map.insertWith Map.union ability stamped (Object.chosenModes o)}) source (GameState.objects gs)}
+          remember = Map.insertWith Map.union ability stamped
+       in Game.overLiveOrLastKnown
+            (\o -> o {Object.chosenModes = remember (Object.chosenModes o)})
+            (\lk -> lk {LastKnown.chosenModes = remember (LastKnown.chosenModes lk)})
+            source
+            gs
 
 -- CR 700.2a: the mode indices every one of whose target slots can be filled --
 -- that is, has at least as many legal recipients as its count demands (a mode

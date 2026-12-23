@@ -2107,6 +2107,8 @@ everyTriggerCondition =
     TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.from = Set.fromList [Zone.Library, Zone.Hand]},
     TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Library) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.batching = Batching.OneOrMore},
     TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Exile) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.from = Set.fromList [Zone.Graveyard, Zone.Battlefield], PutIntoZoneTrigger.batching = Batching.OneOrMore},
+    -- Crawling Sensation's first time each turn, which reads the turn's arrivals.
+    TriggerCondition.PutIntoZone (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.Type.IsSource, PutIntoZoneTrigger.batching = Batching.OneOrMore, PutIntoZoneTrigger.frequency = TriggerFrequency.FirstTimeEachTurn},
     TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self),
     TriggerCondition.Leaves LeavesTrigger.defaultValue,
     TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.destinations = Set.singleton (OwnedZone.MkOwnedZone Zone.Graveyard PlayerRelation.You)},
