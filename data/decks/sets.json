@@ -635,6 +635,10 @@
     "name": "Multiverse Gift Box",
     "releaseDate": "1996-11-01"
   },
+  "MH1": {
+    "name": "Modern Horizons",
+    "releaseDate": "2019-06-14"
+  },
   "MH2": {
     "name": "Modern Horizons 2",
     "releaseDate": "2021-06-18"
