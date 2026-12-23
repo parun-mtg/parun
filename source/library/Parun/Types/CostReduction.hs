@@ -45,7 +45,7 @@ data CostReduction = MkCostReduction
     -- typed halves apart -- Ertai's Scorn's {U} is a typed one.
     amount :: ManaCost.ManaCost,
     -- | CR 601.2f: what ONE of the things counted adds besides mana -- Phyrexian
-    -- Purge's "3 life more ... for each target". Only an increase carries any
+    -- Purge's "3 life more ... for each target". A reduction carries none
     -- (Parun.Codec.CostReduction refuses one beside Less): it joins
     -- Parun.Types.CostAdjustments.components, paid like a printed additional
     -- cost.
@@ -89,7 +89,9 @@ data CostReduction = MkCostReduction
     -- target at all satisfies.
     noneTargeted :: Bool,
     -- | Whether 'amount' comes off the total or goes onto it -- Dragon's Prey's
-    -- "costs {2} more", which joins Parun.Types.CostAdjustments.increases whole.
+    -- "costs {2} more", which joins Parun.Types.CostAdjustments.increases whole
+    -- -- or is what each previous cast adds in place of CR 903.8's {2}, as
+    -- Liesa, Shroud of Dusk's 2 life is (Parun.Engine.Cost.commanderTax).
     direction :: CostDirection.CostDirection
   }
   deriving (Eq, Ord, Show)

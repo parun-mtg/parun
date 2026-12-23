@@ -17,6 +17,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Archenemy as Archenemy
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Commander as Commander
+import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
@@ -267,7 +268,7 @@ asLastSeen owner oid c =
       ObjectView.chosenNumberBy = Map.empty,
       ObjectView.chosenObjects = Map.empty,
       ObjectView.links = Seq.empty,
-      ObjectView.commanderTax = 0
+      ObjectView.commanderTax = Nothing
     }
 
 -- | CR 110.5: an object's status for anyone; its characteristics (as
@@ -391,7 +392,7 @@ objectView pid gs oid = do
         ObjectView.chosenNumberBy = Object.chosenNumberBy object,
         ObjectView.chosenObjects = chosen Chosen.Objects,
         ObjectView.links = objectLinks gs oid,
-        ObjectView.commanderTax = Commander.tax (Object.owner object) oid gs
+        ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs
       }
 
 -- | Every relation of `oid` to another object (Parun.Types.ObjectLink), for

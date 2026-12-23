@@ -1743,7 +1743,8 @@ total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs
 -- commander tax. The tax joins the
 -- INCREASES rather than the printed mana cost, rule 903.8 wording it "an
 -- additional {2} for each previous time", so a reduction still applies
--- afterwards.
+-- afterwards; a tax the spell's own sentence has paid in life joins the
+-- components, which no reduction reaches.
 --
 -- `aiming` is CR 601.2c's announcement, slot by slot, which the spell's own
 -- sentence may read (selfReductions), and so may another object's per-target
@@ -1783,8 +1784,38 @@ spellAdjustments spell announced aiming pid oid gs =
                   (CostDirection.More, _, components) <- self
                   fmap ((,) CostScale.Once) components
           }
-      owed = fmap (\n -> ManaCost.MkManaCost [ManaSymbol.Generic n]) (filter (\n -> n /= 0) [Commander.tax pid oid gs])
-   in withSelf {CostAdjustments.increases = owed <> CostAdjustments.increases withSelf}
+   in case commanderTax spell pid oid gs of
+        Nothing -> withSelf
+        Just owed ->
+          withSelf
+            { CostAdjustments.increases = Foldable.toList (Cost.mana owed) <> CostAdjustments.increases withSelf,
+              CostAdjustments.components = CostAdjustments.components withSelf <> fmap ((,) CostScale.Once) (Cost.components owed)
+            }
+
+-- | CR 903.8: the commander tax `pid` owes to cast `oid` from the command zone,
+-- Nothing where there is none: {2} for each previous cast, or what the spell's
+-- own sentence has them pay in its place (CostDirection.InsteadOfTax, Liesa,
+-- Shroud of Dusk), a fixed life payment summed as one (CR 119.4).
+--
+-- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
+--
+-- Unprinted: two such sentences on one spell, of which the first is read.
+commanderTax :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Cost.Cost Keyword.Type.Keyword)
+commanderTax spell pid oid gs =
+  let casts = Commander.taxedCasts pid oid gs
+      restated = do
+        (CostDirection.InsteadOfTax, amount, components) <- selfReductions spell Set.empty Map.empty pid oid gs
+        pure Cost.MkCost {Cost.mana = Just amount, Cost.components = components}
+      owed = case restated of
+        [] -> Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic (2 * casts)]), Cost.components = []}
+        each : _ -> repeated casts each
+   in Monad.guard (casts > 0) *> Just owed
+
+-- | CR 903.8's tax added to ONE candidate cost, for Parun.Engine.Cast.castSpell,
+-- which must price it before CR 601.2a's move takes the card out of the command
+-- zone. A candidate with no mana part (CR 118.6a) stays unpayable.
+plusCommanderTax :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+plusCommanderTax spell pid oid gs cost = maybe cost (plus cost) (commanderTax spell pid oid gs)
 
 -- CR 601.2c / 601.2f: the increase a CR 601.3 permission states, as a sentence
 -- selfReductions reads -- Lightstall Inquisitor's "each spell cast this way

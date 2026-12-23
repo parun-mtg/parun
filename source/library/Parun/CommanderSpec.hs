@@ -281,7 +281,7 @@ taxSpec s registry = Spec.describe s "Tax" $ do
     let gs = commanderBoard mountain shimatsu 10
     case inCommandZone gs of
       [oid] -> do
-        Spec.assertEqWith s "no tax yet" (Commander.tax S.alice oid gs) 0
+        Spec.assertEqWith s "no tax yet" (Commander.taxedCasts S.alice oid gs) 0
         let after = S.runPure S.identityAnswer gs (S.cast S.alice oid)
         Spec.assertEqWith s "four Mountains paid" (tappedCount after) 4
         Spec.assertEqWith s "and the cast is counted" (commanderCastsOf after) [1]
@@ -304,8 +304,8 @@ taxPerCardSpec s registry = Spec.describe s "Tax" $ do
     case (ownedBy S.alice, ownedBy S.bob) of
       (Just hers, Just his) -> do
         let after = Game.setOwner his S.alice (Commander.recordCast S.alice hers board)
-        Spec.assertEqWith s "CR 903.8 bob's Jedit, hers now, is untaxed" (Commander.tax S.alice his after) 0
-        Spec.assertEqWith s "and her own still costs {2} more" (Commander.tax S.alice hers after) 2
+        Spec.assertEqWith s "CR 903.8 bob's Jedit, hers now, is untaxed" (Commander.taxedCasts S.alice his after) 0
+        Spec.assertEqWith s "and her own is still taxed once" (Commander.taxedCasts S.alice hers after) 1
       _ -> Spec.assertFailure s "expected a Jedit in each command zone"
 
 -- CR 702.49d's pool: Yuriko, the Tiger's Shadow -- {1}{U}{B} Legendary Creature

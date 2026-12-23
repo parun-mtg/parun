@@ -35,7 +35,7 @@ codec =
   let check reduction
         | not (Foldable.null (CostReduction.components reduction)),
           CostReduction.direction reduction == CostDirection.Type.Less =
-            Left (Text.pack "CostReduction: components reduce nothing; only a More carries them")
+            Left (Text.pack "CostReduction: components reduce nothing; a Less carries none")
         | otherwise = Right reduction
    in Fields.objectWith check $
         CostReduction.MkCostReduction

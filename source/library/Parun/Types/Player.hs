@@ -107,8 +107,9 @@ data Player = MkPlayer
     -- Parun.Engine.Commander.commanderCardOf looks in.
     commander :: Set.Set CardIdentity.CardIdentity,
     -- | CR 903.8: how many times this player has cast each of their commanders
-    -- from the command zone this game. The commander tax is {2} for each of
-    -- them. Absent key means zero, the convention `counters` above uses.
+    -- from the command zone this game. The commander tax is owed for each of
+    -- them (Parun.Engine.Cost.commanderTax). Absent key means zero, the
+    -- convention `counters` above uses.
     --
     -- Counted here rather than on the object for `commander`'s reason -- no object
     -- survives the round trip. Counts CASTS and not returns, which is the detail

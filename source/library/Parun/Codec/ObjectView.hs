@@ -11,6 +11,7 @@ import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.Codec.Color as Color
+import qualified Parun.Codec.Cost as Cost
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Keyword as Keyword
@@ -80,4 +81,4 @@ codec =
       <*> Fields.defaulted "chosenNumberBy" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.naturalMap PlayerId.codec Common.natural))) ObjectView.chosenNumberBy
       <*> Fields.defaulted "chosenObjects" Map.empty (Common.keyedList (Common.keyValue Acquisition.codec (Common.set ObjectId.codec))) ObjectView.chosenObjects
       <*> Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
-      <*> Fields.defaulted "commanderTax" 0 Common.natural ObjectView.commanderTax
+      <*> Fields.defaulted "commanderTax" Nothing (Common.maybe (Cost.codec Keyword.codec)) ObjectView.commanderTax

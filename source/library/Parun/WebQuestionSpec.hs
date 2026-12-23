@@ -2803,9 +2803,17 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     let taxes seat stop = fmap ObjectView.commanderTax (PlayerView.Type.command (PlayerView.viewFor seat (Stop.state stop)))
         marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
         drawn stop = Text.isInfixOf (Text.pack ">Tax +4<") (Html.toText (Board.view Wording.unnamed marks Map.empty (boardOf stop)))
-    Spec.assertEqWith s "alice's" (fmap (taxes S.alice) stops) [[0], [2], [4]]
-    Spec.assertEqWith s "bob's" (fmap (taxes S.bob) stops) [[0], [2], [4]]
+        generic n = [Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) [])]
+    Spec.assertEqWith s "alice's" (fmap (taxes S.alice) stops) [[Nothing], generic 2, generic 4]
+    Spec.assertEqWith s "bob's" (fmap (taxes S.bob) stops) [[Nothing], generic 2, generic 4]
     Spec.assertEqWith s "drawn on its tile" (fmap drawn stops) [False, False, True]
+
+  Spec.it s "CR 903.8 Liesa, Shroud of Dusk's tax is drawn as life" $ do
+    -- Entry 5 follows her first return to the command zone.
+    stop <- replayed dataRoot s registry "commander/cr-903-8-liesa-shroud-of-dusk-is-taxed-2-life-for-each-earlier-cast" 5
+    let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+        page = Html.toText (Board.view Wording.unnamed marks Map.empty (boardOf stop))
+    Spec.assertBool s (Text.isInfixOf (Text.pack ">Tax +2 life<") page) ("drawn: " <> Text.unpack page)
 
   Spec.it s "CR 800.4a the other seats sit in turn order from the viewer's, a departed one dropped, each showing its turn, priority and monarchy" $ do
     let marks = Board.MkMarks (\o -> Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
