@@ -9653,7 +9653,8 @@ payInstruction perform moment paidFor slots pid oid instruction = case instructi
 -- before any moves, then moved as one event. The payer chooses which object pays
 -- which part, in the order printed, and one object pays one part (Angel's
 -- Herald's ruling of 2008-10-01); a part naming the source has it from the
--- start. An assignment leaving a later part short is Unpaid, `payComponent`'s
+-- start. That last is a FENCE where such a part is printed after the choosing
+-- one: no scenario makes Sandstone Deadfall a land. An assignment leaving a later part short is Unpaid, `payComponent`'s
 -- posture: the scenario
 -- cost/cr-601-2h-the-payer-s-choice-decides-whether-one-bayou-and-one-swamp-pay--control
 -- proves it.
