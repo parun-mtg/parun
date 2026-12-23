@@ -1206,7 +1206,7 @@ effectPlayerRefs effect = case effect of
     LoopOrder.StartingWith player -> [player]
     LoopOrder.ByController -> []
   Effect.ForEachNumber {} -> []
-  Effect.Repeat (Repeat.MkRepeat again _ _ otherChooser _ _ _) -> case again of
+  Effect.Repeat (Repeat.MkRepeat again _ _ _ otherChooser _ _ _) -> case again of
     Again.AskPlayer chooser -> chooser : Maybe.maybeToList otherChooser
     Again.MoreTimes _ -> Maybe.maybeToList otherChooser
   Effect.RepeatIf {} -> []
@@ -1758,7 +1758,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- is the "they" a loop over numbers' gate selects (Binding.gatePlayers).
   Effect.ForEach loop@(ForEach.MkForEach _ _ slot _ _ gate _ _) -> joinTwo (maybe Map.empty payGateSlots gate) (sequenceSlots (Set.fromList [slot, Binding.chosenForOthers]) (Foldable.toList (Children.loopBodies loop)))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo slot body gate _) -> joinTwo (joinTwo (quantitySlots upTo) (maybe Map.empty payGateSlots gate)) (sequenceSlots (Set.insert slot (foldMap (const (Set.singleton Binding.gatePlayers)) gate)) (Foldable.toList body))
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifAgain)))
+  Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> joinSlots (foldMap quantitySlots (moreTimes again) : maybe Map.empty conditionSlots gate : maybe Map.empty payGateSlots payGate : fmap slotsOf (Foldable.toList (body <> ifDone <> ifAgain)))
   -- What the process and the "if" read, and the condition itself: a read of
   -- what the process bound, which boundSlots below defines.
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> joinSlots (conditionSlots condition : fmap slotsOf (Foldable.toList (process <> ifHolds)))
@@ -2722,7 +2722,7 @@ ownSlotsAreExhaustive effect = case effect of
   -- nested in the DEPTH is one slotsOf cannot see.
   Effect.ForEach loop@(ForEach.MkForEach _ _ _ _ _ gate _ _) -> Foldable.all slotsAreExhaustive (Children.loopBodies loop) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body gate _) -> Quantity.slotsAreExhaustive upTo && Foldable.all slotsAreExhaustive body && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) gate
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> Foldable.all Quantity.slotsAreExhaustive (moreTimes again) && Foldable.all conditionSlotsAreExhaustive gate && Foldable.all slotsAreExhaustive (body <> ifAgain) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) payGate
+  Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> Foldable.all Quantity.slotsAreExhaustive (moreTimes again) && Foldable.all conditionSlotsAreExhaustive gate && Foldable.all slotsAreExhaustive (body <> ifDone <> ifAgain) && Foldable.all (\g -> Foldable.all Quantity.slotsAreExhaustive (PayGate.perEach g) && Foldable.all Quantity.slotsAreExhaustive (foldMap Children.gateXQuantities (PayGate.x g))) payGate
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionSlotsAreExhaustive condition && Foldable.all slotsAreExhaustive (process <> ifHolds)
   Effect.Heal _ -> True
   Effect.ChooseNewTargets _ -> True
@@ -3027,7 +3027,7 @@ hasRead wanted =
         -- CR 608.2f's body is an effect list like any other, so an X inside it counts.
         Effect.ForEach loop -> hasRead wanted (Foldable.toList (Children.loopBodies loop))
         Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo _ body _ _) -> Quantity.hasRead wanted upTo || hasRead wanted (Foldable.toList body)
-        Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain _ _) -> Foldable.any (Quantity.hasRead wanted) (moreTimes again) || Foldable.any (conditionHasRead wanted) gate || hasRead wanted (Foldable.toList (body <> ifAgain))
+        Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain _ _) -> Foldable.any (Quantity.hasRead wanted) (moreTimes again) || Foldable.any (conditionHasRead wanted) gate || hasRead wanted (Foldable.toList (body <> ifDone <> ifAgain))
         Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> conditionHasRead wanted condition || hasRead wanted (Foldable.toList (process <> ifHolds))
         Effect.Heal _ -> False
         Effect.ChooseNewTargets _ -> False
@@ -3357,7 +3357,7 @@ boundSlots effect = case effect of
   -- (Parun.Engine.Resolve.Arms.Zones's arm).
   Effect.ForEach loop -> Set.insert (ForEach.slot loop) (foldMap boundSlots (Children.loopBodies loop))
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ slot body _ _) -> Set.insert slot (foldMap boundSlots body)
-  Effect.Repeat (Repeat.MkRepeat _ body _ _ ifAgain _ _) -> foldMap boundSlots (body <> ifAgain)
+  Effect.Repeat (Repeat.MkRepeat _ body ifDone _ _ ifAgain _ _) -> foldMap boundSlots (body <> ifDone <> ifAgain)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process _ ifHolds _) -> foldMap boundSlots (process <> ifHolds)
   Effect.Heal _ -> Set.empty
   Effect.ChooseNewTargets _ -> Set.empty

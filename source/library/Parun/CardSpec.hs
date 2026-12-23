@@ -1111,7 +1111,7 @@ playerRefPositions =
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
         ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
-        ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
+        ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
         ("offer-cast", Effect.OfferCast (OfferCast.MkOfferCast (Just (plantedRef "oc-ref")) False (plantedPlayer "oc-caster") CastObligation.Optional PermissionVerb.Cast CastOffer.defaultValue CastRepetition.Once False False Nothing), [plantedPlayer "oc-caster"]),
@@ -1574,7 +1574,7 @@ payGatesOf :: Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Typ
 payGatesOf modal =
   let loopGates effect = case effect of
         Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.Repeat loop -> Maybe.maybeToList (Repeat.payGate loop) <> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifDone loop <> Repeat.ifAgain loop)
         Effect.ForEachNumber loop -> Maybe.maybeToList (ForEachNumber.payGate loop) <> Foldable.concatMap loopGates (ForEachNumber.body loop)
         _ -> []
    in Foldable.concatMap (Maybe.mapMaybe Clause.payGate . Foldable.toList . Mode.clauses) (Modal.modes modal)
@@ -2643,7 +2643,7 @@ namesPaidOptionOutsideLoop =
       marked gate = Foldable.any named (Map.keys (PayGate.marks gate))
       loopGates effect = case effect of
         Effect.ForEach loop -> Maybe.maybeToList (ForEach.payGate loop) <> Foldable.concatMap loopGates (Children.loopBodies loop)
-        Effect.Repeat loop -> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifAgain loop)
+        Effect.Repeat loop -> Foldable.concatMap loopGates (Repeat.body loop <> Repeat.ifDone loop <> Repeat.ifAgain loop)
         Effect.ForEachNumber loop -> Foldable.concatMap loopGates (ForEachNumber.body loop)
         _ -> []
       offends modal =
@@ -6729,7 +6729,7 @@ effectFilters effect = case effect of
   -- list is exactly what this traversal must not stop at.
   Effect.ForEach loop@(ForEach.MkForEach ref _ _ _ _ gate _ _) -> frame SourceHostFramed (objectRefFilters ref) <> Foldable.concatMap effectFilters (Children.loopBodies loop) <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber _ _ body gate _) -> Foldable.concatMap effectFilters body <> Foldable.concatMap payGateFilters (Maybe.maybeToList gate)
-  Effect.Repeat (Repeat.MkRepeat again body gate _ ifAgain payGate _) -> Foldable.concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> Foldable.concatMap effectFilters (body <> ifAgain) <> Foldable.concatMap payGateFilters (Maybe.maybeToList payGate)
+  Effect.Repeat (Repeat.MkRepeat again body ifDone gate _ ifAgain payGate _) -> Foldable.concatMap quantityFilters (Resolve.moreTimes again) <> foldMap (frame Unframed . conditionFilters) gate <> Foldable.concatMap effectFilters (body <> ifDone <> ifAgain) <> Foldable.concatMap payGateFilters (Maybe.maybeToList payGate)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds _) -> frame RepeatGateFramed (conditionFilters condition) <> Foldable.concatMap effectFilters (process <> ifHolds)
   Effect.Heal ref -> frame SourceHostFramed (objectRefFilters ref)
   Effect.ChooseNewTargets x -> frame SourceHostFramed (objectRefFilters (ChooseNewTargets.objects x))

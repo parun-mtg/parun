@@ -210,7 +210,11 @@
                             }
                           }
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "Draw",
                         "value": {
@@ -224,7 +228,13 @@
                           }
                         }
                       }
-                    ]
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
                   }
                 ]
               }

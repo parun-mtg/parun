@@ -1628,8 +1628,8 @@ effectChildren c effect = case effect of
   Effect.ForEach (ForEach.MkForEach ref members named body individually payGate outcomes order) ->
     fmap Effect.ForEach (ForEach.MkForEach <$> onObjectRef c ref <*> pure members <*> onSlot c named <*> traverse (onEffect c) body <*> pure individually <*> traverse (onPayGate c) payGate <*> traverse (traverse (onEffect c)) outcomes <*> loopOrderChildren c order)
   Effect.ForEachNumber (ForEachNumber.MkForEachNumber upTo named body payGate individually) -> fmap Effect.ForEachNumber (ForEachNumber.MkForEachNumber <$> onQuantity c upTo <*> onSlot c named <*> traverse (onEffect c) body <*> traverse (onPayGate c) payGate <*> pure individually)
-  Effect.Repeat (Repeat.MkRepeat again body gate otherChooser ifAgain payGate across) ->
-    fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate <*> traverseSet (onSlot c) across)
+  Effect.Repeat (Repeat.MkRepeat again body ifDone gate otherChooser ifAgain payGate across) ->
+    fmap Effect.Repeat (Repeat.MkRepeat <$> againChildren c again <*> traverse (onEffect c) body <*> traverse (onEffect c) ifDone <*> traverse (onCondition c) gate <*> traverse (onPlayer c) otherChooser <*> traverse (onEffect c) ifAgain <*> traverse (onPayGate c) payGate <*> traverseSet (onSlot c) across)
   Effect.RepeatIf (RepeatIf.MkRepeatIf process condition ifHolds across) -> fmap Effect.RepeatIf (RepeatIf.MkRepeatIf <$> traverse (onEffect c) process <*> onCondition c condition <*> traverse (onEffect c) ifHolds <*> traverseSet (onSlot c) across)
   Effect.Heal ref -> fmap Effect.Heal (onObjectRef c ref)
   Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets objects chooser) -> fmap Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets <$> onObjectRef c objects <*> onPlayer c chooser)
