@@ -36,6 +36,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -88,7 +89,7 @@ bloodthirstSpec s _ =
 -- reads an object's choices after a zone change, and a recast asks again.
 stuffyDollSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 stuffyDollSpec s registry =
-  let chosenOn oid g = Game.lookupObject oid g >>= Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . Object.chosenPlayers
+  let chosenOn oid g = Game.lookupObject oid g >>= Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . ObjectChoices.players . Object.chosen
       -- alice casts the Doll off five Mountains on a three-seat board and answers
       -- the choice with `who`, pinned to a PlayerId rather than an index.
       castDoll :: Printing.Printing -> Printing.Printing -> PlayerId.PlayerId -> (GameState.GameState, Maybe ObjectId.ObjectId)
@@ -107,7 +108,7 @@ stuffyDollSpec s registry =
         -- Object.newIncarnation is a record UPDATE, so omitting the field there
         -- compiles and silently carries a chosen player across a zone change;
         -- -Werror cannot name that site, and this is what stands in its place.
-        -- Mirrors Parun.GameSpec's Painter's Servant chosenColors case.
+        -- Mirrors Parun.GameSpec's Painter's Servant ObjectChoices.colors case.
         Spec.it s "CR 400.7 a new incarnation has chosen nobody" $ do
           doll <- S.printingOf s registry "Stuffy Doll"
           mountain <- S.printingOf s registry "Mountain"
@@ -117,7 +118,7 @@ stuffyDollSpec s registry =
               Spec.assertEqWith
                 s
                 "CR 400.7 the rebuilt object forgot the player it chose"
-                (fmap (Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . Object.chosenPlayers . Object.newIncarnation) (Game.lookupObject dollId gs))
+                (fmap (Map.lookup PlayerChoice.ChosenPlayer . Map.findWithDefault Map.empty Acquisition.Own . ObjectChoices.players . Object.chosen . Object.newIncarnation) (Game.lookupObject dollId gs))
                 (Just Nothing)
             _ -> Spec.assertFailure s "the Doll did not reach the battlefield"
 

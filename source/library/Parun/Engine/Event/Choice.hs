@@ -60,7 +60,7 @@ import qualified Parun.Types.SecretChoice as SecretChoice
 -- Doll), "as [this permanent] transforms" (Shinryu, Transcendent Rival) or "as
 -- you set this scheme in motion" (Bow to My Command) choice of a player in the
 -- relation, made by the object's controller and written to
--- Object.chosenPlayers, NOT to the copiable snapshot -- see
+-- ObjectChoices.players, NOT to the copiable snapshot -- see
 -- EntryRewrite.ChoosePlayer.
 choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> PlayerRelation.PlayerRelation -> ObjectId.ObjectId -> Game.Type.Game ()
 choosePlayerAs candidate relation oid = do
@@ -143,12 +143,12 @@ chooseEntryOptionAs candidate options oid = do
 -- Prompt.ChooseNumber, and a fixed count asks nothing. Where colorless is
 -- offered too (CR 105.2c, Angelic Intervention), a prompt not yet answered
 -- with it offers the six as Prompt.ChooseManaType's types (CR 106.1b names the
--- same six), colorless written to Object.chosenColorless.
+-- same six), colorless written to ObjectChoices.colorless.
 --
 -- Unprinted: a colorless pick read other than through a granted protection or
 -- hexproof quality, which Keyword.withChoices bakes -- every other reader of
 -- the choice (Filter.Context.sourceChosenColors, Modification.ChosenColor, a
--- mana ability's chosen colour) sees only Object.chosenColors.
+-- mana ability's chosen colour) sees only ObjectChoices.colors.
 -- Parun.FilterPositionLintSpec's "CR 105.2c no card reads a choice offering
 -- colorless but as a granted protection or hexproof quality" keeps it out of
 -- card data.
@@ -158,12 +158,12 @@ chooseEntryOptionAs candidate options oid = do
 -- distinguishable, so there is no one-option case to elide; where the card
 -- lists the types (Eclipsed Realms) only those are offered, and an answer
 -- outside them is filtered rather than trusted. Every family
--- writes Object.chosenSubtype: no printing makes two such choices, and CR
+-- writes ObjectChoices.subtype: no printing makes two such choices, and CR
 -- 607.2d links each to the ability that reads it. A card type is any of CR
 -- 205.2a's, or of the card's list, less the excepted ones and, where Distinct,
 -- the earlier choices (Rite of Ruin's order, its last type forced and so not
 -- asked). A parity is written to
--- Object.chosenNumber as 0 (even) or 1 (odd), whose parity it is; a word as
+-- ObjectChoices.number as 0 (even) or 1 (odd), whose parity it is; a word as
 -- its 1-based position among the card's, read by a Quantity.ChosenNumber
 -- condition (CR 614.12c); a letter as its position in the alphabet, all 26
 -- offered (CR 123.6d), read by NameStickerTest.BeginningWithChosenLetter.
@@ -318,7 +318,7 @@ revealSecretChoice acquisition secret = do
 
 -- CR 101.4 / 607.2f: each player in `seated`, the caller's APNAP order, chooses one of
 -- `offered` for `oid`, its position written under its chooser and
--- `acquisition` to Object.chosenNumberBy, replacing that player's last.
+-- `acquisition` to ObjectChoices.numberBy, replacing that player's last.
 -- `seated` is the caller's Resolve.Common.apnapDecidersOf, so a departed seat
 -- (CR 102.1) and one a Grand Melee plane's "each player" doesn't reach (CR
 -- 801.10, 901.13) neither choose nor get a choice recorded. Distinct asks only the
@@ -349,7 +349,7 @@ chooseWordEach seated distinct offered acquisition oid = do
 
 -- CR 101.4 / 608.2d: each player in `seated`, the caller's APNAP order, chooses a number
 -- from `least` through `most` (unbounded above where Nothing) for `oid`,
--- written under its chooser and `acquisition` to Object.chosenNumberBy,
+-- written under its chooser and `acquisition` to ObjectChoices.numberBy,
 -- replacing that player's last; `seated` is chooseWordEach's. Secretly (Menacing
 -- Ogre), card text overriding CR 101.4b (CR 101.1): nothing is recorded or announced until every
 -- player has chosen, so no chooser sees an earlier number, and then every

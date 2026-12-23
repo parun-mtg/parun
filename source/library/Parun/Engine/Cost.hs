@@ -10649,7 +10649,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     Foldable.traverse_ (revealPaying paidFor pid) (List.genericTake n (Game.cardsIn Zone.Library pid gs))
     pure bindsNothing
   -- A Killer Among Us's ruling: the secret choice, shown to every player.
-  -- Binds no slot: the reading ability asks Object.chosenSubtype itself.
+  -- Binds no slot: the reading ability asks ObjectChoices.subtype itself.
   CostComponent.RevealSecretChoice -> do
     gs <- State.get
     case secretChoiceOf pid oid gs of
@@ -11304,7 +11304,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- promised to, through Prompt.ChooseOpponent carrying the promise it records,
   -- so a spell with two gifts has each promise asked apart.
   --
-  -- Written to Object.chosenPlayers rather than bound as a slot: CR 702.174b's
+  -- Written to ObjectChoices.players rather than bound as a slot: CR 702.174b's
   -- payoff is a triggered ability of the PERMANENT the spell becomes, and CR
   -- 400.7 clears a spell's bindings on that move where
   -- Parun.Engine.Event.Core.changeZoneAttaching carries this field across it under CR

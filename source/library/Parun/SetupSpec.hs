@@ -93,6 +93,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideCard as OutsideCard
 import qualified Parun.Types.OutsideDestination as OutsideDestination
@@ -520,10 +521,13 @@ dirtied pid object =
       Object.counters = Map.singleton CounterKind.PlusOnePlusOne 1,
       Object.attachedTo = Just (Recipient.ToPlayer pid),
       Object.enteredUnder = Just pid,
-      Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton Color.Blue),
-      Object.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Forest),
-      Object.chosenNames = Map.singleton Acquisition.Own (Map.singleton pid (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
-      Object.chosenPlayers = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.ChosenPlayer pid),
+      Object.chosen =
+        (Object.chosen object)
+          { ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Blue),
+            ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Forest),
+            ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton pid (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
+            ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.ChosenPlayer pid)
+          },
       Object.face = Just (CardName.MkCardName (Text.pack "Mountain")),
       Object.turnedOverAt = Just (Timestamp.MkTimestamp 1),
       Object.worldSince = Just (Timestamp.MkTimestamp 2),

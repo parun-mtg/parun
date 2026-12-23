@@ -323,15 +323,7 @@ lastKnownFrom gs oid obj =
         (Map.fromDistinctAscList (Maybe.mapMaybe (\x -> fmap (\snapshot -> forced snapshot (x, snapshot)) (Projection.objectSnapshot x gs)) (Set.toAscList (Game.attachments oid gs))))
         -- CR 303.4b in its own direction: what it was attached to (CR 608.2h).
         (Object.attachedTo obj)
-        (Object.chosenNames obj)
-        (Object.chosenPlayers obj)
-        (Object.chosenColors obj)
-        (Object.chosenColorless obj)
-        (Object.chosenSubtype obj)
-        (Object.chosenCardType obj)
-        (Object.chosenNumber obj)
-        (Object.chosenNumberBy obj)
-        (Object.chosenObjects obj)
+        (Object.chosen obj)
         -- CR 607.5: which of its abilities' links a leave trigger reads.
         (Game.acquisitionOf oid gs)
         -- CR 508.1k / 509.1g.

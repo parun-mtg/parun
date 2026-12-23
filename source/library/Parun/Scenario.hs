@@ -154,6 +154,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.NamesAre as NamesAre
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
@@ -2879,8 +2880,8 @@ renderView gs asked viewIs =
           pid <- needPlayer
           oid <- needObject
           let seen = PlayerView.objectView pid gs oid
-              chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectView.chosenNumberBy) seen
-              own = foldMap (Foldable.concatMap NonEmpty.toList . Map.elems . ObjectView.chosenNumber) seen
+              chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectChoices.numberBy . ObjectView.chosen) seen
+              own = foldMap (Foldable.concatMap NonEmpty.toList . Map.elems . ObjectChoices.number . ObjectView.chosen) seen
           rows <- traverse (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
           pure (ReplyType.Array (rows <> fmap (\n -> ReplyType.Array [ReplyType.Null, ReplyType.Number (toInteger n)]) own))
 

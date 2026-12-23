@@ -1545,6 +1545,7 @@ library
     Parun.Codec.NumberGuess
     Parun.Codec.NumberGuessSpec
     Parun.Codec.Object
+    Parun.Codec.ObjectChoices
     Parun.Codec.ObjectCount
     Parun.Codec.ObjectCountSpec
     Parun.Codec.ObjectDamage
@@ -3737,6 +3738,7 @@ library
     Parun.Types.NumberFloor
     Parun.Types.NumberGuess
     Parun.Types.Object
+    Parun.Types.ObjectChoices
     Parun.Types.ObjectCount
     Parun.Types.ObjectDamage
     Parun.Types.ObjectId

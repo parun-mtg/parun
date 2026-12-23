@@ -3183,7 +3183,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
 -- TappedForMana arm above, where PlayerRelation.holds and
 -- Filter.matches are the other two.
 --
--- CR 607.2d's link is resolved by reading Object.chosenColors off the BEARER,
+-- CR 607.2d's link is resolved by reading ObjectChoices.colors off the BEARER,
 -- which is the object the triggered ability is on: Gauntlet of Power's "of the
 -- chosen color" means the colour its own "As this artifact enters, choose a
 -- color" settled. Parun.Engine.Production.produced resolves ManaProduction.Chosen

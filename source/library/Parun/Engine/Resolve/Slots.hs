@@ -3160,7 +3160,7 @@ boundSlots effect = case effect of
   Effect.Proliferate _ -> Set.empty
   Effect.Rethrow -> Set.empty
   Effect.RerollStoredResults _ -> Set.empty
-  -- Binds nothing: the name goes on the SOURCE (Object.chosenNames) and is read
+  -- Binds nothing: the name goes on the SOURCE (ObjectChoices.names) and is read
   -- back off it by Filter.HasChosenName, so no slot carries it.
   Effect.ChooseCardName _ -> Set.empty
   Effect.ChooseQuality _ -> Set.empty

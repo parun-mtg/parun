@@ -130,6 +130,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.Observer as Observer
@@ -941,7 +942,7 @@ withEffectAt oid ts m gs =
 
 -- withEffectAt, but naming a REAL source instead of the 998 stand-in. Needed
 -- because a modification can read its own source's state: Modification's
--- ChosenSubtype reads Object.chosenSubtype off the effect's source, and
+-- ChosenSubtype reads ObjectChoices.subtype off the effect's source, and
 -- a source that names no object answers Nothing for every board. Pair it with
 -- withChosenSubtype below.
 withEffectFromAt :: ObjectId.ObjectId -> ObjectId.ObjectId -> Timestamp.Timestamp -> Projection.Modification -> GameState.GameState -> GameState.GameState
@@ -963,7 +964,7 @@ withEffectFromAt src oid ts m gs =
 -- Mirage test, and this exists so a projection test does not have to cast.
 withChosenSubtype :: Subtype.Subtype -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withChosenSubtype subtype oid gs =
-  let set obj = obj {Object.chosenSubtype = Map.singleton Acquisition.Own (NonEmpty.singleton subtype)}
+  let set obj = obj {Object.chosen = (Object.chosen obj) {ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton subtype)}}
    in gs {GameState.objects = Map.adjust set oid (GameState.objects gs)}
 
 -- withEffectAt, allocating its own fresh timestamp -- the convenience shape for

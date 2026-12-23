@@ -58,6 +58,7 @@ import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -262,15 +263,7 @@ asLastSeen owner oid c =
       ObjectView.designations = Set.empty,
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
-      ObjectView.chosenColors = Map.empty,
-      ObjectView.chosenColorless = Map.empty,
-      ObjectView.chosenSubtype = Map.empty,
-      ObjectView.chosenCardType = Map.empty,
-      ObjectView.chosenNames = Map.empty,
-      ObjectView.chosenPlayers = Map.empty,
-      ObjectView.chosenNumber = Map.empty,
-      ObjectView.chosenNumberBy = Map.empty,
-      ObjectView.chosenObjects = Map.empty,
+      ObjectView.chosen = ObjectChoices.empty,
       ObjectView.links = Seq.empty,
       ObjectView.commanderTax = Nothing
     }
@@ -300,9 +293,9 @@ objectView pid gs oid = do
       -- A Killer Among Us's ruling: the acquisitions whose choice was made in
       -- secret by a player this seat is not privy to.
       unprivy players = maybe False (\chooser -> Set.notMember pid (Decide.privyTo chooser gs)) (Map.lookup PlayerChoice.SecretChooser players)
-      secrets = Map.keysSet (Map.filter unprivy (Object.chosenPlayers object))
+      secrets = Map.keysSet (Map.filter unprivy (ObjectChoices.players (Object.chosen object)))
       chosen :: Chosen.Chosen a -> Map.Map Acquisition.Acquisition a
-      chosen field = if public || seen then Map.withoutKeys (Game.objectChoices field object) secrets else Map.empty
+      chosen field = if public || seen then Map.withoutKeys (Game.choicesIn field (Object.chosen object)) secrets else Map.empty
       shown = public || (seen && not faceDown)
       gathered = Projection.gather gs
       projected = Projection.withRulesTextStrip oid gs (Projection.projectFrom gathered oid gs)
@@ -386,15 +379,18 @@ objectView pid gs oid = do
         ObjectView.designations = Object.designations object,
         ObjectView.onAdventure = Foldable.any ((== PlayPermissionOrigin.Adventure) . ExilePlayPermission.origin) (Object.playPermissions object),
         ObjectView.ventureRoom = Object.ventureRoom object,
-        ObjectView.chosenColors = chosen Chosen.Colors,
-        ObjectView.chosenColorless = chosen Chosen.Colorless,
-        ObjectView.chosenSubtype = chosen Chosen.Subtype,
-        ObjectView.chosenCardType = chosen Chosen.CardType,
-        ObjectView.chosenNames = chosen Chosen.Names,
-        ObjectView.chosenPlayers = if public || seen then Object.chosenPlayers object else Map.empty,
-        ObjectView.chosenNumber = chosen Chosen.Number,
-        ObjectView.chosenNumberBy = Object.chosenNumberBy object,
-        ObjectView.chosenObjects = chosen Chosen.Objects,
+        ObjectView.chosen =
+          ObjectChoices.MkObjectChoices
+            { ObjectChoices.colors = chosen Chosen.Colors,
+              ObjectChoices.colorless = chosen Chosen.Colorless,
+              ObjectChoices.subtype = chosen Chosen.Subtype,
+              ObjectChoices.cardType = chosen Chosen.CardType,
+              ObjectChoices.names = chosen Chosen.Names,
+              ObjectChoices.players = if public || seen then ObjectChoices.players (Object.chosen object) else Map.empty,
+              ObjectChoices.number = chosen Chosen.Number,
+              ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
+              ObjectChoices.objects = chosen Chosen.Objects
+            },
         ObjectView.links = objectLinks gs oid,
         ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs
       }

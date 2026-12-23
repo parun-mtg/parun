@@ -62,11 +62,11 @@ data EntryRewrite ability effect
   | -- | CR 614.1c / Painter's Servant, Callous Oppressor: a player in this relation to the controller, picked by the controller, chooses this quality as this enters.
     ChooseQuality PlayerRelation.PlayerRelation (ChosenQuality.ChosenQuality Keyword.Keyword)
   | -- | CR 614.1c / Stuffy Doll, Booby Trap: choose a player in this relation to
-    -- the controller as this enters, written to Object.chosenPlayers.
+    -- the controller as this enters, written to ObjectChoices.players.
     ChoosePlayer PlayerRelation.PlayerRelation
   | -- | CR 614.1c with CR 201.4a / Null Chamber: this object's controller and one
     -- opponent each choose a card name matching the Filter, both written to
-    -- Object.chosenNames.
+    -- ObjectChoices.names.
     --
     -- The Filter is carried and passed to the prompt so the answerer can obey it;
     -- Parun.Interpreter.policingCardNames is what judges the answer.
@@ -186,7 +186,7 @@ data EntryRewrite ability effect
     OrTapped OrTapped.OrTapped
   | -- | CR 614.1c / 119.4 / 607.2g / Phyrexian Processor: pay any amount of
     -- life as this enters, at most the Quantity (Nameless Race), written to
-    -- Object.chosenNumber.
+    -- ObjectChoices.number.
     PayAnyLife (Maybe Quantity.Quantity)
   | -- | CR 702.145b via CR 614.1d: daybound's static ability making a permanent
     -- enter transformed, ranked its own CR 616.1d bucket. Collected on every entry

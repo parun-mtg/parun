@@ -1017,7 +1017,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   -- CR 305.7's set, with the type read off the effect's SOURCE rather than
   -- carried by the modification. THE FALSIFIER for a subtype baked into card
   -- data: this modification has no payload at all, so the Island can only have
-  -- come from Object.chosenSubtype on the source -- which is where CR 614.1c's
+  -- come from ObjectChoices.subtype on the source -- which is where CR 614.1c's
   -- as-enters choice is written. Two sources with different choices, on one
   -- board, so a constructor that ignored the source and conjured one type could
   -- not pass both halves.
@@ -1029,7 +1029,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
           i : j : _ -> (i, j)
           _ -> (ObjectId.MkObjectId 998, ObjectId.MkObjectId 999)
         -- Two ordinary permanents standing in for two Aura sources; all this
-        -- arm reads off a source is Object.chosenSubtype.
+        -- arm reads off a source is ObjectChoices.subtype.
         (srcA, g1) = S.addPermanent piker S.alice gs0
         (srcB, g2) = S.addPermanent piker S.alice g1
         withChoices = S.withChosenSubtype Subtype.Type.Swamp srcB (S.withChosenSubtype Subtype.Type.Island srcA g2)

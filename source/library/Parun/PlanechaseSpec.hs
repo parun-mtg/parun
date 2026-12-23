@@ -78,6 +78,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
@@ -759,7 +760,7 @@ grandMeleeSpec s registry =
                 oid <- Planechase.faceUp gs
                 Monad.guard (fmap Face.name (Game.faceOf oid gs) == cardName "Two Streams Facility")
                 obj <- Maybe.maybeToList (Game.lookupObject oid gs)
-                pure (Map.keys (Map.unions (Map.elems (Object.chosenNumberBy obj))))
+                pure (Map.keys (Map.unions (Map.elems (ObjectChoices.numberBy (Object.chosen obj)))))
           Spec.assertEqWith s "seat 4's turn is worked" (TurnRegisters.activePlayer (GameState.turn fours)) (seat 4)
           Spec.assertEqWith s "CR 807.4b / 801.10 seats 3 to 5 chose" (choosers fours) [[seat 3, seat 4, seat 5]]
 

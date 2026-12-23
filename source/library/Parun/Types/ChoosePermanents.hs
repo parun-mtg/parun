@@ -28,7 +28,7 @@ data ChoosePermanents = MkChoosePermanents
     -- rather than written null.
     rest :: Maybe SlotName.SlotName,
     -- | CR 607.2d: whether the pick is also recorded on the source
-    -- (Object.chosenObjects), for a linked ability's "the chosen creature"
+    -- (ObjectChoices.objects), for a linked ability's "the chosen creature"
     -- (Zenos yae Galvus). Elided rather than written false.
     linked :: Bool,
     -- | CR 608.2d: the act a later instruction performs on the pick, so that no

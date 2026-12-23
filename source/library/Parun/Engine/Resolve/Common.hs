@@ -248,6 +248,7 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -3956,19 +3957,22 @@ acquireChoices copiedSpell acquisition mOriginal subject =
         { Object.bindings = Map.union (Map.restrictKeys (Object.bindings subject) own) decisions,
           Object.announcedX = mOriginal >>= Object.announcedX,
           Object.paidCosts = maybe Map.empty Object.paidCosts mOriginal,
-          -- The opponents its gift costs were promised to, the paid costs' own
-          -- record (CR 702.174a): the original's, noted for the abilities the
-          -- subject now has (`acquisition`, CR 607.5), since rule 707.2 hands
-          -- them on with the text that reads them.
-          Object.chosenPlayers = maybe Map.empty (\o -> Map.filter (not . Map.null) (Map.singleton acquisition (Map.findWithDefault Map.empty (Object.acquisition o) (Object.chosenPlayers o)))) mOriginal,
-          -- The type a Behold cost chose (Behold.chosenType), likewise. The
-          -- scenario "CR 707.2 a spell that becomes a copy of Celestial Reunion
-          -- acquires the chosen type" is the proof.
-          Object.chosenSubtype = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (Object.chosenSubtype o))) mOriginal,
-          -- The number a cost chose (CostComponent.ChooseQuality), likewise.
-          -- The scenario "CR 707.2 a spell that becomes a copy of Liquid Fire
-          -- acquires the chosen number" is the proof.
-          Object.chosenNumber = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (Object.chosenNumber o))) mOriginal,
+          Object.chosen =
+            (Object.chosen subject)
+              { -- The opponents its gift costs were promised to, the paid costs' own
+                -- record (CR 702.174a): the original's, noted for the abilities the
+                -- subject now has (`acquisition`, CR 607.5), since rule 707.2 hands
+                -- them on with the text that reads them.
+                ObjectChoices.players = maybe Map.empty (\o -> Map.filter (not . Map.null) (Map.singleton acquisition (Map.findWithDefault Map.empty (Object.acquisition o) (ObjectChoices.players (Object.chosen o))))) mOriginal,
+                -- The type a Behold cost chose (Behold.chosenType), likewise. The
+                -- scenario "CR 707.2 a spell that becomes a copy of Celestial Reunion
+                -- acquires the chosen type" is the proof.
+                ObjectChoices.subtype = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (ObjectChoices.subtype (Object.chosen o)))) mOriginal,
+                -- The number a cost chose (CostComponent.ChooseQuality), likewise.
+                -- The scenario "CR 707.2 a spell that becomes a copy of Liquid Fire
+                -- acquires the chosen number" is the proof.
+                ObjectChoices.number = maybe Map.empty (\o -> maybe Map.empty (Map.singleton acquisition) (Map.lookup (Object.acquisition o) (ObjectChoices.number (Object.chosen o)))) mOriginal
+              },
           Object.boughtBack = Foldable.any Object.boughtBack mOriginal,
           -- The cards spliced onto the original (CR 601.2b), whose targets came
           -- over with the bindings. With no original on the stack the subject's

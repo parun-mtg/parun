@@ -48,6 +48,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
@@ -150,15 +151,18 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
               ],
           Object.counterTimestamps = Map.singleton CounterKind.PlusOnePlusOne (Timestamp.MkTimestamp 7),
           Object.attachedTo = Just (Recipient.ToCreature (ObjectId.MkObjectId 8)),
-          Object.chosenColors = Map.singleton Acquisition.Own (Set.singleton Color.Red),
-          Object.chosenColorless = Map.empty,
-          Object.chosenSubtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin :| [Subtype.Elf]),
-          Object.chosenCardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
-          Object.chosenNumber = Map.singleton Acquisition.Own (5 :| [7]),
-          Object.chosenNumberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
-          Object.chosenObjects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
-          Object.chosenNames = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 29) (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
-          Object.chosenPlayers = Map.singleton Acquisition.Own (Map.fromList [(PlayerChoice.ChosenPlayer, PlayerId.MkPlayerId 9), (PlayerChoice.Promised Gift.Card (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 2), PlayerId.MkPlayerId 10)]),
+          Object.chosen =
+            ObjectChoices.MkObjectChoices
+              { ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Red),
+                ObjectChoices.colorless = Map.empty,
+                ObjectChoices.subtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin :| [Subtype.Elf]),
+                ObjectChoices.cardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
+                ObjectChoices.number = Map.singleton Acquisition.Own (5 :| [7]),
+                ObjectChoices.numberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
+                ObjectChoices.objects = Map.singleton Acquisition.Own (Set.singleton (ObjectId.MkObjectId 11)),
+                ObjectChoices.names = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 29) (Set.singleton (CardName.MkCardName (Text.pack "Mountain")))),
+                ObjectChoices.players = Map.singleton Acquisition.Own (Map.fromList [(PlayerChoice.ChosenPlayer, PlayerId.MkPlayerId 9), (PlayerChoice.Promised Gift.Card (KeywordInstance.Granted (ObjectId.MkObjectId 4) (Timestamp.MkTimestamp 6) 2), PlayerId.MkPlayerId 10)])
+              },
           Object.timestamp = Timestamp.MkTimestamp 10,
           Object.face = Just (CardName.MkCardName (Text.pack "Delver of Secrets")),
           Object.turnedOverAt = Just (Timestamp.MkTimestamp 11),

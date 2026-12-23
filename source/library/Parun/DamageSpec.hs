@@ -71,6 +71,7 @@ import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
@@ -556,18 +557,8 @@ lastKnownRiderSpec s registry =
                     LastKnown.attached = Map.empty,
                     -- Nor is the Sorcerer attached to anything.
                     LastKnown.host = Nothing,
-                    -- CR 201.4: nothing named a card here.
-                    LastKnown.chosenNames = Map.empty,
-                    -- CR 614.1c: nothing here chose a player.
-                    LastKnown.chosenPlayers = Map.empty,
-                    -- CR 614.1c: nor a colour, a subtype or a card type.
-                    LastKnown.chosenColors = Map.empty,
-                    LastKnown.chosenColorless = Map.empty,
-                    LastKnown.chosenSubtype = Map.empty,
-                    LastKnown.chosenCardType = Map.empty,
-                    LastKnown.chosenNumber = Map.empty,
-                    LastKnown.chosenNumberBy = Map.empty,
-                    LastKnown.chosenObjects = Map.empty,
+                    -- CR 607.2d: nothing here chose anything.
+                    LastKnown.chosen = ObjectChoices.empty,
                     LastKnown.acquisition = Acquisition.Own,
                     -- CR 508.1k / 509.1g: this board declares no combat at all.
                     LastKnown.attacking = False,

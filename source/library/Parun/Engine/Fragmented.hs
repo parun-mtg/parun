@@ -47,6 +47,7 @@ import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Completion as Completion
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.Cost as Cost
@@ -72,6 +73,7 @@ import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -416,11 +418,13 @@ canonicalStamps gs =
         Acquisition.Copied ts -> Acquisition.Copied (restamp ts)
         Acquisition.Lent _ -> acquisition
         Acquisition.Own -> Acquisition.Own
+      rekey :: Chosen.Chosen a -> ObjectChoices.ObjectChoices -> ObjectChoices.ObjectChoices
+      rekey field = Game.overChoicesIn field (Map.mapKeys reacquire)
       restamp ts = case Set.lookupIndex ts above of
         Just rank -> Timestamp.MkTimestamp (Timestamp.unwrap floor_ + 1 + Int.toNaturalSaturating rank)
         Nothing -> ts
    in ( fmap (\row -> row {ContinuousEffect.timestamp = restamp (ContinuousEffect.timestamp row)}) kept,
-        fmap (\obj -> obj {Object.counterTimestamps = fmap restamp (Object.counterTimestamps obj), Object.acquisition = reacquire (Object.acquisition obj), Object.storedResults = Map.mapKeysWith (Map.unionWith (+)) reacquire (Object.storedResults obj), Object.chosenColors = Map.mapKeys reacquire (Object.chosenColors obj), Object.chosenColorless = Map.mapKeys reacquire (Object.chosenColorless obj), Object.chosenSubtype = Map.mapKeys reacquire (Object.chosenSubtype obj), Object.chosenCardType = Map.mapKeys reacquire (Object.chosenCardType obj), Object.chosenNames = Map.mapKeys reacquire (Object.chosenNames obj), Object.chosenPlayers = Map.mapKeys reacquire (Object.chosenPlayers obj), Object.chosenNumber = Map.mapKeys reacquire (Object.chosenNumber obj), Object.chosenNumberBy = Map.mapKeys reacquire (Object.chosenNumberBy obj), Object.chosenObjects = Map.mapKeys reacquire (Object.chosenObjects obj)}) objects,
+        fmap (\obj -> obj {Object.counterTimestamps = fmap restamp (Object.counterTimestamps obj), Object.acquisition = reacquire (Object.acquisition obj), Object.storedResults = Map.mapKeysWith (Map.unionWith (+)) reacquire (Object.storedResults obj), Object.chosen = Game.everyChoice rekey (Object.chosen obj)}) objects,
         reacquire
       )
 

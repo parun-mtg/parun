@@ -273,7 +273,7 @@ data Modification ability
     LandSubtype ChangeMode.ChangeMode Subtype.Subtype
   | -- | layer 4, CR 613.1d / 205.1a / 205.1b: LandSubtype, CreatureSubtype or
     -- (a planeswalker type) Subtype, as the family says, with the
-    -- subtype chosen for THIS effect's SOURCE (Object.chosenSubtype), the
+    -- subtype chosen for THIS effect's SOURCE (ObjectChoices.subtype), the
     -- ordinal saying which of its choices, as it entered or by
     -- Effect.ChooseQuality.
     -- Convincing Mirage's "enchanted land is the chosen type"; Mystic Compass's,
@@ -463,7 +463,7 @@ data Modification ability
     -- empty set under Replace is "becomes colourless" (CR 105.2c).
     Colors ColorScope.ColorScope ChangeMode.ChangeMode (Set.Set Color.Color)
   | -- | layer 5, CR 613.1e / 105.3: this object becomes the colour chosen for
-    -- THIS effect's SOURCE (Object.chosenColors), replacing its colours or in
+    -- THIS effect's SOURCE (ObjectChoices.colors), replacing its colours or in
     -- addition to them as the mode says. Shifting Sky's and Painter's Servant's
     -- "the chosen color"; Distorting Lens's, which a resolution bakes.
     --

@@ -2,32 +2,27 @@
 
 module Parun.Types.ObjectView where
 
-import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ClassLevel as ClassLevel
-import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
-import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
 
 -- | CR 400.2 / 708.2: an object as one seat sees it, its status always, its
@@ -79,24 +74,8 @@ data ObjectView = MkObjectView
     onAdventure :: Bool,
     -- | CR 309.4: the room of a dungeon its venture marker is on.
     ventureRoom :: Maybe RoomIndex.RoomIndex,
-    -- | CR 607.2d: Object.chosenColors, less a secret choice (PlayerChoice.SecretChooser) the seat is not privy to (CR 724.4).
-    chosenColors :: Map.Map Acquisition.Acquisition (Set.Set Color.Color),
-    -- | CR 607.2d: Object.chosenColorless, less a secret choice the seat is not privy to.
-    chosenColorless :: Map.Map Acquisition.Acquisition (),
-    -- | CR 607.2d: Object.chosenSubtype, less a secret choice the seat is not privy to.
-    chosenSubtype :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Subtype.Subtype),
-    -- | CR 607.2d: Object.chosenCardType, less a secret choice the seat is not privy to.
-    chosenCardType :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty CardType.CardType),
-    -- | CR 607.2d: Object.chosenNames, less a secret choice the seat is not privy to.
-    chosenNames :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId (Set.Set CardName.CardName)),
-    -- | CR 607.2d: Object.chosenPlayers, a secret choice's chooser included.
-    chosenPlayers :: Map.Map Acquisition.Acquisition (Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId),
-    -- | CR 607.2d: Object.chosenNumber, less a secret choice the seat is not privy to.
-    chosenNumber :: Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Natural.Natural),
-    -- | CR 101.4: Object.chosenNumberBy, every player's choice being public.
-    chosenNumberBy :: Map.Map Acquisition.Acquisition (Map.Map PlayerId.PlayerId Natural.Natural),
-    -- | CR 607.2d: Object.chosenObjects, less a secret choice the seat is not privy to.
-    chosenObjects :: Map.Map Acquisition.Acquisition (Set.Set ObjectId.ObjectId),
+    -- | CR 607.2d: Object.chosen, less a secret choice (PlayerChoice.SecretChooser) the seat is not privy to (CR 724.4): its chooser is shown, and `numberBy` whole, every player's choice there being public (CR 101.4).
+    chosen :: ObjectChoices.ObjectChoices,
     -- | Its relations to other objects (Parun.Engine.PlayerView.objectLinks), carried on this end only, a pairing on both; a seat inverts the rest for the other.
     links :: Seq.Seq ObjectLink.ObjectLink,
     -- | CR 903.8: what a commander in the command zone costs its owner beyond its mana cost, Nothing for anything untaxed.

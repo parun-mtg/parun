@@ -465,7 +465,7 @@ putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachK
 -- and the names are stamped on the SOURCE, each under its chooser, so a later
 -- clause of the same resolution can read them (Ancient Vendetta, Petra Sphinx,
 -- Conundrum Sphinx's "the name they chose").
--- Object.chosenNames is the same store CR 614.1c's as-enters twin writes
+-- ObjectChoices.names is the same store CR 614.1c's as-enters twin writes
 -- (Parun.Engine.Event's EntryRewrite.ChooseCardNames arm), and
 -- Parun.Engine.Filter's HasChosenName is the one reader on the match side.
 --

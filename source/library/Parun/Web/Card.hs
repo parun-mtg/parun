@@ -55,6 +55,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -390,8 +391,8 @@ marked naming o =
 chosen :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [(String, String)]
 chosen naming view o =
   let -- Every acquisition's choice of one kind.
-      each :: (ObjectView.ObjectView -> Map.Map k a) -> (a -> [(String, String)]) -> [(String, String)]
-      each field f = Foldable.concatMap f (Map.elems (field o))
+      each :: (ObjectChoices.ObjectChoices -> Map.Map k a) -> (a -> [(String, String)]) -> [(String, String)]
+      each field f = Foldable.concatMap f (Map.elems (field (ObjectView.chosen o)))
       joined = List.intercalate ", "
       typeWord = Text.unpack . Subtype.subtypeWord
       seat = Text.unpack . Wording.player naming
@@ -410,21 +411,21 @@ chosen naming view o =
         PlayerChoice.SecretChooser -> ("Chosen secretly", seat p <> " chose secretly")
         PlayerChoice.Targeted _ _ -> (seat p, "Targeted player: " <> seat p)
    in ListUtils.nubOrd $
-        each ObjectView.chosenSubtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
+        each ObjectChoices.subtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
           <> each
-            ObjectView.chosenColors
+            ObjectChoices.colors
             ( \cs ->
                 let w = joined (fmap (Text.unpack . Oracle.Filter.colorWord) (Set.toList cs))
                  in (Monad.guard (not (Set.null cs)) *> [(w, "Chosen color: " <> w)])
             )
-          <> each ObjectView.chosenColorless (const [("Colorless", "Chosen: colorless")])
-          <> each ObjectView.chosenCardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
-          <> each ObjectView.chosenNames named
-          <> each ObjectView.chosenPlayers (fmap (uncurry picked) . Map.toList)
-          <> each ObjectView.chosenNumber (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])
-          <> each ObjectView.chosenNumberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
+          <> each ObjectChoices.colorless (const [("Colorless", "Chosen: colorless")])
+          <> each ObjectChoices.cardType (\ts -> let w = joined (fmap (Text.unpack . Oracle.Filter.cardTypeWord) (NonEmpty.toList ts)) in [(w, "Chosen card type: " <> w)])
+          <> each ObjectChoices.names named
+          <> each ObjectChoices.players (fmap (uncurry picked) . Map.toList)
+          <> each ObjectChoices.number (\ns -> let w = joined (fmap show (NonEmpty.toList ns)) in [(w, "Chosen number: " <> w)])
+          <> each ObjectChoices.numberBy (fmap (\(p, n) -> (seat p <> ": " <> show n, seat p <> " chose number " <> show n)) . Map.toList)
           <> each
-            ObjectView.chosenObjects
+            ObjectChoices.objects
             (\ids -> Monad.guard (not (Set.null ids)) *> [("Chose " <> objects ids, "Chosen: " <> objects ids)])
 
 designationWord :: Designation.Designation -> String
