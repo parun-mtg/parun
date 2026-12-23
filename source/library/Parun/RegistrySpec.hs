@@ -16,6 +16,7 @@ import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
@@ -30,15 +31,21 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Trustworthy.Directory as Directory
+import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.NameReading as NameReading
+import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 
@@ -394,6 +401,28 @@ spec s dataRoot = Spec.describe s "Parun.Registry" $ do
         Spec.assertBool s (Engine.Filter.readsCharacteristicsOnly f) ("judged by characteristics: " <> show f)
         Spec.assertEqWith s (show f) (names f characteristics) (names f whole)
       Spec.assertEqWith s "no abilities read" (fmap (Foldable.concatMap (Foldable.concatMap Face.activatedAbilities . NonEmpty.toList . Card.Type.faces)) characteristics) (Right [])
+
+  -- The registry reads no card whole here, so an answer comes from the
+  -- characteristics alone: #15194's wait was the whole read. Graf Rats and
+  -- Midnight Scavengers meld into Chittering Host, whose name only an ability
+  -- holds; Growing Rites of Itlimoc's back face is a land.
+  Spec.it s "CR 201.4a / 201.4e the names a choice allows are read off characteristics, a combined back face's among them" $ do
+    let files = ["cabal-therapy.json", "graf-rats.json", "growing-rites-of-itlimoc-itlimoc-cradle-of-the-sun.json", "midnight-scavengers.json", "swamp.json", "wax-wane.json"]
+    contents <- traverse (S.committedJson dataRoot) files
+    S.withCorpusDir "card-names" (zip files contents) $ \root -> do
+      read' <- Registry.readRoot root
+      let corpus = InvalidCorpus.MkInvalidCorpus {InvalidCorpus.root = root, InvalidCorpus.problems = ["read whole"]}
+          registry :: Registry.Registry IO
+          registry = (Registry.withCharacteristics root (fmap (fmap Registry.parseCharacteristics) read') (Registry.registryOver root [])) {Registry.cards = pure (Left corpus)}
+          gs = Setup.emptyGame S.bothPlayers
+          nonland = Filter.Not (Filter.HasCardType CardType.Land)
+          allowed = fmap (CardName.MkCardName . Text.pack) ["Cabal Therapy", "Chittering Host", "Graf Rats", "Growing Rites of Itlimoc", "Midnight Scavengers", "Wane", "Wax"]
+      chosen <- Interpreter.cardNames registry gs S.alice nonland
+      Spec.assertEqWith s "a choice's names" chosen (Right allowed)
+      drawn <- Interpreter.lookingUpCards registry (Spec.assertFailure s . show) (Spec.assertFailure s . const "asked on") Asked.MkAsked {Asked.enclosing = [], Asked.game = gs, Asked.prompt = Prompt.ReferenceNames NameReading.Choosable nonland}
+      Spec.assertEqWith s "a random name's" (Set.toList (Set.fromList drawn)) allowed
+      whole <- Interpreter.cardNames registry gs S.alice (Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtMost (Operand.Literal 1)))
+      Spec.assertEqWith s "a restriction characteristics don't decide reads the cards whole" whole (Left corpus)
 
   Spec.it s "loadBundle answers what loadRoot does over the same files" $ do
     piker <- S.pikerJson dataRoot
