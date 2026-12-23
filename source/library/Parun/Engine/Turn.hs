@@ -658,16 +658,25 @@ combatPhasesIn = Natural.length . Seq.filter (== Phase.Combat CombatStep.Beginni
 -- `anchor`: the first combat phase after that phase, where splicePhases put it.
 -- Named by how many combat phases the schedule holds BEHIND it, since a
 -- schedule entry has no identity of its own. That count holds for as long as
--- the phase is ahead: every later addition goes directly after the phase then
--- under way or after the second main phase, in front of this one, and every
--- drop (dropRestOfPhase, jumpToCleanup) takes from the front. Nothing when no
--- combat phase follows, or the anchor names no phase.
+-- the phase is ahead: every drop (dropRestOfPhase, jumpToCleanup) takes from the
+-- front, and an addition behind it renumbers it (recountCombatPhase). Nothing
+-- when no combat phase follows, or the anchor names no phase.
 addedCombatPhase :: PhaseAnchor.PhaseAnchor -> GameState.GameState -> Maybe Natural.Type.Natural
 addedCombatPhase anchor gs =
   let registers = GameState.turn gs
    in case combatPhasesIn . snd <$> afterAnchor anchor (mainPhasesBegun gs) (TurnRegisters.phase registers) (TurnRegisters.remaining registers) of
         Just phases | phases > 0 -> Just (phases - 1)
         _ -> Nothing
+
+-- | CR 500.8: an addedCombatPhase count, kept naming the same combat phase as
+-- these phases are added to `remaining`, afterAnchor's arguments as they stand
+-- before the addition. A phase ahead of the added ones (Moraug, Fury of Akoum's,
+-- when World at War adds after the second main phase) has that many more
+-- combat phases behind it; one after them has as many as it had.
+recountCombatPhase :: AddPhases.AddPhases -> Natural.Type.Natural -> Phase.Phase -> Seq.Seq Phase.Phase -> Natural.Type.Natural -> Natural.Type.Natural
+recountCombatPhase added begun phase remaining named = case afterAnchor (AddPhases.after added) begun phase remaining of
+  Just (_, later) | named >= combatPhasesIn later -> named + combatPhasesIn (foldMap expandExtraPhase (AddPhases.phases added))
+  _ -> named
 
 -- | CR 505.1b: how many main phases have begun this turn, the one under way
 -- included.
@@ -683,6 +692,9 @@ mainPhasesBegun = Natural.length . filter isMainPhase . stepsBegun
 -- head of `remaining` is still this phase's own later steps (Aurelia, the
 -- Warleader).
 --
+-- "This main phase" names the phase under way only where it is a main phase
+-- (CR 505.1; Relentless Assault's 2025-09-19 ruling), whoever's turn it is.
+--
 -- CR 505.1b: the second main phase is the phase under way when two main phases
 -- have begun, the one under way among them, and a later main phase of the
 -- schedule when fewer have. Past it there is no second main phase to add after
@@ -692,6 +704,9 @@ afterAnchor anchor begun phase remaining =
   let (current, rest) = thisPhase phase remaining
    in case anchor of
         PhaseAnchor.ThisPhase -> Just (current, rest)
+        PhaseAnchor.ThisMainPhase
+          | isMainPhase phase -> Just (current, rest)
+          | otherwise -> Nothing
         PhaseAnchor.SecondMainPhase
           | begun == 2 && isMainPhase phase -> Just (current, rest)
           | begun < 2 -> do

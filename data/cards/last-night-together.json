@@ -109,6 +109,7 @@
                   {
                     "type": "AddPhases",
                     "value": {
+                      "after": "ThisMainPhase",
                       "phases": [
                         "ExtraCombat"
                       ]
@@ -137,7 +138,8 @@
                         }
                       },
                       "duration": {
-                        "type": "DuringThatCombatPhase"
+                        "type": "DuringThatCombatPhase",
+                        "value": "ThisMainPhase"
                       }
                     }
                   }

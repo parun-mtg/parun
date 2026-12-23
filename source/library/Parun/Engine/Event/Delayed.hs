@@ -8,6 +8,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Event.Match as Match
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
@@ -409,6 +410,26 @@ settleOnsets begun gs =
         -- (CR 500.11's skipped ending phase) retires it here.
         TurnWindow.Lapsed _ -> False
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = Seq.filter live (fmap settled (StoredEffects.delayedTriggers (GameState.stored gs)))}}
+
+-- CR 500.8: phases have been added, so every "at the beginning of that combat"
+-- entry's count is renumbered (Turn.recountCombatPhase) to go on naming the phase
+-- it named. The delayed twin of Expiry.recountCombatPhases.
+--
+-- Scenarios
+-- cr-500-8-world-at-war-after-moraug-s-landfall-leaves-its-untap-at-its-own-combat
+-- and
+-- cr-500-11-moraug-s-untap-is-lost-with-its-skipped-combat-with-world-at-war-s-behind-it
+-- prove it.
+recountCombatPhases :: (Natural.Natural -> Natural.Natural) -> GameState.GameState -> GameState.GameState
+recountCombatPhases recount gs =
+  let recounted entry = case DelayedTrigger.window entry of
+        TurnWindow.InCombatPhase named -> entry {DelayedTrigger.window = TurnWindow.InCombatPhase (recount named)}
+        TurnWindow.AnyTurn -> entry
+        TurnWindow.NextTurnOf _ -> entry
+        TurnWindow.OnTurn _ -> entry
+        TurnWindow.OnExtraTurn _ -> entry
+        TurnWindow.Lapsed _ -> entry
+   in gs {GameState.stored = (GameState.stored gs) {StoredEffects.delayedTriggers = fmap recounted (StoredEffects.delayedTriggers (GameState.stored gs))}}
 
 -- CR 500.8 / 614.10a: a combat phase has been reached -- it begins, or CR
 -- 500.11 skips it -- so retire every "at the beginning of that combat" entry

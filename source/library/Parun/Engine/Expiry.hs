@@ -32,6 +32,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Filter as Filter
@@ -83,7 +84,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.Phase as Phase
-import qualified Parun.Types.PhaseAnchor as PhaseAnchor
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
 import qualified Parun.Types.PlayerControl as PlayerControl
@@ -240,11 +240,11 @@ arm resolution targets controller source duration gs =
         -- Nothing where no such turn is pending: the window cannot begin, so per CR
         -- 611.2b's reading above nothing is stored.
         Duration.DuringThatExtraTurn -> fmap Expiry.DuringExtraTurn (Turn.thatExtraTurn source controller gs)
-        -- CR 611.2a / 500.8: the combat phase this resolution added after this
-        -- phase, named by its place in the schedule (Turn.addedCombatPhase). Nothing
-        -- where no combat phase follows this one: the window cannot begin, so
-        -- nothing is stored.
-        Duration.DuringThatCombatPhase -> fmap Expiry.DuringAddedCombatPhase (Turn.addedCombatPhase PhaseAnchor.ThisPhase gs)
+        -- CR 611.2a / 500.8: the combat phase this resolution added after the
+        -- anchor, named by its place in the schedule (Turn.addedCombatPhase). Nothing
+        -- where the anchor names no phase or no combat phase follows it: the window
+        -- cannot begin, so nothing is stored.
+        Duration.DuringThatCombatPhase anchor -> fmap Expiry.DuringAddedCombatPhase (Turn.addedCombatPhase anchor gs)
         -- BAKED, and stored baked: the condition outlives the resolution that stored
         -- it, and sweepConditional below re-reads it off the effect's
         -- SOURCE, whose bindings never held the resolution's slots. An InSlot left
@@ -393,7 +393,7 @@ perSeat duration = case duration of
   Duration.UntilEndOfNextTurn -> Nothing
   Duration.DuringYourNextTurn -> Nothing
   Duration.DuringThatExtraTurn -> Nothing
-  Duration.DuringThatCombatPhase -> Nothing
+  Duration.DuringThatCombatPhase _ -> Nothing
   Duration.ForAsLongAs _ _ -> Nothing
   Duration.UntilEndOfCombat -> Nothing
   Duration.UntilEndOfCombatOnYourNextTurn -> Nothing
@@ -990,6 +990,16 @@ reachCombatPhase begins gs =
           | otherwise -> Just expiry
         _ -> Just expiry
    in editExpiries reach gs
+
+-- CR 500.8: phases have been added, so every "during that combat phase" count is
+-- renumbered (Turn.recountCombatPhase) to go on naming the phase it named.
+-- cr-500-8-world-at-war-after-last-night-together-leaves-its-restriction-at-its-own-combat
+-- proves it.
+recountCombatPhases :: (Natural.Natural -> Natural.Natural) -> GameState.GameState -> GameState.GameState
+recountCombatPhases recount =
+  mapExpiries $ \expiry -> case expiry of
+    Expiry.DuringAddedCombatPhase named -> Expiry.DuringAddedCombatPhase (recount named)
+    _ -> expiry
 
 -- Is this turn the window "during its controller's next turn" names? A later
 -- turn whose active player controls the object now. Whether the creature could

@@ -1779,7 +1779,7 @@ durationPlayerRefs duration = case duration of
   -- CR 109.5's "you" is no reference at all.
   Duration.DuringYourNextTurn -> []
   Duration.DuringThatExtraTurn -> []
-  Duration.DuringThatCombatPhase -> []
+  Duration.DuringThatCombatPhase _ -> []
   Duration.UntilEndOfTurn -> []
   Duration.Indefinite -> []
   Duration.Perpetual -> []
@@ -1820,7 +1820,7 @@ durationSlots duration = case duration of
   Duration.DuringNextOf next -> playerRefSlots (NextWindowOf.player next)
   Duration.DuringYourNextTurn -> Map.empty
   Duration.DuringThatExtraTurn -> Map.empty
-  Duration.DuringThatCombatPhase -> Map.empty
+  Duration.DuringThatCombatPhase _ -> Map.empty
   Duration.ForAsLongAs condition _ -> conditionSlots condition
   -- A Cost reads no slot: the activation cost of an ability is not walked by
   -- modeSlots either, and CR 116.2c's price is paid outside any resolution, so
@@ -2744,7 +2744,7 @@ durationSlotsAreExhaustive duration = case duration of
   Duration.DuringNextOf _ -> True
   Duration.DuringYourNextTurn -> True
   Duration.DuringThatExtraTurn -> True
-  Duration.DuringThatCombatPhase -> True
+  Duration.DuringThatCombatPhase _ -> True
   Duration.ForAsLongAs condition _ -> conditionSlotsAreExhaustive condition
   -- durationSlots' answer: a Cost reads no slot, and its payer names at most one,
   -- so the enumeration is complete.
