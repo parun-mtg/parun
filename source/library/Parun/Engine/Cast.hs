@@ -5888,7 +5888,7 @@ castProposed perform offerSpending pid oid sid printedFace castFrom preparedFor 
                                       . Game.lookupObject sid
                                   )
                               Foldable.for_ [1 .. stickerKicks] $ \_ -> do
-                                Monad.void (Event.putPlayerCounters [(CounterCause.ByPayment pid, pid, Map.singleton PlayerCounterKind.Ticket 1)])
+                                Event.putPlayerCounters [(pid, Map.singleton (CounterCause.ByPayment pid) (Map.singleton PlayerCounterKind.Ticket 1))]
                                 Monad.void (Sticker.place True pid sid (Set.fromList [minBound .. maxBound]) Nothing False)
                               -- CR 700.14: the mana this payment spent, against the
                               -- caster's running total, recorded at the payment as

@@ -1398,12 +1398,10 @@ proliferate source controller legal targeted =
             -- CR 608.2f bracket.
             KindStep.Another -> Event.simultaneously $ do
               Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (Maybe.mapMaybe (\(oid, picked) -> fmap (\kind -> (oid, Map.singleton kind 1)) picked) picks))
-              Monad.void
-                ( Event.putPlayerCounters
-                    ( do
-                        (pid, Just kind) <- playerPicks
-                        pure (CounterCause.ByEffect controller, pid, Map.singleton kind 1)
-                    )
+              Event.putPlayerCounters
+                ( do
+                    (pid, Just kind) <- playerPicks
+                    pure (pid, Map.singleton (CounterCause.ByEffect controller) (Map.singleton kind 1))
                 )
             -- Clockspinning's: the one kind chosen above is the one kind offered
             -- (CR 608.2d). Unprinted: a player's pick gets nothing, as in
@@ -1859,7 +1857,7 @@ gainPlayerCounters resolving source controller legal gain = do
   -- CR 614 opportunity against each player's gain and a sibling's bar meets
   -- every other (CR 810.10). ONE event, the PutCounters arm's bracket and its
   -- reasons: a counter trigger joins a player's kinds (CR 603.2c).
-  Monad.void . Event.simultaneously $
+  Event.simultaneously $
     Event.putPlayerCounters
       ( do
           pid <- recipients
@@ -1869,7 +1867,7 @@ gainPlayerCounters resolving source controller legal gain = do
                 Monad.guard (n > 0)
                 pure (kind, Integer.toNaturalSaturating n)
           Monad.guard (not (Map.null given))
-          pure (CounterCause.ByEffect controller, pid, given)
+          pure (pid, Map.singleton (CounterCause.ByEffect controller) given)
       )
 
 removePlayerCounters :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RemovePlayerCounters.RemovePlayerCounters -> Game.Type.Game ()

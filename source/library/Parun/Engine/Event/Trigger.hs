@@ -200,7 +200,6 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.Voted as Voted
-import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -1400,17 +1399,16 @@ batchScoped matches condition = case condition of
   -- OneOrMore LifeChanges: "one or more counters ... on one or more permanents"
   -- names the whole group as the trigger event, which occurs once. The other
   -- groupings name each permanent, or each counter (`eventOccurrences`).
-  -- A kind-free EachPermanent is batch-scoped too, split per permanent by
-  -- batchPartition: GameEvent.CountersPut is one record per kind, so a +1/+1
-  -- and a shield counter put together would otherwise be two occurrences. A
-  -- kind-specific one already sees one record per permanent (or player) per
-  -- event.
-  TriggerCondition.CountersChange counterTrigger -> case (CounterTrigger.grouping counterTrigger, CounterTrigger.kind counterTrigger) of
-    (CounterGrouping.EachBatch, _) -> True
-    (CounterGrouping.EachPermanent, Right WhichCounters.OfAnyKind) -> True
-    (CounterGrouping.EachPermanent, Right (WhichCounters.OfKind _)) -> False
-    (CounterGrouping.EachPermanent, Left _) -> False
-    (CounterGrouping.EachCounter, _) -> False
+  -- An EachPermanent is batch-scoped too, split per permanent by
+  -- batchPartition: GameEvent.CountersPut is one record per kind and putter, so
+  -- a +1/+1 and a shield counter put together, or two teammates' -1/-1 counters
+  -- (the team scenario
+  -- cr-510-2-auntie-ool-triggers-once-for-two-teammates-infect-blockers), would
+  -- otherwise be two occurrences.
+  TriggerCondition.CountersChange counterTrigger -> case CounterTrigger.grouping counterTrigger of
+    CounterGrouping.EachBatch -> True
+    CounterGrouping.EachPermanent -> True
+    CounterGrouping.EachCounter -> False
   TriggerCondition.SelfBecomesClassLevel _ -> False
   TriggerCondition.SpellCast {} -> False
   TriggerCondition.AbilityActivated _ -> False

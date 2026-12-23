@@ -105,7 +105,10 @@ data ProposedEvent
     --
     -- Every kind the one instruction puts there is this one event (CR 608.2f), so
     -- a row gets one opportunity over all of them (CR 614.5).
-    WouldPutCounters CounterCause.CounterCause ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)
+    --
+    -- Each player's share under its own cause: teammates' infect damage puts
+    -- counters together (CR 510.2), and a row judges the one event (CR 614.5).
+    WouldPutCounters ObjectId.ObjectId (Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
   | -- | CR 122.1 / 122.6: counters would be put on a PLAYER.
     --
     -- A separate arm from WouldPutCounters rather than one arm over a recipient
@@ -113,7 +116,7 @@ data ProposedEvent
     -- kinds and its player ones share no constructor, which is why
     -- Parun.Types.PlayerCounterKind is its own type. One arm would have to admit
     -- a +1/+1 counter on a player.
-    WouldPutPlayerCounters CounterCause.CounterCause PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural)
+    WouldPutPlayerCounters PlayerId.PlayerId (Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural))
   | -- | CR 111.1 / 111.2: the first player would create these tokens, lot by
     -- lot, under the second's control (Parun.Types.TokenR.underYourControl). A
     -- sequence of lots rather than one card and a count so that a CR 614.1a

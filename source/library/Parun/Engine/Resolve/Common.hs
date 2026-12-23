@@ -4915,7 +4915,7 @@ giveAnotherOfEachKind source controller before permanents players = do
   -- prove it.
   Event.simultaneously $ do
     Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents))
-    Monad.void (Event.putPlayerCounters (fmap (\pid -> (CounterCause.ByEffect controller, pid, Map.fromList (fmap (\(_, kind) -> (kind, 1)) (filter ((== pid) . fst) given)))) (ListUtils.nubOrd (fmap fst given))))
+    Event.putPlayerCounters (fmap (\pid -> (pid, Map.singleton (CounterCause.ByEffect controller) (Map.fromList (fmap (\(_, kind) -> (kind, 1)) (filter ((== pid) . fst) given))))) (ListUtils.nubOrd (fmap fst given)))
 
 -- CR 603.7c: stamp the land an earthbend animated onto the resolving object, so
 -- the environment the arming opcode captures next carries it. Parun.Engine.Earthbend's

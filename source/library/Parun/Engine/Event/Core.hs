@@ -3819,11 +3819,12 @@ apply settle batch applied batchPrevented candidate event =
     (ReplacementEffect.PlaneswalkR {}, _) -> pure (Just event)
     -- CR 122.6/614.1: Hardened Scales/Doubling Season scale a counter placement,
     -- every kind of it the pattern matches in this one application (CR 614.5).
-    (ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _), ProposedEvent.WouldPutCounters cause oid kinds) -> do
+    (ReplacementEffect.CounterR counterR, ProposedEvent.WouldPutCounters oid shares) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
       gs <- State.get
-      let scaled = fmap (Replacement.scale gs candidate scaling) (Replacement.matchingCounters pat kinds)
-      pure (Just (ProposedEvent.WouldPutCounters cause oid (Map.union scaled kinds)))
+      let pat = CounterR.matching counterR
+          scaled = Replacement.scaleShares gs candidate counterR (Just . CounterCause.putter) (Replacement.matchingShares gs candidate pat (Replacement.matchingCounters pat) shares)
+      pure (Just (ProposedEvent.WouldPutCounters oid (Map.unionWith Map.union scaled shares)))
     -- CR 122.1: the same rewrite against a player -- Vorinclex, Monstrous Raider's
     -- "on a permanent or player". Through the same `scale`, so the two recipients
     -- cannot disagree about what doubling or halving means.
@@ -3840,13 +3841,15 @@ apply settle batch applied batchPrevented candidate event =
     -- putPlayerCounters' prohibition check, is not stopped by it -- so a
     -- Vorinclex applied after it still doubles the one counter. Proved by
     -- data/scenarios/melira-the-living-cure-*.
-    (ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling barsAdditional), ProposedEvent.WouldPutPlayerCounters cause pid kinds) -> do
+    (ReplacementEffect.CounterR counterR, ProposedEvent.WouldPutPlayerCounters pid shares) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
-      let matched = Replacement.matchingPlayerCounters pat kinds
-      Monad.when barsAdditional . Foldable.for_ (Map.keys matched) $ \kind -> State.modify' (Counters.barPlayerCounters candidate pid kind)
+      before <- State.get
+      let pat = CounterR.matching counterR
+          matched = Replacement.matchingShares before candidate pat (Replacement.matchingPlayerCounters pat) shares
+      Monad.when (CounterR.barsAdditional counterR) . Foldable.for_ (foldMap Map.keysSet matched) $ \kind -> State.modify' (Counters.barPlayerCounters candidate pid kind)
       gs <- State.get
-      let scaled = fmap (Replacement.scale gs candidate scaling) matched
-      pure (Just (ProposedEvent.WouldPutPlayerCounters cause pid (Map.union scaled kinds)))
+      let scaled = Replacement.scaleShares gs candidate counterR (Just . CounterCause.putter) matched
+      pure (Just (ProposedEvent.WouldPutPlayerCounters pid (Map.unionWith Map.union scaled shares)))
     -- CR 614.16 at the ENTRY level: the counters this permanent is entering with,
     -- scaled where they sit -- in the pending map, before flushEnteringCounters
     -- places them. The same rewrite as the arm above, one level up, which is what
@@ -3871,10 +3874,10 @@ apply settle batch applied batchPrevented candidate event =
     -- is applied, so a row applied before a later entry row has added its kind
     -- never sees that kind, and CR 616.1f offers it no second turn -- which is
     -- the rule's answer, not a shortcut.
-    (ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _), ProposedEvent.WouldEnter oid) -> do
+    (ReplacementEffect.CounterR counterR, ProposedEvent.WouldEnter oid) -> do
       Replacement.consume (ReplacementCandidate.identity candidate)
       gs <- State.get
-      let scaled = fmap (fmap (Replacement.scale gs candidate scaling)) (Replacement.matchingEnteringCounters gs candidate pat oid)
+      let scaled = Replacement.scaleShares gs candidate counterR (Replacement.enteringPutter gs oid) (Replacement.matchingEnteringCounters gs candidate (CounterR.matching counterR) oid)
       State.modify' $ \gs2 ->
         gs2 {GameState.scratch = (GameState.scratch gs2) {Scratch.enteringCounters = Map.adjust (Map.unionWith Map.union scaled) oid (Scratch.enteringCounters (GameState.scratch gs2))}}
       pure (Just event)
@@ -4439,24 +4442,36 @@ putCounters cause oid kind n = fmap (Foldable.sum . Foldable.concatMap Map.elems
 -- Loyalty on a permanent whose loyalty is its toughness moves that instead,
 -- past the loop (Modification.LoyaltyIsToughness).
 putCountersTogether :: Maybe Natural.Type.Natural -> CounterCause.CounterCause -> [(ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)] -> Game.Type.Game [Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural]
-putCountersTogether totalAtMost cause placements = do
+putCountersTogether totalAtMost cause placements =
+  fmap (fmap (Map.findWithDefault Map.empty cause)) (putSharesTogether totalAtMost (fmap (fmap (Map.singleton cause)) placements))
+
+-- `putCountersTogether` where several players put counters at once, each share
+-- under its own cause: teammates' infect damage (CR 510.2). One event per
+-- permanent still, so a replacement applies to it once (CR 614.5,
+-- Replacement.scaleShares), and one CountersPut per putter.
+putSharesTogether :: Maybe Natural.Type.Natural -> [(ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))] -> Game.Type.Game [Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)]
+putSharesTogether totalAtMost placements = do
   resolved <- Traversable.for placements $ \(oid, asked) -> do
     gs <- State.get
-    let (toughness, counters) = Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs) asked
-        allowed = Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited oid kind gs)) counters
-    settled <- if Map.null allowed then pure Nothing else resolveCounters cause oid allowed
-    pure (oid, toughness, settled)
+    let split = fmap (Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs)) asked
+        allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited oid kind gs)) . snd) split)
+    settled <- if Map.null allowed then pure Nothing else resolveCounters oid allowed
+    pure (oid, fmap fst split, settled)
   board <- State.get
-  let capped target = Map.mapWithKey $ \kind n ->
-        let already = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target board)
-         in maybe n (\total -> min n (total - min total already)) totalAtMost
-      settling (oid, _, settled) = case settled of
-        Nothing -> (CounterCause.putter cause, oid, Map.empty)
-        Just (target, kinds) -> (CounterCause.putter cause, target, capped target kinds)
-  landed <- Counters.settleCounters (fmap settling resolved)
-  Traversable.for (zip resolved landed) $ \((oid, toughness, _), kinds) -> do
-    Foldable.for_ toughness $ \n -> State.modify' (Counters.moveToughness oid (toInteger n))
-    pure (Map.union toughness kinds)
+  let capped target = maybe id (\total -> Replacement.reshare board (Just . CounterCause.putter) (\kind n -> min n (Natural.minusSaturating total (already target kind)))) totalAtMost
+      already target kind = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target board)
+      settling (_, _, settled) = case settled of
+        Nothing -> []
+        Just (target, shares) -> fmap (\(cause, kinds) -> (cause, target, kinds)) (Map.toAscList (capped target shares))
+      pending = fmap settling resolved
+  landed <- Counters.settleCounters (fmap (\(cause, target, kinds) -> (CounterCause.putter cause, target, kinds)) (Foldable.concat pending))
+  let sharesOf remaining mine =
+        let (here, later) = List.splitAt (Foldable.length mine) remaining
+         in (later, Map.fromList (zipWith (\(cause, _, _) kinds -> (cause, kinds)) mine here))
+      (_, landedShares) = Traversable.mapAccumL sharesOf landed pending
+  Traversable.for (zip resolved landedShares) $ \((oid, toughness, _), shares) -> do
+    Foldable.for_ toughness . Foldable.traverse_ $ \n -> State.modify' (Counters.moveToughness oid (toInteger n))
+    pure (Map.unionWith Map.union toughness shares)
 
 -- CR 122.6a: putCounters with the rule's DEFAULT putter -- "if the effect doesn't
 -- specify a player, the object's controller puts those counters on it". Every
@@ -4492,9 +4507,9 @@ putOwnCounters oid kind n = do
 -- 614.12 for it. What reaches THIS door is a placement onto a permanent that has
 -- already entered, which rule 614.12 says nothing about, so the exclusion has no
 -- subject here.
-resolveCounters :: CounterCause.CounterCause -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural -> Game.Type.Game (Maybe (ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))
-resolveCounters cause oid kinds = do
-  outcome <- applyReplacements (ProposedEvent.WouldPutCounters cause oid kinds)
+resolveCounters :: ObjectId.ObjectId -> Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural) -> Game.Type.Game (Maybe (ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)))
+resolveCounters oid shares = do
+  outcome <- applyReplacements (ProposedEvent.WouldPutCounters oid shares)
   pure (outcome >>= Replacement.asCounters)
 
 -- CR 119.3 / 119.4 / 119.5 / 120.4c: settle how much life a player actually

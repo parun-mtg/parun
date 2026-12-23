@@ -957,9 +957,9 @@ affected event = case event of
   ProposedEvent.WouldEnter oid -> ([oid], [])
   ProposedEvent.WouldDealDamage de -> (Maybe.maybeToList (Recipient.objectOf (DamageEvent.target de)), Maybe.maybeToList (Recipient.playerOf (DamageEvent.target de)))
   ProposedEvent.WouldBeDestroyed oid _ _ -> ([oid], [])
-  ProposedEvent.WouldPutCounters _ oid _ -> ([oid], [])
+  ProposedEvent.WouldPutCounters oid _ -> ([oid], [])
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> ([oid], [])
-  ProposedEvent.WouldPutPlayerCounters _ pid _ -> ([], [pid])
+  ProposedEvent.WouldPutPlayerCounters pid _ -> ([], [pid])
   ProposedEvent.WouldCreateTokens _ controller _ -> ([], [controller])
   ProposedEvent.WouldBeginPhase _ pid -> ([], [pid])
   ProposedEvent.WouldTurnFaceUp oid _ -> ([oid], [])
@@ -1081,7 +1081,7 @@ matchesPrinted viewOf gs event candidate =
         -- matchingEnteringCounters gate likewise. Proved by the scenarios
         -- hardened-scales-adds-nothing-to-counters-vorinclex-already-halved-to-zero
         -- and melira-applies-to-no-poison-counter-vorinclex-already-halved-to-zero.
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutCounters cause oid kinds) ->
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutCounters oid shares) ->
           -- CR 110.1 / 122.6: the pattern's object is a PERMANENT, so a card
           -- given counters in another zone is none of its business, whatever
           -- its filter says. Proved by the scenario
@@ -1090,15 +1090,13 @@ matchesPrinted viewOf gs event candidate =
           -- `onWhat` reads the row's own context, so IsSource names the row's
           -- source (Mowu, Loyal Companion's "on Mowu"). Proved by the scenario
           -- mowu-puts-one-more-plus-one-counter-only-on-itself.
-          not (Map.null (matchingCounters pat kinds))
+          not (Map.null (matchingShares gs candidate pat (matchingCounters pat) shares))
             && Set.member oid (GameState.battlefield gs)
-            && matchesPutter gs candidate (CounterPattern.subject pat) cause
             && matchesController gs candidate (CounterPattern.whose pat) oid
             && matchesFiltered viewOf gs candidate (CounterPattern.onWhat pat) oid
         -- CR 122.1 / 614.1: the same pattern against a PLAYER recipient.
-        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutPlayerCounters cause pid kinds) ->
-          not (Map.null (matchingPlayerCounters pat kinds))
-            && matchesPutter gs candidate (CounterPattern.subject pat) cause
+        (ReplacementEffect.CounterR (CounterR.MkCounterR pat _ _), ProposedEvent.WouldPutPlayerCounters pid shares) ->
+          not (Map.null (matchingShares gs candidate pat (matchingPlayerCounters pat) shares))
             && maybe False (\rel -> matchesPlayer gs candidate rel pid) (CounterPattern.onWho pat)
         -- CR 614.16 at the ENTRY level: the counters this permanent is entering
         -- with are a placement this row may scale, and CR 616.1 orders it against
@@ -2427,6 +2425,55 @@ matchingPlayerCounters :: CounterPattern.CounterPattern -> Map.Map PlayerCounter
 matchingPlayerCounters pat kinds
   | Maybe.isJust (CounterPattern.whichKind pat) = Map.empty
   | otherwise = Map.filterWithKey (\k n -> n > 0 && maybe True (== k) (CounterPattern.whichPlayerKind pat)) kinds
+
+-- The shares of one placement, by cause, a row's pattern reaches: those whose
+-- putter its subject admits, each cut to the kinds `admitted` keeps. No empty
+-- share is kept.
+matchingShares :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterPattern.CounterPattern -> (Map.Map kind Natural.Type.Natural -> Map.Map kind Natural.Type.Natural) -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural) -> Map.Map CounterCause.CounterCause (Map.Map kind Natural.Type.Natural)
+matchingShares gs candidate pat admitted =
+  Map.filter (not . Map.null) . Map.mapWithKey (\cause kinds -> if matchesPutter gs candidate (CounterPattern.subject pat) cause then admitted kinds else Map.empty)
+
+-- CR 614.5: a counter row applied once to the shares of one placement it
+-- reaches. A clause naming a player ("if an opponent would put", Vorinclex,
+-- Monstrous Raider) speaks of that player's counters, so it scales each share
+-- alone. Any other scales the total, and `reshare` says whose counters a change
+-- the text gives nobody is; a multiple of the total is that multiple of each
+-- share. Proved by the team scenarios cr-510-2-vizier-of-remedies-*,
+-- cr-510-2-winding-constrictor-* and cr-510-2-vorinclex-*.
+scaleShares :: (Ord share, Ord kind) => GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterR.CounterR -> (share -> Maybe PlayerId.PlayerId) -> Map.Map share (Map.Map kind Natural.Type.Natural) -> Map.Map share (Map.Map kind Natural.Type.Natural)
+scaleShares gs candidate counterR putterOf shares =
+  let scaling = CounterR.scaling counterR
+      each = fmap (fmap (scale gs candidate scaling)) shares
+      together = reshare gs putterOf (\_ total -> scale gs candidate scaling total) shares
+      ofTotal = case scaling of
+        Scaling.Multiply _ -> each
+        Scaling.AddMore _ -> together
+        Scaling.Subtract _ -> together
+        Scaling.Halve -> together
+        Scaling.Exactly _ -> together
+   in case CounterPattern.subject (CounterR.matching counterR) of
+        CounterSubject.ByPlayer _ -> each
+        CounterSubject.ByEffect _ -> ofTotal
+        CounterSubject.ByAnything -> ofTotal
+
+-- Change the total of each kind over a placement's shares. No rule says whose
+-- counters are added or taken: in APNAP order (CR 101.4) each putter keeps what
+-- the new total has room for, and the first puts whatever it adds.
+-- docs/decisions/whose-counters-a-replacement-of-two-putters-total-changes.md.
+reshare :: (Ord share, Ord kind) => GameState.GameState -> (share -> Maybe PlayerId.PlayerId) -> (kind -> Natural.Type.Natural -> Natural.Type.Natural) -> Map.Map share (Map.Map kind Natural.Type.Natural) -> Map.Map share (Map.Map kind Natural.Type.Natural)
+reshare gs putterOf change shares =
+  let order = Game.apnapOrder gs
+      ranked = List.sortOn (maybe (Foldable.length order) (seatOf order) . putterOf) (Map.keys shares)
+      totals = Map.unionsWith (+) (Map.elems shares)
+      keep (left, kept) share =
+        let mine = Map.intersectionWith min (Map.findWithDefault Map.empty share shares) left
+         in (Map.unionWith Natural.minusSaturating left mine, Map.insert share mine kept)
+      (added, held) = Foldable.foldl' keep (Map.mapWithKey change totals, Map.empty) ranked
+      -- What no share had room for goes to the first putting that kind.
+      give (left, given) share =
+        let mine = Map.findWithDefault Map.empty share given
+         in (Map.difference left mine, Map.insert share (Map.unionWith (+) mine (Map.intersection left mine)) given)
+   in snd (Foldable.foldl' give (added, held) ranked)
 
 -- CR 614.1a: apply a scaling to a number. "Plus one" and "twice that many" are
 -- the same operation with different data, and so is Furnace of Rath's doubling
@@ -4080,11 +4127,11 @@ affectedChooserOf gs event = case event of
     -- target, so nothing deals damage to one.
     Recipient.ToPile _ -> Nothing
   ProposedEvent.WouldBeDestroyed oid _ _ -> Projection.controllerOf oid gs
-  ProposedEvent.WouldPutCounters _ oid _ -> Projection.controllerOf oid gs
+  ProposedEvent.WouldPutCounters oid _ -> Projection.controllerOf oid gs
   ProposedEvent.WouldLoseCountersToDamage oid _ _ -> Projection.controllerOf oid gs
   -- CR 616.1's affected player is the one the event happens to, which for a
   -- counter put on a PLAYER is that player -- not the one putting it.
-  ProposedEvent.WouldPutPlayerCounters _ pid _ -> Just pid
+  ProposedEvent.WouldPutPlayerCounters pid _ -> Just pid
   ProposedEvent.WouldCreateTokens _ controller _ -> Just controller
   -- CR 616.1's "affected player": a step, phase or turn beginning affects no
   -- object, so the player whose turn it is chooses among applicable skips.
@@ -5840,19 +5887,29 @@ tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == Replaceme
 -- docs/decisions/which-simultaneous-hits-the-chosen-of-two-one-use-replacements-covers.md
 -- and docs/decisions/whether-one-choice-between-damage-replacements-covers-simultaneous-damage.md.
 --
+-- A prevention applied to damage that can't be prevented (CR 615.12) took its
+-- hit too, though it let all of it through: it was chosen, so it applies to
+-- every hit before the row chosen after it does. Proved by the scenario
+-- angel-of-suffering-chosen-before-pariah-mills-for-every-unpreventable-hit.
+--
 -- The earlier hit is asked about at this event's amount, its own being recorded
 -- as 0. The first row to have taken a hit is never passed over, so some row of
 -- those here always stays. A row speaking of one damaged creature (Vigor)
 -- neither passes over nor is passed over for another recipient's hit
 -- (`everyRecipient`).
 withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
-withoutPassedOver gs (_, passed) event rows = case event of
+withoutPassedOver gs (earlier, passed) event rows = case event of
   ProposedEvent.WouldDealDamage de ->
-    let chooser = chooserOf gs . ProposedEvent.WouldDealDamage
+    let -- `preventionBy` records an inert application at 0.
+        appliedInertly by left =
+          Foldable.any
+            (\prevention -> Prevention.by prevention == by && Foldable.any (not . Foldable.null . Recipient.atReferent (DamageEvent.target left)) (Map.lookup (DamageEvent.source left) (Prevention.amounts prevention)))
+            earlier
+        chooser = chooserOf gs . ProposedEvent.WouldDealDamage
         covers row left = everyRecipient row || Recipient.sameReferent (DamageEvent.target left) (DamageEvent.target de)
         taken = do
           (by, left) <- passed
-          Monad.guard (DamageEvent.amount left == 0 && chooser left == chooser de)
+          Monad.guard ((DamageEvent.amount left == 0 || appliedInertly by left) && chooser left == chooser de)
           row <- filter ((== by) . ReplacementCandidate.identity) rows
           Monad.guard (sweeps row && covers row left)
           pure (by, left)
@@ -5895,7 +5952,7 @@ takesWhole rewrite = case rewrite of
   DamageRewrite.RedirectNext _ _ -> False
   DamageRewrite.PreventAllBut _ -> False
   DamageRewrite.PreventHalf _ -> False
-  DamageRewrite.PreventRemovingShieldCounter -> False
+  DamageRewrite.PreventRemovingShieldCounter -> True
   DamageRewrite.PreventRemovingCounters _ -> False
   DamageRewrite.PreventNext _ -> False
   DamageRewrite.PreventUpTo _ _ -> False
@@ -6326,9 +6383,9 @@ asThrow event = case event of
   ProposedEvent.WouldLoseLife {} -> Nothing
   ProposedEvent.WouldGainLife {} -> Nothing
 
-asCounters :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
+asCounters :: ProposedEvent.ProposedEvent -> Maybe (ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural))
 asCounters event = case event of
-  ProposedEvent.WouldPutCounters _ oid kinds -> Just (oid, kinds)
+  ProposedEvent.WouldPutCounters oid shares -> Just (oid, shares)
   ProposedEvent.WouldLoseCountersToDamage {} -> Nothing
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
@@ -6351,12 +6408,10 @@ asCounters event = case event of
   ProposedEvent.WouldCounter {} -> Nothing
   ProposedEvent.WouldPlaneswalk {} -> Nothing
 
--- asCounters' player half. The CAUSE is dropped by both, for the same reason: what
--- the funnel needs back is the placement to carry out, and the provenance has
--- already been read by every row that could apply.
-asPlayerCounters :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural)
+-- asCounters' player half.
+asPlayerCounters :: ProposedEvent.ProposedEvent -> Maybe (PlayerId.PlayerId, Map.Map CounterCause.CounterCause (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Type.Natural))
 asPlayerCounters event = case event of
-  ProposedEvent.WouldPutPlayerCounters _ pid kinds -> Just (pid, kinds)
+  ProposedEvent.WouldPutPlayerCounters pid shares -> Just (pid, shares)
   ProposedEvent.WouldChangeZone {} -> Nothing
   ProposedEvent.WouldEnter _ -> Nothing
   ProposedEvent.WouldDealDamage _ -> Nothing
