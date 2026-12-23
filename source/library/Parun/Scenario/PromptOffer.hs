@@ -458,8 +458,6 @@ offerOf namer gs prompt = case prompt of
           alone NonEmpty.:| [] -> part alone
           several -> R.Array (fmap part (NonEmpty.toList several))
      in listing namer "order" (Just source) [] (fmap spelled instructions)
-  -- CR 122.1c / 614.3: each event's source, recipient and amount.
-  Prompt.OrderDamage _ _ events -> listing namer "order" Nothing [] (fmap (damageEvent namer) events)
   -- CR 608.2f / 701.44d / 707.10d: the first named handled first.
   Prompt.OrderForEach _ _ source recipients -> listing namer "order" (Just source) [] (fmap (Reply.encode Reply.recipient namer) recipients)
   -- CR 705.2.

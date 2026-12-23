@@ -768,10 +768,8 @@ isNontraditional card =
 -- "for each" groups (Parun.Engine.Resolve), CR 601.2h's cost components and the
 -- combat tolls beside them (Parun.Engine.Cost), and the arrangement of a melded
 -- permanent's component cards and CR 401.4 / 404.3's arrivals
--- (Parun.Engine.Event.Core). Not every ordering prompt:
--- Prompt.OrderDamage spells this body out inline in
--- Parun.Engine.Replacement.askOne, and Prompt.Shuffle -- the sibling branch of the
--- CR 401.4 site named above -- answers with object ids and goes through
+-- (Parun.Engine.Event.Core). Not every ordering prompt: Prompt.Shuffle -- the
+-- sibling branch of the CR 401.4 site named above -- answers with object ids and goes through
 -- honourShuffle instead.
 permute :: [a] -> [Natural.Type.Natural] -> [a]
 permute xs order =

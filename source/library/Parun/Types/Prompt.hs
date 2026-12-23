@@ -847,11 +847,6 @@ data Prompt r where
   -- Parun.Engine.Event.Trigger.delayedPending it is CR 101.4c's asking order, the first
   -- named asked first, elided on the count alone.
   OrderTriggers :: Decider.Decider -> PlayerId.PlayerId -> [TriggerEntry.TriggerEntry] -> Prompt [Natural.Natural]
-  -- | CR 101.4c: the order a supply counted in applications (an "If you can't"
-  -- replacement's) is offered two or more simultaneous damage events, a
-  -- permutation of their indices; asked only where the order is observable. A
-  -- countdown counted in POINTS is divisible and takes AllocateDamage below.
-  OrderDamage :: Decider.Decider -> PlayerId.PlayerId -> [DamageEvent.DamageEvent] -> Prompt [Natural.Natural]
   -- | CR 615.7: how much of a counted shield's or redirect's remaining points
   -- goes to each of two or more simultaneous damage events it covers, one
   -- Natural per offered event and the payload's Natural what there is to

@@ -190,7 +190,6 @@ promptKindOf prompt = case prompt of
   Prompt.ChoosePlayer {} -> PromptKind.ChoosePlayer
   Prompt.ChooseActivePlayer {} -> PromptKind.ChooseActivePlayer
   Prompt.OrderTriggers {} -> PromptKind.OrderTriggers
-  Prompt.OrderDamage {} -> PromptKind.OrderDamage
   Prompt.AllocateDamage {} -> PromptKind.AllocateDamage
   Prompt.ChooseReplacement {} -> PromptKind.ChooseReplacement
   Prompt.ChooseSacrifices {} -> PromptKind.ChooseSacrifices

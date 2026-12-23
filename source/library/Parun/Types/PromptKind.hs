@@ -161,7 +161,6 @@ data PromptKind
   | ChoosePlayer
   | ChooseActivePlayer
   | OrderTriggers
-  | OrderDamage
   | AllocateDamage
   | ChooseReplacement
   | ChooseSacrifices

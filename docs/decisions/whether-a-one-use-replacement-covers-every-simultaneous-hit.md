@@ -15,7 +15,8 @@
   [a one-use doubling](whether-a-one-use-doubling-covers-every-event-of-its-instance.md)
   is read the same way.
 - **Site**: `Parun.Engine.Event.Core`'s `DamageRewrite.Redirect` and
-  `DamageRewrite.RunEffects` arms, through `Parun.Engine.Replacement.holdUse`,
+  `DamageRewrite.RunEffects` arms, through `Parun.Engine.Replacement.holdUse`
+  and `joinInsteads`,
   proved by the scenarios "kill-suit-cultist-replaces-both-blockers-damage-at-once",
   "kill-suit-cultist-destroys-once-for-two-simultaneous-hits",
   "goblin-psychopath-after-a-lost-flip-sends-its-damage-to-both-blockers-to-you",

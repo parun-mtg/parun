@@ -69,7 +69,6 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Turn as Turn
-import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
@@ -176,6 +175,8 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OrTapped as OrTapped
 import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayToEnterBy as PayToEnterBy
+import qualified Parun.Types.PendingOrigin as PendingOrigin
+import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.PhasePattern as PhasePattern
@@ -4836,10 +4837,9 @@ oneThreadPerRecipient perPlayer threads =
 -- shrank the event exactly as a shield would.
 --
 -- A CLASSIFICATION of effects -- what SHAPE a rewrite has, never which effect it
--- is -- in the same genre as bucketOf and readsApplier above, and
--- contestedResource below. One arm per constructor, no wildcard, so a new
--- rewrite that prevents damage breaks the build here rather than silently going
--- unreported.
+-- is -- in the same genre as bucketOf and readsApplier above. One arm per
+-- constructor, no wildcard, so a new rewrite that prevents damage breaks the
+-- build here rather than silently going unreported.
 --
 -- A question about the REWRITE alone, and deliberately not about the event: CR
 -- 615.12's unpreventable damage is still met by a prevention effect, which is
@@ -4881,7 +4881,7 @@ prevents rewrite = case rewrite of
   DamageRewrite.HealSourceFirst -> False
 
 -- CR 615.12: applied to damage that CAN'T be prevented, does this rewrite still
--- spend what `allocations` or `contestedResource` counts? The rule's middle and
+-- spend what `allocations` counts? The rule's middle and
 -- last sentences disagree by rewrite, which is why this is not `prevents`: Rock
 -- Hydra's counters are an ADDITIONAL effect and come off either way ("any
 -- additional effects they have will take place"), where CR 615.7's stored amount is an "existing damage
@@ -4904,16 +4904,13 @@ spentInertly rewrite = case rewrite of
   DamageRewrite.PreventNext _ -> False
   -- CR 615.10's static shield has no stored amount at all, and no additional
   -- effect of its own, so there is nothing for CR 615.12's middle clause to run
-  -- and nothing for its last clause to protect. `contestedResource` gives it no
-  -- supply either, so it never reaches `hitsOf`.
+  -- and nothing for its last clause to protect.
   DamageRewrite.PreventAllBut _ -> False
   -- CR 702.64a's ceiling stores nothing and carries no additional effect
-  -- either, and `contestedResource` gives it no supply, so it never reaches
-  -- `hitsOf`.
+  -- either, and `allocations` reads one spanning recipients off its tally.
   DamageRewrite.PreventUpTo _ _ -> False
   DamageRewrite.PreventHalf _ -> False
-  -- Fog has no resource to spend at all, so this could answer either way;
-  -- `contestedResource` gives it no supply and it never reaches `hitsOf`.
+  -- Fog has no resource to spend at all, so this could answer either way.
   DamageRewrite.PreventAll -> False
   -- CR 614.1a's replacements are not preventions, are applied in full to
   -- unpreventable damage, and have no contested resource either.
@@ -5410,19 +5407,15 @@ groupPreventions ps =
 
 -- CR 615.7: when two or more applicable sources would deal damage to a shielded
 -- recipient at the same time, that recipient chooses which damage the shield
--- prevents. CR 101.4c generalizes it to every row a simultaneous batch can
--- exhaust, since the player owes both events a CR 616.1 choice and "if no order
--- is specified, the player chooses the order".
+-- prevents.
 --
--- Asked as an ORDER over the contested events for a supply counted in
--- applications -- what an "If you can't" row's effects draw on -- because a pick
--- repeated is an order there. The countdowns counted in POINTS are divisible, and
--- `allocations` asks those as an allocation instead.
+-- Asked as an allocation (`allocations`), the countdowns being counted in
+-- points and so divisible.
 --
 -- CR 616.1's APNAP clause is honoured here too, and over the WHOLE batch rather
 -- than only over the shield questions: `byApnap` groups the batch by chooser
 -- before anything is asked, and the batch is walked turn by turn (CR 101.4):
--- `askSeat` asks one seat's division and order, then `settle` runs the threads
+-- `askSeat` asks one seat's divisions, then `settle` runs the threads
 -- taking that turn (`turnOf`, Event.Damage.settlingSeat), whose CR 616.1
 -- choices and "may" questions are asked there, before the next seat's division.
 -- A lone ProposedEvent still has exactly one affected object and therefore one
@@ -5431,14 +5424,12 @@ groupPreventions ps =
 -- battletide-alchemist-asks-its-active-controller-before-a-later-seat-divides-a-shield.
 --
 -- The two rules settle DIFFERENT LEVELS and so cannot contend for this list. CR
--- 615.7's freedom is entirely within one chooser: `contested` and `allocations`
--- both split a row's contested hits by whoever CR 616.1 asks about each of them
--- -- all three read the chooser off the recipient through `chooserOf` -- so a
--- row covering recipients with two different choosers contributes one group
--- each rather than one group asked of the wrong player. `askOne` then permutes,
--- and `askAllocation` divides, only within that player's own positions. CR
--- 101.4c is the rule that licenses it: a player making several simultaneous
--- choices makes them in the order specified, or chooses the order themselves.
+-- 615.7's freedom is entirely within one chooser: `allocations` splits
+-- a row's contested hits by whoever CR 616.1 asks about each of them -- both
+-- read the chooser off the recipient through `chooserOf` -- so a row covering
+-- recipients with two different choosers contributes one group each rather than
+-- one group asked of the wrong player, and `askAllocation` divides only within
+-- that player's own positions.
 --
 -- `asked` narrows the questions to those touching a thread it admits, and only
 -- those threads are settled (Event.settleThreads); answers what `settle` built
@@ -5450,25 +5441,24 @@ groupPreventions ps =
 orderBatch :: [PlayerId.PlayerId] -> Tally -> (DamageThread -> Bool) -> (DamageThread -> Int) -> (a -> (DamageThread, Allowances) -> Game.Type.Game a) -> a -> [DamageThread] -> Game.Type.Game (a, [DamageThread])
 orderBatch order tally asked turnOf settle start threads = do
   gs <- State.gets Game.eventBoard
-  -- Sorted FIRST: `contested` and `allocations` both report batch positions, so
-  -- they have to see the list `askOne` will splice into.
+  -- Sorted FIRST: `allocations` reports batch positions.
   let sorted = byApnap order gs threads
-      (orders, divisions) = batchQuestions tally asked gs sorted
-      seats = List.sortOn (seatOf order) (ListUtils.nubOrd (fmap fst orders <> fmap (\(_, _, pid, _, _) -> pid) divisions))
+      byPosition :: Map.Map Natural.Type.Natural DamageThread
+      byPosition = Map.fromList (zip [0 ..] sorted)
+      divisions = batchQuestions tally asked gs sorted
+      seats = List.sortOn (seatOf order) (ListUtils.nubOrd (fmap (\(_, _, pid, _, _) -> pid) divisions))
       turns = Set.toAscList (Set.fromList (fmap (seatOf order) seats <> fmap turnOf (filter asked sorted)))
-      takeTurn (batch, allowances, built) turn = do
-        (ordered, divided) <- Foldable.foldlM (askSeat tally gs asked) (batch, allowances) (filter ((== turn) . seatOf order) seats)
-        let byPosition :: Map.Map Natural.Type.Natural DamageThread
-            byPosition = Map.fromList (zip [0 ..] ordered)
-            -- When a position settles: its turn, waiting threads last, then
+      takeTurn (allowances, built) turn = do
+        divided <- Foldable.foldlM (askSeat asked sorted divisions) allowances (filter ((== turn) . seatOf order) seats)
+        let -- When a position settles: its turn, waiting threads last, then
             -- batch order.
             settles j = fmap (\thread -> (if asked thread then turnOf thread else maxBound, j)) (Map.lookup j byPosition)
-            shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n, 0))) divided) (reservations tally gs (\i j -> settles j > settles i) ordered)
-            due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i shares)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] ordered))
+            shares = Map.unionWith Map.union (fmap (fmap (\n -> (n, n, 0))) divided) (reservations tally gs (\i j -> settles j > settles i) sorted)
+            due = fmap (\(i, thread) -> (thread, Map.findWithDefault Map.empty i shares)) (filter (\(_, thread) -> asked thread && turnOf thread == turn) (zip [0 ..] sorted))
         settled <- Foldable.foldlM settle built due
-        pure (ordered, divided, settled)
-  (final, _, result) <- Foldable.foldlM takeTurn (sorted, Map.empty, start) turns
-  pure (result, filter (not . asked) final)
+        pure (divided, settled)
+  (_, result) <- Foldable.foldlM takeTurn (Map.empty, start) turns
+  pure (result, filter (not . asked) sorted)
 
 -- A damage event settling in a batch, with the rows CR 614.5 keeps from applying
 -- to it again. Two equal events can differ in the second, so the pair travels
@@ -5479,42 +5469,26 @@ type DamageThread = (DamageEvent.DamageEvent, Set.Set CandidateId.CandidateId)
 questioned :: [PlayerId.PlayerId] -> Tally -> GameState.GameState -> [DamageThread] -> [DamageThread]
 questioned order tally gs threads =
   let sorted = byApnap order gs threads
-      (orders, divisions) = batchQuestions tally (const True) gs sorted
-      positions = Set.fromList (Foldable.concatMap snd orders <> Foldable.concatMap (\(_, _, _, ps, _) -> ps) divisions)
+      positions = Set.fromList (Foldable.concatMap (\(_, _, _, ps, _) -> ps) (batchQuestions tally (const True) gs sorted))
    in fmap snd (filter (\(i, _) -> Set.member i positions) (zip [0 ..] sorted))
 
--- Every division and order one seat is owed about this batch, read off `gs`,
--- the board as the batch began (`orderBatch`), and asked before the next
--- seat's: CR 616.1's APNAP clause, which is why the two kinds are folded
--- together here rather than swept for separately.
---
--- The seat's ORDER question comes first, and its allocations are computed
--- against the list that answer produced. That is what keeps the positions an
--- allocation names honest: `askOne` permutes only within one chooser's own
--- positions, and both `contested` and `allocations` read the chooser off each
--- hit's recipient, so no later seat's answer can move an event this seat has
--- already divided its countdown over.
+-- Every division one seat is owed about this batch, `divisions` being read off
+-- the board as the batch began (`orderBatch`), and asked before the next seat's:
+-- CR 616.1's APNAP clause.
 --
 -- Reading the live board instead is proved wrong by the scenario
 -- eye-for-an-eye-added-after-a-shared-shield-takes-what-is-left.
-askSeat :: Tally -> GameState.GameState -> (DamageThread -> Bool) -> ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)) -> PlayerId.PlayerId -> Game.Type.Game ([DamageThread], Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
-askSeat tally gs asked (batch, allowances) pid = do
-  ordered <- case lookup pid (fst (batchQuestions tally asked gs batch)) of
-    Nothing -> pure batch
-    Just positions -> askOne batch (pid, positions)
-  divided <- Foldable.foldlM (askAllocation asked ordered) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) (snd (batchQuestions tally asked gs ordered)))
-  pure (ordered, divided)
+askSeat :: (DamageThread -> Bool) -> [DamageThread] -> [Division] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> PlayerId.PlayerId -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+askSeat asked batch divisions allowances pid =
+  Foldable.foldlM (askAllocation asked batch) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) divisions)
 
--- `contested` and `allocations`, narrowed to the questions touching a thread
--- `asked` admits.
-batchQuestions :: Tally -> (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> ([(PlayerId.PlayerId, [Natural.Type.Natural])], [Division])
+-- `allocations`, narrowed to the questions touching a thread `asked` admits.
+batchQuestions :: Tally -> (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> [Division]
 batchQuestions tally asked gs batch =
   let byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] batch)
       touches = Foldable.any asked . Maybe.mapMaybe (\i -> Map.lookup i byPosition)
-   in ( filter (touches . snd) (contested gs batch),
-        filter (\(_, _, _, positions, _) -> touches positions) (allocations tally gs batch)
-      )
+   in filter (\(_, _, _, positions, _) -> touches positions) (allocations tally gs batch)
 
 -- CR 615.7's own sentence -- "the player or the controller of the permanent
 -- chooses which damage the shield prevents" -- asked as an ALLOCATION: how many
@@ -5748,8 +5722,6 @@ damageRewriteOf candidate = case ReplacementCandidate.effect candidate of
   _ -> Nothing
 
 -- The indexed batch entries one candidate admits, CR 615.12's filter included.
--- Shared by `contested` and `allocations`, so the order question and the
--- allocation question judge the same hits.
 --
 -- CR 615.12's filter is a PREVENTION's: a redirect never prevents, so
 -- unpreventable damage contends for Harm's Way's 2 exactly as any other damage
@@ -5779,10 +5751,76 @@ allocatedOut allowances candidate = fmap mostOf (Map.lookup (ReplacementCandidat
 -- recipient at one time, which
 -- docs/decisions/whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md
 -- makes one event, so a row's amount spans both (`ceilingLeft`, `floorLeft`,
--- `halfLeft`).
-type Tally = ([Prevention.Prevention], [Passage])
+-- `halfLeft`). Beside them, what rows run in the damage's place (`insteadBy`).
+type Tally = ([Prevention.Prevention], [Passage], [Instead])
 
 type Passage = (CandidateId.CandidateId, DamageEvent.DamageEvent)
+
+-- One event's share of what a row runs in the damage's place, under the key
+-- `joinInsteads` joins by.
+type Instead = (InsteadKey, PendingReplacementEffect.PendingReplacementEffect)
+
+-- The row, then the source and the recipient (an object or a player) where the
+-- row runs once for each.
+type InsteadKey = (CandidateId.CandidateId, Maybe ObjectId.ObjectId, Maybe (Maybe ObjectId.ObjectId, Maybe PlayerId.PlayerId))
+
+-- CR 614.1a: what a DamageRewrite.RunEffects row runs in this event's place, for
+-- this event's amount; Nothing where the event stands or the row has no
+-- controller to perform it (CR 109.5). `spent` is the rows CR 614.5 has used on
+-- the event, this one included, and `cause` the event's own.
+--
+-- The row's slots carry CR 601.2c's target forward (Kill-Suit Cultist's "that
+-- creature"). Beside them go the event's object recipient under
+-- Binding.sparedPermanent, its player recipient under Binding.triggerPlayer, its
+-- amount under Binding.eventAmount and the row's source under
+-- Binding.triggerSource (CR 614.6, 113.7): Soul-Scar Mage's "that many -1/-1
+-- counters on that creature".
+insteadBy :: Set.Set CandidateId.CandidateId -> Maybe Cause.Cause -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Instead
+insteadBy spent cause candidate before after = case (ReplacementCandidate.effect candidate, before, after) of
+  (ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _ eachSource), ProposedEvent.WouldDealDamage de, Nothing) -> do
+    controller <- ReplacementCandidate.controller candidate
+    let target = DamageEvent.target de
+        namesRecipient = not (Set.disjoint (slotsNamed (effects <> ifCant)) (Set.fromList [Binding.sparedPermanent, Binding.triggerPlayer]))
+    pure
+      ( ( ReplacementCandidate.identity candidate,
+          Monad.guard eachSource *> Just (DamageEvent.source de),
+          Monad.guard namesRecipient *> Just (Recipient.objectOf target, Recipient.playerOf target)
+        ),
+        PendingReplacementEffect.MkPendingReplacementEffect
+          { PendingReplacementEffect.effects = effects,
+            PendingReplacementEffect.ifCant = ifCant,
+            PendingReplacementEffect.targets =
+              maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf target)
+                . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf target)
+                . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
+                $ ReplacementCandidate.slots candidate,
+            PendingReplacementEffect.controller = controller,
+            PendingReplacementEffect.source = ReplacementCandidate.source candidate,
+            PendingReplacementEffect.origin = PendingOrigin.Ordinary,
+            PendingReplacementEffect.replaced = cause,
+            PendingReplacementEffect.amount = Just (DamageEvent.amount de),
+            PendingReplacementEffect.spent = spent
+          }
+      )
+  _ -> Nothing
+
+-- CR 510.2 / 700.1: the runs a settled batch owes, in the order each first
+-- arose, `groupPreventions`' twin: one per row over the sum of what it
+-- replaced, but one per source for "if a source would deal damage" (Soul-Scar
+-- Mage) and one per recipient where the effects name it (Crumbling Sanctuary's
+-- "that player"), each with that share.
+-- docs/decisions/how-many-times-a-preventions-additional-effect-runs.md.
+joinInsteads :: [Instead] -> [PendingReplacementEffect.PendingReplacementEffect]
+joinInsteads insteads =
+  let -- One recipient's slots stand for all: effects naming it are keyed by it.
+      -- CR 614.5: a row spent on any part is spent on the whole.
+      merge a b =
+        a
+          { PendingReplacementEffect.amount = (+) <$> PendingReplacementEffect.amount a <*> PendingReplacementEffect.amount b,
+            PendingReplacementEffect.spent = Set.union (PendingReplacementEffect.spent a) (PendingReplacementEffect.spent b)
+          }
+      joined = Map.fromListWith (flip merge) insteads
+   in Maybe.mapMaybe (\key -> Map.lookup key joined) (ListUtils.nubOrd (fmap fst insteads))
 
 -- One source's damage to one player or object, whichever tag names it.
 sameHit :: DamageEvent.DamageEvent -> DamageEvent.DamageEvent -> Bool
@@ -5797,7 +5835,7 @@ sameHit a b = DamageEvent.source a == DamageEvent.source b && Recipient.sameRefe
 -- Event.Step.freshCandidates withholds a row at Just 0, so CR 616.1 never
 -- offers it, and Event.loop records it as applied (CR 614.5).
 ceilingLeft :: GameState.GameState -> Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
-ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
+ceilingLeft gs (earlier, _, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventUpTo span_ quantity ->
       let ceiling_ = Integer.toNaturalSaturating (rowQuantity gs candidate quantity)
@@ -5834,7 +5872,7 @@ ceilingLeft gs (earlier, _) candidate event = case (ReplacementCandidate.effect 
 -- (`Tally`). Nothing for every other rewrite. Unlike the ceiling, a floor at
 -- Just 0 is still offered: it prevents the whole event.
 floorLeft :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Natural.Type.Natural
-floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candidate, event) of
+floorLeft (_, passed, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _), ProposedEvent.WouldDealDamage de) -> case rewrite of
     DamageRewrite.PreventAllBut surviving ->
       let through =
@@ -5862,7 +5900,7 @@ floorLeft (_, passed) candidate event = case (ReplacementCandidate.effect candid
 -- earlier in the batch (`Tally`): half of the whole, rounded as printed, less
 -- what it already stopped.
 halfLeft :: Rounding.Rounding -> Tally -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Natural.Type.Natural
-halfLeft rounding (earlier, passed) candidate de =
+halfLeft rounding (earlier, passed, _) candidate de =
   let mine = (== ReplacementCandidate.identity candidate)
       stopped =
         Foldable.sum
@@ -5882,7 +5920,7 @@ halfLeft rounding (earlier, passed) candidate de =
 -- CR 615.10 / 615.1a / 614.9: what a floor, half, optional row or one taking
 -- damage whole (`takesWhole`) just let through of `before` to its recipient,
 -- read off the event before and after as `preventionBy` reads a prevention;
--- Nothing for any other row (`floorLeft`, `halfLeft`, `earlierAnswer`, `tookEarlier`). Damage a redirection moved
+-- Nothing for any other row (`floorLeft`, `halfLeft`, `earlierAnswer`). Damage a redirection moved
 -- elsewhere (Blood of the Martyr) was not let through, so it counts 0.
 passageBy :: ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe ProposedEvent.ProposedEvent -> Maybe Passage
 passageBy candidate before after = case (ReplacementCandidate.effect candidate, before) of
@@ -5904,7 +5942,7 @@ passageBy candidate before after = case (ReplacementCandidate.effect candidate, 
 -- battletide-alchemist-asks-once-per-player-though-more-damage-joins-hers and
 -- battletide-alchemist-declined-once-stays-declined-for-more-damage-joining-it.
 earlierAnswer :: Tally -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Maybe Bool
-earlierAnswer (earlier, passed) candidate event = case (ReplacementCandidate.effect candidate, event) of
+earlierAnswer (earlier, passed, _) candidate event = case (ReplacementCandidate.effect candidate, event) of
   (ReplacementEffect.DamageR r, ProposedEvent.WouldDealDamage de)
     | DamageR.optional r ->
         let mine = (== ReplacementCandidate.identity candidate)
@@ -5931,11 +5969,6 @@ declinedEarlier tally candidate event = earlierAnswer tally candidate event == J
 isOneUse :: ReplacementCandidate.ReplacementCandidate -> Bool
 isOneUse candidate = fmap snd (ReplacementCandidate.lifetime candidate) == Just Uses.Once
 
--- Did this row take damage off a recipient whole earlier in the batch? Such a
--- passage is of 0 (`passageBy`).
-tookEarlier :: Tally -> ReplacementCandidate.ReplacementCandidate -> Bool
-tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == ReplacementCandidate.identity candidate && DamageEvent.amount left == 0) passed
-
 -- CR 616.1 / 700.1: the rows offered for this event, without each row passed
 -- over for another earlier in the batch. A row whose text takes everything dealt
 -- at once as its one event (`sweeps`) and took one hit takes every simultaneous
@@ -5956,7 +5989,7 @@ tookEarlier (_, passed) candidate = Foldable.any (\(by, left) -> by == Replaceme
 -- neither passes over nor is passed over for another recipient's hit
 -- (`everyRecipient`).
 withoutPassedOver :: GameState.GameState -> Tally -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
-withoutPassedOver gs (earlier, passed) event rows = case event of
+withoutPassedOver gs (earlier, passed, _) event rows = case event of
   ProposedEvent.WouldDealDamage de ->
     let -- `preventionBy` records an inert application at 0.
         appliedInertly by left =
@@ -6042,7 +6075,7 @@ tallied rewrite = case rewrite of
 -- CR 616.1 / 101.4: group a batch by whose CR 616.1 choice each event is, in
 -- `order`, Game.apnapOrder or the order the active team named (CR 805.6,
 -- Event.settleThreads). A stable sort, so events sharing a chooser keep their gather
--- order and CR 615.7's within-chooser permutation is left to `askOne`.
+-- order.
 --
 -- An event with no chooser -- its affected object has left -- sorts last with
 -- the unseated, since `choose` will not prompt for it either.
@@ -6066,223 +6099,6 @@ bySeat :: GameState.GameState -> (a -> Maybe PlayerId.PlayerId) -> [a] -> [a]
 bySeat gs seat =
   let order = Game.apnapOrder gs
    in List.sortOn (maybe (Foldable.length order) (seatOf order) . seat)
-
--- Ask one chooser for the order of the positions their shields are contested
--- over, and splice the answer back into the batch.
---
--- The events keep their POSITIONS in the batch and only trade places with each
--- other, so a second chooser's group -- a different recipient's -- is neither
--- moved nor renumbered by the first's answer.
-askOne :: [DamageThread] -> (PlayerId.PlayerId, [Natural.Type.Natural]) -> Game.Type.Game [DamageThread]
-askOne batch (pid, positions) = do
-  gs <- State.get
-  let byPosition :: Map.Map Natural.Type.Natural DamageThread
-      byPosition = Map.fromList (zip [0 ..] batch)
-      group = Maybe.mapMaybe (\i -> Map.lookup i byPosition) positions
-  case group of
-    -- Unreachable: `contested` only reports a group of two or more.
-    [] -> pure batch
-    first : _ -> do
-      let decider = Decide.deciderFor pid gs
-      answer <- Game.choose (Prompt.OrderDamage decider pid (fmap fst group))
-      -- Reject-not-repair, as `choose` and Engine's trigger ordering already do:
-      -- an answer that is not a permutation of the offered indices leaves the
-      -- canonical order standing rather than dropping or duplicating an event.
-      let permuted =
-            if List.sort answer == zipWith const [0 ..] group
-              then fmap (\i -> at group i first) answer
-              else group
-          moved = Map.fromList (zip positions permuted)
-      pure (fmap (\(i, e) -> Map.findWithDefault e i moved) (zip [0 ..] batch))
-
--- The batch positions one chooser's whole-event resources -- what an "If you
--- can't" row's effects draw on -- have to be ordered across, one entry per
--- chooser, in CR 616.1's APNAP order.
---
--- A resource is CONTESTED when it admits two or more of the batch's events (CR
--- 615.7) and cannot cover all of them -- the comparison being made in the unit
--- its OWN rule counts, which `contestedResource` below supplies. One large enough
--- to cover the lot takes all of it whatever the order, so there is nothing to
--- ask.
---
--- Several shields contribute ONE question per CHOOSER, over the union of what
--- they contest: the order the batch is settled in is a single fact about the
--- batch, and asking twice would ask the same player to state it twice.
---
--- The union is per chooser rather than per recipient, so one player shielding
--- two different creatures orders both creatures' events in one answer. That is a
--- WIDER question than either shield needs -- neither shield can reach the
--- other's events -- but a superset of a question is still the player's answer,
--- and splitting it would ask the same player twice about one batch.
---
--- CR 615.12's damage is left out of the union for a shield the rule's last
--- sentence protects, and that is an elision the rule itself licenses rather than
--- a shortcut: a CR 615.7 shield prevents none of an unpreventable event and is
--- not reduced by it, so every order of a batch of them leads to the same board
--- and there is nothing for the shielded player to decide. `spentInertly` is where
--- that stops being true. Filtered per EVENT rather than per batch, so a batch
--- mixing preventable and unpreventable damage still asks about the part the
--- shield's own resource is contested over.
-contested :: GameState.GameState -> [DamageThread] -> [(PlayerId.PlayerId, [Natural.Type.Natural])]
-contested gs threads =
-  let indexed :: [(Natural.Type.Natural, DamageThread)]
-      indexed = zip [0 ..] threads
-      viewOf = Projection.viewsOf gs
-      grants = Projection.controlGrants gs
-      -- CR 615.7's chooser is CR 616.1's, read off each hit's own shielded
-      -- recipient and GROUPED, since one shield can cover recipients with
-      -- different choosers: Divine Deflection's covers a player and the
-      -- permanents they control, and nothing in a DamagePattern's recipient side
-      -- confines a described set to one seat. A hit whose recipient has left has
-      -- no chooser and is dropped, there being no one to ask about it.
-      --
-      -- The CONTEST is judged over the whole shield before the split, which is
-      -- the rule's own unit: the pool is exhausted by everything it admits, not
-      -- by one seat's share of it.
-      contestedBy candidate = Maybe.fromMaybe [] $ do
-        (left, demand) <- contestedResource candidate
-        case hitsOf viewOf grants gs indexed candidate of
-          hits@(_ : _ : _)
-            | left < demand (fmap snd hits) ->
-                pure
-                  ( Map.toList
-                      ( Map.fromListWith
-                          (<>)
-                          ( Maybe.mapMaybe
-                              (\(position, event) -> fmap (\pid -> (pid, [position])) (chooserOf gs (ProposedEvent.WouldDealDamage event)))
-                              hits
-                          )
-                      )
-                  )
-          _ -> Nothing
-      groups = Foldable.concatMap contestedBy (collect (Projection.replacementsAffecting gs) (const True) gs (StoredEffects.replacements (GameState.stored gs)))
-      merged = Map.fromListWith (<>) groups
-   in fmap
-        (\(pid, positions) -> (pid, Set.toAscList (Set.fromList positions)))
-        (List.sortOn (seatOf (Game.apnapOrder gs) . fst) (Map.toList merged))
-
--- CR 101.4c: a row that a batch can exhaust in WHOLE EVENTS or applications, as
--- the pair (what it has left, what a set of events would demand of it). Nothing
--- for an effect no batch can run out of, and Nothing for the two countdowns
--- counted in POINTS, which `allocations` divides instead.
---
--- The units are the rules' own and not interchangeable. CR 615.7's shield
--- "counts only the amount of damage; the number of events or sources dealing it
--- doesn't matter", so an ORDER cannot express its answer and `allocations`
--- asks it.
---
--- A CLASSIFICATION of effects -- what SHAPE an effect has, never which effect it
--- is -- in the same genre as bucketOf and readsApplier above. One arm per
--- constructor, no wildcard, so a new rewrite a batch can exhaust breaks the
--- build here rather than silently going unasked about.
-contestedResource :: ReplacementCandidate.ReplacementCandidate -> Maybe (Natural.Type.Natural, [DamageEvent.DamageEvent] -> Natural.Type.Natural)
-contestedResource candidate = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ rewrite _ _ _) -> case rewrite of
-    -- CR 615.7's own shield, and Harm's Way's counted redirection beside it
-    -- ("Harm's Way will redirect just 2 of that damage ... You choose which 2
-    -- damage is redirected" -- its Oracle rulings; the CR states the counted
-    -- allocation only for preventions, so the redirect's rests on those). Both
-    -- are counted in POINTS, which an order cannot divide: they are allocated
-    -- instead, by `allocations` above, which reads the same countdown off
-    -- `remainingOf`.
-    DamageRewrite.PreventNext _ -> Nothing
-    DamageRewrite.RedirectNext _ _ -> Nothing
-    -- Rock Hydra's counters go one per 1 damage, so `allocations` divides them.
-    DamageRewrite.PreventRemovingCounters _ -> Nothing
-    -- CR 122.1c: one application covers every event of the batch for one counter
-    -- (`shieldsApplied`), so the order cannot matter.
-    DamageRewrite.PreventRemovingShieldCounter -> Nothing
-    -- Fog is unlimited for its duration, so there is nothing to allocate: it
-    -- prevents every event it admits and the order cannot matter.
-    DamageRewrite.PreventAll -> Nothing
-    -- CR 615.10 states the opposite of CR 615.7 for a static shield: it "will
-    -- apply separately to damage from other applicable events that would happen
-    -- at the same time", so a batch cannot exhaust it and there is nothing to
-    -- allocate.
-    DamageRewrite.PreventAllBut _ -> Nothing
-    -- CR 702.64b states the same of absorb as CR 615.10 does of the shield
-    -- above: a batch spends it only within one source's damage to one
-    -- recipient, which is one event (`ceilingLeft`), so there is nothing to
-    -- order. One spanning recipients is counted in POINTS, which `allocations`
-    -- divides.
-    DamageRewrite.PreventUpTo _ _ -> Nothing
-    DamageRewrite.PreventHalf _ -> Nothing
-    DamageRewrite.Scale _ -> Nothing
-    DamageRewrite.Redirect _ -> Nothing
-    DamageRewrite.RedirectMatching _ -> Nothing
-    -- Fog's answer above: a floating row replaces every simultaneous event it
-    -- admits, a ONCE one (Kill-Suit Cultist's "the next time") included, its
-    -- effects running once for them all, so the order cannot matter. Nothing for
-    -- a permanent's static replacement ability too, which carries no lifetime.
-    --
-    -- Unless the static row says what happens where it "can't": then its events'
-    -- effects draw on one supply, each judged against what the earlier left,
-    -- so the order they run in is the affected player's to choose (CR 101.4c;
-    -- docs/decisions/in-what-order-simultaneous-events-replaced-by-one-if-you-cant-row-run.md).
-    -- Every two such events are asked about: what the effects can do is
-    -- Resolve's question (Common.clauseIsImpossible), not this layer's.
-    DamageRewrite.RunEffects _ ifCant -> case fmap snd (ReplacementCandidate.lifetime candidate) of
-      Just Uses.Once -> Nothing
-      Just Uses.Unlimited -> Nothing
-      Nothing
-        | Foldable.null ifCant -> Nothing
-        | otherwise -> Just (1, Int.toNaturalSaturating . Foldable.length)
-    -- Turning face up spends the STATUS the row is minted from, and a batch's
-    -- later events then find no row at all, so there is nothing to allocate:
-    -- whichever event comes first turns the permanent up, and every one of them
-    -- is dealt.
-    DamageRewrite.TurnFaceUp -> Nothing
-    DamageRewrite.AlsoToSourceController -> Nothing
-    DamageRewrite.HealSourceFirst -> Nothing
-  ReplacementEffect.ZoneChangeR {} -> Nothing
-  ReplacementEffect.EntryR {} -> Nothing
-  ReplacementEffect.DestructionR _ -> Nothing
-  ReplacementEffect.CounterR {} -> Nothing
-  ReplacementEffect.CounterLossR {} -> Nothing
-  ReplacementEffect.TokenR {} -> Nothing
-  ReplacementEffect.TurnUpR {} -> Nothing
-  ReplacementEffect.AttachR {} -> Nothing
-  ReplacementEffect.TransformR {} -> Nothing
-  ReplacementEffect.SetInMotionR {} -> Nothing
-  ReplacementEffect.UntapR _ -> Nothing
-  -- CR 614.1a: neither resizing life-total rewrite is a supply a batch can run out
-  -- of. A floor is re-read off the board every application, and once the player is
-  -- at it a further loss is cut to nothing rather than exhausting anything; a
-  -- scaling is arithmetic on whatever amount arrives.
-  --
-  -- A LIBRARY is a supply, and a batch could in principle empty one -- but this
-  -- classification is only ever asked of a CR 510.2 damage batch (`contested`
-  -- above filters by WouldDealDamage), and no LifeLossR row matches one. So the
-  -- answer for the exiling rewrite is Nothing because the question never arrives,
-  -- not because the resource is inexhaustible; `breaches` is where the count is
-  -- actually read, once per proposal.
-  ReplacementEffect.LifeLossR {} -> Nothing
-  -- A scaling on the gain side is arithmetic on whatever amount arrives, the
-  -- resizing loss arms above and for their reason.
-  ReplacementEffect.LifeGainR {} -> Nothing
-  -- The question never arrives: `contested` above filters by WouldDealDamage,
-  -- which no DrawR row matches. A life gain is no supply in any case; CR 400.11b's
-  -- pool IS one, and `bringInto` is where its own exhaustion is read.
-  ReplacementEffect.DrawR {} -> Nothing
-  -- The instruction class one rule up, and the same answer for the same reason:
-  -- `contested` asks only about a damage batch.
-  ReplacementEffect.DrawCountR {} -> Nothing
-  -- Resizing an instruction's count is arithmetic on whatever arrives, and
-  -- `contested` above asks only about a damage batch in any case. DrawCountR's
-  -- answer.
-  ReplacementEffect.InstructionR {} -> Nothing
-  -- Adding a die to an instruction is arithmetic on whatever arrives, and
-  -- `contested` above asks only about a damage batch. InstructionR's answer.
-  ReplacementEffect.DieRollR {} -> Nothing
-  -- Doubling a count of Contraptions is arithmetic on whatever arrives.
-  -- InstructionR's answer.
-  ReplacementEffect.PerformerR {} -> Nothing
-  ReplacementEffect.ManaR {} -> Nothing
-  -- `contested` asks only about a damage batch.
-  ReplacementEffect.GameLossR {} -> Nothing
-  ReplacementEffect.CounteringR {} -> Nothing
-  ReplacementEffect.PlaneswalkR {} -> Nothing
-  ReplacementEffect.PhaseR _ -> Nothing
 
 asDamageEvent :: ProposedEvent.ProposedEvent -> Maybe DamageEvent.DamageEvent
 asDamageEvent event = case event of

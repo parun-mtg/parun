@@ -1663,7 +1663,6 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseTokenKind _ _ _ kinds -> chosen < Natural.length kinds
   Prompt.Type.KeepHand _ _ hands -> chosen < Natural.length hands
   Prompt.Type.OrderCostComponents _ _ _ components -> permutationOf components chosen
-  Prompt.Type.OrderDamage _ _ events -> permutationOf events chosen
   Prompt.Type.OrderForEach _ _ _ recipients -> permutationOf recipients chosen
   Prompt.Type.ArrangeLibraryCards _ _ objects -> permutationOf objects chosen
   Prompt.Type.ArrangeLibraryArrivals _ _ _ objects -> permutationOf objects chosen

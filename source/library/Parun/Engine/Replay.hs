@@ -239,7 +239,6 @@ encode p answer = case p of
   Prompt.ChooseParity {} -> Response.ChoseParity answer
   Prompt.ChooseWord {} -> Response.ChoseWord answer
   Prompt.OrderTriggers {} -> Response.OrderedTriggers answer
-  Prompt.OrderDamage {} -> Response.OrderedDamage answer
   Prompt.AllocateDamage {} -> Response.AllocatedDamage answer
   Prompt.OrderCostComponents {} -> Response.OrderedCostComponents answer
   Prompt.OrderCombatTolls {} -> Response.OrderedCombatTolls answer
@@ -680,9 +679,6 @@ decode p response = case p of
     _ -> Nothing
   Prompt.OrderTriggers {} -> case response of
     Response.OrderedTriggers order -> Just order
-    _ -> Nothing
-  Prompt.OrderDamage {} -> case response of
-    Response.OrderedDamage order -> Just order
     _ -> Nothing
   Prompt.AllocateDamage {} -> case response of
     Response.AllocatedDamage allocation -> Just allocation
@@ -1341,8 +1337,6 @@ defaultAnswer p = case p of
   Prompt.ChooseWord _ _ _ offered -> NonEmpty.head offered
   -- CR 603.3b: the canonical order is always a legal answer.
   Prompt.OrderTriggers _ _ entries -> zipWith const [0 ..] entries
-  -- CR 122.1c: likewise, and it is the order the batch was gathered in.
-  Prompt.OrderDamage _ _ events -> zipWith const [0 ..] events
   -- CR 615.7: spending the countdown down the batch in its own order is always
   -- a legal division -- the one parun made before the division became the
   -- shielded side's to choose.

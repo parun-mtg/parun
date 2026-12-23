@@ -99,7 +99,6 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.OrderCombatTolls _ _ objects -> order objects
   Prompt.OrderComponentCards _ _ _ printings -> order printings
   Prompt.OrderCostComponents _ _ _ components -> order components
-  Prompt.OrderDamage _ _ events -> order events
   Prompt.OrderForEach _ _ _ recipients -> order recipients
   Prompt.ArrangeLibraryCards _ _ objects -> order objects
   Prompt.ArrangeLibraryArrivals _ _ _ objects -> order objects

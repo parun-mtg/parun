@@ -175,7 +175,7 @@ combatReplaySpec s =
         ]
       -- CR 615.7: two simultaneous combat damage events one shield could cover
       -- part of, which is the batch that prompt is asked over.
-      orderDamageEvents =
+      allocatedDamageEvents =
         [ DamageEvent.MkDamageEvent oid (Recipient.ToPlayer S.alice) 5 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Combat False,
           DamageEvent.MkDamageEvent (ObjectId.MkObjectId 8) (Recipient.ToPlayer S.alice) 3 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing DamageKind.Combat False
         ]
@@ -723,45 +723,27 @@ combatReplaySpec s =
             "identity permutation"
             (Replay.defaultAnswer (Prompt.OrderTriggers decider S.alice orderEntries))
             [0, 1 :: Natural.Natural]
-        -- CR 615.7's batch order. Discriminating against OrderTriggers, which
-        -- carries the same [Natural] answer: a shared Response constructor would
-        -- let one prompt's transcript entry decode as the other's.
-        Spec.it s "OrderDamage records and replays a permutation" $ do
-          let p = Prompt.OrderDamage decider S.alice orderDamageEvents
-              answer = [1, 0] :: [Natural.Natural]
-          Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
-          Spec.assertEqWith
-            s
-            "an OrderTriggers transcript entry does not answer an OrderDamage"
-            (Replay.decode p (Replay.encode (Prompt.OrderTriggers decider S.alice orderEntries) answer))
-            Nothing
-        Spec.it s "defaultAnswer keeps the batch's own order" $
-          Spec.assertEqWith
-            s
-            "identity permutation"
-            (Replay.defaultAnswer (Prompt.OrderDamage decider S.alice orderDamageEvents))
-            [0, 1 :: Natural.Natural]
         -- CR 615.7's batch DIVISION, whose answer carries the same [Natural]
-        -- shape as every order above and means something else entirely: a
+        -- shape as the order above and means something else entirely: a
         -- shared Response constructor would read a permutation as an
         -- allocation.
         Spec.it s "AllocateDamage records and replays a division" $ do
-          let p = Prompt.AllocateDamage decider S.alice orderDamageEvents 6
+          let p = Prompt.AllocateDamage decider S.alice allocatedDamageEvents 6
               answer = [4, 2] :: [Natural.Natural]
           Spec.assertEqWith s "round-trip" (Replay.decode p (Replay.encode p answer)) (Just answer)
           Spec.assertEqWith
             s
-            "an OrderDamage transcript entry does not answer an AllocateDamage"
-            (Replay.decode p (Replay.encode (Prompt.OrderDamage decider S.alice orderDamageEvents) answer))
+            "an OrderTriggers transcript entry does not answer an AllocateDamage"
+            (Replay.decode p (Replay.encode (Prompt.OrderTriggers decider S.alice orderEntries) answer))
             Nothing
         Spec.it s "defaultAnswer spends the countdown down the batch" $
           Spec.assertEqWith
             s
             "the 5 takes 5 of the 6, and the 3 takes the last 1"
-            (Replay.defaultAnswer (Prompt.AllocateDamage decider S.alice orderDamageEvents 6))
+            (Replay.defaultAnswer (Prompt.AllocateDamage decider S.alice allocatedDamageEvents 6))
             [5, 1 :: Natural.Natural]
-        -- CR 601.2h's payment order, the third prompt carrying a [Natural]
-        -- permutation, and discriminating against the two above for their own
+        -- CR 601.2h's payment order, the second prompt carrying a [Natural]
+        -- permutation, and discriminating against the one above for its own
         -- stated reason: a shared Response constructor would let a trigger
         -- batch's transcript entry reorder a cost payment.
         Spec.it s "OrderCostComponents records and replays a permutation" $ do
@@ -779,8 +761,8 @@ combatReplaySpec s =
             "identity permutation"
             (Replay.defaultAnswer (Prompt.OrderCostComponents decider S.alice oid (fmap pure orderComponents)))
             [0, 1 :: Natural.Natural]
-        -- CR 508.1j's payment order, the fourth prompt carrying a [Natural]
-        -- permutation, and discriminating against the three above for their own
+        -- CR 508.1j's payment order, the third prompt carrying a [Natural]
+        -- permutation, and discriminating against the two above for their own
         -- stated reason: a shared Response constructor would let one cost's
         -- transcript entry reorder the taxing permanents.
         Spec.it s "OrderCombatTolls records and replays a permutation" $ do
@@ -798,8 +780,8 @@ combatReplaySpec s =
             "identity permutation"
             (Replay.defaultAnswer (Prompt.OrderCombatTolls decider S.alice [oid, ObjectId.MkObjectId 8]))
             [0, 1 :: Natural.Natural]
-        -- CR 713.8a's arrangement, the fifth prompt carrying a [Natural]
-        -- permutation, and discriminating against the four above for their own
+        -- CR 713.8a's arrangement, the fourth prompt carrying a [Natural]
+        -- permutation, and discriminating against the three above for their own
         -- stated reason: a shared Response constructor would let a payment's
         -- transcript entry rearrange a melded permanent's two cards.
         Spec.it s "OrderComponentCards records and replays a permutation" $ do
@@ -817,8 +799,8 @@ combatReplaySpec s =
             "identity permutation"
             (Replay.defaultAnswer (Prompt.OrderComponentCards decider S.alice Zone.Graveyard [PrintingId.MkPrintingId 3, PrintingId.MkPrintingId 4]))
             [0, 1 :: Natural.Natural]
-        -- CR 613.7m's stamp order, the sixth prompt carrying a [Natural]
-        -- permutation, and discriminating against the five above for their own
+        -- CR 613.7m's stamp order, the fifth prompt carrying a [Natural]
+        -- permutation, and discriminating against the four above for their own
         -- stated reason: a shared Response constructor would let a meld
         -- arrangement's transcript entry reorder a batch of timestamps.
         Spec.it s "OrderTimestamps records and replays a permutation" $ do
