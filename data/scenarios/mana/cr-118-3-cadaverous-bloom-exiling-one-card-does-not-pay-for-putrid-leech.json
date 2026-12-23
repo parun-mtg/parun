@@ -1,0 +1,74 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cadaverous Bloom",
+            "label": "cadaverous_bloom1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Putrid Leech",
+            "label": "spell0"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "spell1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 20,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 Cadaverous Bloom exiling one card makes {B}{B} or {G}{G} and pays for Grizzly Bears, not Putrid Leech",
+  "note": "One other card in hand either way, so one activation: a payment taking one mana of each kind would offer the Leech.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell1",
+            "ActivateManaAbility $cadaverous_bloom1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
