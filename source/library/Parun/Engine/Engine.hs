@@ -615,6 +615,8 @@ runTurnBasedActions phase = do
       -- a row keyed to a player who left EARLIER never reaches it, CR 800.4k
       -- giving that seat no turn, so CR 702.26n's reschedule is at the walk.
       Foldable.for_ live (State.modify' . Phasing.phasingEvent)
+      -- CR 603.8: each of rule 502's turn-based actions leaves a board.
+      State.modify' Trigger.fileBoards
       -- CR 502.2 / 703.4b: the day/night check, second in the step and BEFORE the
       -- untap itself (CR 502.3 / 703.4c). Outside the CR 800.4j guard, rule 703.4b
       -- making it the GAME's action.
@@ -623,6 +625,7 @@ runTurnBasedActions phase = do
       -- permanent transforms, so a Curse of Leeches is attached before the
       -- upkeep's triggers and CR 704.5m look.
       Resolve.runReplacementEffects playSubgame
+      State.modify' Trigger.fileBoards
       untapAll (Resolve.settleWith playSubgame) live
       -- CR 614.6: what a run-effects untap rewrite queued is the modified event,
       -- so it happens in this step, before the upkeep's first CR 704.3 check
@@ -705,6 +708,8 @@ runTurnBasedActions phase = do
     -- CR 511.3's removal from combat is an end-of-STEP action; runStep does it.
     Phase.Ending EndingStep.Cleanup -> do
       Foldable.traverse_ discardToHandSize live
+      -- CR 603.8: the discard is over before CR 514.2's effects end.
+      State.modify' Trigger.fileBoards
       -- CR 514.2's second action, the same one CR 500.11's skipped ending phase
       -- takes the other road to. NOT guarded: CR 703.4p is the game's action, so
       -- it runs with no active player. Mana.endManaRetention only ENDS the
