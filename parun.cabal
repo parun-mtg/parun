@@ -4336,6 +4336,7 @@ library
     Parun.Web.Side
     Parun.Web.Wire
     Parun.Web.WireSpec
+    Parun.WebCardSpec
     Parun.WebManabrewHostSpec
     Parun.WebManabrewSpec
     Parun.WebQuestionSpec

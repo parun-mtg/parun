@@ -32,6 +32,7 @@ import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Web.Question
 import qualified Parun.Web.Seat as Seat
+import qualified Parun.Web.Side as Side
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Seat" $ do
@@ -101,7 +102,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
 
   Spec.describe s "readingOf" $ do
     Spec.it s "reads a card the request's board shows, pinned if tapped" $ do
-      Spec.assertEqWith s "pinned" (Seat.readingOf lookUp (asking you (Just board)) object True) (Just (Web.Card.MkReading object text True))
+      Spec.assertEqWith s "pinned" (Seat.readingOf lookUp (asking you (Just board)) object True) (Just (Web.Card.MkReading object text True Nothing))
       Spec.assertEqWith s "previewed" (fmap Web.Card.pinned (Seat.readingOf lookUp (asking you (Just board)) object False)) (Just False)
 
     Spec.it s "reads nothing the board does not show" $ do
@@ -109,7 +110,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "no board" (Seat.readingOf lookUp (asking you Nothing) object True) Nothing
 
   Spec.describe s "reread" $ do
-    let reading = Web.Card.MkReading object text True
+    let reading = Web.Card.MkReading object text True Nothing
     Spec.it s "draws only the reading where nothing was drawn" $ do
       Spec.assertEq s (Seat.onScreen (Seat.reread (Just reading) fresh)) (Just (Nothing, Web.Question.blank {Web.Question.reading = Just reading}))
 
@@ -121,9 +122,14 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
   Spec.describe s "readOn" $ do
     Spec.it s "reads on the card last drawn while the board still shows it" $ do
       let request = asking you (Just board)
-          drawn = Seat.reread (Just (Web.Card.MkReading object [] True)) fresh {Seat.onScreen = Just (Just request, Web.Question.blank)}
-      Spec.assertEqWith s "shown" (Seat.readOn lookUp request drawn) (Just (Web.Card.MkReading object text True))
+          drawn = Seat.reread (Just (Web.Card.MkReading object [] True Nothing)) fresh {Seat.onScreen = Just (Just request, Web.Question.blank)}
+      Spec.assertEqWith s "shown" (Seat.readOn lookUp request drawn) (Just (Web.Card.MkReading object text True Nothing))
       Spec.assertEqWith s "gone" (Seat.readOn lookUp (asking you (Just shown)) drawn) Nothing
+
+    Spec.it s "keeps the view the reader picked" $ do
+      let request = asking you (Just board)
+          drawn = Seat.reread (Just (Web.Card.MkReading object [] True (Just Side.MkRendered))) fresh
+      Spec.assertEq s (Seat.readOn lookUp request drawn >>= Web.Card.choice) (Just Side.MkRendered)
 
     Spec.it s "reads nothing where nothing was drawn" $ do
       Spec.assertEq s (Seat.readOn lookUp (asking you (Just board)) fresh) Nothing
@@ -147,7 +153,7 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
   Spec.describe s "heed" $ do
     let request = asking you (Just board)
         asked = Seat.keepAsked request fresh
-        reading = Web.Card.MkReading object text True
+        reading = Web.Card.MkReading object text True Nothing
     Spec.it s "shows a card tapped while watching on the question asked next, dropping a reply" $ do
       let (after, asks) = Seat.heed lookUp [Web.Question.MkRead object, Web.Question.MkAnswer (R.Number 0)] asked
       Spec.assertEqWith s "shown" (Seat.readOn lookUp request after) (Just reading)
@@ -158,6 +164,13 @@ spec s = Spec.describe s "Parun.Web.Seat" $ do
       Spec.assertEqWith s "closed" (Seat.readOn lookUp request after) Nothing
       Spec.assertEqWith s "level" (Seat.level after) Web.Question.MkAutoPass
       Spec.assertEqWith s "watched" (Seat.watched after) Nothing
+
+    Spec.it s "switches the open sheet's view and redraws the board, closing it forgetting the view" $ do
+      let choices events = Seat.readOn lookUp request (fst (Seat.heed lookUp events asked)) >>= Web.Card.choice
+          (after, _) = Seat.heed lookUp [Web.Question.MkRead object, Web.Question.MkSwitch Side.MkOracle] asked {Seat.watched = Just shown}
+      Spec.assertEqWith s "switched" (choices [Web.Question.MkRead object, Web.Question.MkSwitch Side.MkOracle]) (Just Side.MkOracle)
+      Spec.assertEqWith s "watched" (Seat.watched after) Nothing
+      Spec.assertEqWith s "reopened" (choices [Web.Question.MkRead object, Web.Question.MkSwitch Side.MkOracle, Web.Question.MkClose, Web.Question.MkRead object]) Nothing
 
     Spec.it s "concedes for the seat the screen faces and leaves for home" $ do
       let (after, asks) = Seat.heed lookUp [Web.Question.MkConcede, Web.Question.MkHome] asked

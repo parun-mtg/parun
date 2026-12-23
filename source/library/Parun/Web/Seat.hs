@@ -30,6 +30,7 @@ import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Web.Question
+import qualified Parun.Web.Side as Side
 
 -- | What the page keeps between request lines: the seat the screen last
 -- showed, the seats one person plays, whether another plays here, the
@@ -130,20 +131,26 @@ readingOf :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Car
 readingOf lookUp request object pinned = do
   shown <- Request.view request
   o <- Wording.recalled shown object
-  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned)
+  pure (Web.Card.MkReading object (either (Web.Card.unprinted . pure . Text.pack . Exception.displayException) id (Web.Card.sidesOf lookUp o)) pinned Nothing)
 
 -- | The card the screen last drawn read, as `request`'s board shows it,
--- while that board still shows it (Web.Question.replaced).
+-- while that board still shows it (Web.Question.replaced), in the view its
+-- reader picked.
 readOn :: (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> Request.Request -> Seat -> Maybe Web.Card.Reading
 readOn lookUp request state = do
   (old, screen) <- onScreen state
   r <- Web.Question.reading (Web.Question.replaced old request screen)
-  readingOf lookUp request (Web.Card.object r) (Web.Card.pinned r)
+  fmap (\again -> again {Web.Card.choice = Web.Card.choice r}) (readingOf lookUp request (Web.Card.object r) (Web.Card.pinned r))
 
 -- | The page's state with the screen last drawn reading `r` instead, or
 -- with only that drawn where none was.
 reread :: Maybe Web.Card.Reading -> Seat -> Seat
 reread r state = state {onScreen = Just (fmap (\screen -> screen {Web.Question.reading = r}) (Maybe.fromMaybe (Nothing, Web.Question.blank) (onScreen state)))}
+
+-- | The page's state with the card the screen last drawn reads shown in this
+-- view.
+switched :: Side.View -> Seat -> Seat
+switched v state = reread (fmap (\r -> r {Web.Card.choice = Just v}) (onScreen state >>= Web.Question.reading . snd)) state
 
 -- | The screen a seat watches the board `shown` with: its log, the level
 -- it plays at, and these clocks.
@@ -161,7 +168,7 @@ data Heeded
 
 -- | The taps made while the board was only watched, handled in the order
 -- made: a card tapped read as the board the screen faces shows it
--- (current), its sheet closed, an auto-pass level kept, the seat the screen
+-- (current), its sheet switched to another view or closed, an auto-pass level kept, the seat the screen
 -- faces kept among those conceding, the menu leaving for the home screen.
 -- Every other tap is dropped, so none answers a question the seat has not
 -- seen. Gives the page's state after, its watched board drawn afresh where
@@ -173,6 +180,7 @@ heed lookUp events start =
          in case event of
               Web.Question.MkRead object -> handled (reread (current state >>= \request -> readingOf lookUp request object True) state) []
               Web.Question.MkClose -> handled (reread Nothing state) []
+              Web.Question.MkSwitch v -> handled (switched v state) []
               Web.Question.MkLevel l -> handled state {level = l} []
               Web.Question.MkConcede -> handled state {conceding = Foldable.foldr Set.insert (conceding state) (facing state)} (MkConcedes <$> Maybe.maybeToList (facing state))
               Web.Question.MkHome -> handled state [MkGoesHome]

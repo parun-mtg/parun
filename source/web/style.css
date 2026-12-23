@@ -4526,6 +4526,25 @@ details.log[open] + .log-recent {
   line-height: 1.45;
 }
 
+/* Over a sheet's text: the control picking which text it shows, then a note
+   on that text. */
+.views {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45em;
+}
+
+#app .sheet .views button {
+  min-height: 44px;
+  padding: 0 1em;
+}
+
+.out-of-date {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+
 /* Reminder text (Parun.Web.Mana's oracle), italic as printed, which the
    settings menu can hide. */
 .reminder {

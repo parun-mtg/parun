@@ -216,7 +216,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"type\">Land</span><span class=\"keywords\"></span>") page) "a land's tile has a spell's lines"
     Spec.assertEqWith s "a card in hand is tapped to read it" (Html.search isCard view >>= \path -> Html.handler (Text.pack "click") path view) (Just (Question.Web.MkRead land))
     -- Reading it opens its sheet, whose button plays it.
-    let reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land (Card.unprinted [Text.pack "({T}: Add {R}.)"]) True)}
+    let reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land (Card.unprinted [Text.pack "({T}: Add {R}.)"]) True Nothing)}
         sheet = Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading
     Spec.assertBool s (Text.isInfixOf (Text.pack "<span class=\"ms\" title=\"{R}\" role=\"img\" aria-label=\"red\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><circle class=\"bg-r\" cx=\"16\" cy=\"16\" r=\"16\"></circle><use class=\"fg-r\" href=\"#ms-r\"") (Html.toText reading)) "oracle"
     let action = do
@@ -228,7 +228,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     -- The card tapped is the side column's inspector, after the prompt; one
     -- previewed floats outside it, which stays empty, as with none read.
     let inspector html = Html.search (Text.isPrefixOf (Text.pack "<section class=\"inspector") . Html.toText) html >>= \path -> Html.at path html
-        previewed = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] False)}
+        previewed = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] False Nothing)}
         inspected html = maybe False (Text.isInfixOf (Text.pack "<section class=\"sheet c-land\"><header><h2>Mountain</h2>") . Html.toText) (inspector html)
     Spec.assertBool s (inspected reading) "the card tapped, in the inspector"
     Spec.assertBool s (not (inspected previewed)) "the card previewed, not in the inspector"
@@ -273,7 +273,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let (oid, gs) = S.addPermanent dragon S.alice (Setup.emptyGame S.bothPlayers)
         request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
         board = Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank)
-        reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading oid [] True)}
+        reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading oid [] True Nothing)}
         sheet = maybe Text.empty Html.toText (Html.search (Text.isPrefixOf (Text.pack "<section class=\"sheet") . Html.toText) reading >>= (\x -> Html.at x reading))
     Spec.assertBool s (Text.isInfixOf (Text.pack "Keyword abilities: Flying, Ward <span class=\"ms ms-generic\" title=\"{2}\"") sheet) "the sheet lists ward"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Ward {2}") board)) "the tile leaves it out"
@@ -304,7 +304,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         again = requestFor updated prompt
         split :: Set.Set (Natural.Type.Natural, Natural.Type.Natural)
         split = Set.fromList [(0, 2), (1, 1)]
-        mid = Question.Web.blank {Question.Web.selected = split, Question.Web.reading = Just (Card.MkReading a [] True)}
+        mid = Question.Web.blank {Question.Web.selected = split, Question.Web.reading = Just (Card.MkReading a [] True Nothing)}
         kept = Question.Web.replaced (Just request) again mid
         cleared = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
     Spec.assertEqWith s "the split kept" (Question.Web.selected kept) split
@@ -700,7 +700,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
           sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
-          pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid sides True) [] ()))
+          pure (sides, Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid sides True Nothing) [] (const ()) ()))
         count needle haystack = Foldable.length (Text.Extra.breakOnAll needle haystack)
         drawn name zone adjust faces currents typeLines = do
           (sides, sheet) <- sheetOf name zone adjust
@@ -731,22 +731,22 @@ spec s registry = Spec.describe s "WebQuestion" $ do
               lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.Type.faces card) then Just card else Nothing) :: Either () (Maybe Card.Type.Card)
           o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
           sides <- either (Spec.assertFailure s . show) pure (Card.sidesOf lookUp o)
-          pure (\note -> Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid (fmap (\side -> side {Side.text = note <> Side.text side}) sides) True) [] ()))
+          pure (\stale -> Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid (fmap (\side -> side {Side.outOfDate = stale}) sides) True Nothing) [] (const ()) ()))
         says name sheet wanted = Spec.assertBool s (Text.isInfixOf (Text.pack wanted) sheet) (name <> ": " <> wanted <> " in " <> Text.unpack sheet)
         unmarked name sheet = do
           says name sheet "<p>(<span class=\"ms\""
           Spec.assertBool s (not (Text.isInfixOf (Text.pack "class=\"reminder\"") sheet)) (name <> ": nothing marked")
     angel <- sheetOf "Serra Angel"
-    says "Serra Angel" (angel []) "<p>Flying</p><p>Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>"
+    says "Serra Angel" (angel False) "<p>Flying</p><p>Vigilance<span class=\"reminder\"> (Attacking doesn't cause this creature to tap.)</span></p>"
     forest <- sheetOf "Forest"
-    unmarked "Forest" (forest [])
-    unmarked "Forest under the out-of-date note" (forest [Card.outOfDate])
+    unmarked "Forest" (forest False)
+    unmarked "Forest under the out-of-date note" (forest True)
     savannah <- sheetOf "Savannah"
-    unmarked "Savannah" (savannah [])
+    unmarked "Savannah" (savannah False)
     saga <- sheetOf "The Mending of Dominaria"
-    says "a Saga" (saga []) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</span></p><p>I, II"
+    says "a Saga" (saga False) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw step, add a lore counter. Sacrifice after III.)</span></p><p>I, II"
     scientists <- sheetOf "Those Old Scientists"
-    says "Those Old Scientists" (scientists []) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw</span></p><p class=\"reminder\"><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></p><p>I "
+    says "Those Old Scientists" (scientists False) "<p class=\"reminder\"><span class=\"reminder\">(As this Saga enters and after your draw</span></p><p class=\"reminder\"><span class=\"reminder\">step, add a lore counter. Sacrifice after III.)</span></p><p>I "
 
   Spec.it s "CR 604.1 an ability a permanent's own static ability grants it reads as printed: a Sliver and Karlov Watchdog alone"
     . Foldable.for_ ["Karlov Watchdog", "Sentinel Sliver"]
@@ -914,7 +914,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     mountain <- S.printingOf s registry "Mountain"
     let (land, gs) = S.addObjectIn Zone.Hand mountain S.alice (inMain (Setup.emptyGame S.bothPlayers))
         request = requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass, Action.Play land Nothing])
-        waiting deciding = maybe Text.empty Html.toText (Question.Web.watching Wording.unnamed (Just S.alice) deciding False request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] True)})
+        waiting deciding = maybe Text.empty Html.toText (Question.Web.watching Wording.unnamed (Just S.alice) deciding False request Question.Web.blank {Question.Web.reading = Just (Card.MkReading land [] True Nothing)})
     Spec.assertBool s (Text.isInfixOf (Text.pack "Waiting for Player 2 to decide") (waiting [S.bob])) "the seat deciding, named"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Waiting for") (waiting []))) "none named while the engine moves on"
     Spec.assertBool s (Text.isInfixOf (Text.pack "<section class=\"sheet c-land\"><header><h2>Mountain</h2>") (waiting [S.bob])) "the card read"
@@ -2249,7 +2249,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         look oid = Event.recordEvent (GameEvent.Looked (Looked.MkLooked S.alice oid (Projection.project oid g2) (Set.singleton S.alice)))
         request = requestFor (look two (look one g2)) (Prompt.ArrangeLibraryCards (Decider.MkDecider S.alice) S.alice [one, two])
         tap picked label = let view = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.selected = picked} in Html.labelled (Text.pack "button") (Text.pack label) view >>= \path -> Html.handler (Text.pack "click") path view
-        reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading one [] True)}
+        reading = Question.Web.view Wording.unnamed request Question.Web.blank {Question.Web.reading = Just (Card.MkReading one [] True Nothing)}
     Spec.assertEqWith s "listed by name" (tap Set.empty "Mountain") (Just (Question.Web.MkToggle 0 1))
     Spec.assertEqWith s "each a tile, read by tapping" (fmap (Html.handler (Text.pack "click") Seq.empty) (amongTiles (Question.Web.view Wording.unnamed request Question.Web.blank))) (fmap (Just . Question.Web.MkRead) [one, two])
     Spec.assertEqWith s "placed, then Done" (tap (Set.singleton (0, 1)) "Done") (Just Question.Web.MkSubmit)
@@ -2705,7 +2705,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         view = PlayerView.viewFor S.alice board
         every = Set.size Engine.Subtype.everyCreatureType
         withSubtypes f o = o {ObjectView.characteristics = fmap (\c -> c {ProjectedCharacteristics.subtypes = f (ProjectedCharacteristics.subtypes c)}) (ObjectView.characteristics o)}
-        sheetOf o = Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid [] True) [] ())
+        sheetOf o = Html.toText (Card.sheet Wording.unnamed Map.empty view o (Card.MkReading oid [] True Nothing) [] (const ()) ())
         held n = Text.pack ("<details class=\"held-types\"><summary>+" <> show n <> " more</summary>")
     case filter ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view) of
       [o] -> do
@@ -2748,7 +2748,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     case (exiled "Cruel Somnophage" after, exiled "Flaxen Intruder" placed) of
       ([(o, b)], [(other, b')]) -> do
         Spec.assertBool s (said (Html.toText (Board.view Wording.unnamed marks Map.empty b))) "its tile"
-        Spec.assertBool s (said (Html.toText (Card.sheet Wording.unnamed Map.empty b o (Card.MkReading (ObjectView.object o) [] True) [] (ObjectView.object o)))) "its sheet"
+        Spec.assertBool s (said (Html.toText (Card.sheet Wording.unnamed Map.empty b o (Card.MkReading (ObjectView.object o) [] True Nothing) [] (const (ObjectView.object o)) (ObjectView.object o)))) "its sheet"
         Spec.assertBool s (not (said (Html.toText (Board.view Wording.unnamed marks Map.empty b')) || ObjectView.onAdventure other)) "not a card merely exiled"
       (one, two) -> Spec.assertFailure s ("expected one exiled card in each: " <> show (Foldable.length one, Foldable.length two))
 
@@ -2844,7 +2844,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
         case picked of
           [o] -> do
             let tile = Html.toText (Card.tile Wording.unnamed board cue o)
-                sheet = Html.toText (Card.sheet Wording.unnamed Map.empty board o (Card.MkReading (ObjectView.object o) [] True) [] ())
+                sheet = Html.toText (Card.sheet Wording.unnamed Map.empty board o (Card.MkReading (ObjectView.object o) [] True Nothing) [] (const ()) ())
             Spec.assertBool s (Text.isInfixOf (badge <> Text.pack (" title=\"" <> tip <> "\">" <> label <> "</span>")) tile) (name <> "'s tile: " <> Text.unpack tile)
             Spec.assertBool s (Text.isInfixOf (Text.pack (tip <> "</p>")) sheet) (name <> "'s sheet: " <> Text.unpack sheet)
             Spec.assertBool s (not (Foldable.any (Text.isInfixOf badge . Html.toText . Card.tile Wording.unnamed board cue) others)) "no badge on a permanent with no choice"
