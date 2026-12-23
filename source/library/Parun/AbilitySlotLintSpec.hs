@@ -1414,8 +1414,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Parun.Engine.Resolve.fizzles answer for that shape, proves it on that card
   -- and deletes the lint.
   Spec.it s "CR 608.2b no card writes a still-resolves target slot on a spell or beside another target slot" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted stillResolvesOffends . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted stillResolvesOffends . snd) pool)
     Spec.assertEqWith s "every still-resolves slot is its one-mode ability's only target slot" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Gilded Drake: a second target slot beside
   -- its trigger's, a second mode with none, and its trigger's slot as a
@@ -1439,8 +1438,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- See spellXReadsTargetOffends. When a printed card trips this, its PR binds
   -- the targets in Parun.Engine.Cost.spellDefinedX and deletes the lint.
   Spec.it s "CR 601.2b no card writes a spell whose defined X reads its own target" $ do
-    ps <- S.allPrintings s corpus
-    let offenders = filter (CardSpec.anyFaceOrMinted spellXReadsTargetOffends . Printing.card) ps
+    let offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted spellXReadsTargetOffends . snd) pool)
     Spec.assertEqWith s "no spell's defined X reads its target" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Spoils of War whose X reads its targets'
   -- mana value.
@@ -1459,9 +1457,8 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- its PR widens Parun.Engine.Cost.definingSlots to the read and deletes the
   -- lint.
   Spec.it s "CR 601.2b no card writes an activated ability whose defined X reads a target it does not bind first" $ do
-    ps <- S.allPrintings s corpus
     let abilities face = Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face
-        offenders = filter (CardSpec.anyFaceOrMinted (Foldable.any activatedXReadsUnboundTargetOffends . abilities) . Printing.card) ps
+        offenders = fmap fst (filter (CardSpec.anySurveyedOrMinted (Foldable.any activatedXReadsUnboundTargetOffends . abilities) . snd) pool)
     Spec.assertEqWith s "no activated ability's defined X reads an unbound target" (fmap (S.nameOf . Printing.card) offenders) []
   -- The lint itself, on a doctored Reflecting Mirror whose X counts the cards
   -- in the hand of a player its spell slot names, or the permanents bound to
@@ -3146,7 +3143,7 @@ resolvingTriggeredLendOffends = Foldable.any CardAbilities.triggered . resolving
 -- traversal, so an opcode gaining a Modification is swept without an arm here.
 resolvingLends :: Face.Face Card.Type.Card -> [CardAbilities.CardAbilities]
 resolvingLends face =
-  let stored = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
+  let stored = Children.listEffectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
    in do
         Modification.GainCardAbilities lend <- Foldable.concatMap stored (CardSpec.cardAuthoredEffects face)
         pure lend
@@ -3164,7 +3161,7 @@ granterUnreachedOffends face =
           || Foldable.any (Foldable.any (Foldable.any names . quoted) . CardSpec.effectWithNested) (Modal.allEffects modal)
       quoted effect =
         fmap ability (Foldable.concatMap CardSpec.modificationAbilities (CardSpec.effectGrants effect))
-          <> Const.getConst (Children.effectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect)
+          <> Children.listEffectChildren Children.effectLeaves {Children.onCard = card, Children.onConjured = card, Children.onMelded = card, Children.onAbility = \a -> Const.Const [ability a]} effect
       ability = Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec)
       card c = Const.Const [Codec.encode Card.Codec.codec c]
       names = (> 0) . FilterPositionLintSpec.jsonAtoms (SlotName.unwrap Binding.grantingPermanent)
@@ -3214,7 +3211,7 @@ chosenPlayerStoredOffends =
 -- play permission's (Parun.Engine.Resolve.Arms.Zones).
 storedConditions :: Face.Face Card.Type.Card -> [Condition.Type.Condition]
 storedConditions card =
-  let durations = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onDuration = \duration -> Const.Const [duration]}
+  let durations = Children.listEffectChildren Children.effectLeaves {Children.onDuration = \duration -> Const.Const [duration]}
       held duration = case duration of
         Duration.ForAsLongAs condition _ -> [condition]
         _ -> []
@@ -3252,7 +3249,7 @@ activatorPlayer ability = case ActivatedAbility.activator ability of
 -- so an opcode gaining a Modification is swept without an arm here.
 namedRemovals :: CardSpec.Surveyed -> Set.Set AbilityName.AbilityName
 namedRemovals surveyed =
-  let stored = Const.getConst . Children.effectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
+  let stored = Children.listEffectChildren Children.effectLeaves {Children.onModification = \modification -> Const.Const [modification]}
       printed ability = Foldable.toList (StaticAbility.modifications ability)
       removals modification = case modification of
         Modification.LoseNamedAbility name -> [name]
