@@ -772,23 +772,6 @@ mayDrawMidPayment gs =
    in Foldable.any (Foldable.any (Foldable.any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
         || Foldable.any (draws . DelayedTrigger.ability) (StoredEffects.delayedTriggers (GameState.stored gs))
 
--- CR 601.2g: could a mana ability `pid` may activate while paying a cost put a
--- card into a graveyard (ManaAbility.costFillsGraveyard), so a graveyard too
--- short for a cost reading it is no bar? Asked of the costs of `sources`'
--- options alone, so it over-admits, and CR 734.1 reverses the payment that then
--- falls short; a sacrificed token is not a card (CR 111.1).
---
--- Unprinted: a mana ability whose EFFECT, or a triggered mana ability, puts a
--- card into a graveyard (Scryfall `o:/: add [^\n]*\. ?(you )?(mill|discard|sacrifice|put)/`
--- and `o:/tapped for mana[^\n]*(mill|discard|sacrifice)/`, 2026-12-18, no such
--- hit); a card adding mana and then sacrificing or milling would refute it.
-mayFillGraveyardMidPayment :: Sources -> PlayerId.PlayerId -> GameState.GameState -> Bool
-mayFillGraveyardMidPayment sources pid gs =
-  let fills oid component = case component of
-        CostComponent.SacrificeThis -> not (Game.isToken oid gs)
-        _ -> ManaAbility.costFillsGraveyard component
-   in Foldable.any (\oid -> Foldable.any (Foldable.any (fills oid) . Cost.components . ManaOption.cost) (Production.manaOptionsOf (Just pid) oid gs)) (sourceIds sources)
-
 -- Whether one clause of a mana option adds mana by CR 701.10f's doubling
 -- (ManaProduction.Pooled), whose yield is the pool it is added to.
 -- CR 605.4a: each way the triggered mana abilities one activation of this
@@ -4070,6 +4053,15 @@ sparingKept kept supplies =
 -- Every object some mana ability among these could take out of its zone.
 takeable :: Sources -> Set.Set ObjectId.ObjectId
 takeable = Set.unions . fmap Claim.Type.pool . filter removes . Foldable.concatMap (\(_, _, _, own) -> Activations.claims own) . Foldable.concat . sourceSupplies
+
+-- Every permanent some mana ability among these could leave tapped where it is:
+-- one the same activation surely removes is not there to be untapped.
+tappable :: Sources -> Set.Set ObjectId.ObjectId
+tappable =
+  let pools claims = Set.unions (fmap Claim.Type.pool claims)
+      surely claim = removes claim && Natural.length (Claim.Type.pool claim) <= Claim.Type.count claim
+      left claims = Set.difference (pools (filter ((== ClaimAxis.Tapping) . Claim.Type.axis) claims)) (pools (filter surely claims))
+   in Set.unions . fmap (\(_, _, _, own) -> left (Activations.claims own)) . Foldable.concat . sourceSupplies
 
 -- The cost is paid after every mana ability activated for it has resolved (CR
 -- 601.2g, 601.2h), so an object one of them removed is not there for the cost

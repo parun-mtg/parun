@@ -5359,7 +5359,7 @@ drawsFromBottom pid gs = Foldable.any ((== PlayerEffect.DrawsFromBottom) . snd) 
 -- more times this turn? Read for Draw at 1 by prohibitsDrawing, rule 121.2b's
 -- individual draw, and at the number offered by
 -- Parun.Engine.Resolve.Common.effectIsImpossible, the choice the same rule
--- withholds, and at a cost's draws by Parun.Engine.Cost.jointlyPayableGiven;
+-- withholds, and at a cost's draws by Parun.Engine.Cost.jointlyPayable;
 -- for Venture at 1 by Parun.Engine.Dungeon.venture. Per player: CR 810 shares
 -- life totals and poison, not draws or ventures.
 --
