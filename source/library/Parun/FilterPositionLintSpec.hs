@@ -86,6 +86,7 @@ import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.Behold as Behold
 import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockRole as BlockRole
+import qualified Parun.Types.BlockTrigger as BlockTrigger
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.CandidateScope as CandidateScope
@@ -315,6 +316,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.UntilPaid as UntilPaid
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -5909,8 +5911,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- unproved and may be a silent False. This is the lint that keeps that true:
   -- what it sweeps is the atom outside a combat restriction and those abilities,
   -- by re-encoding each face with those dropped, and outside a mode's target slot
-  -- or a granted combat restriction, by subtracting what each holds.
-  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a modification of its source's host, a damage trigger, an activation restriction or a target slot" $ do
+  -- or a granted combat restriction, by subtracting what each holds. A target
+  -- slot of a trigger on ANOTHER creature attacking or blocking is swept too:
+  -- the slot reads the source's attack or the controller's choice, where CR
+  -- 508.5 names the trigger's own attacker's defending player, which that trigger
+  -- binds as `thatPlayer` (Elite Scaleguard, Heart-Piercer Bow).
+  Spec.it s "CR 508.5 no card writes ControlledByRole Defending outside a combat restriction, an ability of its own attacking source, a modification of its source's host, a damage trigger, an activation restriction or a target slot not of another creature's attack trigger" $ do
     let needle = atomJson (Filter.Type.ControlledByRole PlayerRole.Defending)
         atoms c = occurrences needle (CardSpec.encodeFace c)
         inSlots c =
@@ -5932,13 +5938,27 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger == Filter.Type.IsSource
           TriggerCondition.DealsDamage trigger -> DamageTrigger.batching trigger == Batching.EachOccurrence
           _ -> False
+        anotherAttacks condition = case condition of
+          TriggerCondition.AnyOf conditions -> Foldable.any anotherAttacks conditions
+          TriggerCondition.Attacks (AttackTrigger.Attacker trigger) -> AttackerTrigger.creature trigger /= Filter.Type.IsSource
+          TriggerCondition.Attacks (AttackTrigger.Unblocked trigger) -> UnblockedTrigger.creature trigger /= Filter.Type.IsSource
+          TriggerCondition.Blocks trigger -> BlockTrigger.creature trigger /= Filter.Type.IsSource
+          _ -> False
+        inWatcherSlots c =
+          Foldable.sum
+            ( do
+                ability <- Face.triggeredAbilities c <> CardSpec.grantedTriggeredAbilities c
+                Monad.guard (anotherAttacks (TriggeredAbility.condition ability))
+                (CardSpec.InTargetSlot, f) <- CardSpec.triggeredAbilityFilters ability
+                pure (occurrences needle (atomJson f))
+            )
         granted = occurrences needle . Codec.encode (GrantedAbility.Codec.codec Card.codec) . GrantedAbility.Rules
         inGrantedGates c = Foldable.sum (fmap (\rules -> granted rules - granted rules {RuleAbilities.combatRestrictions = []}) (CardSpec.grantedRuleAbilities c))
         gated restriction = case restriction of
           ActivationRestriction.OnlyIf _ -> True
           _ -> False
         ungated ability = ability {ActivatedAbility.restrictions = filter (not . gated) (ActivatedAbility.restrictions ability)}
-        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (\a -> not (onItsSource a || onItsHost a)) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c), Face.activatedAbilities = fmap ungated (Face.activatedAbilities c)} in atoms bare - inSlots bare - inGrantedGates bare + Foldable.sum (fmap (hostResidue bare) (filter onItsHost (Face.staticAbilities c)))
+        elsewhere c = let bare = c {Face.combatRestrictions = [], Face.staticAbilities = filter (\a -> not (onItsSource a || onItsHost a)) (Face.staticAbilities c), Face.triggeredAbilities = filter (not . framedTrigger) (Face.triggeredAbilities c), Face.activatedAbilities = fmap ungated (Face.activatedAbilities c)} in atoms bare - inSlots bare + inWatcherSlots bare - inGrantedGates bare + Foldable.sum (fmap (hostResidue bare) (filter onItsHost (Face.staticAbilities c)))
         -- Only a face whose encoding holds the atom can hold it elsewhere.
         offenders = fmap fst (filter (Foldable.any (\c -> CardSpec.surveyedMayHold needle c && occurrences needle (CardSpec.surveyedEncoding c) /= 0 && elsewhere (CardSpec.surveyedFace c) /= 0) . snd) pool)
     Spec.assertEqWith s "the atom is the engine's alone outside a gate" (fmap (S.nameOf . Printing.card) offenders) []
@@ -5987,6 +6007,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (atoms giantFace /= 0) "the Giant's trigger carries the atom"
     Spec.assertEqWith s "and on its own attack it is accepted" (elsewhere giantFace) 0
     Spec.assertEqWith s "and on any creature's attack it is not" (elsewhere watcher) (atoms giantFace)
+    -- Nor in a target slot of any creature's attack, Elite Scaleguard's shape:
+    -- Spring Splasher's slot carries the atom and is accepted on its own attack.
+    splasher <- S.printingOf s registry "Spring Splasher"
+    let splasherFace = S.combinedFace splasher
+        slotWatcher = splasherFace {Face.triggeredAbilities = fmap anyAttacker (Face.triggeredAbilities splasherFace)}
+    Spec.assertEqWith s "the Splasher's target slot carries the atom" (atoms splasherFace) 1
+    Spec.assertEqWith s "and on its own attack it is accepted" (elsewhere splasherFace) 0
+    Spec.assertEqWith s "and in a slot of any creature's attack it is not" (elsewhere slotWatcher) 1
     -- And Snowblind's statics on its host carry the atom and are
     -- accepted, and the same abilities as an anthem are not.
     snowblind <- S.printingOf s registry "Snowblind"

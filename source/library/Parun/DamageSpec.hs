@@ -1134,7 +1134,7 @@ assignmentLegalitySpec s =
     -- reading "some blocker is at lethal" passes the first and is caught here.
     -- Two blockers is also the shape the prompt is actually reached in
     -- (Damage.attackerAssignment forces the single-blocker case unless the
-    -- attacker tramples past its threshold).
+    -- attacker tramples past its threshold with something to trample to).
     Spec.it s "two blockers: one short of lethal gates the defender" $
       let thresholds :: Map.Map Recipient.Recipient Natural.Natural
           thresholds =
