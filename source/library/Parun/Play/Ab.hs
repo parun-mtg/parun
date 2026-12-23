@@ -56,6 +56,7 @@ import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Weights as Weights
 import qualified System.IO as IO
+import qualified System.Timeout as Timeout
 
 main :: (Stack.HasCallStack) => [String] -> IO ()
 main arguments = do
@@ -78,7 +79,7 @@ main arguments = do
           let numbered = zip (below 2) [fst drawn, snd drawn]
               expected = Foldable.concatMap (\(_, pairing) -> fmap ((,) pairing) (below deals)) numbered
           Command.orExit . kept (directory <> "/batch-" <> show (index + 1) <> ".tsv") settings expected $
-            fmap Foldable.concat (Traversable.for numbered (\(n, pairing) -> dealsOf dataRoot registry searchers prior (Match.seedAt key n) deals pairing))
+            fmap Foldable.concat (Traversable.for numbered (\(n, pairing) -> dealsOf (AbOptions.limit options) dataRoot registry searchers prior (Match.seedAt key n) deals pairing))
         group indices = do
           say (Text.pack ("Playing batch " <> List.intercalate ", " (fmap (show . (+ 1)) indices) <> " of at most " <> show most <> "."))
           played <- fmap Foldable.concat (atOnce (fmap batch indices))
@@ -134,8 +135,8 @@ pairingsOf dataRoot registry pool =
 -- | A pairing's deals in a batch, from a key of their own, under the format its
 -- lists name, as `parun match` plays them ('Match.game'): each said on standard
 -- error, by the seed and game number that replay it there.
-dealsOf :: DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Key.Key -> Natural.Type.Natural -> AbPairing.AbPairing -> IO [AbDeal.AbDeal]
-dealsOf dataRoot registry searchers prior key deals pairing = do
+dealsOf :: Natural.Type.Natural -> DataRoot.DataRoot -> Registry.Registry Identity.Identity -> Map.Map Natural.Type.Natural (SearchBudget.SearchBudget, Weights.Weights) -> Search.Prior -> Key.Key -> Natural.Type.Natural -> AbPairing.AbPairing -> IO [AbDeal.AbDeal]
+dealsOf limit dataRoot registry searchers prior key deals pairing = do
   one <- Command.orExit (Command.load registry (AbPairing.one pairing))
   two <- Command.orExit (Command.load registry (AbPairing.two pairing))
   format <- Command.orExit (Command.settle dataRoot GameSettings.plain Nothing [(AbPairing.one pairing, one), (AbPairing.two pairing, two)])
@@ -144,26 +145,27 @@ dealsOf dataRoot registry searchers prior key deals pairing = do
       called = Text.pack (AbPairing.one pairing <> " against " <> AbPairing.two pairing <> ", seed ") <> Key.Hex.toHex key
   say (called <> Text.pack ": started.")
   Traversable.for (below deals) $ \number -> do
-    deal <- duplicate pairing searchers game number
+    deal <- duplicate limit pairing searchers game number
     say (called <> Text.pack (", game " <> show (number + 1) <> ": ") <> Record.ending (AbDeal.inOne deal) <> Text.pack " with the change in seat 1, " <> Record.ending (AbDeal.inTwo deal) <> Text.pack " in seat 2.")
     pure deal
 
 -- | The deal of this number, played with the change in seat 1 and again in
 -- seat 2: `searchers` as given, and with its seats exchanged.
-duplicate :: AbPairing.AbPairing -> Map.Map Natural.Type.Natural a -> (Map.Map Natural.Type.Natural a -> Natural.Type.Natural -> Either Text.Text (Result.Result, GameState.GameState)) -> Natural.Type.Natural -> IO AbDeal.AbDeal
-duplicate pairing searchers game number = do
-  let ending seats = finished (Exception.evaluate (endingOf (game seats number)))
+duplicate :: Natural.Type.Natural -> AbPairing.AbPairing -> Map.Map Natural.Type.Natural a -> (Map.Map Natural.Type.Natural a -> Natural.Type.Natural -> Either Text.Text (Result.Result, GameState.GameState)) -> Natural.Type.Natural -> IO AbDeal.AbDeal
+duplicate limit pairing searchers game number = do
+  let ending seats = finished limit (Exception.evaluate (endingOf (game seats number)))
   one <- ending searchers
   two <- ending (Map.mapKeys (\seat -> if seat == 1 then 2 else 1) searchers)
   pure AbDeal.MkAbDeal {AbDeal.pairing = pairing, AbDeal.number = number, AbDeal.inOne = one, AbDeal.inTwo = two}
 
--- | How a game being played ended: one that throws failed. What kills the
--- run, an interrupt or a full heap, is thrown on, so the batch is never kept.
-finished :: IO AbEnding.AbEnding -> IO AbEnding.AbEnding
-finished playing = do
-  played <- Exception.try playing
+-- | How a game being played ended: one that throws, or takes more than `limit`
+-- seconds, failed. What kills the run, an interrupt or a full heap, is thrown on, so the batch is never kept.
+finished :: Natural.Type.Natural -> IO AbEnding.AbEnding -> IO AbEnding.AbEnding
+finished limit playing = do
+  played <- Exception.try (Timeout.timeout (Natural.toIntSaturating (limit * 1000000)) playing)
   case played of
-    Right ending -> pure ending
+    Right (Just ending) -> pure ending
+    Right Nothing -> pure (AbEnding.Failed (Text.pack ("no result in " <> show limit <> " seconds")))
     Left problem -> case Exception.fromException problem of
       Just (Exception.SomeAsyncException _) -> Exception.throwIO (problem :: Exception.SomeException)
       Nothing -> pure (AbEnding.Failed (Text.pack (Exception.displayException problem)))

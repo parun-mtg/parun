@@ -192,8 +192,9 @@ $PARUN ab --jobs 4 --decks precon --cutoff 40 --finals 1=2 --finals 2=0 finals-2
   The build is not checked: give each build's experiment its own name.
 - `--jobs N` plays N batches at once and looks after each N, so it can play up
   to N - 1 batches too many. A smaller `--batch` makes up for it.
-- A game that stopped or crashed is no draw: its deal is left out, and counted
-  as such.
+- A game that stopped, crashed or outlasted `--limit` (two hours by the clock)
+  is no draw: its deal is left out, and counted as such. Standard error names
+  each deal's seed and game number, which `parun match --seed` replays.
 - Both bots come from one build. Two versions of the code need two.
 
 ## Fitting the evaluation weights

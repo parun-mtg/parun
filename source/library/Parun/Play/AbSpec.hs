@@ -27,16 +27,18 @@ spec s = Spec.describe s "Parun.Play.Ab" $ do
 
   Spec.it s "plays a deal twice, the seats' bots exchanged the second time, at one number" $ do
     let game seats number = Left (Text.pack (show (Map.toList seats, number)))
-    dealt <- Ab.duplicate pairing (Map.fromList [(1, 'c'), (2, 'b')]) game 5
+    dealt <- Ab.duplicate 60 pairing (Map.fromList [(1, 'c'), (2, 'b')]) game 5
     Spec.assertEq s [AbDeal.inOne dealt, AbDeal.inTwo dealt] (fmap (AbEnding.Failed . Text.pack) ["([(1,'c'),(2,'b')],5)", "([(1,'b'),(2,'c')],5)"])
 
-  Spec.it s "a game that stops or throws failed, and what kills the run is thrown on" $ do
+  Spec.it s "a game that stops, throws or outlasts its limit failed, and what kills the run is thrown on" $ do
     Spec.assertEqWith s "stopped" (Ab.endingOf (Left (Text.pack "end of input"))) (AbEnding.Failed (Text.pack "end of input"))
-    thrown <- Ab.finished (Exception.evaluate (error "engine"))
+    thrown <- Ab.finished 60 (Exception.evaluate (error "engine"))
     case thrown of
       AbEnding.Failed reason -> Spec.assertBool s (Text.isInfixOf (Text.pack "engine") reason) "its reason kept"
       _ -> Spec.assertFailure s "a thrown game with a result"
-    killed <- Exception.try (Ab.finished (Exception.throwIO Exception.UserInterrupt))
+    endless <- Ab.finished 1 (Exception.evaluate (AbEnding.Drawn (Foldable.foldl' (\n _ -> mod (n + 1) 7) 0 (repeat ()))))
+    Spec.assertEqWith s "endless" endless (AbEnding.Failed (Text.pack "no result in 1 seconds"))
+    killed <- Exception.try (Ab.finished 60 (Exception.throwIO Exception.UserInterrupt))
     Spec.assertEqWith s "killed" (either Just (const Nothing) killed) (Just Exception.UserInterrupt)
 
   Spec.it s "plays a batch once, reads it back after, and keeps nothing of one killed" $ do

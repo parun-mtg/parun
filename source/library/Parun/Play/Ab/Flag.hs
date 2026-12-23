@@ -18,6 +18,7 @@ data Flag
   | Beta String
   | Decks String
   | Jobs String
+  | Limit String
   | -- | One of `parun match`'s.
     Match Match.Flag.Flag
   | MaxBatches String
@@ -35,6 +36,7 @@ flags =
          GetOpt.Option [] ["alpha"] (GetOpt.ReqArg Alpha "CHANCE") "the chance of calling a change that wins half better; 0.05 when absent",
          GetOpt.Option [] ["beta"] (GetOpt.ReqArg Beta "CHANCE") "the chance of calling a change that wins SHARE not better; 0.05 when absent",
          GetOpt.Option [] ["jobs"] (GetOpt.ReqArg Jobs "N") "the batches played at once, the test looking after each such group; 1 when absent",
+         GetOpt.Option [] ["limit"] (GetOpt.ReqArg Limit "SECONDS") "the time a game may take, by the clock, before it counts as failed and its deal is left out; 7200 when absent",
          GetOpt.Option [] ["out"] (GetOpt.ReqArg Out "DIR") "keep each finished batch under this directory, in one named for the experiment, and pick up from those there; _scratch/ab when absent"
        ]
 

@@ -30,8 +30,8 @@ spec s = Spec.describe s "Parun.Play.Ab.Config" $ do
   Spec.it s "reads an experiment's own flags" $
     Spec.assertEq
       s
-      (fmap Config.options (parsed ["--decks", "precon", "--batch", "4", "--max-batches", "9", "--p1", "0.6", "--alpha", "0.01", "--beta", "0.1", "--jobs", "3", "--out", "d", "x"]))
-      (Right AbOptions.MkAbOptions {AbOptions.decks = AbPool.Precon, AbOptions.batch = Just 4, AbOptions.maxBatches = Just 9, AbOptions.test = SequentialTest.MkSequentialTest {SequentialTest.share = 0.6, SequentialTest.alpha = 0.01, SequentialTest.beta = 0.1}, AbOptions.jobs = 3, AbOptions.out = "d"})
+      (fmap Config.options (parsed ["--decks", "precon", "--batch", "4", "--max-batches", "9", "--p1", "0.6", "--alpha", "0.01", "--beta", "0.1", "--jobs", "3", "--limit", "60", "--out", "d", "x"]))
+      (Right AbOptions.MkAbOptions {AbOptions.decks = AbPool.Precon, AbOptions.batch = Just 4, AbOptions.maxBatches = Just 9, AbOptions.test = SequentialTest.MkSequentialTest {SequentialTest.share = 0.6, SequentialTest.alpha = 0.01, SequentialTest.beta = 0.1}, AbOptions.jobs = 3, AbOptions.limit = 60, AbOptions.out = "d"})
   Spec.it s "both seats search, by parun match's flags" $
     Spec.assertEq
       s
@@ -53,11 +53,12 @@ spec s = Spec.describe s "Parun.Play.Ab.Config" $ do
   Spec.it s "refuses each flag's bad argument in its own words" $
     Spec.assertEq
       s
-      (fmap (\(flag, value) -> Either.fromLeft "accepted" (parsed [flag, value, "x"])) [("--decks", "legacy"), ("--batch", "0"), ("--max-batches", "0"), ("--jobs", "0"), ("--p1", "0.5"), ("--p1", "1"), ("--p1", "NaN"), ("--alpha", "0"), ("--beta", "0.5")])
+      (fmap (\(flag, value) -> Either.fromLeft "accepted" (parsed [flag, value, "x"])) [("--decks", "legacy"), ("--batch", "0"), ("--max-batches", "0"), ("--jobs", "0"), ("--limit", "0"), ("--p1", "0.5"), ("--p1", "1"), ("--p1", "NaN"), ("--alpha", "0"), ("--beta", "0.5")])
       [ "not a pool of decks, pauper, precon or standard: legacy",
         "not a number of deals: 0",
         "not a number of batches: 0",
         "not a number of batches at once: 0",
+        "not a number of seconds: 0",
         "not a share between 0.5 and 1: 0.5",
         "not a share between 0.5 and 1: 1",
         "not a share between 0.5 and 1: NaN",

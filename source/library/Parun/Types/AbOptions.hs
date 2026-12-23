@@ -16,10 +16,12 @@ data AbOptions = MkAbOptions
     test :: SequentialTest.SequentialTest,
     -- | Batches played at once.
     jobs :: Natural.Natural,
+    -- | The seconds a game may take before it counts as failed.
+    limit :: Natural.Natural,
     -- | The directory holding each experiment's.
     out :: FilePath
   }
   deriving (Eq, Show)
 
 none :: AbOptions
-none = MkAbOptions {decks = AbPool.Pauper, batch = Nothing, maxBatches = Nothing, test = SequentialTest.standard, jobs = 1, out = "_scratch/ab"}
+none = MkAbOptions {decks = AbPool.Pauper, batch = Nothing, maxBatches = Nothing, test = SequentialTest.standard, jobs = 1, limit = 7200, out = "_scratch/ab"}

@@ -61,6 +61,7 @@ applyFlag o flag =
         Flag.Beta s -> between 0 0.5 "chance between 0 and 0.5" s >>= \x -> pure o {AbOptions.test = test {SequentialTest.beta = x}}
         Flag.Decks s -> CommandLine.orInvalid ("not a pool of decks, pauper, precon or standard: " <> s) (Pool.named s) >>= \pool -> pure o {AbOptions.decks = pool}
         Flag.Jobs s -> positive "batches at once" s >>= \n -> pure o {AbOptions.jobs = n}
+        Flag.Limit s -> positive "seconds" s >>= \n -> pure o {AbOptions.limit = n}
         Flag.Match _ -> pure o
         Flag.MaxBatches s -> positive "batches" s >>= \n -> pure o {AbOptions.maxBatches = Just n}
         Flag.Out d -> pure o {AbOptions.out = d}
