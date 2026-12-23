@@ -118,6 +118,7 @@ exist and on an entry the index misses.
 - [A quiet War's Toll obeys what an attack could](a-quiet-wars-toll-obeys-what-an-attack-could.md)
 - [Who sends a trampler's excess past a banding blocker](who-sends-a-tramplers-excess-past-a-banding-blocker.md)
 - [Whether conjuring a card is a zone change](whether-conjuring-a-card-is-a-zone-change.md)
+- [Whether Bell Borca notes as a mass exile restores her abilities](whether-bell-borca-notes-as-a-mass-exile-restores-her-abilities.md)
 - [Which object a one-time boon's damage comes from](which-object-a-one-time-boons-damage-comes-from.md)
 - [How often "when you do" triggers for two tokens made as four](how-often-when-you-do-triggers-for-two-tokens-made-as-four.md)
 - [Whether "when you do" triggers on damage prevented in part](whether-when-you-do-triggers-on-damage-prevented-in-part.md)
