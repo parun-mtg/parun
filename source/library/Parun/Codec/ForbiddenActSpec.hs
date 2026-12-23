@@ -12,6 +12,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.ForbiddenCausing as ForbiddenCausing
 import qualified Parun.Types.ForbiddenPayment as ForbiddenPayment
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LimitedAct as LimitedAct
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -21,7 +22,9 @@ spec s = Spec.describe s "Parun.Codec.ForbiddenAct" $ do
   Spec.it s "GainLife" $
     Common.assertCodec s ForbiddenAct.codec ForbiddenAct.GainLife " {\"type\":\"GainLife\"} "
   Spec.it s "LoseLife" $
-    Common.assertCodec s ForbiddenAct.codec ForbiddenAct.LoseLife " {\"type\":\"LoseLife\"} "
+    Common.assertCodec s ForbiddenAct.codec (ForbiddenAct.LoseLife Nothing) " {\"type\":\"LoseLife\",\"value\":{}} "
+  Spec.it s "LoseLife for one cause" $
+    Common.assertCodec s ForbiddenAct.codec (ForbiddenAct.LoseLife (Just LifeLossCause.ByDamage)) " {\"type\":\"LoseLife\",\"value\":{\"whichCause\":\"ByDamage\"}} "
   Spec.it s "MoreThanEachTurn" $
     Common.assertCodec s ForbiddenAct.codec (ForbiddenAct.MoreThanEachTurn LimitedAct.Venture 1) " {\"type\":\"MoreThanEachTurn\",\"value\":{\"act\":\"Venture\",\"count\":1}} "
   Spec.it s "PayToCastOrActivate" $

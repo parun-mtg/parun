@@ -4425,7 +4425,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- whether the amount ends at 0: a gain only replaced with nothing can still
         -- be chosen (Invigorate's ruling of 2020-08-07). The loss is
         -- docs/decisions/whether-a-player-may-choose-a-loss-of-life-that-cannot-happen.md.
-        Effect.LoseLife payload -> noneCanChangeLife PlayerEffect.prohibitsLosingLife (LifeLoss.player payload)
+        Effect.LoseLife payload -> noneCanChangeLife (PlayerEffect.prohibitsLosingLife (LifeLoss.cause payload)) (LifeLoss.player payload)
         Effect.GainLife payload -> noneCanChangeLife PlayerEffect.prohibitsGainingLife (PlayerQuantity.player payload)
         Effect.ExchangeLifeTotals payload -> Maybe.isNothing (lifeExchange controller legal gs (LifeExchange.sides payload))
         Effect.ExchangeValues {} -> False
@@ -5530,7 +5530,7 @@ bindAmountSlot resolving slot n = bindOrDetach resolving slot (Binding.toAmount 
 barsLifeChange :: GameState.GameState -> PlayerId.PlayerId -> Integer -> Bool
 barsLifeChange gs pid delta = case compare delta 0 of
   GT -> PlayerEffect.prohibitsGainingLife pid gs
-  LT -> PlayerEffect.prohibitsLosingLife pid gs
+  LT -> PlayerEffect.prohibitsLosingLife LifeLossCause.ByEffect pid gs
   EQ -> False
 
 -- CR 701.12c: the two sides of a life exchange, each with the delta that takes
