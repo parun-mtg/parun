@@ -61,7 +61,6 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection.View
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve as Resolve
@@ -3345,7 +3344,7 @@ abilityNameOffends surveyed =
 -- so a Filter.HasAbility read of such a name is an unprinted shape.
 printedUnreadCarrier :: Face.Face Card.Type.Card -> AbilityName.AbilityName -> Bool
 printedUnreadCarrier face name =
-  let rules = Projection.View.ruleAbilitiesOfFace face
+  let rules = Face.ruleAbilities face
    in Foldable.elem (Just name) (fmap StaticAbility.name (Face.staticAbilities face))
         || Foldable.elem (Just name) (fmap PlayerStaticAbility.name (Face.playerAbilities face))
         || RuleAbilities.Engine.keepNamed (/= Just name) rules /= rules

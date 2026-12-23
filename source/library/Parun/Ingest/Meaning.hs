@@ -13,10 +13,7 @@ import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
-import qualified Parun.Codec.ActivationProhibition as Codec.ActivationProhibition
-import qualified Parun.Codec.AttackRequirement as Codec.AttackRequirement
 import qualified Parun.Codec.Card as Codec.Card
-import qualified Parun.Codec.CombatRestriction as Codec.CombatRestriction
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
 import qualified Parun.Codec.Counterability as Codec.Counterability
@@ -28,10 +25,10 @@ import qualified Parun.Codec.OptionalCost as Codec.OptionalCost
 import qualified Parun.Codec.PlayerStaticAbility as Codec.PlayerStaticAbility
 import qualified Parun.Codec.PrintedReplacement as Codec.PrintedReplacement
 import qualified Parun.Codec.Quantity as Codec.Quantity
+import qualified Parun.Codec.RuleAbilities as Codec.RuleAbilities
 import qualified Parun.Codec.StaticAbility as Codec.StaticAbility
 import qualified Parun.Codec.TargetSlot as Codec.TargetSlot
 import qualified Parun.Codec.TriggeredAbility as Codec.TriggeredAbility
-import qualified Parun.Codec.UntapRestriction as Codec.UntapRestriction
 import qualified Parun.Json.Array as Array
 import qualified Parun.Json.Object as Object
 import qualified Parun.Json.Pair as Pair
@@ -52,16 +49,16 @@ partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
         (written . canonical)
-        ( ( do
-              a <- Static.changes statics
-              m <- Foldable.toList (StaticAbility.modifications a)
-              pure (Codec.encode (Codec.StaticAbility.codec granted) a {StaticAbility.modifications = NonEmpty.singleton m})
-          )
-            <> fmap (Codec.encode Codec.CombatRestriction.codec) (Static.restrictions statics)
-            <> fmap (Codec.encode Codec.AttackRequirement.codec) (Static.requirements statics)
-            <> fmap (Codec.encode Codec.UntapRestriction.codec) (Static.untapping statics)
-            <> fmap (Codec.encode Codec.ActivationProhibition.codec) (Static.prohibitions statics)
+        ( do
+            a <- Static.changes statics
+            m <- Foldable.toList (StaticAbility.modifications a)
+            pure (Codec.encode (Codec.StaticAbility.codec granted) a {StaticAbility.modifications = NonEmpty.singleton m})
         )
+        <> ( do
+               (family, rows) <- Foldable.concat (fields (Codec.encode Codec.RuleAbilities.codec (Static.rules statics)))
+               row <- elements rows
+               pure (family <> written (canonical row))
+           )
 
 written :: Value.Value -> String
 written = show

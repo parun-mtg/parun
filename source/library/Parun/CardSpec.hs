@@ -7158,7 +7158,7 @@ cardFilters card =
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingPermissionConditions) (Face.castingPermissions card)
         <> Foldable.concatMap conditionFilters (counterabilityConditions (Face.counterability card))
         <> Foldable.concatMap (slotlessCost . specialActionFilters) (Face.specialActions card)
-        <> ruleAbilitiesFilters (Projection.ruleAbilitiesOfFace card)
+        <> ruleAbilitiesFilters (Face.ruleAbilities card)
         <> ( do
                CommanderDeckRule.AnyColorIdentity matching <- Set.toList (Face.commanderDeckRules card)
                pure (Unframed, matching)

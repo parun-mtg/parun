@@ -30,7 +30,7 @@
             "unless": {
               "type": "Compares",
               "value": {
-                "comparison": "AtMost",
+                "comparison": "Exactly",
                 "measured": {
                   "type": "IsActivePlayer",
                   "value": {

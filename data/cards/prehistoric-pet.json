@@ -95,16 +95,26 @@
               }
             },
             "blockers": {
-              "type": "Measures",
-              "value": {
-                "comparison": "GreaterThan",
-                "measure": "Power",
-                "operand": {
-                  "type": "OfSource",
-                  "value": "Power"
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                {
+                  "type": "Measures",
+                  "value": {
+                    "comparison": "GreaterThan",
+                    "measure": "Power",
+                    "operand": {
+                      "type": "OfSource",
+                      "value": "Power"
+                    }
+                  }
                 }
-              }
-            }
+              ]
+            },
+            "frame": "Source"
           }
         }
       ],

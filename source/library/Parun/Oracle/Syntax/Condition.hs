@@ -21,6 +21,7 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
@@ -28,18 +29,23 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.LifeStart as LifeStart
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Quotient as Quotient
 import qualified Parun.Types.Rounding as Rounding
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
+import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
@@ -74,6 +80,19 @@ conditionOver :: (Noun.Conjunct -> Count.Count) -> (Count.Count -> Maybe Noun.Co
 conditionOver ofSource sourceStatus =
   let held relation = Filter.HeldBy Holder.Controller (ControllerRelation.Related relation)
       permanents = Count.members Zone.Battlefield Count.anyone
+      -- What you have cast this turn (CR 608.2i), of which "another" is any but
+      -- the spell asking, never what a permanent was.
+      casts f = Count.Type.MkCount (Scope.InHistory (EventShape.SpellCast CastWindow.ThisTurn)) f Aggregation.Members
+      cast = Grammar.admitting (const ((Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts) . snd)) (Grammar.choice [one Noun.Spell, many Noun.Spell])
+      drawn = Grammar.partial (\(c, k) -> Just (compares (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you) c k)) (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) who) comparison (Quantity.Literal k)) | who == Reference.you -> Just (comparison, k); _ -> Nothing)
+      -- CR 205.2a.
+      delirium = Grammar.embed (uncurry (compares (Quantity.Count ((graveyard (Filter.And [])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.CardTypes})))) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
+      -- "~'s power is 4 or greater".
+      statistic =
+        Grammar.embed
+          (\f -> compares (Quantity.Count (ofSource f)) Comparison.AtLeast 1)
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> sourceStatus n; _ -> Nothing)
+          (Noun.measuredBy " is ")
       hand = Count.members Zone.Hand Reference.you (Filter.And [])
       graveyard = Count.members Zone.Graveyard Reference.you
       -- A comparison of a count with a number, from a filter.
@@ -145,10 +164,45 @@ conditionOver ofSource sourceStatus =
           holding graveyard (Grammar.before "there is " (Grammar.after (one Noun.Card) " in your graveyard")),
           holding permanents (Grammar.before "there are " (Grammar.after (many Noun.Permanent) " on the battlefield")),
           holding permanents (Grammar.after (many Noun.Permanent) " are on the battlefield"),
+          holding permanents (Grammar.before "there is " (Grammar.after (one Noun.Permanent) " on the battlefield")),
+          holding casts (controlling PlayerRelation.You (Grammar.before "you've cast " (Grammar.after cast " this turn"))),
+          drawn (Grammar.before "you've drawn " (Grammar.after quantifier " cards this turn")),
+          delirium (Grammar.before "there are " (Grammar.after quantifier " card types among cards in your graveyard")),
           Grammar.before "at least " castFor,
+          Grammar.partial (Just . snd) (\c -> Just (Target.selfSlot, c)) (Grammar.both (Grammar.after (Reference.possessed Reference.source) " ") statistic),
+          Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both (itself "its ") statistic),
           about (itself "it's "),
           about (itself "it is "),
           about named
+        ]
+
+-- | A condition only a rule on attacking or blocking asks, of the player
+-- attacked or attacking (CR 508.5, CR 506.2), as creatures are declared.
+declaring :: Grammar Condition.Condition
+declaring =
+  let count = Quantity.Count . Count.members Zone.Battlefield Count.anyone
+      yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      with g f = Noun.conjunction (Noun.conjuncts f <> [g])
+      without g f = let fs = Noun.conjuncts f in Monad.guard (Foldable.elem g fs) *> Just (Noun.conjunction (filter (/= g) fs))
+      many = Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
+      theirs :: Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar Condition.Condition
+      theirs =
+        Grammar.embed
+          (\((comparison, k), f) -> compares (count (with (Filter.ControlledByRole PlayerRole.Defending) f)) comparison k)
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) comparison (Quantity.Literal k)) -> fmap ((,) (comparison, k)) (without (Filter.ControlledByRole PlayerRole.Defending) (Count.Type.filter n)); _ -> Nothing)
+      one :: Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
+      one = Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Cost.articled Noun.Permanent)
+      outnumbering r literal =
+        Grammar.embed
+          (\f -> Condition.Compares (Compares.MkCompares (count (with yours f)) Comparison.GreaterThan (count (with (Filter.ControlledByRole r) f))))
+          (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> without yours (Count.Type.filter n); _ -> Nothing)
+          (Grammar.before "you control more " (Grammar.after many (" than " <> literal)))
+   in Grammar.choice
+        [ theirs (Grammar.before "defending player controls " (Grammar.choice [one, Grammar.both (Grammar.after quantifier " ") many])),
+          outnumbering PlayerRole.Defending "defending player",
+          outnumbering PlayerRole.Active "attacking player",
+          -- What a rule on blocking it asks, when it attacks already (CR 506.5).
+          Grammar.exactly "it's attacking alone" (compares (count (Filter.IsAttacking Nothing)) Comparison.AtMost 1)
         ]
 
 -- | "Seven or more", "two or fewer", "no".
