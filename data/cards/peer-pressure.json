@@ -71,7 +71,7 @@
                           "type": "OverPlayers",
                           "value": {
                             "type": "Relative",
-                            "value": "Opponent"
+                            "value": "AnotherPlayer"
                           }
                         }
                       }

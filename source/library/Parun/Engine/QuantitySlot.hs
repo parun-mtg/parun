@@ -186,6 +186,7 @@ overPlayerRefSlots f ref = case ref of
   -- CR 702.116a's exclusion, the arm above narrowed to opponents and read the
   -- same way.
   PlayerRef.EachOpponentExcept slot -> fmap PlayerRef.EachOpponentExcept (f slot)
+  PlayerRef.RelativeToBound relation slot -> fmap (PlayerRef.RelativeToBound relation) (f slot)
   PlayerRef.HolderOfBound holder hop slot -> fmap (PlayerRef.HolderOfBound holder hop) (f slot)
   PlayerRef.HoldersOfBound holder hop names -> fmap (PlayerRef.HoldersOfBound holder hop) (traverse f names)
   PlayerRef.OwnersOfExiledBy pile slot -> fmap (PlayerRef.OwnersOfExiledBy pile) (f slot)

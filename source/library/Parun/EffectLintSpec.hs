@@ -6555,6 +6555,8 @@ namesOneSeat player = case player of
   PlayerRef.EachPlayerExcept _ -> False
   -- The opponents but one seat -- the arm above's answer, for its reason.
   PlayerRef.EachOpponentExcept _ -> False
+  -- One seat only for You -- Relative's answer, from another perspective.
+  PlayerRef.RelativeToBound relation _ -> namesOneSeat (PlayerRef.Relative relation)
   -- One seat -- InSlot's answer. Unreachable from card data, which
   -- Parun.FilterPositionLintSpec's Specific sweep enforces.
   PlayerRef.Specific _ -> True

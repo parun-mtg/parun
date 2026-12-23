@@ -47,8 +47,11 @@
                         "type": "Draw",
                         "value": {
                           "player": {
-                            "type": "EachPlayerExcept",
-                            "value": "thatPlayer"
+                            "type": "RelativeToBound",
+                            "value": {
+                              "relation": "Opponent",
+                              "slot": "thatPlayer"
+                            }
                           },
                           "quantity": {
                             "type": "Literal",

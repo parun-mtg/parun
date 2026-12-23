@@ -1160,6 +1160,7 @@ playerRefNames :: (Monoid r) => Asking r -> PlayerRef.PlayerRef -> r
 playerRefNames asking x = case x of
   PlayerRef.EachPlayerExcept slotName -> slotNames asking slotName
   PlayerRef.EachOpponentExcept slotName -> slotNames asking slotName
+  PlayerRef.RelativeToBound _playerRelation slotName -> slotNames asking slotName
   PlayerRef.Relative _playerRelation -> mempty
   PlayerRef.InSlot slotName -> slotNames asking slotName
   PlayerRef.EachInSlot slotName -> slotNames asking slotName

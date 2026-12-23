@@ -83,17 +83,17 @@
           "intervening": {
             "type": "Compares",
             "value": {
-              "comparison": "Exactly",
+              "comparison": "AtLeast",
               "measured": {
                 "type": "IsActivePlayer",
                 "value": {
                   "type": "Relative",
-                  "value": "You"
+                  "value": "Opponent"
                 }
               },
               "threshold": {
                 "type": "Literal",
-                "value": 0
+                "value": 1
               }
             }
           },

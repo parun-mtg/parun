@@ -1,0 +1,123 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Mindbreak Trap",
+            "label": "trap"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "bobs"
+          }
+        ],
+        "manaPool": "R",
+        "name": "bob"
+      },
+      {
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "carols"
+          }
+        ],
+        "manaPool": "R",
+        "name": "carol"
+      },
+      {
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "daves"
+          }
+        ],
+        "manaPool": "R",
+        "name": "dave"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.9 Mindbreak Trap costs {0} only once a single opponent has cast three spells this turn",
+  "note": "Ruling of 2025-09-19: \"Three opponents each casting a single spell won't work\". bob, carol and dave each cast one Shock; alice's free cast is refused.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$bobs",
+          "targets": [
+            "$alice"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$carols",
+          "targets": [
+            "$alice"
+          ]
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$daves",
+          "targets": [
+            "$alice"
+          ]
+        }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$trap",
+          "targets": [
+            "Shock",
+            "Shock#2",
+            "Shock#3"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

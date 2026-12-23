@@ -1769,6 +1769,8 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.EachPlayerExcept _ -> False
   -- The arm above's answer, for its reason.
   PlayerRef.EachOpponentExcept _ -> False
+  -- InSlot's answer: the perspective is named by a slot.
+  PlayerRef.RelativeToBound _ _ -> False
   PlayerRef.Relative _ -> True
   PlayerRef.InSlot _ -> False
   -- InSlot's answer: this reads a slot too, and every one of them.
@@ -1868,6 +1870,7 @@ forCandidate pid =
         PlayerRef.Candidate -> PlayerRef.Specific pid
         PlayerRef.EachPlayerExcept _ -> ref
         PlayerRef.EachOpponentExcept _ -> ref
+        PlayerRef.RelativeToBound _ _ -> ref
         PlayerRef.Relative _ -> ref
         PlayerRef.InSlot _ -> ref
         PlayerRef.EachInSlot _ -> ref
@@ -1914,6 +1917,9 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.EachPlayerExcept _ -> ref
   -- LEFT STANDING, the arm above's posture and for its reason.
   PlayerRef.EachOpponentExcept _ -> ref
+  -- LEFT STANDING, EachInSlot's posture and for its reason: a set has no one
+  -- seat to bake to.
+  PlayerRef.RelativeToBound _ _ -> ref
   PlayerRef.Relative _ -> ref
   PlayerRef.Specific _ -> ref
   -- Nothing to bake: the candidate is supplied by whichever fold is running when

@@ -11,31 +11,47 @@
                 "type": "Count",
                 "value": {
                   "aggregation": {
-                    "type": "Members"
+                    "type": "Greatest",
+                    "value": {
+                      "type": "Count",
+                      "value": {
+                        "aggregation": {
+                          "type": "Members"
+                        },
+                        "filter": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "HeldByRecipient",
+                              "value": "Controller"
+                            }
+                          ]
+                        },
+                        "scope": {
+                          "type": "InHistory",
+                          "value": {
+                            "type": "CardArrivedIn",
+                            "value": {
+                              "to": "Battlefield"
+                            }
+                          }
+                        }
+                      }
+                    }
                   },
                   "filter": {
                     "type": "And",
-                    "value": [
-                      {
-                        "type": "HasCardType",
-                        "value": "Creature"
-                      },
-                      {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "Opponent"
-                        }
-                      }
-                    ]
+                    "value": []
                   },
                   "scope": {
-                    "type": "InHistory",
+                    "type": "OverPlayers",
                     "value": {
-                      "type": "CardArrivedIn",
-                      "value": {
-                        "to": "Battlefield"
-                      }
+                      "type": "Relative",
+                      "value": "Opponent"
                     }
                   }
                 }

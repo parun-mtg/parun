@@ -101,11 +101,10 @@ isPayResponse response = case response of
 -- and keep the enchantment -- weaker than printed, in their own favour.
 --
 -- THREE SEATS. At two players "each of that player's opponents" and "you" name
--- the same person, so a two-handed board cannot tell PlayerRef.EachPlayerExcept
--- thatPlayer from a wrong PlayerRef.Relative You. bob casts; alice and carol are
--- the two who draw. (CR 102.2 makes every other player an opponent in a
--- free-for-all, which is what lets the exclusion spell "that player's
--- opponents".)
+-- the same person, so a two-handed board cannot tell PlayerRef.RelativeToBound
+-- Opponent thatPlayer from a wrong PlayerRef.Relative You. bob casts; alice and
+-- carol are the two who draw. The team case, where a teammate draws nothing, is
+-- the scenario cr-102-3-standstill-skips-the-casters-teammate.
 --
 -- THE INTERPRETER DECLINES EVERYTHING (S.identityAnswer), which is what makes
 -- this discriminating: an optional gate would be declined, Standstill would
