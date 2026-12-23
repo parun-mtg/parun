@@ -351,8 +351,8 @@ readsExileTally :: Asking Monoid.Any
 readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
 
 -- | CR 609.7a: the question whose answer is whether an ability refers to what
--- its source is attached to, by the attachment or by the slot an activation
--- binds it under (Parun.Engine.Referent.hostReferredTo). Parun.AbilitySlotLintSpec's
+-- its source is attached to, by the attachment or by the slot it is bound under
+-- (Parun.Engine.Referent.hostReferredTo). Parun.AbilitySlotLintSpec's
 -- "CR 609.7a an ability refers to its host and its granter wherever its data
 -- names one" holds it to the pool.
 refersToHost :: Asking Monoid.Any
@@ -1539,6 +1539,10 @@ toughnessNames asking x = case x of
 triggerConditionNames :: (Monoid r) => Asking r -> TriggerCondition.TriggerCondition -> r
 triggerConditionNames asking x = case x of
   TriggerCondition.SelfPreventsDamage filter_ -> prevention asking <> filterNames asking filter_
+  -- CR 301.5a's "equipped creature", in no Filter. A Leaves or TappedForMana
+  -- trigger's Attached is the permanent its event binds
+  -- (Parun.Engine.Event.Binding.eventBindings).
+  TriggerCondition.AttachedCreatureMentors -> host asking
   _ ->
     Const.getConst
       ( Children.triggerConditionChildren
