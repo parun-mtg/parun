@@ -1576,6 +1576,9 @@ settlePasses boards = do
   Resolve.runEntryEffects playSubgame (const True)
   -- A fence: Resolve.applyEffectWith drains every shuffle a search left.
   Common.runPendingShuffles
+  -- CR 701.23h: one effect's searches of a library are one, and no effect
+  -- outlasts its resolution (Doomsday's shuffles nothing).
+  State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = Seq.empty}})
   swept <- Expiry.sweepConditional Nothing
   State.modify' (WaitingPeriod.sample Nothing)
   -- CR 610.3's second one-shot effect, Palace Jailer's and Banisher Priest's

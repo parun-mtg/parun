@@ -110,19 +110,6 @@
     },
     {
       "do": {
-        "Answer": {
-          "prompt": "Shuffle",
-          "with": [
-            "$p2"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
         "ChooseOptional": "Exercises"
       },
       "player": "alice",
@@ -134,7 +121,7 @@
         "Answer": {
           "prompt": "Search",
           "with": [
-            "Plains#3"
+            "$p2"
           ]
         }
       },

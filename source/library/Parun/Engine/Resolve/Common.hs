@@ -4053,6 +4053,11 @@ onlyChooses effect = case effect of
 -- possible. data/scenarios/corpse-connoisseur-under-leonin-arbiter-is-not-offered-its-search.json
 -- proves it.
 --
+-- A loop offers what its body does, once per member: "for each of those
+-- permanents, you may search" (Clarion Ultimatum).
+-- data/scenarios/clarion-ultimatum-under-leonin-arbiter-is-not-offered-its-search.json
+-- proves it.
+--
 -- A life exchange that can't happen (CR 119.7-8): what follows it is
 -- conditional on it.
 -- data/scenarios/mister-negative-barred-exchange-draws-nothing.json proves it.
@@ -4063,6 +4068,7 @@ offersForbiddenAct resolving source controller legal gs effect =
         Effect.Draw {} -> forbidden
         Effect.Search {} -> forbidden
         Effect.ExchangeLifeTotals {} -> forbidden
+        Effect.ForEach loop -> Foldable.any (offersForbiddenAct resolving source controller legal gs) (Children.loopBodies loop)
         _ -> False
 
 -- clauseIsImpossible's per-opcode half: the CR 608.2d question one instruction

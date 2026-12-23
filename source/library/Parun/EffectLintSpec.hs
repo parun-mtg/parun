@@ -62,6 +62,7 @@ import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Quantity as Quantity.Engine
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
+import qualified Parun.Engine.Resolve.Common as Resolve.Common
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.Subtype as Subtype.Engine
 import qualified Parun.Extra.Natural as Natural
@@ -4341,6 +4342,18 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         dryadSearch = Foldable.concatMap (Foldable.concatMap (Maybe.mapMaybe searchOf . CardSpec.surveyedResolutionEffects) . snd) (filter isDryad pool)
     Spec.assertBool s (Foldable.all (\search -> doctored search {Search.destination = SearchDestination.Battlefield} && doctored search {Search.outsideTheGame = True} && doctored search {Search.under = Just (EntryController.Stated Nothing)} && doctored search {Search.under = Just (EntryController.Instructed (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))} && not (doctored search {Search.under = Nothing}) && Search.under search == target) dryadSearch && not (Foldable.null dryadSearch)) "the lint sees a doctored Yavimaya Dryad"
     Spec.assertEqWith s "a search's controller rides a tapped battlefield destination" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Unprinted: a search of a library "and/or" another place whose own shuffle
+  -- is unconditional. The search arm reads Search.andOr as the printed "If you
+  -- search your library this way, shuffle" (CR 101.2).
+  Spec.it s "every and/or search of a library that shuffles prints the shuffle's condition" $ do
+    let conditional effect = case effect of
+          Effect.Search search -> Search.andOr search && Set.member Zone.Library (Search.zones search) && Resolve.Common.shufflesAfter (Search.destination search)
+          _ -> False
+        subjects = filter (Foldable.any (Foldable.any conditional . CardSpec.surveyedResolutionEffects) . snd) pool
+        printed = Text.isInfixOf (Text.pack "f you search your library this way, shuffle")
+        states = Foldable.any (Foldable.any printed . Face.oracleText) . Card.Type.faces . Printing.card . fst
+    Spec.assertBool s (not (Foldable.null subjects)) "the pool has an and/or search to lint"
+    Spec.assertEqWith s "each says it shuffles only if the library was searched" (fmap (S.nameOf . Printing.card . fst) (filter (not . states) subjects)) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Stated Nothing
