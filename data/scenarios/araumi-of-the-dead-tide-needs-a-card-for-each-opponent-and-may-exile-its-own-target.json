@@ -94,6 +94,10 @@
       "player": "alice",
       "refuse": {
         "Activate": {
+          "costOrder": [
+            0,
+            1
+          ],
           "object": "$araumi"
         }
       },
