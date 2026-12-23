@@ -18,12 +18,11 @@ import qualified Parun.Types.SlotName as SlotName
 -- read back as Quantity.InSlot off the resolving object, which is the same
 -- binding Parun.Engine.Resolve's Destroy arm writes for Bane of Progress' "for
 -- each permanent destroyed this way". `filter` is which of the milled cards
--- count, because no rule in the pool tallies ALL of them: rule 729.1 says
--- "nonland card", and every printed reader of a mill in the Fallout set
--- (The Wise Mothman, Screeching Scorchbeast) says the same words.
+-- count: rule 729.1 says "nonland card".
 --
--- A card that wanted every milled card would spell that as a filter matching
--- everything rather than as a second, filterless shape, so this stays one type.
+-- It asks every milled card, wherever a replacement sent it, so a card counting
+-- those "put into a graveyard this way" (CR 614.6) counts the mill's own slot in
+-- the graveyard instead: Dread Summons.
 --
 -- `filter` shadows the Prelude's, for the reason Parun.Types.Count's does.
 data MillTally = MkMillTally

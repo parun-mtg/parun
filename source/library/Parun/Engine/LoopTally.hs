@@ -35,8 +35,8 @@ mandatoryLoopLimit :: Natural.Natural
 mandatoryLoopLimit = 1000
 
 -- | mandatoryLoopLimit where the only questions asked were required orderings
--- (CR 603.3b, 613.7m). Higher, since an order can decide whether a loop goes
--- on.
+-- (CR 603.3b, 613.7m, 401.4). Higher, since an order can decide whether a loop
+-- goes on.
 orderedLoopLimit :: Natural.Natural
 orderedLoopLimit = 5000
 
@@ -90,7 +90,8 @@ stepBegan phase onStack =
             )
     )
 
--- | A run of state-based action passes begins, inside any already under way.
+-- | A run of state-based action passes, or of a repeated process, begins, inside
+-- any already under way.
 passesBegan :: Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
 passesBegan = overTallies (\tally -> tally {LoopTally.passes = 0 : LoopTally.passes tally})
 

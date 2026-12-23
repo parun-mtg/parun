@@ -1,0 +1,67 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Helm of Obedience",
+            "label": "helm"
+          },
+          {
+            "attached": "bob",
+            "card": "Wheel of Sun and Moon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "C",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 104.4b: Helm of Obedience against a player whose milled cards go back into the library repeats forever, so the game is a draw",
+  "final": [
+    {
+      "View": {
+        "is": "Drawn",
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Wheel of Sun and Moon puts each card on the bottom, so none reaches the graveyard and the library never empties.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$helm",
+          "x": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

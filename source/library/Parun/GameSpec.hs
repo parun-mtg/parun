@@ -1558,6 +1558,18 @@ sinceQuestionSpec s registry = Spec.describe s "sinceQuestion (CR 104.4b)" $ do
     Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 7
     Spec.assertEqWith s "since a question" (longest after) 0
 
+  -- CR 401.4: bob, under Wheel of Sun and Moon, must order the two cards he
+  -- mills on the bottom of his library, and any order leaves the loop running.
+  Spec.it s "CR 401.4 a required order of cards put into a library is not an optional action" $ do
+    wheel <- S.printingOf s registry "Wheel of Sun and Moon"
+    island <- S.printingOf s registry "Island"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (wheelId, gs1) = S.addPermanent wheel S.alice (Setup.emptyGame S.bothPlayers)
+        stocked = snd (S.addLibraryCard piker S.bob (snd (S.addLibraryCard island S.bob (S.attachTo wheelId (Recipient.ToPlayer S.bob) gs1))))
+        after = S.runPure S.identityAnswer (S.runningFor 7 stocked) (Event.millFromReturningTaken Settle.none S.bob 2)
+    Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 7
+    Spec.assertEqWith s "since a question" (longest after) 0
+
 -- alice, active, in her precombat main phase with an empty stack, nothing
 -- scheduled after it, and one Mountain. Her hand is empty, so her menu is
 -- exactly [Pass] while that Mountain is tapped.

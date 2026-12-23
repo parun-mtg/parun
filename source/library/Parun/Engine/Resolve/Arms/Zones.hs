@@ -1664,6 +1664,9 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- state lifts every refusal. Each refusal removes an option, so the runs end.
 -- docs/decisions/who-a-fragmented-loop-inside-a-resolution-refuses.md.
 --
+-- CR 104.4b: runs that ask nobody anything are counted, and a process that
+-- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
+--
 -- Parun.PlaneswalkerSpec's GristLoyalty group proves the run count, and the
 -- Thieves' Auction scenarios with a stranded Aura the condition and the
 -- refusal.
@@ -1683,8 +1686,10 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         here <- State.gets Fragmented.digest
         before <- State.get
         let refused = case previous of
+              -- No pick, no refusal: the states are not compared.
               Just (began, RepeatPicks.MkRepeatPicks picked earlier)
-                | began == here ->
+                | not (Map.null picked && Map.null earlier),
+                  began == here ->
                     case Foldable.find (\x -> Map.member x picked) (Game.apnapOrder before) of
                       Just first -> Map.insertWith Set.union first (Map.findWithDefault Set.empty first picked) earlier
                       Nothing -> earlier
@@ -1704,9 +1709,10 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
           then do
             apply ifHolds
             lap <- State.gets (Bookkeeping.repeatPicks . GameState.bookkeeping)
-            run (fmap ((,) here) lap) runs'
+            over <- Departure.checkAfterRun controller
+            if over then pure runs' else run (fmap ((,) here) lap) runs'
           else pure runs'
-  runs <- run Nothing []
+  runs <- Departure.countingPasses (run Nothing [])
   State.modify' (Common.joinRuns resolving runs)
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 

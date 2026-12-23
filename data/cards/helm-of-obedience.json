@@ -58,12 +58,12 @@
                                         "type": "And",
                                         "value": [
                                           {
-                                            "type": "IsBound",
-                                            "value": "milled"
-                                          },
-                                          {
                                             "type": "HasCardType",
                                             "value": "Creature"
+                                          },
+                                          {
+                                            "type": "IsInZone",
+                                            "value": "Graveyard"
                                           }
                                         ]
                                       },
@@ -91,14 +91,58 @@
                                         "value": "done"
                                       },
                                       "right": {
-                                        "type": "Literal",
-                                        "value": 1
+                                        "type": "Count",
+                                        "value": {
+                                          "aggregation": {
+                                            "type": "Members"
+                                          },
+                                          "filter": {
+                                            "type": "IsInZone",
+                                            "value": "Graveyard"
+                                          },
+                                          "scope": {
+                                            "type": "OverBound",
+                                            "value": "milled"
+                                          }
+                                        }
                                       }
                                     }
                                   },
                                   "threshold": {
                                     "type": "InSlot",
                                     "value": "X"
+                                  }
+                                }
+                              },
+                              {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "AtLeast",
+                                  "measured": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Members"
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": []
+                                      },
+                                      "scope": {
+                                        "type": "InZone",
+                                        "value": {
+                                          "player": {
+                                            "type": "InSlot",
+                                            "value": "target"
+                                          },
+                                          "zone": "Library"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 1
                                   }
                                 }
                               }
@@ -116,8 +160,20 @@
                                       "value": "done"
                                     },
                                     "right": {
-                                      "type": "Literal",
-                                      "value": 1
+                                      "type": "Count",
+                                      "value": {
+                                        "aggregation": {
+                                          "type": "Members"
+                                        },
+                                        "filter": {
+                                          "type": "IsInZone",
+                                          "value": "Graveyard"
+                                        },
+                                        "scope": {
+                                          "type": "OverBound",
+                                          "value": "milled"
+                                        }
+                                      }
                                     }
                                   }
                                 },
@@ -160,12 +216,12 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "IsBound",
-                                  "value": "milled"
-                                },
-                                {
                                   "type": "HasCardType",
                                   "value": "Creature"
+                                },
+                                {
+                                  "type": "IsInZone",
+                                  "value": "Graveyard"
                                 }
                               ]
                             },
@@ -183,28 +239,37 @@
                     },
                     "effects": [
                       {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              "slot": "milled"
-                            }
-                          },
-                          "zone": "Battlefield"
-                        }
-                      },
-                      {
                         "type": "Sacrifice",
                         "value": {
                           "ref": {
                             "type": "InSlot",
                             "value": "self"
                           }
+                        }
+                      },
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "ref": {
+                            "type": "ChosenCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "IsInZone",
+                                    "value": "Graveyard"
+                                  }
+                                ]
+                              },
+                              "slot": "milled"
+                            }
+                          },
+                          "zone": "Battlefield"
                         }
                       }
                     ]

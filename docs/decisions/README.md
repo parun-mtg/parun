@@ -304,3 +304,4 @@ exist and on an entry the index misses.
 - [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)
 - [A "still a land" artifact creature keeps its creature types](a-still-a-land-artifact-creature-keeps-its-creature-types.md)
 - [Whether players choose how many to draw before any draws](whether-players-choose-how-many-to-draw-before-any-draws.md)
+- [Whether a milled card put into a library was milled](whether-a-milled-card-put-into-a-library-was-milled.md)

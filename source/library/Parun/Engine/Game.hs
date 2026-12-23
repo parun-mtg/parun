@@ -795,10 +795,10 @@ permute xs order =
 -- Every other prompt site already elides its prompt when the answer is forced,
 -- so only the branch that genuinely asks reaches this.
 --
--- Two prompts come through here and yet offer no optional action, since the
--- rules require the order they ask for (CR 603.3b, 613.7m): they restart only
--- Bookkeeping.sinceQuestion, so a loop asking nothing else is still a draw, at
--- a higher limit.
+-- Three prompts come through here and yet offer no optional action, since the
+-- rules require the order they ask for (CR 603.3b, 613.7m, 401.4): they restart
+-- only Bookkeeping.sinceQuestion, so a loop asking nothing else is still a draw,
+-- at a higher limit.
 -- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
 --
 -- Written once the question is ANSWERED, so asking changes nothing: a replay
@@ -810,6 +810,7 @@ choose p = do
   State.modify' . overBookkeeping $ case p of
     Prompt.OrderTriggers {} -> LoopTally.restartOrdered
     Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
+    Prompt.ArrangeLibraryArrivals {} -> LoopTally.restartOrdered
     _ -> LoopTally.restart
   pure answer
 
@@ -876,13 +877,15 @@ among put question candidates = case candidates of
 
 -- CR 801.16: record that an object this player controls took part in what the
 -- game is doing now (GameState.loopInvolvement). Called where a triggered
--- ability is put on the stack (Parun.Engine.Engine.placeOne), which every cycle
--- of a mandatory loop does: nothing else acts with no player choosing. That
--- call names the ability's controller and, under limited range, the
--- controllers of the continuous effects it would not have triggered without
+-- ability is put on the stack (Parun.Engine.Engine.placeOne) and where a
+-- repeated process ends a run (Parun.Engine.Departure.checkAfterRun), one of
+-- which every cycle of a mandatory loop does. The first names the ability's
+-- controller and, under limited range, the controllers of the continuous
+-- effects it would not have triggered without
 -- (Parun.Engine.Event.Trigger.loopShapers). Under limited range every recorded
 -- event names the controllers of the objects it acts on too
--- (Parun.Engine.Event.Record.involveActedOn).
+-- (Parun.Engine.Event.Record.involveActedOn), and every replacement effect
+-- applied names its controller (Parun.Engine.Event.Core.stepChosen).
 involve :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
 involve pid gs = gs {GameState.loopInvolvement = Map.insert pid (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) (GameState.loopInvolvement gs)}
 

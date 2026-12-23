@@ -859,8 +859,21 @@ checkAfterPass = do
   State.modify' (Game.overBookkeeping LoopTally.passed)
   checkMandatoryLoop
 
+-- CR 104.4b inside a repeated process: count the run an object of this player's
+-- just made, and check. Answers whether the count reached its limit, which ends
+-- the process: the game is a draw, or its loop's players have left it (CR
+-- 104.4f). The scenario
+-- helm-of-obedience-against-wheel-of-sun-and-moon-is-a-draw proves it.
+checkAfterRun :: PlayerId.PlayerId -> Game.Type.Game Bool
+checkAfterRun controller = do
+  State.modify' (Game.overBookkeeping LoopTally.passed . Game.involve controller)
+  over <- State.gets (Maybe.isJust . LoopTally.overrun . GameState.bookkeeping)
+  checkMandatoryLoop
+  pure over
+
 -- Run `body`, a run of state-based action passes each ending in checkAfterPass,
--- under a count of its own.
+-- or of a repeated process each ending in checkAfterRun, under a count of its
+-- own.
 countingPasses :: Game.Type.Game a -> Game.Type.Game a
 countingPasses body = do
   State.modify' (Game.overBookkeeping LoopTally.passesBegan)
