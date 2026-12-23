@@ -183,27 +183,16 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "filter": {
-                              "type": "IsExiledWithSource",
-                              "value": {
-                                "type": "OwnAbilities"
-                              }
-                            },
-                            "zone": "Exile"
-                          },
-                          "slot": "chosen"
-                        }
-                      },
-                      {
                         "type": "MoveToZone",
                         "value": {
                           "origin": "Exile",
                           "ref": {
-                            "type": "InSlot",
-                            "value": "chosen"
+                            "type": "EachCardInExiledPile",
+                            "value": {
+                              "pile": {
+                                "type": "OwnAbilities"
+                              }
+                            }
                           },
                           "riders": {
                             "under": {

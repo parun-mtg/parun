@@ -4520,7 +4520,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 406.1 / 401.2 no card anchors Shares at the exiled pool or the library tops outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any sourcePoolAnchorOffends . snd) pool)
     Spec.assertEqWith s "the anchor sits only where its pool is supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Thought Prison", 2)]
+    assertAuthors s registry pool "each author's anchors are framed" sourcePoolAnchorCounts [("Ashiok's Erasure", 1), ("Cemetery Gatekeeper", 1), ("Cemetery Illuminator", 1), ("Cemetery Protector", 1), ("Circle of Confinement", 1), ("Circu, Dimir Lobotomist", 1), ("Crown of Convergence", 1), ("Exclusion Ritual", 1), ("Extraplanar Lens", 1), ("Godsend", 1), ("Grimoire Thief", 1), ("Invader Parasite", 1), ("Ixalan's Binding", 1), ("Mindreaver", 1), ("Mirror Golem", 1), ("Mourner's Shield", 1), ("Semblance Anvil", 1), ("Skybreen", 1), ("Strata Scythe", 2), ("Thought Prison", 2)]
     -- The rejected side: the anchor in a spell's scry amount, which no source
     -- frames, beside the same anchor in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"

@@ -880,17 +880,25 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
       -- CastOffer's `copied` (Common.castableCopy) to answer.
       -- data/scenarios/guile/cr-707-10a-* prove both copies.
       isCard board oid = maybe True (Game.sourceIsCard . Object.source) (Game.lookupObject oid board)
+      -- CR 607.3: "the exiled card's owner may cast that card" is done for each
+      -- card of the pile, so a caster named as an owner is offered their own
+      -- cards alone. Spell Queller's three-player scenario proves it.
+      theirs pid oid = case caster of
+        PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
+        _ -> True
+      casters = Slots.playerRefPlayers legal resolving source controller gs caster
   -- CR 608.2g names "a player", and a reference resolving to nobody offers the
   -- cast to nobody. CR 400.11: the cards outside the game are the caster's own,
   -- each stood in by an object (Event.holdOwned) the cast brings in.
+  -- CR 101.4: several casters take their offers in APNAP order.
   spells <-
     Foldable.concat
       <$> Traversable.for
-        (Slots.playerRefPlayers legal resolving source controller gs caster)
+        (filter (\pid -> Foldable.elem pid casters) (Game.apnapOrder gs))
         ( \pid -> do
             outside <- if outsideTheGame then Event.holdOwned source pid else pure []
             live <- State.get
-            offerCast runSubgame context evaluate (Common.onePerAdmits legal resolving source controller gs) (filter (\oid -> isCard live oid && affordable live oid) (named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
+            offerCast runSubgame context evaluate (Common.onePerAdmits legal resolving source controller gs) (filter (\oid -> isCard live oid && affordable live oid) (filter (theirs pid) named <> outside)) pid optionality verb (if controlWhileResolving then Just controller else Nothing) repetition copied offer
         )
   -- CR 400.7h: the rest of the effect names the spells, bindObjects's shape.
   Common.bindObjects resolving slot spells

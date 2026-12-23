@@ -114,24 +114,15 @@
                         "value": {
                           "origin": "Exile",
                           "ref": {
-                            "type": "ChosenPermanents",
+                            "type": "EachCardInExiledPile",
                             "value": {
                               "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "IsExiledWithSource",
-                                    "value": {
-                                      "type": "OwnAbilities"
-                                    }
-                                  }
-                                ]
+                                "type": "HasCardType",
+                                "value": "Creature"
                               },
-                              "zone": "Exile"
+                              "pile": {
+                                "type": "OwnAbilities"
+                              }
                             }
                           },
                           "riders": {

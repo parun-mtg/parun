@@ -4610,8 +4610,8 @@ durationFilters duration =
 -- A Modification reaches a Filter two ways: through its layer-7 quantities (a
 -- Count) and through the keyword a layer-6 grant hands out or takes away (CR
 -- 702.29e again). The quantities carry `amounts`: ResolutionAmountFramed where
--- a resolution locks them (Effect.ModifyTarget), Unframed where a static
--- ability re-reads them.
+-- a resolution locks them (Effect.ModifyTarget), AffectedSetFramed where a
+-- static ability re-reads them.
 modificationFilters :: Framing -> Projection.Modification -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 modificationFilters amounts modification = case modification of
   Modification.GainKeyword keyword -> keywordFilters keyword
@@ -4724,7 +4724,7 @@ staticAbilityFilters ability =
     Unframed
     ( fmap ((,) AffectedSetFramed) (affectedFilters (StaticAbility.affected ability))
         <> frame Unframed (Foldable.concatMap durationFilters (Maybe.maybeToList (StaticAbility.lingers ability)))
-        <> Foldable.concatMap (modificationFilters Unframed) (StaticAbility.modifications ability)
+        <> Foldable.concatMap (modificationFilters AffectedSetFramed) (StaticAbility.modifications ability)
     )
     <> frame StandingHostFramed (Foldable.concatMap conditionFilters (Maybe.maybeToList (StaticAbility.condition ability)))
 
@@ -5766,8 +5766,9 @@ blockPermissionFilters permission =
 --     affected set, matched by Parun.Engine.Projection.affectsWith through
 --     affectedContext, which fills Filter.Context.sourceChosenColors and
 --     sourceChosenSubtype (CR 607.2d, Gauntlet of Power, Obelisk of Urd,
---     Teferi's Moat), and a characteristic-defining ability's Counts, read in
---     that context (CR 604.3, Caller of the Hunt).
+--     Teferi's Moat), and a characteristic-defining ability's Counts and a
+--     static modification's, read through SourceContext.sourceContext too (CR
+--     604.3, Caller of the Hunt; CR 607.3, Strata Scythe).
 --   * ActivationCostFramed -- an activated ability's own cost, whose pools in
 --     Parun.Engine.Cost and Parun.Engine.Replacement.matchesPermanent fill the
 --     same two fields off the source (SourceContext.framedBy, Doom Cannon).

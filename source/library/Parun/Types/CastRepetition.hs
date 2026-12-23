@@ -10,7 +10,8 @@ import qualified Parun.Types.UpToCasts as UpToCasts
 -- Shell of the Last Kappa's "cast a spell from among cards exiled with Shell of
 -- the Last Kappa" allows, or the "any number" Fevered Suspicion's "you may cast
 -- any number of spells from among those nonland cards without paying their mana
--- costs" allows.
+-- costs" allows. An offer of "the exiled card" over a linked pile is
+-- @AnyNumber@ too, the permission reaching each card of it (CR 607.3).
 --
 -- @Once@ is a CHOICE among the named cards and a single cast (CR 601.3);
 -- @AnyNumber@ repeats that choice over the cards still on offer until the caster

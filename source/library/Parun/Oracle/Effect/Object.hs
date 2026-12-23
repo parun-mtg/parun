@@ -233,7 +233,8 @@ offeredCopy o
     not (OfferCast.outsideTheGame o),
     OfferCast.caster o == PlayerRef.Relative PlayerRelation.You,
     OfferCast.verb o == PermissionVerb.Cast,
-    OfferCast.repetition o == CastRepetition.Once,
+    -- CR 607.3: "the" exiled card is each card of the pile.
+    OfferCast.repetition o == CastRepetition.AnyNumber,
     OfferCast.copied o,
     not (OfferCast.controlWhileResolving o),
     Maybe.isNothing (OfferCast.slot o),
