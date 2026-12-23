@@ -3000,7 +3000,7 @@ instructionRewriteReadsApplier rewrite = case rewrite of
 
 -- CR 614.6: does applying this effect replace a coin flip with a die roll or a
 -- roll with a flip (Pokey, the Scallywagg), so the funnel that proposed one has
--- to carry out the other? Parun.Engine.Event.Core.flipOneCoin keeps such a row out of
+-- to carry out the other? Parun.Engine.Event.Core.proposeFlips keeps such a row out of
 -- the offer on a road that cannot. A CLASSIFICATION of the row, one arm per
 -- constructor and no wildcard, readsApplier's discipline.
 substitutesAction :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool

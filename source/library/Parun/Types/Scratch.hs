@@ -23,6 +23,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.ThrowResult as ThrowResult
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 
 -- | What is meaningful only while something resolves, enters, is announced or
 -- is checked, held whole as GameState.scratch: each field is empty, Nothing or
@@ -161,6 +162,10 @@ data Scratch = MkScratch
     -- | CR 706.2b: whether an ability activated inside that window asked for
     -- the die to be rerolled or the coin reflipped (Goblin Bookie).
     rethrowRequested :: !Bool,
+    -- | CR 608.2f: the other throws of the instruction being settled, as they
+    -- stand, which a question over one of its throws shows beside it
+    -- (Parun.Engine.Throwing). Empty outside one.
+    thrownBeside :: !(Seq.Seq ThrownBeside.ThrownBeside),
     -- | CR 706.2b: the Die creatures whose reroll is being thrown, which no
     -- ability activated inside that throw may choose to reroll
     -- (Parun.Engine.Resolve.Arms.Damage.rerollShownDie).

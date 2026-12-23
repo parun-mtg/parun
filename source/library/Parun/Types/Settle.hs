@@ -7,6 +7,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Game as Game
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Throw as Throw
 
@@ -28,14 +29,14 @@ data Settle = MkSettle
     -- before the next member's entry applies; the rest wait, and
     -- EntryRun.ThenByPutter's while an event is open.
     entryEffects :: (EntryRun.EntryRun -> Bool) -> Game.Game (),
-    -- | CR 706.1: throw and record a roll settled below Resolve -- Pokey, the
+    -- | CR 706.1: throw a roll settled below Resolve -- Pokey, the
     -- Scallywagg's instead of a coin flip (CR 614.6), the planar die (CR 901.9)
-    -- -- answering the kept results. Nothing where no thrower reaches, which
-    -- keeps Pokey's substitution out of the offer
-    -- (Parun.Engine.Event.Core.flipOneCoin).
-    throwRecorded :: Maybe (Throw.Throw -> Game.Game [Natural.Natural]),
+    -- -- recording it and answering the kept results as its last step. Nothing
+    -- where no thrower reaches, which keeps Pokey's substitution out of the
+    -- offer (Parun.Engine.Event.Core.proposeFlips).
+    throwRecorded :: Maybe (Throw.Throw -> Game.Game (LandedThrow.LandedThrow [Natural.Natural])),
     -- | CR 705.1: the window Goblin Bookie's reflip is activated in, over
-    -- every coin the flipper just flipped and the places of those told apart;
+    -- every coin the flipper flipped at once and the places of those told apart;
     -- answers the place of the coin to flip again, Nothing for none.
     reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural)
   }

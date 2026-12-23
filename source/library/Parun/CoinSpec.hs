@@ -5,7 +5,7 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- Covers: CR 705 FLIPPING A COIN -- Parun.Types.FlipCoin (both of its tallies),
--- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.Core.flipOneCoin and
+-- Parun.Types.CoinReading, Parun.Engine.Coin, Parun.Engine.Event.Core.proposeFlips and
 -- the CR 614.1a replacement over it (Parun.Types.InstructionR, Krark's Thumb),
 -- Parun.Types.StatedFlip, Effect.FlipCoin's arm in Parun.Engine.Resolve, and the
 -- Parun.Types.Prompt / Parun.Types.Response pairs the call and the flip are
@@ -19,7 +19,7 @@
 -- NOT rule 705.2's first sentence as an ENTRY REPLACEMENT (Molten Sentry), which
 -- is proved in Parun.ReplacementSpec beside the rest of the CR 614.1c family. It
 -- appears here twice: in the CR 705.3 group, because rule 705.3 is the one rule
--- both roads have to obey and Parun.Engine.Event.Core.flipOneCoin is the one road they
+-- both roads have to obey and Parun.Engine.Event.Core.proposeFlips is the one road they
 -- share, and
 -- as an EFFECT in the face-reading group below (Odds), which is the same
 -- sentence on the other road.
@@ -176,9 +176,9 @@ faceReadingSpec s registry = Spec.describe s "FlipCoin read for its face (CR 705
 -- lose, this creature deals 3 damage to that player."; Oracle text via
 -- api.scryfall.com 2026-09-02). Its ruling ties each flip to one opponent
 -- ("deals 3 damage to the appropriate player for each lost flip"), so the card
--- is a ForEach over the opponents with a one-coin flip in the body, then a loop
--- apiece for the draws and the damage (CR 608.2e), each reading that opponent's
--- own flip (Parun.Types.Binding's perMember).
+-- is one instruction flipping a coin per opponent (Parun.Types.FlipCoin's
+-- `each`), then the draws for the opponents whose flip was won and the damage to
+-- those whose flip was lost (CR 608.2e).
 --
 -- THREE SEATS, because the card ranges over opponents and two flips are what
 -- separates the lost tally from the won one: with bob's flip lost and carol's
@@ -197,7 +197,7 @@ mutalithBoard s registry = do
   let stocked = snd (S.addLibraryCard maiden S.alice (snd (S.addLibraryCard maiden S.alice S.threePlayerGame)))
   pure (snd (S.entersWithTrigger beast S.alice (atLife S.carol 16 stocked)))
 
--- Every call is heads; the faces are pinned by index, in the order the loop
+-- Every call is heads; the faces are pinned by index, in the order the flip
 -- visits the opponents (APNAP from alice: bob, then carol). A pure answerer
 -- cannot tell the two flips apart, so this one counts them.
 mutalithAnswer :: [CoinFace.CoinFace] -> Prompt.Prompt r -> State.State Int r

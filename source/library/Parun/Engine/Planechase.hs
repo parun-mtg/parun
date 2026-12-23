@@ -33,6 +33,7 @@ import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -46,6 +47,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -462,25 +464,25 @@ roll perform pid = do
   Monad.when (canRoll pid before) $ do
     noSource <- State.state Game.freshObjectId
     paid <- Cost.payAction perform before (PaymentSubject.ForNeither Nothing ManaNarrowing.none) 0 pid noSource (rollCost pid before)
-    Foldable.for_ paid $ \_ -> Foldable.for_ (Settle.throwRecorded (ManaAbilityPerformer.settle perform)) $ \thrown ->
-      rollFor thrown PlanarRollCause.SpecialAction pid
+    Foldable.for_ paid $ \_ -> Foldable.for_ (Settle.throwRecorded (ManaAbilityPerformer.settle perform)) $ \throw ->
+      rollFor throw PlanarRollCause.SpecialAction pid
 
 -- | CR 901.9 / 901.9a-d: `pid` rolls the planar die, for the special action or
 -- an effect (Fractured Powerstone), through CR 706.2's modifiers from other
--- sources (`thrown`, Resolve.Effect.throwRecorded, which records
+-- sources (`throw`, Resolve.Effect.throwRecorded, which records
 -- PlayerAction.RollDice, CR 901.9d). The final face records PlanarDieRolled,
 -- which CR 901.8's planeswalking ability triggers on, and for the chaos symbol
 -- ChaosEnsued, which CR 311.7's chaos abilities trigger on; each reroll
 -- recorded a PlanarDieRolled with no face first
 -- (Resolve.Effect.throwSettled's `recordRerolls`). Outside a Planechase game
 -- nothing is rolled (Fractured Powerstone's ruling).
-rollFor :: (Throw.Throw -> Game.Type.Game [Natural.Type.Natural]) -> PlanarRollCause.PlanarRollCause -> PlayerId.PlayerId -> Game.Type.Game ()
-rollFor thrown cause pid = do
+rollFor :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])) -> PlanarRollCause.PlanarRollCause -> PlayerId.PlayerId -> Game.Type.Game ()
+rollFor throw cause pid = do
   planechase <- State.gets isPlanechase
   Monad.when planechase $ do
-    kept <- thrown Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
+    kept <- Throwing.together . pure $ throw Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
     -- Exactly one: nothing adds a die to the planar die's roll.
-    Foldable.for_ (Maybe.listToMaybe kept) $ \rolled -> do
+    Foldable.for_ (Maybe.listToMaybe (Foldable.concat kept)) $ \rolled -> do
       let face = faceOf rolled
       chaos <- State.gets (PlayerEffect.isChaosRoll pid face)
       State.modify' (Event.recordEvent (GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled pid (Just face) cause)))

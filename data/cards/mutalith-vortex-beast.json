@@ -49,18 +49,9 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "FlipCoin",
                         "value": {
-                          "body": [
-                            {
-                              "type": "FlipCoin",
-                              "value": {
-                                "misses": "lost",
-                                "slot": "won"
-                              }
-                            }
-                          ],
-                          "ref": {
+                          "each": {
                             "type": "Players",
                             "value": {
                               "players": {
@@ -69,7 +60,8 @@
                               }
                             }
                           },
-                          "slot": "opponent"
+                          "misses": "lost",
+                          "slot": "won"
                         }
                       },
                       {
@@ -84,8 +76,8 @@
                                   "value": "You"
                                 },
                                 "quantity": {
-                                  "type": "InSlot",
-                                  "value": "won"
+                                  "type": "Literal",
+                                  "value": 1
                                 }
                               }
                             }
@@ -95,8 +87,8 @@
                             "type": "Players",
                             "value": {
                               "players": {
-                                "type": "Relative",
-                                "value": "Opponent"
+                                "type": "EachInSlot",
+                                "value": "won"
                               }
                             }
                           },
@@ -104,55 +96,25 @@
                         }
                       },
                       {
-                        "type": "ForEach",
+                        "type": "DealDamage",
                         "value": {
-                          "body": [
+                          "parts": [
                             {
-                              "type": "DealDamage",
-                              "value": {
-                                "parts": [
-                                  {
-                                    "quantity": {
-                                      "type": "Plus",
-                                      "value": {
-                                        "left": {
-                                          "type": "InSlot",
-                                          "value": "lost"
-                                        },
-                                        "right": {
-                                          "type": "Plus",
-                                          "value": {
-                                            "left": {
-                                              "type": "InSlot",
-                                              "value": "lost"
-                                            },
-                                            "right": {
-                                              "type": "InSlot",
-                                              "value": "lost"
-                                            }
-                                          }
-                                        }
-                                      }
-                                    },
-                                    "ref": {
-                                      "type": "InSlot",
-                                      "value": "opponent"
-                                    }
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 3
+                              },
+                              "ref": {
+                                "type": "Players",
+                                "value": {
+                                  "players": {
+                                    "type": "EachInSlot",
+                                    "value": "lost"
                                   }
-                                ]
+                                }
                               }
                             }
-                          ],
-                          "ref": {
-                            "type": "Players",
-                            "value": {
-                              "players": {
-                                "type": "Relative",
-                                "value": "Opponent"
-                              }
-                            }
-                          },
-                          "slot": "opponent"
+                          ]
                         }
                       }
                     ]

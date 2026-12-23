@@ -22,58 +22,48 @@
                     "type": "RepeatIf",
                     "value": {
                       "condition": {
-                        "type": "Any",
-                        "value": [
-                          {
-                            "type": "Compares",
-                            "value": {
-                              "comparison": "AtLeast",
-                              "measured": {
-                                "type": "InSlot",
-                                "value": "yourTails"
-                              },
-                              "threshold": {
-                                "type": "Literal",
-                                "value": 1
-                              }
-                            }
+                        "type": "Compares",
+                        "value": {
+                          "comparison": "AtLeast",
+                          "measured": {
+                            "type": "BoundCount",
+                            "value": "tails"
                           },
-                          {
-                            "type": "Compares",
-                            "value": {
-                              "comparison": "AtLeast",
-                              "measured": {
-                                "type": "InSlot",
-                                "value": "theirTails"
-                              },
-                              "threshold": {
-                                "type": "Literal",
-                                "value": 1
-                              }
-                            }
+                          "threshold": {
+                            "type": "Literal",
+                            "value": 1
                           }
-                        ]
+                        }
                       },
                       "ifHolds": [],
                       "process": [
                         {
                           "type": "FlipCoin",
                           "value": {
-                            "misses": "yourTails",
-                            "reading": "Heads",
-                            "slot": "yourHeads"
-                          }
-                        },
-                        {
-                          "type": "FlipCoin",
-                          "value": {
-                            "flipper": {
-                              "type": "InSlot",
-                              "value": "target"
+                            "each": {
+                              "type": "Players",
+                              "value": {
+                                "players": {
+                                  "type": "Candidate"
+                                }
+                              }
                             },
-                            "misses": "theirTails",
+                            "flipper": {
+                              "type": "Together",
+                              "value": [
+                                {
+                                  "type": "Relative",
+                                  "value": "You"
+                                },
+                                {
+                                  "type": "InSlot",
+                                  "value": "target"
+                                }
+                              ]
+                            },
+                            "misses": "tails",
                             "reading": "Heads",
-                            "slot": "theirHeads"
+                            "slot": "heads"
                           }
                         },
                         {
@@ -82,27 +72,17 @@
                             "parts": [
                               {
                                 "quantity": {
-                                  "type": "InSlot",
-                                  "value": "yourTails"
+                                  "type": "Literal",
+                                  "value": 1
                                 },
                                 "ref": {
                                   "type": "Players",
                                   "value": {
                                     "players": {
-                                      "type": "Relative",
-                                      "value": "You"
+                                      "type": "EachInSlot",
+                                      "value": "tails"
                                     }
                                   }
-                                }
-                              },
-                              {
-                                "quantity": {
-                                  "type": "InSlot",
-                                  "value": "theirTails"
-                                },
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "target"
                                 }
                               }
                             ]

@@ -1204,8 +1204,8 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             bindingsOf gs = maybe Map.empty Object.bindings (Game.lookupObject resolving gs)
             -- What an EARLIER loop of this resolution bound for this member
             -- (Binding.perMember), back in scope while this loop considers it: "that
-            -- player" a sentence later. Mutalith Vortex Beast's damage reads the flip
-            -- each opponent's own iteration lost. Never a name this body defines.
+            -- player" a sentence later. Liege of the Hollows' tokens read what each
+            -- player's own iteration paid. Never a name this body defines.
             earlier = Map.filter (Maybe.isJust . Binding.Type.perMember) (Map.withoutKeys (bindingsOf gsRun) bodyDefined)
             inherited member = Map.mapMaybe (\binding -> fmap (\n -> binding {Binding.Type.amount = Just n}) (Map.lookup member =<< Binding.Type.perMember binding)) earlier
             -- An amount is read back off `source` ahead of the resolving object

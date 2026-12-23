@@ -63,6 +63,7 @@ import qualified Parun.Engine.Resolve.Arms.Objects as Objects
 import qualified Parun.Engine.Resolve.Arms.Zones as Zones
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -116,6 +117,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
@@ -184,6 +186,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.ThrowResult as ThrowResult
+import qualified Parun.Types.ThrownBeside as ThrownBeside
 import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerSource as TriggerSource
@@ -734,7 +737,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.ChooseCastSpell payload -> Damage.chooseCastSpell resolving source controller legal payload
   Effect.ChoosePermanents payload -> Damage.choosePermanents resolving source controller legal payload
   Effect.ChooseGroup payload -> Damage.chooseGroup resolving source controller legal payload
-  Effect.RollDie payload -> Damage.rollDieArm throwDice runSubgame resolving source controller legal payload
+  Effect.RollDie payload -> Damage.rollDieArm proposeDice runSubgame resolving source controller legal payload
   Effect.Rethrow -> Damage.rethrow throwDice runSubgame resolving controller
   Effect.RerollStoredResults payload -> Damage.rerollStoredResults throwDice runSubgame resolving source controller legal payload
   Effect.FlipCoin payload -> Damage.flipCoinArm settleWith runSubgame resolving source controller legal chosen payload
@@ -1349,27 +1352,36 @@ rollToVisit runSubgame pid = do
 -- -- nothing where it was neither.
 throwDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])
 throwDice runSubgame controller sides named ignore perDie = do
+  throw <- proposeDice runSubgame controller sides named ignore perDie
+  -- Exactly one answer, the one throw's.
+  Foldable.fold . Maybe.listToMaybe <$> Throwing.together [throw]
+
+-- | `throwDice` in steps, for the dice several players throw at once (CR
+-- 608.2f, Parun.Engine.Throwing): the outer settles CR 614's loop, the inner
+-- lands the dice.
+proposeDice :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])))
+proposeDice runSubgame controller sides named ignore perDie = do
   settled <- Event.proposeDiceRoll (reflipWindow runSubgame) controller sides named ignore
-  case settled of
-    Left flipped -> do
+  pure $ case settled of
+    Left land -> flip fmap land . LandedThrow.finishing $ \flipped -> do
       Foldable.for_ flipped (State.modify' . Event.recordEvent . snd)
       pure (fmap fst flipped, fmap (const (controller, [])) flipped, [])
-    Right roll -> do
+    Right roll ->
       -- A roll standing for Pokey's flip throws with no modifier of the
       -- instruction's own, throwRecorded's reason: the flip named none, and
       -- the instruction sees only the 1 or 20 the face is read as.
-      (results, throwers) <- throwSettled runSubgame roll (if Throw.instead roll then pure 0 else perDie)
-      let readBack = if Throw.instead roll then Maybe.mapMaybe (fmap Event.resultOfFace . Event.faceOfResult) results else results
-      pure (readBack, throwers, results)
+      let readBack results = if Throw.instead roll then Maybe.mapMaybe (fmap Event.resultOfFace . Event.faceOfResult) results else results
+       in fmap
+            (LandedThrow.finishing (\(results, throwers) -> pure (readBack results, throwers, results)))
+            (throwSettled runSubgame roll (if Throw.instead roll then pure 0 else perDie))
 
 -- | CR 706.1: a roll settled below Resolve, thrown through `throwSettled` and
--- recorded -- the CR 706 road Parun.Engine.Event.Core.flipOneCoin and
+-- recorded -- the CR 706 road Parun.Engine.Event.Core.proposeFlips and
 -- Parun.Engine.Planechase.roll cannot reach. Pokey, the Scallywagg's roll
 -- instead of a coin flip, and the planar die (CR 901.9). No modifier of the
 -- instruction's own: neither names one.
-throwRecorded :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game [Natural.Type.Natural]
-throwRecorded runSubgame roll = do
-  (results, throwers) <- throwSettled runSubgame roll (pure 0)
+throwRecorded :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type.Natural])
+throwRecorded runSubgame roll = flip fmap (throwSettled runSubgame roll (pure 0)) . LandedThrow.finishing $ \(results, throwers) -> do
   Monad.unless (Foldable.null results) $ case Throw.kind roll of
     -- CR 901.9d: a roll of dice, but no number came up for "whenever you roll
     -- a 6" to read.
@@ -1459,12 +1471,14 @@ settledSlots closed held slots =
 
 -- | `throwDice` once CR 614.1a's loop has settled the roll: how many dice to
 -- throw, which to keep, and how many of the lowest CR 706.6 then ignores
--- (Parun.Types.Throw).
-throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])])
+-- (Parun.Types.Throw). Throwing them is the action; the offers, CR 706.6's
+-- ignore and the adjustments are the steps it leaves (LandedThrow), so dice
+-- another player throws at the same time have landed by then.
+throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])]))
 throwSettled runSubgame roll perDie = do
   let controller = Throw.thrower roll
       -- Unreachable for coins: both funnels settle a flip themselves
-      -- (Event.settleCoins), so a thrower is handed dice alone.
+      -- (Event.flipSettled), so a thrower is handed dice alone.
       sides = case Throw.kind roll of
         ThrowKind.Dice n -> n
         ThrowKind.Coins -> 1
@@ -1588,27 +1602,30 @@ throwSettled runSubgame roll perDie = do
       -- cr-706-2b-the-roller-turns-to-another-die-after-monitor-monitor-s-reroll
       -- proves it.
       --
-      -- `next` is the `key` the next reroll of several dice takes.
-      offeringAll next slots = do
+      -- `next` is the `key` the next reroll of several dice takes, and `taken`
+      -- whether an offer has been; both are answered with the places the offers
+      -- leave, still open, since a throw made beside this one may yet change
+      -- the board (Parun.Engine.Throwing.offering).
+      offeringAll taken next slots = do
         let dice = Foldable.concatMap slotDice slots
-            settle = fmap snd (settledSlots closed Map.empty slots)
+            settle = (taken, next, slots)
         candidates <- fmap (unrepeated (ownDice slots) . Foldable.concat) (traverse candidatesOver (zip [0 :: Natural.Type.Natural ..] dice))
         several <- severalOver dice
         let dieOf = either (const Nothing) (\reached -> case reached of [(index, natural, _)] -> Just (index, natural); _ -> Nothing)
         effect <- Dice.pickModifier controller dieOf (fmap (\(payer, stated, reached) -> (payer, stated, Right reached)) (effectsOf candidates) <> several)
         case effect of
-          Just ((payer, stated, Left (offer, reached)), _) -> rerollingDice next slots dice payer stated offer reached
+          Just ((payer, stated, Left (offer, reached)), _) -> rerollingDice taken next slots dice payer stated offer reached
           Just ((payer, stated, Right reached), _) -> do
             picked <- Dice.pickModifier payer (\(index, natural, _) -> Just (index, natural)) (fmap (\die -> (payer, stated, die)) reached)
             case (picked, picked >>= \((_, _, (index, _, _)), _) -> Maybe.listToMaybe (List.genericDrop index dice)) of
               (Just ((_, _, (index, natural, kind)), _), Just (Right (byNumber, thrower, _, declined, finish))) -> do
                 outcome <- takeOffer (shownDice natural dice) index thrower natural payer stated kind
                 case outcome of
-                  Nothing -> offeringAll next (replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, kind) : declined, finish)) slots)
-                  Just rerolled -> offeringAll next (replacingDie index (finishingSlot finish rerolled) slots)
+                  Nothing -> offeringAll taken next (replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, kind) : declined, finish)) slots)
+                  Just rerolled -> offeringAll True next (replacingDie index (finishingSlot finish rerolled) slots)
               -- A candidate naming no open die is unreachable.
-              _ -> settle
-          Nothing -> settle
+              _ -> pure settle
+          Nothing -> pure settle
       -- A candidate over a die is dropped where an earlier die is its twin and
       -- carries the same candidate: rerolling either leaves the same board, so
       -- the pick would be among options nothing tells apart. Twins are two of
@@ -1733,7 +1750,8 @@ throwSettled runSubgame roll perDie = do
                 -- happened, its rerolls included, so neither did the flip
                 -- standing in for one
                 -- (docs/decisions/whether-a-coin-flipped-for-an-ignored-dies-reroll-was-flipped.md).
-                Left flipped -> do
+                Left land -> do
+                  flipped <- land >>= Throwing.alone
                   landed <- State.gets Trigger.battlefieldCandidates
                   pure (fmap (\(result, event) -> opened False by result (\(thrower, natural, rolls, pending) -> (thrower, natural, rolls, foldMap (\e -> [(stamp, Nothing, Left e, landed)]) event <> pending))) (padded (1, Nothing) (fmap (fmap Just) flipped)))
                 Right again
@@ -1960,9 +1978,9 @@ throwSettled runSubgame roll perDie = do
       -- from it (TakenDie). The scenario
       -- cr-706-2b-a-reroll-of-dice-apart-under-barbarian-class-takes-their-places
       -- proves it.
-      rerollingDice next slots dice payer stated offer reached = case NonEmpty.nonEmpty reached of
+      rerollingDice already next slots dice payer stated offer reached = case NonEmpty.nonEmpty reached of
         -- Unreachable: `severalOver` offers only a modifier with a die to reach.
-        Nothing -> offeringAll next slots
+        Nothing -> offeringAll already next slots
         Just shown ->
           let declining (index, _) held = case List.genericDrop index dice of
                 Right (byNumber, thrower, natural, declined, finish) : _ -> replacingDie index (OpenDie (byNumber, thrower, natural, (payer, stated, Left offer) : declined, finish)) held
@@ -1976,7 +1994,7 @@ throwSettled runSubgame roll perDie = do
                   let kept = Set.filter (< List.genericLength reached) chosen
                   pure (if Set.null kept then Nothing else Just kept)
                 case taken of
-                  Nothing -> offeringAll next (Foldable.foldr declining slots reached)
+                  Nothing -> offeringAll already next (Foldable.foldr declining slots reached)
                   Just chosen -> do
                     State.modify' (Dice.spendLimit stated offer)
                     let targets = fmap (fst . List.genericIndex reached) (Set.toAscList chosen)
@@ -1989,7 +2007,7 @@ throwSettled runSubgame roll perDie = do
                           ([RerolledDice inner keep], first : others@(_ : _)) -> (first, SharedDice next (RerolledDice inner (fmap (zipWith ($) finishes) . keep))) : fmap (\index -> (index, TakenDie next)) others
                           _ -> zip targets (zipWith finishingSlot finishes thrown)
                     -- The last place first, so each place's index still holds.
-                    offeringAll (next + 1) (Foldable.foldr (uncurry replacingDie) slots placed)
+                    offeringAll True (next + 1) (Foldable.foldr (uncurry replacingDie) slots placed)
       -- The roll's units again, `flat` cut back to their sizes.
       regroup units flat = case units of
         [] -> []
@@ -2091,17 +2109,48 @@ throwSettled runSubgame roll perDie = do
             <> fmap (\(_, _, entry, _) -> either id (uncurry (Common.settledResult RollReading.NaturalResult)) entry) pending,
           fmap fst (filter (\(_, stamp) -> Foldable.any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
+      -- The offers are begun again only where a throw made at the same time has
+      -- changed (Parun.Engine.Throwing.offering). A static offer declined stays
+      -- so, Monitor Monitor's ruling having its payer decide "right after you
+      -- monitor the result"; an ability activated "any time it makes sense"
+      -- (Goblin Bookie) may be activated now
+      -- (docs/decisions/whether-an-offer-declined-stands-once-another-throw-changes.md).
+      -- The scenario
+      -- cr-101-4d-a-reroll-declined-is-offered-again-once-another-player-rerolls
+      -- proves it.
+      reopened slot = case slot of
+        OpenDie (byNumber, thrower, natural, declined, finish) -> OpenDie (byNumber, thrower, natural, filter (\(_, _, kind) -> either (const True) (const False) kind) declined, finish)
+        DoneDie _ -> slot
+        RerolledDice dice settle -> RerolledDice (fmap reopened dice) settle
+        SharedDice key inner -> SharedDice key (reopened inner)
+        TakenDie _ -> slot
+      shownAs = ThrownBeside.MkThrownBeside controller . fmap ThrowResult.DieCameUp
+      landedDice thrownFaces landed next slots =
+        LandedThrow.MkLandedThrow
+          { LandedThrow.showing = shownAs (fmap (either (\(_, number, _, _) -> number) (\(_, _, number, _, _) -> number)) (Foldable.concatMap slotDice slots)),
+            LandedThrow.offers = do
+              (taken, next', slots') <- offeringAll False next (fmap reopened slots)
+              pure (taken, landedDice thrownFaces landed next' slots'),
+            LandedThrow.keep = do
+              (_, done) <- settledSlots closed Map.empty slots
+              kept <- settling True roll perDie thrownFaces landed done
+              recordRerolls (foldMap (\((_, _, _, pending), _) -> pending) kept)
+              let totals = fmap (\((total, _, _, _), _) -> total) kept
+              -- CR 706.6 before the second step: an ignored roll is one "no
+              -- effects apply to", so it is not offered for an adjustment.
+              pure
+                ( shownAs (fmap Integer.toNaturalSaturating totals),
+                  do
+                    -- CR 107.1b once, on the final figure, after every
+                    -- modifier: The Deck of Many Things' natural 3, four cards
+                    -- in hand and a shift up is a 0, not a 1 (Parun.DiceSpec's
+                    -- "CR 706.2 a shift applies to the unclamped sum").
+                    results <- fmap (fmap Integer.toNaturalSaturating) (adjusting totals)
+                    pure (shownAs results, (results, fmap (\((_, thrower, faces, _), _) -> (thrower, faces)) kept))
+                )
+          }
   (thrownFaces, landed, dice) <- throwing roll
-  kept <- offeringAll (0 :: Natural.Type.Natural) dice >>= settling True roll perDie thrownFaces landed
-  recordRerolls (foldMap (\((_, _, _, pending), _) -> pending) kept)
-  -- CR 706.6 before the second step: an ignored roll is one "no effects apply
-  -- to", so it is not offered for an adjustment.
-  --
-  -- CR 107.1b once, on the final figure, after every modifier: The Deck of
-  -- Many Things' natural 3, four cards in hand and a shift up is a 0, not a 1
-  -- (Parun.DiceSpec's "CR 706.2 a shift applies to the unclamped sum").
-  results <- fmap (fmap Integer.toNaturalSaturating) (adjusting (fmap (\((total, _, _, _), _) -> total) kept))
-  pure (results, fmap (\((_, thrower, faces, _), _) -> (thrower, faces)) kept)
+  pure (landedDice thrownFaces landed (0 :: Natural.Type.Natural) dice)
 
 -- What Parun.Engine.Cost reaches through the Parun.Types.ManaAbilityPerformer
 -- parameter: CR 405.6c's other effects of the activated mana ability being paid,
@@ -2327,7 +2376,7 @@ windowAbilities opened =
 
 -- | CR 705.1's coins, every one flipped and none yet read: the window Goblin
 -- Bookie's "reflip any coin" is activated in, answering the place of the coin
--- to be flipped again (Parun.Engine.Event.Flip.settleCoins does it), Nothing for
+-- to be flipped again (Parun.Engine.Event.Flip.flipSettled does it), Nothing for
 -- none. The flipper picks which standing activation is offered next,
 -- throwSettled's `offeringAll` without its static offers, since no printing
 -- offers a reflip but this window's; its payer then picks the coin it reaches

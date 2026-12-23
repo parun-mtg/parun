@@ -320,6 +320,7 @@ withoutAnnouncement before entry between closed =
         loopTrail <- one (TurnRegisters.loopTrail . GameState.turn)
         throwing <- one (Scratch.throwing . GameState.scratch)
         rethrowRequested <- one (Scratch.rethrowRequested . GameState.scratch)
+        thrownBeside <- one (Scratch.thrownBeside . GameState.scratch)
         rerolling <- one (Scratch.rerolling . GameState.scratch)
         pendingShuffles <- one (Scratch.pendingShuffles . GameState.scratch)
         replacementAcquisitions <- mapOf (Scratch.replacementAcquisitions . GameState.scratch)
@@ -418,6 +419,7 @@ withoutAnnouncement before entry between closed =
                     Scratch.choosingLoops = choosingLoops,
                     Scratch.throwing = throwing,
                     Scratch.rethrowRequested = rethrowRequested,
+                    Scratch.thrownBeside = thrownBeside,
                     Scratch.rerolling = rerolling,
                     Scratch.pendingShuffles = pendingShuffles,
                     Scratch.activating = activating,
