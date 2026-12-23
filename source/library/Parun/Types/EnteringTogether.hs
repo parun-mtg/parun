@@ -4,6 +4,7 @@ module Parun.Types.EnteringTogether where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.ObjectId as ObjectId
@@ -22,17 +23,19 @@ data EnteringTogether = MkEnteringTogether
     -- | CR 614.1a: what each token replacement's controller answered for this
     -- action's creations, the permanent a copying one copies, and the index of
     -- the token kind one offering several substitutes, so the one event is
-    -- asked about once (Parun.Engine.Event.Core.apply's TokenR arm).
+    -- asked about once and given one TokenPlus.One
+    -- (Parun.Engine.Event.Core.apply's TokenR arm).
     substitutions :: Map.Map CandidateId.CandidateId (OptionalDecision.OptionalDecision, Maybe ObjectId.ObjectId, Natural.Natural),
     -- | CR 616.1: the replacements each player has applied to this action's
     -- token creations, first applied first, so the one event keeps one order
-    -- (Parun.Engine.Event.Step.inCreationOrder). Keyed by every player the action
-    -- would create a token for, a row applied or not
+    -- (Parun.Engine.Event.Step.inCreationOrder).
+    creationOrder :: Map.Map PlayerId.PlayerId (Seq.Seq CandidateId.CandidateId),
+    -- | CR 614.1a: the players who would create a token in this action
     -- (Parun.Engine.Event.Record.noteWouldCreate).
-    creationOrder :: Map.Map PlayerId.PlayerId (Seq.Seq CandidateId.CandidateId)
+    creators :: Set.Set PlayerId.PlayerId
   }
   deriving (Eq, Ord, Show)
 
 -- | Nothing has entered yet.
 empty :: EnteringTogether
-empty = MkEnteringTogether Seq.empty Seq.empty Map.empty Map.empty
+empty = MkEnteringTogether Seq.empty Seq.empty Map.empty Map.empty Set.empty

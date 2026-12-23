@@ -4,6 +4,7 @@ module Parun.Codec.EnteringTogetherSpec where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.EnteringTogether as EnteringTogether
 import qualified Parun.JsonCodec.Common as Common
@@ -28,9 +29,10 @@ spec s = Spec.describe s "Parun.Codec.EnteringTogether" $ do
         { EnteringTogether.arrivals = Seq.fromList [ObjectId.MkObjectId 7, ObjectId.MkObjectId 4],
           EnteringTogether.minted = Seq.singleton (ObjectId.MkObjectId 4),
           EnteringTogether.substitutions = Map.empty,
-          EnteringTogether.creationOrder = Map.empty
+          EnteringTogether.creationOrder = Map.empty,
+          EnteringTogether.creators = Set.singleton (PlayerId.MkPlayerId 1)
         }
-      " {\"arrivals\":[7,4],\"minted\":[4]} "
+      " {\"arrivals\":[7,4],\"minted\":[4],\"creators\":[1]} "
   -- CR 614.1a: a token row's controller chose to copy object 9 instead.
   Spec.it s "a batch a token replacement answered for" $
     Common.assertCodec

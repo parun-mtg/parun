@@ -19,6 +19,9 @@
             "type": "TokenR",
             "value": {
               "matching": {
+                "creator": {
+                  "type": "You"
+                },
                 "whatToken": {
                   "type": "Or",
                   "value": [
@@ -35,9 +38,6 @@
                       "value": "Treasure"
                     }
                   ]
-                },
-                "whose": {
-                  "type": "You"
                 }
               },
               "plus": {

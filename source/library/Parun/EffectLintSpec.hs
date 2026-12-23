@@ -628,14 +628,14 @@ printedBoxOffends card =
         )
     )
 
--- CR 614.1a: a token replacement that neither scales nor adds a lot replaces the
--- event with itself, which no printing says. Both fields are elided on the
--- wire, so the codec cannot refuse the pair; card data is held to it here.
+-- CR 614.1a: a token replacement that neither scales, adds a lot nor takes
+-- control replaces the event with itself, which no printing says. The fields are
+-- elided on the wire, so the codec cannot refuse such a row; card data is held to it here.
 --
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 idleTokenRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 idleTokenRowOffends replacement = case replacement of
-  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus _) -> Maybe.isNothing scaling && Maybe.isNothing plus
+  ReplacementEffect.TokenR (TokenR.MkTokenR _ scaling plus underYourControl _) -> Maybe.isNothing scaling && Maybe.isNothing plus && not underYourControl
   ReplacementEffect.DamageR {} -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -4731,20 +4731,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventRemovingCounters CounterKind.PlusOnePlusOne)) printed) "the same row removing +1/+1 counters is rejected"
     Spec.assertBool s (Foldable.any (optionalDamageOffends . rewritten (DamageRewrite.PreventUpTo CeilingSpan.AcrossRecipients (Quantity.Type.Literal 1))) printed) "and the same row spanning recipients is rejected"
   -- CR 614.1a: a token row has to DO something. See idleTokenRowOffends.
-  Spec.it s "no card prints a token replacement that neither scales nor appends" $ do
+  Spec.it s "no card prints a token replacement that neither scales, appends nor takes control" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any idleTokenRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: Doubling Season, Queen Allenal of
     -- Ruadach, Quina, Qu Gourmet and Case of the Pilfered Proof print token
     -- rows.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any isTokenR . CardSpec.surveyedReplacementEffects) . snd) pool) "the pool has a card printing a token replacement"
-    Spec.assertEqWith s "and every one of them scales or appends" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "and every one of them scales, appends or takes control" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, proven against Queen Allenal rather than a card
   -- file, exactly as the rider lint above is.
   Spec.it s "the lint itself catches a token row that does nothing" $ do
     queen <- S.printingOf s registry "Queen Allenal of Ruadach"
     let printed = CardSpec.cardReplacementEffects (S.combinedFace queen)
         idle replacement = case replacement of
-          ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern Nothing Nothing optional)
+          ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern _ _ underYourControl optional) -> ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern Nothing Nothing underYourControl optional)
           other -> other
     Spec.assertBool s (Foldable.any isTokenR printed) "setup: the Queen prints a token row"
     Spec.assertBool s (not (Foldable.any idleTokenRowOffends printed)) "the real Queen appends a Soldier"

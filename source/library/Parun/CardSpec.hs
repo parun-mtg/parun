@@ -5431,7 +5431,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   -- CR 111.1: what the token being created is (Queen Allenal of Ruadach's
   -- "creature tokens"). The appended token's own Filters are the MINTED
   -- object's, and reach the sweep through replacementMintedCards instead.
-  ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern scaling plus _) -> unframed (TokenPattern.whatToken tokenPattern : foldMap tokenPlusFilters plus) <> foldMap scalingFilters scaling
+  ReplacementEffect.TokenR (TokenR.MkTokenR tokenPattern scaling plus _ _) -> unframed (TokenPattern.whatToken tokenPattern : foldMap tokenPlusFilters plus) <> foldMap scalingFilters scaling
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR turnUpPattern _ _ turnUpRewrite) -> unframed [turnUpPattern] <> turnUpRewriteFilters turnUpRewrite
   ReplacementEffect.AttachR (AttachR.MkAttachR attachPattern (AttachRewrite.AsCopy asCopy)) -> unframed [attachPattern] <> asCopyFilters asCopy
   ReplacementEffect.AttachR (AttachR.MkAttachR attachPattern (AttachRewrite.ChooseQuality quality)) -> unframed [attachPattern] <> chosenQualityFilters quality

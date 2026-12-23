@@ -114,10 +114,11 @@ data ProposedEvent
     -- Parun.Types.PlayerCounterKind is its own type. One arm would have to admit
     -- a +1/+1 counter on a player.
     WouldPutPlayerCounters CounterCause.CounterCause PlayerId.PlayerId (Map.Map PlayerCounterKind.PlayerCounterKind Natural.Natural)
-  | -- | CR 111.1: this player would create these tokens, lot by lot. A sequence
-    -- of lots rather than one card and a count so that a CR 614.1a append
-    -- (Parun.Types.TokenR.plus) stays inside the ONE event a later row scales.
-    WouldCreateTokens PlayerId.PlayerId (Seq.Seq TokenLot.TokenLot)
+  | -- | CR 111.1 / 111.2: the first player would create these tokens, lot by
+    -- lot, under the second's control (Parun.Types.TokenR.underYourControl). A
+    -- sequence of lots rather than one card and a count so that a CR 614.1a
+    -- append (Parun.Types.TokenR.plus) stays inside the ONE event a later row scales.
+    WouldCreateTokens PlayerId.PlayerId PlayerId.PlayerId (Seq.Seq TokenLot.TokenLot)
   | -- | CR 500.11 / 614.10: a step, phase or turn would begin, on this
     -- player's turn.
     --

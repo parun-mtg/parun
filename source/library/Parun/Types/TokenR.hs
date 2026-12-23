@@ -21,6 +21,9 @@ data TokenR card = MkTokenR
     -- row scales it along with the rest, and the riders of the creating effect
     -- reach it.
     plus :: Maybe (TokenPlus.TokenPlus card),
+    -- | CR 616.1b: the tokens are created under the control of the row's
+    -- controller instead (Crafty Cutpurse); who creates them stands.
+    underYourControl :: Bool,
     -- | CR 614.1a's "you may instead" (Mirrormind Crown), asked of the row's
     -- controller as it applies; ZoneChangeR.optional's twin.
     optional :: Bool

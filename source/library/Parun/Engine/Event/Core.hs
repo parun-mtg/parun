@@ -3906,11 +3906,18 @@ apply settle batch applied batchPrevented candidate event =
     -- event to the row (Event.together), so its first answer stands for the
     -- rest: EnteringTogether.substitutions, Jinnie Fay's kind included
     -- (data/scenarios/jinnie-fay-s-kind-picked-once-holds-for-every-creation-of-multiversal-incursion.json).
-    -- Its place among the rows stands too (inCreationOrder).
-    (ReplacementEffect.TokenR (TokenR.MkTokenR pat scaling plus optional), ProposedEvent.WouldCreateTokens pid lots) -> do
+    -- Its place among the rows stands too (inCreationOrder), and so does the
+    -- one token a TokenPlus.One added
+    -- (queen-allenal-adds-one-soldier-to-clone-legion-s-three-copies).
+    --
+    -- CR 616.1b / 111.2: Crafty Cutpurse's row changes whose control the event
+    -- creates under and leaves its creator, who owns what it makes, every
+    -- token a later row adds included:
+    -- docs/decisions/who-owns-and-controls-a-token-added-to-a-creation-crafty-cutpurse-took.md.
+    (ReplacementEffect.TokenR (TokenR.MkTokenR pat scaling plus underYourControl optional), ProposedEvent.WouldCreateTokens creator controller lots) -> do
       asked <- State.get
       let identity_ = ReplacementCandidate.identity candidate
-          who = Maybe.fromMaybe pid (ReplacementCandidate.controller candidate)
+          who = Maybe.fromMaybe controller (ReplacementCandidate.controller candidate)
           context = Replacement.candidateContext asked candidate
           viewOf = Projection.viewsOf asked
           copyable = case plus of
@@ -3949,7 +3956,7 @@ apply settle batch applied batchPrevented candidate event =
         OptionalDecision.Exercises -> do
           Replacement.consume identity_
           gs <- State.get
-          let matched lot = Replacement.reachesLot pat lot && Replacement.matchesTokenLot gs (Replacement.candidateContext gs candidate) (TokenPattern.whatToken pat) pid lot
+          let matched lot = Replacement.reachesLot pat lot && Replacement.matchesTokenLot gs (Replacement.candidateContext gs candidate) (TokenPattern.whatToken pat) controller lot
               -- Each token of a scaled lot is its own die:
               -- docs/decisions/whether-die-creatures-a-doubled-creation-makes-share-a-die.md.
               scaleLot factor lot
@@ -3964,10 +3971,15 @@ apply settle batch applied batchPrevented candidate event =
                 | otherwise = lot
               appended = case plus of
                 Nothing -> scaled
-                Just (TokenPlus.One card) -> scaled |> lotOf card 1
-                -- Chatterfang's "that many": every token the event would create as
-                -- this row applies, its own scaling included.
-                Just (TokenPlus.ThatMany card) -> scaled |> lotOf card (Foldable.sum (fmap TokenLot.count scaled))
+                -- CR 614.5: one for the event, so a later call of the same
+                -- CR 608.2f action, already answered, adds none.
+                Just (TokenPlus.One card)
+                  | Maybe.isNothing answered -> scaled |> lotOf card 1
+                  | otherwise -> scaled
+                -- Chatterfang's "that many": every matched token the event
+                -- would create as this row applies, its own scaling included.
+                -- Bilbo's matches only Foods, which two-bilbos-make-twice-as-many-treasures-as-foods proves.
+                Just (TokenPlus.ThatMany card) -> scaled |> lotOf card (Foldable.sum (TokenLot.count <$> Seq.filter matched scaled))
                 -- An index past the end reads as the first, the prompt's own
                 -- reading.
                 Just (TokenPlus.Instead (TokenKinds.OneOf kinds)) -> fmap (swapFor (Maybe.fromMaybe (NonEmpty.head kinds) (Maybe.listToMaybe (List.genericDrop kind (NonEmpty.toList kinds)))) Nothing) scaled
@@ -3980,7 +3992,7 @@ apply settle batch applied batchPrevented candidate event =
                 Just (TokenPlus.InsteadCopies _) -> case picked >>= \src -> (,) src <$> Copy.copiedTokenCard src gs of
                   Just (src, card) -> fmap (swapFor card (Just ((Copy.copiedToken src gs) {TokenCopy.values = Copy.copiedSnapshot src gs}))) scaled
                   Nothing -> scaled
-          pure (Just (ProposedEvent.WouldCreateTokens pid appended))
+          pure (Just (ProposedEvent.WouldCreateTokens creator (if underYourControl then who else controller) appended))
     -- Unreachable: `applies` admits TokenR only against WouldCreateTokens.
     (ReplacementEffect.TokenR {}, _) -> pure (Just event)
     -- CR 614.1b / 614.10: a skip is "instead of doing X, do nothing", so the
