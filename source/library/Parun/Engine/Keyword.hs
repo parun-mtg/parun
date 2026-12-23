@@ -4953,7 +4953,10 @@ livingMetal =
 -- livingMetal above takes the other way: rule 702.151b's span starts at the
 -- attach and ends at the unattach, and Object.attachedTo is exactly that span, so
 -- @Filter.AttachedTo@ re-asks it on every projection (CR 613.5) with nothing to
--- expire. Its nested filter is empty rather than "a creature": that atom is False
+-- expire. An Equipment that gains reconfigure while attached is no creature
+-- either
+-- (docs/decisions/whether-an-attached-equipment-that-gains-reconfigure-is-a-creature.md).
+-- Its nested filter is empty rather than "a creature": that atom is False
 -- for a permanent attached to nothing and for one attached to a PLAYER, which is
 -- the whole of the rule's "to another creature" here -- CR 301.5 admits no other
 -- host for an Equipment, and Parun.Engine.Sba.becomesUnattached detaches it the
