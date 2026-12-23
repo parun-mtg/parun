@@ -1,0 +1,112 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Doubling Cube",
+            "label": "doubling1",
+            "ready": true
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods1",
+            "ready": true
+          },
+          {
+            "card": "Izzet Signet",
+            "label": "izzet1",
+            "ready": true
+          },
+          {
+            "card": "Boros Signet",
+            "label": "boros1",
+            "ready": true
+          },
+          {
+            "card": "Bog Initiate",
+            "label": "bog1",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Progenitus",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 10,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.10f a Doubling Cube, an Ashnod's Altar, two Signets, three creatures that filter and a Mountain pay for Progenitus",
+  "note": "Offered quickly: orders leaving the same mana and the same activations are walked once, and a cost takes the least useful mana that pays it.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $doubling1",
+            "ActivateManaAbility $ashnods1",
+            "ActivateManaAbility $izzet1",
+            "ActivateManaAbility $boros1",
+            "ActivateManaAbility $bog1",
+            "ActivateManaAbility $prismite1",
+            "ActivateManaAbility $blood1",
+            "ActivateManaAbility $mountain1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
