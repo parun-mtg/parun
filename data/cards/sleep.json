@@ -90,7 +90,7 @@
                       },
                       "what": {
                         "type": "Untap",
-                        "value": "UntapStep"
+                        "value": "WholeUntapStep"
                       }
                     }
                   }

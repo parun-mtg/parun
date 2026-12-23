@@ -1,6 +1,6 @@
 {
   "description": "CR 111.3 Hauntwoods Shrieker reveals a face-down copy token as what it copied",
-  "note": "alice's Clone enters as a copy of Hill Giant and Cackling Counterpart makes a token copy of the Clone. A token's values are the ones its creating effect defined, so once Cyber Conversion turns the token face down, the reveal shows a Hill Giant, never the Clone card the token was copied from.",
+  "note": "alice's Clone enters as a copy of Hill Giant and Cackling Counterpart makes a token copy of the Clone. A token's values are the ones its creating effect defined, so once Cyber Conversion turns the token face down, the reveal shows a Hill Giant, never the Clone card the token was copied from. A token is no creature card (CR 108.2b), so nothing is offered and it stays face down.",
   "board": {
     "seats": [
       { "name": "alice",
@@ -40,10 +40,10 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Names": { "object": "Clone#2", "names": [] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Witnessed", "player": "alice", "is": [] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "ChooseOptional": "Declines" } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Activate": { "object": "$shrieker", "mana": ["$f1", "$f2"] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Stack", "is": [] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Witnessed", "player": "alice", "is": ["Hill Giant"] } } }
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Witnessed", "player": "alice", "is": ["Hill Giant"] } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "Names": { "object": "Clone#2", "names": [] } } }
   ]
 }

@@ -4523,8 +4523,9 @@ quantityKindFilters quantity = case quantity of
   -- AgainstSlot's answer: aiming the evaluation at CR 607.2a's linked cards
   -- does not stop the payload from naming a kind. The pile it aims at is
   -- listed as the IsExiledWithSource atom naming the same cards, refFilters'
-  -- EachCardInExiledPile posture.
-  Quantity.Type.AgainstExiledPile a -> (Unframed, Filter.Type.IsExiledWithSource (AgainstExiledPile.pile a)) : quantityKindFilters (AgainstExiledPile.quantity a)
+  -- EachCardInExiledPile posture, beside its own Filter, which no Count holds
+  -- and countFilters cannot see.
+  Quantity.Type.AgainstExiledPile a -> (Unframed, Filter.Type.IsExiledWithSource (AgainstExiledPile.pile a)) : (Unframed, AgainstExiledPile.filter a) : quantityKindFilters (AgainstExiledPile.quantity a)
   -- And its own Filter, which no Count holds and countFilters cannot see.
   Quantity.Type.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> (Unframed, criterion) : quantityKindFilters inner
 
