@@ -59,7 +59,6 @@
                               }
                             ]
                           },
-                          "librarySlot": "library",
                           "owner": {
                             "type": "Relative",
                             "value": "You"
@@ -148,8 +147,8 @@
                       {
                         "type": "Shuffle",
                         "value": {
-                          "type": "InSlot",
-                          "value": "library"
+                          "type": "Relative",
+                          "value": "You"
                         }
                       }
                     ]

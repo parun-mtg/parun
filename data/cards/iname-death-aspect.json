@@ -81,7 +81,10 @@
                           "value": "You"
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ]
               }

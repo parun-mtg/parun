@@ -117,12 +117,12 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Shuffle",
+          "prompt": "ArrangeLibraryArrivals",
           "with": [
-            "$b",
-            "$i1",
-            "$i2",
-            "$i3"
+            3,
+            1,
+            0,
+            2
           ]
         }
       },

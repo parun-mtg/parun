@@ -1399,11 +1399,9 @@ forEach settle applyEffectWith loopOffers announce runSubgame resolving source c
             --
             -- CR 608.2c / 614.6: what the pass's replaced entries made follow
             -- them (Land Equilibrium's sacrifice) runs once its bracket closes,
-            -- before the next action. The scenarios
-            -- cr-614-6-chaotic-transformation-shuffles-in-the-land-wheel-of-sun-and-moon-put-on-the-bottom
-            -- and
-            -- cr-614-6-chaos-is-my-plaything-puts-the-rest-beneath-the-land-it-sacrificed
-            -- prove it.
+            -- before the next action. The scenario
+            -- cr-614-6-chaos-mutation-puts-the-rest-beneath-the-land-it-sacrificed
+            -- proves it.
             --
             -- CR 608.2f: and what the pass ends, returns or triggers is
             -- observed then too, no member's before the last one's, and the

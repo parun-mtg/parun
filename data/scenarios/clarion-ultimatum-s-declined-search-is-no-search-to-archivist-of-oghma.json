@@ -144,5 +144,6 @@
       "step": "PrecombatMain",
       "turn": 1
     }
-  ]
+  ],
+  "note": "docs/decisions/whether-a-shuffle-in-its-own-sentence-follows-a-declined-search.md: the shuffle is its own sentence, no part of the \"may\"."
 }

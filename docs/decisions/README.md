@@ -120,6 +120,7 @@ exist and on an entry the index misses.
 - [Whether Tainted Pact ends on an empty library](whether-tainted-pact-ends-on-an-empty-library.md)
 - [Whether a commander redirected from the hand was put there](whether-a-commander-redirected-from-the-hand-was-put-there.md)
 - [Transmute Artifact's shuffle follows its sacrifice](transmute-artifacts-shuffle-follows-its-sacrifice.md)
+- [Whether a shuffle in its own sentence follows a declined search](whether-a-shuffle-in-its-own-sentence-follows-a-declined-search.md)
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)
 - [Whether Sword-Point Diplomacy settles one card before the next](whether-sword-point-diplomacy-settles-one-card-before-the-next.md)

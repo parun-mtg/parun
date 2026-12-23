@@ -63,7 +63,7 @@
                   {
                     "type": "Search",
                     "value": {
-                      "destination": "Exile",
+                      "destination": "Stay",
                       "differentIn": [
                         "Names"
                       ],
@@ -93,6 +93,17 @@
                       "slot": "found",
                       "upTo": true
                     }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "found"
+                      },
+                      "slot": "exiled",
+                      "zone": "Exile"
+                    }
                   }
                 ]
               },
@@ -112,7 +123,7 @@
                             "type": "And",
                             "value": []
                           },
-                          "slot": "found"
+                          "slot": "exiled"
                         }
                       },
                       "zone": "Library"
@@ -142,7 +153,7 @@
                             "type": "And",
                             "value": []
                           },
-                          "slot": "found"
+                          "slot": "exiled"
                         }
                       },
                       "repetition": {

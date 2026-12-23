@@ -7736,6 +7736,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             _ -> Maybe.isJust (ForEach.payGate loop)
         holds action loop = Foldable.any (Foldable.any (action loop) . effectWithNested) (Children.loopBodies loop)
         owes loop = holds sequentialAction loop && not (ForEach.individually loop)
+        -- Every reveal a pass makes at once walks from the same library top, so
+        -- two members sharing a library find one card.
+        revealsShared loop effect = case effect of
+          Effect.Reveal reveal -> sharedLibrary loop (Reveal.ref reveal)
+          _ -> False
+        together loop = holds revealsShared loop && not (ForEach.individually loop)
         stray loop = ForEach.individually loop && not (startsWithAPlayer loop) && not (holds inSequence loop)
         cardsWith p = fmap (S.nameOf . Printing.card) (filter (anyFace (Foldable.any p . loopsOf) . Printing.card) ps)
     -- A guard, since a pool with no such loop at all would pass saying nothing
@@ -7743,6 +7749,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (Foldable.null (cardsWith (holds sequentialAction)))) "the pool holds a loop whose body cannot be processed simultaneously"
     Spec.assertEqWith s "CR 608.2f every such loop states it" (cardsWith owes) []
     Spec.assertEqWith s "CR 608.2f no other loop does" (cardsWith stray) []
+    -- Exempt: no player controls two members of either loop, Chaos Mutation's
+    -- targets having different controllers and each player sacrificing one
+    -- permanent to Vaevictis Asmadi.
+    Spec.assertEqWith s "CR 608.2f no loop reveals from one library for several members at once" (cardsWith together) (fmap (CardName.MkCardName . Text.pack) ["Chaos Mutation", "Vaevictis Asmadi, the Dire"])
   -- Two shapes Parun.Engine.Resolve.Arms.Zones.forEach would misread: a choice in
   -- the body of an offer several players answer, which names no one of them to
   -- make it ahead (Resolve.Effect.loopOffers), and an individually processed

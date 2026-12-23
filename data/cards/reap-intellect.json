@@ -53,45 +53,8 @@
               {
                 "effects": [
                   {
-                    "type": "ForEach",
+                    "type": "MoveToZone",
                     "value": {
-                      "body": [
-                        {
-                          "type": "Search",
-                          "value": {
-                            "destination": "Exile",
-                            "filter": {
-                              "type": "Shares",
-                              "value": {
-                                "anchor": {
-                                  "type": "Bound",
-                                  "value": {
-                                    "slot": "chosen"
-                                  }
-                                },
-                                "trait": {
-                                  "type": "Name"
-                                }
-                              }
-                            },
-                            "owner": {
-                              "type": "InSlot",
-                              "value": "target"
-                            },
-                            "quantity": null,
-                            "searcher": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "upTo": true,
-                            "zones": [
-                              "Library",
-                              "Hand",
-                              "Graveyard"
-                            ]
-                          }
-                        }
-                      ],
                       "ref": {
                         "type": "ChosenCardFromAmong",
                         "value": {
@@ -112,7 +75,77 @@
                           "slot": "revealed"
                         }
                       },
-                      "slot": "chosen"
+                      "slot": "exiled",
+                      "zone": "Exile"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Search",
+                          "value": {
+                            "destination": "Stay",
+                            "filter": {
+                              "type": "Shares",
+                              "value": {
+                                "anchor": {
+                                  "type": "Bound",
+                                  "value": {
+                                    "slot": "named"
+                                  }
+                                },
+                                "trait": {
+                                  "type": "Name"
+                                }
+                              }
+                            },
+                            "owner": {
+                              "type": "InSlot",
+                              "value": "target"
+                            },
+                            "quantity": null,
+                            "searcher": {
+                              "type": "Relative",
+                              "value": "You"
+                            },
+                            "slot": "found",
+                            "upTo": true,
+                            "zones": [
+                              "Library",
+                              "Hand",
+                              "Graveyard"
+                            ]
+                          }
+                        },
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "found"
+                            },
+                            "zone": "Exile"
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "exiled"
+                      },
+                      "slot": "named"
+                    }
+                  },
+                  {
+                    "type": "Shuffle",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "target"
                     }
                   }
                 ]

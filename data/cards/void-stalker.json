@@ -49,28 +49,20 @@
                               }
                             ]
                           },
+                          "slot": "moved",
                           "zone": "Library"
                         }
                       },
                       {
                         "type": "Shuffle",
                         "value": {
-                          "type": "HolderOfBound",
+                          "type": "HoldersOfBound",
                           "value": {
                             "holder": "Owner",
                             "hop": "Itself",
-                            "slot": "self"
-                          }
-                        }
-                      },
-                      {
-                        "type": "Shuffle",
-                        "value": {
-                          "type": "HolderOfBound",
-                          "value": {
-                            "holder": "Owner",
-                            "hop": "Itself",
-                            "slot": "target"
+                            "slots": [
+                              "moved"
+                            ]
                           }
                         }
                       }
