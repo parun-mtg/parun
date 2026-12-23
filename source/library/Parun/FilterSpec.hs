@@ -59,6 +59,7 @@ import qualified Parun.Types.Expansion as Expansion
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
@@ -1043,7 +1044,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
   -- state to ask: False unbaked. The Garruk, Veiled Butcher scenarios prove the
   -- BAKED answer.
   Spec.it s "HoldsBoundAtLeast is False unbaked, for a player and for an object alike" $ do
-    let owns = Filter.Type.HoldsBoundAtLeast Holder.Owner BoundReading.AsBound 0 (SlotName.MkSlotName (Text.pack "discarded")) (Filter.Type.And [])
+    let owns = Filter.Type.HoldsBoundAtLeast (HoldsBound.MkHoldsBound Holder.Owner BoundReading.AsBound 0 (SlotName.MkSlotName (Text.pack "discarded")) (Filter.Type.And []))
     Spec.assertBool s (not (Filter.matches self aPlayer owns)) "player"
     Spec.assertBool s (not (Filter.matches self blackCreature owns)) "object"
 

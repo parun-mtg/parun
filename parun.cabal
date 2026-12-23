@@ -1121,6 +1121,8 @@ library
     Parun.Codec.FilterPerspective
     Parun.Codec.FilterPerspectiveSpec
     Parun.Codec.FilterSpec
+    Parun.Codec.FlashPermission
+    Parun.Codec.FlashPermissionSpec
     Parun.Codec.FlipCoin
     Parun.Codec.FlipCoinSpec
     Parun.Codec.FlipCount
@@ -1210,6 +1212,8 @@ library
     Parun.Codec.HiddenZoneSpec
     Parun.Codec.Holder
     Parun.Codec.HolderSpec
+    Parun.Codec.HoldsBound
+    Parun.Codec.HoldsBoundSpec
     Parun.Codec.Hop
     Parun.Codec.HopSpec
     Parun.Codec.HostOfBound
@@ -2136,6 +2140,8 @@ library
     Parun.Codec.StoredResult
     Parun.Codec.StoredResultSpec
     Parun.Codec.Subtype
+    Parun.Codec.SubtypeChoice
+    Parun.Codec.SubtypeChoiceSpec
     Parun.Codec.SubtypeFamily
     Parun.Codec.SubtypeFamilySpec
     Parun.Codec.SubtypesAre
@@ -2362,6 +2368,8 @@ library
     Parun.Codec.ZoneChangeSpec
     Parun.Codec.ZonePair
     Parun.Codec.ZonePairSpec
+    Parun.Codec.ZonePermission
+    Parun.Codec.ZonePermissionSpec
     Parun.Codec.ZoneScope
     Parun.Codec.ZoneScopeSpec
     Parun.Codec.ZoneSpec
@@ -3488,6 +3496,7 @@ library
     Parun.Types.Filter
     Parun.Types.FilterPerspective
     Parun.Types.Fingerprint
+    Parun.Types.FlashPermission
     Parun.Types.FlipCoin
     Parun.Types.FlipCount
     Parun.Types.FlipOutcome
@@ -3544,6 +3553,7 @@ library
     Parun.Types.History
     Parun.Types.HistoryRead
     Parun.Types.Holder
+    Parun.Types.HoldsBound
     Parun.Types.Hop
     Parun.Types.HostOfBound
     Parun.Types.HowMany
@@ -4108,6 +4118,7 @@ library
     Parun.Types.StoredKind
     Parun.Types.StoredResult
     Parun.Types.Subtype
+    Parun.Types.SubtypeChoice
     Parun.Types.SubtypeFamily
     Parun.Types.SubtypesAre
     Parun.Types.Superlative
@@ -4245,6 +4256,7 @@ library
     Parun.Types.ZoneChangePattern
     Parun.Types.ZoneChangeR
     Parun.Types.ZonePair
+    Parun.Types.ZonePermission
     Parun.Types.ZonePosition
     Parun.Types.ZoneScope
     Parun.UntapRestrictionSpec

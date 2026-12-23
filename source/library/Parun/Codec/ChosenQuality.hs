@@ -13,8 +13,7 @@ import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.ColorlessOption as ColorlessOption
 import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Filter as Filter
-import qualified Parun.Codec.Subtype as Subtype
-import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
+import qualified Parun.Codec.SubtypeChoice as SubtypeChoice
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -37,14 +36,6 @@ codec keywordCodec =
             <*> Fields.required "most" Common.natural (\(r, _, _) -> ChooseBetween.most r)
             <*> Fields.defaulted "colorless" ColorlessOption.ColorsOnly ColorlessOption.codec (\(_, c, _) -> c)
             <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Color.codec)) (\(_, _, a) -> a)
-      subtype =
-        Fields.object $
-          (,,,,)
-            <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec (\(o, _, _, _, _) -> o)
-            <*> Fields.defaulted "distinct" ChoiceDistinct.MayRepeat ChoiceDistinct.codec (\(_, d, _, _, _) -> d)
-            <*> Fields.required "family" SubtypeFamily.codec (\(_, _, f, _, _) -> f)
-            <*> Fields.defaulted "except" [] (Common.list Subtype.codec) (\(_, _, _, e, _) -> e)
-            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) (\(_, _, _, _, a) -> a)
       -- No value offers every card type (Umori, the Collector).
       cardType =
         Fields.object $
@@ -75,7 +66,7 @@ codec keywordCodec =
    in Arm.tagged
         tagOf
         [ Arm.payload "Colors" colors (\(range, colorless, among) -> ChosenQuality.Colors range colorless among) (\x -> case x of ChosenQuality.Colors range colorless among -> Just (range, colorless, among); _ -> Nothing),
-          Arm.payload "Subtype" subtype (\(ordinal, distinct, family, except, among) -> ChosenQuality.Subtype ordinal distinct family except among) (\x -> case x of ChosenQuality.Subtype ordinal distinct family except among -> Just (ordinal, distinct, family, except, among); _ -> Nothing),
+          Arm.payload "Subtype" SubtypeChoice.codec ChosenQuality.Subtype (\x -> case x of ChosenQuality.Subtype y -> Just y; _ -> Nothing),
           Arm.optionalPayload "CardType" cardType ((\(ordinal, distinct, except, among) -> ChosenQuality.CardType ordinal distinct except among) . Maybe.fromMaybe (ChoiceOrdinal.First, ChoiceDistinct.MayRepeat, [], Nothing)) (\x -> case x of ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing -> Just Nothing; ChosenQuality.CardType ordinal distinct except among -> Just (Just (ordinal, distinct, except, among)); _ -> Nothing),
           Arm.payload "Number" number (\(least, most, selection, distinct) -> ChosenQuality.Number least most selection distinct) (\x -> case x of ChosenQuality.Number least most selection distinct -> Just (least, most, selection, distinct); _ -> Nothing),
           Arm.nullary "Parity" ChosenQuality.Parity,

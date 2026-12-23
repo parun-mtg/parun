@@ -303,6 +303,7 @@ import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Fight as Fight
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FilterPerspective as FilterPerspective
+import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.FlipCount as FlipCount
 import qualified Parun.Types.FlipStop as FlipStop
@@ -332,6 +333,7 @@ import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandAction as HandAction
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.HistoryRead as HistoryRead
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Impending as Impending
@@ -565,6 +567,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.StepOfControllerOf as StepOfControllerOf
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.Suspend as Suspend
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -623,6 +626,7 @@ import qualified Parun.Types.While as While
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- | One visitor per kind of child a DSL tree holds. The traversals below are
@@ -761,7 +765,7 @@ filterChildren children predicate = case predicate of
   -- A nest rather than a connective: the same candidate, but under another "you".
   Filter.FromPerspective (FilterPerspective.OfBound name) f -> liftA2 (Filter.FromPerspective . FilterPerspective.OfBound) (slot children SlotArity.One name) (nest children f)
   Filter.FromPerspective whose@(FilterPerspective.OfHolder _) f -> fmap (Filter.FromPerspective whose) (nest children f)
-  Filter.HoldsBoundAtLeast holder reading n name f -> liftA2 (Filter.HoldsBoundAtLeast holder reading n) (slot children SlotArity.Many name) (nest children f)
+  Filter.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n name f) -> Filter.HoldsBoundAtLeast <$> liftA2 (HoldsBound.MkHoldsBound holder reading n) (slot children SlotArity.Many name) (nest children f)
   Filter.TappedForManaThisTurn f -> fmap Filter.TappedForManaThisTurn (nest children f)
   Filter.IsAttackedBy f -> fmap Filter.IsAttackedBy (nest children f)
   Filter.IsAttacking _ -> pure predicate
@@ -3008,7 +3012,7 @@ qualityChooserChildren onSeat chooser = case chooser of
 chosenQualityChildren :: (Applicative f) => (Subtype.Subtype -> f Subtype.Subtype) -> (Color.Color -> f Color.Color) -> (Filter.Filter keyword -> f (Filter.Filter keyword)) -> ChosenQuality.ChosenQuality keyword -> f (ChosenQuality.ChosenQuality keyword)
 chosenQualityChildren onListed onListedColor onCards quality = case quality of
   ChosenQuality.Colors range colorless among -> ChosenQuality.Colors range colorless <$> traverse (traverse onListedColor) among
-  ChosenQuality.Subtype ordinal distinct family except among -> ChosenQuality.Subtype ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among
+  ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among) -> fmap ChosenQuality.Subtype $ SubtypeChoice.MkSubtypeChoice ordinal distinct family <$> traverse onListed except <*> traverse (traverse onListed) among
   ChosenQuality.CardType {} -> pure quality
   ChosenQuality.Number {} -> pure quality
   ChosenQuality.Parity -> pure quality
@@ -4834,9 +4838,9 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
 castingPermissionChildren :: (Applicative f) => PermissionChildren f -> CastingPermission.CastingPermission -> f CastingPermission.CastingPermission
 castingPermissionChildren c permission = case permission of
   CastingPermission.CastFromLibraryWhileSearching -> pure permission
-  CastingPermission.CastFrom zone condition family additional entersWith alternative exiled -> CastingPermission.CastFrom zone <$> traverse (permissionCondition c) condition <*> pure family <*> traverse (permissionCost c) additional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (permissionQuantity c) counters) entersWith <*> pure alternative <*> pure exiled
+  CastingPermission.CastFrom (ZonePermission.MkZonePermission zone condition family additional entersWith alternative exiled) -> fmap CastingPermission.CastFrom $ ZonePermission.MkZonePermission zone <$> traverse (permissionCondition c) condition <*> pure family <*> traverse (permissionCost c) additional <*> traverse (\(WithCounters.MkWithCounters counters) -> WithCounters.MkWithCounters <$> traverse (permissionQuantity c) counters) entersWith <*> pure alternative <*> pure exiled
   CastingPermission.PlayFromGraveyard -> pure permission
-  CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative -> CastingPermission.CastAsThoughItHadFlash <$> traverse (permissionCondition c) condition <*> pure additional <*> traverse (permissionCost c) components <*> pure arms <*> pure alternative
+  CastingPermission.CastAsThoughItHadFlash (FlashPermission.MkFlashPermission condition additional components arms alternative) -> fmap CastingPermission.CastAsThoughItHadFlash $ FlashPermission.MkFlashPermission <$> traverse (permissionCondition c) condition <*> pure additional <*> traverse (permissionCost c) components <*> pure arms <*> pure alternative
 
 -- | An activation restriction's children (CR 602.5). A phase window, a combat
 -- step and a count of activations are left as they are; "before this step"

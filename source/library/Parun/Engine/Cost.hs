@@ -193,6 +193,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -320,6 +321,7 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 
 -- CR 118.6: the cost of an object with no mana cost. Also the ChooseCost
 -- fallback's answer when no candidate was offered.
@@ -519,7 +521,7 @@ permissionsOf pid projected oid face gs =
 -- the cast, and offers nothing where the permission admits nothing.
 permitsFromZone :: Zone.Zone -> CastingPermission.CastingPermission -> Bool
 permitsFromZone zone permission = case permission of
-  CastingPermission.CastFrom from _ _ _ _ _ _ -> from == zone
+  CastingPermission.CastFrom own -> ZonePermission.from own == zone
   CastingPermission.PlayFromGraveyard -> zone == Zone.Graveyard
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -539,7 +541,7 @@ ownPermissionOpens zone pid oid face gs =
 -- (Parun.Engine.Cast.ownGraveyardWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
-  CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (Foldable.null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || Maybe.isJust exiled
+  CastingPermission.CastFrom own -> not (Foldable.null (ZonePermission.additionalCosts own)) || Maybe.isJust (ZonePermission.entersWith own) || Maybe.isJust (ZonePermission.alternativeCost own) || Maybe.isJust (ZonePermission.exiledInstead own)
   CastingPermission.PlayFromGraveyard -> False
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -770,27 +772,27 @@ withFlashPermission :: PC.ProjectedCharacteristics -> Set.Set Keyword.Type.Keywo
 withFlashPermission projected onStack pid oid face gs =
   let holds condition = namesTargetSlot oid gs condition || Foldable.any (\paid -> flashConditionHolds Map.empty pid oid face (stampPaidCosts paid oid gs) condition) (gateDeclarations onStack)
       permitted = do
-        CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf pid projected oid face gs
-        Monad.guard (Foldable.all holds condition)
-        pure (((additional, components), arms, alternative), condition)
-      unpaid = ((Nothing, []), Nothing, Nothing)
+        CastingPermission.CastAsThoughItHadFlash permission <- permissionsOf pid projected oid face gs
+        Monad.guard (Foldable.all holds (FlashPermission.condition permission))
+        -- The route a cast takes, whatever condition opened it.
+        pure (permission {FlashPermission.condition = Nothing}, FlashPermission.condition permission)
       -- An absent mana part adds {0}, not CR 118.6's unpayable Nothing.
-      addition (additional, components) cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) additional), Cost.components = components}
+      addition route cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) (FlashPermission.additionalMana route)), Cost.components = FlashPermission.additionalCosts route}
    in \candidate ->
         Foldable.foldl'
           (flip CandidateCost.widened)
           candidate
-          (fmap snd (filter (\(route, _) -> route == unpaid) permitted))
+          (fmap snd (filter (\(route, _) -> route == FlashPermission.plain) permitted))
           : do
-            (route@(additional, arms, alternative), condition) <- permitted
-            Monad.guard (route /= unpaid)
-            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) alternative
+            (route, condition) <- permitted
+            Monad.guard (route /= FlashPermission.plain)
+            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) (FlashPermission.alternativeCost route)
             pure
               ( CandidateCost.widened
                   condition
                   candidate
-                    { CandidateCost.cost = addition additional priced,
-                      CandidateCost.arms = arms
+                    { CandidateCost.cost = addition route priced,
+                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route
                     }
               )
 
@@ -1024,7 +1026,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
         [] -> False
         permission : _ -> Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
       namesNoFamily permission = case permission of
-        CastingPermission.CastFrom Zone.Graveyard _ Nothing _ _ _ _ -> True
+        CastingPermission.CastFrom own -> ZonePermission.from own == Zone.Graveyard && Maybe.isNothing (ZonePermission.using own)
         _ -> False
       -- CR 702.81a, 702.127a and 702.133a: retrace, aftermath and jump-start let
       -- the card be cast from a graveyard for any cost it could be cast for,
@@ -1585,8 +1587,9 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       -- Parun.CastSpec's "Blitz from a graveyard" group proves
                       -- both halves.
                       usingFamilies = do
-                        CastingPermission.CastFrom Zone.Graveyard _ (Just family) _ _ _ _ <- permissionsOf pid projected oid face gs
-                        pure family
+                        CastingPermission.CastFrom own <- permissionsOf pid projected oid face gs
+                        Monad.guard (ZonePermission.from own == Zone.Graveyard)
+                        Maybe.maybeToList (ZonePermission.using own)
                       usingPermitted candidate = Foldable.any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
                       -- CR 118.9b: the price the first open held permission states.
                       heldCost = case openHeld of

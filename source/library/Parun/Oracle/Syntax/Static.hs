@@ -105,6 +105,7 @@ import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapState as TapState
@@ -767,7 +768,7 @@ choices r =
   let made rewrite = case rewrite of
         EntryRewrite.ChooseQuality _ quality -> case quality of
           ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) _ _ -> Set.singleton Scope.Color
-          ChosenQuality.Subtype ChoiceOrdinal.First _ family _ _ -> Set.singleton (Scope.Subtype family)
+          ChosenQuality.Subtype subtype | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First -> Set.singleton (Scope.Subtype (SubtypeChoice.family subtype))
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
           _ -> Set.empty
@@ -795,7 +796,7 @@ choosable =
   let quality literal = Grammar.exactly literal . EntryRewrite.ChooseQuality PlayerRelation.You
       asked :: Grammar (ChosenQuality.ChosenQuality Keyword.Keyword) -> Grammar (EntryRewrite.EntryRewrite Effect.Ability Effect.Effect)
       asked = Grammar.embed (EntryRewrite.ChooseQuality PlayerRelation.You) (\r -> case r of EntryRewrite.ChooseQuality _ q -> Just q; _ -> Nothing)
-      subtype family = ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat family [] Nothing
+      subtype = ChosenQuality.Subtype . SubtypeChoice.plain
       colors n = ChosenQuality.Colors (ChooseBetween.MkChooseBetween n n) ColorlessOption.ColorsOnly Nothing
       among = ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly . Just
       -- "Artifact, creature, or enchantment", in the order the card gives.
@@ -811,8 +812,8 @@ choosable =
       -- Kinds of land and of creature by name: "Elf, Faerie, or Giant".
       kindsOf family inFamily =
         Grammar.embed
-          (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat family [] . Just)
-          (\q -> case q of ChosenQuality.Subtype _ _ _ _ among' -> among'; _ -> Nothing)
+          (\listed -> ChosenQuality.Subtype (SubtypeChoice.plain family) {SubtypeChoice.among = Just listed})
+          (\q -> case q of ChosenQuality.Subtype choice -> SubtypeChoice.among choice; _ -> Nothing)
           (oneOf (fmap (\s -> (Subtype.subtypeWord s, s)) (filter inFamily [minBound .. maxBound])))
       basics = [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest]
    in Grammar.choice

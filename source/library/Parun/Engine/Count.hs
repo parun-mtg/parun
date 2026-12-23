@@ -95,6 +95,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -686,7 +687,7 @@ bakePerspective viewOf context gs candidate predicate =
         -- controller is read BeforeMove, off CR 608.2h's last known information:
         -- Faerie Slumber Party's "each opponent who controlled a creature
         -- returned this way", proved by data/scenarios' faerie-slumber-party cases.
-        Filter.Type.HoldsBoundAtLeast holder reading n slot inner ->
+        Filter.Type.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n slot inner) ->
           let held oid =
                 boundMember gs Aggregation.Members inner oid
                   && maybe False (\view -> Filter.heldBy holder view == Just candidate && Filter.matches context view inner) (orLastKnown viewOf gs oid)

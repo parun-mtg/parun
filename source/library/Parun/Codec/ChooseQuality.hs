@@ -19,6 +19,7 @@ import qualified Parun.Types.ChosenQuality as ChosenQuality.Type
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.QualityChooser as QualityChooser.Type
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- | A bare object keyed by the record's field names, @linked@ and @secret@
 -- defaulting to False and @chooser@ to the resolving controller. Refuses each
@@ -34,8 +35,8 @@ codec =
         (QualityChooser.Type.Player _, _) -> Right choice
         (QualityChooser.Type.EachPlayer _ _, ChosenQuality.Type.Word _)
           | not (ChooseQuality.secret choice) -> Right choice
-        (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat _ _ _)
-          | not (ChooseQuality.secret choice) -> Right choice
+        (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Subtype subtype)
+          | SubtypeChoice.ordinal subtype == ChoiceOrdinal.First, SubtypeChoice.distinct subtype == ChoiceDistinct.MayRepeat, not (ChooseQuality.secret choice) -> Right choice
         (QualityChooser.Type.EachPlayer _ ChoiceDistinct.MayRepeat, ChosenQuality.Type.Number _ _ CardSelection.ByChoice ChoiceDistinct.MayRepeat)
           | ChooseQuality.secret choice -> Right choice
         (QualityChooser.Type.EachPlayer _ _, _) -> Left (Text.pack "ChooseQuality: each player chooses only a word or one subtype in the open, or a number in secret")

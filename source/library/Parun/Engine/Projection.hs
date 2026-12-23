@@ -133,6 +133,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -5428,7 +5429,7 @@ filterReads f = case f of
   Filter.Type.FromPerspective (FilterPerspective.OfHolder holder) g -> holderReads holder <> filterReads g
   -- Over-declared for Controls' reason: each bound object's holder plus whatever
   -- the nest reads of it.
-  Filter.Type.HoldsBoundAtLeast holder _ _ _ g -> holderReads holder <> filterReads g
+  Filter.Type.HoldsBoundAtLeast held -> holderReads (HoldsBound.holder held) <> filterReads (HoldsBound.filter held)
   Filter.Type.IsAttacking _ -> Set.empty
   -- Reads nothing, for IsAttacking's reason and off the same map: what a creature
   -- is attacking is no characteristic of it (CR 109.3).
@@ -5827,7 +5828,7 @@ filterReadsPeers f = case f of
   -- DESCENT for Controls' reason.
   Filter.Type.FromPerspective _ g -> filterReadsPeers g
   -- DESCENT for Controls' reason.
-  Filter.Type.HoldsBoundAtLeast _ _ _ _ g -> filterReadsPeers g
+  Filter.Type.HoldsBoundAtLeast held -> filterReadsPeers (HoldsBound.filter held)
   Filter.Type.IsAttacking _ -> False
   Filter.Type.IsAttackingPlayer _ -> False
   Filter.Type.DeclaredAttackedThisCombat _ -> False

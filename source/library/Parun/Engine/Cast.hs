@@ -201,6 +201,7 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- CR 117.1a's second sentence: the window a NONINSTANT spell is cast in -- a
@@ -4297,8 +4298,9 @@ castWays rides pid oid origin face gs castFor =
 ownGraveyardWays :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe KeywordFamily.KeywordFamily -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
 ownGraveyardWays pid oid face gs family =
   do
-    permission@(CastingPermission.CastFrom Zone.Graveyard _ using additional entersWith alternative exiled) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
-    Monad.guard (maybe (Cost.addsToItsCast permission) (\named -> family == Just named) using)
+    permission@(CastingPermission.CastFrom own) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
+    Monad.guard (ZonePermission.from own == Zone.Graveyard)
+    Monad.guard (maybe (Cost.addsToItsCast permission) (\named -> family == Just named) (ZonePermission.using own))
     pure
       ( Just oid,
         CastFromZone.MkCastFromZone
@@ -4307,13 +4309,13 @@ ownGraveyardWays pid oid face gs family =
             CastFromZone.limit = PermissionLimit.Unlimited,
             CastFromZone.verb = PermissionVerb.Cast,
             CastFromZone.pool = PermissionPool.EveryCard,
-            CastFromZone.additionalCosts = additional,
+            CastFromZone.additionalCosts = ZonePermission.additionalCosts own,
             CastFromZone.reduction = 0,
             CastFromZone.spending = ManaSpending.AsProduced,
-            CastFromZone.alternativeCost = alternative,
-            CastFromZone.entersWith = entersWith,
+            CastFromZone.alternativeCost = ZonePermission.alternativeCost own,
+            CastFromZone.entersWith = ZonePermission.entersWith own,
             CastFromZone.spellEnters = TapState.Untapped,
-            CastFromZone.exiledInstead = exiled,
+            CastFromZone.exiledInstead = ZonePermission.exiledInstead own,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
             CastFromZone.outsideTheGame = False,

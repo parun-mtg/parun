@@ -190,6 +190,7 @@ import qualified Parun.Types.Untargetable as Untargetable
 import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZonePermission as ZonePermission
 
 -- CR 109.5: "you" on an object is its controller, and for a static ability the
 -- CURRENT controller. `pid` is the player being asked about; `controller` is the
@@ -3756,8 +3757,7 @@ mayPlayFromOwnGraveyard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
 mayPlayFromOwnGraveyard offBoard verb pid oid gs =
   let admits permission = case permission of
         CastingPermission.PlayFromGraveyard -> True
-        CastingPermission.CastFrom Zone.Graveyard _ Nothing [] Nothing Nothing Nothing -> verb == PermissionVerb.Cast && permissionHolds pid oid gs permission
-        CastingPermission.CastFrom {} -> False
+        CastingPermission.CastFrom own -> own {ZonePermission.condition = Nothing} == ZonePermission.plain Zone.Graveyard && verb == PermissionVerb.Cast && permissionHolds pid oid gs permission
         CastingPermission.CastFromLibraryWhileSearching -> False
         CastingPermission.CastAsThoughItHadFlash {} -> False
    in inGraveyardAsYours pid oid gs
@@ -3772,10 +3772,11 @@ mayPlayFromOwnGraveyard offBoard verb pid oid gs =
 -- glimpse-the-cosmos-cast-under-trance-* prove it.
 permissionHolds :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CastingPermission.CastingPermission -> Bool
 permissionHolds pid oid gs permission = case permission of
-  CastingPermission.CastFrom _ (Just condition) _ _ _ _ _ -> case Game.lookupObject oid gs of
-    Nothing -> False
-    Just _ -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid condition
-  CastingPermission.CastFrom _ Nothing _ _ _ _ _ -> True
+  CastingPermission.CastFrom own -> case ZonePermission.condition own of
+    Nothing -> True
+    Just condition -> case Game.lookupObject oid gs of
+      Nothing -> False
+      Just _ -> Condition.holds (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs oid condition
   CastingPermission.PlayFromGraveyard -> True
   CastingPermission.CastFromLibraryWhileSearching -> True
   CastingPermission.CastAsThoughItHadFlash {} -> True

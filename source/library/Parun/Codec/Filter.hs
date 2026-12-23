@@ -13,7 +13,6 @@ import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.Anchor as Anchor
 import qualified Parun.Codec.BlockRole as BlockRole
 import qualified Parun.Codec.BlockStatus as BlockStatus
-import qualified Parun.Codec.BoundReading as BoundReading
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
@@ -35,6 +34,7 @@ import qualified Parun.Codec.ExiledPile as ExiledPile
 import qualified Parun.Codec.Expansion as Expansion
 import qualified Parun.Codec.FilterPerspective as FilterPerspective
 import qualified Parun.Codec.Holder as Holder
+import qualified Parun.Codec.HoldsBound as HoldsBound
 import qualified Parun.Codec.Hop as Hop
 import qualified Parun.Codec.KeywordCostPart as KeywordCostPart
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
@@ -71,7 +71,6 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria.Type
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow.Type
 import qualified Parun.Types.BlockRole as BlockRole.Type
-import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading.Type
 import qualified Parun.Types.Comparison as Comparison
@@ -149,7 +148,7 @@ codec keywordCodec =
       Arm.payload "CardsInZone" (cardsInZone keywordCodec) (\(z, m, f) -> Filter.CardsInZone z m f) (\x -> case x of Filter.CardsInZone z m f -> Just (z, m, f); _ -> Nothing),
       Arm.payload "HasLife" ControlMargin.codec Filter.HasLife (\x -> case x of Filter.HasLife y -> Just y; _ -> Nothing),
       Arm.payload "FromPerspective" (fromPerspective keywordCodec) (uncurry Filter.FromPerspective) (\x -> case x of Filter.FromPerspective y f -> Just (y, f); _ -> Nothing),
-      Arm.payload "HoldsBoundAtLeast" (holdsBound keywordCodec) (\(h, r, n, y, f) -> Filter.HoldsBoundAtLeast h r n y f) (\x -> case x of Filter.HoldsBoundAtLeast h r n y f -> Just (h, r, n, y, f); _ -> Nothing),
+      Arm.payload "HoldsBoundAtLeast" (HoldsBound.codec (codec keywordCodec)) Filter.HoldsBoundAtLeast (\x -> case x of Filter.HoldsBoundAtLeast y -> Just y; _ -> Nothing),
       Arm.payload "TappedForManaThisTurn" (codec keywordCodec) Filter.TappedForManaThisTurn (\x -> case x of Filter.TappedForManaThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "IsAttackedBy" (codec keywordCodec) Filter.IsAttackedBy (\x -> case x of Filter.IsAttackedBy y -> Just y; _ -> Nothing),
       Arm.nullary "IsSource" Filter.IsSource,
@@ -310,18 +309,6 @@ heldByMatching keywordCodec =
     (,)
       <$> Fields.required "holder" Holder.codec fst
       <*> Fields.required "player" (codec keywordCodec) snd
-
--- | Which holder, read off which incarnation, how many of the slot's objects
--- the candidate must hold, and which count.
-holdsBound :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Holder.Holder, BoundReading.BoundReading, Natural.Natural, SlotName.SlotName, Filter.Filter keyword)
-holdsBound keywordCodec =
-  Fields.object $
-    (,,,,)
-      <$> Fields.required "holder" Holder.codec (\(h, _, _, _, _) -> h)
-      <*> Fields.required "reading" BoundReading.codec (\(_, r, _, _, _) -> r)
-      <*> Fields.required "atLeast" Common.natural (\(_, _, n, _, _) -> n)
-      <*> Fields.required "slot" SlotName.codec (\(_, _, _, y, _) -> y)
-      <*> Fields.required "filter" (codec keywordCodec) (\(_, _, _, _, f) -> f)
 
 -- | The slot naming the "you", and the filter judged from it.
 fromPerspective :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (FilterPerspective.FilterPerspective, Filter.Filter keyword)
