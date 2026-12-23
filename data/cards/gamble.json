@@ -21,7 +21,7 @@
                   {
                     "type": "Search",
                     "value": {
-                      "destination": "Reveal",
+                      "destination": "Stay",
                       "filter": {
                         "type": "And",
                         "value": []

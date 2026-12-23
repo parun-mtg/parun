@@ -274,6 +274,12 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       -- answers blank. The scenarios with "gone" and "source" in their names prove
       -- each reader this view feeds.
       sourceView = Maybe.fromMaybe (Projection.viewOfObjectGiven pcs grants source gs) (Count.orLastKnown (Projection.fullViewGiven pcs grants gs) gs source)
+      -- An ability's controller is its own and not its source's (CR 113.8), so
+      -- "abilities your opponents control" is asked of `perspective`. The
+      -- scenario shielding-plax-lets-your-ability-resolve-once-an-opponent-takes-its-source
+      -- proves it. "Abilities from sources your opponents control" reads the same
+      -- (docs/decisions/whose-ability-from-sources-your-opponents-control-names.md).
+      aimerView = sourceView {Filter.controller = perspective}
       rowsOf pid = Snapshot.playerRowsOf (board pools) pid gs
       -- CR 801.4's range, split from CR 109.5's "you": nobody's for a planar
       -- source (CR 801.18), which hexproof's `perspective` below still reads.
@@ -287,7 +293,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       -- of `kind` rather than of `source`: Dense Foliage stops a spell and not
       -- a triggered ability whose source is that spell.
       stopped oid =
-        TargetRestriction.stops pcs grants (targetRestrictionRows pools) kind requirements sourceView oid gs
+        TargetRestriction.stops pcs grants (targetRestrictionRows pools) kind requirements aimerView oid gs
           || bannedByPlayer oid
       -- The same prohibition resolved onto a player rather than printed on a
       -- permanent (Autumn's Veil): the candidate's controller's rows, read
@@ -297,7 +303,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       bannedByPlayer oid =
         not (Foldable.null playerBans)
           && Foldable.any
-            (\pid -> Foldable.any (\bans -> PlayerEffect.forbidsTargeting bans pid kind sourceView oid gs) (lookup pid playerBans))
+            (\pid -> Foldable.any (\bans -> PlayerEffect.forbidsTargeting bans pid kind aimerView oid gs) (lookup pid playerBans))
             (Projection.controllerOfGiven grants oid gs)
    in filter keep (admittedListGiven reader pools perspective unannounced bindings acquisition source slot gs)
 

@@ -5,22 +5,13 @@
       {
         "battlefield": [
           {
-            "card": "Grizzly Bears",
-            "label": "bears"
+            "card": "Thrun, Breaker of Silence",
+            "label": "thrun"
           },
           {
-            "attached": "bears",
-            "card": "Canopy Cover"
-          },
-          {
-            "card": "Mountain",
-            "label": "am"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Lightning Bolt",
-            "label": "abolt"
+            "card": "Prodigal Sorcerer",
+            "label": "ps",
+            "ready": true
           }
         ],
         "library": [
@@ -46,16 +37,10 @@
         "name": "alice"
       },
       {
-        "battlefield": [
-          {
-            "card": "Mountain",
-            "label": "bm"
-          }
-        ],
         "hand": [
           {
-            "card": "Lightning Bolt",
-            "label": "bbolt"
+            "card": "Ray of Command",
+            "label": "ray"
           }
         ],
         "library": [
@@ -78,63 +63,84 @@
             "card": "Island"
           }
         ],
+        "manaPool": "UUUU",
         "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.11b: Canopy Cover's enchanted creature can't be the target of spells an opponent controls but its controller's spells can",
+  "description": "CR 113.8, 608.2b: Thrun, Breaker of Silence stops abilities its controller's opponents control, so your ability from a nongreen source an opponent has taken still resolves",
   "timeline": [
     {
-      "player": "bob",
-      "refuse": {
-        "Cast": {
-          "mana": [
-            "$bm"
-          ],
-          "object": "$bbolt",
-          "targets": [
-            "$bears"
-          ]
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 2
-    },
-    {
       "do": {
-        "Cast": {
-          "mana": [
-            "$am"
-          ],
-          "object": "$abolt",
+        "Activate": {
+          "ability": 0,
+          "object": "$ps",
           "targets": [
-            "$bears"
+            "$thrun"
           ]
         }
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3
+      "turn": 1
     },
     {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "$ray"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "check": {
-        "Count": {
-          "card": "Grizzly Bears",
-          "count": 1,
-          "player": "alice",
-          "zone": "Graveyard"
+        "View": {
+          "is": "bob",
+          "object": "$ps",
+          "of": "Controller"
         }
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 3
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 1,
+          "object": "$thrun"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

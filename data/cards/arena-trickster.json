@@ -1,11 +1,6 @@
 {
   "faces": [
     {
-      "keywords": [
-        {
-          "type": "Flash"
-        }
-      ],
       "manaCost": [
         {
           "type": "Generic",

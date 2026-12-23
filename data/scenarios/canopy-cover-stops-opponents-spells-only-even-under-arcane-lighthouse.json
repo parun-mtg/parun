@@ -5,38 +5,25 @@
       {
         "battlefield": [
           {
-            "card": "Veilstone Amulet",
-            "label": "amulet"
-          },
-          {
             "card": "Grizzly Bears",
             "label": "bears"
           },
           {
+            "attached": "bears",
+            "card": "Canopy Cover"
+          },
+          {
             "card": "Mountain",
-            "label": "m",
-            "ready": true
+            "label": "am"
           }
         ],
         "hand": [
           {
-            "card": "Shock",
-            "label": "shock"
+            "card": "Lightning Bolt",
+            "label": "abolt"
           }
         ],
         "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
           {
             "card": "Island"
           },
@@ -62,29 +49,24 @@
         "battlefield": [
           {
             "card": "Mountain",
-            "label": "bm",
-            "ready": true
+            "label": "bm"
+          },
+          {
+            "card": "Mountain",
+            "label": "bm2"
+          },
+          {
+            "card": "Arcane Lighthouse",
+            "label": "light"
           }
         ],
         "hand": [
           {
             "card": "Lightning Bolt",
-            "label": "bshock"
+            "label": "bbolt"
           }
         ],
         "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
           {
             "card": "Island"
           },
@@ -109,74 +91,79 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 702.11b, 603.2: casting a spell triggers Veilstone Amulet, and until end of turn an opponent's Lightning Bolt cannot target alice's creature",
-  "note": "bob's Lightning Bolt is refused against Grizzly Bears while a player is a legal target for it, so the refusal is the hexproof and not a lack of candidates; bob's own creature and the Amulet's controller are unaffected.",
+  "description": "CR 109.5, 115.1, 101.2: the creature Canopy Cover enchants can't be the target of its controller's opponents' spells, which is no hexproof for Arcane Lighthouse to take away, and its controller's spells can target it",
   "timeline": [
     {
       "do": {
-        "Cast": {
+        "Activate": {
+          "ability": 1,
           "mana": [
-            "$m"
+            "$bm",
+            null
           ],
-          "object": "$shock",
-          "targets": [
-            "$bob"
-          ]
+          "object": "$light"
         }
       },
-      "player": "alice",
+      "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "player": "bob",
       "refuse": {
         "Cast": {
           "mana": [
-            "$bm"
+            "$bm2"
           ],
-          "object": "$bshock",
+          "object": "$bbolt",
           "targets": [
             "$bears"
           ]
         }
       },
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 2
     },
     {
       "do": {
         "Cast": {
           "mana": [
-            "$bm"
+            "$am"
           ],
-          "object": "$bshock",
+          "object": "$abolt",
           "targets": [
-            "$alice"
+            "$bears"
           ]
         }
       },
-      "player": "bob",
+      "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }
