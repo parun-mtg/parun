@@ -3575,6 +3575,12 @@ isDoubleFacedCard oid gs = maybe False Card.isDoubleFaced (cardOf oid gs)
 cardsIn :: Zone.Zone -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 cardsIn zone pid gs = filter (\x -> isCardObject x gs) (zoneMembers zone pid gs)
 
+-- cardsIn over the whole of exile, a zone every player shares (CR 400.1),
+-- ascending. data/scenarios' cr-108-2b-processor-assault and
+-- cr-108-2b-pull-from-eternity prove it.
+cardsInExile :: GameState.GameState -> [ObjectId.ObjectId]
+cardsInExile gs = filter (\x -> isCardObject x gs) (Set.toAscList (GameState.exile gs))
+
 -- isCardObject's question of a bare Source.
 sourceIsCard :: Source.Source -> Bool
 sourceIsCard source = case source of

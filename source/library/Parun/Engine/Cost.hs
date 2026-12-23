@@ -3845,7 +3845,7 @@ topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard 
 exiledCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 exiledCandidatesGiven board slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
-   in filter (\candidate -> Filter.matches context (Snapshot.views board candidate) criterion) (Set.toAscList (GameState.exile gs))
+   in filter (\candidate -> Filter.matches context (Snapshot.views board candidate) criterion) (Game.cardsInExile gs)
 
 -- CR 406.4's offer to the payer of a PutExiledIntoGraveyard component: each
 -- candidate they may look at as itself, and each face-down pile holding a
