@@ -26,6 +26,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Core as Event
@@ -164,7 +165,9 @@ soldierToken =
 --    discards nothing out of an empty one.
 -- 3. "Nonland" is asked of the card the discard funnel MINTED, through its CR 613
 --    projection: the hand incarnation is gone by then, and a double-faced card in
---    a graveyard has only its front face's characteristics (CR 712.6a).
+--    a graveyard has only its front face's characteristics (CR 712.6a). One
+--    discarded unrevealed into a hidden zone has no type to answer with (CR
+--    701.9c; docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md).
 --
 -- CR 609.3 rather than CR 608.2d: an empty library or an empty hand makes a
 -- step do as much as possible rather than stopping the action, so
@@ -196,7 +199,7 @@ recruit settle pid = do
   cause <- State.gets Event.resolvingDiscardCause
   moved <- fmap (Foldable.concatMap Foldable.toList) (traverse (Event.discardReturning settle cause Nothing pid) chosen)
   after <- State.get
-  let nonland c = not (Set.member CardType.Land (Filter.cardTypes (Projection.viewOfObject c after)))
+  let nonland c = Count.findableAfterMove after c && not (Set.member CardType.Land (Filter.cardTypes (Projection.viewOfObject c after)))
   -- CR 701.70a's second sentence: one token, and only where a nonland card was
   -- discarded this way. A hand that held only lands, or no cards at all, creates
   -- nothing.

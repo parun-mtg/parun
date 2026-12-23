@@ -101,6 +101,7 @@ import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Milled as Milled
@@ -449,6 +450,20 @@ findableAfterMove gs oid = case Game.lookupObject oid gs of
   Nothing -> not (wasDiscarded gs oid) || arrivedFindable gs oid
   Just _ -> arrivedFindable gs oid
 
+-- CR 400.7j / 603.6: is this a card a discard put in a hidden zone, which
+-- nothing that names the discarded card can find there, revealed on its way or
+-- not? A card since looked at or revealed where it lies was found by that
+-- instead (Impulse over the card Library of Leng put on top). The
+-- mind-roots-* scenarios prove it.
+lostToHiddenZone :: GameState.GameState -> ObjectId.ObjectId -> Bool
+lostToHiddenZone gs oid =
+  let looked event = case LoggedEvent.event event of
+        GameEvent.Looked l -> Looked.card l == oid
+        _ -> False
+   in Foldable.any (Game.isHiddenZone . Object.zone) (Game.lookupObject oid gs)
+        && wasDiscarded gs oid
+        && not (revealedInPlace gs oid || Foldable.any looked (Turn.eventsThisTurn gs))
+
 -- CR 701.9a: did a discard put this incarnation where it is? Event.discard
 -- records the id its move minted, which is the id a discard's slot binds.
 wasDiscarded :: GameState.GameState -> ObjectId.ObjectId -> Bool
@@ -464,22 +479,34 @@ wasDiscarded gs oid =
 -- none of them is a characteristic). Any other atom answers False, keeping CR
 -- 400.7j's gate -- Psychic Miasma's "a land card" among them.
 countsWithoutCharacteristics :: Aggregation.Aggregation quantity -> Filter.Type.Filter keyword -> Bool
-countsWithoutCharacteristics aggregation predicate =
-  let identityOnly f = case f of
-        Filter.Type.And fs -> Foldable.all identityOnly fs
-        Filter.Type.Or fs -> Foldable.all identityOnly fs
-        Filter.Type.Not g -> identityOnly g
-        Filter.Type.HeldByRecipient Holder.Owner -> True
-        Filter.Type.HeldByBound Holder.Owner _ -> True
-        Filter.Type.HeldByPlayer Holder.Owner _ -> True
-        Filter.Type.HeldBy Holder.Owner _ -> True
-        Filter.Type.IsBound _ -> True
-        Filter.Type.IsObject _ -> True
-        Filter.Type.IsToken -> True
-        _ -> False
-   in case aggregation of
-        Aggregation.Members -> identityOnly predicate
-        _ -> False
+countsWithoutCharacteristics aggregation predicate = case aggregation of
+  Aggregation.Members -> identityOnly predicate
+  _ -> False
+
+-- CR 109.3: does this Filter ask nothing of a candidate's characteristics?
+identityOnly :: Filter.Type.Filter keyword -> Bool
+identityOnly f = case f of
+  Filter.Type.And fs -> Foldable.all identityOnly fs
+  Filter.Type.Or fs -> Foldable.all identityOnly fs
+  Filter.Type.Not g -> identityOnly g
+  Filter.Type.HeldByRecipient Holder.Owner -> True
+  Filter.Type.HeldByBound Holder.Owner _ -> True
+  Filter.Type.HeldByPlayer Holder.Owner _ -> True
+  Filter.Type.HeldBy Holder.Owner _ -> True
+  Filter.Type.IsBound _ -> True
+  Filter.Type.IsObject _ -> True
+  Filter.Type.IsSource -> True
+  Filter.Type.IsToken -> True
+  _ -> False
+
+-- CR 701.9c: may this Filter be asked of a discarded card? One asking a
+-- characteristic of a card discarded unrevealed into a hidden zone has no
+-- answer, "nonland" no more than "land":
+-- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md. The waste-not-gives-nothing-*,
+-- waste-not-makes-a-zombie-* and archfiend-of-ifnir-triggers-* scenarios prove
+-- it.
+answersOf :: GameState.GameState -> Filter.Type.Filter keyword -> ObjectId.ObjectId -> Bool
+answersOf gs predicate oid = identityOnly predicate || findableAfterMove gs oid
 
 -- findableAfterMove's public-zone question about an id that is an ARRIVAL: the
 -- zone it is in or, once it has moved on, the zone its last known information

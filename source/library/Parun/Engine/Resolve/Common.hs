@@ -1191,6 +1191,9 @@ askingObjects ::
 askingObjects offered forKind resolving source controller legal chosen ref =
   let swept :: Game.Type.Game [ObjectId.ObjectId]
       swept = fmap (\gs -> Slots.objectRefObjects legal resolving controller source gs ref) (boardOf offered)
+      -- CR 400.7j: a slot's discarded card a hidden zone holds is not found. The
+      -- malcolm-alluring-scoundrel-offers-no-cast-* scenario proves it.
+      findable = (\gs -> filter (not . Count.lostToHiddenZone gs)) <$> State.get <*> swept
    in case ref of
         -- Fall of the Thran's "two land cards from their graveyard": the count per
         -- chooser, DISTINCT cards (CR 608.2c's rules of English), asked in APNAP order
@@ -1231,7 +1234,7 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Every other arm is a read. Exhaustive with no `_`, so a new arm has to say
         -- which it is: one answered [] by objectRefObjects but falling through here
         -- would name nothing.
-        ObjectRef.InSlot _ -> swept
+        ObjectRef.InSlot _ -> findable
         ObjectRef.EachMatching _ -> swept
         ObjectRef.EachCardInGraveyard _ -> swept
         ObjectRef.EachCardInYourHand -> swept
@@ -1246,7 +1249,7 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         ObjectRef.TopOfLibrary _ -> swept
         ObjectRef.TopOfLibraryUntil _ -> swept
         ObjectRef.TopOfGraveyard _ -> swept
-        ObjectRef.EachCardFromAmong _ -> swept
+        ObjectRef.EachCardFromAmong _ -> findable
         ObjectRef.AttachedToBound _ -> swept
         ObjectRef.AttackedBy _ -> swept
         ObjectRef.HostOfBound _ -> swept
@@ -2615,10 +2618,13 @@ slotBoundObjects resolving chosen slot = do
 -- slot is absent from `chosen` -- and the per-effect re-read of Object.bindings
 -- (CR 608.2c) puts it there. Without the fallback, Commune with the Gods over a
 -- one-card library would offer nothing and bury the card.
+--
+-- Less a discarded card in a hidden zone, which nothing can find (CR 400.7j).
 fromAmongMembers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game [ObjectId.ObjectId]
 fromAmongMembers legal resolving chosen slot = do
   bound <- slotBoundObjects resolving chosen slot
-  pure $ case bound of
+  gs <- State.get
+  pure . filter (not . Count.lostToHiddenZone gs) $ case bound of
     Just objects -> objects
     Nothing -> Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)
 
@@ -6144,7 +6150,10 @@ exploreOne settle resolving oid = do
 -- "Nonland" is asked of each card the discard funnel MINTED, through its CR 613
 -- projection, exploreOne's reading: the hand incarnation is gone by then, and a
 -- double-faced card in a graveyard has only its front face's characteristics
--- (CR 712.6a).
+-- (CR 712.6a). A card discarded unrevealed into a hidden zone is no nonland
+-- card, its type being undefined (CR 701.9c;
+-- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md); the
+-- hypnotic-grifter-gets-no-counter-* scenario proves it.
 conniveOne :: Settle.Settle -> Natural.Type.Natural -> ObjectId.ObjectId -> Game.Type.Game ()
 conniveOne settle proposed oid = Monad.when (proposed > 0) $ do
   gs <- State.get
@@ -6181,7 +6190,7 @@ conniveOne settle proposed oid = Monad.when (proposed > 0) $ do
     cause <- State.gets Event.resolvingDiscardCause
     moved <- Event.simultaneously (fmap (Foldable.concatMap Foldable.toList) (traverse (Event.discardReturning settle cause Nothing pid) chosen))
     after <- State.get
-    let nonland c = not (Set.member CardType.Land (Filter.cardTypes (Projection.viewOfObject c after)))
+    let nonland c = Count.findableAfterMove after c && not (Set.member CardType.Land (Filter.cardTypes (Projection.viewOfObject c after)))
         grown = Natural.length (filter nonland moved)
     -- CR 701.50d: one counter per nonland card discarded, CR 122.6 through the
     -- one counter funnel, as exploreOne's grow.
