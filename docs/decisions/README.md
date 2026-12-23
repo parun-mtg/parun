@@ -207,6 +207,7 @@ exist and on an entry the index misses.
 - [Who a fragmented loop inside a resolution refuses](who-a-fragmented-loop-inside-a-resolution-refuses.md)
 - [Whether attack left closes up over a seat that emptied](whether-attack-left-closes-up-over-a-seat-that-emptied.md)
 - [Whether the player to your left closes up over a seat that emptied](whether-the-player-to-your-left-closes-up-over-a-seat-that-emptied.md)
+- [Whether a neighbor out of range is passed over](whether-a-neighbor-out-of-range-is-passed-over.md)
 - [Whether the opponent to your left passes over a teammate](whether-the-opponent-to-your-left-passes-over-a-teammate.md)
 - [Whether a Grand Melee game keeps a turn marker](whether-a-grand-melee-game-keeps-a-turn-marker.md)
 - [Which seats Grand Melee's three-seat window counts](which-seats-grand-melees-three-seat-window-counts.md)
