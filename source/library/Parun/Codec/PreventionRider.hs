@@ -30,3 +30,4 @@ codec =
       <*> Fields.required "source" ObjectId.codec PreventionRider.source
       <*> Fields.defaulted "kind" Nothing (Common.maybe StackObjectKind.codec) PreventionRider.kind
       <*> Fields.defaulted "obligation" RiderObligation.Mandatory RiderObligation.codec PreventionRider.obligation
+      <*> Fields.defaulted "eachSource" False Common.boolean PreventionRider.eachSource

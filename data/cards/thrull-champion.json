@@ -82,7 +82,7 @@
                       "value": "Thrull"
                     },
                     "pool": {
-                      "type": "Creatures"
+                      "type": "Permanents"
                     }
                   }
                 }

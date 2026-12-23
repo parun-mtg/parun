@@ -250,7 +250,7 @@ unscannedDamage gs =
 -- and leaves out a player no longer in the game.
 alsoDealt :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> DamageEvent.DamageEvent -> Maybe DamageEvent.DamageEvent
 alsoDealt gs candidate de = case ReplacementCandidate.effect candidate of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _) -> do
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ DamageRewrite.AlsoToSourceController _ _ _) -> do
     target <- Replacement.redirectDestination gs candidate de (RedirectDestination.ControllerOf DamageDirection.DealtBy)
     pure (damageEvent gs DamageKind.Noncombat Nothing (ReplacementCandidate.source candidate) target (DamageEvent.amount de))
   _ -> Nothing

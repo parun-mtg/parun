@@ -133,7 +133,7 @@
                   "value": "Pirate"
                 },
                 "pool": {
-                  "type": "Creatures"
+                  "type": "Permanents"
                 }
               }
             }

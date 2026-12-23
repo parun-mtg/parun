@@ -1698,9 +1698,10 @@ processDamage settle events = do
   -- gate exactly reversed: CR 615.12 says an inapplicable prevention is still
   -- applied and "any
   -- additional effects they have will take place", so an application that
-  -- prevented 0 owes its rider just the same. An amount-scaled rider then reads
-  -- 0 through Binding.eventAmount and does nothing of its own accord (Test of
-  -- Faith puts on no counter), which is the rule as well.
+  -- prevented 0 owes its rider just the same. One scaled by the damage "prevented
+  -- this way" then reads 0 through Binding.eventAmount (Test of Faith puts on no
+  -- counter), and one scaled by "that damage" reads the whole of it through
+  -- Binding.offeredDamage (Polukranos, Unchained).
   State.modify' $ \gs ->
     gs {GameState.stored = (GameState.stored gs) {StoredEffects.pendingPreventionRiders = StoredEffects.pendingPreventionRiders (GameState.stored gs) <> Seq.fromList (filter (Maybe.isJust . Prevention.rider) prevented)}}
   pure (survivors, gains)

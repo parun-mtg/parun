@@ -14,6 +14,9 @@ data HostOfBound = MkHostOfBound
   { slot :: SlotName.SlotName,
     -- | What the host must be, by CR 608.2h's last known information once it
     -- has left; Nothing admits any host.
-    filter :: Maybe (Filter.Filter Keyword.Keyword)
+    filter :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | Whether a host that left before the slot's object did still counts, as
+    -- "enchanted creature deals damage" reads it (Pain for All's ruling).
+    leftFirst :: Bool
   }
   deriving (Eq, Ord, Show)

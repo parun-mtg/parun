@@ -2390,6 +2390,15 @@ hostFramed framing = case framing of
   -- Projection.affectedContext and staticContext read SourceContext.framedWith
   -- (Konda's Banner).
   CardSpec.AffectedSetFramed -> True
+  -- Resolve.Slots.effectContext reads it too: a clause's "if" (Blade of the
+  -- Bloodchief) and an amount (Junk Jet).
+  CardSpec.ClauseGateFramed -> True
+  CardSpec.ResolutionAmountFramed -> True
+  -- Replacement.permanentContext and Slots.chosenCandidates (Curse Artifact,
+  -- Hand of Vecna).
+  CardSpec.SlotPoolFramed -> True
+  -- Target.slotContext (Plasma Caster). chosenValueCounts refuses a spell's.
+  CardSpec.InTargetSlot -> True
   _ -> False
 
 -- CR 303.4b's "enchanted" is answerable only where Filter.Context.sourceAttachedTo
@@ -4548,7 +4557,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Containment Protocol", 1), -- a CR 603.4 tap on entering, Bewitching Leechcraft's shape
         ("Malfunction", 1), -- a CR 603.4 tap
-        ("Narcolepsy", 1), -- a CR 603.4 tap in a trigger on each upkeep
+        ("Narcolepsy", 2), -- a CR 603.4 tap in a trigger on each upkeep
         ("Paroxysm", 2), -- Narcolepsy's upkeep trigger on its host, a destroy and a pump
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
         ("Captivating Glance", 2), -- the ObjectRef of each control change in its end-step trigger
@@ -4556,7 +4565,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Apathy", 1), -- Narcolepsy's upkeep trigger on its host: an untap
         ("Betrothed of Fire", 1), -- the ObjectRef of its host's pump
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
-        ("Consuming Ferocity", 2), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
+        ("Consuming Ferocity", 4), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
         ("Predatory Hunger", 1), -- a counter put on its host, Biting Tether's shape in a cast trigger
         ("Stark's Ingenuity", 1), -- Predatory Hunger's shape, in a draw trigger
         ("Sadistic Glee", 1), -- Predatory Hunger's counter, in a dies trigger
@@ -4593,7 +4602,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Flowstone Blade", 1), -- Firebreathing's shape, its pump +1/-1
         ("Regeneration", 1), -- a loop whose member its shield names
         ("Fortitude", 1), -- Regeneration's wording, its cost a Forest sacrifice
-        ("Ring of Xathrid", 1), -- Regeneration's wording, through an Equipment
+        ("Ring of Xathrid", 2), -- Regeneration's wording, through an Equipment
         ("Gaea's Embrace", 1), -- Regeneration's wording
         ("Serpent Skin", 1), -- Regeneration's wording
         ("Blessing of Leeches", 1), -- Regeneration's wording
@@ -4659,11 +4668,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("The Brute", 1), -- an activated ability regenerating it
         ("Strands of Undeath", 1), -- The Brute's wording
         ("Carapace", 1), -- the same, with the Aura sacrificed as the cost (CR 113.7a)
-        ("Crown of Ascension", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
-        ("Crown of Awe", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
-        ("Crown of Fury", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
-        ("Crown of Suspicion", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
-        ("Crown of Vigor", 1), -- Carapace's sacrifice cost, its host the ForEach's ref
         ("Thrull Retainer", 1), -- the same as Carapace
         ("Stamina", 1), -- the same as Carapace
         ("Briar Shield", 1), -- Carapace's sacrifice cost, its pump's ref the host
@@ -4715,7 +4719,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Accelerated Evolution", 1), -- Aquitect's Defenses' entering hexproof
         ("Saving Grace", 1), -- Aquitect's Defenses' entering trigger, redirecting damage to its host
         ("Candletrap", 1), -- Path to Redemption's wording, an exile behind coven
-        ("Bind the Monster", 2), -- Claustrophobia's entering tap, and its host as the damage's dealer
+        ("Bind the Monster", 1), -- Claustrophobia's entering tap
         ("Bubble Snare", 1), -- Claustrophobia's entering tap, behind kicker
         ("Aspect of Manticore", 1), -- first strike in the entering trigger, as Super Speed's pump
         ("Starlit Mantle", 1), -- Aquitect's Defenses' entering hexproof
@@ -4740,7 +4744,59 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Utter Insignificance", 1), -- Cooped Up's wording
         ("Soul Kiss", 1), -- Armor of Faith's activated pump, for {B} and 1 life, three times each turn
         ("Cocoon", 3), -- an entering trigger's tap, and its upkeep trigger's counter put and flying grant on its host
-        ("Dream Coat", 1) -- an activated ability recolouring its host, Armor of Faith's shape
+        ("Dream Coat", 1), -- an activated ability recolouring its host, Armor of Faith's shape
+        -- What each does to its host, or excludes it from, once it has left.
+        ("Assault Suit", 1),
+        ("Awakened Awareness", 1),
+        ("Blade of the Bloodchief", 4),
+        ("Bronze Cudgels", 1),
+        ("Curse Artifact", 1),
+        ("Earthbind", 2),
+        ("Erebos's Emissary", 1),
+        ("Essence Flare", 1),
+        ("Everflame Eidolon", 1),
+        ("Fatal Attraction", 2),
+        ("Fylgja", 1),
+        ("Gelid Shackles", 1),
+        ("Ghost Lantern", 1),
+        ("Hand of Vecna", 1),
+        ("Historian's Wisdom", 2),
+        ("Howl of the Hunt", 2),
+        ("Hydra's Growth", 2),
+        ("Junk Jet", 2),
+        ("Krovikan Plague", 1),
+        ("Locked in the Cemetery", 1),
+        ("Lost Jitte", 1),
+        ("Maze's Mantle", 2),
+        ("Mob Mentality", 1),
+        ("Nature's Chosen", 1),
+        ("Nettling Curse", 1),
+        ("Ocular Halo", 1),
+        ("Orcish Mine", 1),
+        ("Pemmin's Aura", 5),
+        ("Plasma Caster", 1),
+        ("Primal Cocoon", 1),
+        ("Redemption Arc", 1),
+        ("Ring of Evos Isle", 2),
+        ("Ring of Kalonia", 1),
+        ("Ring of Thune", 1),
+        ("Ring of Valkas", 1),
+        ("Roots", 1),
+        ("Shape of the Wiitigo", 2),
+        ("Shattered Ego", 1),
+        ("Sporogenic Infection", 1),
+        ("Sting, the Glinting Dagger", 1),
+        ("Sword of the Paruns", 2),
+        ("Synthetic Tethering Charm", 1),
+        ("Tarrian's Soulcleaver", 1),
+        ("Thirsting Axe", 2),
+        ("Tilonalli's Crown", 1),
+        ("Umezawa's Jitte", 1),
+        ("Unnatural Hunger", 1),
+        ("Venarian Gold", 3),
+        ("Volition Reins", 2),
+        ("Ward of Piety", 1),
+        ("Weight of Conscience", 1)
       ]
     -- The rejected side, which the sweep above cannot show while the pool has no
     -- offender: the same atom planted in a SPELL's target slot -- the position a
@@ -5006,6 +5062,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                                   PayGate.marks = Map.empty
                                 }
                           )
+                          False
                           (Seq.singleton (Effect.Sacrifice SacrificeEffect.MkSacrificeEffect {SacrificeEffect.ref = ObjectRef.InSlot slot, SacrificeEffect.sacrificer = Sacrificer.EffectController, SacrificeEffect.sacrificed = Nothing, SacrificeEffect.permanents = Nothing}))
                       )
                   )

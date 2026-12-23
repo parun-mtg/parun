@@ -43,10 +43,6 @@
                               "value": "Spawn"
                             },
                             {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
                               "type": "HeldBy",
                               "value": {
                                 "holder": "Controller",
@@ -165,10 +161,6 @@
                             {
                               "type": "HasSubtype",
                               "value": "Spawn"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
                             },
                             {
                               "type": "HeldBy",

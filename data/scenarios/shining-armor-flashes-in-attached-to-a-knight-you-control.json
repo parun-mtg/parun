@@ -136,7 +136,7 @@
               "target",
               [
                 [
-                  "Creature",
+                  "Object",
                   "$k1"
                 ]
               ]

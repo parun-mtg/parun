@@ -64,8 +64,10 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Concession as Concession
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.Dividing as Dividing
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntwineDecision as EntwineDecision
 import qualified Parun.Types.Face as Face
@@ -77,6 +79,7 @@ import qualified Parun.Types.Generator as Generator.Type
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -117,6 +120,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.TargetCount as TargetCount
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -1585,7 +1589,9 @@ boon player oid effects gs =
 
 -- | The classified policy with rules of thumb (Parun.Play.Tactics) for combat
 -- and for what to discard, keep, sacrifice and take; its targets ranked
--- ('tacticalTargets'), its spells cast dearest first ('tacticalAction') and
+-- ('tacticalTargets') and what it deals them divided ('tacticalDivision'), the
+-- permanents an effect has it choose by polarity ('tacticalPermanent'), its
+-- spells cast dearest first ('tacticalAction') and
 -- its own "may"s taken ('willingly'). Every prompt none of these answers is
 -- the classified policy's.
 tactical :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
@@ -1594,6 +1600,10 @@ tactical registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseTargets _ chooser oid slots ->
     let effects = chosenEffects oid (Asked.game asked)
      in tacticalTargets chooser effects (leaning oid effects (Asked.game asked)) (Asked.game asked) slots
+  Prompt.ChooseDivision _ chooser oid (Dividing.Total total) targets
+    | Just division <- tacticalDivision chooser oid total targets (Asked.game asked) -> pure division
+  Prompt.ChoosePermanent _ pid source candidates _ kind
+    | Just chosen <- tacticalPermanent pid source candidates kind (Asked.game asked) -> pure chosen
   Prompt.ChooseOptional _ pid oid mode clause _ -> willingly pid oid mode clause (Asked.game asked)
   Prompt.OfferedCast {} -> mostly OptionalDecision.Exercises OptionalDecision.Declines
   Prompt.OfferedMiracleReveal {} -> mostly OptionalDecision.Exercises OptionalDecision.Declines
@@ -1711,6 +1721,44 @@ tacticalTargets chooser effects leans gs =
                  in List.sortOn (negate . priced) first <> List.sortOn priced second
         pure (Set.fromList (List.genericTake count ordered))
    in Map.traverseWithKey choose
+
+-- | A total the stack object `oid` divides among targets (CR 601.2d), by the
+-- polarity of the slot divided ('leaning'): a harmful one by
+-- Tactics.dividedHarm, a helpful one 1 to each and the rest to `chooser`'s own
+-- worth most; Nothing where the slot has none.
+tacticalDivision :: PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Type.Natural -> NonEmpty.NonEmpty Recipient.Recipient -> GameState.GameState -> Maybe (Map.Map Recipient.Recipient Natural.Type.Natural)
+tacticalDivision chooser oid total targets gs = do
+  let slots = do
+        modal <- snd (stackModals oid gs)
+        mode <- Foldable.toList (Modal.modes modal)
+        (slot, targetSlot) <- Map.toList (Mode.targetSlots mode)
+        Monad.guard (Maybe.isJust (TargetSlot.divided targetSlot))
+        pure slot
+  polarity <- Foldable.asum (fmap (leaning oid (chosenEffects oid gs) gs) slots)
+  let favoured = NonEmpty.filter (favouredBy chooser gs polarity) targets
+      priced = maybe 0 (Tactics.worthOf gs) . Recipient.objectOf
+      dearest = Foldable.maximumBy (Ord.comparing priced) (Maybe.fromMaybe targets (NonEmpty.nonEmpty favoured))
+  pure $ case polarity of
+    Polarity.Type.Harms -> Tactics.dividedHarm total targets favoured gs
+    Polarity.Type.Helps -> Map.insertWith (+) dearest (Natural.minusSaturating total (Natural.length targets)) (Map.fromList (fmap (\target -> (target, 1)) (NonEmpty.toList targets)))
+
+-- | The permanent `pid` picks for an effect of `source` to act on (CR 608.2d),
+-- by the polarity of the counter put on it or of the resolving object's
+-- effects toward such a pick (Polarity.choicePolarity): for a harmful one an
+-- opponent's worth most, else their own worth least; for a helpful one the
+-- reverse. With no polarity an opponent's worth most where every candidate is
+-- an opponent's, else Nothing.
+tacticalPermanent :: PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty ObjectId.ObjectId -> Maybe (CounterKind.CounterKind Keyword.Keyword) -> GameState.GameState -> Maybe ObjectId.ObjectId
+tacticalPermanent pid source candidates kind gs =
+  let resolving = Maybe.fromMaybe source (Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs)))
+      polarity = maybe (Polarity.choicePolarity (chosenEffects resolving gs)) Polarity.counterKind kind
+      (own, others) = Bifunctor.bimap NonEmpty.nonEmpty NonEmpty.nonEmpty (NonEmpty.partition (\oid -> recipientSide gs (Recipient.ToCreature oid) == Just pid) candidates)
+      best = fmap (\some -> Tactics.dearest some gs)
+      least = fmap (\some -> Tactics.spared source some gs)
+   in case polarity of
+        Just Polarity.Type.Harms -> Foldable.asum [best others, least own]
+        Just Polarity.Type.Helps -> Foldable.asum [best own, least others]
+        Nothing -> if Maybe.isNothing own then best others else Nothing
 
 -- | Whether `recipient` is on the side `polarity` favours for `chooser`: an
 -- opponent or what an opponent controls where it harms, `chooser` or what

@@ -216,20 +216,6 @@ pooled pool implied =
       match (p, f) = Monad.guard (p == pool) *> Just (implied <> foldMap Noun.conjuncts f)
    in (make, match)
 
--- | Creatures by a creature type alone, "target Goblin". What has one but is no
--- creature is a kindred permanent (CR 308.1), so some cards write this pool.
-creatures :: Pooling
-creatures =
-  let typed f = case f of
-        Filter.Or fs -> Foldable.all typed fs
-        Filter.HasSubtype s -> Maybe.isJust (Subtype.creatureTypeWord s)
-        _ -> False
-      creature = Filter.HasCardType CardType.Creature
-      whole p = Monad.mfilter (\fs -> Foldable.any typed fs && Foldable.notElem creature fs) (Just p)
-   in ( fmap (\fs -> (Pool.Creatures, Just (Noun.conjunction fs))) . whole,
-        \(p, f) -> Monad.guard (p == Pool.Creatures) *> whole (foldMap Noun.conjuncts f)
-      )
-
 -- | The conjuncts with "other" among them, whose word a determiner says: other
 -- than the target named last, or than the source or what became of it.
 other :: Grammar [Noun.Conjunct] -> Grammar [Noun.Conjunct]
@@ -311,9 +297,10 @@ supported =
       said isOther = Grammar.admitting (\s _ -> Scope.permanent s == isOther) (Grammar.embed (slot isOther) match Grammar.digits)
    in naming Oracle.Filter.Plural (announced (Grammar.choice (fmap said [True, False])))
 
--- | The pool and filter of a description of permanents.
+-- | The pool and filter of a description of permanents. A creature type alone,
+-- "target Goblin", names permanents (CR 109.2), a noncreature kindred among them.
 targeting :: [Noun.Conjunct] -> Grammar [Noun.Conjunct] -> Grammar (Pool.Pool, Maybe Noun.Conjunct)
-targeting creature g = Grammar.choice [Grammar.partials [pooled Pool.Creatures creature, pooled Pool.Permanents []] g, laxly (Grammar.partials [creatures] g)]
+targeting creature = Grammar.partials [pooled Pool.Creatures creature, pooled Pool.Permanents []]
 
 -- | What an Aura enchants (CR 702.5a), a target slot without "target".
 enchantable :: Grammar TargetSlot.TargetSlot

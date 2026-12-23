@@ -2100,7 +2100,7 @@ replacementRewriteEffects replacement = case replacement of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy asCopy)) -> Foldable.toList (AsCopy.whenYouDo asCopy)
   ReplacementEffect.EntryR (EntryR.MkEntryR matching (EntryRewrite.InOrder _ rewrites)) -> foldMap (replacementRewriteEffects . ReplacementEffect.EntryR . EntryR.MkEntryR matching) rewrites
   ReplacementEffect.EntryR {} -> []
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _) -> Foldable.toList (effects <> ifCant)
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ (DamageRewrite.RunEffects effects ifCant) _ _ _) -> Foldable.toList (effects <> ifCant)
   ReplacementEffect.DamageR {} -> []
   ReplacementEffect.CounterR {} -> []
   -- CR 603.11's linked trigger runs these each time the redirect applies.
@@ -2149,7 +2149,7 @@ replacementRewriteEffects replacement = case replacement of
 -- lets the CR 111.4 naming case below see Inkshield's nested token face.
 replacementEffectRiders :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)]
 replacementEffectRiders replacement = case replacement of
-  ReplacementEffect.DamageR (DamageR.MkDamageR _ _ riders _) -> Foldable.toList riders
+  ReplacementEffect.DamageR (DamageR.MkDamageR _ _ riders _ _) -> Foldable.toList riders
   ReplacementEffect.CounterR {} -> []
   ReplacementEffect.ZoneChangeR {} -> []
   ReplacementEffect.EntryR {} -> []
@@ -2865,6 +2865,7 @@ reservedSlots =
         Binding.assimilatedCards,
         Binding.reassembledContraption,
         Binding.eventAmount,
+        Binding.offeredDamage,
         Binding.rollTotal,
         Binding.thoseKinds,
         Binding.paidMana,
@@ -4351,7 +4352,7 @@ objectRefFilters ref = case ref of
   -- Rhuk's "all Equipment attached to that creature".
   ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound _ f _) -> unframed [f]
   ObjectRef.AttackedBy _ -> []
-  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound _ f) -> unframed (Foldable.toList f)
+  ObjectRef.HostOfBound (HostOfBound.MkHostOfBound _ f _) -> unframed (Foldable.toList f)
   -- Suffocation's "red instant or sorcery spell", matched against the damage
   -- source as it dealt the damage.
   ObjectRef.LastDamagerController f -> unframed [f]
@@ -5421,7 +5422,7 @@ replacementEffectFilters replacementEffect = case replacementEffect of
   -- The REWRITE holds one too, on a third axis: CR 614.9's printed destination
   -- (Pariah's "enchanted creature") or a counted ceiling's Count, which
   -- damageRewriteFilters below answers.
-  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _) ->
+  ReplacementEffect.DamageR (DamageR.MkDamageR damagePattern rewrite _ _ _) ->
     unframed (DamagePattern.whatSource damagePattern : Maybe.maybeToList (DamagePattern.whatRecipient damagePattern))
       <> foldMap (quantityFilters . ComparedTo.threshold) (DamagePattern.whatAmount damagePattern)
       <> damageRewriteFilters rewrite
@@ -5717,7 +5718,8 @@ blockPermissionFilters permission =
 --     clause's among them, so CR 205.2a's Filter.Shares CardType Bound answers
 --     there: CR 118.12's gate cost, over the map Resolve.Common.gateCostOf
 --     builds (Braids, Arisen Nightmare), and CR 701.21a's edict filter, through
---     Replacement.sacrificeCandidates (Fatal Grudge). Unframed until that lint
+--     Replacement.sacrificeCandidates (Fatal Grudge), and CR 608.2d's chosen
+--     permanents, through Slots.chosenCandidates. Unframed until that lint
 --     admitted it, and Unframed's posture in every other lint.
 --   * ChosenEntryHostFramed -- EntryHost.Chosen's filter on a MoveToZone or a
 --     CreateCopy, matched through Resolve.Slots.matchingFromAmong in the
@@ -6658,7 +6660,7 @@ effectFilters effect = case effect of
   -- CR 608.2i: matched against each cast's snapshot in the resolution's own
   -- context, ChoosePermanents' posture.
   Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) -> unframed [ChosenPermanents.filter choice] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) -> [(SlotPoolFramed, ChosenPermanents.filter choice)] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.

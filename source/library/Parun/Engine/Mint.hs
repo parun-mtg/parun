@@ -56,7 +56,7 @@ import qualified Parun.Types.TurnScope as TurnScope
 -- optionality and nothing else: no "if you do", no "if", no "otherwise", no
 -- "unless".
 clause :: Optionality.Optionality -> Seq.Seq (Effect.Effect card ability) -> Clause.Clause card ability
-clause optionality = Clause.MkClause Nothing Nothing Nothing optionality Nothing
+clause optionality = Clause.MkClause Nothing Nothing Nothing optionality Nothing False
 
 -- | A `clause` its controller must follow.
 mandatory :: Seq.Seq (Effect.Effect card ability) -> Clause.Clause card ability
@@ -65,12 +65,12 @@ mandatory = clause Optionality.Mandatory
 -- | A `mandatory` clause that runs only if this condition holds as it resolves:
 -- a printed "if" scoped to one clause (CR 608.2c).
 mandatoryIf :: Condition.Condition -> Seq.Seq (Effect.Effect card ability) -> Clause.Clause card ability
-mandatoryIf condition = Clause.MkClause Nothing (Just condition) Nothing Optionality.Mandatory Nothing
+mandatoryIf condition = Clause.MkClause Nothing (Just condition) Nothing Optionality.Mandatory Nothing False
 
 -- | A `mandatory` clause hung on this CR 118.12 payment offer: "unless", or
 -- "you may pay ... if you do", by the gate's branch.
 mandatoryPaying :: PayGate.PayGate -> Seq.Seq (Effect.Effect card ability) -> Clause.Clause card ability
-mandatoryPaying gate = Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory (Just gate)
+mandatoryPaying gate = Clause.MkClause Nothing Nothing Nothing Optionality.Mandatory (Just gate) False
 
 -- | A `clause` its controller may decline as it resolves: "you may" (CR 603.5).
 youMay :: Seq.Seq (Effect.Effect card ability) -> Clause.Clause card ability
@@ -171,6 +171,7 @@ intrinsicManaClause manaType =
       Clause.orElse = Nothing,
       Clause.optionality = Optionality.Mandatory,
       Clause.payGate = Nothing,
+      Clause.simultaneous = False,
       Clause.effects = Seq.singleton (Effect.AddMana (intrinsicManaAddition manaType))
     }
 

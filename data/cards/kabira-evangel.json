@@ -92,10 +92,6 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
                                   "type": "HasSubtype",
                                   "value": "Ally"
                                 },
