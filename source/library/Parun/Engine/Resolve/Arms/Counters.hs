@@ -1974,19 +1974,22 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
                   let viewOf = Slots.effectViewOf resolving source legal gs
                       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
                    in maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
-                have = maybe id min cap $ case resource of
-                  PaidResource.Energy -> Game.energyOf payer gs
-                  PaidResource.Life -> Event.mostLifePayable payer gs
-                  PaidResource.Mana unit -> Common.mostManaPayable legal payer source unit gs
+                capped n = maybe n (min n) cap
+                energy = capped (Game.energyOf payer gs)
+                -- Nothing where they could pay any amount.
+                have = case resource of
+                  PaidResource.Energy -> Just energy
+                  PaidResource.Life -> Just (capped (Event.mostLifePayable payer gs))
+                  PaidResource.Mana unit -> maybe cap (Just . capped) (Common.mostManaPayable legal payer source unit gs)
                 ask = case resource of
-                  PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving have
+                  PaidResource.Energy -> Prompt.ChoosePaidEnergy (Decide.deciderFor payer gs) payer resolving energy
                   PaidResource.Life -> number
                   PaidResource.Mana _ -> number
-                number = Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just have) Set.empty
+                number = Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least have Set.empty
             chosen <-
-              if have == 0
+              if have == Just 0
                 then pure 0
-                else fmap (min have) (Game.choose ask)
+                else fmap (\n -> maybe n (min n) have) (Game.choose ask)
             case resource of
               PaidResource.Energy -> chosen <$ Cost.spendEnergy payer chosen
               PaidResource.Life -> Event.payLife settle payer chosen

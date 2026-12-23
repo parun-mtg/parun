@@ -2256,7 +2256,18 @@ resolvedTotals confinement x adjustments =
 confineX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 confineX confinement x adjustments untotalled totalled = case confinement of
   Nothing -> [totalled]
-  Just _ -> fmap (\(rest, onX) -> ManaCost.MkManaCost (ManaCost.unwrap rest <> ManaCost.unwrap onX)) (splitX confinement x adjustments untotalled totalled)
+  Just each ->
+    let -- Any number of X's mana (`endlessX`) is confined as X's is.
+        endlessly symbol = case symbol of
+          ManaSymbol.Endless ManaSymbol.Variable -> ManaSymbol.Endless . ManaSymbol.ConfinedX $ case each of
+            XConfinement.EachAs one -> confinedTypes one
+            XConfinement.OneOfEachColor -> Set.empty
+          _ -> symbol
+     in fmap (\(rest, onX) -> ManaCost.MkManaCost (fmap endlessly (ManaCost.unwrap rest) <> ManaCost.unwrap onX)) (splitX confinement x adjustments untotalled totalled)
+
+-- The types of mana a confinement's symbol lets X's mana be.
+confinedTypes :: ManaSymbol.ManaSymbol -> Set.Set ManaType.ManaType
+confinedTypes = foldMap (\(demand, _, _) -> foldMap Mana.demandTypes demand) . Mana.waysOf
 
 -- confineX's two halves, once per way to spend the X: the rest of the total, and
 -- the part X still accounts for -- one ManaSymbol.ConfinedX per mana, naming the
@@ -2279,10 +2290,9 @@ splitX confinement x adjustments untotalled totalled =
       increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = []} untotalled
       reduced = Natural.minusSaturating (generic increased) (generic (CostAdjustments.Engine.applyAdjustments unfloored untotalled))
       onX = min (generic totalled) (Natural.minusSaturating x reduced)
-      typesOf symbol = foldMap (\(demand, _, _) -> foldMap Mana.demandTypes demand) (Mana.waysOf symbol)
       ways = case confinement of
         Nothing -> [[ManaSymbol.Generic onX]]
-        Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX (ManaSymbol.ConfinedX (typesOf symbol))]
+        Just (XConfinement.EachAs symbol) -> [List.genericReplicate onX (ManaSymbol.ConfinedX (confinedTypes symbol))]
         Just XConfinement.OneOfEachColor ->
           let colors = fmap ManaType.Colored [minBound .. maxBound]
               -- Past one mana of each color, X is paid only without mana.
@@ -2878,9 +2888,10 @@ componentUnannounced =
    in Monoid.getAny . Const.getConst . CostAmount.Engine.traverseAmount (Const.Const . Monoid.Any . isAnnounced)
 
 -- CR 601.2h: the greatest value of X this player could actually pay for -- what
--- Prompt.ChooseX carries -- found by ASCENDING SEARCH from `from` over the caller's
--- own payability-at-X predicate, stopping at CR 101.1's card-stated ceiling if
--- the face prints one. Advisory, and nothing here clamps the ANSWER. The
+-- Prompt.ChooseX carries, Nothing where every value is payable -- found by
+-- ASCENDING SEARCH from `from` over the caller's own payability-at-X predicate,
+-- stopping at CR 101.1's card-stated ceiling if the face prints one. Advisory,
+-- and nothing here clamps the ANSWER. The
 -- predicate must be the SAME one the caller's own gate asked at X=0, so what a
 -- gate measures and what a bound reports cannot drift apart.
 --
@@ -2889,7 +2900,11 @@ componentUnannounced =
 -- grow; the scenario cr-601-2b-hatred-is-asked-for-x-bounded-by-4-life
 -- stops running at all if the life half ever stops charging.
 --
--- TERMINATING on either of two grounds, and a cost needs one of them:
+-- UNBOUNDED where mana without an end (Mana.sourceEndless) pays the X, which
+-- `endlessX` asks in one question: a cost payable with any number of X's mana
+-- beside it is payable at every X, and one payable at every X has such mana,
+-- everything else a player has being finite. Otherwise TERMINATING on either of
+-- two grounds, and a cost needs one of them:
 -- `mCeiling`, or a demand that GROWS without bound (`demandGrowsWithX` below).
 -- Neither is redundant -- Toxic Deluge's "pay X life" states no ceiling and is
 -- stopped by CR 119.4's life total, while Soul Immolation's "blight X" is
@@ -2899,13 +2914,28 @@ componentUnannounced =
 -- of the pool.
 --
 -- Answers 0 for a cost with no X, a totality guard.
-greatestPayableX :: Natural.Type.Natural -> Maybe Natural.Type.Natural -> (Natural.Type.Natural -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+greatestPayableX :: Natural.Type.Natural -> Maybe Natural.Type.Natural -> (Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural -> Bool) -> Cost.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 greatestPayableX from mCeiling payableAt cost =
   let climb x
         | Just c <- mCeiling, x >= c = x
-        | payableAt (x + 1) = climb (x + 1)
+        | payableAt cost (x + 1) = climb (x + 1)
         | otherwise = x
-   in if hasVariable cost then climb from else 0
+      unbounded = Maybe.isNothing mCeiling && Foldable.any (\asked -> payableAt asked from) (endlessX cost)
+   in if not (hasVariable cost)
+        then Just 0
+        else if unbounded then Nothing else Just (climb from)
+
+-- This cost with any number of its X's mana beside it (ManaSymbol.Endless), or
+-- Nothing where the X is no mana, or a component runs out as X grows.
+endlessX :: Cost.Cost Keyword.Type.Keyword -> Maybe (Cost.Cost Keyword.Type.Keyword)
+endlessX cost =
+  if manaHasVariable cost && not (Foldable.any (componentDemandGrowsWith Binding.variableX) (Cost.components cost))
+    then Just (withManaBeside [ManaSymbol.Endless ManaSymbol.Variable] cost)
+    else Nothing
+
+-- This cost with these symbols beside its mana part's own.
+withManaBeside :: [ManaSymbol.ManaSymbol] -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+withManaBeside symbols cost = cost {Cost.mana = fmap (ManaCost.MkManaCost . (<> symbols) . ManaCost.unwrap) (Cost.mana cost)}
 
 -- Does a large enough X eventually make this cost UNPAYABLE? What decides
 -- whether `greatestPayableX`'s ascending search needs CR 101.1's ceiling to
@@ -2913,8 +2943,8 @@ greatestPayableX from mCeiling payableAt cost =
 -- demand never grows.
 -- The mana half's two questions have ONE answer, which is CR 107.4b: {X} is a
 -- generic symbol, so an announced X is that much more mana to find and a board
--- produces finitely much. `manaHasVariable` therefore answers both, and the
--- COMPONENTS are where the two questions come apart.
+-- produces finitely much, or without end (`endlessX`). `manaHasVariable`
+-- therefore answers both, and the COMPONENTS are where the two questions come apart.
 demandGrowsWithX :: Cost.Cost Keyword.Type.Keyword -> Bool
 demandGrowsWithX cost = manaHasVariable cost || Foldable.any (componentDemandGrowsWith Binding.variableX) (Cost.components cost)
 
@@ -5102,8 +5132,9 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
       -- Whether an activation of this source untaps it, on the board it is
       -- tapped on.
       waking board source activations = Activations.untaps activations && Foldable.elem source (GameState.battlefield board)
-      -- The sources worth activating with mana here, and the most each eats:
-      -- the ones untapping themselves, and, where a sacrifice makes another add
+      -- The sources worth activating with mana here, and the most each eats
+      -- past what Mana.sourceEndless pays: the ones untapping themselves,
+      -- whatever they eat, and, where a sacrifice makes another add
       -- more (`ahead`), the ones it could take or make add less.
       eatersOf ahead (board, from) =
         Map.fromListWith
@@ -5111,8 +5142,7 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
           ( do
               (source, supplies) <- zip (Mana.sourceIds from) (Mana.sourceSupplies from)
               (activations, _, _, _) <- supplies
-              Monad.guard (Mana.eatsMana activations)
-              Monad.guard (waking board source activations || ahead && (Map.member source (Mana.sourceSpoiled from) || Set.member source (Mana.takeable from)))
+              Monad.guard (waking board source activations || Mana.eatsMana activations && ahead && (Map.member source (Mana.sourceSpoiled from) || Set.member source (Mana.takeable from)))
               pure (source, Foldable.maximum (0 : fmap Mana.demandSize (Mana.eatenWays (Activations.charges activations))))
           )
       -- Each board one activation on from this one, and whether a sacrifice or
@@ -5729,7 +5759,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
           Activations.MkActivations
             { -- CR 602.5b: no more than a counted rider leaves (Ronin, Shadow
               -- Stalker's once each turn, whatever its life cost allows).
-              Activations.times = leftOf (repeatsOf pid oid charged cost gs),
+              Activations.times = leftOf (repeatsOf pid oid cost gs),
               Activations.claims = claimsOf Map.empty pid oid (Cost.components cost) gs,
               Activations.life = lifeOwedBy pid oid gs (Cost.components cost),
               Activations.harms = harmOf pid oid ability gs,
@@ -5741,7 +5771,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
               Activations.carried = 0,
               Activations.rooted = rootedIn (Cost.components cost),
               Activations.untaps = Foldable.elem CostComponent.UntapThis (Cost.components cost),
-              Activations.turned = leftOf (repeatsOf pid oid [ManaCost.MkManaCost [ManaSymbol.Generic 1]] cost {Cost.components = filter (not . turns) (Cost.components cost)} gs),
+              Activations.turned = leftOf (repeatsOf pid oid cost {Cost.components = filter (not . turns) (Cost.components cost)} gs),
               Activations.needs = Set.empty
             }
         else Mana.noActivations
@@ -5856,9 +5886,8 @@ manaPartPayable sources pcs charged pid oid named narrowing cost claims gs =
 -- here and answers Mana.unlimitedRepeats: a mana part is a demand the supply walk
 -- charges once per activation, and Mana.repeatsWithin holds the count to what
 -- that walk could use, save where Mana.converts takes the route off the walk.
--- Where one of its totals, `charged`, is {0} (Skyshroud Elf a land beside
--- Blossoming Tortoise) it answers Mana.freeRepeats. An announced {X} in it
--- answers 1, each activation announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
+-- One costing {0} is limited by nothing at all (Mana.endless). An announced {X}
+-- in it answers 1, each activation announcing its own. The offer paths (Mana.manaSourcesGiven, tapForMana) read
 -- only whether the count exceeds 0.
 --
 -- Understating is the safe direction, and why the uncounted components cap
@@ -5868,8 +5897,8 @@ manaPartPayable sources pcs charged pid oid named narrowing cost claims gs =
 -- Both ceilings are this source asked ALONE against the untouched board; where
 -- something else IS spending they are loose, and Parun.Engine.Mana's joint
 -- question across sources tightens them.
-repeatsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> [ManaCost.ManaCost] -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Natural.Type.Natural
-repeatsOf pid oid charged cost gs =
+repeatsOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Natural.Type.Natural
+repeatsOf pid oid cost gs =
   let components = Cost.components cost
       claims = claimsOf Map.empty pid oid components gs
       objectCeiling = if Foldable.null claims then [] else [Claim.repeats claims]
@@ -5889,7 +5918,6 @@ repeatsOf pid oid charged cost gs =
           | otherwise -> case ceilings of
               []
                 | not (Foldable.null components) -> 1
-                | Foldable.any (Foldable.null . ManaCost.unwrap) charged -> Mana.freeRepeats
                 | otherwise -> Mana.unlimitedRepeats
               limits -> Foldable.minimum limits
 
@@ -8279,7 +8307,8 @@ pay perform began moment subject announced spending pid oid cost = fmap (\(payme
 payAction :: ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> PaymentSubject.PaymentSubject -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe Natural.Type.Natural)
 payAction perform before unannounced leastX pid oid printed =
   let subject = announcingFor printed unannounced
-      payableAt x = actionPayableAt subject x pid oid printed before
+      payableOf cost x = actionPayableAt subject x pid oid cost before
+      payableAt = payableOf printed
       reversed = Nothing <$ Game.noteUndoing pid Undoing.UnpaidCost
       withdrawn = restoreKeepingLibraryActions before >> reversed
       -- Whether paying moved what the action acts on.
@@ -8289,7 +8318,7 @@ payAction perform before unannounced leastX pid oid printed =
         else do
           answered <-
             if hasVariable printed
-              then Game.choose (Prompt.ChooseX (Decide.deciderFor pid before) pid oid Binding.variableX leastX (greatestPayableX 0 Nothing payableAt printed))
+              then Game.choose (Prompt.ChooseX (Decide.deciderFor pid before) pid oid Binding.variableX leastX (greatestPayableX 0 Nothing payableOf printed))
               else pure (XDecision.Announces 0)
           case answered of
             XDecision.Announces named
@@ -9805,6 +9834,8 @@ genericOf symbol = case symbol of
   -- chosen player pay it; Parun.CardSpec's "no card has assist and spends only
   -- some mana on X" keeps it out of card data.
   ManaSymbol.ConfinedX _ -> 0
+  -- No amount: `assistable` reads it for itself.
+  ManaSymbol.Endless _ -> 0
 
 -- CR 702.132a's first three sentences: before the caster activates mana
 -- abilities they may choose another player, and that player then has a chance to
@@ -9868,10 +9899,15 @@ assistable spell subject pid oid gs manaCost
   | not (Map.member Keyword.Type.Assist (PC.keywords spell)) = manaCost
   | otherwise =
       let generic = Foldable.sum (fmap genericOf (ManaCost.unwrap manaCost))
-          pays helper n = canPaySomeCompletion Map.empty subject ManaSpending.AsProduced helper oid pure (\_ mc -> [(mc, [])]) (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []) gs
-          capacity helper = Natural.length (takeWhile (pays helper) [1 .. generic])
-          best = Foldable.maximum (0 : fmap capacity (filter (/= pid) (Game.stillPlaying gs)))
-       in withoutMana (ManaSymbol.Generic 0) best manaCost
+          pays helper symbol = canPaySomeCompletion Map.empty subject ManaSpending.AsProduced helper oid pure (\_ mc -> [(mc, [])]) (Cost.MkCost (Just (ManaCost.MkManaCost [symbol])) []) gs
+          capacity helper = Natural.length (takeWhile (pays helper . ManaSymbol.Generic) [1 .. generic])
+          helpers = filter (/= pid) (Game.stillPlaying gs)
+          best = Foldable.maximum (0 : fmap capacity helpers)
+          -- Any number of generic mana (`endlessX`), and so all of it.
+          (unending, ending) = List.partition (\symbol -> Foldable.elem symbol [ManaSymbol.Endless ManaSymbol.Variable, ManaSymbol.Endless (ManaSymbol.Generic 1)]) (ManaCost.unwrap manaCost)
+       in if not (Foldable.null unending) && Foldable.any (\helper -> pays helper (ManaSymbol.Endless (ManaSymbol.Generic 1))) helpers
+            then withoutMana (ManaSymbol.Generic 0) generic (ManaCost.MkManaCost ending)
+            else withoutMana (ManaSymbol.Generic 0) best manaCost
 
 -- CR 702.132a's last sentence: before the caster begins to pay the total cost,
 -- the player they chose may pay for any amount of the generic mana in it.
@@ -10021,7 +10057,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
           -- `gs` is still current: chooseManaYield only prompts.
           let gathered = manaActivationAdjustments (ManaOption.ability chosen) controller oid gs
               printedX = hasVariable (ManaOption.cost chosen)
-              payableAt x = Activations.times (capacity Mana.ForOffer Map.empty controller oid (substituteX x (ManaOption.cost chosen)) (ManaOption.restrictions chosen) (ManaOption.ability chosen) gs) > 0
+              payableOf cost x = Activations.times (capacity Mana.ForOffer Map.empty controller oid (substituteX x cost) (ManaOption.restrictions chosen) (ManaOption.ability chosen) gs) > 0
           -- CR 601.2b through CR 602.2b: the activation cost's {X} is announced
           -- first, bounded by what the gate above measures (Prompt.ChooseX), and
           -- bound under Binding.variableX for the yield's price below: Wizard's
@@ -10030,7 +10066,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
           -- An X the board cannot pay loses the activation at the payment,
           -- Activate.activateAbility's posture.
           -- A withdrawal loses the activation as an unpaid cost does.
-          xAnswer <- if printedX then Game.choose (Prompt.ChooseX (Decide.deciderFor controller gs) controller oid Binding.variableX 0 (greatestPayableX 0 Nothing payableAt (ManaOption.cost chosen))) else pure (XDecision.Announces 0)
+          xAnswer <- if printedX then Game.choose (Prompt.ChooseX (Decide.deciderFor controller gs) controller oid Binding.variableX 0 (greatestPayableX 0 Nothing payableOf (ManaOption.cost chosen))) else pure (XDecision.Announces 0)
           case xAnswer of
             XDecision.Withdraws -> pure (False, noActivations, [], Set.singleton (oid, ManaOption.ability chosen))
             XDecision.Announces x -> do

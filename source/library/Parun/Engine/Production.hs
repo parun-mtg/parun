@@ -1150,6 +1150,8 @@ hybridHalvesOf symbol = case symbol of
   ManaSymbol.Variable -> Nothing
   -- One generic mana, however confined.
   ManaSymbol.ConfinedX _ -> Nothing
+  -- Only ever asked of a payment, past every choice of half.
+  ManaSymbol.Endless _ -> Nothing
 
 -- CR 106.8-106.11: the ways an effect adding the mana one symbol represents
 -- can go, each half (hybridHalvesOf) beside the mana it adds. A generic number
@@ -1166,6 +1168,8 @@ symbolAdds symbol =
         ManaSymbol.Variable -> []
         -- Generic mana, as CR 106.10 adds it; never printed on a cost read here.
         ManaSymbol.ConfinedX _ -> [ManaType.Colorless]
+        -- Never on a cost read here either.
+        ManaSymbol.Endless _ -> []
         -- Unreachable: hybridHalvesOf halves every hybrid symbol.
         ManaSymbol.Hybrid _ -> []
         ManaSymbol.MonocoloredHybrid _ -> []

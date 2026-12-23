@@ -86,7 +86,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseExtraManaSource _ _ sources -> Generator.pick (NonEmpty.cons Nothing (fmap Just sources))
   Prompt.ChooseManaToSpend _ _ units -> Generator.pick units
   Prompt.ChooseManaSpentOnX _ _ _ shares -> Generator.pick shares
-  Prompt.ChooseX _ _ _ _ least greatest -> fmap XDecision.Announces (Generator.between least greatest)
+  Prompt.ChooseX _ _ _ _ least greatest -> fmap XDecision.Announces (Generator.between least (Maybe.fromMaybe (least + 1) greatest))
   Prompt.ChooseOptional {} -> exercisesOrDeclines
   Prompt.PayLifeForMana {} -> exercisesOrDeclines
   Prompt.ChooseManaYield _ _ _ options -> Generator.pick options

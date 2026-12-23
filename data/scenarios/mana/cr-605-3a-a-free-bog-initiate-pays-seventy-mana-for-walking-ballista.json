@@ -1,0 +1,189 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Bog Initiate",
+            "label": "bog",
+            "tapped": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "tapped": true
+          },
+          {
+            "card": "Blossoming Tortoise",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Walking Ballista",
+            "label": "ballista"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a: a mana ability costing {0} pays 70 mana for one spell, whose X has no greatest value",
+  "note": "Ashaya, Soul of the Wild makes the tapped Bog Initiate a land, whose \"{1}: Add {B}\" Blossoming Tortoise makes free.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "ChooseX",
+            "offer": {
+              "source": "Walking Ballista",
+              "variable": "X",
+              "least": 0
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            "$bog",
+            null
+          ],
+          "object": "$ballista",
+          "x": 35
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 35,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "Walking Ballista"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

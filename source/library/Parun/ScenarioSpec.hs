@@ -387,7 +387,7 @@ spec s registry = Spec.describe s "Scenario" $ do
             actionPrompt = Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [A.Pass, action]
             mode = ModeIndex.MkModeIndex 1
             modePrompt = Prompt.ChooseModes (Decider.MkDecider S.alice) S.alice spellId (Set.singleton mode) (ModeSelection.ChooseExactly 1)
-            xPrompt = Prompt.ChooseX (Decider.MkDecider S.alice) S.alice spellId Binding.variableX 0 9
+            xPrompt = Prompt.ChooseX (Decider.MkDecider S.alice) S.alice spellId Binding.variableX 0 (Just 9)
             cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}
             costPrompt = Prompt.ChooseCost (Decider.MkDecider S.alice) S.alice spellId [CandidateCost.plain Nothing cost] Seq.empty CostStep.Announcement
             slot = SlotName.MkSlotName (Text.pack "target")
@@ -456,7 +456,7 @@ spec s registry = Spec.describe s "Scenario" $ do
       Just oid -> do
         let action = A.Cast oid (CardName.MkCardName (Text.pack "Goblin Piker")) Facing.FaceUp
             actionPrompt = Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [A.Pass, action]
-            xPrompt = Prompt.ChooseX (Decider.MkDecider S.bob) S.bob oid Binding.variableX 0 9
+            xPrompt = Prompt.ChooseX (Decider.MkDecider S.bob) S.bob oid Binding.variableX 0 (Just 9)
         case Scenario.rehearse script built (Game.ask actionPrompt *> Game.ask xPrompt) of
           Left (ScenarioFailure.MkUnusedActionChoices _ failed _) ->
             Spec.assertEqWith s "the unfinished verb" failed verb

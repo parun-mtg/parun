@@ -128,6 +128,9 @@ applyAdjustments adjustments cost =
         -- A confined X is laid on after every reduction (Cost.confineX), so
         -- none reaches it; here and below it is left untouched.
         ManaSymbol.ConfinedX _ -> 0
+        -- Any number of a symbol, which no amount taken off lessens; here and
+        -- below it is left untouched.
+        ManaSymbol.Endless _ -> 0
       -- The REDUCTION's generic amount, two functions rather than one because CR
       -- 118.7g makes the two sides read an {S} differently. Every other arm
       -- agrees with costGenericOf's, and agreeing is not sharing.
@@ -154,6 +157,7 @@ applyAdjustments adjustments cost =
         -- {X} again, costGenericOf's Variable arm and for its reason.
         ManaSymbol.Variable -> 0
         ManaSymbol.ConfinedX _ -> 0
+        ManaSymbol.Endless _ -> 0
       -- "Typed" here means "not generic": everything but Generic survives and
       -- keeps its printed position, which is the only way an unreducible symbol
       -- reaches Mana.spend intact.
@@ -167,6 +171,7 @@ applyAdjustments adjustments cost =
         ManaSymbol.Snow -> True
         ManaSymbol.Variable -> True
         ManaSymbol.ConfinedX _ -> True
+        ManaSymbol.Endless _ -> True
       -- The two SIDES of the cancellation, two functions because CR 118.7f makes
       -- them disagree: which one mana type a printed COST symbol offers up, and
       -- which one a REDUCTION's symbol takes away. Nothing can be shared -- {G/P}
@@ -196,6 +201,7 @@ applyAdjustments adjustments cost =
         -- {X} again, costGenericOf's Variable arm; {X} names no mana type.
         ManaSymbol.Variable -> Nothing
         ManaSymbol.ConfinedX _ -> Nothing
+        ManaSymbol.Endless _ -> Nothing
       reducingManaTypeOf symbol = case symbol of
         -- CR 118.7a's half, which reducingGenericOf above already counted.
         ManaSymbol.Generic _ -> Nothing
@@ -219,6 +225,7 @@ applyAdjustments adjustments cost =
         -- {X} again, costGenericOf's Variable arm and for its reason.
         ManaSymbol.Variable -> Nothing
         ManaSymbol.ConfinedX _ -> Nothing
+        ManaSymbol.Endless _ -> Nothing
       -- The canonical form point 5's header describes: the generic component as
       -- one leading symbol, then the typed symbols left.
       canonical generic typed = ManaCost.MkManaCost ((if generic == 0 then [] else [ManaSymbol.Generic generic]) <> typed)

@@ -684,8 +684,8 @@ leastX pid srcId ability gs =
         [] -> Cost.variableFloor (ActivatedAbility.cost ability)
         xs -> Foldable.minimum xs
 
--- CR 601.2b via 602.2b: the greatest X this player could actually pay for, which
--- is what Prompt.ChooseX carries. The climb itself is Cost.greatestPayableX,
+-- CR 601.2b via 602.2b: the greatest X this player could actually pay for, or
+-- Nothing where they could for any, which is what Prompt.ChooseX carries. The climb itself is Cost.greatestPayableX,
 -- shared with Cast.affordableX; only the predicate differs, and only by WHICH
 -- adjustments CR 601.2f's totalling reads. Advisory, never a clamp -- see
 -- Prompt.ChooseX.
@@ -699,11 +699,11 @@ leastX pid srcId ability gs =
 --
 -- A criterion reading X makes payability non-monotone, so its greatest payable
 -- X is found among `gateXs` instead of by the climb.
-affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+affordableX :: Maybe Natural.Type.Natural -> [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableX mCeiling aimable facts spendable pid srcId gs cost =
-  let payableAt x = payableCostAt aimable x facts spendable pid srcId gs cost
+  let payableAt asked x = payableCostAt aimable x facts spendable pid srcId gs asked
    in if criterionReadsX cost
-        then Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter payableAt (gateXs mCeiling 0 pid srcId gs cost))))
+        then Just (Maybe.fromMaybe 0 (Maybe.listToMaybe (reverse (filter (payableAt cost) (gateXs mCeiling 0 pid srcId gs cost)))))
         else Cost.greatestPayableX 0 mCeiling payableAt cost
 
 -- Does a component's criterion compare against X (CostAmount.Engine.criterionReadsOfX),

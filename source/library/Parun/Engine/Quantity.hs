@@ -2193,6 +2193,8 @@ symbolValue symbol = case symbol of
   ManaSymbol.Variable -> 0
   -- One generic mana of a total cost; never on a printed one.
   ManaSymbol.ConfinedX _ -> 1
+  -- Only ever asked of a payment, and no number.
+  ManaSymbol.Endless _ -> 0
 
 -- CR 107.3: how many {X} a mana cost prints. A count, since each moves the mana
 -- value by the announced X (CR 202.3e).

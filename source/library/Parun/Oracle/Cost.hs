@@ -88,6 +88,8 @@ symbol s = braced $ case s of
   -- Never printed (ManaSymbol.ConfinedX); the types it may actually be,
   -- or X where no mana may pay it.
   ManaSymbol.ConfinedX types -> if Set.null types then Text.pack "X" else Text.intercalate (Text.pack "/") (fmap manaType (Set.toList types))
+  -- Never printed either.
+  ManaSymbol.Endless _ -> Text.pack "X"
 
 -- | A mana cost's symbols in order (CR 202.1); the pool writes {0} (CR 118.5) as
 -- a cost of no symbols.

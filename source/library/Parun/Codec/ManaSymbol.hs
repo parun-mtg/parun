@@ -30,7 +30,8 @@ codec =
       -- nothing for it to carry.
       Arm.nullary "Snow" ManaSymbol.Snow,
       Arm.nullary "Variable" ManaSymbol.Variable,
-      Arm.payload "ConfinedX" (Common.set ManaType.codec) ManaSymbol.ConfinedX (\x -> case x of ManaSymbol.ConfinedX y -> Just y; _ -> Nothing)
+      Arm.payload "ConfinedX" (Common.set ManaType.codec) ManaSymbol.ConfinedX (\x -> case x of ManaSymbol.ConfinedX y -> Just y; _ -> Nothing),
+      Arm.payload "Endless" codec ManaSymbol.Endless (\x -> case x of ManaSymbol.Endless y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ManaSymbol.ManaSymbol -> String
@@ -44,3 +45,4 @@ tagOf x = case x of
   ManaSymbol.Snow {} -> "Snow"
   ManaSymbol.Variable {} -> "Variable"
   ManaSymbol.ConfinedX {} -> "ConfinedX"
+  ManaSymbol.Endless {} -> "Endless"

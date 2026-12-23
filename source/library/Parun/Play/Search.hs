@@ -663,7 +663,7 @@ lined prompt = case prompt of
   Prompt.ChooseCost decider chooser _ candidates _ _ ->
     Just (decider, chooser, MkLined (fmap (\candidate -> (Costed candidate, candidate)) candidates) (\step -> case step of Costed candidate | Foldable.elem candidate candidates -> Just candidate; _ -> Nothing))
   Prompt.ChooseX decider chooser _ slot least greatest ->
-    Just (decider, chooser, MkLined (fmap (\value -> (Valued slot value, XDecision.Announces value)) [least .. greatest]) (\step -> case step of Valued named value | named == slot && least <= value && value <= greatest -> Just (XDecision.Announces value); _ -> Nothing))
+    Just (decider, chooser, MkLined (fmap (\value -> (Valued slot value, XDecision.Announces value)) [least .. Maybe.fromMaybe (least + 9) greatest]) (\step -> case step of Valued named value | named == slot && least <= value && Foldable.all (value <=) greatest -> Just (XDecision.Announces value); _ -> Nothing))
   Prompt.AnnounceTargets decider chooser _ offers ->
     Just (decider, chooser, MkLined (fmap (\counts -> (Announced counts, counts)) (announcements offers)) (\step -> case step of Announced counts | announcing offers counts -> Just counts; _ -> Nothing))
   Prompt.ChooseTargets decider chooser _ offered ->
