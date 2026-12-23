@@ -74,19 +74,19 @@
                         }
                       },
                       {
-                        "type": "GrantPlayFromExile",
+                        "type": "OfferCast",
                         "value": {
-                          "alternativeCost": {
-                            "type": "InsteadOfManaCost",
-                            "value": []
-                          },
-                          "duration": {
-                            "type": "Indefinite"
+                          "offer": {
+                            "withoutPayingManaCost": true
                           },
                           "ref": {
                             "type": "InSlot",
                             "value": "exiled"
-                          }
+                          },
+                          "repetition": {
+                            "type": "AnyNumber"
+                          },
+                          "verb": "Play"
                         }
                       }
                     ]

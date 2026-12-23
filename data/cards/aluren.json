@@ -28,37 +28,8 @@
           "effect": {
             "type": "PayRatherThanManaCost",
             "value": {
+              "asThoughFlash": true,
               "spells": {
-                "type": "And",
-                "value": [
-                  {
-                    "type": "HasCardType",
-                    "value": "Creature"
-                  },
-                  {
-                    "type": "Measures",
-                    "value": {
-                      "comparison": "AtMost",
-                      "measure": "ManaValue",
-                      "operand": {
-                        "type": "Literal",
-                        "value": 3
-                      }
-                    }
-                  }
-                ]
-              }
-            }
-          },
-          "scope": {
-            "type": "AnyPlayer"
-          }
-        },
-        {
-          "effect": {
-            "type": "CastAsThoughItHadFlash",
-            "value": {
-              "matching": {
                 "type": "And",
                 "value": [
                   {
