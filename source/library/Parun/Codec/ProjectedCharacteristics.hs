@@ -10,6 +10,7 @@ import qualified Parun.Codec.AlternativeCost as AlternativeCost
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
+import qualified Parun.Codec.CastingCosts as CastingCosts
 import qualified Parun.Codec.CastingPermission as CastingPermission
 import qualified Parun.Codec.CastingRestriction as CastingRestriction
 import qualified Parun.Codec.ChangeWord as ChangeWord
@@ -21,8 +22,6 @@ import qualified Parun.Codec.CombatDamageOption as CombatDamageOption
 import qualified Parun.Codec.ControllerGrant as ControllerGrant
 import qualified Parun.Codec.CopyException as CopyException
 import qualified Parun.Codec.Copyability as Copyability
-import qualified Parun.Codec.CostChoice as CostChoice
-import qualified Parun.Codec.CostComponent as CostComponent
 import qualified Parun.Codec.CostReduction as CostReduction
 import qualified Parun.Codec.Counterability as Counterability
 import qualified Parun.Codec.Defense as Defense
@@ -37,7 +36,6 @@ import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.Loyalty as Loyalty
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Modal as Modal
-import qualified Parun.Codec.OptionalCost as OptionalCost
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Codec.PrintedReplacement as PrintedReplacement
@@ -118,11 +116,7 @@ codec =
       <*> Fields.defaulted "loyaltyIsToughness" False Common.boolean PC.loyaltyIsToughness
       <*> Fields.defaulted "lethalDamage" Set.empty (Common.set LethalDamage.codec) PC.lethalDamage
       <*> Fields.defaulted "notesExiled" False Common.boolean PC.notesExiled
-      <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) PC.additionalCosts
-      <*> Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) PC.additionalCostChoices
-      <*> Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) PC.optionalCosts
-      <*> Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) PC.alternativeCosts
-      <*> Fields.defaulted "costReductions" [] (Common.list CostReduction.codec) PC.costReductions
+      <*> Fields.contramap PC.castingCosts CastingCosts.fields
       <*> Fields.defaulted "castingRestrictions" [] (Common.list CastingRestriction.codec) PC.castingRestrictions
       <*> Fields.defaulted "grantedCostReductions" [] (Common.list CostReduction.codec) PC.grantedCostReductions
       <*> Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts

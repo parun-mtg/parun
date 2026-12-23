@@ -107,6 +107,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -1393,7 +1394,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (movedManaCostOffends (CardSpec.survey face))) "the real Back from the Brink is accepted"
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (fmap twice)))) "a move of two cards is rejected"
     Spec.assertBool s (movedManaCostOffends (CardSpec.survey (recost (filter (not . moves))))) "no move is rejected"
-    Spec.assertBool s (movedManaCostOffends (CardSpec.survey ((recost (filter (/= paying))) {Face.additionalCosts = [paying]}))) "a spell's additional cost paying it is rejected"
+    Spec.assertBool s (movedManaCostOffends (CardSpec.survey ((\f -> f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCosts = [paying]}}) (recost (filter (/= paying)))))) "a spell's additional cost paying it is rejected"
   -- See playerCountOffends. When a printed card trips this, its PR has that
   -- cost pass through Parun.Engine.Cost.withPlayerCounts, proves it on that card
   -- and deletes the lint.
@@ -1411,7 +1412,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> False
         moved = filter exiles (foldMap (Cost.Type.components . ActivatedAbility.cost) (Face.activatedAbilities face))
     Spec.assertBool s (not (playerCountOffends (CardSpec.survey face))) "the real Araumi is accepted"
-    Spec.assertBool s (playerCountOffends (CardSpec.survey face {Face.activatedAbilities = [], Face.additionalCosts = moved})) "a spell's additional cost counting players is rejected"
+    Spec.assertBool s (playerCountOffends (CardSpec.survey face {Face.activatedAbilities = [], Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = moved}})) "a spell's additional cost counting players is rejected"
   -- See stillResolvesOffends. When a printed card trips this, its PR has
   -- Parun.Engine.Resolve.fizzles answer for that shape, proves it on that card
   -- and deletes the lint.
@@ -1731,7 +1732,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- its additional cost stripped.
     rescue <- S.combinedFace <$> S.printingOf s registry "Rescue from the Underworld"
     Spec.assertBool s (not (cardOffends rescue)) "a delayed ability reading the spell's sacrificed permanent is accepted"
-    Spec.assertBool s (cardOffends (rescue {Face.additionalCosts = []})) "and the same read under a spell sacrificing nothing is caught"
+    Spec.assertBool s (cardOffends (rescue {Face.castingCosts = (Face.castingCosts rescue) {CastingCosts.additionalCosts = []}})) "and the same read under a spell sacrificing nothing is caught"
     -- armingEventSlots' ZoneChangeR half, put to Feather, the Redeemed and the
     -- same card with its redirect's arming rider stripped.
     feather <- S.combinedFace <$> S.printingOf s registry "Feather, the Redeemed"

@@ -38,6 +38,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
@@ -958,11 +959,12 @@ current c face =
             Face.castingPermissions = ProjectedCharacteristics.castingPermissions c,
             Face.counterability = ProjectedCharacteristics.counterability c,
             Face.copyability = ProjectedCharacteristics.copyability c,
-            Face.additionalCosts = kept (ProjectedCharacteristics.additionalCosts c),
-            Face.additionalCostChoices = kept (ProjectedCharacteristics.additionalCostChoices c),
-            Face.optionalCosts = kept (ProjectedCharacteristics.optionalCosts c),
-            Face.alternativeCosts = kept (ProjectedCharacteristics.alternativeCosts c) <> ProjectedCharacteristics.grantedAlternativeCosts c,
-            Face.costReductions = kept (ProjectedCharacteristics.costReductions c) <> ProjectedCharacteristics.grantedCostReductions c,
+            Face.castingCosts =
+              kept (ProjectedCharacteristics.castingCosts c)
+                <> CastingCosts.none
+                  { CastingCosts.alternativeCosts = ProjectedCharacteristics.grantedAlternativeCosts c,
+                    CastingCosts.costReductions = ProjectedCharacteristics.grantedCostReductions c
+                  },
             Face.castingRestrictions = kept (ProjectedCharacteristics.castingRestrictions c)
           }
 

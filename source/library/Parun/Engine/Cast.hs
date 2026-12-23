@@ -80,6 +80,7 @@ import qualified Parun.Types.CastAs as CastAs
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -1266,7 +1267,7 @@ announcementNarrows pid oid candidates proposed =
       face = Game.faceOf oid proposed
       asked = fmap (addsMana . CandidateCost.cost) candidates
       splices cid = Foldable.any (addsMana . Splice.cost) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid proposed)))
-   in Foldable.any addsMana (Keyword.entwineCosts keywords <> Keyword.escalateCosts keywords <> Foldable.toList (Keyword.buybackCost keywords) <> fmap OptionalCost.cost (foldMap Face.optionalCosts face) <> foldMap (Map.elems . Face.modeCosts) face)
+   in Foldable.any addsMana (Keyword.entwineCosts keywords <> Keyword.escalateCosts keywords <> Foldable.toList (Keyword.buybackCost keywords) <> fmap OptionalCost.cost (foldMap (CastingCosts.optionalCosts . Face.castingCosts) face) <> foldMap (Map.elems . Face.modeCosts) face)
         || (Foldable.or asked && not (Foldable.and asked))
         || Foldable.any splices (Game.zoneMembers Zone.Hand pid proposed)
         || not (Foldable.null (Keyword.optionalCosts keywords))
@@ -4723,7 +4724,7 @@ candidateQuantity castFor paid q = case q of
   _ -> Nothing
 
 -- CR 601.2c before CR 601.2b: each printed optional cost of the face
--- (Face.optionalCosts) bound under Binding.optionalCostPaid as declined, so a
+-- (CastingCosts.optionalCosts) bound under Binding.optionalCostPaid as declined, so a
 -- count reading them is read: unbound, Primitive Justice's "target artifact"
 -- plus one per payment reads no number and the cast is offered with no artifact
 -- to target. Proved by
@@ -4733,7 +4734,7 @@ candidateQuantity castFor paid q = case q of
 -- does not would be a declaration to price beside the keywords'
 -- (Cost.gateDeclarations).
 unpaidPrinted :: Face.Face Card.Type.Card -> Map.Map SlotName.SlotName Binding.Type.Binding
-unpaidPrinted face = Map.fromList (zipWith (\index _ -> (Binding.optionalCostPaid index, Binding.toAmount 0)) [0 ..] (Face.optionalCosts face))
+unpaidPrinted face = Map.fromList (zipWith (\index _ -> (Binding.optionalCostPaid index, Binding.toAmount 0)) [0 ..] (CastingCosts.optionalCosts (Face.castingCosts face)))
 
 -- clauseAppliesAt's pre-announcement twin: a clause applies to a CANDIDATE when
 -- its condition either names nothing, or is answerable from that candidate
@@ -5290,7 +5291,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- the keywords' and for their reason, in printed order. It is no kicker
       -- cost, so it stamps nothing CR 702.33d reads: each count is bound
       -- under Binding.optionalCostPaid once the cost is chosen (paidOptional).
-      printedAnswer <- if kickerWithdrawn then pure Nothing else Foldable.foldlM askPrinted (Just []) (zip [0 ..] (Face.optionalCosts face))
+      printedAnswer <- if kickerWithdrawn then pure Nothing else Foldable.foldlM askPrinted (Just []) (zip [0 ..] (CastingCosts.optionalCosts (Face.castingCosts face)))
       let printedPaid = Maybe.fromMaybe [] printedAnswer
           printedWithdrawn = Maybe.isNothing printedAnswer
       --

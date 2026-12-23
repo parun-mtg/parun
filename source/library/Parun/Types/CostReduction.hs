@@ -15,7 +15,7 @@ import qualified Parun.Types.Quantity as Quantity
 -- spell cast this turn". Its 'direction' makes it an increase instead (Dragon's
 -- Prey's "costs {2} more"), the same sentence with the other sign.
 --
--- A face may print that sentence out (Face.costReductions), an effect may grant
+-- A face may print that sentence out (CastingCosts.costReductions), an effect may grant
 -- it (Parun.Types.GrantedAbility.SelfCostReduction, Richlau, Headmaster), or the
 -- spell may have it as a rule-702 keyword, printed or granted (Mycosynth Golem),
 -- which Parun.Engine.Keyword.selfCostReductionsOf mints into

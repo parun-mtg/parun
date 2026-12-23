@@ -66,6 +66,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChangeText as ChangeText
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -1928,17 +1929,13 @@ subgameSpellOn borrowed name effects gs0 =
             Face.openingHandActions = [],
             Face.gameStartActions = [],
             Face.specialActions = [],
-            Face.additionalCosts = [],
-            Face.additionalCostChoices = [],
-            Face.optionalCosts = [],
+            Face.castingCosts = CastingCosts.none,
             Face.modeCosts = Map.empty,
             Face.modeChooser = PlayerRelation.You,
             Face.maximumX = [],
             Face.minimumX = 0,
             Face.definedX = Nothing,
             Face.chosenPlayer = Nothing,
-            Face.alternativeCosts = [],
-            Face.costReductions = [],
             Face.enchant = [],
             Face.counterability = Counterability.Counterable,
             Face.copyability = Copyability.Copyable

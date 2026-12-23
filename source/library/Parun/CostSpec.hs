@@ -70,6 +70,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
@@ -913,8 +914,8 @@ hatredSpec s registry =
       piker <- S.printingOf s registry "Goblin Piker"
       hatred <- S.printingOf s registry "Hatred"
       let (_, _, gs) = hatredBoard swamp piker hatred 20
-          printed = Cost.Type.MkCost (Face.manaCost (S.combinedFace hatred)) (Face.additionalCosts (S.combinedFace hatred))
-      Spec.assertEqWith s "the printed additional cost is CR 601.2b's variable" (Face.additionalCosts (S.combinedFace hatred)) [CostComponent.PayLife (CostAmount.Announced Binding.variableX)]
+          printed = Cost.Type.MkCost (Face.manaCost (S.combinedFace hatred)) (CastingCosts.additionalCosts (Face.castingCosts (S.combinedFace hatred)))
+      Spec.assertEqWith s "the printed additional cost is CR 601.2b's variable" (CastingCosts.additionalCosts (Face.castingCosts (S.combinedFace hatred))) [CostComponent.PayLife (CostAmount.Announced Binding.variableX)]
       Spec.assertBool s (Cost.hasVariable printed) "so the cost has a variable, though its mana part has none"
       Spec.assertBool s (Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost (S.combinedFace hatred)))) "the mana part really has none"
       Spec.assertBool s (not (Cost.canPayComponent Map.empty S.alice S.noSource (CostComponent.PayLife (CostAmount.Announced Binding.variableX)) gs)) "and it is unpayable until announced"
@@ -1631,7 +1632,7 @@ thrastaSpec s registry =
       Spec.assertEqWith
         s
         "one self-reduction of {3} per spell cast this turn"
-        (Face.costReductions face)
+        (CastingCosts.costReductions (Face.castingCosts face))
         [ CostReduction.MkCostReduction
             (ManaCost.MkManaCost [ManaSymbol.Generic 3])
             []

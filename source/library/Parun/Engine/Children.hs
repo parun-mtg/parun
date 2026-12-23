@@ -109,6 +109,7 @@ import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.Cause as Cause
@@ -3659,7 +3660,7 @@ faceLeaves =
 -- | A face's children. A delayed ability's name and a mode cost's index are keys, left as they are.
 faceChildren :: (Applicative f) => FaceChildren card f -> Face.Face card -> f (Face.Face card)
 {-# SPECIALIZE faceChildren :: FaceChildren card (Const.Const [a]) -> Face.Face card -> Const.Const [a] (Face.Face card) #-}
-faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability additionalCosts additionalCostChoices optionalCosts modeCosts modeChooser maximumX minimumX definedX chosenPlayer alternativeCosts costReductions playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
+faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness loyalty defense startingIntensity vanguard canBeYourCommander claimsStartingPlayer additionalHand anteOnly circlesTwo deckLimit commanderDeckRules pregameExile countsAsNamedFor keywords colorIndicator characteristicPT characteristicColors staticAbilities spell activatedAbilities replacementEffects triggeredAbilities delayedAbilities lentKeywords rooms dungeonEntryQuality castingPermissions castingRestrictions enchant counterability copyability (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices optionalCosts alternativeCosts costReductions) modeCosts modeChooser maximumX minimumX definedX chosenPlayer playerAbilities blockRequirements blockPermissions attackRequirements combatRestrictions objectRestrictions untapRestrictions keywordCostRestrictions targetRestrictions rulePermissions attachRestrictions entryRestrictions counterRestrictions activationProhibitions attackCosts blockCosts counterLimits mulliganActions openingHandActions gameStartActions specialActions) =
   Face.MkFace name oracleText manaCost typeLine
     <$> traverse (facePower c) power
     <*> traverse (faceToughness c) toughness
@@ -3694,17 +3695,19 @@ faceChildren c (Face.MkFace name oracleText manaCost typeLine power toughness lo
     <*> traverse (faceTargetSlot c) enchant
     <*> faceCounterability c counterability
     <*> pure copyability
-    <*> traverse (faceCostComponent c) additionalCosts
-    <*> traverse (faceCostChoice c) additionalCostChoices
-    <*> traverse (\optional -> (\cost -> optional {OptionalCost.cost = cost}) <$> faceCost c (OptionalCost.cost optional)) optionalCosts
+    <*> ( CastingCosts.MkCastingCosts
+            <$> traverse (faceCostComponent c) additionalCosts
+            <*> traverse (faceCostChoice c) additionalCostChoices
+            <*> traverse (\optional -> (\cost -> optional {OptionalCost.cost = cost}) <$> faceCost c (OptionalCost.cost optional)) optionalCosts
+            <*> traverse (faceAlternativeCost c) alternativeCosts
+            <*> traverse (faceCostReduction c) costReductions
+        )
     <*> traverse (faceCost c) modeCosts
     <*> pure modeChooser
     <*> traverse (faceQuantity c) maximumX
     <*> pure minimumX
     <*> traverse (faceQuantity c) definedX
     <*> pure chosenPlayer
-    <*> traverse (faceAlternativeCost c) alternativeCosts
-    <*> traverse (faceCostReduction c) costReductions
     <*> traverse (facePlayerStatic c) playerAbilities
     <*> traverse (faceBlockRequirement c) blockRequirements
     <*> traverse (faceBlockPermission c) blockPermissions

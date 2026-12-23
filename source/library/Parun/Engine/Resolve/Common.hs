@@ -124,6 +124,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -5303,7 +5304,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
              )
           <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
-          <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (PC.costReductions pc)
+          <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (CastingCosts.costReductions (PC.castingCosts pc))
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of

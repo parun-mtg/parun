@@ -27,7 +27,7 @@ data ActivatedAbility card ability = MkActivatedAbility
     -- | CR 602.2b through CR 601.2b: the choices printed inside the activation
     -- cost, each settled as the cost is announced and paid beside `cost` --
     -- Bullseye, Death Dealer's "Sacrifice an artifact or discard a nonland
-    -- card". Face.additionalCostChoices' shape, offered the same way
+    -- card". CastingCosts.additionalCostChoices' shape, offered the same way
     -- (Parun.Engine.Cost.withChoices). Empty is every other ability.
     costChoices :: [CostChoice.CostChoice],
     -- | CR 101.1: the ceilings this ABILITY's own words put on the value of X its

@@ -2178,11 +2178,7 @@ castingFaceOf obj card face = case copyStampOf obj of
         face
           { Face.manaCost = PC.manaCost stamp,
             Face.keywords = PC.keywords stamp,
-            Face.additionalCosts = PC.additionalCosts stamp,
-            Face.additionalCostChoices = PC.additionalCostChoices stamp,
-            Face.optionalCosts = PC.optionalCosts stamp,
-            Face.alternativeCosts = PC.alternativeCosts stamp,
-            Face.costReductions = PC.costReductions stamp,
+            Face.castingCosts = PC.castingCosts stamp,
             Face.castingRestrictions = PC.castingRestrictions stamp,
             Face.spell = PC.spell stamp,
             Face.typeLine = TypeLine.MkTypeLine (PC.supertypes stamp) (PC.cardTypes stamp) (Subtype.Engine.inPrintedOrder stamp)

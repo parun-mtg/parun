@@ -316,7 +316,7 @@ data CostComponent keyword
     -- own {X} (ManaSymbol.Variable), which the same announcement fixes.
     --
     -- A SPELL's mandatory additional waterbend cost rides the same way, its mana
-    -- and this licence one Face.additionalCostChoices option (Water Whip); an
+    -- and this licence one CastingCosts.additionalCostChoices option (Water Whip); an
     -- optional one is the second option beside an empty one (Spirit Water
     -- Revival). So do a ward cost and an unless cost, paid at CR 118.12 (The
     -- Unagi of Kyoshi Island, Waterbending Lesson).
