@@ -418,28 +418,22 @@ handArrival = SlotName.MkSlotName (Text.pack "handArrival")
 --
 -- A NUMBER, where triggerPlayer and became are references, so this is the first
 -- reserved slot read through Quantity rather than through a Ref. That is why
--- Parun.Engine.Quantity.evaluateFor's InSlot arm looks on the stack object as well
--- as on the effect's source: an amount an EFFECT bound mid-resolution lives on
--- the source, and one the EVENT supplied lives where every other trigger binding
--- does.
+-- Parun.Engine.Quantity.evaluateFor's InSlot arm looks on the stack object, where
+-- an amount an EFFECT bound mid-resolution lives too.
 --
 -- Read out of Parun.Types.Scratch.ambientAmounts too, and written there by
 -- Parun.Engine.Resolve.Effect.runPreventionRider, which is CR 615.5's own channel: a
 -- rider whose shielded recipient is a player has no object at all to be bound
 -- on. Parun.Engine.Resolve.Effect.runDamageRewriteEffect writes it there likewise,
--- for one queued DamageRewrite.RunEffects entry's replaced damage. Nothing writes THIS name onto a battlefield permanent any more: the
--- prevention stamp was the one such writer and it is gone, and
--- Resolve.bindAmountSlot -- the writer that can reach a permanent -- only ever
--- writes a slot the CARD authored, which the reserved-name sweeps forbid being
--- this one. So the ambient read, coming last, shadows nothing.
+-- for one queued DamageRewrite.RunEffects entry's replaced damage. Nothing writes THIS name onto a
+-- battlefield permanent, so the ambient read, coming last, shadows nothing.
 --
 -- Not a target (nothing was chosen), so the same CR 608.2b posture and the same
 -- "no card's targetSlots may name it" sweep as `you`, `thatPlayer` and `became`.
 -- Swept on the BINDING side too, which matters here more than for any of those
 -- three: a card naming this one in an effect's bound SlotName -- Destroy's
--- count, MoveToZone's incarnation -- would write it to the source, which
--- evaluateFor's InSlot arm reads FIRST, shadowing the event's amount with the
--- card's own. Parun.CardSpec's reservedBindings is that sweep.
+-- count, MoveToZone's incarnation -- would write it to the resolving object,
+-- over the event's amount. Parun.CardSpec's reservedBindings is that sweep.
 eventAmount :: SlotName.SlotName
 eventAmount = SlotName.MkSlotName (Text.pack "thatMuch")
 
