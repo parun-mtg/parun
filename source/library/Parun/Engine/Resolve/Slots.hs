@@ -1131,7 +1131,7 @@ effectPlayerRefs effect = case effect of
   -- The seat that picks a group -- Hostile Negotiations' opponent.
   Effect.ChooseGroup choice -> [ChooseGroup.chooser choice]
   Effect.RollDie rollDie -> [RollDie.roller rollDie]
-  -- The seat that flips -- Mana Clash's target opponent (CR 705.2).
+  -- The seats that flip -- Mana Clash's target opponent among them (CR 705.2).
   Effect.FlipCoin flipCoin -> [FlipCoin.flipper flipCoin]
   Effect.ExileHandThenDraw -> []
   Effect.Note (NoteKind.Number _ for) -> Foldable.toList for
@@ -3085,7 +3085,7 @@ boundSlots effect = case effect of
   -- CR 705.2: how many of the instruction's flips the flipping player won (or
   -- how many coins came up heads), and, where the card reads it, how many they
   -- lost, for a later effect of this resolution to read as Quantity.InSlot --
-  -- or, where the coins belong to objects, the objects on either side.
+  -- or, where the coins belong to objects or players, those on either side.
   Effect.FlipCoin flipCoin -> Set.singleton (FlipCoin.slot flipCoin) <> foldMap Set.singleton (FlipCoin.misses flipCoin)
   -- Three slots CR 701.8's destruction may define: how many permanents it
   -- ACTUALLY destroyed, for a later "for each ... destroyed this way"; the cards

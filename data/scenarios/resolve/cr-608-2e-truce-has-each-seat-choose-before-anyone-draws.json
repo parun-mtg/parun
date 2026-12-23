@@ -1,5 +1,5 @@
 {
-  "description": "CR 608.2f Truce has each player choose and draw before the next does, so bob's dredge offer comes between his choice and carol's",
+  "description": "CR 608.2e / 101.4 Truce has every player choose before anyone draws, so bob's dredge offer comes after the last choice",
   "note": "Cast on bob's turn so the order is bob, carol, alice. bob chooses 1 and dredges Darkblast instead of drawing, so he gains 4; carol chooses 2 and draws both for no life; alice chooses 0 and gains 4.",
   "board": {
     "active": "bob",
@@ -193,16 +193,16 @@
               "ChooseNumber"
             ],
             [
-              "bob",
-              "ChooseDredge"
-            ],
-            [
               "carol",
               "ChooseNumber"
             ],
             [
               "alice",
               "ChooseNumber"
+            ],
+            [
+              "bob",
+              "ChooseDredge"
             ]
           ]
         }

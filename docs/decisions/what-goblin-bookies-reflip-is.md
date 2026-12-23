@@ -16,7 +16,7 @@
   reroll: "reflip" names a coin already flipped, not an instruction to flip one,
   and CR 705.2 lets only the flipper win or lose, which a flip by another player
   could not satisfy for the original instruction.
-- **Site**: `Parun.Engine.Event.Flip.settleCoins`, through
+- **Site**: `Parun.Engine.Event.Flip.flipSettled`, through
   `Parun.Engine.Resolve.Effect.reflipWindow`. Proved by the scenarios
   `coin/cr-705-1-goblin-bookie-reflips-another-player-s-won-flip` and
   `coin/cr-705-1-goblin-bookie-reflips-one-of-krark-s-thumb-s-coins-before-the-flipper-keeps-one`.

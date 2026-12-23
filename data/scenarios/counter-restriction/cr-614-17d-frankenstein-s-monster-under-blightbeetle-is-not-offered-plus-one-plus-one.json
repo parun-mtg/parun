@@ -1,0 +1,152 @@
+{
+  "description": "CR 614.17d Frankenstein's Monster under an opponent's Blightbeetle is not offered a +1/+1 counter",
+  "note": "The other two kinds are left, so the choice is still asked.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Goblin Piker"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Frankenstein's Monster",
+            "label": "s"
+          }
+        ],
+        "manaPool": "BBC"
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Blightbeetle"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Cast": {
+          "object": "$s",
+          "x": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseEntryCounter",
+            "offer": {
+              "options": [
+                {
+                  "type": "PowerToughness",
+                  "value": [
+                    2,
+                    0
+                  ]
+                },
+                {
+                  "type": "PowerToughness",
+                  "value": [
+                    0,
+                    2
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseEntryCounter",
+          "with": {
+            "type": "PowerToughness",
+            "value": [
+              0,
+              2
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Counters": {
+        "object": "Frankenstein's Monster",
+        "kind": {
+          "type": "PowerToughness",
+          "value": [
+            0,
+            2
+          ]
+        },
+        "count": 1
+      }
+    },
+    {
+      "Counters": {
+        "object": "Frankenstein's Monster",
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "count": 0
+      }
+    }
+  ]
+}

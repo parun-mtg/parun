@@ -26,7 +26,6 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Cast as Cast
-import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Cost as Cost
@@ -60,6 +59,7 @@ import qualified Parun.Engine.Sector as Sector
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TextWord as TextWord
+import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActivateManaAbilities as ActivateManaAbilities
@@ -85,8 +85,6 @@ import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
-import qualified Parun.Types.CoinFace as CoinFace
-import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlDuration as ControlDuration
@@ -120,6 +118,7 @@ import qualified Parun.Types.Grouping as Grouping
 import qualified Parun.Types.HandActionPerformer as HandActionPerformer
 import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Layer as Layer
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoopPick as LoopPick
@@ -1813,14 +1812,15 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
 -- (Feywild Trickster). Recorded under each ROLLER, not `source`: rule 706.1's
 -- instruction is aimed at a PLAYER, RollDie's `roller`, read against CR
 -- 109.5's "you" -- the resolving controller. Several rollers throw in APNAP
--- order (CR 101.4), each through throwDice as the player CR 706.2b's pick and
--- CR 706.2a's modifiers belong to, and each chooses their own CR 706.4 result.
+-- order (CR 101.4), all at once (CR 608.2f), each through proposeDice as the
+-- player CR 706.2b's pick and CR 706.2a's modifiers belong to, and each chooses
+-- their own CR 706.4 result.
 --
 -- One writer per road: Prompt.RollDie is asked from throwSettled alone, and
 -- this arm records the roll it throws -- a reroll records its own, see
 -- throwSettled's `recordRerolls`.
 --
--- Recorded as each roller's roll is done, so CR 603.10 checks it against the
+-- Recorded as each roller's number is fixed, so CR 603.10 checks it against the
 -- board it left, not one a later roller's, or a tie reroll's, payment left:
 -- the scenario
 -- cr-603-10-ricochet-s-first-roll-triggers-a-brazen-dwarf-sacrificed-for-its-tie-reroll
@@ -1833,8 +1833,8 @@ chooseGroup resolving source controller legal (ChooseGroup.MkChooseGroup among s
 -- words scope to the instruction rather than to the die. An instruction that
 -- rolls no dice at all records nothing, having rolled none; a reroll is a
 -- roll of its own and records its own.
-rollDieArm :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RollDie.RollDie -> Game.Type.Game ()
-rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
+rollDieArm :: (Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game Integer -> Game.Type.Game (Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])], [Natural.Type.Natural])))) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RollDie.RollDie -> Game.Type.Game ()
+rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
   before <- State.get
   let sides = RollDie.sides rollDie
       -- How many dice the instruction NAMES -- what a CR 614.1a row is then
@@ -1877,9 +1877,21 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
       -- 101.4).
       named' = Slots.playerRefPlayers legal resolving source controller before (RollDie.roller rollDie)
       rollers = filter (\x -> Foldable.elem x named') (Game.apnapOrder before)
-      rollOne roller = do
-        (results, throwers, thrown) <- throwDice runSubgame roller sides named ignored perDie
-        Monad.unless (Foldable.null thrown) (Common.recordRoll roller throwers thrown)
+      -- CR 608.2f: these players' dice are thrown at once, each roll recorded as
+      -- its number is fixed
+      -- (docs/decisions/which-board-a-rolls-trigger-is-checked-against.md).
+      rollAll throwing = do
+        throws <- Traversable.for throwing $ \roller ->
+          fmap
+            ( LandedThrow.finishing
+                ( \(results, throwers, thrown) -> do
+                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller throwers thrown)
+                    pure (roller, results)
+                )
+            )
+            <$> proposeDice runSubgame roller sides named ignored perDie
+        Throwing.together throws >>= traverse (uncurry using)
+      using roller results = do
         used <- case (RollDie.store rollDie, RollDie.reading rollDie) of
           -- CR 706.8a: a storing instruction keeps every result rather than
           -- using one, so CR 706.4's reading is never asked.
@@ -1954,11 +1966,11 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
               Nothing -> []
          in if Foldable.length lowest > 1
               then do
-                again <- Traversable.for lowest rollOne
+                again <- rollAll lowest
                 let renewed row@(roller, _, _) = Maybe.fromMaybe row (Foldable.find (\(r, _, _) -> r == roller) again)
                 breakTies lowest (fmap renewed current)
               else pure (current, lowest)
-  opening <- Traversable.for rollers rollOne
+  opening <- rollAll rollers
   (rolled, lowest) <- case fmap RollExtreme.end (RollDie.extreme rollDie) of
     Just RollEnd.LowestBreakingTies -> breakTies rollers opening
     Just RollEnd.Highest -> pure (opening, [])
@@ -1993,7 +2005,7 @@ rollDieArm throwDice runSubgame resolving source controller legal rollDie = do
 -- Bookie activates inside throwDice's window or Parun.Engine.Resolve.Effect's
 -- reflipWindow, through Scratch.rethrowRequested. The die is thrown again
 -- once the ability is done, by throwSettled's `rethrowOne`, as the activating
--- player's CR 706.1 roll; the coin by Parun.Engine.Event.Flip.settleCoins.
+-- player's CR 706.1 roll; the coin by Parun.Engine.Event.Flip.flipSettled.
 --
 -- A permanent that IS a die is "any die" too (Pippa, Duchess of Dice's
 -- rulings: a Die creature "can be rerolled at any time"). The controller
@@ -2096,9 +2108,10 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- range.
 --
 -- The flippers are the seats `flipper` names in APNAP order (CR 101.4) --
--- `controller`, CR 109.5's "you", for every printing but Mana Clash's target
--- opponent -- and CR 705.2's last sentence keeps everyone else out of each
--- flip, so each flipper calls their own coin. The tallies sum over them.
+-- `controller`, CR 109.5's "you", for most printings, Mana Clash's two players
+-- and Goblin Assassin's every player flipping at once -- and CR 705.2's last
+-- sentence keeps everyone else out of each flip, so each flipper calls their own
+-- coin. The tallies sum over them.
 --
 -- CR 705.1's flip is also the event TriggerCondition.FlipsCoin watches (Tavern
 -- Scoundrel, Karplusan Minotaur), recorded
@@ -2123,7 +2136,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
 -- player WINS the flip, and then the call and the face are both ignored
 -- ("ignore the actual results of that flip and use the indicated results
 -- instead"). Its first clause -- the stated FACE -- is applied inside
--- Parun.Engine.Event.Core.flipOneCoin, before the comparison here sees the face at
+-- Parun.Engine.Event.Flip.flipSettled, before the comparison here sees the face at
 -- all, which is why a statement of heads alone still loses this flip against a
 -- call of tails.
 flipCoinArm :: (Game.Type.Game Result.Result -> Settle.Settle) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> FlipCoin.FlipCoin -> Game.Type.Game ()
@@ -2132,18 +2145,23 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       flippers = Common.apnapPlayersOf (FlipCoin.flipper flipCoin) legal resolving source controller gs
-  -- The objects the coins belong to, swept ONCE before the first coin (CR
-  -- 608.2h), so a coin's object is fixed before any coin is flipped.
-  owners <- traverse (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) (FlipCoin.each flipCoin)
+      -- `each` naming the flipper, whose own coin is theirs.
+      flippersOwn = FlipCoin.each flipCoin == Just FlipCoin.eachFlipper
+  -- The objects and players the coins belong to, swept ONCE before the first
+  -- coin (CR 608.2h), so a coin's owner is fixed before any coin is flipped.
+  owners <-
+    if flippersOwn
+      then pure (Just [])
+      else traverse (Common.loopMembers resolving source controller legal chosen) (FlipCoin.each flipCoin)
   -- How many coins the instruction flips, read ONCE before the first of
   -- them: the number is part of the instruction, and re-reading it per coin
   -- would let a count over the board flip a different number than the
   -- instruction named. CR 107.2's posture for a quantity that cannot be
-  -- evaluated: no coins at all. One per object where the coins belong to
-  -- objects. Nothing for a flip repeated until it is lost, which fixes no
+  -- evaluated: no coins at all. One per owner where the coins belong to
+  -- something. Nothing for a flip repeated until it is lost, which fixes no
   -- number.
   let fixed = case owners of
-        Just objects -> Just (List.genericLength objects)
+        Just members -> Just (if flippersOwn then 1 else List.genericLength members)
         Nothing -> case FlipCoin.count flipCoin of
           FlipCount.Coins quantity -> Just (Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source quantity)))
           FlipCount.UntilLoss {} -> Nothing
@@ -2154,28 +2172,27 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
         FlipCount.UntilLoss (FlipStop.AtLossOrCount quantity) -> Just (Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source quantity)))
         FlipCount.UntilLoss {} -> Nothing
         FlipCount.Coins {} -> Nothing
-  -- CR 705.3's statements, read once per flipper for a fixed number of coins
-  -- rather than per coin -- Parun.Engine.Coin.statementsFor says why Edgar's
-  -- "the first time you flip one or more coins each turn" makes that the
-  -- difference.
-  --
-  -- Until a loss, each flip waits on the one before it, so none is flipped "at
-  -- once" with another and the statements are read afresh per flip: Edgar wins
-  -- only the first
-  -- (docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md).
-  --
-  -- Unprinted: a statement that the flipper wins every flip makes an
-  -- until-loss flip CR 104.4b's loop, which is not detected; Parun.CardSpec's
-  -- "a stated coin flip is the turn's first" keeps it out of card data.
-  --
-  -- Unprinted: an until-loss flip by anyone but its controller (every printing
-  -- says "you"). Parun.CardSpec's "an until-loss coin flip is a win/lose flip
-  -- by its controller" keeps it out of card data.
-  let flipsOf flipper = case fixed of
-        Just coins -> do
-          statements <- Coin.statementsFor (Just flipper)
-          traverse (const (flipOnce flipper statements)) [1 .. coins]
-        Nothing -> untilLost flipper 0
+      -- CR 705.2's flips, whole, belong to Event.flipTogether, which is also
+      -- the road a COST'S flip takes: every flipper's calls, then every coin,
+      -- then the reflips and Krark's Thumb's ignores (CR 608.2f), the statements
+      -- of CR 705.3 read once per flipper. That function's comment argues the
+      -- order, and data/scenarios/coin/cr-705-2-only-the-flipping-player-calls-*.json
+      -- proves the call's by what the engine ASKED rather than by anything the
+      -- board shows.
+      flipAll = Event.flipTogether (settleWith runSubgame) (FlipCoin.reading flipCoin) (Maybe.isJust owners)
+      -- Until a loss, each flip waits on the one before it, so none is flipped "at
+      -- once" with another and the statements are read afresh per flip: Edgar wins
+      -- only the first
+      -- (docs/decisions/which-of-mirror-marchs-flips-edgars-statement-reaches.md).
+      --
+      -- Unprinted: a statement that the flipper wins every flip makes an
+      -- until-loss flip CR 104.4b's loop, which is not detected; Parun.CardSpec's
+      -- "a stated coin flip is the turn's first" keeps it out of card data.
+      --
+      -- Unprinted: an until-loss flip by anyone but its controller (every printing
+      -- says "you"). Parun.CardSpec's "an until-loss coin flip is a win/lose flip
+      -- by its controller" keeps it out of card data.
+      --
       -- CR 608.2d: Fiery Gambit's "or choose to stop flipping" is asked after
       -- each WON flip, before the next coin; a lost flip ends the flipping
       -- with nothing to ask. Parun.Types.FlipStop's AtLoss asks nothing, and
@@ -2184,8 +2201,7 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       untilLost flipper wins
         | maybe False (wins >=) most = pure []
         | otherwise = do
-            statements <- Coin.statementsFor (Just flipper)
-            won <- flipOnce flipper statements
+            won <- fmap (== [[True]]) (flipAll [(flipper, 1)])
             if won
               then do
                 again <- case FlipCoin.count flipCoin of
@@ -2197,36 +2213,10 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
                   FlipCount.Coins {} -> pure True
                 if again then (won :) <$> untilLost flipper (wins + 1) else pure [won]
               else pure [won]
-      flipOnce flipper statements = case FlipCoin.reading flipCoin of
-        -- CR 705.2's win/lose flip, whole: the call, the flip, the
-        -- comparison and the CR 705.1 event all belong to
-        -- Event.flipWinLoseCoin, which is also the road a COST'S flip takes.
-        -- That module's haddock argues the order of the two questions, and
-        -- data/scenarios/coin/cr-705-2-only-the-flipping-player-calls-*.json
-        -- proves it by what the engine ASKED rather than by anything the board
-        -- shows.
-        CoinReading.Wins -> Event.flipWinLoseCoin (settleWith runSubgame) flipper statements
-        -- CR 705.2's first sentence: the effect cares only about the face, so
-        -- no Prompt.CallCoin is asked -- "no player wins or loses a coin flip
-        -- for this kind of effect", so there is no call to make and nothing
-        -- for a CR 724 controller to usurp. The flip is recorded with no
-        -- outcome, which is what keeps rule 705.2's first sentence honest
-        -- against TriggerCondition's two coin-flip conditions, neither of
-        -- which matches an outcome of Nothing; see
-        -- Parun.Types.CoinFlipped. CR 705.3's second clause is the exception
-        -- the rule itself names, Parun.Engine.Event's entry road verbatim: an
-        -- effect may state that a player WINS a flip that would ordinarily
-        -- have no winner.
-        --
-        -- Where Pokey, the Scallywagg rolled instead, the face the roll is
-        -- read as counts and no CR 705.1 event is recorded; where it then
-        -- flipped a coin for that d20, the coin is called
-        -- (Event.settleCoins).
-        CoinReading.Heads -> do
-          (face, _) <- Event.flipOneCoin (settleWith runSubgame) (Just flipper) Nothing statements
-          pure (face == Just CoinFace.Heads)
   -- Bound AFTER every coin, since the slots read all of one instruction's flips.
-  outcomes <- traverse flipsOf flippers
+  outcomes <- case fixed of
+    Just coins -> flipAll (fmap (\flipper -> (flipper, coins)) flippers)
+    Nothing -> traverse (\flipper -> untilLost flipper (0 :: Natural.Type.Natural)) flippers
   case owners of
     Nothing -> do
       let tally = List.genericLength (Foldable.concatMap (filter id) outcomes) :: Natural.Type.Natural
@@ -2237,27 +2227,30 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       -- the face it is the first sentence's tails, where no player wins or loses
       -- at all. Either way it is the complement of the tally above, so the two are
       -- bound from one set of flips rather than one being re-derived from the
-      -- count. Parun.CoinSpec's Mutalith Vortex Beast group proves a lost flip
-      -- reaches the loser and a won one does not.
+      -- count. The scenario
+      -- yusri-fortunes-flame-draws-per-win-and-burns-you-per-loss proves both.
       Foldable.for_ (FlipCoin.misses flipCoin) $ \misses ->
         State.modify' (Common.bindAmountSlot resolving source misses (List.genericLength (Foldable.concatMap (filter not) outcomes)))
-    -- The objects whose coin hit and missed, the same two readings of the same
+    -- The owners whose coin hit and missed, the same two readings of the same
     -- coins, as groups on `resolving`: Destroy's `permanents` shape, which
-    -- slotGroup reads off live GameState. Nothing is bound for an empty side,
-    -- so a later "destroy each creature whose coin comes up tails" finds an
-    -- unbound slot and does nothing (CR 101.3). The scenario
+    -- slotGroup reads off live GameState. The scenario
     -- rakdos-the-showstopper-destroys-each-creature-whose-coin-comes-up-tails
-    -- proves which creature each coin is.
-    Just objects -> do
-      let sided want =
-            ListUtils.nubOrd
-              ( do
-                  flips <- outcomes
-                  (object, hit) <- zip objects flips
-                  Monad.guard (hit == want)
-                  pure object
-              )
-          bindSide slot members = Monad.unless (Foldable.null members) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList members)))
+    -- proves which creature each coin is. Nothing is bound for an empty side, so
+    -- a later "destroy each creature whose coin comes up tails" finds an unbound
+    -- slot and does nothing (CR 101.3).
+    Just members -> do
+      let sided want = ListUtils.nubOrd $ do
+            (flipper, flips) <- zip flippers outcomes
+            (owner, hit) <- zip (if flippersOwn then [Recipient.ToPlayer flipper] else members) flips
+            Monad.guard (hit == want)
+            pure owner
+          bindSide slot side = do
+            let objects = Maybe.mapMaybe Recipient.objectOf side
+                players = do
+                  Recipient.ToPlayer pid <- side
+                  pure pid
+            Monad.unless (Foldable.null objects) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList objects)))
+            Monad.unless (Foldable.null players) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList players)))
       bindSide (FlipCoin.slot flipCoin) (sided True)
       Foldable.for_ (FlipCoin.misses flipCoin) (\x -> bindSide x (sided False))
 

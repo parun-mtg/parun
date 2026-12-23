@@ -249,6 +249,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
+import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffect
@@ -662,7 +663,8 @@ readsOneBoard effect = case effect of
 -- one board it began on, where it destroys, sacrifices or moves: each
 -- permanent's last known information (CR 608.2h), the replacements and entry
 -- prohibitions in force and the hosts an Aura may take are the ones from before
--- any member's went. Any other action reads the live board. The Giant
+-- any member's went, or from the start of the event the loop is itself part of
+-- (joinsPayments). Any other action reads the live board. The Giant
 -- Albatross and Oath of Lim-Dûl scenarios ending neither-was-alone and
 -- neither-attacker-was-alone prove it, and for a move
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
@@ -671,7 +673,9 @@ onOneBoard :: Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
 onOneBoard effect act
   | readsOneBoard effect = do
       board <- State.get
-      Event.asPartOf board DestructionCause.ByEffect act
+      if Maybe.isJust (Snapshots.enclosingEvent (GameState.snapshots board))
+        then act
+        else Event.asPartOf board DestructionCause.ByEffect act
   | otherwise = act
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
@@ -3468,7 +3472,15 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
         -- source. Parun.TargetSpec's "a Lithoform Engine copy of the Paladin's
         -- ability" is the proof.
         aimer = Maybe.fromMaybe copyId (Game.abilitySourceOf copyId gs)
-        fresh = Target.withoutItself copyId (Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) False seed aimer slots gs)
+        --
+        -- A target the object already has keeps the tag it was chosen under, so
+        -- one whose types have changed is offered once (CR 115.3) and is the
+        -- same recipient throughout this choice. CR 608.2b re-tags it. The
+        -- scenario
+        -- cr-707-10c-a-copy-offers-a-target-whose-types-changed-once-and-may-keep-it
+        -- proves the one offer.
+        asChosen slot = Set.map (\r -> Maybe.fromMaybe r (Foldable.find (Recipient.sameReferent r) (Map.findWithDefault Set.empty slot current)))
+        fresh = Map.mapWithKey asChosen . Target.withoutItself copyId $ Target.legalSets (Slots.resolvingKind copyId gs) (Slots.resolvingAbilityName copyId gs) (Slots.resolvingRequirements copyId gs) (Just controller) False seed aimer slots gs
         -- CR 406.4: what this player may not name specifically is offered as
         -- the pile it sits in, exactly as at CR 601.2c. The targets already
         -- CHOSEN are offered unchanged whatever they are, rule 707.10c letting
@@ -3552,13 +3564,15 @@ retargetOne reaim picked source oid = do
       -- 601.2c's event), so CR 702.21a's ward fires on it. Only what CHANGED,
       -- per slot: unlike the copy arm, the object already held the targets it
       -- kept, which CR 115.7d leaves "unchanged" rather than chooses
-      -- (docs/decisions/which-targets-trigger-psychic-battle.md).
-      -- Parun.TargetSpec's Redirect group proves it. Stamped with `source`, the
+      -- (docs/decisions/which-targets-trigger-psychic-battle.md). By object, a
+      -- kept target's types perhaps having changed (the scenario
+      -- cr-115-7e-a-target-kept-among-new-ones-is-not-targeted-anew-though-its-types-changed).
+      -- Parun.TargetSpec's Redirect group proves the rest. Stamped with `source`, the
       -- change's own (BecameTarget.changedBy). Chosen only where `picked`:
       -- data/scenarios/psychic-battle's Grip of Chaos and Spellskite cases
       -- prove it.
       after <- State.get
-      let changed = Map.differenceWith (\new old -> let fresh = Set.difference new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
+      let changed = Map.differenceWith (\new old -> let fresh = Recipient.withoutReferents new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
       Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) picked changed)
 
 -- CR 115.7a: "each target can be changed only to another legal target", a
@@ -3613,7 +3627,7 @@ changeTargetsFor count named selection source chooser controller oid = do
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
         aimer = Maybe.fromMaybe oid (Game.abilitySourceOf oid gs)
         fresh = Target.withoutItself oid (Target.legalSets (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) False seed aimer slots gs)
-        another old = Set.filter (\r -> not (Foldable.any (Recipient.sameReferent r) old))
+        another old recipients = Recipient.withoutReferents recipients old
         refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
         already = refused current gs
         causes picked = Foldable.or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
@@ -3665,7 +3679,7 @@ changeTargetsFor count named selection source chooser controller oid = do
         drawn <- traverse (\(n, offered) -> fmap Set.fromList (Game.drawDistinct Prompt.RandomTarget n offered)) asked
         -- A slot redrawn onto its own targets is left out: changeDivisions
         -- refuses one, and with it every other slot. A REGRESSION FENCE.
-        let moved = Map.filterWithKey (\slot new -> Map.lookup slot current /= Just new) drawn
+        let moved = Map.filterWithKey (\slot new -> fmap (Set.map Recipient.referent) (Map.lookup slot current) /= Just (Set.map Recipient.referent new)) drawn
         Monad.unless (causes (Map.union moved current)) (rebind (changeDivisions chooser oid) moved)
       ChangeCount.Every -> do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
@@ -4707,10 +4721,9 @@ movablePair :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> 
 movablePair gs from to = from /= to && Set.member from (GameState.battlefield gs) && Set.member to (GameState.battlefield gs)
 
 -- CR 101.2 / 122.6: can a counter of any of these kinds be put on this
--- permanent? Event.putCountersTogether's gate, a loyalty that is toughness
--- moving no counter to refuse.
+-- permanent (Event.takes)?
 takesAnyOf :: GameState.GameState -> [CounterKind.CounterKind Keyword.Type.Keyword] -> ObjectId.ObjectId -> Bool
-takesAnyOf gs kinds oid = Foldable.any (\kind -> Event.loyaltyAsToughness oid kind gs || not (CounterRestriction.prohibited oid kind gs)) kinds
+takesAnyOf gs kinds oid = Foldable.any (Event.takes gs oid) kinds
 
 -- CR 122.8: the counters the `from` object HAD, which Effect.PutCountersFrom
 -- puts on what it names. Shared by its arm and effectIsImpossible, so the offer
@@ -5311,14 +5324,23 @@ carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -
 -- Vermin's "for each 1 life they paid this way" across every round, which
 -- the plague-of-vermin scenario proves. mergeBinding's `<|>` is what the
 -- remaining fields take, and no body-defined name populates them.
+--
+-- Where one run bound a batch and another ONE object, the one joins the batch,
+-- which is all a reader of the slot is shown (Slots.objectRefObjects): the
+-- scenario chaos-is-my-plaything-exiles-a-permanent-of-each-opponent-and-each-player-reveals-a-permanent
+-- proves it.
 joinAcross :: Binding.Type.Binding -> Binding.Type.Binding -> Binding.Type.Binding
 joinAcross a b =
-  (Binding.mergeBinding a b)
-    { Binding.Type.targets = Binding.Type.targets a <> Binding.Type.targets b,
-      Binding.Type.objects = Binding.Type.objects a <> Binding.Type.objects b,
-      Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
-      Binding.Type.perMember = Foldable.asum [Map.unionWith (+) <$> Binding.Type.perMember a <*> Binding.Type.perMember b, Binding.Type.perMember a, Binding.Type.perMember b]
-    }
+  let batched = Foldable.any (Maybe.isJust . Binding.Type.objects) [a, b]
+      ones = foldMap Set.toList . Binding.Type.targets
+      objectsOf x = if batched then Binding.Type.objects x <> Just (Seq.fromList (Maybe.mapMaybe Recipient.objectOf (ones x))) else Nothing
+      targetsOf x = if batched then fmap (Set.filter (Maybe.isNothing . Recipient.objectOf)) (Binding.Type.targets x) else Binding.Type.targets x
+   in (Binding.mergeBinding a b)
+        { Binding.Type.targets = targetsOf a <> targetsOf b,
+          Binding.Type.objects = objectsOf a <> objectsOf b,
+          Binding.Type.amount = Foldable.asum [(+) <$> Binding.Type.amount a <*> Binding.Type.amount b, Binding.Type.amount a, Binding.Type.amount b],
+          Binding.Type.perMember = Foldable.asum [Map.unionWith (+) <$> Binding.Type.perMember a <*> Binding.Type.perMember b, Binding.Type.perMember a, Binding.Type.perMember b]
+        }
 
 -- The joined slots of a loop as one run left them, those it bound differently
 -- from what the resolving object held before the first run; a run binding
@@ -6301,6 +6323,31 @@ branchSelects branch asked = case branch of
   PayBranch.IfPaid option -> Map.keysSet (Map.filter (\paid -> Maybe.isJust paid && Foldable.all (\o -> paid == Just o) option) asked)
   PayBranch.IfNotPaid -> Map.keysSet (Map.filter Maybe.isNothing asked)
   PayBranch.IfNonePaid -> if Foldable.any Maybe.isJust asked then Set.empty else Map.keysSet asked
+
+-- CR 101.4 / 118.12a: are these instructions, a gate's "unless", part of the one
+-- event its payments are? "All of the actions occur simultaneously" (Rottenmouth
+-- Viper's ruling of 2024-07-26), and "each player pays life and sacrifices
+-- creatures at the same time" (Killing Wave's of 2012-05-01). Only one
+-- instruction, asking nobody anything, on an offer not of mana alone, which is
+-- paid in turn (docs/decisions/whether-a-loops-mana-payments-are-made-in-turn.md).
+-- A clause naming an earlier one's offer (PayGate.offeredAt) finds that event
+-- over: Fandaniel's life loss is a sentence after the sacrifices ("Finally",
+-- ruling of 2025-06-06), proved by the scenario
+-- fandaniel-s-life-loss-follows-a-teammate-s-sacrifice.
+--
+-- Not implemented: a token made or damage dealt in the payments' event
+-- (#14958).
+joinsPayments :: PayGate.PayGate -> [Effect.Effect card ability] -> Bool
+joinsPayments gate effects =
+  PayGate.branch gate == PayBranch.IfNotPaid
+    && PayGate.grouping gate == PayerGrouping.Severally
+    && PayGate.obligation gate == PayObligation.Optional
+    && Foldable.any (not . Foldable.null . Cost.Type.components) (CostChoice.unwrap (PayGate.cost gate))
+    && case effects of
+      [Effect.LoseLife {}] -> True
+      [Effect.Sacrifice {}] -> True
+      [Effect.Destroy {}] -> True
+      _ -> False
 
 -- CR 118.12: the position, in the gate's printed order (`options`, gateCostOf's),
 -- of the option a payer paid. Two printed options costing the same are one

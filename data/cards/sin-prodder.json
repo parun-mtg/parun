@@ -121,7 +121,7 @@
                       }
                     ],
                     "optionality": {
-                      "type": "Optional",
+                      "type": "OptionalUntilAccepted",
                       "value": {
                         "type": "Relative",
                         "value": "Opponent"

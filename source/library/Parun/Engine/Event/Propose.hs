@@ -2,12 +2,13 @@
 
 -- Typed doors that settle one proposed event through the CR 616.1 loop and
 -- answer what happened: untapping, a player's counters, a life gain, damage's
--- counter loss, a step or phase beginning, a die roll and a won or lost flip.
+-- counter loss, a step or phase beginning, a die roll and an instruction's coin flips.
 module Parun.Engine.Event.Propose where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -16,7 +17,6 @@ import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
-import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Flip as Flip
 import qualified Parun.Engine.Event.Life as Life
@@ -25,26 +25,27 @@ import qualified Parun.Engine.Event.Status as Status
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.CoinFace as CoinFace
+import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SkipWindow as SkipWindow
-import qualified Parun.Types.StatedFlip as StatedFlip
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
@@ -210,11 +211,11 @@ resolveLifeGain settle pid n = do
   Core.resolveLifeGainSpent settle Set.empty cause pid n
 
 -- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every
--- roll in the engine takes: Parun.Engine.Resolve.Effect.throwDice calls it once per
+-- roll in the engine takes: Parun.Engine.Resolve.Effect.proposeDice calls it once per
 -- roll, before the first die -- for Effect.RollDie and for CR 703.4g's roll to
 -- visit -- and its CR 706.2b reroll once per die rerolled. No cost names a roll.
 --
--- HERE rather than in Parun.Engine.Dice, `Core.flipOneCoin` and for its reason:
+-- HERE rather than in Parun.Engine.Dice, `Core.proposeFlips` and for its reason:
 -- the roll is a replaceable event, CR 614's loop lives in this module, and this
 -- module is on the importing side of that edge.
 --
@@ -229,14 +230,15 @@ resolveLifeGain settle pid n = do
 -- is what produces that count.)
 --
 -- Answers Left where CR 614.6 replaced the roll with a coin flip (Pokey, the
--- Scallywagg): the coins are flipped HERE, through `settleCoins`, and the numbers
--- they stand for are the answer, each beside its coin's CR 705.1 event for the
--- caller to record. No die was thrown, so the caller records no roll.
+-- Scallywagg): the coins are called HERE, through `Flip.flipSettled`, and landing
+-- them is the answer, whose own is the numbers they stand for, each beside its
+-- coin's CR 705.1 event for the caller to record. No die was thrown, so the
+-- caller records no roll.
 --
 -- A cancelled event is unreachable -- no arm of Parun.Types.DieRollRewrite replaces
 -- the roll with nothing -- so the fallback is defensive, and in the direction rule
 -- 706.1 leaves standing: the instruction's own dice, none of them ignored.
-proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either [(Natural.Type.Natural, GameEvent.GameEvent)] Throw.Throw)
+proposeDiceRoll :: (PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [Natural.Type.Natural] -> Game.Type.Game (Maybe Natural.Type.Natural)) -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> Game.Type.Game (Either (Game.Type.Game (LandedThrow.LandedThrow [(Natural.Type.Natural, GameEvent.GameEvent)])) Throw.Throw)
 proposeDiceRoll reflip pid sides named ignore = do
   let proposed = Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.Dice sides, Throw.units = Seq.replicate (Natural.toIntSaturating named) 1, Throw.ignored = ignore, Throw.instead = False}
   if named == 0
@@ -250,29 +252,29 @@ proposeDiceRoll reflip pid sides named ignore = do
         ThrowKind.PlanarDie -> pure (Right settled)
         ThrowKind.Coins -> do
           statements <- Coin.statementsFor (Just (Throw.thrower settled))
-          faces <- Flip.settleCoins reflip (Throw.thrower settled) settled Nothing statements
-          pure (Left (fmap (\(face, _, flipped) -> (Flip.resultOfFace face, flipped)) faces))
+          land <- Flip.flipSettled reflip (Throw.thrower settled) False statements [(settled, Nothing)]
+          pure (Left (fmap (LandedThrow.finishing (pure . fmap (\(face, _, flipped) -> (Flip.resultOfFace face, flipped)) . Foldable.concat)) land))
 
--- CR 705.2's win/lose flip, whole: the call, the flip and the comparison, with
--- `flipOneCoin` recording CR 705.1's event. The ONE road for the kind of flip a
--- player wins or loses -- Parun.Engine.Resolve's Effect.FlipCoin arm takes it
--- under CoinReading.Wins, and Parun.Engine.Cost's CostComponent.FlipCoin arm takes
--- it for the flip a COST names (Karplusan Minotaur). Both record the same event,
--- so TriggerCondition.FlipsCoin watches a cost's
--- flip and an effect's flip alike.
+-- CR 705's flips of one instruction, whole: each player's number of coins, all
+-- flipped at once (CR 608.2f), answering coin by coin whether each hit -- was
+-- won, or came up heads, per the reading. `Core.proposeFlips` records CR
+-- 705.1's events. The ONE road for the flips an effect or a cost makes --
+-- Parun.Engine.Resolve's Effect.FlipCoin arm and Parun.Engine.Cost's
+-- CostComponent.FlipCoin arm (Karplusan Minotaur) -- so
+-- TriggerCondition.FlipsCoin watches a cost's flip and an effect's flip alike.
 --
--- TWO questions, in rule 705.2's own order. The CALL comes first and through
--- Game.choose, because it is a choice CR 724 lets a controller usurp; the FACE
--- comes second and through Game.ask inside `flipOneCoin`, because nobody decides
--- how a coin lands. Asking in the other order would let the call be made with the
--- face already known.
+-- In rule 705.2's own order: every CALL comes first and through Game.choose,
+-- because it is a choice CR 724 lets a controller usurp; the FACES come after
+-- and through Game.ask, because nobody decides how a coin lands. Asking in the
+-- other order would let the call be made with the face already known. A flip
+-- that cares only about its face asks no call, no player winning or losing it.
 --
--- The decider is read HERE rather than by the caller, so CR 724.1's control is
--- read at the moment of the call -- one instruction's second coin can be called
--- by a different seat than its first.
+-- CR 705.3's statements are read once per player, before any coin is recorded:
+-- Parun.Engine.Coin.statementsFor says why Edgar's "the first time you flip one
+-- or more coins each turn" makes that the difference.
 --
 -- CR 705.3's stated WIN: the call and the face are both ignored when an effect
--- states this player wins. Its stated FACE is applied inside `flipOneCoin`,
+-- states this player wins. Its stated FACE is applied inside `Flip.flipSettled`,
 -- before the comparison here sees the face, which is why a statement of heads
 -- alone still loses this flip against a call of tails.
 --
@@ -280,12 +282,24 @@ proposeDiceRoll reflip pid sides named ignore = do
 -- roll is read as against the call, and no CR 705.1 event is recorded: Pokey's
 -- reminder, "it counts as rolling a die, not flipping a coin", so "whenever you
 -- win a coin flip" does not trigger.
-flipWinLoseCoin :: Settle.Settle -> PlayerId.PlayerId -> [StatedFlip.StatedFlip] -> Game.Type.Game Bool
-flipWinLoseCoin settle pid statements = do
-  gs <- State.get
-  called <- Game.choose (Prompt.CallCoin (Decide.deciderFor pid gs) pid)
-  (face, wins) <- Core.flipOneCoin settle (Just pid) (Just called) statements
-  pure (wins || face == Just called)
+--
+-- `owned` is whether each coin belongs to something its place names, and so is
+-- told apart from every other (`Flip.flipSettled`).
+flipTogether :: Settle.Settle -> CoinReading.CoinReading -> Bool -> [(PlayerId.PlayerId, Natural.Type.Natural)] -> Game.Type.Game [[Bool]]
+flipTogether settle reading owned flippers = do
+  proposals <- Traversable.for (zip [0 :: Int ..] flippers) $ \(seat, (pid, coins)) -> do
+    statements <- Coin.statementsFor (Just pid)
+    calls <- Monad.replicateM (Natural.toIntSaturating coins) $ case reading of
+      CoinReading.Wins -> fmap Just (Flip.callCoin pid)
+      CoinReading.Heads -> pure Nothing
+    let hit (place, (face, wins)) = case Monad.join (Maybe.listToMaybe (List.genericDrop place calls)) of
+          Just called -> ((seat, place), wins || face == Just called)
+          Nothing -> ((seat, place), face == Just CoinFace.Heads)
+    throws <- Core.proposeFlips settle pid owned calls statements
+    pure (fmap (fmap (LandedThrow.finishing (pure . fmap hit))) throws)
+  -- By flipper and then in the order called, a coin rolled for among them.
+  settled <- fmap (Map.fromList . Foldable.concat) (Throwing.together (Foldable.concat proposals))
+  pure (fmap (\(seat, _) -> Map.elems (Map.filterWithKey (\(at, _) _ -> at == seat) settled)) (zip [0 ..] flippers))
 
 -- CR 500.11 / 614.10: settle whether a step, phase or turn begins at all, on
 -- the turn of `pid`. False means a skip took it, and proceeding past it is then

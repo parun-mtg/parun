@@ -29,6 +29,7 @@ import qualified Parun.Codec.TeamsSpec
 import qualified Parun.Codec.TextWordSpec
 import qualified Parun.Codec.TheseDiscardSpec
 import qualified Parun.Codec.ThrowResultSpec
+import qualified Parun.Codec.ThrownBesideSpec
 import qualified Parun.Codec.TimedSpec
 import qualified Parun.Codec.TimesHappenedSpec
 import qualified Parun.Codec.TimesSpec
@@ -144,6 +145,7 @@ spec s = do
   Parun.Codec.TeamsSpec.spec s
   Parun.Codec.TheseDiscardSpec.spec s
   Parun.Codec.ThrowResultSpec.spec s
+  Parun.Codec.ThrownBesideSpec.spec s
   Parun.Codec.TimedSpec.spec s
   Parun.Codec.TimesSpec.spec s
   Parun.Codec.TimestampSpec.spec s

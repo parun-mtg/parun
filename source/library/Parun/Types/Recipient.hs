@@ -2,6 +2,8 @@
 
 module Parun.Types.Recipient where
 
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerId as PlayerId
@@ -73,3 +75,20 @@ sameReferent a b = case (objectOf a, playerOf a) of
   (Just oid, _) -> objectOf b == Just oid
   (_, Just pid) -> playerOf b == Just pid
   (Nothing, Nothing) -> False
+
+-- | A recipient without the CR 115.4 pool that tagged it: one key per player or
+-- object, for a Map or Set that sameReferent would have to walk.
+referent :: Recipient -> Recipient
+referent r = maybe r ToObject (objectOf r)
+
+-- | What a map holds for the player or object a recipient names, under whichever
+-- tags, by 'sameReferent'.
+atReferent :: Recipient -> Map.Map Recipient a -> [a]
+atReferent r = Map.elems . Map.filterWithKey (\key _ -> sameReferent r key)
+
+-- | The first set's recipients that name nothing the second names, by
+-- 'sameReferent'.
+withoutReferents :: Set.Set Recipient -> Set.Set Recipient -> Set.Set Recipient
+withoutReferents recipients others =
+  let named = Set.map referent others
+   in Set.filter (\r -> Set.notMember (referent r) named) recipients

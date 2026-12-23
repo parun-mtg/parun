@@ -180,6 +180,7 @@ import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FilterPerspective as FilterPerspective
+import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
@@ -460,7 +461,8 @@ jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, an
--- Effect.Create's creator, a pay gate's payer or an Effect.ChooseQuality's choosers.
+-- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer or an
+-- Effect.ChooseQuality's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -479,6 +481,11 @@ strayTogethers face =
           ( do
               Effect.Discard (Discard.Counted counted) <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (CountedDiscard.player counted)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.FlipCoin flipCoin <- CardSpec.surveyedAuthoredEffects face
+              pure (count (Codec.encode PlayerRef.Codec.codec (FlipCoin.flipper flipCoin)))
           )
         - Foldable.sum
           ( do
@@ -6294,17 +6301,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), a draw's, a counted discard's or a token
-  -- creation's, whose arms take the named players as a set (CR 101.4, Cait,
-  -- Cage Brawler's "you and defending player each"; CR 608.2f, Thran Spider's
-  -- "you and target opponent each"), or a pay gate's payer or a quality's choosers,
-  -- whose readers (Resolve.Common.apnapDecidersOf) ask once per seat (CR
-  -- 118.12, Rhystic Lightning's "that permanent's controller or that player";
-  -- CR 101.4, Expert-Level Safe's "you and target opponent each"); another
-  -- reader may act once per naming, as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a creator, a payer or a quality's choosers" $ do
+  -- Angel of Destiny's ruling), a draw's, a counted discard's, a coin flip's or
+  -- a token creation's, whose arms take the named players as a set (CR 101.4,
+  -- Cait, Cage Brawler's "you and defending player each"; Mana Clash; CR 608.2f,
+  -- Thran Spider's "you and target opponent each"), or a pay gate's payer or a
+  -- quality's choosers, whose readers (Resolve.Common.apnapDecidersOf) ask once
+  -- per seat (CR 118.12, Rhystic Lightning's "that permanent's controller or
+  -- that player"; CR 101.4, Expert-Level Safe's "you and target opponent each");
+  -- another reader may act once per naming, as a mill's does.
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a creator, a payer or a quality's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a creator, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a creator, a payer or a quality's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"

@@ -641,6 +641,7 @@ blankScratch =
       Scratch.choosingLoops = Set.empty,
       Scratch.throwing = Nothing,
       Scratch.rethrowRequested = False,
+      Scratch.thrownBeside = Seq.empty,
       Scratch.rerolling = Set.empty,
       Scratch.pendingShuffles = Seq.empty,
       Scratch.activating = [],

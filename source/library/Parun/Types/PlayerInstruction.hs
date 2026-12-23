@@ -28,7 +28,7 @@ data PlayerInstruction
     MillCards
   | -- | CR 705.1: flip a coin. The one instruction no WouldPerform carries: an
     -- InstructionR naming it watches ProposedEvent's WouldThrow of coins, which
-    -- Parun.Engine.Event.Core.flipOneCoin raises once per flip -- and which a d20
+    -- Parun.Engine.Event.Core.proposeFlips raises once per flip -- and which a d20
     -- roll becomes when Pokey, the Scallywagg flips instead
     -- (DieRollRewrite.FlipCoinInstead).
     FlipCoin

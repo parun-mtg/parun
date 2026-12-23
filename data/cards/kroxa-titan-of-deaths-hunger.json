@@ -148,26 +148,30 @@
                   {
                     "effects": [
                       {
+                        "type": "Discard",
+                        "value": {
+                          "type": "Counted",
+                          "value": {
+                            "discarded": "discarded",
+                            "player": {
+                              "type": "Relative",
+                              "value": "Opponent"
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "ForEach",
                         "value": {
                           "body": [
-                            {
-                              "type": "Discard",
-                              "value": {
-                                "type": "Counted",
-                                "value": {
-                                  "discarded": "discarded",
-                                  "player": {
-                                    "type": "InSlot",
-                                    "value": "player"
-                                  },
-                                  "quantity": {
-                                    "type": "Literal",
-                                    "value": 1
-                                  }
-                                }
-                              }
-                            },
                             {
                               "type": "LoseLife",
                               "value": {
@@ -176,47 +180,8 @@
                                   "value": "player"
                                 },
                                 "quantity": {
-                                  "type": "Times",
-                                  "value": {
-                                    "factor": {
-                                      "type": "Literal",
-                                      "value": 3
-                                    },
-                                    "quantity": {
-                                      "type": "Count",
-                                      "value": {
-                                        "aggregation": {
-                                          "type": "Members"
-                                        },
-                                        "filter": {
-                                          "type": "Not",
-                                          "value": {
-                                            "type": "HoldsBoundAtLeast",
-                                            "value": {
-                                              "atLeast": 1,
-                                              "filter": {
-                                                "type": "Not",
-                                                "value": {
-                                                  "type": "HasCardType",
-                                                  "value": "Land"
-                                                }
-                                              },
-                                              "holder": "Owner",
-                                              "reading": "AsBound",
-                                              "slot": "discarded"
-                                            }
-                                          }
-                                        },
-                                        "scope": {
-                                          "type": "OverPlayers",
-                                          "value": {
-                                            "type": "InSlot",
-                                            "value": "player"
-                                          }
-                                        }
-                                      }
-                                    }
-                                  }
+                                  "type": "Literal",
+                                  "value": 3
                                 }
                               }
                             }
@@ -227,6 +192,25 @@
                               "players": {
                                 "type": "Relative",
                                 "value": "Opponent"
+                              },
+                              "who": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "HoldsBoundAtLeast",
+                                  "value": {
+                                    "atLeast": 1,
+                                    "filter": {
+                                      "type": "Not",
+                                      "value": {
+                                        "type": "HasCardType",
+                                        "value": "Land"
+                                      }
+                                    },
+                                    "holder": "Owner",
+                                    "reading": "AsBound",
+                                    "slot": "discarded"
+                                  }
+                                }
                               }
                             }
                           },

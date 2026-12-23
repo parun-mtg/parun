@@ -1463,7 +1463,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (_, Just damaged) -> maybe False (Foldable.elem damaged) (namedIn (damagerContext ev) ref)
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
-                 in Set.member cardType (Projection.damagedCardTypes gs target)
+                 in Set.member cardType (DamageEvent.recipientCardTypes ev)
                       && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board atEvent gs oid)) (Recipient.objectOf target)
    in case cond of
         TriggerCondition.Enters t -> enters bearerContext board atEvent gs bearer you t event
@@ -1490,12 +1490,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- and Akki does not flip" proves the relation, and data/scenarios/event-trigger's
         -- "Teysa ignores combat damage dealt to another player" a bystander's.
         --
-        -- A permanent recipient's card type is read off Projection.damagedCardTypes
-        -- rather than a Recipient.ToCreature test: the tag is the classification made
-        -- where the recipient was built, so an attacked permanent that is a
-        -- planeswalker and a creature is still dealt damage as a creature, and the tag
-        -- is unioned in, CR 608.2h's last known information for a recipient the damage
-        -- killed.
+        -- A permanent recipient's card types are the ones stamped on the event as
+        -- the damage was dealt (DamageEvent.recipientCardTypes), since state-based
+        -- actions may have moved it by now (CR 603.10). Scenario
+        -- psychic-frog-draws-for-a-creature-planeswalker-its-combat-damage-killed.
         TriggerCondition.DealsDamage watched -> case event of
           GameEvent.DamageDealt ev ->
             damageBy (Filter.withDealtTargets (ProjectionView.viewOfRecipient (Event.Binding.postEventView board atEvent gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)

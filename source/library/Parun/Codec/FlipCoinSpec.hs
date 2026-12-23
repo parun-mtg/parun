@@ -60,7 +60,7 @@ spec s = Spec.describe s "Parun.Codec.FlipCoin" $ do
           FlipCoin.each = Nothing
         }
       " {\"misses\":\"lost\",\"slot\":\"won\"} "
-  -- Mana Clash's second instruction: the target opponent's own flip.
+  -- A target opponent's own flip.
   Spec.it s "a flip by a player a slot names" $
     Common.assertCodec
       s

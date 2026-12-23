@@ -464,7 +464,10 @@ printedRows gs =
         abilities -> case (Game.lookupObject oid gs, Projection.controllerOf oid gs) of
           (Just object, Just controller) -> rowsOf gs [] oid controller (fmap (Bifunctor.first (max (Object.timestamp object))) abilities)
           _ -> []
-      onBattlefield = Set.toList (GameState.battlefield gs)
+      -- CR 614.17a / 614.12a: nothing entering affects a player yet. Proved by
+      -- the scenario
+      -- player-effect/cr-614-17d-platinum-emperion-entering-beside-temple-garden-lets-its-life-be-paid.
+      onBattlefield = Projection.establishedSources gs
       -- CR 113.6p / 901.7: an object whose abilities function from the command
       -- zone -- a face-up plane or phenomenon, an emblem, a vanguard --
       -- contributes its player abilities from there. Parun.PlanechaseSpec's "CR

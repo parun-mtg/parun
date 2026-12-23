@@ -162,6 +162,14 @@ tier r = case r of
 -- determining if excess damage is being dealt". The rule is about the recipient
 -- and not about who is spilling past it, so it clears the gate for every creature
 -- assigning this step -- deathtouchedRecipients reads it off the step's events.
+--
+-- `assigned` and `lethal` are keyed by `thresholds`' own recipients (assignedTo,
+-- deathtouchedRecipients), so a permanent that is both a blocker and the
+-- attacked planeswalker has two bars and one total: damage assigned to it is
+-- assigned to that planeswalker (CR 702.19c), whichever entry it is written
+-- under. The scenario
+-- cr-702-19c-a-planeswalker-blocking-its-own-attacker-is-owed-lethal-damage-and-loyalty-once
+-- proves it.
 tiersCleared :: Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural -> Set.Set Recipient.Recipient -> Map.Map Recipient.Recipient Natural.Type.Natural -> Bool
 tiersCleared thresholds assigned lethal answer =
   let -- Every recipient in a STRICTLY EARLIER tier is at its threshold. Vacuously
@@ -173,33 +181,37 @@ tiersCleared thresholds assigned lethal answer =
           (filter (\(r, _) -> tier r < t) (Map.toList thresholds))
    in Foldable.all (\(r, n) -> n == 0 || earlierTiersMet (tier r)) (Map.toList answer)
 
--- CR 702.2c: which recipients an assignment has given lethal damage by being
--- made at all -- "any nonzero amount of combat damage assigned to a creature by
--- a source with deathtouch".
+-- CR 702.2c: which blockers among `thresholds` these events have given lethal
+-- damage by being made at all -- "any nonzero amount of combat damage assigned to
+-- a creature by a source with deathtouch".
 --
 -- A CREATURE only. The rule says so, and the bar CR 702.19c states over a
 -- planeswalker is a count of loyalty counters (CR 306.5c) that deathtouch says
 -- nothing about. A player and a battle carry threshold 0 and so gate nothing
--- either way, and combat builds no Recipient.ToObject at all (CR 510.1b-d).
+-- either way, and combat builds no Recipient.ToObject at all (CR 510.1b-d). The
+-- events are read by object, since a creature attacked as a planeswalker is a
+-- creature assigned damage: the scenario
+-- cr-702-2c-deathtouch-damage-to-an-attacked-planeswalker-is-lethal-to-it-as-a-blocker
+-- proves it.
 --
 -- Read off the announced events rather than re-derived from the assigning
 -- creature, so it uses the same DamageEvent.dealtByDeathtouch rider the CR 704.5h
 -- SBA will (damageEvent captures it as the damage is dealt, per CR 702.2e).
-deathtouchedRecipients :: [DamageEvent.DamageEvent] -> Set.Set Recipient.Recipient
-deathtouchedRecipients events =
-  Set.fromList $ do
-    event <- events
-    Monad.guard (DamageEvent.dealtByDeathtouch event)
-    -- Every combat event is built with amount > 0 (CR 510.1a), so this is a
-    -- fence on "nonzero" rather than a reachable filter.
-    Monad.guard (DamageEvent.amount event > 0)
-    case DamageEvent.target event of
-      Recipient.ToCreature _ -> [DamageEvent.target event]
-      Recipient.ToObject _ -> []
-      Recipient.ToPlaneswalker _ -> []
-      Recipient.ToBattle _ -> []
-      Recipient.ToPlayer _ -> []
-      Recipient.ToPile _ -> []
+deathtouchedRecipients :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient a -> Set.Set Recipient.Recipient
+deathtouchedRecipients events thresholds = Set.fromList $ do
+  event <- events
+  Monad.guard (DamageEvent.dealtByDeathtouch event)
+  -- Every combat event is built with amount > 0 (CR 510.1a), so this is a
+  -- fence on "nonzero" rather than a reachable filter.
+  Monad.guard (DamageEvent.amount event > 0)
+  recipient <- filter (Recipient.sameReferent (DamageEvent.target event)) (Map.keys thresholds)
+  case recipient of
+    Recipient.ToCreature _ -> [recipient]
+    Recipient.ToObject _ -> []
+    Recipient.ToPlaneswalker _ -> []
+    Recipient.ToBattle _ -> []
+    Recipient.ToPlayer _ -> []
+    Recipient.ToPile _ -> []
 
 -- CR 702.19b-c / 702.2c: how much of each threshold these announced events
 -- already pay -- their damage to the recipient, capped at its threshold, or
@@ -209,14 +221,24 @@ deathtouchedRecipients events =
 -- A recipient paid nothing is absent.
 paidBy :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural.Type.Natural -> Map.Map Recipient.Recipient Natural.Type.Natural
 paidBy events thresholds =
-  let totals = totalsOf events
-      lethal = deathtouchedRecipients events
+  let totals = assignedTo events thresholds
+      lethal = deathtouchedRecipients events thresholds
       paid r threshold
         | Set.member r lethal = threshold
         | otherwise = min threshold (Map.findWithDefault 0 r totals)
    in Map.filter (> 0) (Map.mapWithKey paid thresholds)
 
--- Each recipient's total damage across these events.
+-- CR 702.19b-c: the damage these events assign to each recipient `thresholds`
+-- names, by object, so a blocker's bar counts what it is assigned as an attacked
+-- planeswalker. The scenario
+-- cr-702-19b-damage-to-an-attacked-planeswalker-counts-toward-its-lethal-damage-as-a-blocker
+-- proves it.
+assignedTo :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient a -> Map.Map Recipient.Recipient Natural.Type.Natural
+assignedTo events thresholds =
+  let totals = Map.mapKeysWith (+) Recipient.referent (totalsOf events)
+   in Map.mapWithKey (\r _ -> Map.findWithDefault 0 (Recipient.referent r) totals) thresholds
+
+-- Each recipient's total damage across these events, as they tag it.
 totalsOf :: [DamageEvent.DamageEvent] -> Map.Map Recipient.Recipient Natural.Type.Natural
 totalsOf events = Map.fromListWith (+) (fmap (\ev -> (DamageEvent.target ev, DamageEvent.amount ev)) events)
 
@@ -873,6 +895,12 @@ wouldAssign gs entry =
 -- 510.1b-c), unless an option sends it elsewhere:
 --
 --   * a blocker they share, whose lethal damage either may put in (CR 702.19b),
+--   * a blocker of either that the other is attacking, a creature that is also
+--     the attacked planeswalker or battle being one recipient (assignedTo). The
+--     scenarios
+--     cr-702-19b-a-trampler-with-only-lethal-power-is-asked-when-another-attacks-its-blocker
+--     and cr-702-19c-damage-to-a-blocking-planeswalker-counts-toward-the-loyalty-owed-it
+--     prove each way round.
 --   * the same attacked PLANESWALKER, whose loyalty either may pay down (CR
 --     702.19c). Only a planeswalker: the other two attack targets carry threshold
 --     0, so no share of them gates anything. A blocked creature that may or
@@ -896,6 +924,10 @@ contestedAssignment gs attackers (attacker, target) =
         AttackTarget.OfPlaneswalker _ -> True
         AttackTarget.OfPlayer _ -> False
         AttackTarget.OfBattle _ -> False
+      aimedAmong aim blockers = case aim of
+        AttackTarget.OfPlaneswalker oid -> Set.member oid blockers
+        AttackTarget.OfBattle oid -> Set.member oid blockers
+        AttackTarget.OfPlayer _ -> False
       assigning oid = maybe False (> 0) (Projection.combatDamageAmountOf oid gs)
       redirects other =
         (not (Combat.isBlocked other gs) && Projection.hasCombatDamageOption CombatDamageOption.ToDefendingCreature other gs)
@@ -905,6 +937,8 @@ contestedAssignment gs attackers (attacker, target) =
           && assigning other
           && ( (attackedPlaneswalker && otherTarget == target)
                  || not (Set.disjoint mine (blockersFor other))
+                 || aimedAmong otherTarget mine
+                 || (attackedPlaneswalker && aimedAmong target (blockersFor other))
                  || (redirects other && not (Set.null mine))
              )
    in Foldable.any shares attackers
@@ -929,12 +963,11 @@ settleAssignments = Foldable.concatMap (fst . snd) . settledAnnouncements . fmap
 settledAnnouncements :: [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural))] -> [(a, ([DamageEvent.DamageEvent], Map.Map Recipient.Recipient Natural.Type.Natural))]
 settledAnnouncements announced =
   let everything = Foldable.concatMap (fst . snd) announced
-      assigned = totalsOf everything
       -- CR 702.2c, read off the SAME round's events as the totals beside it: an
       -- announcement this round drops takes its deathtouch damage with it, so a
       -- gate only that damage cleared closes again.
-      lethal = deathtouchedRecipients everything
-      kept = filter (\(_, (events, thresholds)) -> tiersCleared thresholds assigned lethal (totalsOf events)) announced
+      cleared (events, thresholds) = tiersCleared thresholds (assignedTo everything thresholds) (deathtouchedRecipients everything thresholds) (totalsOf events)
+      kept = filter (cleared . snd) announced
    in if Foldable.length kept == Foldable.length announced
         then kept
         else settledAnnouncements kept
@@ -1087,8 +1120,8 @@ excessDealt :: GameState.GameState -> ObjectId.ObjectId -> [Recipient.Recipient]
 excessDealt before source aimed settled =
   let excessOn recipient = do
         bar <- excessThreshold before source recipient
-        pure (Natural.minusSaturating (Foldable.sum (fmap DamageEvent.amount (filter ((== recipient) . DamageEvent.target) settled))) bar)
-   in Foldable.sum (Maybe.mapMaybe excessOn (ListUtils.nubOrd aimed))
+        pure (Natural.minusSaturating (Foldable.sum (fmap DamageEvent.amount (filter (Recipient.sameReferent recipient . DamageEvent.target) settled))) bar)
+   in Foldable.sum (Maybe.mapMaybe excessOn (ListUtils.nubOrdOn Recipient.referent aimed))
 
 -- CR 120.10: each event's share of the excess damage its batch dealt a
 -- permanent, against the bar of the board the batch is dealt on, so damage

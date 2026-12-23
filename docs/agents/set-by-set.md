@@ -240,8 +240,8 @@ a signature. A hand-built combat board needs `S.combatBoardOf`, or
 - An answer equal to the engine's fallback (`Replay.defaultAnswer`, often
   index 0) proves nothing about the prompt.
 - An answerer that BUILDS a recipient loses the target: a hand-built
-  `Recipient.ToObject` is not the offered `Recipient.ToCreature`, and CR
-  608.2b's re-read drops it silently. Filter the offered set.
+  `Recipient.ToObject` is not the offered `Recipient.ToCreature`, so the
+  announcement is refused. Filter the offered set.
 - A pure `Prompt r -> r` answerer can't tell identical prompts apart: thread
   state (`countingAnswer` in `Parun.CopySpec`, `Parun.ManaSpec`).
 - Fixtures supply preconditions: `S.addPermanent` settles sickness, `Board`

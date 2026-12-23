@@ -150,6 +150,7 @@ exist and on an entry the index misses.
 - [Which component of a merged permanent answers for day and night](which-component-of-a-merged-permanent-answers-for-day-and-night.md)
 - [Whether speed can pass 4](whether-speed-can-pass-4.md)
 - [Whether Goblin Bookie can be activated with nothing to reroll](whether-goblin-bookie-can-be-activated-with-nothing-to-reroll.md)
+- [Whether an offer declined stands once another throw changes](whether-an-offer-declined-stands-once-another-throw-changes.md)
 - [Whether a reroll reaches a die before the lowest roll is ignored](whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md)
 - [Whether a copy of an ability rolls for this ability](whether-a-copy-of-an-ability-rolls-for-this-ability.md)
 - [Who rolled a Die creature's die](who-rolled-a-die-creatures-die.md)
@@ -293,3 +294,4 @@ exist and on an entry the index misses.
 - [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)
 - [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)
 - [A "still a land" artifact creature keeps its creature types](a-still-a-land-artifact-creature-keeps-its-creature-types.md)
+- [Whether players choose how many to draw before any draws](whether-players-choose-how-many-to-draw-before-any-draws.md)

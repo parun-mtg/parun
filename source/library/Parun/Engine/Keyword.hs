@@ -6128,9 +6128,11 @@ myriadExile =
 -- that phrase, and CR 102.2 / 102.3's narrowing is what drops the attacking
 -- player, whom EachPlayerExcept would keep.
 --
--- The copy is the BEARER (Filter.IsSource, rule 702.116a's "this creature"), read
--- through Effect.CreateCopy so CR 707.2's copiable values are what the token gets
--- -- a Clone of a myriad creature mints copies of the Clone's copied text.
+-- The copy is the BEARER (Binding.triggerSource, rule 702.116a's "this
+-- creature"), named by its slot so CR 608.2h answers for one that has left, and
+-- read through Effect.CreateCopy so CR 707.2's copiable values are what the
+-- token gets -- a Clone of a myriad creature mints copies of the Clone's copied
+-- text.
 --
 -- EntryAttack.UnderPlayer is rule 702.116a's "attacking that player or a
 -- planeswalker they control": a CR 508.4 choice narrowed to the iteration's
@@ -6158,7 +6160,7 @@ myriad =
         Effect.CreateCopy
           CreateCopy.MkCreateCopy
             { CreateCopy.quantity = CreateCopy.defaultQuantity,
-              CreateCopy.original = CopyOriginal.OfObject (ObjectRef.EachMatching Filter.IsSource),
+              CreateCopy.original = CopyOriginal.OfObject (ObjectRef.InSlot Binding.triggerSource),
               CreateCopy.riders =
                 EntryRiders.defaultValue {EntryRiders.tapped = TapState.Tapped, EntryRiders.attacking = Just (EntryAttack.UnderPlayer myriadOpponentSlot)},
               CreateCopy.slot = Just myriadTokenSlot,

@@ -243,7 +243,9 @@ data Prompt r where
   -- the NATURAL result each shows now, and the Natural indexes the one the
   -- offer rerolls: rule 706.2b hands the offer that die's result, and Night
   -- Shift of the Living Dead's ruling lets the seat see all of them before
-  -- deciding. A coin is the face it landed on, alone. The die's SIZE is not
+  -- deciding. A coin is the face it landed on, beside every coin its flipper
+  -- flipped at once. What other players threw at once is in
+  -- Parun.Types.Scratch's thrownBeside. The die's SIZE is not
   -- here: every offer in force has already been matched against it, so it
   -- narrows nothing the seat is deciding.
   --
@@ -295,7 +297,13 @@ data Prompt r where
   -- same answer, so the candidates are the DISTINCT faces that came up and every
   -- face the prompt is raised with is one of them. Not raised where every coin
   -- agrees, which no card can tell from either answer.
-  ChooseCoinResult :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> Prompt CoinFace.CoinFace
+  --
+  -- Beside them, every flip the flipper made at once (CR 608.2f), each as the
+  -- faces of the coins flipped for it, and the place of the one being decided:
+  -- the Thumb's ruling, "you will know the results of all simultaneous flips
+  -- before choosing which to ignore". Another player's are in
+  -- Parun.Types.Scratch's thrownBeside.
+  ChooseCoinResult :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [[CoinFace.CoinFace]] -> Natural.Natural -> Prompt CoinFace.CoinFace
   -- | CR 514.1 / 701.9b. The [ObjectId] is the hand; the Natural is how many to
   -- discard; the Seq is ChooseSacrifices'.
   ChooseDiscard :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Natural -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Prompt [ObjectId.ObjectId]

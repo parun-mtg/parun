@@ -46,7 +46,7 @@ data ForEach effect = MkForEach
     -- instruction can act on what an earlier one produced FOR THAT MEMBER.
     --
     -- One printed sentence. CR 608.2e's second sentence is a second loop:
-    -- Mutalith Vortex Beast's flips, draws and damage are three.
+    -- Liege of the Hollows' payments and tokens are two.
     --
     -- What the body BINDS is scoped to its own member and no further, which
     -- Parun.Engine.Resolve.Arms.Zones's arm states; once the loop is over those names
@@ -56,8 +56,8 @@ data ForEach effect = MkForEach
     -- data/scenarios/combat-cost/cr-509-4-608-2f-whole-card-mirror-match-blocks-every-attacker-with-its-own-copy.json
     -- proves it. An amount is also kept member
     -- by member (Parun.Types.Binding's perMember) and is back in scope
-    -- wherever a later loop considers that member, proved by Parun.CoinSpec's
-    -- "CR 705.2 a lost flip reaches its loser and a won one does not".
+    -- wherever a later loop considers that member, proved by the scenario
+    -- liege-of-the-hollows-an-amount-past-two-swamps-pays-two.
     body :: Seq.Seq effect,
     -- | CR 608.2f's THIRD sentence: True where the loop's action "can't be
     -- processed simultaneously", so each member is considered individually,

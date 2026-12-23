@@ -227,29 +227,7 @@
     {
       "do": {
         "Answer": {
-          "prompt": "CallCoin",
-          "with": "Heads"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "FlipCoin",
-          "with": "Heads"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "CallCoin",
           "with": "Heads"
         }
       },
@@ -262,17 +240,6 @@
         "Answer": {
           "prompt": "FlipCoin",
           "with": "Tails"
-        }
-      },
-      "player": "alice",
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "CallCoin",
-          "with": "Heads"
         }
       },
       "player": "alice",

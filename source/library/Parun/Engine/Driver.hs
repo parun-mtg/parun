@@ -121,7 +121,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseRollModifier _ pid _ -> Just pid
   Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin _ pid -> Just pid
-  Prompt.ChooseCoinResult _ pid _ -> Just pid
+  Prompt.ChooseCoinResult _ pid _ _ _ -> Just pid
   Prompt.ChooseDiscard _ pid _ _ _ -> Just pid
   Prompt.ChooseScry _ pid _ -> Just pid
   Prompt.ChooseSurveil _ pid _ -> Just pid
@@ -318,7 +318,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseDieResult decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin decider _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseCoinResult decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseCoinResult decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDiscard decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseScry decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseSurveil decider _ _ -> Just (Decider.unwrap decider)

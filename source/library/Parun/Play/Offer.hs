@@ -632,6 +632,26 @@ rerollQuestion self offer = do
         | otherwise = Text.pack (verb <> " the " <> thing <> " showing ") <> shown <> Text.pack "?"
   pure (which <> foldMap (\cost -> Text.pack " Cost: " <> candidateName self cost <> Text.pack ".") (Protocol.field "cost" offer))
 
+-- | CR 608.2f: which of the flips made at once Prompt.ChooseCoinResult keeps a
+-- coin of, counted from 1, and what every one came up; empty for one alone.
+flipsNote :: R.Reply -> Text.Text
+flipsNote offer = Maybe.fromMaybe Text.empty $ do
+  flips <- Protocol.field "flips" offer >>= Protocol.arrayOf
+  place <- Protocol.field "place" offer >>= Protocol.naturalOf
+  let faces = Text.intercalate (Text.pack " and ") . fmap (Text.toLower . plainName) . Foldable.concat . Protocol.arrayOf
+  pure (Text.pack (" Flip " <> show (place + 1) <> " of " <> show (Foldable.length flips) <> ". The flips: ") <> Text.intercalate (Text.pack ", ") (fmap faces flips) <> Text.pack ".")
+
+-- | CR 608.2f: a line for each throw made at the same time as the one a
+-- question is over, by its thrower and what it shows.
+besideNotes :: Naming.Naming -> R.Reply -> [Text.Text]
+besideNotes naming offer = do
+  throws <- foldMap pure (Protocol.field "beside" offer >>= Protocol.arrayOf)
+  throw <- throws
+  Just seat <- [Protocol.field "thrower" throw >>= textOf >>= Read.readMaybe . Text.unpack]
+  Just results <- [Protocol.field "results" throw >>= Protocol.arrayOf]
+  let shown result = maybe (Text.toLower (plainName result)) (Text.pack . show) (Protocol.naturalOf result)
+  pure (Text.pack "Thrown at the same time by " <> Wording.player naming (PlayerId.MkPlayerId seat) <> Text.pack ": " <> Text.intercalate (Text.pack ", ") (fmap shown results) <> Text.pack ".")
+
 -- | CR 706.4: a result Prompt.ChooseDieResult offers, beside what its
 -- `carries` entry tells: who threw it, where another player did, each
 -- natural result and event it carries, an unwitnessed one as unseen, and the
