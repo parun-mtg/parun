@@ -29,18 +29,17 @@
                         "type": "MoveToZone",
                         "value": {
                           "ref": {
-                            "type": "InSlot",
-                            "value": "thatAttackingCreature"
-                          },
-                          "zone": "Hand"
-                        }
-                      },
-                      {
-                        "type": "MoveToZone",
-                        "value": {
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "self"
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "thatAttackingCreature"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "self"
+                              }
+                            ]
                           },
                           "zone": "Hand"
                         }

@@ -42,54 +42,53 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "ChosenCardFromAmong",
-                        "value": {
-                          "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Artifact"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "ChosenCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
+                                ]
                               },
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              }
-                            ]
+                              "slot": "revealed"
+                            }
                           },
-                          "slot": "revealed"
-                        }
-                      },
-                      "zone": "Exile"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "ChosenCardInGraveyard",
-                        "value": {
-                          "chooser": {
-                            "type": "TheController"
-                          },
-                          "filter": {
-                            "type": "Or",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Artifact"
+                          {
+                            "type": "ChosenCardInGraveyard",
+                            "value": {
+                              "chooser": {
+                                "type": "TheController"
                               },
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
+                              "filter": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Artifact"
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
+                                ]
+                              },
+                              "players": {
+                                "type": "InSlot",
+                                "value": "opponent"
                               }
-                            ]
-                          },
-                          "players": {
-                            "type": "InSlot",
-                            "value": "opponent"
+                            }
                           }
-                        }
+                        ]
                       },
                       "zone": "Exile"
                     }

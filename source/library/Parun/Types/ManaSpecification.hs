@@ -38,4 +38,7 @@ data ManaSpecification
     -- tags -- Security Rhox's "mana produced by Treasures", Imperiosaur's "by
     -- basic lands" (basic and land, CR 205.4c).
     ProducedBy (Set.Set ProductionTag.ProductionTag)
+  | -- | CR 601.2h: no mana at all -- Hogaak, Arisen Necropolis's "You can't
+    -- spend mana to cast this spell".
+    NoMana
   deriving (Eq, Ord, Show)

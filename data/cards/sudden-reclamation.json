@@ -40,9 +40,9 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardInGraveyard",
                         "value": {
                           "chooser": {
@@ -60,25 +60,33 @@
                           }
                         }
                       },
-                      "zone": "Hand"
+                      "slot": "creatureCard"
                     }
-                  }
-                ]
-              },
-              {
-                "effects": [
+                  },
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardInGraveyard",
                         "value": {
                           "chooser": {
                             "type": "TheController"
                           },
                           "filter": {
-                            "type": "HasCardType",
-                            "value": "Land"
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Land"
+                              },
+                              {
+                                "type": "Not",
+                                "value": {
+                                  "type": "IsBound",
+                                  "value": "creatureCard"
+                                }
+                              }
+                            ]
                           },
                           "players": {
                             "type": "Scoped",
@@ -87,6 +95,25 @@
                             }
                           }
                         }
+                      },
+                      "slot": "landCard"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "creatureCard"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "landCard"
+                          }
+                        ]
                       },
                       "zone": "Hand"
                     }

@@ -63,48 +63,26 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "Or",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Artifact"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            }
-                          ]
-                        }
-                      },
-                      "zone": "Exile"
-                    }
-                  }
-                ]
-              },
-              {
-                "effects": [
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
                         "type": "AllOf",
                         "value": [
                           {
-                            "type": "EachCardInHiddenZone",
+                            "type": "EachMatching",
                             "value": {
-                              "scope": {
-                                "type": "Scoped",
-                                "value": {
-                                  "type": "AnyPlayer"
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Artifact"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Land"
                                 }
-                              },
-                              "zone": "Hand"
+                              ]
                             }
                           },
                           {
@@ -120,6 +98,18 @@
                                   "type": "AnyPlayer"
                                 }
                               }
+                            }
+                          },
+                          {
+                            "type": "EachCardInHiddenZone",
+                            "value": {
+                              "scope": {
+                                "type": "Scoped",
+                                "value": {
+                                  "type": "AnyPlayer"
+                                }
+                              },
+                              "zone": "Hand"
                             }
                           }
                         ]

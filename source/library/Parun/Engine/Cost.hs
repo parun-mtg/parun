@@ -2399,11 +2399,9 @@ substitutionsOffering offersFor slots pid oid gs manaCost =
       vectors = filter withinCost (traverse (\(symbol, n, substitute, cap) -> fmap (\k -> (symbol, n, substitute, k)) [0 .. cap]) offers)
       -- One symbol kind can carry TWO offers -- convoke and delve both substitute
       -- for generic mana -- and rule 702.51a's "for each generic mana" bounds the
-      -- two together rather than apiece. A FENCE: the only printing that states
-      -- both is Hogaak, Arisen Necropolis, which cannot be transcribed (see
-      -- Parun.Engine.Keyword.manaSubstitutesFor), so no card in `data/cards/`
-      -- reaches a vector this drops. A spell's waterbend cost beside one of
-      -- those keywords is the other pair, bounded here the same way.
+      -- two together rather than apiece (Hogaak, Arisen Necropolis). A spell's
+      -- waterbend cost beside one of those keywords is the other pair, bounded
+      -- here the same way.
       withinCost vector =
         Foldable.all
           ( \(symbol, n, _, _) ->
@@ -7393,6 +7391,17 @@ announceSubstitutionsReading slots substituting pid oid cost = case Cost.mana co
       first : rest -> do
         chosen <- Game.choose (Prompt.ChooseCost (Decide.deciderFor pid gs) pid oid (fmap (untagged . whole) (first : rest)) Seq.empty CostStep.Elsewhere)
         pure (Maybe.fromMaybe first (Foldable.find ((== chosen) . untagged . whole) offered))
+
+-- CR 601.2h: where the subject's spend rule admits no mana, the entries of a
+-- substitution offer that leave none to spend (Hogaak, Arisen Necropolis); every
+-- other entry is unpayable whatever the payer's pool holds. K'rrik's life still
+-- pays a symbol, so the residue is asked of `canPayReading`. Any other subject's
+-- offer stands whole.
+withoutSpending :: PaymentSubject.PaymentSubject -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])] -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]
+withoutSpending subject slots pid oid cost gs
+  | Mana.admitsNothing (Mana.narrowingOf subject) =
+      filter (\(residual, extra) -> canPayReading slots subject pid oid cost {Cost.mana = Just residual, Cost.components = Cost.components cost <> substituteComponents extra} gs)
+  | otherwise = id
 
 -- Whether `announceSubstitutions` could pay any of `cost`'s mana some other way
 -- on this board: a payer who shuts CR 601.2g's window short of the cost leaves

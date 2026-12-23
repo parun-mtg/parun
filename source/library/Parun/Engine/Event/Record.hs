@@ -513,7 +513,7 @@ together body = do
       State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Nothing}})
       Restamp.settle (Bookkeeping.nextTimestamp (GameState.bookkeeping before)) (Foldable.toList (EnteringTogether.arrivals batch))
       Foldable.traverse_ (recordMintedArrival Zone.Battlefield) (EnteringTogether.minted batch)
-      State.modify' (wouldHaveCreated (Map.keysSet (EnteringTogether.creationOrder batch)))
+      State.modify' (wouldHaveCreated (EnteringTogether.creators batch))
       pure result
 
 -- `simultaneously` for a body that is a pure function of the board rather than a
@@ -600,7 +600,7 @@ shownCard event = case event of
 -- mirrormind-crown-is-spent-by-a-land-token-that-cannot-be-created.
 noteWouldCreate :: PlayerId.PlayerId -> Game.Type.Game ()
 noteWouldCreate pid = State.modify' $ \g -> case Scratch.enteringTogether (GameState.scratch g) of
-  Just open -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Just open {EnteringTogether.creationOrder = Map.insertWith (\_ ordered -> ordered) pid Seq.empty (EnteringTogether.creationOrder open)}}}
+  Just open -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringTogether = Just open {EnteringTogether.creators = Set.insert pid (EnteringTogether.creators open)}}}
   Nothing -> wouldHaveCreated (Set.singleton pid) g
 
 -- TurnRegisters.wouldCreateTokens' one writer.

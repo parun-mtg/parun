@@ -1891,7 +1891,7 @@ replacementRowReads re = case re of
   -- The pattern's Filter over what the token is; the scaling is a number and
   -- the appended token is card data of its own, so neither reads a slot.
   -- CR 707.2: so does the permanent a copying row names.
-  ReplacementEffect.TokenR (TokenR.MkTokenR pat _ plus _) -> (TokenPattern.whatToken pat : foldMap tokenPlusReads plus, [])
+  ReplacementEffect.TokenR (TokenR.MkTokenR pat _ plus _ _) -> (TokenPattern.whatToken pat : foldMap tokenPlusReads plus, [])
   ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR pat _ _ rewrite) -> addFilter pat (turnUpRewriteReads rewrite)
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.AsCopy asCopy)) -> addFilter pat (asCopyReads asCopy)
   ReplacementEffect.AttachR (AttachR.MkAttachR pat (AttachRewrite.ChooseQuality quality)) -> (pat : chosenQualityReads quality, [])
@@ -2150,7 +2150,7 @@ overRelations f re =
                 <*> traverse f (CounterPattern.onWho pat)
         ReplacementEffect.TokenR r ->
           let pat = TokenR.matching r
-           in (\w -> ReplacementEffect.TokenR r {TokenR.matching = pat {TokenPattern.whose = w}}) <$> f (TokenPattern.whose pat)
+           in (\by w -> ReplacementEffect.TokenR r {TokenR.matching = pat {TokenPattern.creator = by, TokenPattern.whose = w}}) <$> f (TokenPattern.creator pat) <*> f (TokenPattern.whose pat)
         ReplacementEffect.LifeLossR r ->
           let pat = LifeLossR.matching r
            in (\w -> ReplacementEffect.LifeLossR r {LifeLossR.matching = pat {LifeLossPattern.whose = w}}) <$> f (LifeLossPattern.whose pat)

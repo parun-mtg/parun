@@ -26,48 +26,29 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "white"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "blue"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "black"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "red"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "green"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "white"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "blue"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "black"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "red"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "green"
+                          }
+                        ]
                       },
                       "zone": "Hand"
                     }
