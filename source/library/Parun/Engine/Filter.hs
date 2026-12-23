@@ -272,6 +272,9 @@ data View = MkView
     -- ability on the stack -- and for everything with no OBJECT behind it at all,
     -- so WasCastFrom is vacuously False there, `zone` above's posture.
     castFrom :: Maybe CastOrigin.CastOrigin,
+    -- CR 400.1 / 601.2a: whose hand, library or graveyard `castFrom` was -- what
+    -- Holder.CastFromPile reads, off Parun.Types.Object.castFromPileOf.
+    castFromPileOf :: Maybe PlayerId.PlayerId,
     -- CR 400.7d / 601.2a: who cast the candidate spell, or the spell the
     -- candidate permanent was -- what Holder.Caster reads, off
     -- Parun.Engine.Game.casterOf. Nothing wherever `castFrom` above is.
@@ -1236,6 +1239,7 @@ nobodyView =
       zone = Nothing,
       -- CR 601.2a casts an OBJECT; a player was never cast either.
       castFrom = Nothing,
+      castFromPileOf = Nothing,
       castBy = Nothing,
       landPlayedBy = Nothing,
       protector = Nothing,
@@ -2683,13 +2687,15 @@ parityOf n = if even n then Parity.Even else Parity.Odd
 
 -- The player a holder atom reads off the candidate: its controller (CR 110.2),
 -- Nothing for a player view and for a card in a hidden zone (CR 108.4), its
--- owner (CR 108.3), Nothing off an object, its caster, who played it, or its protector (CR
+-- owner (CR 108.3), Nothing off an object, its caster, whose pile it was cast
+-- from, who played it, or its protector (CR
 -- 310.9e), Nothing off anything that entered as no battle.
 heldBy :: Holder.Holder -> View -> Maybe PlayerId.PlayerId
 heldBy holder view = case holder of
   Holder.Controller -> controller view
   Holder.Owner -> owner view
   Holder.Caster -> castBy view
+  Holder.CastFromPile -> castFromPileOf view
   -- CR 305.1 / 601.2a: a permanent is played one way or the other, never both.
   Holder.PlayedBy -> Foldable.asum [landPlayedBy view, castBy view]
   Holder.Protector -> protector view
@@ -2743,6 +2749,7 @@ sharesAnchored trait anchor =
           Trait.ManaValue -> Nothing
         Anchor.Bound (Just Holder.Owner) _ -> Nothing
         Anchor.Bound (Just Holder.Caster) _ -> Nothing
+        Anchor.Bound (Just Holder.CastFromPile) _ -> Nothing
         Anchor.Bound (Just Holder.PlayedBy) _ -> Nothing
         Anchor.Bound (Just Holder.Protector) _ -> Nothing
         Anchor.Bound (Just Holder.Exiler) _ -> Nothing
@@ -3229,7 +3236,7 @@ matches context view predicate = case predicate of
   -- on the battlefield and the stack, so Garland's "creatures you control but
   -- don't own" is the two holders conjoined. Vacuously False where `heldBy`
   -- reads Nothing.
-  Filter.ControllerIsOwner -> Maybe.isJust (controller view) && controller view == owner view
+  Filter.ControllerIs holder -> Maybe.isJust (controller view) && controller view == heldBy holder view
   --
   -- CR 303.4b's enchanted player is read off the context's source,
   -- IsAttackingPlayer's reading.
@@ -4313,7 +4320,7 @@ manaValueThresholds predicate = case predicate of
   Filter.HasKeywordFamily _ -> []
   Filter.HasEnchant _ -> []
   Filter.HasProtectionFrom _ -> []
-  Filter.ControllerIsOwner -> []
+  Filter.ControllerIs _ -> []
   Filter.HeldBy _ _ -> []
   Filter.ControlledByRole _ -> []
   Filter.HeldByBound _ _ -> []
@@ -4514,7 +4521,7 @@ statesAQuality predicate = case predicate of
   Filter.HasKeywordFamily _ -> True
   Filter.HasEnchant _ -> True
   Filter.HasProtectionFrom _ -> True
-  Filter.ControllerIsOwner -> True
+  Filter.ControllerIs _ -> True
   Filter.HeldBy _ _ -> True
   Filter.ControlledByRole _ -> True
   Filter.HeldByBound _ _ -> True
@@ -4739,7 +4746,7 @@ readsSourceValues predicate = case predicate of
   Filter.HasKeywordFamily _ -> False
   Filter.HasEnchant _ -> False
   Filter.HasProtectionFrom _ -> False
-  Filter.ControllerIsOwner -> False
+  Filter.ControllerIs _ -> False
   Filter.HeldBy _ _ -> False
   Filter.ControlledByRole _ -> False
   Filter.HeldByBound _ _ -> False
@@ -4899,7 +4906,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.HasKeywordFamily {} -> False
   Filter.HasEnchant {} -> False
   Filter.HasProtectionFrom {} -> False
-  Filter.ControllerIsOwner {} -> False
+  Filter.ControllerIs {} -> False
   Filter.HeldBy {} -> False
   Filter.ControlledByRole {} -> False
   Filter.HeldByBound {} -> False

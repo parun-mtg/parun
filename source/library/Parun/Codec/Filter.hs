@@ -139,7 +139,7 @@ codec keywordCodec =
       Arm.nullary "ManaCostRepeatsSymbol" Filter.ManaCostRepeatsSymbol,
       Arm.payload "ManaCostHasSymbol" ManaSymbolKind.codec Filter.ManaCostHasSymbol (\x -> case x of Filter.ManaCostHasSymbol y -> Just y; _ -> Nothing),
       Arm.payload "HasManaCost" ManaCost.codec Filter.HasManaCost (\x -> case x of Filter.HasManaCost y -> Just y; _ -> Nothing),
-      Arm.nullary "ControllerIsOwner" Filter.ControllerIsOwner,
+      Arm.payload "ControllerIs" Holder.codec Filter.ControllerIs (\x -> case x of Filter.ControllerIs y -> Just y; _ -> Nothing),
       Arm.payload "HeldBy" heldBy (uncurry Filter.HeldBy) (\x -> case x of Filter.HeldBy h r -> Just (h, r); _ -> Nothing),
       Arm.payload "IsPlayer" ControllerRelation.bare Filter.IsPlayer (\x -> case x of Filter.IsPlayer y -> Just y; _ -> Nothing),
       Arm.payload "IsPlayerInRole" TurnRole.codec Filter.IsPlayerInRole (\x -> case x of Filter.IsPlayerInRole y -> Just y; _ -> Nothing),
@@ -454,7 +454,7 @@ tagOf x = case x of
   Filter.ManaCostRepeatsSymbol -> "ManaCostRepeatsSymbol"
   Filter.ManaCostHasSymbol {} -> "ManaCostHasSymbol"
   Filter.HasManaCost {} -> "HasManaCost"
-  Filter.ControllerIsOwner {} -> "ControllerIsOwner"
+  Filter.ControllerIs {} -> "ControllerIs"
   Filter.HeldBy {} -> "HeldBy"
   Filter.IsPlayer {} -> "IsPlayer"
   Filter.IsPlayerInRole {} -> "IsPlayerInRole"

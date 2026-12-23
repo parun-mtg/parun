@@ -1591,7 +1591,7 @@ withLastTurn events gs =
 -- for.
 afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
-  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Map.empty Set.empty Nothing [] Nothing)
+  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
 -- Each event gets its OWN EventGroup, which is what a hand-built list means: the
@@ -2045,6 +2045,7 @@ stubView table oid =
                 -- CR 601.2a: the table registers no cast either, so WasCastFrom
                 -- is vacuously False against this stub.
                 Filter.castFrom = Nothing,
+                Filter.castFromPileOf = Nothing,
                 Filter.castBy = Nothing,
                 Filter.landPlayedBy = Nothing,
                 Filter.protector = Nothing,

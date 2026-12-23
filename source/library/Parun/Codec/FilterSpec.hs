@@ -218,12 +218,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.HeldByMatching Holder.Controller Filter.LostLifeThisTurn)
       " {\"type\":\"HeldByMatching\",\"value\":{\"holder\":\"Controller\",\"player\":{\"type\":\"LostLifeThisTurn\"}}} "
-  Spec.it s "ControllerIsOwner" $
+  Spec.it s "ControllerIs CastFromPile" $
     Common.assertCodec
       s
       codec
-      Filter.ControllerIsOwner
-      " {\"type\":\"ControllerIsOwner\"} "
+      (Filter.ControllerIs Holder.CastFromPile)
+      " {\"type\":\"ControllerIs\",\"value\":\"CastFromPile\"} "
   Spec.it s "ManaCostRepeatsSymbol" $
     Common.assertCodec
       s

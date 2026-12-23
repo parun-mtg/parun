@@ -1353,9 +1353,12 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- its own printed cost. Reached only for that face, so each zone arm
               -- below is otherwise exactly as it was.
               --
-              -- Rule 702.146a's cost is offered in a GRAVEYARD and nowhere else,
-              -- which is the clause rule 702.162a does not state; a disturb card's
-              -- back face proposed from a hand is therefore offered nothing and is
+              -- Rule 702.146a's cost is offered in the caster's GRAVEYARD (`yours`)
+              -- and nowhere else: the scenario
+              -- havengul-lich-casts-an-opponent-s-baithook-angler-but-not-disturbed
+              -- proves whose. The zone is the clause rule 702.162a does not state; a
+              -- disturb card's back face proposed from a hand is therefore offered
+              -- nothing and is
               -- not castable, where its front face is priced by the `_` arm below
               -- like any other card in a hand.
               --
@@ -1366,7 +1369,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- face had a mana cost would be the card that told the two apart.
               orConverted zoneCandidates =
                 if isConvertedFace
-                  then converted <> (if Game.zoneOf oid gs == Just Zone.Graveyard then disturbed else [])
+                  then converted <> (if Game.zoneOf oid gs == Just Zone.Graveyard && yours then disturbed else [])
                   else zoneCandidates
               -- CR 118.9a / 601.2b: the keyword alternatives ride BESIDE the printed
               -- cost, wherever the permission that lets the card be cast admits
@@ -1577,8 +1580,11 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                         <> heldCost
                         -- CR 601.3: rule 702.185a's cost names the hand, so only a
                         -- permission naming warp (Timeline Culler's "using its warp
-                        -- ability") offers it here.
-                        <> filter usingPermitted warped
+                        -- ability") offers it here, and only out of "your
+                        -- graveyard": the scenario
+                        -- tinybones-the-pickpocket-offers-an-opponent-s-timeline-culler-no-warp-cost
+                        -- proves it.
+                        <> ifYours (filter usingPermitted warped)
                 -- CR 702.170d: a PLOTTED card is cast "without paying its mana
                 -- cost", CR 118.9's alternative cost, and only while rule
                 -- 702.170d permits the cast: one made under another permission
@@ -1671,8 +1677,10 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                   | permission : _ <- openHeld,
                     Just alternative <- ExilePlayPermission.alternativeCost permission ->
                       [untagged (permissionCost alternative face)]
-                -- CR 702.185a: warp names the hand, `warped`'s note.
-                Just Zone.Hand -> ordinary <> warped
+                -- CR 702.185a: warp names "your hand", `warped`'s note. The
+                -- scenario sen-triplets-offers-no-warp-cast-out-of-an-opponent-s-hand
+                -- proves whose.
+                Just Zone.Hand | Game.pileHolderOf oid gs == Just pid -> ordinary <> warped
                 _ -> ordinary
    in case Game.lookupLayerOne oid gs of
         Nothing -> []
