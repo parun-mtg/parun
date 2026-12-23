@@ -47,7 +47,7 @@ export class Game {
     return value;
   }
   manabrewProtocolVersion() {
-    return 6;
+    return 7;
   }
   registerManabrewDeckSources(decks) {
     return this.#call("register", decks);

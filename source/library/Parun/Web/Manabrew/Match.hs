@@ -27,6 +27,7 @@ import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Registry as Registry
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.GameSettings as GameSettings
@@ -62,9 +63,11 @@ data Setup = MkSetup
     generator :: Generator.Generator
   }
 
--- | A question, beside the game as it was asked.
+-- | A question, beside the game as it was asked and the card names it allows
+-- (Game.nameable).
 data Pending = MkPending
   { game :: GameState.GameState,
+    nameable :: [CardName.CardName],
     request :: Request.Request
   }
 
@@ -118,15 +121,16 @@ play :: (Monad m) => Registry.Registry m -> Setup -> GameState.GameState -> Play
 play registry s blank = do
   let seats = fmap fst (decks s)
       reference = Registry.hoist Paused.lift registry
-      asking gs = Paused.ask . MkPending gs
+      asking gs allowed = Paused.ask . MkPending gs allowed
   ((leader, picked), rolled) <- flip State.runStateT (generator s) $ case first s of
     Just pid -> pure (pid, Nothing)
     Nothing -> do
       chooser <- Generator.Play.pick seats
-      chosen <- Trans.lift (Protocol.playOrDraw (fmap (Just . Right) . asking blank) chooser seats)
+      chosen <- Trans.lift (Protocol.playOrDraw (fmap (Just . Right) . asking blank []) chooser seats)
       pure (Maybe.fromMaybe chooser chosen, Just chooser)
-  let seat = Answerer.MkAnswerer $ \asked ->
-        Answerer.unwrap (Protocol.over (Game.judgingNames reference) (fmap Right . Game.underneath . asking (Asked.game asked)) Chance.chance) asked
+  let seat = Answerer.MkAnswerer $ \asked -> do
+        allowed <- Game.nameable reference asked
+        Answerer.unwrap (Protocol.over (Game.judgingNames reference) (fmap Right . Game.underneath . asking (Asked.game asked) allowed) Chance.chance) asked
       (before, after) = NonEmpty.break ((== leader) . fst) (decks s)
       matchup = Maybe.fromMaybe (decks s) (NonEmpty.nonEmpty (after <> before))
   outcome <- Game.run Program.foldProgramM reference (settings s) (limits s) [] (Map.fromList (fmap (\pid -> (pid, seat)) (NonEmpty.toList seats))) rolled Map.empty picked matchup
@@ -157,7 +161,7 @@ contextOf s pending =
   let asked = request pending
       gs = game pending
       seat = Just (Question.seat (Request.question asked))
-   in Ask.MkContext {Ask.board = maybe (View.boardFor (table s) seat gs) (View.boardOf (table s) gs) (Request.view asked), Ask.request = asked}
+   in Ask.MkContext {Ask.board = maybe (View.boardFor (table s) seat gs) (View.boardOf (table s) gs) (Request.view asked), Ask.nameable = nameable pending, Ask.request = asked}
 
 gameOf :: Match m -> GameState.GameState
 gameOf match = case position match of

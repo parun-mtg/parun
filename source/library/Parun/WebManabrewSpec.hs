@@ -7,14 +7,18 @@ module Parun.WebManabrewSpec where
 
 import qualified Control.Monad as Monad
 import qualified Control.Monad.IO.Class as MonadIO
+import qualified Control.Monad.Trans.Except as Except
+import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Data.Traversable as Traversable
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Combat as Combat
@@ -24,6 +28,7 @@ import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Common as Common
+import qualified Parun.Play.Game as Play.Game
 import qualified Parun.Play.Protocol as Protocol
 import qualified Parun.Registry as Registry
 import qualified Parun.Scenario.Load as Load
@@ -34,6 +39,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.DataRoot as DataRoot
@@ -118,6 +124,7 @@ spec s registry = Spec.describe s "WebManabrew" $ do
     match <- begun s registry (Just S.alice) burn >>= untilWhen (asks "payManaCost") (casting "Lightning Bolt")
     let shown key = promptOf match >>= at ["input", key]
     Spec.assertEqWith s "cost" (shown "manaCost") (Just (Value.string "{R}"))
+    Spec.assertEqWith s "the one source" (fmap (fmap (at ["type"])) (shown "actions" >>= listed)) (Just [Just (Value.string "activateManaAbility")])
     Spec.assertEqWith s "spell" (shown "cardName") (Just (Value.string "Lightning Bolt"))
     Spec.assertEqWith s "not covered yet" (shown "canConfirmFromPool") (Just (Value.boolean False))
     unpaid <- Match.respond S.alice (Match.promptId match) (output "payManaCost" [("type", Value.string "pay"), ("auto", Value.boolean False)]) match
@@ -166,6 +173,18 @@ spec s registry = Spec.describe s "WebManabrew" $ do
         Spec.assertEqWith s "each attacks where declared" (Combat.Type.attackers (TurnRegisters.combat (GameState.turn (Match.gameOf after)))) (Map.fromList [(one, AttackTarget.OfPlaneswalker walker), (two, AttackTarget.OfPlayer S.bob)])
       _ -> Spec.assertFailure s "fixture should give alice two creatures and bob a Jace"
 
+  Spec.it s "CR 201.4a a card's name is picked from every one its choice allows" $ do
+    match <- begun s registry (Just S.alice) [("Swamp", 20), ("Cabal Therapy", 20)] >>= untilWhen (asks "chooseFromSelection") naming
+    let labels = Maybe.mapMaybe (at ["label"]) (Foldable.concat (promptOf match >>= at ["input", "options"] >>= listed))
+        picked name = output "chooseFromSelection" [("type", Value.string "selectionDecision"), ("chosenIndices", Value.array (fmap (Value.integer . toInteger) (Foldable.toList (List.elemIndex (Value.string name) labels))))]
+        therapies played = Foldable.length (filter ((== Just (Value.string "Cabal Therapy")) . at ["identity", "name"]) (zoneOf "graveyard" "player-1" (Match.gameView Nothing played)))
+    Spec.assertEqWith s "so many" (fmap (\key -> promptOf match >>= at ["input", key]) ["minTotal", "maxTotal"]) [Just (Value.integer 1), Just (Value.integer 1)]
+    Spec.assertEqWith s "a nonland name in no deck, and a land's" (fmap (\name -> Foldable.elem (Value.string name) labels) ["Grizzly Bears", "Swamp"]) [True, False]
+    Spec.assertEqWith s "bob has discarded none" (therapies match) 0
+    let held = Foldable.length . filter ((== Just (Value.string "Cabal Therapy")) . at ["identity", "name"]) . zoneOf "hand" "player-1" . Match.gameView (Just S.bob)
+    named <- stepped (withType "chooseFromSelection" (const (picked "Cabal Therapy"))) match
+    Spec.assertBool s (held match > 0) "bob holds some"
+    Spec.assertEqWith s "bob discards each card named" (held named, therapies named) (0, held match)
   Spec.it s "CR 701.22a a scry shows the cards, the first on top the top card and the last on the bottom the bottom one" $ do
     match <- begun s registry (Just S.alice) burn
     let gs = Match.gameOf match
@@ -176,13 +195,13 @@ spec s registry = Spec.describe s "WebManabrew" $ do
             card = Value.text . Wire.card
             action = output "scry" [("type", Value.string "scryDecision"), ("zoneCardIds", Value.array [Value.array [card three, card one], Value.array [card two]])]
             answered = do
-              ask <- maybe (Left (Text.pack "no prompt")) Right (askOf asked)
+              ask <- maybe (Left (Text.pack "no prompt")) Right (askOf [] asked)
               step <- either (Left . Wire.message) Right (Wire.at "output" Right action >>= Ask.respond ask)
               case step of
                 Ask.MkAnswer _ reply -> Protocol.decodeAnswer (prompt looked) reply
                 Ask.MkNext _ -> Left (Text.pack "asked again")
-        Spec.assertEqWith s "zones" (askOf asked >>= at ["zones"] . Ask.input) (Just (Value.array [Value.string "libraryTop", Value.string "libraryBottom"]))
-        Spec.assertEqWith s "each card is named" (fmap (fmap (Maybe.isJust . at ["identity", "name"])) (askOf asked >>= at ["cards"] . Ask.input >>= listed)) (Just [True, True, True])
+        Spec.assertEqWith s "zones" (askOf [] asked >>= at ["zones"] . Ask.input) (Just (Value.array [Value.string "libraryTop", Value.string "libraryBottom"]))
+        Spec.assertEqWith s "each card is named" (fmap (fmap (Maybe.isJust . at ["identity", "name"])) (askOf [] asked >>= at ["cards"] . Ask.input >>= listed)) (Just [True, True, True])
         Spec.assertEqWith s "bottom, then top" answered (Right ([two], [three, one]))
       _ -> Spec.assertFailure s "alice should have three cards in her library"
   Spec.it s "CR 603.3b the trigger ordered first resolves first, so goes on the stack last" $ do
@@ -193,7 +212,7 @@ spec s registry = Spec.describe s "WebManabrew" $ do
         entry oid = R.Object [(Text.pack "source", PromptOffer.object Protocol.namer oid)]
         question = Question.MkQuestion {Question.seat = S.alice, Question.kind = Text.pack "OrderTriggers", Question.offer = R.Array [entry one, entry two], Question.for = Nothing, Question.withdraw = Nothing}
         board = View.boardFor (Match.table (Match.setup match)) (Just S.alice) gs2
-        context = Ask.MkContext {Ask.board = board, Ask.request = Request.MkRequest {Request.view = Just (View.shown board), Request.question = question, Request.problem = Nothing, Request.depth = 0}}
+        context = Ask.MkContext {Ask.board = board, Ask.nameable = [], Ask.request = Request.MkRequest {Request.view = Just (View.shown board), Request.question = question, Request.problem = Nothing, Request.depth = 0}}
         action = output "reorder" [("type", Value.string "reorderDecision"), ("orderedIds", Value.array [Value.string "item-0", Value.string "item-1"])]
     case fmap (\ask -> Wire.at "output" Right action >>= Ask.respond ask) (Ask.ask context) of
       Just (Right (Ask.MkAnswer _ reply)) -> Spec.assertEqWith s "put on the stack" reply (R.Array [R.Number 1, R.Number 0])
@@ -203,7 +222,7 @@ spec s registry = Spec.describe s "WebManabrew" $ do
 -- default.
 relaying :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Paused.Paused Match.Pending R.Reply m)
 relaying = Answerer.MkAnswerer $ \asked ->
-  Answerer.unwrap (Protocol.over (\_ reply -> pure (Right reply)) (fmap Right . Paused.ask . Match.MkPending (Asked.game asked)) (Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt))) asked
+  Answerer.unwrap (Protocol.over (\_ reply -> pure (Right reply)) (fmap Right . Paused.ask . Match.MkPending (Asked.game asked) []) (Answerer.MkAnswerer (pure . Replay.defaultAnswer . Asked.prompt))) asked
 
 -- | Every kind of question the scenarios answer, asked over the protocol and
 -- answered twice, with the least and the most it takes: the engine takes each
@@ -213,28 +232,30 @@ corpusSpec dataRoot s registry = Spec.describe s "WebManabrew" $ do
   scan <- MonadIO.liftIO (WebQuestionSpec.once (WebQuestionSpec.scenariosByKind (Load.rootIn dataRoot)))
   Spec.describe s "every kind of question the scenarios answer has a prompt" . Foldable.for_ [minBound .. maxBound] $ \promptKind -> do
     let kind = Scenario.Prompt.nameOf promptKind
-    Monad.unless (Foldable.elem kind (Text.pack "ChooseCardName" : WebQuestionSpec.poolOnlyKinds)) . Spec.it s (Text.unpack kind) $ do
+    Monad.unless (Foldable.elem kind WebQuestionSpec.poolOnlyKinds) . Spec.it s (Text.unpack kind) $ do
       byKind <- scan
       found <- WebQuestionSpec.firstUnpooled registry kind (Map.findWithDefault [] kind byKind)
-      Spec.assertEqWith
-        s
-        "refused"
-        ( ListUtils.nubOrd $ do
-            Right (Stop.MkBefore _ _ asked) <- foldMap snd found
-            greedy <- [False, True]
-            foldMap (\why -> [(Scenario.Prompt.kindOf (Asked.prompt asked), greedy, why)]) (refused greedy asked)
-        )
-        []
+      refusals <- Traversable.for (Either.rights (foldMap snd found)) $ \stop -> case stop of
+        Stop.MkBefore _ _ asked -> do
+          allowed <- nameable registry asked
+          pure (Foldable.concatMap (\greedy -> foldMap (\why -> [(Scenario.Prompt.kindOf (Asked.prompt asked), greedy, why)]) (refused greedy allowed asked)) [False, True])
+        _ -> pure []
+      Spec.assertEqWith s "refused" (ListUtils.nubOrd (Foldable.concat refusals)) []
 
--- | A question the engine asks, as alice's or bob's prompt.
-askOf :: Asked.Asked GameState.GameState r -> Maybe Ask.Ask
-askOf asked = do
+-- | The names a prompt to name a card allows, as a match works them out.
+nameable :: (Monad m) => Registry.Registry m -> Asked.Asked GameState.GameState r -> m [CardName.CardName]
+nameable registry asked = foldMap fst <$> Except.runExceptT (State.runStateT (Play.Game.nameable registry asked) (S.seeded 1))
+
+-- | A question the engine asks, as alice's or bob's prompt, allowing these
+-- card names.
+askOf :: [CardName.CardName] -> Asked.Asked GameState.GameState r -> Maybe Ask.Ask
+askOf allowed asked = do
   request <- Protocol.requestFor asked
-  Ask.ask Ask.MkContext {Ask.board = View.boardFor (tableOf (fmap (\pid -> (pid, ())) (S.alice :| [S.bob]))) (Just (Question.seat (Request.question request))) (Asked.game asked), Ask.request = request}
+  Ask.ask Ask.MkContext {Ask.board = View.boardFor (tableOf (fmap (\pid -> (pid, ())) (S.alice :| [S.bob]))) (Just (Question.seat (Request.question request))) (Asked.game asked), Ask.nameable = allowed, Ask.request = request}
 
 -- | Why a question can't be asked and answered over the protocol, if it can't.
-refused :: Bool -> Asked.Asked GameState.GameState r -> Maybe Text.Text
-refused greedy asked = do
+refused :: Bool -> [CardName.CardName] -> Asked.Asked GameState.GameState r -> Maybe Text.Text
+refused greedy allowed asked = do
   request <- Protocol.requestFor asked
   let question = Request.question request
       engine reply = either Just (const Nothing) (Protocol.decodeAnswer (Asked.prompt asked) reply >>= Protocol.onOffer (Question.offer question) (Asked.prompt asked))
@@ -247,9 +268,9 @@ refused greedy asked = do
               Left problem -> Just (Wire.message problem <> Text.pack " to " <> Common.render (Ask.input ask))
               Right (Ask.MkNext next) -> walk (n - 1) next
               Right (Ask.MkAnswer _ reply) -> fmap (<> Text.pack (" to " <> show reply)) (engine reply)
-  if Foldable.elem (Text.unpack (Question.kind question)) ["Concede", "ChooseCardName"]
+  if Text.unpack (Question.kind question) == "Concede"
     then Nothing
-    else maybe (Just (Text.pack "no prompt")) (walk 60) (askOf asked)
+    else maybe (Just (Text.pack "no prompt")) (walk 60) (askOf allowed asked)
 
 -- Clients --------------------------------------------------------------------
 
@@ -352,15 +373,21 @@ asks kind match = fmap typeOf (promptOf match >>= at ["input"]) == Just kind
 stackSize :: Match.Match m -> Int
 stackSize match = maybe 0 Foldable.length (at ["stack"] (Match.gameView Nothing match) >>= listed)
 
--- | Plays a Mountain, casts this card, aiming at bob, and otherwise does as
+-- | Plays a Mountain or Swamp, casts this card, aiming at bob, and otherwise does as
 -- little as it can.
 casting :: String -> Value.Value -> Maybe Value.Value
 casting name input = case typeOf input of
   "chooseAction"
-    | wanted : _ <- filter (\a -> Foldable.elem (at ["label"] a) (fmap (Just . Value.string) ["Play Mountain", "Cast " <> name])) (Foldable.concat (at ["actions"] input >>= listed)) ->
+    | wanted : _ <- filter (\a -> Foldable.elem (at ["label"] a) (fmap (Just . Value.string) ["Play Mountain", "Play Swamp", "Cast " <> name])) (Foldable.concat (at ["actions"] input >>= listed)) ->
         Just (output "chooseAction" [("type", Value.string "act"), ("actionId", Maybe.fromMaybe Value.null (at ["id"] wanted))])
   "chooseBoardTargets" -> Just (output "chooseBoardTargets" [("type", Value.string "boardTargets"), ("chosen", Value.array (filter ((== Just (Value.string "player-1")) . at ["id"]) (Foldable.concat (at ["candidates"] input >>= listed))))])
   _ -> client False input
+
+-- | `casting` Cabal Therapy, paid for automatically, up to its choice of name.
+naming :: Value.Value -> Maybe Value.Value
+naming input
+  | typeOf input == "payManaCost" = Just (output "payManaCost" [("type", Value.string "pay"), ("auto", Value.boolean True)])
+  | otherwise = casting "Cabal Therapy" input
 
 -- | `casting` Lightning Bolt, paid for automatically.
 stacking :: Value.Value -> Maybe Value.Value

@@ -51,7 +51,7 @@ data Host m = MkHost
 
 -- | The protocol's major version.
 protocolVersion :: Integer
-protocolVersion = 6
+protocolVersion = 7
 
 -- Calls ----------------------------------------------------------------------
 
