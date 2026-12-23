@@ -228,7 +228,8 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
                     ManaUnit.spendTrigger = Nothing,
                     ManaUnit.sourceChoices = Nothing,
                     ManaUnit.sourceLastExiled = Nothing,
-                    ManaUnit.producer = Nothing
+                    ManaUnit.producer = Nothing,
+                    ManaUnit.undecided = False
                   }
               ],
           Object.announcedX = Just 20,

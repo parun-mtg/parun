@@ -44,7 +44,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
-          ManaUnit.producer = Nothing
+          ManaUnit.producer = Nothing,
+          ManaUnit.undecided = False
         }
       " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null} "
   -- Every axis but the rider at once, each away from its default: CR 107.4h's
@@ -64,7 +65,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton Subtype.Goblin), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
           ManaUnit.sourceLastExiled = Just (ObjectId.MkObjectId 7),
-          ManaUnit.producer = Nothing
+          ManaUnit.producer = Nothing,
+          ManaUnit.undecided = False
         }
       " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[\"Goblin\"]},\"sourceLastExiled\":7} "
   -- Cultivator Drone's {C} tapped under Piracy: the grant's restriction beside
@@ -82,7 +84,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
-          ManaUnit.producer = Nothing
+          ManaUnit.producer = Nothing,
+          ManaUnit.undecided = False
         }
       " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":{\"paysCostsContaining\":[{\"type\":\"ColorlessSymbol\"}]},\"moreRestrictions\":[{\"casts\":{\"type\":\"And\",\"value\":[]}}],\"rider\":null,\"sourceChoices\":null} "
   -- Pyromancer's Goggles' red: CR 106.6's third shape, written only when set.
@@ -106,7 +109,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
                 },
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
-          ManaUnit.producer = Nothing
+          ManaUnit.producer = Nothing,
+          ManaUnit.undecided = False
         }
       ( " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,"
           <> "\"spendTrigger\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Instant\"},\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0},"
@@ -126,8 +130,16 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.spendTrigger = Nothing,
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,
-          ManaUnit.producer = Just (ObjectId.MkObjectId 3)
+          ManaUnit.producer = Just (ObjectId.MkObjectId 3),
+          ManaUnit.undecided = False
         }
       " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null,\"producer\":3} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s ManaUnit.codec
+  -- An offered unit whose color another player is still to choose (CR 105.4).
+  Spec.it s "mana of a color somebody else is to choose" $
+    Common.assertCodec
+      s
+      ManaUnit.codec
+      (ManaUnit.plain ManaType.Colorless) {ManaUnit.undecided = True}
+      " {\"manaType\":{\"type\":\"Colorless\"},\"tags\":[],\"retention\":\"Ordinary\",\"restriction\":null,\"rider\":null,\"sourceChoices\":null,\"undecided\":true} "

@@ -2070,7 +2070,7 @@ manaPaymentWithdrawalSpec s registry = Spec.describe s "Mana payment withdrawal"
 
 groupedActivationSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 groupedActivationSpec s = Spec.describe s "Grouped mana activations" $ do
-  let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing}
+  let unit t = ManaUnit.MkManaUnit {ManaUnit.manaType = t, ManaUnit.tags = Set.empty, ManaUnit.retention = ManaRetention.Ordinary, ManaUnit.restrictions = Set.empty, ManaUnit.rider = Nothing, ManaUnit.spendTrigger = Nothing, ManaUnit.sourceChoices = Nothing, ManaUnit.sourceLastExiled = Nothing, ManaUnit.producer = Nothing, ManaUnit.undecided = False}
       green = unit (ManaType.Colored Color.Green)
       red = unit (ManaType.Colored Color.Red)
       blue = unit (ManaType.Colored Color.Blue)

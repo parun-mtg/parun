@@ -113,9 +113,8 @@ import qualified Parun.Types.Zone as Zone
 -- exactly five options and never {C} -- which is also why AnyColor cannot be
 -- spelled as "every ManaType".
 --
--- Written out rather than derived from a Bounded Color: the five are CR 105.1's
--- closed enumeration, and spelling them here keeps the rule citation next to the
--- list.
+-- Written out (`colors`) rather than derived from a Bounded Color: the five are
+-- CR 105.1's closed enumeration.
 --
 -- CR 106.11 is a rewrite and this is where it happens: an effect that would add
 -- mana represented by a snow mana symbol adds colorless mana instead, one per
@@ -216,9 +215,7 @@ producedVisiting you bound visited acquisition oid gs production =
         ManaProduction.OfType manaType -> Settles [manaType]
         ManaProduction.OneOf amongTypes -> amongSpread (ManaAmong.spread amongTypes) (Set.toList (ManaAmong.types amongTypes))
         ManaProduction.AnyColor spread ->
-          Offers
-            spread
-            (fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green]))
+          Offers spread colors
         ManaProduction.Chosen ->
           among (fmap ManaType.Colored (Set.toList (Maybe.fromMaybe Set.empty (Game.choiceWithLastKnown Chosen.Colors acquisition oid gs))))
         ManaProduction.SnowSymbol -> Settles [ManaType.Colorless]
@@ -266,8 +263,8 @@ producedVisiting you bound visited acquisition oid gs production =
         -- its own look bound; its reveal scenario in data/scenarios proves it.
         ManaProduction.ColorAmong (ColorAmong.MkColorAmong matching spread) ->
           let colorsOf other = maybe Set.empty (\view -> if Filter.matches framed view matching then Filter.colors view else Set.empty) (viewOf other)
-              colors = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keysSet (GameState.objects gs))))
-           in maybe (Settles colors) (\x -> amongSpread x colors) spread
+              found = fmap ManaType.Colored (Set.toList (foldMap colorsOf (Map.keysSet (GameState.objects gs))))
+           in maybe (Settles found) (\x -> amongSpread x found) spread
         -- An object a slot names is read off CR 608.2h's last known information
         -- once gone, Charmed Pendant's milled card exiled in response.
         ManaProduction.ManaCostOf (ManaCostOf.MkManaCostOf matching reading) ->
@@ -657,7 +654,8 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
               spendTriggerOf reader controller oid gs whenSpent,
             ManaUnit.sourceChoices = choices,
             ManaUnit.sourceLastExiled = lastExiledWith reader (Game.acquisitionFor reader oid gs) oid gs,
-            ManaUnit.producer = producerOf here oid gs
+            ManaUnit.producer = producerOf here oid gs,
+            ManaUnit.undecided = False
           }
       -- CR 106.3's count, read off the BOARD rather than off the card: Cabal
       -- Coffers' "Add {B} for each Swamp you control" is ONE instruction whose
@@ -871,10 +869,10 @@ yieldUnits :: ManaOption.ManaOption -> [ManaUnit.ManaUnit]
 yieldUnits option = Foldable.concatMap unitsOf (Map.elems (ManaOption.yield option))
 
 -- The option as its activator sees it: the units somebody else is to choose the
--- color of (ManaOption.chooser) as mana of no color, alike whatever they pick.
+-- color of (ManaOption.chooser) marked so, alike whatever they pick.
 undecided :: ManaOption.ManaOption -> ManaOption.ManaOption
 undecided option =
-  let blank = Mana.MkMana . fmap (\unit -> unit {ManaUnit.manaType = ManaType.Colorless}) . unitsOf
+  let blank = Mana.MkMana . fmap undecidedUnit . unitsOf
    in case ManaOption.chooser option of
         Nothing -> option
         Just _ ->
@@ -882,6 +880,20 @@ undecided option =
             { ManaOption.yield = fmap blank (ManaOption.yield option),
               ManaOption.steps = fmap (Bifunctor.bimap (if Maybe.isNothing (ManaOption.ability option) then const (Mint.intrinsicManaClause ManaType.Colorless) else id) (fmap blank)) (ManaOption.steps option)
             }
+
+-- One unit as mana of a color somebody else is still to choose.
+undecidedUnit :: ManaUnit.ManaUnit -> ManaUnit.ManaUnit
+undecidedUnit unit = unit {ManaUnit.manaType = ManaType.Colorless, ManaUnit.undecided = True}
+
+-- Mana as it is once every color somebody else is to choose is this one.
+decidedAs :: ManaType.ManaType -> Mana.Mana -> Mana.Mana
+decidedAs manaType =
+  let settle unit = if ManaUnit.undecided unit then unit {ManaUnit.manaType = manaType, ManaUnit.undecided = False} else unit
+   in Mana.MkMana . fmap settle . unitsOf
+
+-- CR 105.1: the five colors, as mana.
+colors :: NonEmpty.NonEmpty ManaType.ManaType
+colors = fmap ManaType.Colored (Color.White :| [Color.Blue, Color.Black, Color.Red, Color.Green])
 
 -- CR 106.12b's "instead of any other ... amount": the option's units, in
 -- clause order, cut or extended to `n`, its yield rebuilt from its steps. An
@@ -1086,13 +1098,15 @@ couldProduce :: GameState.GameState -> ObjectId.ObjectId -> Set.Set ManaType.Man
 couldProduce gs oid = Set.fromList (manaTypesOf oid gs)
 
 -- The same question asked while the sources in `visited` are being asked it
--- (`produced`). An id that has ceased answers from its last known
--- characteristics (CR 608.2h): Mana Web's land, sacrificed for its own mana or
--- bounced with the trigger on the stack, whose scenarios prove it.
+-- (`produced`). A permanent that has ceased answers what it could as it left
+-- (CR 608.2h, LastKnown.couldProduce): Mana Web's land, sacrificed for its own
+-- mana or bounced with the trigger on the stack, and Squandered Resources',
+-- whose scenarios prove it.
+-- docs/decisions/when-a-departed-lands-could-produce-is-measured.md.
 manaTypesVisiting :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
-manaTypesVisiting visited oid gs =
-  let remembered = maybe Map.empty (Map.singleton oid . LastKnown.characteristics) (Game.lastKnownOf oid gs)
-   in ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting Nothing (Just visited) (Replacement.manaRewrites gs Nothing) remembered oid gs))
+manaTypesVisiting visited oid gs = case Game.lastKnownOf oid gs of
+  Just known -> Set.toList (LastKnown.couldProduce known)
+  Nothing -> ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsVisiting Nothing (Just visited) (Replacement.manaRewrites gs Nothing) Map.empty oid gs))
 
 -- CR 107.4e's {2/X} half: the generic mana its OTHER way costs. The one place
 -- that number is written, and it is fixed rather than carried for the reason

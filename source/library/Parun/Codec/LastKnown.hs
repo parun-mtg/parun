@@ -19,6 +19,7 @@ import qualified Parun.Codec.Designation as Designation
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordInstance as KeywordInstance
 import qualified Parun.Codec.Mana as Mana
+import qualified Parun.Codec.ManaType as ManaType
 import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.Object as Object
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -97,3 +98,4 @@ codec =
       <*> Fields.defaulted "goadedBy" Set.empty (Common.set PlayerId.codec) LastKnown.goadedBy
       <*> Fields.defaulted "commander" False Common.boolean LastKnown.commander
       <*> Fields.defaulted "record" Map.empty Binding.codecMap LastKnown.record
+      <*> Fields.defaulted "couldProduce" Set.empty (Common.set ManaType.codec) LastKnown.couldProduce

@@ -16,6 +16,7 @@ import qualified Parun.Engine.Event.Copy as Copy
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Vanguard as Vanguard
@@ -41,6 +42,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Zone as Zone
 
 -- CR 604.2 ends a static ability's continuous effect the moment its permanent
 -- leaves the battlefield. A card whose own text overrides that -- Titania's
@@ -374,6 +376,8 @@ lastKnownFrom gs oid obj =
         (Commander.isCommander oid gs)
         -- CR 400.7d's and CR 702.82b's records, per-incarnation (CR 400.7).
         (Binding.permanentRecord (Object.bindings obj))
+        -- CR 106.7, asked while there is still a board to run its abilities on.
+        (if Object.zone obj == Zone.Battlefield then Production.couldProduce gs oid else Set.empty)
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,

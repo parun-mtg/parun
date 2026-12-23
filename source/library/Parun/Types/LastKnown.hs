@@ -21,6 +21,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -373,6 +374,12 @@ data LastKnown = MkLastKnown
     -- spell it was and of what it devoured -- Binding.permanentRecord as it left,
     -- which an ability it triggers after it is gone carries
     -- (Parun.Engine.Event.Trigger.bearerRecord).
-    record :: !(Map.Map SlotName.SlotName Binding.Binding)
+    record :: !(Map.Map SlotName.SlotName Binding.Binding),
+    -- | CR 106.7 / 608.2h: the types of mana the permanent could produce as it
+    -- left (Parun.Engine.Production.couldProduce), empty off the battlefield.
+    -- Not recoverable from the fields above: an ability's "if" and its count ask
+    -- the board it was on
+    -- (docs/decisions/when-a-departed-lands-could-produce-is-measured.md).
+    couldProduce :: !(Set.Set ManaType.ManaType)
   }
   deriving (Eq, Ord, Show)

@@ -396,9 +396,10 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         -- just a source that adds this player nothing.
         --
         -- CR 109.5: a unit whose color somebody else picks (Pulse of Llanowar
-        -- under Piracy) is counted as colorless (Production.undecided), since
-        -- the payer cannot promise a color: the scenario
-        -- cr-105-4-a-color-pulse-of-llanowar-s-controller-would-choose-offers-no-colored-cast.
+        -- under Piracy) is counted as undecided (Production.undecided), since
+        -- the payer cannot promise a type: the scenarios
+        -- cr-105-4-a-color-pulse-of-llanowar-s-controller-would-choose-offers-no-colored-cast
+        -- and cr-107-4c-a-color-pulse-of-llanowar-s-controller-would-choose-pays-no-colorless.
         --
         -- CR 608.2d: a recipient the route's own clauses CHOOSE names the
         -- payer wherever the payer is among the players offered, since the
@@ -693,7 +694,24 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
       -- to the payer's pool rides with the route, after any borrowed
       -- restriction, which narrows only the route's own mana (CR 106.6).
       triggered option (gone, (activations, yield, manaCost, own)) =
-        fmap (\bonus -> (activations, yield {yieldMana = Mana.MkMana (Production.unitsOf (yieldMana yield) <> Production.unitsOf bonus)}, manaCost, own)) (triggeredYields watch gone pid (choosable option) oid (Production.undecided option) (yieldMana yield) gs)
+        fmap (\bonus -> (activations, yield {yieldMana = Mana.MkMana (Production.unitsOf (yieldMana yield) <> Production.unitsOf bonus)}, manaCost, own)) (bonuses gone (Production.undecided option) (yieldMana yield))
+      -- A trigger adding what the land produced (Mana Flare) adds what somebody
+      -- else picks too, so its mana is asked at each color: what every one
+      -- gives stands, else what every one gives but for its types, undecided.
+      -- Nothing is promised past those. The scenario is
+      -- cr-107-4c-mana-flare-adds-the-color-pulse-of-llanowar-s-controller-would-choose.
+      bonuses gone option share =
+        let addedAs settle = triggeredYields watch gone pid (choosable option) oid (option {ManaOption.yield = fmap settle (ManaOption.yield option)}) (settle share) gs
+            each = fmap (addedAs . Production.decidedAs) Production.colors
+            blank = Mana.MkMana . fmap Production.undecidedUnit . Production.unitsOf
+            same = Foldable.foldl1 List.intersect each
+            alike = Foldable.foldl1 List.intersect (fmap (fmap blank) each)
+         in case ManaOption.chooser option of
+              Nothing -> addedAs id
+              Just _
+                | not (Foldable.null same) -> same
+                | not (Foldable.null alike) -> alike
+                | otherwise -> [Mana.MkMana []]
       -- CR 613.1f: each yield says which card lent its ability, so the
       -- collapse below never merges a lent ability's yield with another's.
       lent option (activations, yield, manaCost, own) = (activations, yield {yieldLender = Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability option}, manaCost, own)
@@ -852,7 +870,8 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
                 ManaUnit.spendTrigger = Production.spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
                 ManaUnit.sourceChoices = Production.sourceChoicesOf source gs,
                 ManaUnit.sourceLastExiled = Production.lastExiledWith Nothing (Game.acquisitionOf source gs) source gs,
-                ManaUnit.producer = Production.producerOf sourceHere source gs
+                ManaUnit.producer = Production.producerOf sourceHere source gs,
+                ManaUnit.undecided = False
               }
         adds addition
           | Foldable.notElem pid (Maybe.fromMaybe [] (Players.named resolutionReads gs (ManaAddition.player addition))) = [[]]
@@ -1458,10 +1477,16 @@ type Need = (ManaType.ManaType, Bool)
 -- than re-reading a filter per demand, and `admitsUnder` stays the one reader of
 -- a unit's restrictions (ManaUnit.restrictions).
 data Supply = MkSupply
-  { supplyTypes :: Set.Set ManaType.ManaType,
+  { -- | The types the mana may be spent as, a set for each color somebody else
+    -- could pick for it (`supplyUndecided`), every one of which has to serve;
+    -- one set where nobody does.
+    supplyTypes :: Set.Set (Set.Set ManaType.ManaType),
     -- | The types the mana is, or could be made as: `supplyTypes` before CR
     -- 609.4b rewrites it to what the mana may be spent as.
     supplyMade :: Set.Set ManaType.ManaType,
+    -- | CR 105.4 / 109.5: which of `supplyMade` it is made as is another
+    -- player's pick and not the payer's (Production.undecided).
+    supplyUndecided :: Bool,
     supplyTags :: Set.Set ProductionTag.ProductionTag,
     supplyAdmits :: Set.Set PaymentSubject.PaymentSubject,
     -- | CR 107.4b: the mana may pay generic mana (paysGeneric).
@@ -1473,13 +1498,18 @@ data Supply = MkSupply
 -- payability read, so the two can never disagree about it.
 --
 -- Types INTERSECT -- the supply need only be able to be one of the demanded
--- types -- while tags are a SUPERSET: CR 107.4h demands mana from a snow source,
--- and a mana that is not from one cannot become so. A supply carrying a tag
--- nothing asked for is no worse for it.
+-- types, whichever color another player picks for it -- while tags are a
+-- SUPERSET: CR 107.4h demands mana from a snow source, and a mana that is not
+-- from one cannot become so. A supply carrying a tag nothing asked for is no
+-- worse for it.
 --
 -- GENERIC is the one part of CR 106.6 read here, since it is a question about
 -- the symbol rather than the payment: Jegantha, the Wellspring's mana serves no
 -- generic demand.
+--
+-- Not implemented: a mana whose color another player picks is held to one
+-- demand whatever the pick, so a cost naming all five colors, which the payer's
+-- other sources could complete once the pick is seen, is refused (#15026).
 --
 -- The RESTRICTION is otherwise not read here: a demand carries no record of which payment
 -- it belongs to, and that is what CR 106.6 asks about.
@@ -1487,9 +1517,14 @@ data Supply = MkSupply
 -- with the payment it belongs to before asking `supplyAdmits`.
 serves :: Supply -> Demand -> Bool
 serves supply demand =
-  not (Set.disjoint ((if demandActual demand then supplyMade else supplyTypes) supply) (demandTypes demand))
+  Foldable.all (not . Set.disjoint (demandTypes demand)) (if demandActual demand then madeWays supply else supplyTypes supply)
     && Set.isSubsetOf (demandTags demand) (supplyTags supply)
     && (supplyGeneric supply || not (demandGeneric demand))
+
+-- `supplyMade`, one set for each pick another player has (`supplyTypes`'s
+-- shape).
+madeWays :: Supply -> Set.Set (Set.Set ManaType.ManaType)
+madeWays supply = if supplyUndecided supply then Set.map Set.singleton (supplyMade supply) else Set.singleton (supplyMade supply)
 
 -- CR 106.6 / 107.4b: may this unit pay generic mana?
 paysGeneric :: ManaUnit.ManaUnit -> Bool
@@ -1619,7 +1654,7 @@ pooledCastCriteria gs = do
 subjectAllows :: PaymentSubject.PaymentSubject -> ManaUnit.ManaUnit -> Bool
 subjectAllows subject unit =
   let narrowing = narrowingOf subject
-   in maybe True (Set.member (ManaUnit.manaType unit)) (ManaNarrowing.types narrowing)
+   in maybe True (Set.isSubsetOf (madeTypes unit)) (ManaNarrowing.types narrowing)
         && Set.isSubsetOf (ManaNarrowing.tags narrowing) (ManaUnit.tags unit)
 
 -- Does this narrowing admit every mana (subjectAllows)? Its announced cost
@@ -1653,19 +1688,31 @@ producedDuring subject unit = case subject of
   PaymentSubject.Casting oid _ | ManaUnit.sourceLastExiled unit == Just oid -> unit {ManaUnit.sourceLastExiled = Nothing}
   _ -> unit
 
+-- The type a unit is, or every color another player could pick for it.
+madeTypes :: ManaUnit.ManaUnit -> Set.Set ManaType.ManaType
+madeTypes unit = if ManaUnit.undecided unit then Set.fromList (NonEmpty.toList Production.colors) else Set.singleton (ManaUnit.manaType unit)
+
 -- A pool unit as a supply. Its type is settled, so the option set is a
 -- singleton, and its tags are the ones production stamped on it
 -- (manaOptionsOfGiven). `admitting` is CR 106.6's answer for every payment the
 -- board holds (payableResolutionsGiven builds it).
 supplyOf :: (ManaUnit.ManaUnit -> Set.Set PaymentSubject.PaymentSubject) -> ManaUnit.ManaUnit -> Supply
-supplyOf admitting unit =
-  MkSupply
-    { supplyTypes = Set.singleton (ManaUnit.manaType unit),
-      supplyMade = Set.singleton (ManaUnit.manaType unit),
-      supplyTags = ManaUnit.tags unit,
-      supplyAdmits = admitting unit,
-      supplyGeneric = paysGeneric unit
-    }
+supplyOf admitting unit = supplyAmong (admitting unit) (paysGeneric unit) [unit]
+
+-- One mana the payer may make as any of these units, which are all undecided
+-- (ManaUnit.undecided) or none.
+supplyAmong :: Set.Set PaymentSubject.PaymentSubject -> Bool -> [ManaUnit.ManaUnit] -> Supply
+supplyAmong admits generic units =
+  let supply =
+        MkSupply
+          { supplyTypes = madeWays supply,
+            supplyMade = foldMap madeTypes units,
+            supplyUndecided = Foldable.any ManaUnit.undecided units,
+            supplyTags = foldMap ManaUnit.tags units,
+            supplyAdmits = admits,
+            supplyGeneric = generic
+          }
+   in supply
 
 -- CR 609.4b, applied to ONE mana type: what a mana of this type may be spent as
 -- under a player's continuous effects (Celestial Dawn). The mana's own type when
@@ -1728,7 +1775,7 @@ spendableAs clauses tags manaType =
 rewriteSupply :: [SpendManaAsThough.SpendManaAsThough] -> Supply -> Supply
 rewriteSupply clauses supply = case clauses of
   [] -> supply
-  _ -> supply {supplyTypes = Set.unions (fmap (spendableAs clauses (supplyTags supply)) (Set.toList (supplyMade supply)))}
+  _ -> supply {supplyTypes = Set.map (foldMap (spendableAs clauses (supplyTags supply))) (madeWays supply)}
 
 -- A demand for one mana of one of these types, however it was produced -- every
 -- TYPED symbol but CR 107.4h's {S}. A symbol demanding no particular mana
@@ -1783,6 +1830,17 @@ relax spending demand = case spending of
   -- Per symbol, not per demand: `resolutions` relaxes the ones the mana cost
   -- accounts for (symbolRelaxers).
   ManaSpending.AnyTypeOn {} -> demand
+
+-- CR 701.10f: the copies one doubling makes of this mana, each of the type it
+-- is; of a mana whose color another player picks, one per copy every pick
+-- makes, undecided as it is.
+copiesOf :: Map.Map ManaType.ManaType [Supply] -> Supply -> [Supply]
+copiesOf becoming supply =
+  let copies = fmap (\manaType -> Map.findWithDefault [] manaType becoming) (Set.toList (supplyMade supply))
+      merged x y = x {supplyTypes = Set.union (supplyTypes x) (supplyTypes y), supplyMade = Set.union (supplyMade x) (supplyMade y), supplyUndecided = True}
+   in case copies of
+        first : rest | supplyUndecided supply -> Foldable.foldl' (zipWith merged) first rest
+        _ -> Foldable.concat copies
 
 -- CR 609.4b, a cast's own "spend [this] mana as though it were mana of any
 -- color" joined to the clauses speaking about its payment: the mana the filter
@@ -2678,7 +2736,6 @@ plainSupplies :: [SpendManaAsThough.SpendManaAsThough] -> ObjectId.ObjectId -> [
 plainSupplies clauses oid routes =
   let yields = fmap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield)) routes
       units = Foldable.concat yields
-      typesIn = Set.fromList . fmap ManaUnit.manaType
       ownClaim claim = Claim.Type.pool claim == Set.singleton oid && Maybe.isNothing (Claim.Type.selection claim)
       ownCounters claim = Set.map fst (Map.keysSet (CounterClaim.carried claim)) == Set.singleton oid
       plainRoute (activations, yield, _, own) =
@@ -2693,9 +2750,10 @@ plainSupplies clauses oid routes =
             Foldable.all ownClaim (Activations.claims activations),
             Foldable.all ownCounters (Activations.takes activations),
             Foldable.all plainRoute routes,
-            Foldable.all (Set.null . ManaUnit.restrictions) units ->
+            Foldable.all (Set.null . ManaUnit.restrictions) units,
+            Foldable.length (ListUtils.nubOrd (fmap ManaUnit.undecided units)) <= 1 ->
               let times = Activations.times activations
-                  supply unitsOfOne = rewriteSupply clauses MkSupply {supplyTypes = typesIn unitsOfOne, supplyMade = typesIn unitsOfOne, supplyTags = Set.unions (fmap ManaUnit.tags unitsOfOne), supplyAdmits = Set.empty, supplyGeneric = True}
+                  supply = rewriteSupply clauses . supplyAmong Set.empty True
                in if Foldable.all ((<= 1) . Foldable.length) yields
                     then
                       Just
@@ -3050,14 +3108,15 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- The needs one supply could take, by `serves` itself.
       servesOf supply = Set.filter (\(manaType, actual) -> serves supply (ofTypes (Set.singleton manaType)) {demandActual = actual}) relevant
       -- What a board could tell of a supply: two alike here serve alike.
-      normalOf supply = (servesOf supply, not (Set.null (supplyTypes supply)) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
+      normalOf supply = (servesOf supply, Foldable.all (not . Set.null) (supplyTypes supply) && supplyGeneric supply, supplyTags supply, supplyAdmits supply)
       groups = groupsOf supplies
       -- CR 106.6 joins the key the narrow yields are unioned by, so the collapse
       -- never unions a mana one payment admits with one it does not into a supply
-      -- that is neither. Such a group offers the two as separate ALTERNATIVES,
-      -- which is what they are: one activation makes one or the other. A narrow
-      -- yield holds at most one unit, so the fold is that unit's own answer and
-      -- the key is exact. A yield adding no mana is no alternative: an activation
+      -- that is neither, nor one the payer picks the type of with one somebody
+      -- else does (ManaUnit.undecided). Such a group offers the two as separate
+      -- ALTERNATIVES, which is what they are: one activation makes one or the
+      -- other. A narrow yield holds at most one unit, so the fold is that unit's
+      -- own answer and the key is exact. A yield adding no mana is no alternative: an activation
       -- taking it is dominated by one taking any other, or by one fewer.
       --
       -- CR 106.1a's "in any combination of colors" collapses the same way at
@@ -3070,8 +3129,8 @@ sourceOptions clauses admitting contends board demanded needs supplies =
         let (narrow, wide) = List.partition (\units -> Foldable.length units <= 1) yields
             unions =
               fmap
-                (uncurry collapsed)
-                (Map.toList (Map.fromListWith (<>) (fmap (\units -> ((foldMap admitting units, Foldable.all paysGeneric units), units)) narrow)))
+                (\((admits, generic, _), units) -> collapsed admits generic units)
+                (Map.toList (Map.fromListWith (<>) (fmap (\units -> ((foldMap admitting units, Foldable.all paysGeneric units, Foldable.any ManaUnit.undecided units), units)) narrow)))
             blank unit = (unit {ManaUnit.manaType = ManaType.Colorless}, admitting unit)
             alike units = case ListUtils.nubOrd (fmap blank units) of
               [shape] -> Just (Natural.length units, shape)
@@ -3089,7 +3148,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                in toInteger (Set.size multisets) == multichoose (toInteger types) (toInteger n)
             spread ((n, (unit, admits)), multisets) =
               let types = Set.unions (fmap Set.fromList (Set.toList multisets))
-               in List.genericReplicate n (rewriteSupply clauses MkSupply {supplyTypes = types, supplyMade = types, supplyTags = ManaUnit.tags unit, supplyAdmits = admits, supplyGeneric = paysGeneric unit})
+               in List.genericReplicate n (rewriteSupply clauses (supplyAmong admits (paysGeneric unit) (fmap (\manaType -> unit {ManaUnit.manaType = manaType}) (Set.toList types))))
             spreads = Map.filterWithKey complete families
             apart = fmap (fmap (rewriteSupply clauses . supplyOf admitting)) (filter (maybe True (\z -> Map.notMember z spreads) . alike) wide)
          in case ListUtils.nubOrd (filter (not . Foldable.null) (unions <> fmap spread (Map.toList spreads) <> apart)) of
@@ -3495,20 +3554,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                   (Just (needsB, anyB, tagsB, admitsB), Just (needsW, anyW, tagsW, admitsW)) -> anyB == anyW && tagsB == tagsW && admitsB == admitsW && Set.isProperSubsetOf needsW needsB
                   _ -> False
          in fmap (\alternative -> (alternative, Claim.repeats (snd alternative))) (filter (\alternative -> not (Foldable.any (\z -> dominates z alternative || cheaper z alternative) merged)) merged)
-      collapsed (admits, generic) units =
-        if Foldable.null units
-          then []
-          else
-            [ rewriteSupply
-                clauses
-                MkSupply
-                  { supplyTypes = Set.fromList (fmap ManaUnit.manaType units),
-                    supplyMade = Set.fromList (fmap ManaUnit.manaType units),
-                    supplyTags = Set.unions (fmap ManaUnit.tags units),
-                    supplyAdmits = admits,
-                    supplyGeneric = generic
-                  }
-            ]
+      collapsed admits generic units = if Foldable.null units then [] else [rewriteSupply clauses (supplyAmong admits generic units)]
       -- Taking a group no times is always a way to fill a pool, so a group the
       -- enumeration leaves empty offers that rather than ending every board. A
       -- FENCE: `resolutions` answers at least one way to pay every cost.
@@ -4914,7 +4960,7 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
       weighable =
         let unsettled = everySupply <> fmap (\(_, _, supply) -> supply) conversions
          in Set.fromList (unsettled <> Foldable.concatMap (\supply -> fmap (madeAs supply) (Set.toList (supplyMade supply))) unsettled)
-      madeAs supply manaType = supply {supplyTypes = spendableAs clauses (supplyTags supply) manaType, supplyMade = Set.singleton manaType}
+      madeAs supply manaType = supply {supplyTypes = Set.singleton (spendableAs clauses (supplyTags supply) manaType), supplyMade = Set.singleton manaType, supplyUndecided = False}
       everyBecoming = Foldable.concatMap (optionDoublings . snd) (Foldable.concat options)
       spentAs doubled =
         let grow seen new = case new of
@@ -4922,7 +4968,7 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
               supply : more
                 | Set.member supply seen -> grow seen more
                 | otherwise ->
-                    let copies = if doubled then Foldable.concatMap (\becoming -> Foldable.concat (Map.elems (Map.restrictKeys becoming (supplyMade supply)))) everyBecoming else []
+                    let copies = if doubled then Foldable.concatMap (\becoming -> copiesOf becoming supply) everyBecoming else []
                      in grow (Set.insert supply seen) (formsOf Set.empty supply <> copies <> more)
          in Map.fromSet (\supply -> Set.toList (grow Set.empty [supply])) weighable
       (spentPlainly, spentDoubled) = (spentAs False, spentAs True)
@@ -5185,7 +5231,7 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
                   settle becoming supply =
                     let (naming, unnamed) = List.partition (\manaType -> not (Set.disjoint named (Set.insert manaType (spendableAs clauses (supplyTags supply) manaType)))) (Set.toList (supplyMade supply))
                         other = take 1 (List.sortOn (\y -> Map.notMember y becoming) unnamed)
-                     in if Set.size (supplyMade supply) <= 1 then [supply] else fmap (madeAs supply) (naming <> other)
+                     in if Set.size (supplyMade supply) <= 1 || supplyUndecided supply then [supply] else fmap (madeAs supply) (naming <> other)
                   sooner left supply =
                     let later = formsOf (Set.union gone left) supply
                      in filter (\form -> Foldable.notElem form later) (formsOf left supply)
@@ -5193,7 +5239,7 @@ payableSparing loosely subject spending costClauses unspared pcs pid committed c
                   settling becoming ((left, supply), n) = boundedMultisets n (fmap (\way -> (way, n)) (ListUtils.nubOrd (Foldable.concatMap (settle becoming) (supply : sooner left supply))))
                   double pool becoming = do
                     settled <- Foldable.concat <$> traverse (settling becoming) (Map.toList (Map.fromListWith (+) (fmap (\held -> (held, 1)) pool)))
-                    pure (fmap ((,) gone) (settled <> Foldable.concatMap (Foldable.concatMap (\manaType -> Map.findWithDefault [] manaType becoming) . Set.toList . supplyMade) settled))
+                    pure (fmap ((,) gone) (settled <> Foldable.concatMap (copiesOf becoming) settled))
                in Set.fromList
                     ( do
                         pool <- Set.toList (Foldable.foldl' serve pools (optionDemands option))
