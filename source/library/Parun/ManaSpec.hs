@@ -1487,7 +1487,7 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
         tapping oid = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Tapping, Claim.Type.pool = Set.singleton oid, Claim.Type.count = 1, Claim.Type.selection = Nothing}
         ask life energy claims symbols =
           let cost = ManaCost.MkManaCost symbols
-           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources S.alice life energy [] claims cost gs,
+           in ( Mana.plainPayable (PaymentSubject.ForNeither Nothing ManaNarrowing.none) clauses sources S.alice life energy [] claims cost (Mana.resolutions ManaSpending.AsProduced cost) gs,
                 not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice life energy [] claims cost gs))
               )
         red = ManaSymbol.OfType (ManaType.Colored Color.Red)

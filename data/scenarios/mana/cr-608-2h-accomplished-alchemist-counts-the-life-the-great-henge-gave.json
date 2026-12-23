@@ -1,0 +1,80 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Accomplished Alchemist",
+            "label": "alc",
+            "ready": true
+          },
+          {
+            "card": "The Great Henge",
+            "label": "henge"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Black Knight",
+            "label": "knight"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 608.2h Accomplished Alchemist counts the life The Great Henge gave",
+  "note": "Alice has gained no life this turn. The Henge's 2 makes the Alchemist's X 2, both of them black. The -control file's Henge is a Sol Ring.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $knight",
+            "ActivateManaAbility $alc",
+            "ActivateManaAbility $henge"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -5,6 +5,7 @@
 -- against them in parallel.
 module Parun.Engine.Resolve.Common where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
@@ -186,6 +187,7 @@ import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
+import qualified Parun.Types.EntryDivision as EntryDivision
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
@@ -912,6 +914,29 @@ oneSeat legal resolving source controller gs ref = case Slots.playerRefPlayers l
   [pid] -> Just pid
   _ -> Nothing
 
+-- CR 110.2a: whose control each object a move puts onto the battlefield enters
+-- under (Nothing for its owner, whom the funnel names), and who puts it there
+-- (Nothing for that same player, Holder.Putter). The instructed player is the
+-- resolving controller unless the rider names another (Endless Whispers' "that
+-- player", Thieves' Auction's loop member) or each owner (Living Death); a
+-- stated control leaves the resolving controller the putter (Verdant Mastery,
+-- undying), and a division its own (Rootweaver Druid). A reference naming no
+-- one player names nobody, so nothing moves (CR 101.3).
+entryHandover :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> EntryController.EntryController -> Maybe (ObjectId.ObjectId -> (Maybe PlayerId.PlayerId, Maybe PlayerId.PlayerId))
+entryHandover legal resolving source controller gs under =
+  let seat = oneSeat legal resolving source controller gs
+      handedTo putter who = (Just who, if who == putter then Nothing else Just putter)
+   in case under of
+        EntryController.Instructed who -> fmap (\pid -> const (Just pid, Nothing)) (seat who)
+        EntryController.EachOwner -> Just (const (Nothing, Nothing))
+        EntryController.Stated Nothing -> Just (const (Nothing, Just controller))
+        EntryController.Stated (Just who) -> fmap (\pid -> const (Just pid, Just controller)) (seat who)
+        EntryController.Divided (EntryDivision.MkEntryDivision putterRef slot underRef) -> do
+          putter <- seat putterRef
+          other <- seat underRef
+          let handed = Map.findWithDefault Set.empty slot (Filter.slotObjects (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)))
+          Just (\oid -> handedTo putter (if Set.member oid handed then other else putter))
+
 -- CR 608.2c / 800.4g: the ONE seat a choice opcode's own chooser reference
 -- names, and who answers instead when that seat has LEFT the game.
 --
@@ -1154,11 +1179,7 @@ canEnter resolving source controller legal entry target g =
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
       plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && asItself
       owner = fmap Object.owner (Game.lookupObject target g)
-      chooser = case EntryRiders.under entry of
-        EntryController.Instructed who -> oneSeat legal resolving source controller g who
-        EntryController.EachOwner -> owner
-        EntryController.Stated Nothing -> owner
-        EntryController.Stated (Just who) -> oneSeat legal resolving source controller g who
+      chooser = entryHandover legal resolving source controller g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
         Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (Attach.entryHostsFor who target shown)
         Nothing -> False
@@ -3663,7 +3684,7 @@ retargetOne reaim picked source oid = do
 -- change of target that draws a card the spell refuses leaves the old target,
 -- so the spell resolves" proves the refused draw.
 --
--- `named` narrows every new target, under either count, to the recipients it
+-- `named` narrows every new target, under any count, to the recipients it
 -- admits (Ricochet's "to the player with the lowest result", Chef's Kiss's
 -- "can't be you or a permanent you control"). The scenario "CR 115.7a Ricochet
 -- moves both of Ashling's Command's target words off the one player" proves the
@@ -3679,8 +3700,8 @@ retargetOne reaim picked source oid = do
 -- jointly illegal leaves every target unchanged, a REGRESSION FENCE: no
 -- test drives it. data/scenarios/grip-of-chaos and
 -- data/scenarios/chefs-kiss prove the draw. Unprinted:
--- AtRandom under One; Parun.EffectLintSpec's "no card changes one target at
--- random" keeps it out of card data.
+-- AtRandom under One or EveryAlike; Parun.EffectLintSpec's "no card changes one
+-- target, or every target alike, at random" keeps both out of card data.
 changeTargetsFor :: ChangeCount.ChangeCount -> (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 changeTargetsFor count named selection source chooser controller oid = do
   gs <- State.get
@@ -3693,6 +3714,8 @@ changeTargetsFor count named selection source chooser controller oid = do
         another old recipients = Recipient.withoutReferents recipients old
         refused = Target.jointlyIllegal (Slots.resolvingKind oid gs) (Slots.resolvingAbilityName oid gs) (Slots.resolvingRequirements oid gs) (Just controller) seed aimer slots
         already = refused current gs
+        -- The recipients one target of `slot` can move to, none it holds among them.
+        swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
         causes picked = Foldable.or (Map.mapWithKey (\slot r -> not (Set.isSubsetOf r (Map.findWithDefault Set.empty slot already))) (refused picked gs))
         rebind divide picked = do
           rebound <- divide (Object.bindings obj) picked
@@ -3719,8 +3742,7 @@ changeTargetsFor count named selection source chooser controller oid = do
       -- takes the first, Game.chooseAmong's posture. The Spellskite scenario
       -- answering its targets unchanged proves it.
       ChangeCount.One -> do
-        let swapsIn slot olds = Set.filter named (Target.inChooserRange source chooser gs (another olds (Map.findWithDefault Set.empty slot fresh)))
-            options =
+        let options =
               Set.toList . Set.fromList $
                 do
                   (slot, olds) <- Map.toList current
@@ -3736,6 +3758,31 @@ changeTargetsFor count named selection source chooser controller oid = do
           first : _ -> do
             answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid asked)
             rebind (reaimDivisions chooser oid Map.empty) (if Foldable.elem answer options then answer else first)
+      -- docs/decisions/whether-changing-the-target-keeps-one-target.md: each
+      -- OPTION moves every slot to one recipient legal in all of them, matched
+      -- by referent since two slots can tag it differently, with CR 115.7e's
+      -- final set legal. So one slot is asked for them all. No option means
+      -- nothing changes, a lone one is taken unasked, and an answer that is no
+      -- option takes the first, as under One: the change is mandatory
+      -- (Torchling's ruling of 2007-02-01). The count comparison is a
+      -- REGRESSION FENCE: a spell targeting only one thing holds one target
+      -- per slot. data/scenarios/target's Torchling and Silver Wyvern cases
+      -- prove the rest.
+      ChangeCount.EveryAlike -> Foldable.for_ (Map.lookupMin (Map.mapWithKey swapsIn current)) $ \(asked, offered) -> do
+        let options = Map.mapMaybe alike (Map.fromSet id offered)
+            alike new = do
+              picked <- traverse (fmap Set.singleton . Foldable.find (Recipient.sameReferent new)) (Map.mapWithKey swapsIn current)
+              Monad.guard (fmap Set.size picked == fmap Set.size current && Foldable.all Set.null (refused picked gs))
+              pure picked
+        case Map.elems options of
+          [] -> pure ()
+          [only] -> rebind (changeDivisions chooser oid) only
+          first : _ -> do
+            answer <- Game.choose (Prompt.ChooseTargets (Decide.deciderFor chooser gs) chooser oid (Map.singleton asked (1, Map.keysSet options)))
+            let chosen = do
+                  new <- Set.lookupMin =<< Map.lookup asked answer
+                  Map.lookup new options
+            rebind (changeDivisions chooser oid) (Maybe.fromMaybe first chosen)
       ChangeCount.Every | selection == CardSelection.AtRandom -> do
         let offer slot old = (Natural.length old, Set.toAscList (Target.inChooserRange source chooser gs (Set.filter named (Map.findWithDefault Set.empty slot fresh))))
             asked = Map.filter (\(n, offered) -> Natural.length offered >= n) (Map.mapWithKey offer current)
@@ -4425,7 +4472,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- whether the amount ends at 0: a gain only replaced with nothing can still
         -- be chosen (Invigorate's ruling of 2020-08-07). The loss is
         -- docs/decisions/whether-a-player-may-choose-a-loss-of-life-that-cannot-happen.md.
-        Effect.LoseLife payload -> noneCanChangeLife PlayerEffect.prohibitsLosingLife (LifeLoss.player payload)
+        Effect.LoseLife payload -> noneCanChangeLife (PlayerEffect.prohibitsLosingLife (LifeLoss.cause payload)) (LifeLoss.player payload)
         Effect.GainLife payload -> noneCanChangeLife PlayerEffect.prohibitsGainingLife (PlayerQuantity.player payload)
         Effect.ExchangeLifeTotals payload -> Maybe.isNothing (lifeExchange controller legal gs (LifeExchange.sides payload))
         Effect.ExchangeValues {} -> False
@@ -5530,7 +5577,7 @@ bindAmountSlot resolving slot n = bindOrDetach resolving slot (Binding.toAmount 
 barsLifeChange :: GameState.GameState -> PlayerId.PlayerId -> Integer -> Bool
 barsLifeChange gs pid delta = case compare delta 0 of
   GT -> PlayerEffect.prohibitsGainingLife pid gs
-  LT -> PlayerEffect.prohibitsLosingLife pid gs
+  LT -> PlayerEffect.prohibitsLosingLife LifeLossCause.ByEffect pid gs
   EQ -> False
 
 -- CR 701.12c: the two sides of a life exchange, each with the delta that takes

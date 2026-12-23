@@ -54,10 +54,6 @@
                                   "value": "target"
                                 },
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
                                   "type": "IsInZone",
                                   "value": "Battlefield"
                                 }

@@ -109,6 +109,7 @@
                       {
                         "type": "DealDamage",
                         "value": {
+                          "damaged": "damaged",
                           "parts": [
                             {
                               "quantity": {
@@ -135,7 +136,7 @@
                                 "value": [
                                   {
                                     "type": "IsBound",
-                                    "value": "target"
+                                    "value": "damaged"
                                   },
                                   {
                                     "type": "HasCardType",

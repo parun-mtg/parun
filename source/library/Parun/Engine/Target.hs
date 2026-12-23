@@ -102,6 +102,7 @@ import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnRole as TurnRole
 import qualified Parun.Types.Untargetable as Untargetable
+import qualified Parun.Types.VariableChoice as VariableChoice
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneScope as ZoneScope
 
@@ -275,6 +276,16 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       -- answers blank. The scenarios with "gone" and "source" in their names prove
       -- each reader this view feeds.
       sourceView = Maybe.fromMaybe (Projection.viewOfObjectGiven pcs grants source gs) (Count.orLastKnown (Projection.fullViewGiven pcs grants gs) gs source)
+      -- CR 202.3e / 601.2b: ahead of its X, a spell is asked at every mana value
+      -- the X could give it, so a protection reading one refuses only a
+      -- recipient no X reaches. The scenario
+      -- detonate-is-offered-where-only-its-announced-x-escapes-rebbec proves it.
+      sourceViews
+        | unannounced,
+          kind == StackObjectKind.Spell,
+          Maybe.isNothing (Binding.amountOf Binding.variableX (bindings <> foldMap Object.bindings (Game.lookupObject source gs))) =
+            PlayerEffect.proposedViews sourceView (aimedQualities pcs gs) source VariableChoice.Announced gs
+        | otherwise = [sourceView]
       -- An ability's controller is its own and not its source's (CR 113.8), so
       -- "abilities your opponents control" is asked of `perspective`. The
       -- scenario shielding-plax-lets-your-ability-resolve-once-an-opponent-takes-its-source
@@ -288,7 +299,7 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       keep recipient =
         not (sourceOnStack && Recipient.objectOf recipient == Just source)
           && Foldable.all (\you -> inRangeGiven grants you recipient gs) reach
-          && targetable kind pcs rowsOf perspective source sourceView gs recipient
+          && Foldable.any (\view -> targetable kind pcs rowsOf perspective source view gs recipient) sourceViews
           && not (Foldable.any stopped (Recipient.objectOf recipient))
       -- CR 101.2's printed prohibitions (Parun.Engine.TargetRestriction), asked
       -- of `kind` rather than of `source`: Dense Foliage stops a spell and not
@@ -915,6 +926,13 @@ hexproofQuality :: Keyword.Keyword -> Maybe (Maybe (Filter.Type.Filter Keyword.K
 hexproofQuality keyword = case keyword of
   Keyword.Hexproof quality -> Just quality
   _ -> Nothing
+
+-- CR 702.11d / 702.16b: the source qualities the battlefield's hexproof and
+-- protection abilities name, as one filter: the empty Or where there are none.
+aimedQualities :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword
+aimedQualities pcs gs =
+  let qualitiesOf keyword = Maybe.maybeToList (Monad.join (hexproofQuality keyword)) <> Maybe.maybeToList (Filter.protectionQuality keyword)
+   in Filter.Type.Or (Foldable.concatMap (Foldable.concatMap qualitiesOf . Map.keys . (\oid -> Projection.keywordsGiven pcs oid gs)) (Set.toAscList (GameState.battlefield gs)))
 
 -- Every base pool that is a function of the GAME STATE alone, taken once and
 -- shared by every slot of every ability in one enumeration (#1073). One field

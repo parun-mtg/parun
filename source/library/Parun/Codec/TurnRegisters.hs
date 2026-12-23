@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.AbilityTriggered as AbilityTriggered
+import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CastFromZone as CastFromZone
@@ -43,7 +44,7 @@ import qualified Parun.Types.TurnResume as TurnResume.Type
 codec :: Codec.Codec TurnRegisters.TurnRegisters
 codec =
   Fields.object $
-    ( \activePlayer phase remaining phasesReversed stack stackedIn priority passed combat events stackCaused scannedThrough damageScannedThrough turnNumber turnAnchor extraTurnUnderWay asTurnBegan endTurnSignal drawsThisTurn couldAttackThisTurn wouldCreateTokens wouldDraw activatedThisTurn activationsThisTurn castPermissionsUsedThisTurn rollModifiersUsedThisTurn freeCastsUsedThisTurn instructionsTakenThisTurn rollsThisTurn turnResume ->
+    ( \activePlayer phase remaining phasesReversed stack stackedIn priority passed combat events stackCaused scannedThrough damageScannedThrough turnNumber turnAnchor extraTurnUnderWay asTurnBegan endTurnSignal drawsThisTurn couldAttackThisTurn wouldCreateTokens wouldDraw activatedThisTurn activationsThisTurn castPermissionsUsedThisTurn rollModifiersUsedThisTurn freeCastsUsedThisTurn instructionsTakenThisTurn rollsThisTurn notedThisTurn turnResume ->
         TurnRegisters.MkTurnRegisters
           { TurnRegisters.activePlayer = activePlayer,
             TurnRegisters.phase = phase,
@@ -74,6 +75,7 @@ codec =
             TurnRegisters.freeCastsUsedThisTurn = freeCastsUsedThisTurn,
             TurnRegisters.instructionsTakenThisTurn = instructionsTakenThisTurn,
             TurnRegisters.rollsThisTurn = rollsThisTurn,
+            TurnRegisters.notedThisTurn = notedThisTurn,
             TurnRegisters.turnResume = turnResume,
             -- Loop-local (Parun.Types.LoopTrail).
             TurnRegisters.loopTrail = LoopTrail.empty
@@ -108,4 +110,5 @@ codec =
       <*> Fields.defaulted "freeCastsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set FreeCast.codec)) TurnRegisters.freeCastsUsedThisTurn
       <*> Fields.defaulted "instructionsTakenThisTurn" Seq.empty (Common.seq AbilityTriggered.codec) TurnRegisters.instructionsTakenThisTurn
       <*> Fields.defaulted "rollsThisTurn" Seq.empty (Common.seq PastRoll.codec) TurnRegisters.rollsThisTurn
+      <*> Fields.defaulted "notedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set (Common.tuple Acquisition.codec Common.integer))) TurnRegisters.notedThisTurn
       <*> Fields.defaulted "turnResume" TurnResume.Type.AtStepStart TurnResume.codec TurnRegisters.turnResume

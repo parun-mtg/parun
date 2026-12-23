@@ -943,12 +943,12 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- CR 708.12's "ignoring any continuous effects", and the only site that
       -- fills the field: the card representing this object, read off
       -- Game.faceUpFaceOf so that CR 708.2a's substitution in Game.faceOf does not
-      -- reach it. Nothing where no card is behind the object -- a token, an
-      -- ability on the stack -- and Filter.RepresentedByCard is False there.
+      -- reach it. Nothing where no card is behind the object -- a token (CR 108.2b),
+      -- an ability on the stack -- and Filter.RepresentedByCard is False there.
       --
       -- NOT scoped to the battlefield: CR 708.12's read is of a card, which an
       -- object in any zone either has or has not.
-      Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}) (Game.faceUpFaceOf oid gs),
+      Filter.representedCard = fmap (\face -> (viewOfCard face) {Filter.doubleFaced = Game.isDoubleFacedCard oid gs}) (Monad.guard (Game.isCardObject oid gs) *> Game.faceUpFaceOf oid gs),
       -- CR 406.3's rider, and the only site that fills the field. NO zone
       -- conjunct beside it, unlike the line above: Object.exiledFaceDown is
       -- per-incarnation state that only the move into exile writes, and CR 400.7
@@ -2348,6 +2348,7 @@ noCharacteristics =
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
       PC.lethalDamage = Set.empty,
+      PC.notesExiled = False,
       -- CR 601.2b / 601.2f: no card, so no printed costs either.
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
@@ -2579,6 +2580,7 @@ baseCharacteristics printed oid gs = case printed of
               PC.tapCounts = Map.empty,
               PC.loyaltyIsToughness = False,
               PC.lethalDamage = Set.empty,
+              PC.notesExiled = False,
               -- CR 707.2: the cast-time costs printed in the rules text, copiable
               -- with it, so a card carrying a copy stamp or a conjured
               -- duplicate's values is cast with them (Game.castingFaceOf).

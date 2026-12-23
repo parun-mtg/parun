@@ -88,21 +88,10 @@
                                         "type": "Attacker",
                                         "value": {
                                           "creature": {
-                                            "type": "And",
-                                            "value": [
-                                              {
-                                                "type": "HasAttached",
-                                                "value": {
-                                                  "type": "IsSource"
-                                                }
-                                              },
-                                              {
-                                                "type": "IsAttackingPlayer",
-                                                "value": {
-                                                  "type": "Opponent"
-                                                }
-                                              }
-                                            ]
+                                            "type": "HasAttached",
+                                            "value": {
+                                              "type": "IsSource"
+                                            }
                                           }
                                         }
                                       }
@@ -112,6 +101,34 @@
                                         {
                                           "clauses": [
                                             {
+                                              "condition": {
+                                                "type": "Compares",
+                                                "value": {
+                                                  "comparison": "AtLeast",
+                                                  "measured": {
+                                                    "type": "Count",
+                                                    "value": {
+                                                      "aggregation": {
+                                                        "type": "Members"
+                                                      },
+                                                      "filter": {
+                                                        "type": "IsAttackingPlayer",
+                                                        "value": {
+                                                          "type": "Opponent"
+                                                        }
+                                                      },
+                                                      "scope": {
+                                                        "type": "OverBound",
+                                                        "value": "thatAttackingCreature"
+                                                      }
+                                                    }
+                                                  },
+                                                  "threshold": {
+                                                    "type": "Literal",
+                                                    "value": 1
+                                                  }
+                                                }
+                                              },
                                               "effects": [
                                                 {
                                                   "type": "ModifyTarget",
@@ -139,46 +156,36 @@
                                                   }
                                                 }
                                               ]
-                                            }
-                                          ]
-                                        }
-                                      ]
-                                    }
-                                  },
-                                  {
-                                    "condition": {
-                                      "type": "Attacks",
-                                      "value": {
-                                        "type": "Attacker",
-                                        "value": {
-                                          "creature": {
-                                            "type": "And",
-                                            "value": [
-                                              {
-                                                "type": "HasAttached",
+                                            },
+                                            {
+                                              "condition": {
+                                                "type": "Compares",
                                                 "value": {
-                                                  "type": "IsSource"
-                                                }
-                                              },
-                                              {
-                                                "type": "Not",
-                                                "value": {
-                                                  "type": "IsAttackingPlayer",
-                                                  "value": {
-                                                    "type": "Opponent"
+                                                  "comparison": "LessThan",
+                                                  "measured": {
+                                                    "type": "Count",
+                                                    "value": {
+                                                      "aggregation": {
+                                                        "type": "Members"
+                                                      },
+                                                      "filter": {
+                                                        "type": "IsAttackingPlayer",
+                                                        "value": {
+                                                          "type": "Opponent"
+                                                        }
+                                                      },
+                                                      "scope": {
+                                                        "type": "OverBound",
+                                                        "value": "thatAttackingCreature"
+                                                      }
+                                                    }
+                                                  },
+                                                  "threshold": {
+                                                    "type": "Literal",
+                                                    "value": 1
                                                   }
                                                 }
-                                              }
-                                            ]
-                                          }
-                                        }
-                                      }
-                                    },
-                                    "modal": {
-                                      "modes": [
-                                        {
-                                          "clauses": [
-                                            {
+                                              },
                                               "effects": [
                                                 {
                                                   "type": "LoseLife",

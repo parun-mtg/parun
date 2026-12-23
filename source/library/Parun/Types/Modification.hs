@@ -503,4 +503,8 @@ data Modification ability
   | -- | CR 120.6 / 704.5g: lethal damage to this creature is read as the
     -- LethalDamage says.
     LethalDamage LethalDamage.LethalDamage
+  | -- | CR 607.2e: this permanent notes the mana value of each card put into
+    -- exile (Bell Borca, Spectral Sergeant), read by
+    -- Parun.Engine.Event.Record.noteExiled.
+    NotesExiled
   deriving (Eq, Ord, Show)

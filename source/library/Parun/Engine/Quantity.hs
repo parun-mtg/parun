@@ -94,6 +94,7 @@ import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
+import qualified Parun.Types.NoteReading as NoteReading
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectDamage as ObjectDamage
@@ -470,10 +471,10 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- is the proof.
         --
         -- Terminating: the payload is a strictly smaller subterm.
-        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile inner) ->
+        Quantity.AgainstExiledPile (AgainstExiledPile.MkAgainstExiledPile pile criterion inner) ->
           case Filter.source context of
             Nothing -> Nothing
-            Just src -> fmap Foldable.sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs))
+            Just src -> fmap Foldable.sum (traverse (\o -> evaluateAgainst viewOf context gs announcedOn (Just o) (viewOf o) inner) (filter (matchesCard viewOf context criterion) (Game.linkedPile (Filter.perspective context) (Filter.reader context) (Count.readerAcquisition context src gs) pile src gs)))
         -- The arm above narrowed to ONE card, lastCardExiledWith's, so there is
         -- nothing to sum. Nothing when no linked card matches: "the last creature
         -- card exiled with it" is then no card at all.
@@ -862,15 +863,22 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.ChosenSubtypes -> fmap (\oid -> maybe 0 (toInteger . Foldable.length) (Game.choiceWithLastKnown Chosen.Subtype (Count.readerAcquisition context oid gs) oid gs)) mOid
         -- CR 607.2e: the source's note, Nothing where none was noted (CR
         -- 607.5a), which a comparison reads as False and a life gain as none.
-        Quantity.NotedNumber Nothing -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
+        Quantity.NotedNumber NoteReading.Latest -> case Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs)) of
           Just (Noted.NotedNumber n) -> Just n
           _ -> Nothing
         -- CR 607.1 / 109.5: the running total for the one player named, so a
         -- new controller reads none of what the old one lost (Soulgorger
         -- Orgg).
-        Quantity.NotedNumber (Just ref) -> case (playersOf ref, Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs))) of
+        Quantity.NotedNumber (NoteReading.TotalFor ref) -> case (playersOf ref, Filter.source context >>= (\x -> Map.lookup x (GameState.notes gs))) of
           (Just [pid], Just (Noted.NotedTally tally)) -> Map.lookup pid tally
           _ -> Nothing
+        -- CR 607.2e / 607.5: only what the ability the source has now noted,
+        -- so a permanent that becomes a copy again starts over.
+        Quantity.NotedNumber NoteReading.GreatestThisTurn -> do
+          src <- Filter.source context
+          let acquisition = Count.readerAcquisition context src gs
+          noted <- Map.lookup src (Turn.keyedThisTurn Set.union TurnRegisters.notedThisTurn gs)
+          Set.lookupMax (Set.map snd (Set.filter ((== acquisition) . fst) noted))
         -- CR 702.191a's amount, the arm above's read one field over and a COUNT
         -- rather than a 0/1: rule 702.191a's "the amount of mana spent to cast that
         -- spell". Zero for a spell cast for no mana, which is an ordinary answer.
@@ -2339,8 +2347,11 @@ greatestOfOneValue stored =
 lastCardExiledWith :: Count.ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Maybe ObjectId.ObjectId
 lastCardExiledWith viewOf context gs criterion = do
   src <- Filter.source context
-  let matching o = maybe False (\view -> Filter.matches context view criterion) (viewOf o)
-  Game.lastExiled (filter matching (Game.linkedPile Nothing (Filter.reader context) (Count.readerAcquisition context src gs) ExiledPile.OwnAbilities src gs)) gs
+  Game.lastExiled (filter (matchesCard viewOf context criterion) (Game.linkedPile Nothing (Filter.reader context) (Count.readerAcquisition context src gs) ExiledPile.OwnAbilities src gs)) gs
+
+-- Does this linked card match the filter naming which of the pile count?
+matchesCard :: Count.ViewOf -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> Bool
+matchesCard viewOf context criterion = maybe False (\view -> Filter.matches context view criterion) . viewOf
 
 -- CR 901.11b: is this event one of these players planeswalking to this card?
 walkedTo :: [PlayerId.PlayerId] -> ObjectId.ObjectId -> GameEvent.GameEvent -> Bool

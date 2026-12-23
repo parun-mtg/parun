@@ -58,19 +58,6 @@
                                   "value": "target"
                                 },
                                 {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Planeswalker"
-                                    }
-                                  ]
-                                },
-                                {
                                   "type": "IsInZone",
                                   "value": "Battlefield"
                                 }

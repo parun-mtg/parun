@@ -42,7 +42,7 @@
                               "type": "GainsKeyword",
                               "value": {
                                 "duration": {
-                                  "type": "UntilEndOfTurn"
+                                  "type": "Indefinite"
                                 },
                                 "keyword": {
                                   "type": "Haste"

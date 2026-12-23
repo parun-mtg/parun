@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Adarkar Wastes",
+            "label": "w1"
+          },
+          {
+            "card": "Adarkar Wastes",
+            "label": "w2"
+          },
+          {
+            "card": "Adarkar Wastes",
+            "label": "w3"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Jace, the Perfected Mind",
+            "label": "jace"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 4,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2h Adarkar Wastes' damage leaves too little life for Jace (control)",
+  "note": "The first file's board at 4 life: 1 to the {U} and 2 to the {U/P} leave 1.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $jace",
+            "ActivateManaAbility $w1",
+            "ActivateManaAbility $w2",
+            "ActivateManaAbility $w3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

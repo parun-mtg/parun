@@ -1,0 +1,87 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Elves of Deep Shadow",
+            "label": "elf",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "cel",
+            "ready": true
+          },
+          {
+            "card": "Ancient Tomb",
+            "label": "tomb"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Gray Ogre",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 2,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a Ancient Tomb's damage comes after Blood Celebrant's life is paid",
+  "note": "At 2 life the Elves take one and the Celebrant asks for the other; the Tomb's 2 can come last, leaving alice at -2 with Gray Ogre cast (CR 704.5a has her lose afterwards). The -control file starts at 1 life.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $elf",
+            "ActivateManaAbility $cel",
+            "ActivateManaAbility $tomb"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

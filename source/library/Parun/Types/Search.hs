@@ -165,8 +165,9 @@ data Search = MkSearch
     -- 2026-10-26, text "Search" with "from (their|your) (hand|graveyard|library)
     -- this way", finds no card asking after another zone.
     handSlot :: Maybe SlotName.SlotName,
-    -- | CR 608.2c: the slot bound to each player whose library this search
-    -- really looked through (CR 101.2), for a later clause's "If you search your
+    -- | CR 608.2c: the slot bound to each player whose library this search,
+    -- or an earlier one of the resolution binding it, really looked through (CR
+    -- 101.2), for a later clause's "If you search your
     -- library this way": Aether Searcher's shuffle (Effect.Shuffle over it),
     -- Prishe's Wanderings' reflexive.
     librarySlot :: Maybe SlotName.SlotName,

@@ -250,11 +250,10 @@ data Keyword
     -- commander ninjutsu is its `variant`, which also functions from the command
     -- zone.
     --
-    -- Rule 702.49a's "Reveal this card from your hand" is not a component of the
-    -- minted cost. CR 602.2a reveals the card anyway -- the ability is activated
-    -- from a hidden zone -- and CR 701.20a gives the two reveals the same
-    -- duration, so a second one would only reveal an already revealed card.
-    -- Parun.Engine.Activate.revealIfHidden is where it happens.
+    -- Rule 702.49a's "Reveal this card from your hand" is a component of the
+    -- minted cost, so the card has to be there still as it is paid (CR 118.3).
+    -- It reveals nothing itself: CR 602.2a has revealed the card by then
+    -- (Parun.Engine.Activate.revealIfHidden), for the same time (CR 701.20a).
     Ninjutsu (Ninjutsu.Ninjutsu Keyword)
   | -- | 702.50a: two spell abilities -- "for the rest of the game, you can't
     -- cast spells", and a delayed triggered ability that copies this spell

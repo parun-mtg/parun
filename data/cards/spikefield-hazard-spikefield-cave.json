@@ -55,10 +55,6 @@
                                   "value": "damaged"
                                 },
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                {
                                   "type": "IsInZone",
                                   "value": "Battlefield"
                                 }

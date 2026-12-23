@@ -95,7 +95,8 @@
                       "effect": {
                         "type": "Cant",
                         "value": {
-                          "type": "LoseLife"
+                          "type": "LoseLife",
+                          "value": {}
                         }
                       },
                       "players": {

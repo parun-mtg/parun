@@ -90,7 +90,10 @@
                           }
                         },
                         "threshold": {
-                          "type": "NotedNumber"
+                          "type": "NotedNumber",
+                          "value": {
+                            "type": "Latest"
+                          }
                         }
                       }
                     },

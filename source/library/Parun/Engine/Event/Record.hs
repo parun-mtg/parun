@@ -18,6 +18,7 @@ import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.Projection as Projection
@@ -27,6 +28,7 @@ import qualified Parun.Engine.Restamp as Restamp
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Arrival as Arrival
 import qualified Parun.Types.ArrivalEnd as ArrivalEnd
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
@@ -46,6 +48,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -187,27 +190,64 @@ sampleControl = do
 recordEventOver :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 recordEventOver sample event gs =
   let group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
-   in ( Game.overTurn
-          ( \registers ->
-              registers
-                { TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event}
+      noted = noteExiled sample event gs
+   in -- Forced, or an unread map would hold every board of the turn.
+      seq noted $
+        ( Game.overTurn
+            ( \registers ->
+                registers
+                  { TurnRegisters.events = TurnRegisters.events (GameState.turn gs) |> LoggedEvent.MkLoggedEvent {LoggedEvent.group = group, LoggedEvent.event = event},
+                    TurnRegisters.notedThisTurn = noted
+                  }
+            )
+            (involveActedOn event (exposeShown event gs))
+        )
+          { GameState.bookkeeping =
+              (GameState.bookkeeping gs)
+                { Bookkeeping.nextEventGroup =
+                    if Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) == 0
+                      then EventGroup.next group
+                      else group
+                },
+            GameState.snapshots =
+              (GameState.snapshots gs)
+                { Snapshots.battlefieldWhenTriggered =
+                    Map.Lazy.insert group sample (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
                 }
-          )
-          (involveActedOn event (exposeShown event gs))
-      )
-        { GameState.bookkeeping =
-            (GameState.bookkeeping gs)
-              { Bookkeeping.nextEventGroup =
-                  if Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) == 0
-                    then EventGroup.next group
-                    else group
-              },
-          GameState.snapshots =
-            (GameState.snapshots gs)
-              { Snapshots.battlefieldWhenTriggered =
-                  Map.Lazy.insert group sample (Snapshots.battlefieldWhenTriggered (GameState.snapshots gs))
-              }
-        }
+          }
+
+-- CR 607.2e: TurnRegisters.notedThisTurn once `event` is recorded:
+-- each permanent whose static ability notes the cards put into exile
+-- (Modification.NotesExiled) also has the mana value of each card the event put
+-- there, read off the card in exile and not where it came from (Bell Borca's
+-- ruling, 2020-11-10), so 0 face down (CR 406.3a). A token is no card (CR
+-- 108.2b), and CR 400.8's re-exiled card has just been exiled.
+--
+-- `sample` is the battlefield as the event leaves it. A permanent entering
+-- beside one whose entry exiles the card notes nothing: the projection leaves
+-- out the abilities of what is still entering (Projection.boardAsEntering). The
+-- scenario cr-607-2e-a-card-exiled-as-it-enters-beside-another-is-not-noted
+-- proves it.
+noteExiled :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameEvent.GameEvent -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, Integer))
+noteExiled sample event gs =
+  let standing = TurnRegisters.notedThisTurn (GameState.turn gs)
+      arrival zc = if ZoneChange.to zc == Zone.Exile then [ZoneChange.object zc] else []
+      exiled = filter (\oid -> Game.isCardObject oid gs) $ case event of
+        GameEvent.Moved m -> arrival (Moved.change m)
+        GameEvent.CardArrived zc -> arrival zc
+        -- Nor GameEvent.ArrivedUnseen, which nothing sees arrive:
+        -- docs/decisions/whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md.
+        _ -> []
+      notes modification = case modification of
+        Modification.NotesExiled -> True
+        _ -> False
+      noting = Map.keys (Map.filter (PC.notesExiled . BattlefieldCandidate.characteristics) sample)
+      numbers = fmap (\oid -> Maybe.fromMaybe 0 (Filter.manaValue (Projection.viewOfObject oid gs))) exiled
+      note oid = Map.insertWith Set.union oid (Set.fromList (fmap ((,) (Game.acquisitionOf oid gs)) numbers))
+   in -- The gate, so that an exile no permanent notes projects no board.
+      if Foldable.null exiled || not (Projection.grantInForce notes gs)
+        then standing
+        else Foldable.foldr note standing noting
 
 -- CR 801.16: every object an event acts on is involved in whatever the game is
 -- doing, so under limited range its controller is stamped (Game.involve) --
@@ -406,17 +446,17 @@ arrangedAlready cards gs =
 -- CR 614.12b / 608.2f: run a one-member-at-a-time move of `members` onto the
 -- battlefield with every member not yet moved visible to the entry choices of
 -- the ones moved before it (Scratch.enteringPending). `under` is the player
--- they enter under, Nothing for each member's owner -- changeZoneEnteringIn's
+-- each enters under, Nothing for its owner -- changeZoneEnteringIn's
 -- reading of the same move. Saved and restored, so a move nested inside an
 -- entry leaves the outer one's members pending. The outermost scope also
 -- notes the first id it mints (Scratch.enteringSince, CR 614.13a).
-amongPending :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game a -> Game.Type.Game a
+amongPending :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> [ObjectId.ObjectId] -> Game.Type.Game a -> Game.Type.Game a
 amongPending under members body = do
   gs <- State.get
   let saved = Scratch.enteringPending (GameState.scratch gs)
       savedSince = Scratch.enteringSince (GameState.scratch gs)
       since = Maybe.fromMaybe (Bookkeeping.nextObjectId (GameState.bookkeeping gs)) savedSince
-      enteringUnder member = fmap (\obj -> (member, Maybe.fromMaybe (Object.owner obj) under)) (Game.lookupObject member gs)
+      enteringUnder member = fmap (\obj -> (member, Maybe.fromMaybe (Object.owner obj) (under member))) (Game.lookupObject member gs)
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = saved <> Map.fromList (Maybe.mapMaybe enteringUnder members), Scratch.enteringSince = Just since}})
   result <- body
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.enteringPending = saved, Scratch.enteringSince = savedSince}})
@@ -467,10 +507,10 @@ amongPending under members body = do
 -- one card per batch, does not call it. The cr-616-1 Second Harvest pair in
 -- data/scenarios/entry-replacement proves the token road, and its cr-616-1
 -- Foggy Swamp Visions pair a ForEach's separate creations (enteringAtOnce).
-orderEntries :: Maybe PlayerId.PlayerId -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+orderEntries :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
 orderEntries under arriving members = do
   gs <- State.get
-  let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) under) (Game.lookupObject oid gs)
+  let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) (under oid)) (Game.lookupObject oid gs)
       seated = do
         oid <- members
         Just seat <- [seatOf oid]

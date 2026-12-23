@@ -152,6 +152,7 @@ codec abilityCodec =
           Arm.payload "Intensify" Quantity.codec Modification.Intensify (\x -> case x of Modification.Intensify y -> Just y; _ -> Nothing),
           Arm.nullary "LoyaltyIsToughness" Modification.LoyaltyIsToughness,
           Arm.payload "LethalDamage" LethalDamage.codec Modification.LethalDamage (\x -> case x of Modification.LethalDamage y -> Just y; _ -> Nothing),
+          Arm.nullary "NotesExiled" Modification.NotesExiled,
           Arm.optionalPayload "Goaded" PlayerId.codec Modification.Goaded (\x -> case x of Modification.Goaded y -> Just y; _ -> Nothing)
         ]
 
@@ -205,5 +206,6 @@ tagOf x = case x of
   Modification.TapsCounting {} -> "TapsCounting"
   Modification.Intensify {} -> "Intensify"
   Modification.LoyaltyIsToughness {} -> "LoyaltyIsToughness"
+  Modification.NotesExiled -> "NotesExiled"
   Modification.LethalDamage {} -> "LethalDamage"
   Modification.Goaded {} -> "Goaded"

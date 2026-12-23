@@ -2568,18 +2568,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
-  -- Unprinted: one target of several changed at random (ChangeTargets'
-  -- AtRandom under ChangeCount.One), which would leave which target changes
-  -- undrawn; Grip of Chaos reselects a single target.
-  Spec.it s "no card changes one target at random" $ do
+  -- Unprinted: one target of several, or every target alike, changed at random
+  -- (ChangeTargets' AtRandom under ChangeCount.One or EveryAlike), neither of
+  -- which draws; Grip of Chaos reselects a single target.
+  Spec.it s "no card changes one target, or every target alike, at random" $ do
     ps <- S.allPrintings s corpus
-    let oneAtRandom effect = case effect of
-          Effect.ChangeTargets x -> ChangeTargets.count x == ChangeCount.One && ChangeTargets.selection x == CardSelection.AtRandom
+    let undrawn effect = case effect of
+          Effect.ChangeTargets x -> ChangeTargets.count x /= ChangeCount.Every && ChangeTargets.selection x == CardSelection.AtRandom
           _ -> False
-        offends = Foldable.any (Foldable.any oneAtRandom . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
-    Spec.assertEqWith s "a random change of targets changes every target" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
-    -- Not vacuous: a doctored one-target Grip of Chaos offends.
-    Spec.assertBool s (oneAtRandom (Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) ChangeCount.One Nothing [] CardSelection.AtRandom))) "a random one-target change offends"
+        offends = Foldable.any (Foldable.any undrawn . CardSpec.cardAuthoredEffects) . Card.Type.faces . Printing.card
+    Spec.assertEqWith s "a random change of targets draws each target apart" (fmap (S.nameOf . Printing.card) (filter offends ps)) []
+    -- Not vacuous: a doctored Grip of Chaos offends under either count.
+    let doctored count = Effect.ChangeTargets (ChangeTargets.MkChangeTargets (ObjectRef.InSlot Binding.castSpell) count Nothing [] CardSelection.AtRandom)
+    Spec.assertBool s (undrawn (doctored ChangeCount.One)) "a random one-target change offends"
+    Spec.assertBool s (undrawn (doctored ChangeCount.EveryAlike)) "a random change of every target alike offends"
   -- Unprinted: several copies of names chosen from a list (NamedCopySource.Unchosen
   -- with a count other than one); Garth One-Eye copies one.
   Spec.it s "no card copies more than one unchosen name" $ do
@@ -4374,6 +4376,31 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         states = Foldable.any (Foldable.any printed . Face.oracleText) . Card.Type.faces . Printing.card . fst
     Spec.assertBool s (not (Foldable.null subjects)) "the pool has an and/or search to lint"
     Spec.assertEqWith s "each says it shuffles only if the library was searched" (fmap (S.nameOf . Printing.card . fst) (filter (not . states) subjects)) []
+  -- Unprinted: CR 110.2a's division on anything but a move onto the battlefield.
+  -- Create, CreateCopy and Meld read no EntryRiders.under, and an exile's names
+  -- one exiler.
+  Spec.it s "no effect divides control of what it moves unless it puts it onto the battlefield" $ do
+    let divides riders = case EntryRiders.under riders of
+          EntryController.Divided _ -> True
+          _ -> False
+        divided effect = case effect of
+          Effect.MoveToZone move -> divides (MoveToZone.riders move)
+          _ -> False
+        offends effect = case effect of
+          Effect.MoveToZone move -> divided effect && MoveToZone.zone move /= Zone.Battlefield
+          Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _) -> divides riders
+          Effect.CreateCopy (CreateCopy.MkCreateCopy _ _ riders _ _ _ _ _) -> divides riders
+          Effect.Meld (Meld.MkMeld _ _ riders) -> divides riders
+          _ -> False
+        effectsOf entry = Foldable.concatMap (Foldable.toList . CardSpec.surveyedResolutionEffects) (snd entry)
+        exiling effect = case effect of
+          Effect.MoveToZone move -> Effect.MoveToZone move {MoveToZone.zone = Zone.Exile}
+          _ -> effect
+        dividing = Foldable.concatMap (filter divided . effectsOf) pool
+    -- Guards against a vacuous sweep. Rootweaver Druid is the card that prints one.
+    Spec.assertBool s (not (Foldable.null dividing)) "the pool has a move dividing control of what it puts onto the battlefield"
+    Spec.assertBool s (Foldable.all (offends . exiling) dividing) "the lint sees a doctored Rootweaver Druid"
+    Spec.assertEqWith s "a division rides a move onto the battlefield" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any offends . effectsOf) pool)) []
   Spec.it s "no Create names an instructed player in its entry rider" $ do
     let offends effect = case effect of
           Effect.Create (Create.MkCreate _ _ riders _ _ _ _ _ _ _ _) -> EntryRiders.under riders /= EntryRiders.under EntryRiders.defaultValue && EntryRiders.under riders /= EntryController.Stated Nothing

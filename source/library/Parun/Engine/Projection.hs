@@ -94,6 +94,7 @@ import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
 import qualified Parun.Types.CombatDamageOption as CombatDamageOption
 import qualified Parun.Types.Compares as Compares
+import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -297,6 +298,7 @@ layer m = case m of
   -- applies after every layer, with CR 613.11's rules-modifying effects.
   Modification.Intensify _ -> Layer.Rules
   Modification.LoyaltyIsToughness -> Layer.Rules
+  Modification.NotesExiled -> Layer.Rules
   Modification.LethalDamage _ -> Layer.Rules
   -- CR 613.11: goaded is a designation (CR 701.15b), a rules change and not a
   -- characteristic.
@@ -439,13 +441,17 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
             -- 406.1: the card types of the exiled cards the group admits, the
             -- granter's pile among them (Mirror Golem). CR 702.16a / 613.1f:
             -- the receiver's own colours, as layer 5 left them, for "each of
-            -- its colors" (Earnest Fellowship).
+            -- its colors" (Earnest Fellowship). CR 202.3: the mana values of
+            -- the permanents the group admits, a permanent's X being 0 (CR
+            -- 202.3e; Rebbec, Architect of Ascension).
             admitted group = Seq.filter (\v -> Filter.matches context v group)
             shared trait anchor = case (trait, anchor) of
               (Trait.Color, Anchor.Evaluated) ->
                 Just (fmap Filter.Type.HasColor (Set.toList (PC.colors receiver)))
               (Trait.Color, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasColor (Set.toList (foldMap Filter.colors (admitted group (Filter.battlefieldViews context)))))
+              (Trait.ManaValue, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.Permanents SelfInclusion.IncludesCandidate group) ->
+                Just (fmap (Filter.Type.Measures . Measures.MkMeasures Measure.ManaValue Comparison.Exactly . Operand.Literal) (Set.toList (foldMap (foldMap Set.singleton . Filter.manaValue) (admitted group (Filter.battlefieldViews context)))))
               (Trait.CardType among, Anchor.AnyObject GroupQuantifier.AnyMember AnchorPool.ExiledCards SelfInclusion.IncludesCandidate group) ->
                 Just (fmap Filter.Type.HasCardType (Set.toList (foldMap (Filter.cardTypesAmong among) (admitted group (Filter.exiledViews context)))))
               _ -> Nothing
@@ -1136,6 +1142,9 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- nothing.
         Modification.LoyaltyIsToughness ->
           pc {PC.loyaltyIsToughness = True}
+        -- CR 607.2e: a bare marker, read as a card is put into exile.
+        Modification.NotesExiled ->
+          pc {PC.notesExiled = True}
         -- CR 120.6 / 704.5g: a marker, read wherever lethal damage is.
         Modification.LethalDamage reading ->
           pc {PC.lethalDamage = Set.insert reading (PC.lethalDamage pc)}
@@ -1374,6 +1383,7 @@ cardTypesAfter m types = case m of
   Modification.TapsCounting {} -> types
   Modification.Intensify _ -> types
   Modification.LoyaltyIsToughness -> types
+  Modification.NotesExiled -> types
   Modification.LethalDamage _ -> types
   Modification.Goaded _ -> types
   Modification.LandSubtype {} -> types
@@ -2706,6 +2716,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         Modification.AssignCombatDamageAs {} -> Just m
         Modification.Intensify n -> fmap Modification.Intensify (freeze n)
         Modification.LoyaltyIsToughness -> Just m
+        Modification.NotesExiled -> Just m
         Modification.LethalDamage _ -> Just m
         -- CR 701.15b / 608.2h: the goader is the resolving ability's
         -- controller, the context's perspective, fixed now so a goad
@@ -2771,6 +2782,7 @@ quantitiesOf m = case m of
   Modification.AssignCombatDamageAs {} -> []
   Modification.Intensify n -> [n]
   Modification.LoyaltyIsToughness -> []
+  Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
 
@@ -2828,6 +2840,7 @@ referenceQuery m = case m of
   Modification.AssignCombatDamageAs {} -> Nothing
   Modification.Intensify _ -> Nothing
   Modification.LoyaltyIsToughness -> Nothing
+  Modification.NotesExiled -> Nothing
   Modification.LethalDamage _ -> Nothing
   Modification.Goaded _ -> Nothing
 
@@ -2927,6 +2940,7 @@ setsLandSubtype m = case m of
   -- Not a characteristic at all.
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -4662,6 +4676,7 @@ removesAbilities m = case m of
   Modification.TapsCounting {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
   Modification.ChangeWord {} -> False
@@ -6293,6 +6308,8 @@ modificationWrites m = case m of
   -- Writes PC.intensity, which no Aspect names: no Filter atom reads it.
   Modification.Intensify _ -> Set.empty
   Modification.LoyaltyIsToughness -> Set.singleton Keywords
+  -- Writes PC.notesExiled, which no Filter atom reads.
+  Modification.NotesExiled -> Set.empty
   -- Writes PC.lethalDamage, which no Filter atom reads.
   Modification.LethalDamage _ -> Set.empty
   -- Writes PC.goadedBy, which Filter.IsGoaded reads and Aspect has no finer
@@ -6371,6 +6388,7 @@ modificationReads m = case m of
   Modification.TapsCounting {} -> Set.empty
   Modification.Intensify n -> quantityReads n
   Modification.LoyaltyIsToughness -> Set.empty
+  Modification.NotesExiled -> Set.empty
   Modification.LethalDamage _ -> Set.empty
   Modification.Goaded _ -> Set.empty
   Modification.LandSubtype {} -> Set.empty
@@ -8604,6 +8622,7 @@ grantsKeywordWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -8694,6 +8713,7 @@ grantsMintingType m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 
@@ -8797,6 +8817,7 @@ grantsAbilityWhere p m = case m of
   Modification.AssignCombatDamageAs {} -> False
   Modification.Intensify _ -> False
   Modification.LoyaltyIsToughness -> False
+  Modification.NotesExiled -> False
   Modification.LethalDamage _ -> False
   Modification.Goaded _ -> False
 

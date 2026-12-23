@@ -79,7 +79,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4, 610.3 whole card: a creature entering while two or more other creatures are on the battlefield is exiled; it returns when Portcullis leaves",
+  "description": "CR 603.4, 603.7a whole card: a creature entering while two or more other creatures are on the battlefield is exiled; it returns when Portcullis leaves",
   "note": "Alice has Portcullis and Hill Giant; her first Grizzly Bears enters with one other creature (stays), her second with two (exiled). Bob Naturalizes Portcullis and the exiled Bears returns.",
   "timeline": [
     {

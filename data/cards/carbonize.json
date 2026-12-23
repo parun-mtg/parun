@@ -70,6 +70,28 @@
                     }
                   },
                   {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsBound",
+                              "value": "target"
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            }
+                          ]
+                        }
+                      },
+                      "slot": "creature"
+                    }
+                  },
+                  {
                     "type": "Replace",
                     "value": {
                       "duration": {
@@ -85,11 +107,7 @@
                               "value": [
                                 {
                                   "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
+                                  "value": "creature"
                                 },
                                 {
                                   "type": "IsInZone",

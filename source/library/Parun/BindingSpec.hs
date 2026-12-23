@@ -77,6 +77,7 @@ sampleSnapshot =
       PC.tapCounts = Map.empty,
       PC.loyaltyIsToughness = False,
       PC.lethalDamage = Set.empty,
+      PC.notesExiled = False,
       PC.additionalCosts = [],
       PC.additionalCostChoices = [],
       PC.optionalCosts = [],

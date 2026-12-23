@@ -108,7 +108,6 @@ import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryBlock as EntryBlock
-import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
@@ -242,7 +241,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
       -- whose earlier parts it does not show. What was in force there applies to
       -- each member's entry though it has since gone, and what has arrived since
       -- does not (CR 614.4, 614.17a).
-      moveOne (under, putter) mAttack mBlocked frozen before asOf (sofar, acc) (target, (position, above)) = do
+      moveOne mover mAttack mBlocked frozen before asOf (sofar, acc) (target, (position, above)) = do
+        let (under, putter) = mover target
         hosted <- chosenHost (Maybe.fromMaybe controller under) frozen asOf sofar target
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
@@ -536,22 +536,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- CR 508.4's rider, read ONCE off the same pre-move board for
           -- mBlocked's reason.
           let mAttack = Common.entryAttack legal resolving entry before
-              -- CR 110.2a: whose control the objects enter under (Nothing for
-              -- each one's owner, whom the funnel names), and who puts them
-              -- there (Nothing for that same player, Holder.Putter). The
-              -- instructed player is the resolving controller unless the rider
-              -- names another (Endless Whispers' "that player", Thieves'
-              -- Auction's loop member) or each owner (Living Death); a stated
-              -- control leaves the resolving controller the putter (Verdant
-              -- Mastery, undying). Read once, off the pre-move board. A
-              -- reference naming no one player names nobody, so nothing moves
-              -- (CR 101.3).
-              seat = Common.oneSeat legal resolving source controller before
-              handover = case EntryRiders.under entry of
-                EntryController.Instructed who -> fmap (\pid -> (Just pid, Nothing)) (seat who)
-                EntryController.EachOwner -> Just (Nothing, Nothing)
-                EntryController.Stated Nothing -> Just (Nothing, Just controller)
-                EntryController.Stated (Just who) -> fmap (\pid -> (Just pid, Just controller)) (seat who)
+              -- CR 110.2a: whose control each object enters under and who puts
+              -- it there. Read once, off the pre-move board.
+              handover = Common.entryHandover legal resolving source controller before (EntryRiders.under entry)
           -- ONE event, which is what Event.simultaneously stamps on everything the
           -- fold records: CR 608.2f processes an action taken on multiple objects
           -- simultaneously, and one opcode is one such action however many objects
@@ -600,7 +587,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- scenarios under data/scenarios/moves-together prove it.
           arrived <- case handover of
             Nothing -> pure []
-            Just mover@(under, _)
+            Just mover
               | oneAtATime -> fmap Foldable.concat . Traversable.for arrivals $ \arrival -> do
                   now <- State.get
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
@@ -609,10 +596,10 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                   -- CR 616.1 / 101.4c: the order the members' entries apply in.
                   ordered <-
                     if zone == Zone.Battlefield
-                      then Event.orderEntries under (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
+                      then Event.orderEntries (fst . mover) (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
                       else pure (fmap fst arrivals)
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
-                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending under (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
+                  batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
                   -- CR 613.7m: the members that entered the battlefield together
                   -- take their stamps in APNAP order, each seat choosing its own.
                   -- Not on the one-at-a-time road above, whose cards enter at

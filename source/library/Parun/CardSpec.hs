@@ -3293,6 +3293,9 @@ namedTokens =
       -- Replicating Ring's "eight colorless snow artifact tokens named
       -- Replicated Ring".
       CardName.MkCardName (Text.pack "Replicated Ring"),
+      -- Toggo, Goblin Weaponsmith's "a colorless Equipment artifact token named
+      -- Rock".
+      CardName.MkCardName (Text.pack "Rock"),
       -- CR 111.10m's Royal Role (Besotted Knight).
       CardName.MkCardName (Text.pack "Royal"),
       -- Preston Garvey, Minuteman's "create a green Aura enchantment token named
@@ -3362,7 +3365,7 @@ tokenNameOffends token
 -- cards printing it, hand-kept for namedTokens' reason. Each must name every
 -- quality of the domain.
 protectionFromEach :: Set.Set CardName.CardName
-protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
+protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma's Will", "Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
 
 -- CR 702.16g's "protection from [A] and from [B]": the cards printing a list,
 -- which any subset of the domain satisfies. Council Guardian's per-colour
@@ -4523,8 +4526,9 @@ quantityKindFilters quantity = case quantity of
   -- AgainstSlot's answer: aiming the evaluation at CR 607.2a's linked cards
   -- does not stop the payload from naming a kind. The pile it aims at is
   -- listed as the IsExiledWithSource atom naming the same cards, refFilters'
-  -- EachCardInExiledPile posture.
-  Quantity.Type.AgainstExiledPile a -> (Unframed, Filter.Type.IsExiledWithSource (AgainstExiledPile.pile a)) : quantityKindFilters (AgainstExiledPile.quantity a)
+  -- EachCardInExiledPile posture, beside its own Filter, which no Count holds
+  -- and countFilters cannot see.
+  Quantity.Type.AgainstExiledPile a -> (Unframed, Filter.Type.IsExiledWithSource (AgainstExiledPile.pile a)) : (Unframed, AgainstExiledPile.filter a) : quantityKindFilters (AgainstExiledPile.quantity a)
   -- And its own Filter, which no Count holds and countFilters cannot see.
   Quantity.Type.AgainstLastCardExiledWith (AgainstLastCardExiledWith.MkAgainstLastCardExiledWith criterion inner) -> (Unframed, criterion) : quantityKindFilters inner
 
@@ -4699,6 +4703,7 @@ modificationFilters amounts modification = case modification of
   Modification.AssignCombatDamage _ -> []
   Modification.GrantsController _ -> []
   Modification.LoyaltyIsToughness -> []
+  Modification.NotesExiled -> []
   Modification.LethalDamage _ -> []
   Modification.Goaded _ -> []
   -- The permanent each keyword's cost sits on, card text like any other.

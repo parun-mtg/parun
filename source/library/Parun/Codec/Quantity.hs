@@ -40,6 +40,7 @@ import qualified Parun.Codec.ManaSpent as ManaSpent
 import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
 import qualified Parun.Codec.NameStickerTest as NameStickerTest
+import qualified Parun.Codec.NoteReading as NoteReading
 import qualified Parun.Codec.ObjectDamage as ObjectDamage
 import qualified Parun.Codec.PhaseSelector as PhaseSelector
 import qualified Parun.Codec.PlayerAction as PlayerAction
@@ -198,7 +199,7 @@ codec =
       Arm.nullary "ChosenColorsItIs" Quantity.ChosenColorsItIs,
       Arm.nullary "ChosenSubtypes" Quantity.ChosenSubtypes,
       Arm.optionalPayload "ChosenNumber" PlayerRef.codec Quantity.ChosenNumber (\x -> case x of Quantity.ChosenNumber y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "NotedNumber" PlayerRef.codec Quantity.NotedNumber (\x -> case x of Quantity.NotedNumber y -> Just y; _ -> Nothing),
+      Arm.payload "NotedNumber" NoteReading.codec Quantity.NotedNumber (\x -> case x of Quantity.NotedNumber y -> Just y; _ -> Nothing),
       -- CR 702.191a's amount, nothing on the wire for the same reason: the object is
       -- whichever one the quantity is evaluated against.
       Arm.payload "ManaSpent" ManaSpent.codec Quantity.ManaSpent (\x -> case x of Quantity.ManaSpent y -> Just y; _ -> Nothing),

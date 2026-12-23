@@ -163,26 +163,8 @@
                             "value": 1
                           },
                           "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Insect"
-                                },
-                                {
-                                  "type": "DeclaredAttackerThisCombat"
-                                },
-                                {
-                                  "type": "HeldBy",
-                                  "value": {
-                                    "holder": "Controller",
-                                    "relation": "You"
-                                  }
-                                }
-                              ]
-                            }
+                            "type": "InSlot",
+                            "value": "thoseAttackingCreatures"
                           }
                         }
                       }

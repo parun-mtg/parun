@@ -141,10 +141,19 @@ gathered pcs candidates gs =
       fromCommandZone source
         | Vanguard.functionsFromCommandZone source gs = Foldable.concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
-   in (UntapHold.Forbidden, stored UntapScope.UntapStep)
+   in (UntapHold.Forbidden, stored UntapScope.UntapStep <> heldWholeStep candidates gs)
         : (UntapHold.Never, stored UntapScope.AnyUntap)
         : Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
           <> Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
+
+-- CR 502.3 / 101.2: the `candidates` a stored row keeps from untapping in this
+-- untap step whoever controls them (UntapScope.WholeUntapStep: Blinding Beam,
+-- its ruling of 2013-06-07), so what holds another player's permanents back
+-- from an UntapHold.DuringOthersSteps untap.
+-- docs/decisions/whether-that-players-next-untap-step-holds-a-permanent-another-player-untaps-then.md
+-- says which wordings those are.
+heldWholeStep :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+heldWholeStep = RestrictedCreatures.prohibited (Prohibition.Untap UntapScope.WholeUntapStep)
 
 -- CR 502.3 / 101.2: which of `offered` untap, given the active player's
 -- `chosen` and the caps (UntapHold.AtMost) in force. Every cap holds at once
