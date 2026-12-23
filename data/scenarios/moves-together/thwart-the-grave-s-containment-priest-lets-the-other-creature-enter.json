@@ -56,7 +56,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2f / 614.12: Thwart the Grave returns Containment Priest and Soul Warden together, so the Priest does not exile the Warden",
+  "description": "CR 608.2f / 614.4: Thwart the Grave returns Containment Priest and Soul Warden together, so the Priest does not exile the Warden",
   "note": "Containment Priest's ruling of 2021-03-19: it does not affect creatures entering at the same time.",
   "timeline": [
     {
