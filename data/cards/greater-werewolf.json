@@ -68,12 +68,22 @@
                               "type": "Or",
                               "value": [
                                 {
-                                  "type": "BlockPartnerOfSource",
-                                  "value": "Blocker"
+                                  "type": "IsBlockPartnerOf",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Source"
+                                    },
+                                    "role": "Blocker"
+                                  }
                                 },
                                 {
-                                  "type": "BlockPartnerOfSource",
-                                  "value": "Attacker"
+                                  "type": "IsBlockPartnerOf",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Source"
+                                    },
+                                    "role": "Attacker"
+                                  }
                                 }
                               ]
                             }

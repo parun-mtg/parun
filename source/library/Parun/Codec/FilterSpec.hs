@@ -22,6 +22,7 @@ import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AnchorPool as AnchorPool
 import qualified Parun.Types.AttackWindow as AttackWindow
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.BoundMeasure as BoundMeasure
@@ -582,7 +583,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     Common.assertCodec
       s
       codec
-      (Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.BlockedBy (Filter.IsBound (SlotName.MkSlotName (Text.pack "target")))))
+      (Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.BlockedBy BlockRoads.AnyRoad (Filter.IsBound (SlotName.MkSlotName (Text.pack "target")))))
       " {\"type\":\"DeclaredThisCombat\",\"value\":{\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsBound\",\"value\":\"target\"}}} "
   Spec.it s "CouldAttackThisTurn" $
     Common.assertCodec
@@ -997,12 +998,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       (Filter.IsPairedWith (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"IsPairedWith\",\"value\":{\"type\":\"Bound\",\"value\":{\"slot\":\"target\"}}} "
-  Spec.it s "BlockPartnerOfSource" $
+  Spec.it s "IsBlockPartnerOf" $
     Common.assertCodec
       s
       codec
-      (Filter.BlockPartnerOfSource BlockRole.Blocker)
-      " {\"type\":\"BlockPartnerOfSource\",\"value\":\"Blocker\"} "
+      (Filter.IsBlockPartnerOf Anchor.Source BlockRole.Blocker)
+      " {\"type\":\"IsBlockPartnerOf\",\"value\":{\"anchor\":{\"type\":\"Source\"},\"role\":\"Blocker\"}} "
   Spec.it s "HasActivatedAbility" $
     Common.assertCodec
       s

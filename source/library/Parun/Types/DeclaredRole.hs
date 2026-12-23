@@ -3,6 +3,7 @@
 module Parun.Types.DeclaredRole where
 
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.BlockRoads as BlockRoads
 
 -- | CR 508.1a / 509.1a: what a creature was declared as earlier this turn, as
 -- Parun.Types.Filter's DeclaredThisTurn asks it; `partner` is that type's Filter,
@@ -20,8 +21,8 @@ data DeclaredRole defender partner
     -- 509.3b) an attacking creature the filter matched.
     Blocked (Maybe partner)
   | -- | CR 509.1h / 509.3d: an attacking creature blocked by a creature the
-    -- filter matched, one put onto the battlefield blocking it included.
-    BlockedBy partner
+    -- filter matched, by one of these roads.
+    BlockedBy BlockRoads.BlockRoads partner
   | -- | CR 702.154c: declared as an attacker whose enlist cost was paid (CR
     -- 508.1g) by tapping a creature, "it enlisted a creature" (Aradesh, the
     -- Founder).

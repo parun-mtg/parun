@@ -34,8 +34,13 @@
                               {
                                 "type": "EachMatching",
                                 "value": {
-                                  "type": "BlockPartnerOfSource",
-                                  "value": "Attacker"
+                                  "type": "IsBlockPartnerOf",
+                                  "value": {
+                                    "anchor": {
+                                      "type": "Source"
+                                    },
+                                    "role": "Attacker"
+                                  }
                                 }
                               }
                             ]

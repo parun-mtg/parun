@@ -3060,6 +3060,7 @@ library
     Parun.Types.BlockPermission
     Parun.Types.BlockProducer
     Parun.Types.BlockRequirement
+    Parun.Types.BlockRoads
     Parun.Types.BlockRole
     Parun.Types.BlocksDeclared
     Parun.Types.BlockStatus

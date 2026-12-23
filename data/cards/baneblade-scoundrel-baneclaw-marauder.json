@@ -65,8 +65,13 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "BlockPartnerOfSource",
-                              "value": "Blocker"
+                              "type": "IsBlockPartnerOf",
+                              "value": {
+                                "anchor": {
+                                  "type": "Source"
+                                },
+                                "role": "Blocker"
+                              }
                             }
                           }
                         }
@@ -145,8 +150,13 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "BlockPartnerOfSource",
-                              "value": "Blocker"
+                              "type": "IsBlockPartnerOf",
+                              "value": {
+                                "anchor": {
+                                  "type": "Source"
+                                },
+                                "role": "Blocker"
+                              }
                             }
                           }
                         }
@@ -177,8 +187,13 @@
                       "value": "Creature"
                     },
                     {
-                      "type": "BlockPartnerOfSource",
-                      "value": "Blocker"
+                      "type": "IsBlockPartnerOf",
+                      "value": {
+                        "anchor": {
+                          "type": "Source"
+                        },
+                        "role": "Blocker"
+                      }
                     }
                   ]
                 }

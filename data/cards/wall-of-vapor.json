@@ -35,8 +35,13 @@
                   "type": "IsSource"
                 },
                 "whatSource": {
-                  "type": "BlockPartnerOfSource",
-                  "value": "Attacker"
+                  "type": "IsBlockPartnerOf",
+                  "value": {
+                    "anchor": {
+                      "type": "Source"
+                    },
+                    "role": "Attacker"
+                  }
                 }
               },
               "rewrite": {

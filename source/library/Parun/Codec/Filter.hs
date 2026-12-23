@@ -70,6 +70,7 @@ import qualified Parun.Types.AbilityKind as AbilityKind.Type
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria.Type
 import qualified Parun.Types.Anchor as Anchor
 import qualified Parun.Types.AttackWindow as AttackWindow.Type
+import qualified Parun.Types.BlockRole as BlockRole.Type
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading.Type
@@ -251,7 +252,7 @@ codec keywordCodec =
       Arm.nullary "IsPaired" Filter.IsPaired,
       Arm.payload "IsPairedWith" (Anchor.codec (codec keywordCodec)) Filter.IsPairedWith (\x -> case x of Filter.IsPairedWith y -> Just y; _ -> Nothing),
       Arm.nullary "BandmateOfSource" Filter.BandmateOfSource,
-      Arm.payload "BlockPartnerOfSource" BlockRole.codec Filter.BlockPartnerOfSource (\x -> case x of Filter.BlockPartnerOfSource y -> Just y; _ -> Nothing),
+      Arm.payload "IsBlockPartnerOf" (blockPartnerOf (codec keywordCodec)) (uncurry Filter.IsBlockPartnerOf) (\x -> case x of Filter.IsBlockPartnerOf a r -> Just (a, r); _ -> Nothing),
       Arm.payload "HasDesignation" Designation.codec Filter.HasDesignation (\x -> case x of Filter.HasDesignation y -> Just y; _ -> Nothing),
       Arm.payload "HasCounters" (hasCounters keywordCodec) (\(c, o, k) -> Filter.HasCounters c o k) (\x -> case x of Filter.HasCounters c o k -> Just (c, o, k); _ -> Nothing),
       Arm.nullary "HasCountersOfAnyKind" Filter.HasCountersOfAnyKind,
@@ -416,6 +417,14 @@ shares filterCodec =
       <$> Fields.required "trait" Trait.codec fst
       <*> Fields.required "anchor" (Anchor.codec filterCodec) snd
 
+-- | The object blocked or blocking, and the side of it the candidate is on.
+blockPartnerOf :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec (Filter.Filter keyword) -> Codec.Codec (Anchor.Anchor (Filter.Filter keyword), BlockRole.Type.BlockRole)
+blockPartnerOf filterCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "anchor" (Anchor.codec filterCodec) fst
+      <*> Fields.required "role" BlockRole.codec snd
+
 -- | CR 110.2's comparison across two objects keyed by name: the relation, the
 -- hop, and the slot holding the object whose controller it is relative to.
 relatesToBound :: Codec.Codec (PlayerRelation.PlayerRelation, Hop.Hop, SlotName.SlotName)
@@ -549,7 +558,7 @@ tagOf x = case x of
   Filter.IsRingBearer {} -> "IsRingBearer"
   Filter.IsPaired {} -> "IsPaired"
   Filter.IsPairedWith {} -> "IsPairedWith"
-  Filter.BlockPartnerOfSource {} -> "BlockPartnerOfSource"
+  Filter.IsBlockPartnerOf {} -> "IsBlockPartnerOf"
   Filter.BandmateOfSource {} -> "BandmateOfSource"
   Filter.HasDesignation {} -> "HasDesignation"
   Filter.HasCounters {} -> "HasCounters"

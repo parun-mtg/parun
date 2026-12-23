@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.DeclaredRole as DeclaredRole
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -51,8 +52,14 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
     Common.assertCodec
       s
       codec
-      (DeclaredRole.BlockedBy Filter.IsToken)
+      (DeclaredRole.BlockedBy BlockRoads.AnyRoad Filter.IsToken)
       " {\"type\":\"BlockedBy\",\"value\":{\"type\":\"IsToken\"}} "
+  Spec.it s "BlockedBy a token that didn't enter blocking" $
+    Common.assertCodec
+      s
+      codec
+      (DeclaredRole.BlockedBy BlockRoads.ExceptEntering Filter.IsToken)
+      " {\"type\":\"BlockedByExceptEntering\",\"value\":{\"type\":\"IsToken\"}} "
   Spec.it s "Enlisted" $
     Common.assertCodec
       s

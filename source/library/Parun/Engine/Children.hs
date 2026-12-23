@@ -780,7 +780,7 @@ filterChildren children predicate = case predicate of
   Filter.DeclaredThisTurn window role -> fmap (Filter.DeclaredThisTurn window) $ case role of
     DeclaredRole.Attacked kind defender -> pure (DeclaredRole.Attacked kind defender)
     DeclaredRole.Blocked partner -> fmap DeclaredRole.Blocked (traverse (nest children) partner)
-    DeclaredRole.BlockedBy partner -> fmap DeclaredRole.BlockedBy (nest children partner)
+    DeclaredRole.BlockedBy roads partner -> fmap (DeclaredRole.BlockedBy roads) (nest children partner)
     DeclaredRole.Enlisted -> pure DeclaredRole.Enlisted
   Filter.CouldAttackThisTurn -> pure predicate
   Filter.LeftLibraryThisTurn _ -> pure predicate
@@ -827,7 +827,7 @@ filterChildren children predicate = case predicate of
   Filter.IsRingBearer -> pure predicate
   Filter.IsPaired -> pure predicate
   Filter.IsPairedWith anchor -> fmap Filter.IsPairedWith (anchorChildren children anchor)
-  Filter.BlockPartnerOfSource _ -> pure predicate
+  Filter.IsBlockPartnerOf anchor role -> fmap (\x -> Filter.IsBlockPartnerOf x role) (anchorChildren children anchor)
   Filter.BandmateOfSource -> pure predicate
   Filter.HasDesignation _ -> pure predicate
   Filter.HasCounters comparison operand kind -> Filter.HasCounters comparison <$> operandChildren children operand <*> counterKindChildren children kind

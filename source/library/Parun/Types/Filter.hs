@@ -751,13 +751,13 @@ data Filter keyword
     -- Silverheart's "those creatures" at Source, Joint Assault's "the creature
     -- it's paired with" at Bound. IsAttachedTo's comparison one relation over;
     -- vacuously False where the candidate is unpaired, and where nothing fills
-    -- the anchor (Parun.Engine.Filter.pairedAnchored).
+    -- the anchor (Parun.Engine.Filter.objectAnchored).
     IsPairedWith (Anchor.Anchor (Filter keyword))
-  | -- | CR 509.1g: the candidate and the evaluation's SOURCE are in one blocking
-    -- relation, the candidate on this side of it: Serene Master's "target
-    -- creature it's blocking" (Attacker), Knight of Dusk's "target creature
-    -- blocking this creature" (Blocker).
-    BlockPartnerOfSource BlockRole.BlockRole
+  | -- | CR 509.1g / 509.1h: the candidate and the anchored object are in one
+    -- blocking relation, the candidate on this side of it: Serene Master's
+    -- "target creature it's blocking" (Source, Attacker), Trial's "blocked by
+    -- target creature" (Bound, Attacker).
+    IsBlockPartnerOf (Anchor.Anchor (Filter keyword)) BlockRole.BlockRole
   | -- | CR 702.22c: the candidate is in an attacking band with the evaluation's
     -- SOURCE: Urza's Engine's "attacking creatures banded with this creature".
     BandmateOfSource

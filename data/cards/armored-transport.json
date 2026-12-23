@@ -23,8 +23,13 @@
                   "type": "IsSource"
                 },
                 "whatSource": {
-                  "type": "BlockPartnerOfSource",
-                  "value": "Blocker"
+                  "type": "IsBlockPartnerOf",
+                  "value": {
+                    "anchor": {
+                      "type": "Source"
+                    },
+                    "role": "Blocker"
+                  }
                 },
                 "whichKind": "Combat"
               },

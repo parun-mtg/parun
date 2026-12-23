@@ -161,7 +161,7 @@
                 "filter": {
                   "type": "DeclaredThisTurn",
                   "value": {
-                    "type": "BlockedBy",
+                    "type": "BlockedByExceptEntering",
                     "value": {
                       "type": "IsBound",
                       "value": "wall"

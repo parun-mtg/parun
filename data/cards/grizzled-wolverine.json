@@ -84,8 +84,13 @@
                         "type": "Members"
                       },
                       "filter": {
-                        "type": "BlockPartnerOfSource",
-                        "value": "Blocker"
+                        "type": "IsBlockPartnerOf",
+                        "value": {
+                          "anchor": {
+                            "type": "Source"
+                          },
+                          "role": "Blocker"
+                        }
                       },
                       "scope": {
                         "type": "InZone",

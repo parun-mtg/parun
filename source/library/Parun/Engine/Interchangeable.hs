@@ -59,6 +59,7 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.BlockRoads as BlockRoads
 import qualified Parun.Types.BlockRole as BlockRole
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -183,7 +184,7 @@ data Lone = MkLone
     loneObject :: Maybe Object.Object,
     loneCommander :: Maybe CardIdentity.CardIdentity,
     loneView :: Filter.Engine.View,
-    loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
+    loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
     loneDealtAmounts :: [Natural.Natural],
     loneActedOnBy :: (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily)),
     loneBeforeRecord :: Maybe LastKnown.LastKnown,
