@@ -36,6 +36,8 @@ import qualified Parun.Types.Superlative as Superlative
 --     offers (Stadium Vendors), against the resolving controller or the seat
 --     its perspective names (Shared Fate); the one carrier that is an offer
 --     rather than an axis of application.
+--   * Parun.Types.VoteObjects -- whose graveyards a vote lists cards from
+--     (Custodi Squire), against the resolving controller.
 --   * Parun.Types.PlayerEffect.CantSearchLibraries, Parun.Types.AimedPlayers,
 --     Parun.Types.CantAttackPlayer and Parun.Types.PlayerIsDealtDamage carry it
 --     too, each against its own perspective.
