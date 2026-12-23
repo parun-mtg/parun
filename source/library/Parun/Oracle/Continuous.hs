@@ -100,15 +100,6 @@ modifications origin number each context ms =
           | origin == Created,
             [c] <- Set.toList colors ->
               [(verb "becomes " "become " <> Filter.color c, MkTrailing Text.empty Text.empty)]
-        -- A landwalk over more than a land type is printed as its meaning (CR
-        -- 702.14c): "can't be blocked as long as defending player controls an
-        -- artifact land" (Tanglewalker).
-        [Modification.GainKeyword (Keyword.Landwalk f)]
-          | origin == Static,
-            f == Filter.Type.And [Filter.Type.HasCardType CardType.Artifact, Filter.Type.HasCardType CardType.Land] -> do
-              p <- Filter.phrase f (Target.keyword context)
-              one <- Filter.describe Filter.Singular Target.permanent p
-              [(Text.pack "can't be blocked", MkTrailing (Text.pack " as long as defending player controls " <> Prose.article one <> Text.pack " " <> one) Text.empty)]
         -- A keyword and an ability granted with it, quoted, read as one list
         -- (Surestrike Trident's "has first strike and \"{T}, Unattach ...\"").
         _ : _

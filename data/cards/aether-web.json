@@ -48,7 +48,9 @@
               ]
             }
           },
-          "waives": "ShadowEvasion"
+          "waives": {
+            "ShadowEvasion": "Attacker"
+          }
         }
       ],
       "staticAbilities": [

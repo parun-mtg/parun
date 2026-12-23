@@ -588,6 +588,11 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
           islandwalk = Keyword.Landwalk (Filter.Type.HasSubtype Subtype.Island)
       Spec.assertBool s (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeyword swampwalk)) "Quagmire reaches swampwalk"
       Spec.assertBool s (not (Filter.matches self (withKeyword islandwalk) (Filter.Type.HasKeyword swampwalk))) "and not islandwalk"
+      let snowSwampwalk = Keyword.Landwalk (Filter.Type.And [Filter.Type.HasSupertype Supertype.Snow, Filter.Type.HasSubtype Subtype.Swamp])
+          snowLandwalk = Keyword.Landwalk (Filter.Type.HasSupertype Supertype.Snow)
+      Spec.assertBool s (Filter.matches self (withKeyword snowSwampwalk) (Filter.Type.HasKeyword swampwalk)) "snow swampwalk is swampwalk"
+      Spec.assertBool s (not (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeyword snowSwampwalk))) "swampwalk is not snow swampwalk"
+      Spec.assertBool s (not (Filter.matches self (withKeyword snowLandwalk) (Filter.Type.HasKeyword swampwalk))) "snow landwalk is not swampwalk"
       Spec.assertBool s (Filter.matches self (withKeyword swampwalk) (Filter.Type.HasKeywordFamily KeywordFamily.Landwalk)) "Staff of the Ages reaches swampwalk"
       Spec.assertBool s (Filter.matches self (withKeyword islandwalk) (Filter.Type.HasKeywordFamily KeywordFamily.Landwalk)) "and islandwalk too"
 
