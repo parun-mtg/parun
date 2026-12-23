@@ -1527,6 +1527,8 @@ library
     Parun.Codec.NoteFoldSpec
     Parun.Codec.NoteKind
     Parun.Codec.NoteKindSpec
+    Parun.Codec.NoteReading
+    Parun.Codec.NoteReadingSpec
     Parun.Codec.NumberClass
     Parun.Codec.NumberClassSpec
     Parun.Codec.NumberFloor
@@ -3709,6 +3711,7 @@ library
     Parun.Types.Noted
     Parun.Types.NoteFold
     Parun.Types.NoteKind
+    Parun.Types.NoteReading
     Parun.Types.NumberClass
     Parun.Types.NumberFloor
     Parun.Types.NumberGuess

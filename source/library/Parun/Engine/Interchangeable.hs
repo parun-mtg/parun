@@ -847,6 +847,7 @@ namedByRelation oid gs =
         || keyed (TurnRegisters.castPermissionsUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
         || keyed (TurnRegisters.freeCastsUsedThisTurn (GameState.turn gs))
+        || keyed (TurnRegisters.notedThisTurn (GameState.turn gs))
         || keyed (GameState.namedCopyChoices gs)
         || keyed (GameState.notedCards gs)
         || keyed (GameState.notes gs)
@@ -877,6 +878,7 @@ namedByRelation oid gs =
         || Foldable.any (keyed . TurnRegisters.castPermissionsUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.rollModifiersUsedThisTurn) parked
         || Foldable.any (keyed . TurnRegisters.freeCastsUsedThisTurn) parked
+        || Foldable.any (keyed . TurnRegisters.notedThisTurn) parked
         || Foldable.any (Foldable.any (triggeredNames oid) . TurnRegisters.instructionsTakenThisTurn) parked
         || Foldable.any
           (triggeredNames oid)
