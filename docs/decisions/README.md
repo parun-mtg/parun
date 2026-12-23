@@ -78,7 +78,6 @@ exist and on an entry the index misses.
 - [Whether one instruction naming a recipient twice deals one damage event](whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md)
 - [Whether damage a replacement adds joins a division already owed](whether-damage-a-replacement-adds-joins-a-division-already-owed.md)
 - [Which seat's simultaneous as-enters effects apply first](which-seats-simultaneous-as-enters-effects-apply-first.md)
-- [In what order simultaneous events replaced by one "If you can't" row run](in-what-order-simultaneous-events-replaced-by-one-if-you-cant-row-run.md)
 - [When a space sculptor's controller makes its other state-based choices](when-a-space-sculptors-controller-makes-its-other-state-based-choices.md)
 - [Whether "each creature and each planeswalker" reaches a permanent twice](whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md)
 - [How a life floor treats a loss in the same damage event](how-a-life-floor-treats-a-loss-in-the-same-damage-event.md)

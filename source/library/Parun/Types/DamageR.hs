@@ -44,7 +44,8 @@ data DamageR effect = MkDamageR
     optional :: Bool,
     -- | Whether the text says "if a source [or a creature] would deal damage"
     -- (Nine Lives) rather than "if damage would be dealt" (Phantom Wurm): then
-    -- `riders` run once for each source of one simultaneous batch, not once
+    -- `riders`, or a RunEffects rewrite's effects (Soul-Scar Mage), run once for
+    -- each source of one simultaneous batch, not once
     -- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md).
     -- Such a row is also a choice for each source beside another
     -- (Parun.Engine.Replacement.sweeps), riders or none.

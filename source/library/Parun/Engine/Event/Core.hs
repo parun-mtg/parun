@@ -980,8 +980,13 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   --
   -- CR 615.10's floor is read off the same pair: what the row let through
   -- counts against it for the rest of the batch (Replacement.floorLeft).
-  let prevented1 = prevented <> (Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome), Maybe.maybeToList (Replacement.passageBy candidate event outcome))
-  let applied1 = Set.insert (ReplacementCandidate.identity candidate) applied
+  let applied1 = Step.spentWith candidate applied
+      prevented1 =
+        prevented
+          <> ( Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome),
+               Maybe.maybeToList (Replacement.passageBy candidate event outcome),
+               Maybe.maybeToList (Replacement.insteadBy applied1 (Scratch.causing (GameState.scratch gs)) candidate event outcome)
+             )
   pure $ case outcome of
     Nothing -> Left (Nothing, [], prevented1, exiledBy, shuffling, arriving, split, applied1)
     -- CR 614.9 / 615.7: damage moved onto another recipient goes back to the
@@ -2858,59 +2863,17 @@ apply settle batch applied batchPrevented candidate event =
           -- that installed the row is long gone (CR 400.7); see
           -- Parun.Types.PendingReplacementEffect.
           --
-          -- The row's SLOTS carry CR 601.2c's target forward, which is what makes
-          -- "that creature" nameable at the event (Parun.Types.ActiveReplacement.slots).
-          -- A static row has none, so the event's object recipient goes under
-          -- Binding.sparedPermanent, its player recipient under Binding.triggerPlayer,
-          -- its amount under Binding.eventAmount and the row's source under
-          -- Binding.triggerSource (CR 614.6, 113.7): Soul-Scar Mage's "that many
-          -- -1/-1 counters on that creature", Undead Alchemist's "that player
-          -- mills that many cards", Delaying Shield's "that many delay counters on
-          -- this enchantment".
-          --
-          -- A one-use row replaces every simultaneous hit it reaches, Redirect's
-          -- posture above, and its effects run once for them all
-          -- (docs/decisions/whether-a-one-use-replacement-covers-every-simultaneous-hit.md;
-          -- the scenario kill-suit-cultist-destroys-once-for-two-simultaneous-hits).
-          --
-          -- Unprinted: a one-use row whose effects read the damage's amount or
-          -- recipient would need the hits joined; these are queued off the first
-          -- (Parun.EffectLintSpec's "no one-use damage replacement's effects read
-          -- the damage").
-          DamageRewrite.RunEffects effects ifCant -> do
+          -- Replacement.insteadBy builds what the row owes for this event, and
+          -- Event.Deal.resolveDamageBatch queues it joined with the rest of the
+          -- batch's, a static row's as a one-use row's
+          -- (docs/decisions/how-many-times-a-preventions-additional-effect-runs.md,
+          -- docs/decisions/whether-a-one-use-replacement-covers-every-simultaneous-hit.md;
+          -- the scenarios
+          -- lichenthrope-beside-vizier-of-remedies-dies-to-two-blockers-in-one-placement-of-counters
+          -- and kill-suit-cultist-destroys-once-for-two-simultaneous-hits).
+          DamageRewrite.RunEffects _ _ -> do
             Replacement.holdUse (ReplacementCandidate.identity candidate)
-            case ReplacementCandidate.controller candidate of
-              _ | Replacement.isOneUse candidate && Replacement.tookEarlier batchPrevented candidate -> pure Nothing
-              -- CR 109.5 has nobody to answer with: a permanent-sourced candidate
-              -- whose source has left the board (see ReplacementCandidate.controller).
-              -- The damage is replaced all the same -- CR 614.1's "instead" is not
-              -- conditional on the performer -- and nothing runs.
-              Nothing -> pure Nothing
-              Just controller -> do
-                State.modify' $ \g ->
-                  g
-                    { GameState.stored =
-                        (GameState.stored g)
-                          { StoredEffects.pendingReplacementEffects =
-                              StoredEffects.pendingReplacementEffects (GameState.stored g)
-                                |> PendingReplacementEffect.MkPendingReplacementEffect
-                                  { PendingReplacementEffect.effects = effects,
-                                    PendingReplacementEffect.ifCant = ifCant,
-                                    PendingReplacementEffect.targets =
-                                      maybe id (Map.insert Binding.sparedPermanent . Set.singleton . Recipient.ToObject) (Recipient.objectOf (DamageEvent.target de))
-                                        . maybe id (Map.insert Binding.triggerPlayer . Set.singleton . Recipient.ToPlayer) (Recipient.playerOf (DamageEvent.target de))
-                                        . Map.insert Binding.triggerSource (Set.singleton (Recipient.ToObject (ReplacementCandidate.source candidate)))
-                                        $ ReplacementCandidate.slots candidate,
-                                    PendingReplacementEffect.controller = controller,
-                                    PendingReplacementEffect.source = ReplacementCandidate.source candidate,
-                                    PendingReplacementEffect.origin = PendingOrigin.Ordinary,
-                                    PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
-                                    PendingReplacementEffect.amount = Just (DamageEvent.amount de),
-                                    PendingReplacementEffect.spent = Step.spentWith candidate applied
-                                  }
-                          }
-                    }
-                pure Nothing
+            pure Nothing
           -- CR 614.1a / Illusionary Mask: "instead it's turned face up and ... deals
           -- damage, is dealt damage". The row's own permanent turns face up, and the
           -- event goes on unchanged: the loop's next pass re-collects against a

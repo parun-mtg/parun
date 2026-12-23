@@ -112,8 +112,7 @@ data DamageRewrite effect
     -- A FLOOR on what survives, and thereby the opposite of PreventNext's and
     -- PreventUpTo's ceiling on what is stopped: the rule's shield "will apply
     -- separately to
-    -- damage from other applicable events", so nothing is written back and
-    -- Parun.Engine.Replacement.contestedResource gives it no supply. A redirect
+    -- damage from other applicable events", so nothing is written back. A redirect
     -- (Pariah) landing a second event of one source on one recipient is the
     -- same event, so it shares the floor (Parun.Engine.Replacement.floorLeft).
     --
@@ -132,8 +131,7 @@ data DamageRewrite effect
     --
     -- Not PreventNext with the same number, which is the same contrast CR 615.7
     -- draws against CR 615.10: rule 702.64b renews the ceiling for each source
-    -- and each time, so nothing is written back and
-    -- Parun.Engine.Replacement.contestedResource gives it no supply. A countdown
+    -- and each time, so nothing is written back. A countdown
     -- of N would be spent by the first event and let the second through whole.
     --
     -- Per source, per recipient and per batch, which is rule 702.64b's "from any

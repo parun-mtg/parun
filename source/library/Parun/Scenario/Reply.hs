@@ -486,7 +486,6 @@ shapeOf prompt = case prompt of
   Prompt.ChoosePlayer {} -> player
   Prompt.ChooseActivePlayer {} -> player
   Prompt.OrderTriggers {} -> list natural
-  Prompt.OrderDamage {} -> list natural
   Prompt.AllocateDamage {} -> list natural
   Prompt.ChooseReplacement {} -> natural
   Prompt.ChooseDredge {} -> viaCodec Codec.OptionalDecision.codec
