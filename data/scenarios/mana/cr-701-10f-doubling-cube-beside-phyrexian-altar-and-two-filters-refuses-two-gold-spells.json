@@ -1,0 +1,102 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Doubling Cube",
+            "label": "doubling1",
+            "ready": true
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "phyrexian1",
+            "ready": true
+          },
+          {
+            "card": "Blood Celebrant",
+            "label": "blood1",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite1",
+            "ready": true
+          },
+          {
+            "card": "Boros Signet",
+            "label": "boros1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Aurelia, the Warleader",
+            "label": "spell"
+          },
+          {
+            "card": "Basilica Bell-Haunt",
+            "label": "spell1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.10f a Doubling Cube, a Phyrexian Altar and two filters pay for neither Aurelia nor Basilica Bell-Haunt",
+  "note": "Refused quickly: four mana at most, or two once the Cube has eaten three of them and doubled the last, and the Bell-Haunt's four colored cannot all be made of the four.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $doubling1",
+            "ActivateManaAbility $phyrexian1",
+            "ActivateManaAbility $blood1",
+            "ActivateManaAbility $prismite1",
+            "ActivateManaAbility $boros1",
+            "ActivateManaAbility $mountain1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
