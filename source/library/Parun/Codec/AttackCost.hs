@@ -17,8 +17,8 @@ import qualified Parun.Types.AttackCost as AttackCost
 -- "perAttacker" is one attacker's share, not the card's whole cost -- a "for
 -- each" repeats it per taxed attacker before CR 508.1h totals the declaration.
 --
--- "scope" is Fields.required and not defaulted to the narrow arm, though the
--- narrow arm IS the default reading of an unqualified "you". A defaulted key
+-- "scope" is Fields.required and not defaulted to the player alone, though that
+-- IS the default reading of an unqualified "you". A defaulted key
 -- would let a card transcribed a clause short play as a Ghostly Prison -- a
 -- weaker card than printed, in the attacking player's favour -- so every card
 -- states which family it belongs to. "while" is absent for an ungated cost.

@@ -14,6 +14,7 @@ import qualified Parun.Types.ActivationCriteria as ActivationCriteria
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackCostScope as AttackCostScope
+import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.Audience as Audience
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BlockCost as BlockCost
@@ -57,6 +58,7 @@ import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ModifiedRoll as ModifiedRoll
+import qualified Parun.Types.Neighbor as Neighbor
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermissionCost as PermissionCost
@@ -76,6 +78,7 @@ import qualified Parun.Types.RerollReach as RerollReach
 import qualified Parun.Types.RevealObligation as RevealObligation
 import qualified Parun.Types.RiderClause as RiderClause
 import qualified Parun.Types.RollModifier as RollModifier
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
@@ -603,15 +606,22 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      PlayerEffect.CantAttackWithCreatures
-      " {\"type\":\"CantAttackWithCreatures\"} "
+      (PlayerEffect.CantAttackWithCreatures Nothing)
+      " {\"type\":\"CantAttackWithCreatures\",\"value\":{}} "
+  -- CR 508.1c / Teyo, Geometric Tactician.
+  Spec.it s "CantAttackWithCreatures except a neighbor" $
+    CommonSpec.assertCodec
+      s
+      PlayerEffect.codec
+      (PlayerEffect.CantAttackWithCreatures (Just (Neighbor.MkNeighbor {Neighbor.side = SeatSide.Leftward, Neighbor.relation = PlayerRelation.Opponent})))
+      " {\"type\":\"CantAttackWithCreatures\",\"value\":{\"except\":{\"side\":\"Leftward\",\"relation\":\"Opponent\"}}} "
   -- CR 508.1h / Forbidding Spirit.
   Spec.it s "CostToAttack" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.CostToAttack (AttackCost.MkAttackCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) AttackCostScope.ControllerAndPlaneswalkers Nothing))
-      " {\"type\":\"CostToAttack\",\"value\":{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":\"ControllerAndPlaneswalkers\"}} "
+      (PlayerEffect.CostToAttack (AttackCost.MkAttackCost (Affected.Matching (Filter.HasCardType CardType.Creature)) (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (AttackCostScope.Protecting (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Nothing))
+      " {\"type\":\"CostToAttack\",\"value\":{\"subject\":{\"type\":\"Matching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perAttacker\":{\"type\":\"Fixed\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"scope\":{\"type\":\"Protecting\",\"value\":[\"OfPlayer\",\"OfPlaneswalker\"]}}} "
   -- CR 509.1d / War Cadence.
   Spec.it s "CostToBlock" $
     CommonSpec.assertCodec

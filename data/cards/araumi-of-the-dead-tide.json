@@ -38,7 +38,9 @@
                           },
                           "modification": {
                             "type": "GainKeywordAtManaCost",
-                            "value": "Encore"
+                            "value": {
+                              "Encore": "ManaCost"
+                            }
                           },
                           "ref": {
                             "type": "InSlot",
