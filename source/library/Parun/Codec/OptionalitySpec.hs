@@ -51,5 +51,12 @@ spec s = Spec.describe s "Parun.Codec.Optionality" $ do
       Optionality.codec
       (Optionality.Optional (PlayerRef.EachPlayerExcept (SlotName.MkSlotName (Text.pack "votes"))) MayPass.SeatBySeat)
       " {\"type\":\"OptionalSeatBySeat\",\"value\":{\"type\":\"EachPlayerExcept\",\"value\":\"votes\"}} "
+  -- Sin Prodder's ruling, the first acceptance ending the asking.
+  Spec.it s "Optional, until one accepts" $
+    Common.assertCodec
+      s
+      Optionality.codec
+      (Optionality.Optional (PlayerRef.Relative PlayerRelation.Opponent) MayPass.UntilAccepted)
+      " {\"type\":\"OptionalUntilAccepted\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}} "
   Spec.it s "has a schema" $
     Common.assertHasSchema s Optionality.codec

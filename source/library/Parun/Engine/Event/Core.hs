@@ -4513,17 +4513,21 @@ resolveLifeLoss settle = resolveLifeLossSpent settle Nothing Set.empty
 --
 -- `asOf` is applyReplacementsIn's: Just the board a damage batch began in, so a
 -- row's condition is judged before the event, never on a result of it already
--- written (Parun.Engine.Damage.processDamage); Nothing everywhere else.
+-- written (Parun.Engine.Damage.processDamage). Elsewhere it is the board of the
+-- event the loss is part of, where one is open (Caused.asPartOf): what a payment
+-- took at the same time still says whether life can be lost. The scenario
+-- rottenmouth-viper-s-life-loss-is-one-event-with-the-sacrifices proves it.
 resolveLifeLossSpent :: Settle.Settle -> Maybe GameState.GameState -> Set.Set CandidateId.CandidateId -> LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 resolveLifeLossSpent settle asOf spent cause pid n =
   if n == 0
     then pure 0
     else do
-      gs <- State.get
-      if PlayerEffect.prohibitsLosingLife pid gs
+      live <- State.get
+      let board = Foldable.asum [asOf, EnclosingEvent.board <$> Snapshots.enclosingEvent (GameState.snapshots live)]
+      if PlayerEffect.prohibitsLosingLife pid (Maybe.fromMaybe live board)
         then pure 0
         else do
-          outcome <- applyReplacementsIn settle asOf Set.empty spent (ProposedEvent.WouldLoseLife cause pid n)
+          outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldLoseLife cause pid n)
           pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss))
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its

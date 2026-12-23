@@ -17,9 +17,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- writes a value. 'Arm.optionalPayload' is what takes the tag with or without
 -- one.
 --
--- MayPass.SeatBySeat is a tag of its own, @OptionalSeatBySeat@, so the default
--- pass stays the unmarked spelling; it always names its asker, a seat-by-seat
--- pass needing several seats.
+-- Each other MayPass is a tag of its own, @OptionalSeatBySeat@ and
+-- @OptionalUntilAccepted@, so the default pass stays the unmarked spelling;
+-- both always name their asker, needing several seats.
 codec :: Codec.Codec Optionality.Optionality
 codec =
   Arm.tagged
@@ -40,6 +40,14 @@ codec =
         ( \x -> case x of
             Optionality.Optional ref MayPass.SeatBySeat -> Just ref
             _ -> Nothing
+        ),
+      Arm.payload
+        "OptionalUntilAccepted"
+        PlayerRef.codec
+        (\ref -> Optionality.Optional ref MayPass.UntilAccepted)
+        ( \x -> case x of
+            Optionality.Optional ref MayPass.UntilAccepted -> Just ref
+            _ -> Nothing
         )
     ]
 
@@ -53,3 +61,4 @@ tagOf x = case x of
   Optionality.Mandatory {} -> "Mandatory"
   Optionality.Optional _ MayPass.AllSeatsFirst -> "Optional"
   Optionality.Optional _ MayPass.SeatBySeat -> "OptionalSeatBySeat"
+  Optionality.Optional _ MayPass.UntilAccepted -> "OptionalUntilAccepted"

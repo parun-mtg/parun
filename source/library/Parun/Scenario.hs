@@ -1849,13 +1849,13 @@ runLeadingChecks key gs = takeLeadingChecks (const (not . readsPrompt)) key gs N
 
 -- | At a prompt other than priority, the Prompt views at the head of the
 -- decider's queue (the active player's, for a prompt nobody decides), read
--- against it, and a Witnessed or ChosenNumbers view behind one: what the
+-- against it, and a Witnessed, ChosenNumbers or Zone view behind one: what the
 -- seat was shown before deciding (Liar's Pendulum's announced guess, Menacing
--- Ogre's earlier numbers). Every other check waits for priority.
+-- Ogre's earlier numbers, the card Kroxa has yet to discard). Every other check waits for priority.
 runPromptChecks :: GameState.GameState -> Maybe Label.Label -> Prompt.Type.Prompt r -> Run ()
 runPromptChecks gs decider prompt = do
   key <- deciderKey gs decider
-  takeLeadingChecks (\behind check -> readsPrompt check || (behind && Foldable.any (\view -> readsView view check) [View.Witnessed, View.ChosenNumbers])) key gs (Just (MkAskedPrompt prompt)) False
+  takeLeadingChecks (\behind check -> readsPrompt check || (behind && Foldable.any (\view -> readsView view check) [View.Witnessed, View.ChosenNumbers, View.Zone])) key gs (Just (MkAskedPrompt prompt)) False
 
 readsPrompt :: Check.Check -> Bool
 readsPrompt = readsView View.Prompt

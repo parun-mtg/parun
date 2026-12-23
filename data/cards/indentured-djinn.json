@@ -65,7 +65,24 @@
                                   "value": 3
                                 }
                               }
-                            },
+                            }
+                          ],
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "EachPlayerExcept",
+                                "value": "you"
+                              }
+                            }
+                          },
+                          "slot": "player"
+                        }
+                      },
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
                             {
                               "type": "Draw",
                               "value": {

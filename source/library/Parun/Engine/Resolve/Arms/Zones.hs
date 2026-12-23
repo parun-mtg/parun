@@ -1131,7 +1131,7 @@ healArm resolving source controller legal ref =
               Foldable.foldr (Map.adjust heal) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
           }
 
-forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEach :: Settle.Settle -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ([(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))] -> Game.Type.Game ()) -> [Recipient.Recipient] -> PayGate.PayGate -> Game.Type.Game [(Recipient.Recipient, Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural))]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEach.ForEach (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEach settle applyEffectWith loopOffers runSubgame resolving source controller legal chosen loop@(ForEach.MkForEach ref membership slot _ individually gate outcomes startingWith) = do
   -- CR 608.2f: WHICH members, swept ONCE from the pre-loop board and then fixed,
   -- so the body can neither shorten the batch nor add to it. Recipients rather
@@ -1193,11 +1193,8 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
   -- CR 118.12a per member: every offer is made before the first body runs.
   -- Each outcome's instructions then run as a loop of their own over the
   -- members that outcome selects, `body` first (ForEach.outcomes).
-  answered <- maybe (pure []) (loopOffers runSubgame resolving source controller slot legal ordered) gate
-  let selectedBy branch = fmap fst (filter (not . Set.null . Common.branchSelects branch . snd) answered)
-      runs = case gate of
-        Nothing -> [(ordered, ForEach.body loop)]
-        Just g -> (selectedBy (PayGate.branch g), ForEach.body loop) : fmap (Bifunctor.first selectedBy) (Map.toList outcomes)
+  -- A body that is part of the payments' event (Common.joinsPayments) runs
+  -- inside it instead.
   let runOver gsRun body members = do
         let -- The slots the BODY defines, computed off the instruction rather than the
             -- board: a body effect binds into the resolving object's live bindings and
@@ -1440,14 +1437,23 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
             Foldable.for_ (LoopPick.picked pick) $ \oid ->
               State.modify' (Event.recordEvent (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (LoopPick.chooser pick) source (AnnouncedChoice.MkCard oid))))
           State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPicks = Nothing}})
-  Foldable.for_ (zip [0 :: Int ..] runs) $ \(i, (members, body)) -> do
-    -- Each loop reads the board it starts from, the first the one before the
-    -- offers; a later one's member name holds no group an earlier one left.
-    snapshot <-
-      if i == 0
-        then pure gs0
-        else State.modify' (Common.overHolderBindings resolving (Map.delete slot)) *> State.get
-    runOver snapshot body members
+      runAll runs = Foldable.for_ (zip [0 :: Int ..] runs) $ \(i, (members, body)) -> do
+        -- Each loop reads the board it starts from, the first the one before the
+        -- offers; a later one's member name holds no group an earlier one left.
+        snapshot <-
+          if i == 0
+            then pure gs0
+            else State.modify' (Common.overHolderBindings resolving (Map.delete slot)) *> State.get
+        runOver snapshot body members
+  case gate of
+    Nothing -> runAll [(ordered, ForEach.body loop)]
+    Just g -> do
+      let perform answered =
+            let selectedBy branch = fmap fst (filter (not . Set.null . Common.branchSelects branch . snd) answered)
+             in runAll ((selectedBy (PayGate.branch g), ForEach.body loop) : fmap (Bifunctor.first selectedBy) (Map.toList outcomes))
+          joined = if Map.null outcomes && Common.joinsPayments g (Foldable.toList (ForEach.body loop)) then Just perform else Nothing
+      answered <- loopOffers runSubgame resolving source controller slot legal joined ordered g
+      Monad.when (Maybe.isNothing joined) (perform answered)
 
 -- CR 608.2f over numbers: the bound read once off the pre-loop board, and each
 -- number bound on the source (bindAmountSlot) for its iteration's body to
@@ -1460,32 +1466,41 @@ forEach settle applyEffectWith loopOffers runSubgame resolving source controller
 -- creature chosen this way" names every vote's pick, and the scenario
 -- cr-701-38d-elrond-s-two-fellowship-votes-by-one-voter-are-two-picks proves
 -- it.
-forEachNumber :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+forEachNumber :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe ([(Natural.Type.Natural, Set.Set PlayerId.PlayerId)] -> Game.Type.Game ()) -> [Natural.Type.Natural] -> PayGate.PayGate -> Game.Type.Game [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)]) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ForEachNumber.ForEachNumber (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 forEachNumber applyLoopBody numberOffers runSubgame resolving source controller legal chosen (ForEachNumber.MkForEachNumber upTo slot body gate) = do
   gs0 <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs0
       context = Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)
       count = maybe 0 Integer.toNaturalSaturating (Common.evaluateForRecipient viewOf context gs0 resolving source controller upTo)
   -- CR 118.12a per number, ForEach's: every offer is made before the first
-  -- body runs, and a number whose gate's branch selects nobody runs none. The
-  -- players it selects are the body's "they" (Binding.gatePlayers), scoped to
-  -- the number as ForEach's member is: Rottenmouth Viper's "each opponent loses
-  -- 4 life unless that player ...", once per blight counter.
-  numbers <- maybe (pure (fmap (flip (,) Map.empty) [1 .. count])) (fmap (fmap (fmap (Map.singleton Binding.gatePlayers . Set.map Recipient.ToPlayer))) . numberOffers runSubgame resolving source controller legal [1 .. count]) gate
-  gs1 <- State.get
-  let bodyDefined = foldMap Slots.boundSlots body
-      rescope = Common.rescopeRun resolving bodyDefined gs1
-      -- What this number's run bound, against what the loop started from.
-      produced = Common.producedAcross resolving bodyDefined gs1
-      -- One board too, where the body is the one action (Common.onOneBoard).
-      onOneBoard = case Common.loopActions (Foldable.toList body) of
-        [(_, Just action)] -> Common.onOneBoard action
-        _ -> id
-  runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \(n, they) -> do
-    State.modify' (Common.bindAmountSlot resolving source slot n . rescope)
-    applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
-    State.gets produced
-  State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross runs)) . rescope)
+  -- body runs, inside the payments' event where Common.joinsPayments says, and a
+  -- number whose gate's branch selects nobody runs none. The players it selects
+  -- are the body's "they" (Binding.gatePlayers), scoped to the number as
+  -- ForEach's member is: Rottenmouth Viper's "each opponent loses 4 life unless
+  -- that player ...", once per blight counter.
+  let perform numbers = do
+        gs1 <- State.get
+        let bodyDefined = foldMap Slots.boundSlots body
+            rescope = Common.rescopeRun resolving bodyDefined gs1
+            -- What this number's run bound, against what the loop started from.
+            produced = Common.producedAcross resolving bodyDefined gs1
+            -- One board too, where the body is the one action (Common.onOneBoard).
+            onOneBoard = case Common.loopActions (Foldable.toList body) of
+              [(_, Just action)] -> Common.onOneBoard action
+              _ -> id
+        runs <- Event.simultaneously . Event.together . onOneBoard . Traversable.for numbers $ \(n, they) -> do
+          State.modify' (Common.bindAmountSlot resolving source slot n . rescope)
+          applyLoopBody runSubgame resolving source controller (Map.union they legal) (Map.union they chosen) bodyDefined body
+          State.gets produced
+        State.modify' (Common.overHolderBindings resolving (Map.union (Map.unionsWith Common.joinAcross runs)) . rescope)
+      theyOf :: [(Natural.Type.Natural, Set.Set PlayerId.PlayerId)] -> [(Natural.Type.Natural, Map.Map SlotName.SlotName (Set.Set Recipient.Recipient))]
+      theyOf = fmap (fmap (Map.singleton Binding.gatePlayers . Set.map Recipient.ToPlayer))
+      joined = if Foldable.any (\g -> Common.joinsPayments g (Foldable.toList body)) gate then Just (perform . theyOf) else Nothing
+  case gate of
+    Nothing -> perform (fmap (flip (,) Map.empty) [1 .. count])
+    Just g -> do
+      selected <- numberOffers runSubgame resolving source controller legal joined [1 .. count] g
+      Monad.when (Maybe.isNothing joined) (perform (theyOf selected))
 
 -- CR 608.2d: the body in written order, then the chooser's "may repeat",
 -- asked after each run and never in advance. No event bracket: each run is its

@@ -23,31 +23,35 @@
               {
                 "effects": [
                   {
+                    "type": "Reveal",
+                    "value": {
+                      "ref": {
+                        "type": "ChosenCardInHand",
+                        "value": {
+                          "count": {
+                            "type": "UpTo"
+                          },
+                          "filter": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          },
+                          "player": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          }
+                        }
+                      },
+                      "slot": "revealed"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
                     "type": "ForEach",
                     "value": {
                       "body": [
-                        {
-                          "type": "Reveal",
-                          "value": {
-                            "ref": {
-                              "type": "ChosenCardInHand",
-                              "value": {
-                                "count": {
-                                  "type": "UpTo"
-                                },
-                                "filter": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
-                                "player": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                }
-                              }
-                            },
-                            "slot": "revealed"
-                          }
-                        },
                         {
                           "type": "Create",
                           "value": {
@@ -88,8 +92,11 @@
                                   "type": "Members"
                                 },
                                 "filter": {
-                                  "type": "IsBound",
-                                  "value": "revealed"
+                                  "type": "HeldByBound",
+                                  "value": {
+                                    "holder": "Owner",
+                                    "slot": "player"
+                                  }
                                 },
                                 "scope": {
                                   "type": "OverBound",

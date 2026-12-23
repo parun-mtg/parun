@@ -96,39 +96,22 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "MoveToZone",
                         "value": {
-                          "body": [
-                            {
-                              "type": "MoveToZone",
-                              "value": {
-                                "ref": {
-                                  "type": "ChosenCardInHand",
-                                  "value": {
-                                    "filter": {
-                                      "type": "And",
-                                      "value": []
-                                    },
-                                    "player": {
-                                      "type": "InSlot",
-                                      "value": "opponent"
-                                    }
-                                  }
-                                },
-                                "zone": "Exile"
-                              }
-                            }
-                          ],
                           "ref": {
-                            "type": "Players",
+                            "type": "ChosenCardInHand",
                             "value": {
-                              "players": {
+                              "filter": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "player": {
                                 "type": "Relative",
                                 "value": "Opponent"
                               }
                             }
                           },
-                          "slot": "opponent"
+                          "zone": "Exile"
                         }
                       }
                     ]

@@ -55,14 +55,23 @@
               {
                 "effects": [
                   {
+                    "type": "ChoosePlayer",
+                    "value": {
+                      "scope": {
+                        "type": "Opponent"
+                      },
+                      "slot": "opponent"
+                    }
+                  },
+                  {
                     "type": "BindObjects",
                     "value": {
                       "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "chooser": {
-                            "type": "Relative",
-                            "value": "Opponent"
+                            "type": "InSlot",
+                            "value": "opponent"
                           },
                           "filter": {
                             "type": "HasCardType",
@@ -85,8 +94,8 @@
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "chooser": {
-                            "type": "Relative",
-                            "value": "Opponent"
+                            "type": "InSlot",
+                            "value": "opponent"
                           },
                           "filter": {
                             "type": "And",
@@ -121,8 +130,8 @@
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "chooser": {
-                            "type": "Relative",
-                            "value": "Opponent"
+                            "type": "InSlot",
+                            "value": "opponent"
                           },
                           "filter": {
                             "type": "And",
@@ -157,28 +166,21 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "creatureCard"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "landCard"
-                      },
-                      "zone": "Hand"
-                    }
-                  },
-                  {
-                    "type": "MoveToZone",
-                    "value": {
-                      "ref": {
-                        "type": "InSlot",
-                        "value": "otherCard"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "creatureCard"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "landCard"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "otherCard"
+                          }
+                        ]
                       },
                       "zone": "Hand"
                     }
