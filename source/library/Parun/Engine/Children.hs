@@ -2956,7 +2956,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.ChoiceOf options -> EntryRewrite.ChoiceOf <$> traverse (entryOptionChildren c) options
   EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip heads tails) -> fmap EntryRewrite.ChoiceByCoinFlip (EntryFlip.MkEntryFlip <$> entryOptionChildren c heads <*> entryOptionChildren c tails)
   EntryRewrite.ChooseQuality chooser quality -> EntryRewrite.ChooseQuality chooser <$> chosenQualityChildren (replacementSubtype c) (replacementColor c) (replacementFilter c) quality
-  EntryRewrite.ChoosePlayer _ -> pure rewrite
+  EntryRewrite.ChoosePlayer _ _ -> pure rewrite
   EntryRewrite.ChooseCardNames names -> EntryRewrite.ChooseCardNames <$> replacementFilter c names
   EntryRewrite.WithCounters counters -> EntryRewrite.WithCounters <$> replacementCounters c counters
   EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters pool count) -> EntryRewrite.ChoiceOfCounters <$> (ChoiceOfCounters.MkChoiceOfCounters <$> replacementCounters c pool <*> pure count)

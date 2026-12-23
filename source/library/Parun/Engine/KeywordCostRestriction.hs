@@ -44,7 +44,7 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- FULL projection rather than a layer-bounded one.
 prohibited :: KeywordCostPart.KeywordCostPart -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 prohibited part candidates gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
@@ -68,7 +68,7 @@ prohibited part candidates gs =
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if Projection.liveAfterLayers setEffs source gs
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then Foldable.concatMap (fromRestriction source (Projection.readerTextChanges source gs)) restrictions
             else []

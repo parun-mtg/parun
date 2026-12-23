@@ -8,8 +8,8 @@ import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified GHC.Stack as Stack
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Wording as Wording
 import qualified Parun.Spec as Spec
@@ -20,7 +20,7 @@ import qualified Parun.Web.Mana as Mana
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> n ()
 spec s = Spec.describe s "Parun.Web.Mana" $ do
   Spec.it s "the sprite in index.html draws exactly the motifs" $ do
-    page <- ByteString.readFile "source/web/index.html" >>= either (fail . show) pure . Encoding.decodeUtf8'
+    page <- ByteString.readFile "source/web/index.html" >>= either (fail . Text.unpack) pure . Encoding.Extra.decodeUtf8
     let drawn :: Set.Set Text.Text
         drawn =
           Set.fromList

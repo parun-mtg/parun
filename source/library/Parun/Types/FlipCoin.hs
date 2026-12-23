@@ -74,9 +74,6 @@ import qualified Parun.Types.SlotName as SlotName
 -- coin belongs to whoever flipped it. Nothing for every flip whose coins belong
 -- to nothing, and elided on the wire.
 --
--- Not implemented: the questions over such a coin (Prompt.ChooseCoinResult,
--- Prompt.Rethrow) naming its owner (#14962).
---
 -- Unprinted: a per-owner flip of several coins each, or by several flippers
 -- for anyone but themselves. Neither says which coin is an owner's;
 -- Parun.CardSpec's "a per-owner coin flip is one coin, by its controller or by

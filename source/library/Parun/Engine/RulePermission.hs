@@ -120,7 +120,7 @@ granted candidates gs =
 -- `granted`'s rows from the abilities of `sources` alone.
 grantedBy :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> [(ObjectId.ObjectId, RuleWaiver.RuleWaiver, Maybe (Set.Set (PlayerId.PlayerId, AttackTargetKind.AttackTargetKind)), Maybe (Filter.Type.Filter Keyword.Keyword))]
 grantedBy sources candidates gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       -- One whole-board projection and one grant walk for the whole walk, both
       -- unforced until some permanent actually reaches `named`.
@@ -135,7 +135,7 @@ grantedBy sources candidates gs =
         -- Every source in almost every game.
         [] -> []
         permissions ->
-          if Projection.liveAfterLayers setEffs source gs
+          if Projection.liveAfterLayers anySetter source gs
             && not (removed source)
             then Foldable.concatMap (fromPermission source (Projection.readerTextChanges source gs)) permissions
             else []

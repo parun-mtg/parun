@@ -128,7 +128,7 @@ ask context =
         "ChooseOptional" -> Just (boolean context (sourced context (Text.pack "use its optional effect?")) ("Exercises", "Yes") ("Declines", "No"))
         "ReverseManaAbilities" -> Just (boolean context (Text.pack "That action was reversed. Reverse the mana ability of " <> names context (Maybe.fromMaybe [] (listAt "sources" context)) <> Text.pack " too?") ("Exercises", "Yes") ("Declines", "No"))
         _
-          | Just (asked, yes, no) <- Question.Web.yesOrNo shown (request context) -> Just (boolean context asked yes no)
+          | Just (asked, yes, no) <- Question.Web.yesOrNo (View.naming (View.table (board context))) shown (request context) -> Just (boolean context asked yes no)
           | Just (asked, labels) <- Question.Web.indexed shown (request context) -> Just (choosing context asked (zip (fmap R.Number [0 ..]) labels) answer)
           | Just asked <- triggers context -> Just asked
           | Just (asked, items) <- Question.Web.ordering (View.naming (View.table (board context))) (request context) -> Just (ordering context asked items)
@@ -147,7 +147,10 @@ prompting kind fields = Wire.fields (("type", Just (Value.string kind)) : fields
 -- | A PromptPresentation; the description says why the last answer was
 -- refused.
 presentation :: Context -> Text.Text -> Maybe Value.Value
-presentation context title = Just (titled title (Request.problem (request context)))
+presentation context title =
+  let naming = View.naming (View.table (board context))
+      notes = Offer.memberNotes naming (shownOf context) (offerOf context) <> Offer.besideNotes naming (shownOf context) (offerOf context) <> foldMap pure (Request.problem (request context))
+   in Just (titled title (Text.unwords notes <$ Monad.guard (not (Foldable.null notes))))
 
 titled :: Text.Text -> Maybe Text.Text -> Value.Value
 titled title description =
@@ -187,7 +190,7 @@ heading context =
       plain = Question.Web.capitalized (Question.kind (Request.question (request context)))
    in Maybe.fromMaybe
         (plain <> foldMap (\source -> Text.pack " for " <> Offer.objectName shown source) (Protocol.field "source" (offerOf context)))
-        (Question.Web.headingOf shown (request context))
+        (Question.Web.headingOf (View.naming (View.table (board context))) shown (request context))
 
 -- | Distinct ids of those offered, or why not.
 among :: String -> [(Text.Text, a)] -> [Text.Text] -> Either Wire.Problem [a]

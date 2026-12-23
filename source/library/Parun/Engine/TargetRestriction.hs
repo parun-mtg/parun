@@ -55,7 +55,7 @@ data Row = MkRow
 -- candidate: Parun.Engine.Target.Pools holds it as a thunk.
 rows :: GameState.GameState -> [Row]
 rows gs =
-  let setEffs = Projection.setLandSubtypeEffects gs
+  let anySetter = Projection.anySetsLandSubtype gs
       removed = Projection.abilityRemoval gs
       grantedRules = Projection.grantedRuleAbilities gs
       row src changes restriction =
@@ -75,7 +75,7 @@ rows gs =
         -- Every permanent in almost every game.
         [] -> []
         restrictions ->
-          if Projection.liveAfterLayers setEffs src gs
+          if Projection.liveAfterLayers anySetter src gs
             && not (removed src)
             then fmap (row src (Projection.readerTextChanges src gs)) restrictions
             else []

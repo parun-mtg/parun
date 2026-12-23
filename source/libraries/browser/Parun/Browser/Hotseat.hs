@@ -18,7 +18,6 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
-import qualified GHC.Clock as Clock
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Browser as Browser
@@ -28,6 +27,7 @@ import qualified Parun.Exceptions.Abandoned as Abandoned
 import qualified Parun.Exceptions.Conceded as Conceded
 import qualified Parun.Exceptions.InvalidCorpus as InvalidCorpus
 import qualified Parun.Exceptions.Leaving as Leaving
+import qualified Parun.Extra.Clock as Clock
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Interpreter as Interpreter

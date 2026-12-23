@@ -8,6 +8,7 @@ import qualified Parun.Codec.PlayerChoice as PlayerChoice
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -19,8 +20,20 @@ spec s = Spec.describe s "Parun.Codec.PlayerChoice" $ do
     CommonSpec.assertCodec
       s
       PlayerChoice.codec
-      PlayerChoice.ChosenPlayer
+      (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)
       " {\"type\":\"ChosenPlayer\"} "
+  Spec.it s "ChosenPlayer, the second" $
+    CommonSpec.assertCodec
+      s
+      PlayerChoice.codec
+      (PlayerChoice.ChosenPlayer ChoiceOrdinal.Second)
+      " {\"type\":\"ChosenPlayer\",\"value\":\"Second\"} "
+  Spec.it s "OtherChosenPlayers (Sower of Discord)" $
+    CommonSpec.assertCodec
+      s
+      PlayerChoice.codec
+      (PlayerChoice.OtherChosenPlayers (SlotName.MkSlotName (Text.pack "thatPlayer")))
+      " {\"type\":\"OtherChosenPlayers\",\"value\":\"thatPlayer\"} "
   Spec.it s "Promised" $
     CommonSpec.assertCodec
       s

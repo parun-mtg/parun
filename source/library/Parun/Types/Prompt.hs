@@ -245,8 +245,9 @@ data Prompt r where
   -- offer rerolls: rule 706.2b hands the offer that die's result, and Night
   -- Shift of the Living Dead's ruling lets the seat see all of them before
   -- deciding. A coin is the face it landed on, beside every coin its flipper
-  -- flipped at once. What other players threw at once is in
-  -- Parun.Types.Scratch's thrownBeside. The die's SIZE is not
+  -- flipped at once. Each is beside the object or player it was thrown for,
+  -- where it was for one (Rakdos, the Showstopper). What other players threw at
+  -- once is in Parun.Types.Scratch's thrownBeside. The die's SIZE is not
   -- here: every offer in force has already been matched against it, so it
   -- narrows nothing the seat is deciding.
   --
@@ -257,7 +258,7 @@ data Prompt r where
   --
   -- Never elided. CR 706.2a's "may" makes one offer a real fork, and the two
   -- answers are two different numbers on the board.
-  Rethrow :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty ThrowResult.ThrowResult -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt OptionalDecision.OptionalDecision
+  Rethrow :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, ThrowResult.ThrowResult) -> Natural.Natural -> Maybe (Cost.Cost Keyword.Keyword) -> Prompt OptionalDecision.OptionalDecision
   -- | CR 706.2b's first step over several dice: which of the natural results
   -- the payer rolled at the same time a reroll modifier reaching any number of
   -- them rerolls, for its one cost (Monitor Monitor's "reroll one or more dice
@@ -300,11 +301,13 @@ data Prompt r where
   -- agrees, which no card can tell from either answer.
   --
   -- Beside them, every flip the flipper made at once (CR 608.2f), each as the
-  -- faces of the coins flipped for it, and the place of the one being decided:
+  -- object or player it was made for, where it was for one (Rakdos, the
+  -- Showstopper), beside the faces of the coins flipped for it, and the place
+  -- of the one being decided:
   -- the Thumb's ruling, "you will know the results of all simultaneous flips
   -- before choosing which to ignore". Another player's are in
   -- Parun.Types.Scratch's thrownBeside.
-  ChooseCoinResult :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [[CoinFace.CoinFace]] -> Natural.Natural -> Prompt CoinFace.CoinFace
+  ChooseCoinResult :: Decider.Decider -> PlayerId.PlayerId -> NonEmpty.NonEmpty CoinFace.CoinFace -> [(Maybe Recipient.Recipient, [CoinFace.CoinFace])] -> Natural.Natural -> Prompt CoinFace.CoinFace
   -- | CR 514.1 / 701.9b. The [ObjectId] is the hand; the Natural is how many to
   -- discard; the Seq is ChooseSacrifices'.
   ChooseDiscard :: Decider.Decider -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Natural.Natural -> Seq.Seq (PlayerId.PlayerId, Set.Set ObjectId.ObjectId) -> Prompt [ObjectId.ObjectId]

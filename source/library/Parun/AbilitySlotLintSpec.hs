@@ -53,6 +53,7 @@ import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Binding as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
@@ -63,6 +64,7 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
+import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve as Resolve
 import qualified Parun.Engine.Resolve.Slots as Resolve
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
@@ -445,7 +447,7 @@ triggeredAbilityOffendsGiven armed inherited ability =
 --     activate this ability" is a slot read. Not `triggerSource`, which names
 --     the ability's SOURCE and carries the record of a different payment.
 --   * Binding.attachedHost: what the source was attached to as the ability was
---     activated, so Plasma Caster's target is still judged against that creature
+--     activated, where it refers to that (Referent.hostReferredTo), so Plasma Caster's target is still judged against that creature
 --     once the Caster has moved.
 --   * Binding.variableX, and ONLY when the ability's own cost prints an {X}:
 --     CR 601.2b's "the player announces the value of that variable", measured
@@ -542,7 +544,7 @@ activatedAbilityOffendsGiven armed ability =
         if Foldable.any (Maybe.isJust . DefinedX.choice) (ActivatedAbility.definedX ability)
           then Set.singleton Binding.definingCard
           else Set.empty
-      -- Binding.setGranter's condition: a name acquiredFrom gave.
+      -- Binding.firstGranter's condition: a name acquiredFrom gave.
       granter =
         if Maybe.isJust (Binding.acquiredSource =<< ActivatedAbility.name ability)
           then Set.singleton Binding.grantingPermanent
@@ -2453,6 +2455,34 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         keepers = fmap (snd . snd) (filter ((== CardName.MkCardName (Text.pack "Keeper of the Mind")) . fst) abilities)
     Spec.assertBool s (not (Foldable.null keepers)) "Keeper of the Mind is in the pool"
     Spec.assertBool s (Foldable.all (\ability -> activatedAbilityOffendsGiven (const Set.empty) ability {ActivatedAbility.modal = unGated (ActivatedAbility.modal ability)}) keepers) "its slot stripped of asCast is an ignored target"
+  -- CR 609.7a: Parun.Engine.Referent answers by what an ability's data says, so
+  -- an ability it failed to follow would lose a binding, and the player a source
+  -- to choose. Each side is read off the encoding, which spells every reference:
+  -- "enchanted creature" as one of these atoms, the granter as its slot.
+  Spec.it s "CR 609.7a an ability refers to its host and its granter wherever its data names one" $ do
+    ps <- S.allPrintings s corpus
+    let granter = ObjectId.MkObjectId 0
+        spells atoms ability = Foldable.any (\atom -> FilterPositionLintSpec.jsonAtoms atom (Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec) ability) > 0) atoms
+        hosted = SlotName.unwrap Binding.attachedHost : fmap Text.pack ["HostController", "HostOfBound", "IsHostOfSource"]
+        overPool perFace = Foldable.concatMap (\p -> fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap perFace . CardSpec.withMinted) (Printing.card p))) ps
+        activated = overPool (\face -> fmap ((,) (Face.delayedAbilities face)) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
+        naming = filter (spells [SlotName.unwrap Binding.grantingPermanent] . snd . snd) (overPool (\face -> fmap ((,) (Face.delayedAbilities face)) (CardSpec.grantedAbilities face)))
+        -- The ability as the projection hands it over: named for its granter, its
+        -- granter baked in.
+        lent ability = case ability of
+          GrantedAbility.Activated a -> Just (Left ((Projection.namedForGranter granter (ObjectId.MkObjectId 1) a) {ActivatedAbility.cost = Filter.bakeCost Binding.grantingPermanent granter (ActivatedAbility.cost a), ActivatedAbility.modal = Projection.bakeGranter granter (ActivatedAbility.modal a)}))
+          GrantedAbility.Triggered t -> Just (Right t {TriggeredAbility.name = Just (Binding.acquiredFrom granter (TriggeredAbility.name t)), TriggeredAbility.modal = Projection.bakeGranter granter (TriggeredAbility.modal t)})
+          _ -> Nothing
+        missesHost (delayed, ability) = spells hosted (GrantedAbility.Activated ability) && not (Referent.hostReferredTo delayed ability)
+        missesGranter (delayed, ability) = Foldable.any ((/= Just granter) . Referent.granterReferredTo delayed) (lent ability)
+    Spec.assertBool s (Foldable.any (spells hosted . GrantedAbility.Activated . snd . snd) activated) "the pool has an activated ability naming its host"
+    Spec.assertBool s (Foldable.any (Maybe.isJust . lent . snd . snd) naming) "and a granted ability naming its granter"
+    Spec.assertEqWith s "no host named and not referred to" (fmap fst (filter (missesHost . snd) activated)) []
+    -- Two whose text says it without one of those atoms: "other than enchanted
+    -- creature", and "enchanted creature's mana cost" with its controller.
+    let refers name = Foldable.any (\(n, (delayed, ability)) -> n == CardName.MkCardName (Text.pack name) && Referent.hostReferredTo delayed ability) activated
+    Spec.assertEqWith s "a filter or a cost naming the host refers to it" (filter (not . refers) ["Kjeldoran Pride", "Merseine"]) []
+    Spec.assertEqWith s "no granter named and not referred to" (fmap fst (filter (missesGranter . snd) naming)) []
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []

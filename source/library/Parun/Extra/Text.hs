@@ -33,6 +33,20 @@ breakOnEnd needle haystack =
   let (before, after) = breakOn (Text.reverse needle) (Text.reverse haystack)
    in (Text.reverse after, Text.reverse before)
 
+-- | The haystack split at each occurrence of the needle, left to right without
+-- overlap, each second half starting with the needle.
+breakOnAll :: NonEmpty.NonEmpty Char -> Text.Text -> [(Text.Text, Text.Text)]
+breakOnAll needle haystack =
+  let text = Text.pack (NonEmpty.toList needle)
+      size = NonEmpty.length needle
+      go skipped rest =
+        let (before, after) = breakOn text rest
+            at = skipped + Text.length before
+         in if Text.null after
+              then []
+              else (Text.take at haystack, after) : go (at + size) (Text.drop size after)
+   in go 0 haystack
+
 -- | The pieces between occurrences of the needle, left to right.
 splitOn :: NonEmpty.NonEmpty Char -> Text.Text -> [Text.Text]
 splitOn needle =

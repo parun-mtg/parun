@@ -766,7 +766,7 @@ choices r =
           ChosenQuality.CardType ChoiceOrdinal.First _ _ _ -> Set.singleton Scope.CardType
           ChosenQuality.CardName _ -> Set.singleton Scope.CardName
           _ -> Set.empty
-        EntryRewrite.ChoosePlayer _ -> Set.singleton Scope.Player
+        EntryRewrite.ChoosePlayer _ _ -> Set.singleton Scope.Player
         EntryRewrite.InOrder _ rs -> foldMap made rs
         _ -> Set.empty
    in case PrintedReplacement.effect r of
@@ -827,8 +827,8 @@ choosable =
           asked (named (Grammar.after (Syntax.Cost.articled Noun.Card) " name")),
           quality "a card name other than a basic land card name" (ChosenQuality.CardName (Filter.Not (Filter.And [Filter.HasSupertype Supertype.Basic, Filter.HasCardType CardType.Land]))),
           quality "odd or even" ChosenQuality.Parity,
-          Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer PlayerRelation.Opponent),
-          Grammar.exactly "a player" (EntryRewrite.ChoosePlayer PlayerRelation.AnyPlayer)
+          Grammar.exactly "an opponent" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent),
+          Grammar.exactly "a player" (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.AnyPlayer)
         ]
 
 -- | A power, a toughness or both said to be a number (CR 604.3).

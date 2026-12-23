@@ -37,6 +37,16 @@ spec s = Spec.describe s "Parun.Extra.Text" $ do
     Spec.it s "keeps the text after the last match" $ do
       Spec.assertEq s (breakOnEnd "/" "a/b/c") ("a/b/", "c")
 
+  Spec.describe s "breakOnAll" $ do
+    Spec.it s "answers nothing without a match" $ do
+      Spec.assertEq s (breakOnAll (pure '/') "abc") []
+
+    Spec.it s "splits the whole text at every match" $ do
+      Spec.assertEq s (breakOnAll (pure '/') "/a/b") [("", "/a/b"), ("/a", "/b")]
+
+    Spec.it s "does not overlap matches" $ do
+      Spec.assertEq s (breakOnAll ('a' :| "a") "aaaaa") [("", "aaaaa"), ("aa", "aaa")]
+
   Spec.describe s "splitOn" $ do
     Spec.it s "answers one empty piece for the empty text" $ do
       Spec.assertEq s (splitOn (pure '/') "") [""]
@@ -62,6 +72,9 @@ breakOn needle = both . Text.Extra.breakOn (Text.pack needle) . Text.pack
 
 breakOnEnd :: String -> String -> (String, String)
 breakOnEnd needle = both . Text.Extra.breakOnEnd (Text.pack needle) . Text.pack
+
+breakOnAll :: NonEmpty.NonEmpty Char -> String -> [(String, String)]
+breakOnAll needle = fmap both . Text.Extra.breakOnAll needle . Text.pack
 
 splitOn :: NonEmpty.NonEmpty Char -> String -> [String]
 splitOn needle = fmap Text.unpack . Text.Extra.splitOn needle . Text.pack

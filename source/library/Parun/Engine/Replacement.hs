@@ -1589,7 +1589,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> True
   EntryRewrite.ChoiceByCoinFlip _ -> True
   EntryRewrite.ChooseQuality {} -> True
-  EntryRewrite.ChoosePlayer _ -> True
+  EntryRewrite.ChoosePlayer _ _ -> True
   EntryRewrite.ChooseCardNames _ -> True
   EntryRewrite.WithCounters {} -> True
   EntryRewrite.ChoiceOfCounters _ -> True
@@ -1777,7 +1777,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> Nothing
   EntryRewrite.ChoiceByCoinFlip _ -> Nothing
   EntryRewrite.ChooseQuality {} -> Nothing
-  EntryRewrite.ChoosePlayer _ -> Nothing
+  EntryRewrite.ChoosePlayer _ _ -> Nothing
   EntryRewrite.ChooseCardNames _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
   EntryRewrite.ChoiceOfCounters _ -> Nothing
@@ -2590,7 +2590,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOf _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> ReplacementBucket.Other
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _ _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
@@ -2774,7 +2774,7 @@ readsApplier re = case re of
   -- applier's: the players in the game standing in the relation to the
   -- entering object's controller are the whole offer whoever's row is applying
   -- (Stuffy Doll, Booby Trap).
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _ _)) -> False
   -- Two choosers rather than one, and neither is the candidate's: the entering
   -- object's controller is read live off the board for ChooseQuality's reason, and
   -- CR 102.2's opponent is derived from that same player. The restriction rides
@@ -3680,7 +3680,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.ChoiceByCoinFlip _ -> mempty
         EntryRewrite.ChooseQuality PlayerRelation.You _ -> mempty
         EntryRewrite.ChooseQuality {} -> seeingEverything
-        EntryRewrite.ChoosePlayer _ -> mempty
+        EntryRewrite.ChoosePlayer _ _ -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
@@ -4063,7 +4063,7 @@ recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbi
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
     EntryRewrite.ChooseQuality {} -> True
-    EntryRewrite.ChoosePlayer _ -> True
+    EntryRewrite.ChoosePlayer _ _ -> True
     -- An opponent chooses too (Null Chamber).
     EntryRewrite.ChooseCardNames _ -> False
     -- Writes the copiable values rather than a record (CR 707.2).

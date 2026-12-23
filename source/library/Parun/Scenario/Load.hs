@@ -9,9 +9,9 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as Text
-import qualified Data.Text.Encoding as Encoding
 import qualified Data.Traversable as Traversable
 import qualified Parun.Codec.Scenario as Scenario
+import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.Trustworthy.Directory as Directory
@@ -50,7 +50,7 @@ parse = decodeWith Scenario.codec
 -- | A file's bytes as UTF-8 JSON, decoded by the codec.
 decodeWith :: Codec.Codec a -> ByteString.ByteString -> Either Text.Text a
 decodeWith codec bytes = do
-  contents <- either (\err -> Left (Text.pack ("not valid UTF-8: " <> show err))) Right (Encoding.decodeUtf8' bytes)
+  contents <- Encoding.Extra.decodeUtf8 bytes
   Common.parse contents >>= Codec.decode codec
 
 -- | Every .json file beneath a root, ascending by path, read no further: a
