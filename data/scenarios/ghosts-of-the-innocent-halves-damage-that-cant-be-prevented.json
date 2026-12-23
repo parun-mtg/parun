@@ -1,0 +1,61 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ghosts of the Innocent"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Skullcrack",
+            "label": "sk"
+          }
+        ],
+        "manaPool": "RR",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 1
+  },
+  "description": "CR 614.1a, 615.12: Ghosts of the Innocent halves Skullcrack's 3 damage to 1, though damage can't be prevented",
+  "note": "Ghosts of the Innocent's 2005-10-01 ruling: halving is a replacement, not a prevention.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$sk",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
