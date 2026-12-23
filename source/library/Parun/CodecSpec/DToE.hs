@@ -57,6 +57,7 @@ import qualified Parun.Codec.DiscardWaySpec
 import qualified Parun.Codec.DiscardedSpec
 import qualified Parun.Codec.DistinctOfSpec
 import qualified Parun.Codec.DivideSpec
+import qualified Parun.Codec.DivisionBoundSpec
 import qualified Parun.Codec.DoesNotUntapNextSpec
 import qualified Parun.Codec.DraftBoosterSpec
 import qualified Parun.Codec.DraftNoteSpec
@@ -192,6 +193,7 @@ spec s = do
   Parun.Codec.DestroySpec.spec s
   Parun.Codec.DestructionCauseSpec.spec s
   Parun.Codec.DivideSpec.spec s
+  Parun.Codec.DivisionBoundSpec.spec s
   Parun.Codec.DestructionRewriteSpec.spec s
   Parun.Codec.DestructionRSpec.spec s
   Parun.Codec.DevotionSpec.spec s

@@ -907,6 +907,8 @@ library
     Parun.Codec.DistinctOfSpec
     Parun.Codec.Divide
     Parun.Codec.DivideSpec
+    Parun.Codec.DivisionBound
+    Parun.Codec.DivisionBoundSpec
     Parun.Codec.DoesNotUntapNext
     Parun.Codec.DoesNotUntapNextSpec
     Parun.Codec.DraftBooster
@@ -3345,6 +3347,7 @@ library
     Parun.Types.DistinctOf
     Parun.Types.Divide
     Parun.Types.Dividing
+    Parun.Types.DivisionBound
     Parun.Types.DoesNotUntapNext
     Parun.Types.DraftBooster
     Parun.Types.DraftNote

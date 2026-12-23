@@ -1600,8 +1600,14 @@ tactical registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseTargets _ chooser oid slots ->
     let effects = chosenEffects oid (Asked.game asked)
      in tacticalTargets chooser effects (leaning oid effects (Asked.game asked)) (Asked.game asked) slots
-  Prompt.ChooseDivision _ chooser oid (Dividing.Total total) targets
-    | Just division <- tacticalDivision chooser oid total targets (Asked.game asked) -> pure division
+  Prompt.ChooseDivision _ chooser oid dividing targets
+    | Just total <- case dividing of
+        Dividing.Total total -> Just total
+        -- All it may.
+        Dividing.UpTo total -> Just total
+        Dividing.Parts _ -> Nothing,
+      Just division <- tacticalDivision chooser oid total targets (Asked.game asked) ->
+        pure division
   Prompt.ChoosePermanent _ pid source candidates _ kind
     | Just chosen <- tacticalPermanent pid source candidates kind (Asked.game asked) -> pure chosen
   Prompt.ChooseOptional _ pid oid mode clause _ -> willingly pid oid mode clause (Asked.game asked)

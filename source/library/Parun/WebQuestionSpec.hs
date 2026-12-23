@@ -314,6 +314,20 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "a new question starts afresh" (Question.Web.selected (Question.Web.replaced (Just request) cleared mid)) Set.empty
     Spec.assertEqWith s "a card gone closes" (Question.Web.reading (Question.Web.replaced (Just request) cleared mid)) Nothing
 
+  Spec.it s "CR 601.2d a division of up to a total starts at all of it, and takes less but not more" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (a, g1) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)
+        (b, g2) = S.addPermanent bears S.bob g1
+        (source, gs) = S.addPermanent bears S.alice g2
+        prompt = Prompt.ChooseDivision (Decider.MkDecider S.alice) S.alice source (Dividing.UpTo 4) (NonEmpty.fromList [Recipient.ToCreature a, Recipient.ToCreature b])
+        request = requestFor gs prompt
+        split :: Natural.Type.Natural -> Natural.Type.Natural -> Either Text.Text (Map.Map Recipient.Recipient Natural.Type.Natural)
+        split x y = Right (Map.fromList [(Recipient.ToCreature a, x), (Recipient.ToCreature b, y)])
+    Spec.assertEqWith s "all of it at first" (answered prompt request (Question.Web.initial request)) (split 3 1)
+    Spec.assertEqWith s "less of it" (answered prompt request (Set.fromList [(0, 1), (1, 0)])) (split 2 1)
+    Spec.assertBool s (Either.isLeft (answered prompt request (Set.fromList [(0, 2), (1, 1)]))) "no more than it"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "(up to 4 in all)") (Html.toText (Question.Web.view Wording.unnamed request Question.Web.blank))) "the title says so"
+
   Spec.it s "CR 734.1 a choice of cost at CR 601.2b offers a Cancel answering one past the costs" $ do
     mastery <- S.printingOf s registry "Baleful Mastery"
     let (card, g1) = S.addHandCard mastery S.alice (Setup.emptyGame S.bothPlayers)

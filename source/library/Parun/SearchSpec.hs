@@ -764,6 +764,12 @@ spec s registry =
           Spec.assertBool s (not (Foldable.null one)) "divided beside a Hill Giant in some seed"
           Spec.assertEqWith s "2 to the Grizzly Bears it destroys, not to the Hill Giant it cannot" one (Map.fromList [(named "Hill Giant", 1), (named "Grizzly Bears", 2)] <$ one)
 
+        Spec.it s "CR 601.2d the tactical policy distributes all of the counters it may distribute up to" $ do
+          gs <- castingAtLife s registry ["Chaplain's Blessing"] ["Plains", "Lathiel, the Bounteous Dawn", "Grizzly Bears"] [] 20
+          given <- Foldable.concat <$> tactically s gs (\_ prompt answer -> case prompt of Prompt.ChooseDivision {} -> Just (Foldable.sum answer); _ -> Nothing)
+          Spec.assertBool s (not (Foldable.null given)) "distributed in some seed"
+          Spec.assertEqWith s "5 whenever asked" given (5 <$ given)
+
         Spec.it s "CR 608.2d the tactical policy returns its own permanent worth least, a tapped land and not the one asking" $ do
           let returnedTo hand lands = do
                 gs <- castingAtLife s registry hand lands [] 20

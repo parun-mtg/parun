@@ -56,6 +56,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.DifferingValue as DifferingValue
 import qualified Parun.Types.Dividing as Dividing
+import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameState as GameState
@@ -2566,11 +2567,12 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
 -- it names none): Grand Ossuary's "its controller distributes", proved by
 -- data/scenarios/planechase/grand-ossuary-a-seat-outside-the-planar-controller-s-range-chooses-and-divides.json.
 -- The total still counts from the controller's perspective (CR 109.5). Not
--- raised where only one division exists -- one target, or a total equal to the
--- targets -- the options being indistinguishable.
+-- raised where only one division exists -- a total equal to the targets, or one
+-- target of a slot dividing all its total -- the options being
+-- indistinguishable.
 --
--- Nothing where an answer does not divide the total among exactly those
--- targets: an illegal announcement, which the cast and activation roads reverse
+-- Nothing where an answer does not divide the total, or up to it, among exactly
+-- those targets: an illegal announcement, which the cast and activation roads reverse
 -- (CR 601.2e, 602.2b) and a trigger's placement removes (CR 603.3d) rather than
 -- repairing. The web client's withdrawal (Parun.Play.Protocol.withdrawalOf) is
 -- such an answer; Parun.ProtocolSpec's "CR 734.1 a seat withdraws a spell at
@@ -2579,20 +2581,22 @@ announceDivision :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> Object
 announceDivision reader pid oid source seed slots seats chosen = do
   gs <- State.get
   let counting = countingBy reader (Just pid) seed source gs
-      divide divider total targets
+      divide bound divider total targets
         | Natural.length (NonEmpty.tail targets) + 1 == total = pure (Just (Map.fromList (fmap (\r -> (r, 1)) (NonEmpty.toList targets))))
-        | Foldable.null (NonEmpty.tail targets) = pure (Just (Map.singleton (NonEmpty.head targets) total))
+        | Foldable.null (NonEmpty.tail targets), bound == DivisionBound.Exactly = pure (Just (Map.singleton (NonEmpty.head targets) total))
         | otherwise = do
-            let dividing = Dividing.Total total
+            let dividing = case bound of
+                  DivisionBound.Exactly -> Dividing.Total total
+                  DivisionBound.UpTo -> Dividing.UpTo total
             answer <- Game.choose (Prompt.ChooseDivision (Decide.deciderFor divider gs) divider oid dividing targets)
             pure (Monad.mfilter (divides dividing targets) (Just answer))
   fmap sequenceA $
     Map.traverseMaybeWithKey
-      ( \slot quantity -> case NonEmpty.nonEmpty (Set.toList (Map.findWithDefault Set.empty slot chosen)) of
+      ( \slot (quantity, bound) -> case NonEmpty.nonEmpty (Set.toList (Map.findWithDefault Set.empty slot chosen)) of
           Nothing -> pure Nothing
-          Just targets -> fmap Just (divide (Map.findWithDefault pid slot seats) (counting quantity) targets)
+          Just targets -> fmap Just (divide bound (Map.findWithDefault pid slot seats) (counting quantity) targets)
       )
-      (Map.mapMaybe TargetSlot.divided slots)
+      (Map.mapMaybe (\targetSlot -> fmap (\quantity -> (quantity, TargetSlot.dividedBound targetSlot)) (TargetSlot.divided targetSlot)) slots)
 
 -- CR 601.2d / 115.7f: does this answer hand out the Dividing among exactly
 -- these targets, each at least one?
@@ -2602,18 +2606,21 @@ divides dividing targets answer =
     && Foldable.all (>= 1) answer
     && case dividing of
       Dividing.Total total -> Foldable.sum answer == total
+      Dividing.UpTo total -> Foldable.sum answer <= total
       Dividing.Parts parts -> List.sort (Map.elems answer) == NonEmpty.toList parts
 
 -- The division nobody chose: for CR 601.2d one to each target and the rest to
--- the first, for CR 115.7f the parts in the order offered. What a replay with no
--- recorded answer reads; legal wherever the total covers the targets, which CR
+-- the first, all of it even where less may be; for CR 115.7f the parts in the
+-- order offered. What a replay with no recorded answer reads; legal wherever the total covers the targets, which CR
 -- 601.2d's own cap (divisionCap) guarantees.
 defaultDivision :: Dividing.Dividing -> NonEmpty.NonEmpty Recipient.Recipient -> Map.Map Recipient.Recipient Natural.Type.Natural
-defaultDivision dividing targets = case dividing of
-  Dividing.Total total ->
-    let rest = NonEmpty.tail targets
-     in Map.fromList ((NonEmpty.head targets, Natural.minusSaturating total (Natural.length rest)) : fmap (\r -> (r, 1)) rest)
-  Dividing.Parts parts -> Map.fromList (zip (NonEmpty.toList targets) (NonEmpty.toList parts))
+defaultDivision dividing targets =
+  let rest = NonEmpty.tail targets
+      whole total = Map.fromList ((NonEmpty.head targets, Natural.minusSaturating total (Natural.length rest)) : fmap (\r -> (r, 1)) rest)
+   in case dividing of
+        Dividing.Total total -> whole total
+        Dividing.UpTo total -> whole total
+        Dividing.Parts parts -> Map.fromList (zip (NonEmpty.toList targets) (NonEmpty.toList parts))
 
 -- CR 601.2d: the most targets a divided slot may be announced with -- each must
 -- receive at least one, so no more than the total. Nothing for an undivided

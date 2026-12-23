@@ -25,6 +25,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -373,7 +374,7 @@ targetDamaged =
 -- "any number of target creatures".
 targetDivided :: Quantity.Quantity -> Grammar SlotName.SlotName
 targetDivided total =
-  let divided = Grammar.embed (\slot -> slot {TargetSlot.divided = Just total}) (\slot -> Just slot {TargetSlot.divided = Nothing})
+  let divided = Grammar.embed (\slot -> slot {TargetSlot.divided = Just total}) (\slot -> if TargetSlot.dividedBound slot == DivisionBound.Exactly then Just slot {TargetSlot.divided = Nothing} else Nothing)
       among least most = (TargetSlot.required Pool.AnyTarget Nothing) {TargetSlot.count = SlotCount.Printed TargetCount.MkTargetCount {TargetCount.least = least, TargetCount.most = most}}
       unrestricted =
         Grammar.spelled

@@ -4707,10 +4707,11 @@ permissionLeaves =
     }
 
 -- | A target slot's children (CR 115.1, 601.2c). A printed count, the players
--- a per-player slot is announced for, its "together" rider, its selection and
--- its CR 608.2b rider are left as they are; its total's weight and ceiling are quantities.
+-- a per-player slot is announced for, its division's bound, its "together"
+-- rider, its selection and its CR 608.2b rider are left as they are; its
+-- total's weight and ceiling are quantities.
 targetSlotChildren :: (Applicative f) => PermissionChildren f -> TargetSlot.TargetSlot -> f TargetSlot.TargetSlot
-targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided together total asCast selection illegal) =
+targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser perPlayer divided dividedBound together total asCast selection illegal) =
   let poolChildren p = case p of
         Pool.Creatures -> pure p
         Pool.Players -> pure p
@@ -4741,6 +4742,7 @@ targetSlotChildren c (TargetSlot.MkTargetSlot pool filter_ count amount chooser 
         <*> traverse (\(SlotChooser.MkSlotChooser who bound) -> SlotChooser.MkSlotChooser <$> permissionPlayer c who <*> traverse (permissionSlot c) bound) chooser
         <*> traverse perPlayerChildren perPlayer
         <*> traverse (permissionQuantity c) divided
+        <*> pure dividedBound
         <*> pure together
         <*> traverse (\(TotalCap.MkTotalCap weight most) -> TotalCap.MkTotalCap <$> permissionQuantity c weight <*> permissionQuantity c most) total
         <*> traverse (permissionFilter c) asCast

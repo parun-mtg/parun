@@ -289,6 +289,7 @@ import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Divide as Divide
+import qualified Parun.Types.DivisionBound as DivisionBound
 import qualified Parun.Types.DoesNotUntapNext as DoesNotUntapNext
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawR as DrawR
@@ -2410,7 +2411,9 @@ modeDivisionDangles inherited mode =
               pure slot
           )
       offends (slot, ref) = ref /= ObjectRef.InSlot slot || not (Set.member slot sources)
-   in Foldable.any offends sharing || not (Set.isSubsetOf divided reads_)
+      -- "Up to" of no total.
+      bounded slot = Maybe.isNothing (TargetSlot.divided slot) && TargetSlot.dividedBound slot /= DivisionBound.Exactly
+   in Foldable.any offends sharing || not (Set.isSubsetOf divided reads_) || Foldable.any bounded (Mode.targetSlots mode)
 
 -- Unprinted: a targeted Proliferate offering another-or-one-fewer
 -- (KindStep.AnotherOrRemoveOne) whose slot admits a player, whose counters
@@ -8112,9 +8115,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         rewrite f = face {Face.spell = (Face.spell face) {Modal.modes = fmap f (Modal.modes (Face.spell face))}}
         undivided mode = mode {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.divided = Nothing}) (Mode.targetSlots mode)}
         unread mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = Seq.empty}) (Mode.clauses mode)}
+        upToNothing =
+          let bare = lintMode [Effect.Tap (Tap.plain (ObjectRef.InSlot Card.mutateSlot))] [Card.mutateSlot]
+           in bare {Mode.targetSlots = fmap (\slot -> slot {TargetSlot.dividedBound = DivisionBound.UpTo}) (Mode.targetSlots bare)}
     Spec.assertBool s (not (cardDivisionsDangle face)) "Forked Lightning reads its division, and is accepted"
     Spec.assertBool s (cardDivisionsDangle (rewrite undivided)) "a part read off an undivided slot is rejected"
     Spec.assertBool s (cardDivisionsDangle (rewrite unread)) "a division nothing reads is rejected"
+    Spec.assertBool s (cardDivisionsDangle face {Face.spell = (Face.spell face) {Modal.modes = Seq.singleton upToNothing}}) "up to a total no slot divides is rejected"
   -- And through a delayed ability, against Shambling Swarm misauthored on
   -- purpose: its removal reads the division its dies trigger's PutCounters
   -- slot binds.
