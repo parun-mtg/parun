@@ -50,6 +50,7 @@ exist and on an entry the index misses.
 - [What a game does at a host limit](what-a-game-does-at-a-host-limit.md)
 - [When a game running by itself is a mandatory loop](when-a-game-running-by-itself-is-a-mandatory-loop.md)
 - [Points of a defined bushido X are counted now](points-of-a-defined-bushido-x-are-counted-now.md)
+- [Whether Stumpsquall Hydra must take a counter itself](whether-stumpsquall-hydra-must-take-a-counter-itself.md)
 - [A rider ability regained from one granter stays spent](a-rider-ability-regained-from-one-granter-stays-spent.md)
 - [One verb of a cost is one event](one-verb-of-a-cost-is-one-event.md)
 - [An ability copied again is the same ability for counting its resolutions](an-ability-copied-again-is-the-same-ability-for-counting-its-resolutions.md)

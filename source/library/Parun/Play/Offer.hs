@@ -742,7 +742,7 @@ told naming view self offer =
         _ -> Nothing
    in case offer of
         R.Object pairs ->
-          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> Foldable.notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind"]) && (reply /= R.Array [])) pairs)
+          fmap (\(key, reply) -> label key <> Text.pack ": " <> value key reply) (filter (\(key, reply) -> Foldable.notElem key (fmap Text.pack ["source", "options", "entries", "players", "among", "departed", "least", "most", "names", "costs", "counts", "repeats", "amounts", "floors", "recipients", "counters", "fromOne", "oneKind", "orNone"]) && (reply /= R.Array [])) pairs)
         _ -> []
 
 -- | A value as an offer spells it.

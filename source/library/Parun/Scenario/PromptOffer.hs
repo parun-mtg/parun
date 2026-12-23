@@ -349,8 +349,9 @@ offerOf namer gs prompt = case prompt of
           -- CR 609.3: that many of one kind, or its whole tally where fewer.
           MoveSpread.OneKind n -> amounts namer prompt Nothing (told <> [("oneKind", natural n)]) (Nothing, Just n) caps
           MoveSpread.UpToOne -> amounts namer prompt Nothing told (Nothing, Just 1) caps
-  -- CR 608.2d: the whole count on any candidate, divided exactly.
-  Prompt.ChooseDistribution _ _ source n candidates -> amounts namer prompt (Just source) [] (Just n, Just n) (Map.fromList (fmap (\candidate -> (candidate, n)) (NonEmpty.toList candidates)))
+  -- CR 608.2d: the whole count on any candidate, divided exactly, or CR
+  -- 107.1c's none.
+  Prompt.ChooseDistribution _ _ source fewest n candidates -> amounts namer prompt (Just source) (Monad.guard (fewest == 0) *> [("orNone", R.Boolean True)]) (Just n, Just n) (Map.fromList (fmap (\candidate -> (candidate, n)) (NonEmpty.toList candidates)))
   -- CR 706.8b: each stored result the object holds, by how many.
   Prompt.ChooseStoredRerolls _ _ source stored -> amounts namer prompt (Just source) [] (Nothing, Nothing) stored
   -- CR 119.7: each candidate beside its life total.

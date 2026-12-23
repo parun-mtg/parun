@@ -1338,7 +1338,7 @@ picker naming request =
 
 -- | What an amount-per-item offer's amounts must add up to.
 totalBounds :: R.Reply -> Text.Text
-totalBounds offer = Text.pack $ case (Protocol.field "least" offer >>= Protocol.naturalOf, Protocol.field "most" offer >>= Protocol.naturalOf) of
+totalBounds offer = Text.pack . (<> (if Protocol.field "orNone" offer == Just (R.Boolean True) then ", or none" else "")) $ case (Protocol.field "least" offer >>= Protocol.naturalOf, Protocol.field "most" offer >>= Protocol.naturalOf) of
   (Just l, Just m) | l == m -> " adding up to exactly " <> show m
   (Just l, Just m) -> " adding up to from " <> show l <> " to " <> show m
   (Just l, Nothing) -> " adding up to at least " <> show l

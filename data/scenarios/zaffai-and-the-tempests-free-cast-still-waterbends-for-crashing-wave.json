@@ -106,6 +106,22 @@
       "turn": 1
     },
     {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseDistribution",
+          "with": [
+            [
+              "$bears",
+              3
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Counters": {
           "count": 3,

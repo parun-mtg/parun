@@ -392,7 +392,10 @@ spec s registry = Spec.describe s "Bot" $ do
   Spec.it s "distributes an amount every way that names each candidate at least once" $ do
     let one = ObjectId.MkObjectId 8
         two = ObjectId.MkObjectId 9
-    Spec.assertEqWith s "distributions" (drawn (Prompt.ChooseDistribution decider S.alice oid 3 (one :| [two]))) (Set.fromList [Map.singleton one 3, Map.singleton two 3, Map.fromList [(one, 1), (two, 2)], Map.fromList [(one, 2), (two, 1)]])
+        whole :: Set.Set (Map.Map ObjectId.ObjectId Natural.Natural)
+        whole = Set.fromList [Map.singleton one 3, Map.singleton two 3, Map.fromList [(one, 1), (two, 2)], Map.fromList [(one, 2), (two, 1)]]
+    Spec.assertEqWith s "distributions" (drawn (Prompt.ChooseDistribution decider S.alice oid 1 3 (one :| [two]))) whole
+    Spec.assertEqWith s "CR 107.1c or none" (drawn (Prompt.ChooseDistribution decider S.alice oid 0 3 (one :| [two]))) (Set.insert Map.empty whole)
 
   -- CR 122.5 / 706.8b: two +1/+1 counters and a shield counter, moved any
   -- number or one or more; two stored results, rerolled any number.

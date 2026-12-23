@@ -19,16 +19,22 @@ import qualified Parun.Types.SlotName as SlotName
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.Divide" $ do
   let slot = SlotName.MkSlotName . Text.pack
-  Spec.it s "the default chooser is omitted" $
+  Spec.it s "the default chooser and fewest are omitted" $
     Common.assertCodec
       s
       Divide.codec
-      (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (slot "wolves")) (PlayerRef.Relative PlayerRelation.You) (slot "split"))
+      (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (slot "wolves")) (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 0) (slot "split"))
       " {\"quantity\":{\"type\":\"Literal\",\"value\":3},\"among\":{\"type\":\"InSlot\",\"value\":\"wolves\"},\"slot\":\"split\"} "
   Spec.it s "another chooser is written" $
     Common.assertCodec
       s
       Divide.codec
-      (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (slot "wolves")) (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target")) (slot "split"))
+      (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (slot "wolves")) (PlayerRef.HolderOfBound Holder.Controller Hop.Itself (slot "target")) (Quantity.Literal 0) (slot "split"))
       " {\"quantity\":{\"type\":\"Literal\",\"value\":3},\"among\":{\"type\":\"InSlot\",\"value\":\"wolves\"},\"chooser\":{\"type\":\"HolderOfBound\",\"value\":{\"holder\":\"Controller\",\"hop\":\"Itself\",\"slot\":\"target\"}},\"slot\":\"split\"} "
+  Spec.it s "another fewest is written" $
+    Common.assertCodec
+      s
+      Divide.codec
+      (Divide.MkDivide (Quantity.Literal 3) (ObjectRef.InSlot (slot "wolves")) (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) (slot "split"))
+      " {\"quantity\":{\"type\":\"Literal\",\"value\":3},\"among\":{\"type\":\"InSlot\",\"value\":\"wolves\"},\"fewest\":{\"type\":\"Literal\",\"value\":1},\"slot\":\"split\"} "
   Spec.it s "has a schema" $ Common.assertHasSchema s Divide.codec

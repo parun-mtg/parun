@@ -383,11 +383,12 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
 -- out. Untargeted, so the set is swept as this instruction is reached (CR
 -- 608.2c) and a permanent an earlier instruction tapped is in it (Crashing
 -- Wave). Bound as a group carrying its division, so a later instruction
--- reads each member's part as Quantity.Share. One candidate leaves one
--- division, and is not asked; a zero amount, no candidate or no seat divides
+-- reads each member's part as Quantity.Share. "Any number" includes none (CR
+-- 107.1c), so one candidate is asked about too, unless one must be chosen
+-- (Divide.fewest). A zero amount, no candidate, no seat or none chosen divides
 -- nothing and binds nothing.
 divide :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Divide.Divide -> Game.Type.Game ()
-divide resolving source controller legal (Divide.MkDivide quantity among chooser slot) = do
+divide resolving source controller legal (Divide.MkDivide quantity among chooser fewest slot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -397,20 +398,23 @@ divide resolving source controller legal (Divide.MkDivide quantity among chooser
       asked <- Common.askedChooser resolving source controller legal chooser
       Foldable.for_ asked $ \pid -> do
         let total = Integer.toNaturalSaturating n
+            -- An uncountable fewest asks for none (CR 107.2).
+            needed = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source fewest)
             fallback = Map.singleton (NonEmpty.head offered) total
         division <- case offered of
-          _ :| [] -> pure fallback
+          _ :| [] | needed > 0 -> pure fallback
           _ -> do
             now <- State.get
-            answer <- Game.choose (Prompt.ChooseDistribution (Decide.deciderFor pid now) pid source total offered)
+            answer <- Game.choose (Prompt.ChooseDistribution (Decide.deciderFor pid now) pid source needed total offered)
             -- An answer that does not divide the total among offered
             -- objects takes the replay default rather than a repair. A
             -- regression fence, not a proved behaviour: the scenario runner
             -- refuses an unoffered answer before it reaches here.
-            pure (if Common.distributes total offered answer then answer else fallback)
+            pure (if Common.distributes needed total offered answer then answer else fallback)
         let members = filter (\x -> Map.member x division) candidates
             binding = (Binding.toObjects (Seq.fromList members)) {Binding.Type.division = Just (Map.mapKeys Recipient.ToObject division)}
-        State.modify' (Common.overHolderBindings resolving (Map.insert slot binding))
+        Monad.unless (Foldable.null members) $
+          State.modify' (Common.overHolderBindings resolving (Map.insert slot binding))
     _ -> pure ()
 
 putCountersFrom :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCountersFrom.PutCountersFrom -> Game.Type.Game ()

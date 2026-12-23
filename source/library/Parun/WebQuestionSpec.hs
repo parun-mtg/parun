@@ -368,6 +368,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "one from each" (answered prompt request (Set.fromList [(0, 1), (1, 1)])) (Right (Map.fromList [(a, 1), (b, 1)]))
     Spec.assertEqWith s "too few" (Question.Web.step Wording.unnamed request (Set.fromList [(0, 1), (1, 0)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose amounts adding up to exactly 2."))
 
+  Spec.it s "CR 107.1c an amount divided whole or not at all" $ do
+    bears <- S.printingOf s registry "Grizzly Bears"
+    let (a, g1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+        (b, gs) = S.addPermanent bears S.alice g1
+        asking' fewest = Prompt.ChooseDistribution (Decider.MkDecider S.alice) S.alice a fewest 2 (a :| [b])
+        submitted request picks = Question.Web.step Wording.unnamed request (Set.fromList picks) Question.Web.MkSubmit Text.empty
+    Spec.assertEqWith s "none" (answered (asking' 0) (requestFor gs (asking' 0)) (Set.fromList [(0, 0), (1, 0)])) (Right Map.empty)
+    Spec.assertEqWith s "not part" (submitted (requestFor gs (asking' 0)) [(0, 1), (1, 0)]) (Question.Web.MkRefused (Text.pack "Choose amounts adding up to exactly 2, or none."))
+    Spec.assertEqWith s "nor none where one must be chosen" (submitted (requestFor gs (asking' 1)) [(0, 0), (1, 0)]) (Question.Web.MkRefused (Text.pack "Choose amounts adding up to exactly 2."))
+
   Spec.it s "CR 118.12 a cost to pay is a yes or no naming the cost" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (source, gs) = S.addPermanent bears S.bob (Setup.emptyGame S.bothPlayers)

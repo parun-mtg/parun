@@ -231,9 +231,10 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))
   Prompt.ChoosePlayerCounterRemoval _ _ _ spread owed offered ->
     pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Cost.dividesMixedRemoval spread owed offered) (fmap Cost.unflattenMixed (removals (Cost.flattenMixed offered))))
-  -- CR 608.2d: every division of the amount, each share at least one.
-  Prompt.ChooseDistribution _ _ _ total candidates ->
-    pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Common.distributes total candidates) (divisions (NonEmpty.toList candidates) total))
+  -- CR 608.2d: every division of the amount, each share at least one, and
+  -- CR 107.1c's none.
+  Prompt.ChooseDistribution _ _ _ fewest total candidates ->
+    pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (Common.distributes fewest total candidates) (Map.empty : divisions (NonEmpty.toList candidates) total))
   -- CR 122.5 / 706.8b: any count of each kind or result up to its tally, at
   -- least one counter in all where the card says "one or more".
   Prompt.ChooseMovedCounters _ _ _ _ offered -> upTo offered
