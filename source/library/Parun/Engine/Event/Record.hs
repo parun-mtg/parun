@@ -137,6 +137,11 @@ fileBoardOn field board gs =
 -- and open nothing, which is the gap Summoning.checkControlContinuity documents,
 -- for that function's reason.
 --
+-- A permanent phased out at the last sample is no arrival when it is back under
+-- the player it phased out under (CR 702.26d). Back under another, it is one,
+-- though no event is minted
+-- (docs/decisions/when-a-permanent-phasing-in-under-another-player-came-under-their-control.md).
+--
 -- Taken at every priority settle (CR 704.3) and after every action a
 -- resolution performs (Resolve.Common.observeAction), so a permanent that
 -- changes hands twice in one resolution mints two events, each looking back to
@@ -166,9 +171,11 @@ sampleControl = do
         before <- Maybe.maybeToList (Map.lookup oid (Snapshots.controlSample (GameState.snapshots gs)))
         Monad.guard (before /= after)
         pure (GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before after))
+      phasedOut = maybe Map.empty (fmap Game.storedPlayer . GameState.phasedOut) (Snapshots.boardAtControlSample (GameState.snapshots gs))
+      known = Map.union (Snapshots.controlSample (GameState.snapshots gs)) phasedOut
       arrivals = do
         (oid, after) <- Map.toList sampled
-        Monad.guard (Map.lookup oid (Snapshots.controlSample (GameState.snapshots gs)) /= Just after)
+        Monad.guard (Map.lookup oid known /= Just after)
         pure (oid, after)
       gain (oid, who) objs = case Map.lookup oid objs of
         Just obj -> Map.insert oid obj {Object.controlClock = Map.insert who ControlClock.Gained (Object.controlClock obj)} objs

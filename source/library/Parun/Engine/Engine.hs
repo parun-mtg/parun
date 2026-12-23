@@ -370,6 +370,7 @@ untapAll settle actives = do
         Monad.guard (Foldable.any (\pid -> Set.member pid (Object.returnsDuringUntap obj)) actives)
         pure oid
       unexert obj = obj {Object.exertedBy = Foldable.foldr Set.delete (Object.exertedBy obj) actives}
+      unmark obj = obj {Object.returnsDuringUntap = Foldable.foldr Set.delete (Object.returnsDuringUntap obj) actives}
   -- CR 502.3's two sentences, in its own order: DETERMINE which permanents will
   -- untap, then untap them all SIMULTANEOUSLY. Event.proposeUntap is the
   -- determining half -- rule 701.26b's guard plus the CR 614 loop, which is where
@@ -399,8 +400,11 @@ untapAll settle actives = do
             }
     Foldable.for_ survivors (State.modify' . Event.recordEvent . GameEvent.BecameUntapped)
     -- Spent before the move, so a move a replacement leaves on the battlefield
-    -- does not return it again a step later.
-    State.modify' (\live -> live {GameState.objects = Foldable.foldr (Map.adjust (\obj -> obj {Object.returnsDuringUntap = Foldable.foldr Set.delete (Object.returnsDuringUntap obj) actives})) (GameState.objects live) returning})
+    -- does not return it again a step later, and on every object, so a permanent
+    -- phased out through the step has missed it (CR 702.26b).
+    State.modify' $ \live ->
+      let marked = Foldable.any (\obj -> Foldable.any (\x -> Set.member x (Object.returnsDuringUntap obj)) actives) (GameState.objects live)
+       in if marked then live {GameState.objects = Map.map unmark (GameState.objects live)} else live
     Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Hand)) returning))
   -- CR 603.10's board just after the untap, filed while the game still stands
   -- in the untap step: no priority comes until the upkeep (CR 502.4), whose
@@ -487,7 +491,7 @@ settleAll :: PlayerId.PlayerId -> Game.Type.Game ()
 settleAll pid = do
   gs <- State.get
   let settle obj = obj {Object.sickness = Sickness.Settled pid}
-      phasedOut = Map.keys (Map.filter ((== pid) . Phasing.storedPlayer) (GameState.phasedOut gs))
+      phasedOut = Map.keys (Map.filter ((== pid) . Game.storedPlayer) (GameState.phasedOut gs))
       ids = Projection.controls pid gs <> phasedOut
   State.put gs {GameState.objects = Foldable.foldr (Map.adjust settle) (GameState.objects gs) ids}
 
@@ -514,7 +518,8 @@ openTurn = do
 -- between. Dropping rather than marking spent: `Event.sampleControl` opens a
 -- window on an ARRIVAL and never on an absence, so there is nothing for a
 -- tombstone to suppress, and Parun.Types.ControlClock says why "no window" then
--- has one representation.
+-- has one representation. A phased-out permanent's clock runs on (CR 702.26d;
+-- Old Fogey's ruling of 2020-02-29).
 advanceControlClock :: PlayerId.PlayerId -> Game.Type.Game ()
 advanceControlClock pid = do
   gs <- State.get
@@ -522,7 +527,7 @@ advanceControlClock pid = do
         ControlClock.Gained -> Just ControlClock.SinceLastUpkeep
         ControlClock.SinceLastUpkeep -> Nothing
       tick obj = obj {Object.controlClock = Map.update step pid (Object.controlClock obj)}
-  State.put gs {GameState.objects = Foldable.foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs))}
+  State.put gs {GameState.objects = Foldable.foldr (Map.adjust tick) (GameState.objects gs) (Set.toList (GameState.battlefield gs) <> Map.keys (GameState.phasedOut gs))}
 
 -- CR 514.1's cleanup discard -- NOT CR 514.2, the sweep beside it. The choice is
 -- the player's: trimming front-of-hand would be the engine choosing what to

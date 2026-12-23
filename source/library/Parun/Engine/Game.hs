@@ -124,6 +124,7 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -5700,3 +5701,12 @@ stampBestowed sid gs =
     { GameState.objects =
         Map.adjust (\o -> o {Object.bestowed = True}) sid (GameState.objects gs)
     }
+
+-- | The player a row stores: who controlled the permanent when it phased out
+-- (CR 702.26a), whichever schedule the row is on.
+storedPlayer :: PhasedOut.PhasedOut -> PlayerId.PlayerId
+storedPlayer row = case row of
+  PhasedOut.Directly pid -> pid
+  PhasedOut.Indirectly pid -> pid
+  PhasedOut.Orphaned pid -> pid
+  PhasedOut.Until pid _ _ -> pid

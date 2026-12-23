@@ -605,13 +605,4 @@ phasedOutStatus oid gs = Map.lookup oid (GameState.phasedOut gs)
 -- | Who controlled a phased-out permanent when it phased out, or Nothing if it
 -- is not phased out. CR 702.26a's comparand, exposed for specs.
 phasedOutUnder :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-phasedOutUnder oid gs = fmap storedPlayer (phasedOutStatus oid gs)
-
--- | The player a row stores: who controlled the permanent when it phased out
--- (CR 702.26a), whichever schedule the row is on.
-storedPlayer :: PhasedOut.PhasedOut -> PlayerId.PlayerId
-storedPlayer row = case row of
-  PhasedOut.Directly pid -> pid
-  PhasedOut.Indirectly pid -> pid
-  PhasedOut.Orphaned pid -> pid
-  PhasedOut.Until pid _ _ -> pid
+phasedOutUnder oid gs = fmap Game.storedPlayer (phasedOutStatus oid gs)
