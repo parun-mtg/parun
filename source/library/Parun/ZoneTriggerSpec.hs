@@ -1868,7 +1868,8 @@ representativeEvents cond =
                     AbilityTriggered.controller = S.alice,
                     AbilityTriggered.ability = bareAbility (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 3) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))),
                     AbilityTriggered.stackObject = Nothing,
-                    AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)]
+                    AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)],
+                    AbilityTriggered.printed = Nothing
                   }
               triggering = GameEvent.AbilityTriggered record {AbilityTriggered.stackObject = Just (ObjectId.MkObjectId 9)}
            in one $ case AbilityWatch.ability watcher of

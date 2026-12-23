@@ -148,6 +148,7 @@ import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
+import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StickerContent as StickerContent
@@ -4176,9 +4177,34 @@ damageInLog =
 damageBeforeThisTurn :: GameState.GameState -> Seq.Seq DamageEvent.DamageEvent
 damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastTurns (GameState.history gs))
 
+-- CR 608.2i / 707.10b: do two Sources name the same ability on the stack, for an
+-- effect counting what it did earlier? The source object, the ability as printed
+-- (CR 612.1, TriggeredAbilitySource.printed) and a delayed ability's creation
+-- (CR 603.7a). Not the frozen `delayed` declarations, which another object's text
+-- can change on an object lent abilities, nor `acquisition`
+-- (docs/decisions/an-ability-copied-again-is-the-same-ability-for-counting-its-resolutions.md).
+-- The ability's name keeps two granters' grants apart (Binding.acquiredFrom, CR
+-- 113.2c). False where either is no ability. data/scenarios'
+-- necrotic-ooze-counts-ashling-s-third-resolution-after-an-unrelated-creature-dies
+-- and harvestrite-host-* text-change scenarios prove it.
+--
+-- Unprinted: an activated ability reading its own history whose text a text
+-- change could rewrite, which would need its printed form frozen here and in
+-- PastActivation; Parun.EffectLintSpec's "no activated ability counting its own
+-- history holds a changeable word" keeps it out of card data.
+sameAbility :: Source.Source -> Source.Source -> Bool
+sameAbility x y =
+  let key source = case source of
+        Source.OfAbility activated ->
+          Just (ActivatedAbilitySource.source activated, StackedAbility.Activated (ActivatedAbilitySource.ability activated), Nothing)
+        Source.OfTrigger triggered ->
+          Just (TriggeredAbilitySource.source triggered, StackedAbility.Triggered (Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered)), TriggeredAbilitySource.createdAt triggered)
+        _ -> Nothing
+   in Maybe.isJust (key x) && key x == key y
+
 -- CR 608.2n: the ABILITY an event describes RESOLVING, if it describes one, as
--- the Source its object on the stack carried -- the source object and the
--- ability, which is the pair CR 707.10b counts by. castOf above's shape and
+-- the Source its object on the stack carried, which `sameAbility` above compares
+-- as CR 707.10b counts. castOf above's shape and
 -- placement, and its fold's twin: Parun.Engine.Quantity's TimesHappened
 -- arm counts the entries this returns against the Source of the ability being
 -- asked about.

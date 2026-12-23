@@ -28,3 +28,4 @@ codec =
       <*> Fields.defaulted "createdAt" Nothing (Common.maybe Timestamp.codec) TriggeredAbilitySource.createdAt
       <*> Fields.defaulted "delayed" Map.empty (TriggeredAbility.codecDelayed Card.codec (GrantedAbility.codec Card.codec)) TriggeredAbilitySource.delayed
       <*> Fields.defaulted "acquisition" Acquisition.Type.Own Acquisition.codec TriggeredAbilitySource.acquisition
+      <*> Fields.defaulted "printed" Nothing (Common.maybe (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) TriggeredAbilitySource.printed

@@ -32,3 +32,4 @@ codec =
       <*> Fields.required "ability" (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec)) AbilityTriggered.ability
       <*> Fields.defaulted "stackObject" Nothing (Common.maybe ObjectId.codec) AbilityTriggered.stackObject
       <*> Fields.defaulted "causers" Map.empty (Common.keyedList (Common.keyValue TriggeringMove.codec (Common.set ObjectId.codec))) AbilityTriggered.causers
+      <*> Fields.defaulted "printed" Nothing (Common.maybe (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) AbilityTriggered.printed

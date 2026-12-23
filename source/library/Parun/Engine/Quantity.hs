@@ -1182,7 +1182,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- has resolved during the turns named, activated or triggered, folded off
         -- their log (Game.turnLog).
         --
-        -- Keyed on the object's SOURCE and not on its id, which is the whole of CR
+        -- Keyed on the object's SOURCE (Game.sameAbility) and not on its id, which is the whole of CR
         -- 707.10b's third sentence: a copy of an ability carries the original's
         -- Source (Resolve.Effect.copyOnStackOf), so the two resolutions land on one
         -- key. Keying on the id would file them apart, and CR 400.7 would file two
@@ -1224,7 +1224,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           obj <- Foldable.asum [Game.lookupObject oid gs, Map.lookup oid (Snapshots.stackArchive (GameState.snapshots gs))]
           pure . toInteger $ case act of
             AbilityAct.Resolved ->
-              Foldable.length (filter (== Object.source obj) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.windowPlayer which context) gs))))
+              Foldable.length (filter (Game.sameAbility (Object.source obj)) (Maybe.mapMaybe (Game.abilityResolved . LoggedEvent.event) (Foldable.toList (Game.turnLog which (Filter.windowPlayer which context) gs))))
             AbilityAct.Activated -> case Object.source obj of
               Source.OfAbility activated ->
                 let this past =
@@ -1263,7 +1263,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           pids <- historyPlayersOf (RollTotalsThisTurn.roller tally)
           total <- recur (RollTotalsThisTurn.total tally)
           let earlier past =
-                PastRoll.ability past == Object.source obj
+                Game.sameAbility (PastRoll.ability past) (Object.source obj)
                   && PastRoll.resolution past /= oid
                   && Foldable.elem (PastRoll.roller past) pids
                   && PastRoll.total past == total

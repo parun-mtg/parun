@@ -60,6 +60,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.PlayerEffect as PlayerEffect.Engine
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Projection.Rewrite as Rewrite
 import qualified Parun.Engine.Quantity as Quantity.Engine
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Resolve.Common as Resolve.Common
@@ -136,6 +137,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Cloak as Cloak
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Conjure as Conjure
@@ -389,6 +391,7 @@ import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TargetedSubject as TargetedSubject
+import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TokenR as TokenR
@@ -5585,6 +5588,30 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "an arrival window is read in every position"
       (fmap (fmap (tallyWindowOffends . CardSpec.survey) . scopePlantings . Scope.InHistory . EventShape.CardArrivedIn . CardArrivedIn.MkCardArrivedIn Zone.Battlefield Set.empty) [WhichTurn.ThisTurn, WhichTurn.ThisGame])
       [[False, False, False], [True, True, True]]
+  -- CR 612.1, swept over the pool. See ownHistoryOffends.
+  Spec.it s "CR 612.1 no activated ability counting its own history holds a changeable word" $ do
+    let offenders = fmap fst (filter (Foldable.any ownHistoryOffends . snd) pool)
+    Spec.assertEqWith s "no text change reaches an activated ability that reads its own history" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: planted abilities differing in one thing each.
+  Spec.it s "the lint itself catches a changeable word beside an activated ability's own history" $ do
+    let resolved = Quantity.Type.TimesHappened (TimesHappened.MkTimesHappened (Happening.ToAbility AbilityAct.Resolved) WhichTurn.ThisTurn)
+        tapped = Quantity.Type.TimesHappened (TimesHappened.MkTimesHappened Happening.BecameTapped WhichTurn.ThisTurn)
+        counting criterion = Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.You))) criterion Aggregation.Members)
+        planted history criterion =
+          (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
+            { Face.activatedAbilities =
+                [ CardSpec.oneEffectActivated
+                    (CardSpec.costOf [])
+                    (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Arithmetic (Arithmetic.Plus (Plus.MkPlus history (counting criterion)))) Nothing Nothing Nothing))
+                ]
+            }
+        elf = Filter.Type.HasSubtype Subtype.Type.Elf
+        green = Filter.Type.HasColor Color.Green
+    Spec.assertEqWith
+      s
+      "rejected for a creature type and a colour, accepted without the word or without the history"
+      (fmap (ownHistoryOffends . CardSpec.survey) [planted resolved elf, planted resolved green, planted resolved (Filter.Type.And []), planted tapped elf])
+      [True, True, False, False]
   -- CR 110.2a, swept over the pool. See putterOffends.
   Spec.it s "CR 110.2a no card reads a putter outside an entry rewrite or an arrival look-back" $ do
     let offenders = fmap fst (filter (Foldable.any putterOffends . snd) pool)
@@ -5983,6 +6010,26 @@ tallyWindowOffends card =
         Quantity.Type.TimesHappened times -> TimesHappened.turn times /= (if Foldable.elem (TimesHappened.happening times) [Happening.Mutated, Happening.CastFromCommandZone] then WhichTurn.ThisGame else WhichTurn.ThisTurn)
         _ -> False
    in quantityOffends card || writesScope arrivalOffends card
+
+-- Unprinted: an activated ability that reads how often it resolved or was
+-- activated, or what it rolled, this turn, in text holding a colour or subtype
+-- word (data/cards/, 2026-12-23: Ashling the Pilgrim, Dragon
+-- Whelp, Free-Range Chicken and the rest hold none).
+-- Parun.Engine.Game.sameAbility compares such an ability as it stood, so a text
+-- change (CR 612.1) between two resolutions would start its count again.
+ownHistoryOffends :: CardSpec.Surveyed -> Bool
+ownHistoryOffends card =
+  let readsHistory = writesQuantity ["TimesHappened", "RollTotalsThisTurn"] $ \quantity -> case quantity of
+        Quantity.Type.TimesHappened times -> case TimesHappened.happening times of
+          Happening.ToAbility _ -> True
+          _ -> False
+        Quantity.Type.RollTotalsThisTurn _ -> True
+        _ -> False
+      swaps everything = zip everything (drop 1 everything <> take 1 everything)
+      changes = swaps (fmap TextWord.ColorWord [minBound .. maxBound]) <> swaps (fmap TextWord.SubtypeWord [minBound .. maxBound])
+      changeable ability = Foldable.any (\swap -> Rewrite.rewriteActivatedAbility [swap] ability /= ability) changes
+      alone ability = CardSpec.survey ((CardSpec.vanillaFace "Alone" CardSpec.instantLine) {Face.activatedAbilities = [ability]})
+   in readsHistory card && Foldable.any (\ability -> readsHistory (alone ability) && changeable ability) (Face.activatedAbilities (CardSpec.surveyedFace card))
 
 -- Unprinted: Holder.Putter read anywhere but an entry rewrite (Land
 -- Equilibrium), during whose entry loop Scratch.enteringPutters holds it, or

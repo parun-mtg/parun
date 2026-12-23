@@ -615,7 +615,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.controller = PlayerId.MkPlayerId 1,
               AbilityTriggered.ability = TriggeredAbilitySourceSpec.ability,
               AbilityTriggered.stackObject = Nothing,
-              AbilityTriggered.causers = Map.empty
+              AbilityTriggered.causers = Map.empty,
+              AbilityTriggered.printed = Nothing
             }
       )
       " {\"type\":\"AbilityTriggered\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "
@@ -967,7 +968,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               TriggeredAbilitySource.ability = TriggeredAbilitySourceSpec.ability,
               TriggeredAbilitySource.createdAt = Just (Timestamp.MkTimestamp 4),
               TriggeredAbilitySource.delayed = Map.empty,
-              TriggeredAbilitySource.acquisition = Acquisition.Own
+              TriggeredAbilitySource.acquisition = Acquisition.Own,
+              TriggeredAbilitySource.printed = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityResolved\",\"value\":{\"source\":7,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"createdAt\":4}} "
@@ -982,7 +984,8 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
               AbilityTriggered.controller = PlayerId.MkPlayerId 1,
               AbilityTriggered.ability = TriggeredAbilitySourceSpec.ability,
               AbilityTriggered.stackObject = Nothing,
-              AbilityTriggered.causers = Map.empty
+              AbilityTriggered.causers = Map.empty,
+              AbilityTriggered.printed = Nothing
             }
       )
       " {\"type\":\"TriggeredAbilityFinished\",\"value\":{\"source\":{\"type\":\"OfObject\",\"value\":7},\"controller\":1,\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}} "

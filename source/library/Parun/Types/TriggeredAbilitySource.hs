@@ -48,6 +48,12 @@ data TriggeredAbilitySource = MkTriggeredAbilitySource
     -- pair it belongs to whatever the source becomes a copy of afterwards.
     -- Parun.Engine.Game.acquisitionOf's answer for an ability the source has,
     -- and Own for a delayed one, which is linked to nothing on the source.
-    acquisition :: Acquisition.Acquisition
+    acquisition :: Acquisition.Acquisition,
+    -- | CR 612.1: `ability` as its source's copiable values print it, frozen
+    -- as it was put on the stack, where a text change had rewritten it, and Nothing
+    -- where none had (Parun.Engine.Projection.unrewrittenTriggeredAbility). What a
+    -- per-turn memory of the ability is keyed by, a text change leaving it the
+    -- same ability.
+    printed :: !(Maybe (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)))
   }
   deriving (Eq, Ord, Show)
