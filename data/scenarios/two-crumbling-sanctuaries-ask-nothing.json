@@ -7,10 +7,6 @@
           {
             "card": "Crumbling Sanctuary",
             "label": "s1"
-          },
-          {
-            "card": "Crumbling Sanctuary",
-            "label": "s2"
           }
         ],
         "library": [
@@ -42,7 +38,12 @@
         "name": "alice"
       },
       {
-        "battlefield": [],
+        "battlefield": [
+          {
+            "card": "Crumbling Sanctuary",
+            "label": "s2"
+          }
+        ],
         "hand": [
           {
             "card": "Shock",
@@ -75,13 +76,13 @@
             "card": "Island"
           }
         ],
-        "manaPool": "RRRR",
+        "manaPool": "R",
         "name": "bob"
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 616.1: two Crumbling Sanctuaries are no choice, since neither does anything to itself",
+  "description": "CR 616.1: two players' Crumbling Sanctuaries are no choice, since neither does anything to itself or its controller",
   "note": "An unscheduled prompt fails the scenario.",
   "timeline": [
     {

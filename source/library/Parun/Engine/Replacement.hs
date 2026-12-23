@@ -2638,9 +2638,9 @@ readsApplier re = case re of
   -- reveal rider does not change the answer: it shows the MOVING object's owner
   -- (CR 400.3), never the row's controller. An OPTIONAL row does read it:
   -- Event.apply asks the candidate's controller its "you may". So do the riders
-  -- and a computed count of arrival counters (CR 109.5: Kalitas's "you" gets the
-  -- Zombie). Proved by the scenario
-  -- two-players-kalitases-ask-which-one-exiles-the-creature.
+  -- and a computed count of arrival counters (CR 109.5: The Darkness Crystal's "you"
+  -- gains the life). A fence: every such row in data/cards/ also differs by its
+  -- source (readsSource, linkedSource), so no test tells it apart.
   ReplacementEffect.ZoneChangeR r -> ZoneChangeR.optional r || Foldable.any (OwnSource.effectReads OwnSource.Controller) (ZoneChangeR.riders r) || computedCounters r
   -- CR 707.5 / 109.5: the eligible filter's "you" is the candidate's
   -- controller (legalCopyTargets reads candidateContext), but readsSource
