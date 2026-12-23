@@ -9,6 +9,7 @@ import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CountersFromPermanents as CountersFromPermanents
 import qualified Parun.Types.CountersOnPayer as CountersOnPayer
 import qualified Parun.Types.CountersOnThis as CountersOnThis
@@ -215,8 +216,10 @@ data CostComponent keyword
     -- is what CR 701.59c's "if evidence was collected" is read off through
     -- Quantity.WasBound; CR 118.8b's optional "you may collect evidence" is a
     -- Parun.Types.CostChoice, Behold's shape below. Incinerator of the Guilty's
-    -- "collect evidence X" is this with an announced amount (CR 107.3f).
-    CollectEvidence CostAmount.CostAmount
+    -- "collect evidence X" is this with an announced amount (CR 107.3f). The role
+    -- says whether CR 701.59c's link reaches it, which an alternative cost's
+    -- evidence is no part of (Conspiracy Unraveler).
+    CollectEvidence CostRole.CostRole CostAmount.CostAmount
   | -- | CR 701.59a as a cost / Urgent Necropsy: collect evidence N, N the total
     -- mana value of the permanents CR 601.2c's targets name
     -- (Parun.Engine.Cost.fixComputed).

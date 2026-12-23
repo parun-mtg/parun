@@ -2535,7 +2535,7 @@ costComponentChildren c component = case component of
   CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) -> fmap CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore <$> costFilter c criterion <*> traverse (costFilter c) oneEach)
   CostComponent.ExileTopFromGraveyard (ExileTopFromGraveyard.MkExileTopFromGraveyard n criterion) -> CostComponent.ExileTopFromGraveyard . ExileTopFromGraveyard.MkExileTopFromGraveyard n <$> costFilter c criterion
   CostComponent.PutExiledIntoGraveyard criterion -> CostComponent.PutExiledIntoGraveyard <$> costFilter c criterion
-  CostComponent.CollectEvidence amount -> CostComponent.CollectEvidence <$> costAmountChildren c amount
+  CostComponent.CollectEvidence role amount -> CostComponent.CollectEvidence role <$> costAmountChildren c amount
   CostComponent.CollectEvidenceOfTargets -> pure component
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling threshold comparison fewest tally criterion zone) -> fmap CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling <$> costAmountChildren c threshold <*> pure comparison <*> pure fewest <*> cardTallyChildren c tally <*> costFilter c criterion <*> pure zone)
   CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand n criterion destination) -> fmap CostComponent.MoveCardsFromHand (MoveCardsFromHand.MkMoveCardsFromHand <$> costAmountChildren c n <*> costFilter c criterion <*> pure destination)

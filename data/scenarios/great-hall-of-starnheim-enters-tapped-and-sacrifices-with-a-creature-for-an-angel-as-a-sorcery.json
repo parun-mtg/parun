@@ -91,11 +91,6 @@
       "refuse": {
         "Activate": {
           "ability": 1,
-          "costOrder": [
-            0,
-            1,
-            2
-          ],
           "mana": [
             "$p1",
             "$p2",
@@ -131,10 +126,6 @@
       "do": {
         "Activate": {
           "ability": 1,
-          "costOrder": [
-            0,
-            1
-          ],
           "mana": [
             "$p1",
             "$p2",

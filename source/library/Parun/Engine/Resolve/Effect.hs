@@ -1240,15 +1240,16 @@ runReplacementEffects runSubgame = do
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued
 
 -- The Parun.Types.Settle every road below Resolve takes from a resolution:
--- runReplacementEffects, runEntryEffects, throwRecorded and reflipWindow around
--- CR 730.1a's subgame runner.
+-- runReplacementEffects, runEntryEffects, throwRecorded, reflipWindow and
+-- Common.observeAction around CR 730.1a's subgame runner.
 settleWith :: Game.Type.Game Result.Result -> Settle.Settle
 settleWith runSubgame =
   Settle.MkSettle
     { Settle.queued = runReplacementEffects runSubgame,
       Settle.entryEffects = runEntryEffects runSubgame,
       Settle.throwRecorded = Just (throwRecorded runSubgame),
-      Settle.reflipWindow = reflipWindow runSubgame
+      Settle.reflipWindow = reflipWindow runSubgame,
+      Settle.observed = Common.observeAction (settleWith runSubgame) Nothing
     }
 
 -- One replaced damage event's effects, in printed order.
@@ -2508,7 +2509,7 @@ activateWhileRolling runSubgame pid oid ability = Common.withEnteringHeldOff . E
       spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.totalWith adjustments announced)
+  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) (Cost.addedPast (ActivatedAbility.cost ability)) (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False

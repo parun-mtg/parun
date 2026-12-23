@@ -30,6 +30,7 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
+import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterName as CounterName
 import qualified Parun.Types.CounterSpread as CounterSpread
@@ -425,14 +426,21 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     Common.assertCodec
       s
       codec
-      (CostComponent.CollectEvidence (CostAmount.Fixed 3))
+      (CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed 3))
       " {\"type\":\"CollectEvidence\",\"value\":{\"type\":\"Fixed\",\"value\":3}} "
+  -- CR 118.9: Conspiracy Unraveler's evidence, as a candidate cost carries it.
+  Spec.it s "CollectEvidenceInstead" $
+    Common.assertCodec
+      s
+      codec
+      (CostComponent.CollectEvidence CostRole.Alternative (CostAmount.Fixed 10))
+      " {\"type\":\"CollectEvidenceInstead\",\"value\":{\"type\":\"Fixed\",\"value\":10}} "
   -- CR 107.3f: Incinerator of the Guilty's collect evidence X.
   Spec.it s "CollectEvidence of X" $
     Common.assertCodec
       s
       codec
-      (CostComponent.CollectEvidence (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
+      (CostComponent.CollectEvidence CostRole.Additional (CostAmount.Announced (SlotName.MkSlotName (Text.pack "X"))))
       " {\"type\":\"CollectEvidence\",\"value\":{\"type\":\"Announced\",\"value\":\"X\"}} "
   -- CR 701.59a with the total read off the targets: Urgent Necropsy.
   Spec.it s "CollectEvidenceOfTargets" $

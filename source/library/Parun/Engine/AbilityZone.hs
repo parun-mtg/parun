@@ -207,7 +207,7 @@ zoneOfComponent component = case component of
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
   CostComponent.ExileTopFromGraveyard _ -> Nothing
   CostComponent.PutExiledIntoGraveyard _ -> Nothing
-  CostComponent.CollectEvidence _ -> Nothing
+  CostComponent.CollectEvidence {} -> Nothing
   CostComponent.ExileCardsTotalling _ -> Nothing
   CostComponent.CollectEvidenceOfTargets -> Nothing
   -- Nothing for the arms above's reason and one more: CR 702.167a's component
