@@ -2206,7 +2206,7 @@ priorityDecision handed trail = do
                         -- the colour at activation (Prompt.ChooseManaYield).
                         Action.Type.ActivateManaAbility oid -> do
                           pre <- State.get
-                          (activated, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id Set.empty Set.empty p oid
+                          (activated, (nested, _), _, _) <- Cost.tapForManaWith performManaAbility id (const False) Set.empty Set.empty p oid
                           Monad.unless activated (Game.noteUndoing p Undoing.UnpaidCost)
                           post <- State.get
                           let completion = Completion.MkCompletion {Completion.announcement = Nothing, Completion.paid = Fragmented.paid Nothing post}
