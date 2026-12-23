@@ -19,6 +19,18 @@
               }
             ],
             "label": "ob"
+          },
+          {
+            "card": "Ajani Goldmane",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 4
+              }
+            ],
+            "label": "ajani"
           }
         ],
         "library": [
@@ -81,7 +93,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "Jaya's Phoenix's combat damage copies the next loyalty ability activated that turn",
+  "description": "Jaya's Phoenix's combat damage copies the next loyalty ability activated that turn and not the one after it",
   "timeline": [
     {
       "do": {
@@ -123,6 +135,23 @@
       "turn": 1
     },
     {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "object": "$ajani"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
           "life": 15,
@@ -136,7 +165,7 @@
     {
       "check": {
         "Life": {
-          "life": 22,
+          "life": 24,
           "player": "alice"
         }
       },
