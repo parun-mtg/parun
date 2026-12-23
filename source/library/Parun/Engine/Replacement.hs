@@ -4316,7 +4316,7 @@ applyEntryOption source oid option gs =
 -- decline-to-copy clause.
 applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCopyExceptions this own exceptions snapshot =
-  let excepted = Projection.withCopyExceptions this own exceptions
+  let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
 
 -- CR 707.5 / 614.12a: the objects an entering copy may choose. Members of the
