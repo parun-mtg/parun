@@ -82,7 +82,7 @@
     "step": "PrecombatMain"
   },
   "description": "Ink-Treader Nephilim copies an instant or sorcery that targets only it for each other creature it could target",
-  "note": "alice shocks the Nephilim: copies hit her Grizzly Bears and bob's Hill Giant, each once; the hexproof Gladecover Scout is a creature Shock could not target, so it gets no copy.",
+  "note": "alice shocks bob's Nephilim, and bob, not the caster, controls and orders the copies (the Nephilim's 2006-02-01 ruling): one each for her Grizzly Bears and his Hill Giant. The hexproof Gladecover Scout is a creature Shock could not target, so it gets no copy.",
   "timeline": [
     {
       "do": {
@@ -114,12 +114,12 @@
         "Answer": {
           "prompt": "OrderForEach",
           "with": [
-            0,
-            1
+            1,
+            0
           ]
         }
       },
-      "player": "alice",
+      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },
@@ -132,6 +132,78 @@
             "Shock"
           ],
           "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Shock#3",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Shock#2",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Shock#3",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Shock#2",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Shock#3",
+          "of": "Controller"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "Shock#2",
+          "of": "Controller"
         }
       },
       "player": "alice",

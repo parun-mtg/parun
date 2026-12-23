@@ -2046,11 +2046,12 @@ effectObjectRefs effect =
           ConjureCards.Duplicate ref -> read_ [ref]
           -- A reference pick names no object at all.
           ConjureCards.Reference {} -> []
-        -- Twilight Diviner's "a copy of one of them" and I Am Never Alone's
-        -- "your commander" (CR 702.124e), asked by Resolve.Common.askingObjects.
+        -- Twilight Diviner's "a copy of one of them", I Am Never Alone's
+        -- "your commander" (CR 702.124e) and Orvar, the All-Form's "a copy of
+        -- one of those permanents", asked by Resolve.Common.askingObjects.
         Effect.CreateCopy (CreateCopy.MkCreateCopy _ original _ _ _ _ _ _) -> do
           CopyOriginal.OfObject ref <- [original]
-          pure ([CardFromAmong, ChosenAmong], ref)
+          pure ([CardFromAmong, ChosenAmong, OnePermanent], ref)
         -- Volatile Chimera's "choose a card at random", Olag, Ludevic's
         -- Hubris's "a creature card exiled with it" and Spirit of Resilience's
         -- "a card from among those cards", the original alone.
@@ -3471,11 +3472,12 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- "Any number from among them" is tested under a reveal and a move.
     let anyFromAmong = ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong group anyCard (HowMany.UpTo Nothing) Nothing Nothing Set.empty (PlayerRef.Relative PlayerRelation.You) Nothing False CardSelection.ByChoice False)
     Spec.assertEqWith s "any number from among them is allowed by a reveal and a move alone" (inert [reveals anyFromAmong, moves anyFromAmong, discardsThese anyFromAmong]) [False, False, True]
-    -- Twilight Diviner's "a copy of one of them" and I Am Never Alone's one of
-    -- two commanders are the questions a copy asks.
+    -- Twilight Diviner's "a copy of one of them", I Am Never Alone's one of
+    -- two commanders and Orvar, the All-Form's "one of those permanents" are
+    -- the questions a copy asks.
     let tokenCopies ref = Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject ref) EntryRiders.defaultValue Nothing [] (PlayerRef.Relative PlayerRelation.You) False Nothing)
         oneOfYours = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.EachCard anyCard)
-    Spec.assertEqWith s "a copy allows one card from among them, one chosen among, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours])) [True, True, False, True, True, False]
+    Spec.assertEqWith s "a copy allows one card from among them, one chosen among, one permanent, and no other chosen arm" (inert (fmap tokenCopies [inGraveyard, inHand, fromAmong, atRandom, anyFromAmong, oneOfYours, onePermanent, anyNumber])) [True, True, False, True, True, False, False, True]
     -- An exact count other than one: a move's test (Split the Party) and an
     -- untap's (Mist of Stagnation) reach it.
     let exactlyTwo = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.Exactly (Quantity.Type.Literal 2)) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)

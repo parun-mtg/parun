@@ -2283,8 +2283,10 @@ data Context = MkContext
     -- Parun.Engine.Resolve.gateHolds, a clause's if; empty in contextFor below.
     wouldDestroy :: ObjectId.ObjectId -> [View],
     -- | CR 405.1: the view of every object on the stack, for the TargetedBy
-    -- atom. Filled lazily by Parun.Engine.SourceContext.framedWith; empty in
-    -- contextFor below, so the atom is vacuously False there, and
+    -- atom, and of each a slot names that has left it, as it last existed (CR
+    -- 608.2h). Filled lazily by Parun.Engine.SourceContext.framedWith, the
+    -- departed by Parun.Engine.Projection.framedBySlots; empty in contextFor
+    -- below, so the atom is vacuously False there, and
     -- Parun.FilterPositionLintSpec keeps a card to the positions it is filled in.
     stackViews :: Seq.Seq View
   }

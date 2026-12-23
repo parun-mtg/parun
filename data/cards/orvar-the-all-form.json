@@ -85,8 +85,11 @@
                     "type": "And",
                     "value": [
                       {
-                        "type": "IsBound",
-                        "value": "thatSpellsTargets"
+                        "type": "TargetedBy",
+                        "value": {
+                          "type": "IsBound",
+                          "value": "thatSpell"
+                        }
                       },
                       {
                         "type": "Not",
@@ -133,14 +136,17 @@
                           "original": {
                             "type": "OfObject",
                             "value": {
-                              "type": "ChosenCardFromAmong",
+                              "type": "ChosenPermanents",
                               "value": {
                                 "filter": {
                                   "type": "And",
                                   "value": [
                                     {
-                                      "type": "IsInZone",
-                                      "value": "Battlefield"
+                                      "type": "TargetedBy",
+                                      "value": {
+                                        "type": "IsBound",
+                                        "value": "thatSpell"
+                                      }
                                     },
                                     {
                                       "type": "Not",
@@ -156,8 +162,7 @@
                                       }
                                     }
                                   ]
-                                },
-                                "slot": "thatSpellsTargets"
+                                }
                               }
                             }
                           }

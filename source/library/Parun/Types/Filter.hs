@@ -238,7 +238,7 @@ data Filter keyword
     -- this Filter matches (Rebuff the Wicked's "spell that targets a permanent
     -- you control"). TargetsOnlyOne without the arity.
     TargetsMatching (Filter keyword)
-  | -- | CR 115.1: TargetsMatching's converse, the candidate is a target of a stack object this Filter matches (Goblin Artisans).
+  | -- | CR 115.1 / 608.2h: TargetsMatching's converse, the candidate is a target of a stack object this Filter matches, one a slot names being read after it has left (Orvar, the All-Form).
     TargetedBy (Filter keyword)
   | -- | CR 115.1 / 115.10a: the candidate has a player in this relation to the
     -- perspective among its targets, a ToPlayer alone counting (Shell of the

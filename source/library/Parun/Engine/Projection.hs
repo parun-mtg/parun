@@ -2040,6 +2040,7 @@ framedBySlots gs recipients context =
       oneObject named = case Set.toList named of
         [oid] -> Just oid
         _ -> Nothing
+      leftStack oid = fmap LastKnown.zone (Game.lastKnownOf oid gs) == Just Zone.Stack
       measures =
         Map.fromList
           ( do
@@ -2057,6 +2058,11 @@ framedBySlots gs recipients context =
           Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
+          -- CR 608.2h: beside the stack's objects, each stack object a slot
+          -- names that has left it, for TargetedBy. The scenario
+          -- orvar-the-all-form-copies-the-last-target-of-a-redirected-spell-then-countered
+          -- proves it.
+          Filter.stackViews = Filter.stackViews context <> Seq.fromList (Maybe.mapMaybe lastKnown (Set.toList (Set.filter leftStack (Set.unions (Map.elems objects))))),
           Filter.slotViews = fmap (Seq.fromList . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotColors = over Filter.colors,
           Filter.slotMeasures = measures,
