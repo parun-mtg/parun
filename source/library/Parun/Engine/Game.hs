@@ -241,13 +241,13 @@ linkedPile you reader acquisition pile src gs =
         _ -> maybe False (Binding.isLinkedExile reader acquisition pile src) (Map.lookup o (GameState.exiledWith gs) >>= linkSeenBy src gs)
    in filter linked (Set.toAscList (GameState.exile gs))
 
--- | CR 607.2a: how many cards the pile linkedPile's OwnAbilities names has ever
+-- | CR 607.2a: the cards the pile linkedPile's OwnAbilities names has ever
 -- held, those that have left exile included, whose rows
 -- Parun.Engine.LinkReaders.countsOwnExiles keeps. A card exiled twice is two
 -- (CR 400.7).
-everExiled :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Int
+everExiled :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
 everExiled reader acquisition src gs =
-  Map.size (Map.filter (Binding.isLinkedExile reader acquisition ExiledPile.OwnAbilities src) (GameState.exiledWith gs))
+  Map.keysSet (Map.filter (Binding.isLinkedExile reader acquisition ExiledPile.OwnAbilities src) (GameState.exiledWith gs))
 
 -- | CR 607.1d: Binding.linkAsSeenBy, with the creator an emblem `src` records
 -- (Object.creator).

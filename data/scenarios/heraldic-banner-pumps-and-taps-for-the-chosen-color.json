@@ -186,11 +186,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "colors": [
-                  "Red"
-                ]
-              }
+              "sourceChoices": null
             }
           ],
           "player": "alice"

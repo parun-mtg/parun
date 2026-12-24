@@ -236,7 +236,7 @@ data GameState = MkGameState
     -- Parun.Engine.Event's EntryRewrite.ExileFromGraveyard arm, which names the
     -- entering permanent outright: no diff can find it, an entry replacement
     -- being neither an opcode's window nor a redirected move. Cleaned up by key
-    -- only, and a card that left exile keeps its row where its source counts it
+    -- only, and a card that left exile keeps its row where its source reads it
     -- (Parun.Engine.LinkReaders.countsOwnExiles).
     exiledWith :: Map.Map ObjectId.ObjectId ExileLink.ExileLink,
     -- | CR 400.7 / 607.5: the objects whose effects put each permanent onto the

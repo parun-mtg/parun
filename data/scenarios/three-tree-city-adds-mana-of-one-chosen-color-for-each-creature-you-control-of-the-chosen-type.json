@@ -131,9 +131,7 @@
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": ["Bear"]
-                }
+                "sourceChoices": null
               },
               {
                 "manaType": {
@@ -148,9 +146,7 @@
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": ["Bear"]
-                }
+                "sourceChoices": null
               }
             ]
           ]
@@ -179,9 +175,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "subtype": ["Bear"]
-              }
+              "sourceChoices": null
             },
             {
               "manaType": {
@@ -196,9 +190,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "subtype": ["Bear"]
-              }
+              "sourceChoices": null
             }
           ]
         }

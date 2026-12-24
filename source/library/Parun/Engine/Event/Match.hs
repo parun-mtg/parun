@@ -1929,8 +1929,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- CR 605.1b's first alternative read off the bearer's own mana ability:
         -- Tyvar the Bellicose's "whenever a mana ability of this creature
         -- resolves". Self-scoped, so the whole match is an id comparison -- CR
-        -- 605.3b leaves the ability no object, and Parun.Engine.Cost.tapForManaWith
-        -- records the permanent that stood in for it.
+        -- 605.3b and CR 605.4a leave the ability no object, and
+        -- Parun.Engine.Cost.tapForManaWith and
+        -- Parun.Engine.Resolve.Effect.performTriggeredManaAbility record the
+        -- permanent that stood in for it.
         --
         -- NO projection read beside it, where a Matching TappedForMana arm below
         -- takes one: the condition carries no Filter and no relation, so there is

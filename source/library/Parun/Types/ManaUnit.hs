@@ -113,7 +113,8 @@ data ManaUnit = MkManaUnit
     -- 614.1c), baked in here at production so that a CR 106.6 restriction can
     -- read it -- Pillar of Origins' "creature spell of the chosen type", Throne
     -- of Eldraine's "monocolored spells of that color". Nothing for mana from a
-    -- source that is gone, which reads as nothing chosen.
+    -- source that is gone, which reads as nothing chosen, and for mana whose
+    -- restriction reads no choice.
     --
     -- Read by Parun.Engine.Mana.admitsUnder through
     -- Parun.Engine.SourceContext.withChoices. BOTH producers stamp it --
@@ -129,7 +130,8 @@ data ManaUnit = MkManaUnit
     -- | CR 607.2a: the last card exiled with this mana's SOURCE when the mana was
     -- produced, baked in for Filter.IsLastExiledWithSource to ask -- Ice
     -- Cauldron's "only to cast the last card exiled with this artifact". Nothing
-    -- for almost every mana. Stamped by both producers off
+    -- for mana whose restriction doesn't ask, which is almost every mana. Stamped
+    -- by both producers off
     -- Parun.Engine.Production.lastExiledWith, and read by Parun.Engine.Mana.admitsUnder.
     --
     -- The CARD's id and not the source's, so the dangling this type's haddock

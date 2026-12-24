@@ -125,11 +125,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "colors": [
-                  "Black"
-                ]
-              }
+              "sourceChoices": null
             },
             {
               "manaType": {
@@ -140,11 +136,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "colors": [
-                  "Black"
-                ]
-              }
+              "sourceChoices": null
             }
           ],
           "of": "ManaPool",

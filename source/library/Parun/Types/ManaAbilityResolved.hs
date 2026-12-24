@@ -5,11 +5,11 @@ module Parun.Types.ManaAbilityResolved where
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.ObjectId as ObjectId
 
--- | CR 605.3b's moment: an activated mana ability resolved, which permanent's it
--- was, and how much mana the activation produced. The payload of
+-- | CR 605.3b's moment, or CR 605.4a's: a mana ability resolved, which
+-- permanent's it was, and how much mana it produced. The payload of
 -- Parun.Types.GameEvent's arm of the same name.
 --
--- The PERMANENT and not an ability object, CR 605.3b leaving one uncreated: the
+-- The PERMANENT and not an ability object, both rules leaving one uncreated: the
 -- source stands in for it here the way it does in
 -- Parun.Engine.Resolve.Effect.performManaAbility.
 --

@@ -113,11 +113,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Red"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Land"

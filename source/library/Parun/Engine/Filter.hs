@@ -2505,12 +2505,17 @@ comparesCandidates predicate = case predicate of
   Filter.HasCounters _ (Operand.OfEachOtherCandidate _) _ -> True
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . comparesCandidates)) predicate))
 
--- Does the Filter carry Filter.PaidWithManaFromSource anywhere, so that mana
--- must name its producer (Parun.Engine.Production.producerOf)?
-readsProducer :: Filter.Filter keyword -> Bool
-readsProducer predicate = case predicate of
-  Filter.PaidWithManaFromSource -> True
-  _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsProducer)) predicate))
+-- Does the Filter carry `atom` anywhere? What decides whether mana names its
+-- producer (Parun.Engine.Production.producerOf) and the card last exiled with
+-- its source (Parun.Engine.Production.lastExiledWith).
+carries :: (Eq keyword) => Filter.Filter keyword -> Filter.Filter keyword -> Bool
+carries atom predicate =
+  predicate == atom || Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . carries atom)) predicate))
+
+-- CR 607.2d: does the Filter carry an atom reading a choice of its source? In a
+-- context whose source chose nothing, every such atom is undefined.
+readsChoice :: Filter.Filter keyword -> Bool
+readsChoice = readsUndefinedChoice (contextFor Teams.none Nothing Nothing)
 
 -- CR 607.5a: does the Filter carry an atom reading a choice the context's
 -- source never made ("undefined")? Each such atom is vacuously False in

@@ -149,9 +149,7 @@
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": ["Goblin"]
-                }
+                "sourceChoices": null
               }
             ]
           ]

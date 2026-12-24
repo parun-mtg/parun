@@ -866,8 +866,8 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
                 ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
                 ManaUnit.rider = ManaAddition.rider addition,
                 ManaUnit.spendTrigger = Production.spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
-                ManaUnit.sourceChoices = Production.sourceChoicesOf (Game.acquisitionOf source gs) source gs,
-                ManaUnit.sourceLastExiled = Production.lastExiledWith Nothing (Game.acquisitionOf source gs) source gs,
+                ManaUnit.sourceChoices = Production.sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionOf source gs) source gs,
+                ManaUnit.sourceLastExiled = Production.lastExiledWith (ManaAddition.restriction addition) Nothing (Game.acquisitionOf source gs) source gs,
                 ManaUnit.producer = Production.producerOf sourceHere source gs,
                 ManaUnit.undecided = False
               }

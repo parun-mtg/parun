@@ -170,8 +170,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "sourceLastExiled": 18
+              "sourceChoices": null
             },
             {
               "manaType": {
@@ -189,8 +188,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "sourceLastExiled": 18
+              "sourceChoices": null
             }
           ]
         }

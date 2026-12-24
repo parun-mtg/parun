@@ -1305,7 +1305,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- CR 607.2a: AgainstExiledPile's pile over the whole game, so nothing is
         -- read off the cards. Nothing aimed at no source.
         Quantity.CardsExiledWithSource ->
-          fmap (\src -> toInteger (Game.everExiled (Filter.reader context) (Count.readerAcquisition context src gs) src gs)) (Filter.source context)
+          fmap (\src -> toInteger (Set.size (Game.everExiled (Filter.reader context) (Count.readerAcquisition context src gs) src gs))) (Filter.source context)
         -- CR 702.185c: how many spells, by any player, were cast this turn for the
         -- cost that keyword family offers. PermanentsDiedThisTurn's log fold,
         -- reading the tag the cast event copied off Object.castUsing: by now the

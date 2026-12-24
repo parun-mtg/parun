@@ -53,6 +53,7 @@ import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
@@ -123,6 +124,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
+import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
@@ -2274,6 +2276,11 @@ performManaPayGate runSubgame source controller cIdx gate answers = do
 -- a FORCED selection is applied. Parun.CardSpec's "CR 605.1b no card writes a
 -- trigger limit or a mode choice on a triggered mana ability" keeps it out of
 -- card data.
+--
+-- CR 605.4a: its resolution is recorded as an activated one's is
+-- (GameEvent.ManaAbilityResolved), with the mana it added to every pool, the
+-- source's own (CR 106.3): Tyvar the Bellicose beside Nirkana Revenant, the
+-- scenario cr-605-4a-tyvar-counts-the-mana-of-a-creature-s-triggered-mana-ability.
 performTriggeredManaAbility :: Game.Type.Game Result.Result -> PendingTrigger.PendingTrigger -> Game.Type.Game ()
 performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> pure ()
@@ -2335,6 +2342,8 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
     case Modal.forcedSelection every (Modal.Type.selection modal) of
       Nothing -> pure ()
       Just selection -> Monad.void (Foldable.foldlM runClause Map.empty (Modal.modesClauses selection modal))
+    let pooled = Natural.length . Foldable.concatMap Production.unitsOf . GameState.manaPool
+    State.modify' $ \after -> Event.recordEvent (GameEvent.ManaAbilityResolved (ManaAbilityResolved.MkManaAbilityResolved {ManaAbilityResolved.permanent = source, ManaAbilityResolved.amount = Natural.minusSaturating (pooled after) (pooled gs)})) after
 
 -- CR 405.6c: run some non-mana effects of a mana ability, as
 -- Parun.Engine.Cost.tapForManaWith reaches them in printed order.
