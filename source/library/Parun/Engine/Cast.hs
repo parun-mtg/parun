@@ -969,8 +969,18 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
       -- proves the two are asked of one aiming.
       apart recipient = recipient <$ window
       admitted aiming = Foldable.all (\condition -> Foldable.any (\face -> Cost.flashConditionHolds aiming pid oid face gs condition) (Game.faceOf oid gs)) window
-      costKey = Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost
-      (walked, beyond) = castAimable (\recipient -> (apart recipient, costKey recipient)) modes x pid oid gs
+      -- CR 601.2a / 601.2c: the targets are chosen with the spell on the stack,
+      -- so they are listed, and told apart, on that board (Game.asSpell). Its
+      -- own sentences come off `gs`, where the permission it is cast under is
+      -- (Cost.selfReductions). The scenarios
+      -- cr-601-2c-under-hinata-defeat-is-offered-for-the-adamaro-its-move-shrinks,
+      -- cr-115-5-under-hinata-a-flashed-back-pull-from-the-deep-is-not-its-own-discount
+      -- and, for the key,
+      -- cr-601-2c-not-of-this-world-is-offered-free-for-the-murder-whose-target-keeps-power-7
+      -- prove it.
+      onStack = Game.asSpell pid oid gs
+      costKey = Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid onStack blindCost
+      (walked, beyond) = castAimable (\recipient -> (apart recipient, costKey recipient)) modes x pid oid onStack
       aimable = filter admitted walked
    in if Cost.readsBoundSlot blindCost || Cost.readsTargets spell pid oid gs
         then Foldable.any (\aiming -> askWith (adjustmentsFor aiming) aiming) aimable || beyond
@@ -981,8 +991,9 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
 -- announce -- or of the one it did, once it has -- each at the target counts
 -- the X `x` admits. Activatable.candidateSlotsGiven's cast-side twin, except that it does not
 -- stop at one mode: an announcement may choose several (CR 700.2), and each
--- selection's slots are built as castProposed builds them. Read off the SAME board and the same slots `targetable` above
--- measures, including CR 702.103b's enchant slot, so the gate that offers the
+-- selection's slots are built as castProposed builds them. `gs` is the board CR
+-- 601.2a's move leaves (Game.asSpell), the one candidateModes measures, and the
+-- slots are `targetable`'s, including CR 702.103b's enchant slot, so the gate that offers the
 -- cast and the gate that prices it cannot disagree about what could be aimed at.
 --
 -- CR 601.2b's seed is empty, matching `targetable`: the X is not announced at
@@ -1532,7 +1543,12 @@ payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid b
             stampedReads = if Map.null paid && unpaid then boardReads else proposalReads pid oid stamped
             -- Nothing spliced first, so no splice is looked for where the
             -- spell is payable without one.
-            splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.poolsOf (Snapshot.whole stamped) stamped) stamped))
+            -- CR 601.2a: its targets are judged with the spell on the stack. The
+            -- scenario
+            -- cr-601-2a-under-hinata-kodama-s-reach-is-offered-for-the-splice-target-its-move-frees
+            -- proves it.
+            onStack = Game.asSpell pid oid stamped
+            splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.wholePools onStack) onStack))
             askedWith cards modes = asked modes stampedReads (stampSpliced (fmap fst cards) oid stamped) (Foldable.foldl' Cost.plus (withModes modes (withOptionalPayments (Game.faceOf oid board) paid cost)) (fmap snd cards))
          in Foldable.any (\cards -> Foldable.any (askedWith cards) (pricedSelections oid stamped)) splicings
    in Foldable.any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
