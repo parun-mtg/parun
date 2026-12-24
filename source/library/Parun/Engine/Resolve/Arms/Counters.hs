@@ -1377,8 +1377,13 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
 -- permanent or player, asked only where two or more kinds make it a choice
 -- (Clockspinning's, another or one fewer of it). The scenarios
 -- dathon-his-heart-open-*, animation-module-* and clockspinning-* prove it.
-proliferate :: ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
-proliferate source controller legal targeted =
+--
+-- AnotherCounter.Proliferated binds the permanents any of those proliferates
+-- put a counter on, once each, onto `resolving` (CR 608.2c), and binds nothing
+-- where none did: Ripples of Potential's "had a counter put on them this way",
+-- which the scenarios ripples-of-potential-* prove.
+proliferate :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AnotherCounter.AnotherCounter -> Game.Type.Game ()
+proliferate resolving source controller legal targeted =
   let inSlot slot =
         let recipients = Set.toList (Map.findWithDefault Set.empty slot legal)
          in ( Maybe.mapMaybe Recipient.objectOf recipients,
@@ -1386,16 +1391,21 @@ proliferate source controller legal targeted =
                 Recipient.ToPlayer pid <- recipients
                 pure pid
             )
+      chosen = do
+        outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
+        given <- Traversable.for (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
+          Common.inTurn (List.genericReplicate times (Common.proliferateOnce source controller))
+        pure (ListUtils.nubOrd (foldMap Foldable.concat given))
    in case targeted of
-        Nothing -> do
-          outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Proliferate Nothing controller 1)
-          Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.Proliferate) $ \(_, times) ->
-            Common.inTurn (List.genericReplicate times (Common.proliferateOnce source controller))
+        Nothing -> Monad.void chosen
+        Just (AnotherCounter.Proliferated slot) -> do
+          given <- chosen
+          Monad.unless (Foldable.null given) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList given)))
         Just (AnotherCounter.EachKind (SlotStep.MkSlotStep slot step)) -> do
           gs <- State.get
           let (permanents, players) = inSlot slot
           case step of
-            KindStep.Another -> Common.giveAnotherOfEachKind source controller gs permanents players
+            KindStep.Another -> Monad.void (Common.giveAnotherOfEachKind source controller gs permanents players)
             -- Unprinted: a player in an AnotherOrRemoveOne slot gets nothing, no
             -- printing offering a player's counters that choice; Parun.CardSpec's
             -- cardKindChoiceReachesPlayer keeps it out of card data.

@@ -774,9 +774,9 @@ data Effect card ability
     Note NoteKind.NoteKind
   | -- | Give each recipient one additional counter of a kind it already has
     -- (CR 122.1): 'Nothing' is CR 701.34a's proliferate, every kind, the
-    -- recipients chosen on resolution; 'Just' is the targets in a slot (CR
-    -- 115.1), which is not a proliferate, and may instead take one away
-    -- (Parun.Types.KindStep).
+    -- recipients chosen on resolution; 'Just' is that proliferate binding who
+    -- got one, or the targets in a slot (CR 115.1), which is not a proliferate
+    -- and may instead take one away (Parun.Types.KindStep).
     Proliferate (Maybe AnotherCounter.AnotherCounter)
   | -- | CR 201.4 via CR 608.2c: the players the payload's PlayerRef names each
     -- choose a card name, written to ObjectChoices.names on the resolving object

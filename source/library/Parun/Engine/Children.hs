@@ -1610,6 +1610,7 @@ effectChildren c effect = case effect of
   Effect.Proliferate targeted ->
     let onSlotStep (SlotStep.MkSlotStep named step) = (\y -> SlotStep.MkSlotStep y step) <$> onSlot c named
         anotherCounter x = case x of
+          AnotherCounter.Proliferated bound -> AnotherCounter.Proliferated <$> onSlot c bound
           AnotherCounter.EachKind each -> AnotherCounter.EachKind <$> onSlotStep each
           AnotherCounter.ChosenKind chosen -> AnotherCounter.ChosenKind <$> onSlotStep chosen
      in fmap Effect.Proliferate (traverse anotherCounter targeted)

@@ -1394,7 +1394,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
       (joinTwo (maybe Map.empty oneSlot subject) (case portion of Just (SearchPortion.Among slot) -> Map.singleton slot SlotArity.Many; Just (SearchPortion.Top _) -> Map.empty; Nothing -> Map.empty))
   Effect.ExileAllGraveyards -> Map.empty
   -- The whole set: the arm gives every recipient in the slot its counters.
-  Effect.Proliferate targeted -> foldMap ((\y -> Map.singleton y SlotArity.Many) . AnotherCounter.slotOf) targeted
+  Effect.Proliferate targeted -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (targeted >>= AnotherCounter.slotOf)
   Effect.Rethrow -> Map.empty
   -- A READ: the slot names the permanent whose stored results are rerolled.
   Effect.RerollStoredResults slot -> oneSlot slot
@@ -3175,7 +3175,8 @@ boundSlots effect = case effect of
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)
   Effect.ExileAllGraveyards -> Set.empty
-  Effect.Proliferate _ -> Set.empty
+  -- The permanents this proliferate ACTUALLY put a counter on, PutCounters' `slot`.
+  Effect.Proliferate targeted -> foldMap Set.singleton (targeted >>= AnotherCounter.boundOf)
   Effect.Rethrow -> Set.empty
   Effect.RerollStoredResults _ -> Set.empty
   -- Binds nothing: the name goes on the SOURCE (ObjectChoices.names) and is read
