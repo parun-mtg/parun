@@ -2688,6 +2688,8 @@ library
     Parun.Extra.Builder
     Parun.Extra.BuilderSpec
     Parun.Extra.Clock
+    Parun.Extra.Concurrent
+    Parun.Extra.ConcurrentSpec
     Parun.Extra.Either
     Parun.Extra.EitherSpec
     Parun.Extra.Encoding

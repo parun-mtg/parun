@@ -55,7 +55,9 @@ throughout. Rules only: the incidents behind them are in git history.
   CANDIDATES (NAME | @FILE | --set CODE)...`, CANDIDATES being the
   `candidates.jq` output. It writes only cards whose every passage is read,
   and one way, naming every other on stderr with the passage it stopped at;
-  `--out DIR` writes the pool's own cards too, for comparison. An accepted
+  `--out DIR` writes the pool's own cards too, for comparison. A count or a dry
+  run passes `--no-sharing`, which skips wording the whole pool; one command
+  reads every name on all cores, so never split the names. An accepted
   ability marked `new` owes a scenario; a shared one does too unless a test of
   the card it names exercises it. A passage it stops at that the DSL expresses
   is a missing wording: add it to `Parun.Oracle.Syntax` rather than hand-write

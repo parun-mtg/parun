@@ -113,9 +113,9 @@
   - name: [Debug.Trace, System.IO.Unsafe, Unsafe.Coerce]
     within: []
   # The test runner's worker pool and per-case timeout, and the spec of both;
-  # parun ab's batches at once.
+  # everything else at once goes through Parun.Extra.Concurrent.
   - name: [Control.Concurrent]
-    within: [Parun.Play.Ab, Parun.Test.Runner, Parun.Test.RunnerSpec]
+    within: [Parun.Extra.Concurrent, Parun.Extra.ConcurrentSpec, Parun.Test.Runner, Parun.Test.RunnerSpec]
   # Missing from MicroHs, so each is imported in one place.
   - name: [GHC.Clock]
     within: [Parun.Extra.Clock]

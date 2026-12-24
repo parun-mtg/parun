@@ -223,6 +223,12 @@ spec s = Spec.describe s "Parun.JsonCodec.Common" $ do
     Spec.it s "counts lines and tabs" $
       Spec.assertEq s (position "{\n\t\"a\": [1, 2, x]\n}") "(line 2, column 21)"
 
+  Spec.describe s "parseMembers" $ do
+    let kept = Common.parseMembers (Set.singleton (Text.pack "a")) . Text.pack
+    Spec.it s "keeps the members named, whole, and passes over the rest" $
+      Spec.assertEq s (kept " { \"b\" : [{\"a\": \"]\"}], \"a\" : {\"b\": 1} } ") (Right (Value.object [Value.pair "a" (Value.object [Value.pair "b" (Value.integer 1)])]))
+    Spec.it s "refuses what follows the object" $
+      Spec.assertBool s (Either.isLeft (kept "{} x")) "expected a parse failure"
   Spec.describe s "asInteger" $ do
     Spec.it s "words a refused value as JSON" $
       Spec.assertEq s (Common.asInteger (Value.array [Value.integer 1, Value.text (Text.pack "a")])) (Left (Text.pack "expected number but got [1,\"a\"]"))

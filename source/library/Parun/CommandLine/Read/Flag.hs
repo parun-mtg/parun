@@ -15,6 +15,7 @@ data Flag
   | Help Bool
   | Out FilePath
   | Set String
+  | Sharing Bool
   deriving (Eq, Show)
 
 flags :: [GetOpt.OptDescr Flag]
@@ -23,7 +24,9 @@ flags =
     GetOpt.Option [] ["no-help"] (GetOpt.NoArg $ Help False) "",
     CommandLine.dataOption Data,
     GetOpt.Option [] ["out"] (GetOpt.ReqArg Out "DIR") "write every card accepted to this directory, the pool's included; into the pool, never overwriting, when absent",
-    GetOpt.Option [] ["set"] (GetOpt.ReqArg Set "CODE") "read every card CANDIDATES says this set printed, beside those named"
+    GetOpt.Option [] ["set"] (GetOpt.ReqArg Set "CODE") "read every card CANDIDATES says this set printed, beside those named",
+    GetOpt.Option [] ["sharing"] (GetOpt.NoArg $ Sharing True) "list each accepted card's abilities, each marked new or with the pool cards sharing its wording; the default",
+    GetOpt.Option [] ["no-sharing"] (GetOpt.NoArg $ Sharing False) "list the accepted cards by name alone, without wording the whole pool"
   ]
 
 usage :: String
