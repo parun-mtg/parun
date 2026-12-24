@@ -4,31 +4,14 @@
       "delayedAbilities": {
         "sacrifice it": {
           "condition": {
-            "type": "AnyOf",
-            "value": [
-              {
-                "type": "ControlChanges",
-                "value": {
-                  "direction": "Loses",
-                  "subject": {
-                    "type": "Bound",
-                    "value": "self"
-                  }
-                }
-              },
-              {
-                "type": "Leaves",
-                "value": {
-                  "permanent": {
-                    "type": "Matching",
-                    "value": {
-                      "type": "IsBound",
-                      "value": "self"
-                    }
-                  }
-                }
+            "type": "ControlChanges",
+            "value": {
+              "direction": "Loses",
+              "subject": {
+                "type": "Bound",
+                "value": "self"
               }
-            ]
+            }
           },
           "modal": {
             "modes": [

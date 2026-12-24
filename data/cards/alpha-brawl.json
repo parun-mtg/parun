@@ -30,6 +30,39 @@
               {
                 "effects": [
                   {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "ControllerRelatesToBound",
+                              "value": {
+                                "hop": "Itself",
+                                "relation": "You",
+                                "slot": "target"
+                              }
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "IsBound",
+                                "value": "target"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "slot": "others"
+                    }
+                  },
+                  {
                     "type": "ForEach",
                     "value": {
                       "body": [
@@ -59,31 +92,8 @@
                         }
                       ],
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "ControllerRelatesToBound",
-                              "value": {
-                                "hop": "Itself",
-                                "relation": "You",
-                                "slot": "target"
-                              }
-                            },
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "IsBound",
-                                "value": "target"
-                              }
-                            }
-                          ]
-                        }
+                        "type": "InSlot",
+                        "value": "others"
                       },
                       "slot": "creature"
                     }
@@ -122,31 +132,8 @@
                         }
                       ],
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "ControllerRelatesToBound",
-                              "value": {
-                                "hop": "Itself",
-                                "relation": "You",
-                                "slot": "target"
-                              }
-                            },
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "IsBound",
-                                "value": "target"
-                              }
-                            }
-                          ]
-                        }
+                        "type": "InSlot",
+                        "value": "others"
                       },
                       "slot": "creature"
                     }
