@@ -4407,6 +4407,7 @@ storeControl source recipient expiry targets gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = expiry,
             ContinuousEffect.modification = Modification.SetController recipient,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.fromList targets)
           }
    in gs1

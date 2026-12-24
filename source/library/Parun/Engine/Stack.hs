@@ -915,6 +915,7 @@ grantHaste duration controller permanent =
                   ContinuousEffect.timestamp = ts,
                   ContinuousEffect.expiry = expiry,
                   ContinuousEffect.modification = Modification.GainKeyword Keyword.Type.Haste,
+                  ContinuousEffect.textBoxes = Nothing,
                   ContinuousEffect.affected = Affected.TheseObjects (Set.singleton permanent)
                 }
          in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}

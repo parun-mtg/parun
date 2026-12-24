@@ -120,6 +120,7 @@ import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.StoredKind as StoredKind
 import qualified Parun.Types.TappedToPay as TappedToPay
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -779,8 +780,10 @@ attackTargetNames oid target = case target of
 
 continuousNames :: ObjectId.ObjectId -> GameState.GameState -> ContinuousEffect.ContinuousEffect Card.Card -> Bool
 continuousNames oid gs row = case row of
-  ContinuousEffect.MkContinuousEffect source _timestamp expiry modification affected ->
-    source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.modificationNames (unread oid) (Mentions.grantedAbilityNames (unread oid) (const mempty)) modification) || affectedNames oid source gs affected
+  ContinuousEffect.MkContinuousEffect source _timestamp expiry modification affected textBoxes ->
+    -- copyNames' reading of a snapshot.
+    let boxNames box = TextBox.holder box == oid || Monoid.getAny (Mentions.projectedCharacteristicsNames (idOnly oid) (TextBox.text box))
+     in source == oid || Foldable.any (Foldable.any boxNames) textBoxes || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.modificationNames (unread oid) (Mentions.grantedAbilityNames (unread oid) (const mempty)) modification) || affectedNames oid source gs affected
 
 -- CR 707.2: the snapshot is copiable values, which hold printed text and no
 -- runtime id but a copied token's creator (CR 201.5a, textNames).

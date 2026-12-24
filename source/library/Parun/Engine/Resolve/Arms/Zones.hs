@@ -2561,6 +2561,7 @@ exchangeValues settle resolving source controller legal (ExchangeValues.MkExchan
                     ContinuousEffect.timestamp = ts,
                     ContinuousEffect.expiry = expiry,
                     ContinuousEffect.modification = Modification.SetBasePowerToughness setting,
+                    ContinuousEffect.textBoxes = Nothing,
                     ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                   }
            in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}

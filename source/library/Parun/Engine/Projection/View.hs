@@ -115,6 +115,7 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -1971,20 +1972,15 @@ abilityFaceOf oid obj gs
 abilityFaceOfId :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 abilityFaceOfId oid gs = Game.lookupObject oid gs >>= \obj -> abilityFaceOf oid obj gs
 
--- CR 612.5 / 608.2h: the copy snapshot `carrier`'s rules text is read from,
--- `holder` being Game.textBoxHolderOf's answer. copiableSnapshotOf's, except for a
--- holder an exchange moved onto `carrier` that has since LEFT: Exchange of
--- Words' ruling keeps the survivor's text box, so it is read off the copiable
--- values the holder left with. The scenario
+-- CR 612.5: copiableOrFaceOf's answer for the text box `oid` carries: the one an
+-- exchange put on it (Game.textBoxOn), as the exchange took it, or its own. A
+-- text box in play is read off the box alone, so the other creature leaving or
+-- becoming a copy changes nothing here. The scenarios
 -- data/scenarios/projection/cr-612-5-the-sentry-keeps-akiri-s-pump-after-she-dies.json
--- proves it.
---
--- Where there is none, Game.faceOf's face of `holder` instead, copiableOrFaceOf's
--- pairing.
-carriedOrFaceOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics
-carriedOrFaceOf carrier holder gs
-  | holder /= carrier = Maybe.fromMaybe (Left Nothing) (Game.liveOrLastKnown (const (copiableOrFaceOf holder gs)) (Right . LastKnown.copiable) holder gs)
-  | otherwise = copiableOrFaceOf holder gs
+-- and cr-612-5-the-sentry-keeps-akiri-s-pump-after-she-becomes-a-copy.json prove
+-- it.
+carriedOrFaceOf :: ObjectId.ObjectId -> GameState.GameState -> Either (Maybe (Face.Face Card.Type.Card)) PC.ProjectedCharacteristics
+carriedOrFaceOf oid gs = maybe (copiableOrFaceOf oid gs) (Right . TextBox.text . snd) (Game.textBoxOn oid gs)
 
 -- CR 613.7a: the timestamp of the effects `carrier`'s static abilities
 -- generate -- its own, or the later timestamp of the exchange that put another
@@ -2020,14 +2016,13 @@ staticTimestampOf carrier obj gs = Foldable.foldl' max (Object.timestamp obj) (G
 -- grantedDefiningParts emits their defining half as a second PART of whatever
 -- grants the keyword, so neither needs an ability minted here.
 --
--- CR 612.5 reads the list off Game.textBoxHolderOf above, so a text box an exchange
+-- CR 612.5 reads the list off carriedOrFaceOf above, so a text box an exchange
 -- moved brings its static abilities with it. The scenario
 -- data/scenarios/projection/cr-612-5-akiri-s-pump-moves-with-her-text-box.json
 -- proves it.
 staticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
 staticAbilitiesOf carrier gs =
-  let oid = Game.textBoxHolderOf carrier gs
-      isOwn which = case which of
+  let isOwn which = case which of
         KeywordInstance.Own _ -> True
         KeywordInstance.Granted {} -> False
       -- CR 607.5: a copy effect that reached it since it entered brought
@@ -2036,7 +2031,7 @@ staticAbilitiesOf carrier gs =
       -- prove it.
       linked keyword = not (Keyword.linksCastPayment keyword) || Game.acquisitionOf carrier gs == Acquisition.Own
       minted = Keyword.mintedStaticAbilitiesOf . Set.filter (\keyword -> linked keyword && mintsPaidStatics isOwn keyword carrier gs)
-   in case carriedOrFaceOf carrier oid gs of
+   in case carriedOrFaceOf carrier gs of
         Right snapshot -> PC.staticAbilities snapshot <> minted (Map.keysSet (PC.keywords snapshot))
         -- The printed read reaches a copied Room too, and has to: copiableSnapshotOf
         -- above answers Nothing for one, and Game.faceOf answers with the copied card's
@@ -2064,7 +2059,7 @@ mintsPaidStatics isPaid keyword oid gs = case Game.lookupObject oid gs of
 -- grant's. Parun.StickerSpec's "CR 123.7 Trained Blessed Mind's threshold
 -- sticker" proves it.
 --
--- Read off `oid` itself and never off Game.textBoxHolderOf: a granted ability is not
+-- Read off `oid` itself and never off Game.textBoxOn: a granted ability is not
 -- rules text (CR 612.3), so an exchange of text boxes leaves it where it is.
 --
 -- A stored grant of a KEYWORD whose meaning rule 702 states as a static ability
@@ -2133,11 +2128,10 @@ grantedStaticAbilitiesOf oid gs =
 -- unless something made the object a copy.
 copiableSpecialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 copiableSpecialActionsOf carrier gs =
-  let oid = Game.textBoxHolderOf carrier gs
-   in case carriedOrFaceOf carrier oid gs of
-        Right snapshot -> PC.specialActions snapshot
-        -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
-        Left printed -> foldMap Face.specialActions printed
+  case carriedOrFaceOf carrier gs of
+    Right snapshot -> PC.specialActions snapshot
+    -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
+    Left printed -> foldMap Face.specialActions printed
 
 -- CR 613.11: the sixteen rule-affecting ability families this object's copiable
 -- rules text gives it -- its copy snapshot's when it has one, its printed face's
@@ -2163,11 +2157,10 @@ copiableSpecialActionsOf carrier gs =
 -- this.
 copiableRuleAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> RuleAbilities.RuleAbilities
 copiableRuleAbilitiesOf carrier gs =
-  let oid = Game.textBoxHolderOf carrier gs
-   in case carriedOrFaceOf carrier oid gs of
-        Right snapshot -> PC.ruleAbilities snapshot
-        -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
-        Left printed -> foldMap Face.ruleAbilities printed
+  case carriedOrFaceOf carrier gs of
+    Right snapshot -> PC.ruleAbilities snapshot
+    -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
+    Left printed -> foldMap Face.ruleAbilities printed
 
 -- CR 208.2 / 604.3: the card's characteristic-defining P/T, with the printed star
 -- resolved to what the CDA counts. Nothing unless the card declares a CDA *and*

@@ -131,6 +131,7 @@ granted oid spent gs =
                       ContinuousEffect.timestamp = ts,
                       ContinuousEffect.expiry = expiry,
                       ContinuousEffect.modification = Modification.GainKeyword keyword,
+                      ContinuousEffect.textBoxes = Nothing,
                       ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                     }
              in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}

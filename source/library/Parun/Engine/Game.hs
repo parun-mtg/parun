@@ -119,7 +119,6 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
-import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Noted as Noted
@@ -171,6 +170,7 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TokenCopy as TokenCopy
 import qualified Parun.Types.TokenLot as TokenLot
@@ -3092,47 +3092,27 @@ acquisitionOf oid gs = case lookupObject oid gs *> textBoxMovedAt oid gs of
     Just row -> Acquisition.Copied (copyRowTimestamp gs row)
     Nothing -> Maybe.fromMaybe Acquisition.Own (liveOrLastKnown Object.acquisition LastKnown.acquisition oid gs)
 
--- CR 612.5: the object whose copiable rules text `oid` carries -- `oid` itself
--- unless a stored ExchangeTextBoxes effect moved another's text box onto it.
--- Parun.Engine.Projection.View's ability-list readers ask it first, which is
--- what moves a static ability, a player static ability, a special action and a
--- rule-affecting ability with the text box they are printed in: those lists are
--- gathered from the copiable characteristics rather than read off the layer-3
--- fold that moves the rest (Parun.Engine.Projection.exchangeTextBoxFrom).
---
--- CR 613.7 orders two exchanges by timestamp, and the later one moves what the
--- earlier one left, so the swaps compose latest-first. Stored effects alone,
--- which keeps this PROJECTION-FREE: a static ability's affected set is never a
--- TheseObjects pair, so none can exchange.
---
--- The word changes a moved ability is rewritten by are the ones its text box
--- took, wherever it was when each applied: Parun.Engine.Projection.textChangesAffecting
--- reads them off layer 3, which orders them against the exchange by CR 613.7
--- and 613.8.
-textBoxHolderOf :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
-textBoxHolderOf oid gs =
-  let step x (_, a, b)
-        | x == a = b
-        | x == b = a
-        | otherwise = x
-   in Foldable.foldl' step oid (List.sortOn (\(ts, _, _) -> Ord.Down ts) (textBoxExchanges gs))
+-- CR 612.5: the text box the latest exchange put on `oid` (CR 613.7), as that
+-- exchange took it, with the exchange's timestamp; Nothing where none did.
+-- Stored effects alone, which keeps this PROJECTION-FREE for
+-- Parun.Engine.Projection.View's ability-list readers, whose lists are gathered
+-- from the copiable characteristics rather than read off the layer-3 fold.
+textBoxOn :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Timestamp.Timestamp, TextBox.TextBox)
+textBoxOn oid gs =
+  let putOn eff = case ContinuousEffect.affected eff of
+        Affected.TheseObjects pair | Set.member oid pair -> fmap ((,) (ContinuousEffect.timestamp eff)) (Map.lookup oid =<< ContinuousEffect.textBoxes eff)
+        _ -> Nothing
+      later a b = if fst b > fst a then b else a
+   in case Maybe.mapMaybe putOn (StoredEffects.continuousEffects (GameState.stored gs)) of
+        [] -> Nothing
+        first : rest -> Just (Foldable.foldl' later first rest)
 
 -- CR 612.5: the timestamp of the latest exchange that put another object's text
 -- box on `oid`, and Nothing where it carries its own.
 textBoxMovedAt :: ObjectId.ObjectId -> GameState.GameState -> Maybe Timestamp.Timestamp
-textBoxMovedAt oid gs = case fmap (\(ts, _, _) -> ts) (filter (\(_, a, b) -> oid == a || oid == b) (textBoxExchanges gs)) of
-  first : rest | textBoxHolderOf oid gs /= oid -> Just (Foldable.foldl' max first rest)
+textBoxMovedAt oid gs = case textBoxOn oid gs of
+  Just (moved, box) | TextBox.holder box /= oid -> Just moved
   _ -> Nothing
-
--- CR 612.5: each stored exchange of two text boxes, with its timestamp.
-textBoxExchanges :: GameState.GameState -> [(Timestamp.Timestamp, ObjectId.ObjectId, ObjectId.ObjectId)]
-textBoxExchanges gs =
-  let swapOf eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
-        (Modification.ExchangeTextBoxes, Affected.TheseObjects pair) -> case Set.toList pair of
-          [a, b] -> Just (ContinuousEffect.timestamp eff, a, b)
-          _ -> Nothing
-        _ -> Nothing
-   in Maybe.mapMaybe swapOf (StoredEffects.continuousEffects (GameState.stored gs))
 
 -- | CR 607.5: the acquisition the ability named `reader` of `oid` comes with:
 -- Own for one a copy effect's exception let it keep (Binding.isKeptOn), which

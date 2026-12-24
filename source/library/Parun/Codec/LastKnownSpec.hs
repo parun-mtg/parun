@@ -171,6 +171,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
                   ContinuousEffect.timestamp = Timestamp.MkTimestamp 20,
                   ContinuousEffect.expiry = Expiry.Perpetual (EventGroup.MkEventGroup 21),
                   ContinuousEffect.modification = Modification.GainKeyword Keyword.Lifelink,
+                  ContinuousEffect.textBoxes = Nothing,
                   ContinuousEffect.affected = Affected.TheseObjects (Set.singleton (ObjectId.MkObjectId 22))
                 }
             ]

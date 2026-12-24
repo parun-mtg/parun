@@ -1416,6 +1416,7 @@ apply settle batch applied batchPrevented candidate event =
                             ContinuousEffect.modification = modification,
                             -- CR 611.2c: a fixed set of one, settled here -- the
                             -- permanent that entered.
+                            ContinuousEffect.textBoxes = Nothing,
                             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                           }
                       grants =
@@ -2110,6 +2111,7 @@ apply settle batch applied batchPrevented candidate event =
                                 -- CR 611.2c: a fixed set of one, settled here --
                                 -- the permanent that entered, not whatever
                                 -- matches a filter later.
+                                ContinuousEffect.textBoxes = Nothing,
                                 ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                               }
                        in gs3 {GameState.stored = (GameState.stored gs3) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs3)}}

@@ -195,6 +195,7 @@ import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.Trait as Trait
@@ -427,16 +428,13 @@ modificationContext viewOf src gs oid =
 -- correspondence question below asks it rather than the fold's running value.
 -- `stamp` is that effect's CR 613.7 timestamp, which a granted player ability
 -- carries out of the fold (CR 613.7a).
--- `affected` is CR 611.2c's frozen set for the effect this modification is a
--- part of, which CR 612.5's exchange reads to find the object on the other
--- side; every other arm ignores it.
--- `textBoxOf` answers CR 612.5's "the rules text of the other object" as of the
--- moment this effect applies: layer 3 run over the partner as far as the effects
--- strictly ahead of this one (CR 613.7). Lazy; the exchange arm forces it, and
--- a static lend reads its lender through it (`resolve`'s running board).
--- Every other arm ignores it.
+-- `affected` is the set of the effect this modification is a part of, which says
+-- whether a granted static or rules ability is a stored grant's.
+-- `lenderOf` answers a static lend's lender (Modification.GainCardAbilities) as
+-- this layer stands, off `resolve`'s running board. Lazy, and every other arm
+-- ignores it.
 applyModification :: (ObjectId.ObjectId -> PC.ProjectedCharacteristics) -> Count.ViewOf -> ObjectId.ObjectId -> Timestamp.Timestamp -> GameState.GameState -> ObjectId.ObjectId -> Set.Set CardType.CardType -> Affected.Affected -> Rewrite.Modification -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
+applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
   let context = modificationContext viewOf src gs oid
       granting = grantingTo pc
       grantingTo receiver k =
@@ -730,7 +728,6 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
               -- a layer-6 effect can reach, and any other has its own text. The
               -- scenarios projection/cr-613-8b-necrotic-ooze-finds-nothing-* and
               -- patriars-humiliation/cr-613-1f-agatha-s-soul-cauldron-* prove it.
-              lenderOf = textBoxOf
               named card a = a {ActivatedAbility.name = Just (Binding.acquiredFrom card (ActivatedAbility.name a))}
               -- CR 113.6 / 702.178b: a card has, where it is, only the "as long
               -- as" grants that function there (AbilityZone.grantFunctionsIn).
@@ -767,7 +764,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                 p <- Map.foldrWithKey holding [] (GameState.objects gs)
                 Just (StickerContent.Ability sticker) <- [Game.stickerContent (StickerPlacement.sticker p) gs]
                 stickerGrants sticker
-           in Foldable.foldl' (flip (applyModification textBoxOf viewOf src stamp gs oid unitTypes affected)) pc granted
+           in Foldable.foldl' (flip (applyModification lenderOf viewOf src stamp gs oid unitTypes affected)) pc granted
         -- CR 604.3: a CDA is a static ability, so this loses it too.
         --
         -- `kind` narrows the removal to one side of CR 605.1 (Blood Sun). An
@@ -988,7 +985,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.ChosenSubtype ordinal mode family ->
           case ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs of
             Nothing -> pc
-            Just s -> applyModification textBoxOf viewOf src stamp gs oid unitTypes affected (chosenSubtypeAs mode family s) pc
+            Just s -> applyModification lenderOf viewOf src stamp gs oid unitTypes affected (chosenSubtypeAs mode family s) pc
         -- CR 612.1/612.2: a text-changing effect swaps a subtype word in the type
         -- line, the rules text, the keywords (CR 702.14a) and the CDA (CR 208.2a /
         -- 604.3), and a colour word in the rules text and keywords. Layer 3, so
@@ -1029,23 +1026,19 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 612.1 / 612.2, the colour word read off the source's choice
         -- (wordSwapsOf). An unchosen source changes nothing.
         Modification.ChosenColorWord -> applyWordSwaps (wordSwapsOf src gs m) pc
-        -- CR 612.5: the two objects in this effect's affected set exchange their
-        -- text boxes. Each side's incoming text is the OTHER side's, read by
-        -- textBoxOf as CR 613.7 leaves it at this effect's own position in layer
-        -- 3 -- the copiable seed (CR 613.2c) plus the layer-3 effects strictly
-        -- earlier than this one, which is what stops the mutual effect from
-        -- re-entering the fold it is running inside: neither half of the
-        -- exchange is strictly earlier than itself. Proved by
-        -- Parun.ProjectionSpec's "CR 613.7 an earlier Magical Hack is part of the
-        -- text box that moves".
+        -- CR 612.5: this object's text box becomes the one the exchange took for
+        -- it as it began (exchangedTextBoxes), so nothing that later changes the
+        -- other object's reaches it.
         --
         -- CR 707.2 needs nothing here: the copiable values are untouched, so a
         -- Clone of either creature copies the PRINTED text. The scenario
         -- data/scenarios/projection/cr-707-2-a-clone-of-an-exchanged-creature-copies-the-printed-text.json
         -- proves that board.
-        Modification.ExchangeTextBoxes -> case exchangePartner oid affected of
+        Modification.ExchangeTextBoxes -> case Map.lookup oid =<< boxesStampedAt stamp gs of
           Nothing -> pc
-          Just other -> exchangeTextBoxFrom (textBoxOf other) pc
+          Just box ->
+            let from = Foldable.foldl' (\p swap -> applyWordSwaps [swap] p) (TextBox.text box) (TextBox.wordChanges box)
+             in exchangeTextBoxFrom from pc
         -- CR 612.6: the top card of the named graveyard's full text replaces
         -- this object's, and the extra text the card writes beside it lands in
         -- the same step, so it is text (CR 612.3) rather than a layer-6 grant.
@@ -1057,7 +1050,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         Modification.HasFullText ft -> case Count.playersFor viewOf context gs (FullText.graveyard ft) of
           Just [pid]
             | Just top <- Game.topOfGraveyard pid gs ->
-                let withText p g = applyModification textBoxOf viewOf src stamp gs oid unitTypes affected (Modification.GainAbility g) p
+                let withText p g = applyModification lenderOf viewOf src stamp gs oid unitTypes affected (Modification.GainAbility g) p
                  in Foldable.foldl' withText (fullTextFrom (View.copiableCharacteristics top gs) pc) (FullText.alsoHas ft)
           _ -> pc
         -- CR 612.7: every name in the Oracle card reference whose card face
@@ -1410,21 +1403,30 @@ cardTypesAfter m types = case m of
   Modification.SetController _ -> types
   Modification.SetControllerToSource _ -> types
 
--- CR 612.5 / 611.2c: the OTHER side of a two-object exchange, read out of the
--- effect's own frozen affected set. Nothing when the set is not exactly the two
--- objects the card named -- a side that was an illegal target as the ability
--- resolved leaves no exchange at all (Exchange of Words' ruling). A side leaving
--- later stays in this frozen set (see textBoxAt).
+-- CR 612.5: the text boxes the stored exchange timestamped `stamp` took, by the
+-- object each went to; Nothing where no exchange has that timestamp.
+boxesStampedAt :: Timestamp.Timestamp -> GameState.GameState -> Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
+boxesStampedAt stamp gs = ContinuousEffect.textBoxes =<< Foldable.find ((== stamp) . ContinuousEffect.timestamp) (StoredEffects.continuousEffects (GameState.stored gs))
+
+-- CR 612.5: the text boxes an exchange beginning now puts on `objs`, each
+-- object's under the other's id. Nothing for any other effect, and where the set
+-- is not two objects: a side that was an illegal target leaves no exchange
+-- (Exchange of Words' ruling).
 --
--- Only Affected.TheseObjects is answered, and that is the whole domain: the one
--- producer stores its effect through Effect.ModifyTarget, whose affected set is
--- CR 611.2c's frozen id set for any text change. A matching set would be a card
--- that exchanged text boxes with a described object, which nothing prints.
-exchangePartner :: ObjectId.ObjectId -> Affected.Affected -> Maybe ObjectId.ObjectId
-exchangePartner oid a = case a of
-  Affected.TheseObjects s -> case Set.toList (Set.delete oid s) of
-    [other] -> Just other
-    _ -> Nothing
+-- Taken with the word changes CR 613.7 has applied to each, a temporary one
+-- included, and kept until the exchange ends
+-- (docs/decisions/an-exchanged-text-box-stays-as-the-exchange-took-it.md).
+exchangedTextBoxes :: Rewrite.Modification -> [ObjectId.ObjectId] -> GameState.GameState -> Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
+exchangedTextBoxes m objs gs = case (m, objs) of
+  (Modification.ExchangeTextBoxes, [a, b]) ->
+    let cands = gather gs
+        boxOf oid =
+          TextBox.MkTextBox
+            { TextBox.holder = maybe oid (TextBox.holder . snd) (Game.textBoxOn oid gs),
+              TextBox.text = printedTextOf oid gs,
+              TextBox.wordChanges = PC.wordChanges (fst (projectDeciding (<= Layer.Text) cands oid gs))
+            }
+     in Just (Map.fromList [(a, boxOf b), (b, boxOf a)])
   _ -> Nothing
 
 -- CR 612.5: replace every text-box characteristic of `pc` with `from`'s. The
@@ -1442,10 +1444,8 @@ exchangePartner oid a = case a of
 -- textChangesAffecting reads the list back for the gather.
 --
 -- The four ability lists no other layer writes move here too, though an
--- exchange's are not read off the projection: each is gathered from the
--- copiable characteristics of Parun.Engine.Game.textBoxHolderOf,
--- which answers the same exchange from the stored effects, so the record agrees
--- with the gather.
+-- exchange's are not read off the projection: each is gathered from the same
+-- text box, through Parun.Engine.Projection.View.carriedOrFaceOf.
 exchangeTextBoxFrom :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 exchangeTextBoxFrom from pc =
   pc
@@ -3132,10 +3132,11 @@ printedTextOf :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharact
 printedTextOf oid gs =
   let fullText = mayHaveFullText oid gs
       keepsWords c = gLayer c == Layer.Text && Foldable.null (wordSwapsOf (gSource c) gs (gModification c))
-      candidates = filter keepsWords (if fullText then gather gs else storedTextCandidates gs)
-   in if fullText || Game.textBoxHolderOf oid gs /= oid
-        then fst (projectDecidingFrom View.controlGrants noncreaturePT textBoxSeed (<= Layer.Text) candidates oid gs)
-        else textBoxSeed oid gs
+      unworded eff = eff {ContinuousEffect.textBoxes = fmap (fmap (\box -> box {TextBox.wordChanges = []})) (ContinuousEffect.textBoxes eff)}
+      asPrinted = gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = fmap unworded (StoredEffects.continuousEffects (GameState.stored gs))}}
+   in if fullText
+        then fst (projectDecidingFrom View.controlGrants noncreaturePT textBoxSeed (<= Layer.Text) (filter keepsWords (gather gs)) oid asPrinted)
+        else maybe (textBoxSeed oid gs) (TextBox.text . snd) (Game.textBoxOn oid gs)
 
 -- CR 113.2c: which triggered ability a memory of one is kept under (its chosen
 -- modes): the acquisition it came with, since an ability copied again is a new
@@ -4383,7 +4384,7 @@ namedAbilityRemovalAfter gs =
 -- passes are not asked: CR 305.7's strip "doesn't remove any abilities that were
 -- granted to the land by other effects", CR 612.3 keeps a text change affecting
 -- the host out of a granted ability, and it is read off `oid` itself rather
--- than Game.textBoxHolderOf, for grantedStaticAbilitiesOf's reason.
+-- than Game.textBoxOn, for grantedStaticAbilitiesOf's reason.
 -- data/scenarios/keyword-trigger/'s CR 613.1f cases prove the removal order and
 -- Parun.KeywordTriggerSpec's Backup group the CR 305.7 exemption, through the
 -- combat restriction; the other thirteen families
@@ -6148,12 +6149,13 @@ modificationReads m = case m of
   Modification.LoseKeywordFamily _ -> Set.empty
   Modification.CantHaveKeyword _ -> Set.empty
   Modification.SwitchPowerToughness -> Set.empty
-  -- Carries no Quantity, but it reads a text box, which layer 3 writes -- the
-  -- keywords and ability lists exchangeTextBoxFrom moves, which Aspect has no
-  -- finer grain for than Keywords. Not Subtypes: CR 612.5 exchanges the RULES
-  -- TEXT, so the type line stays. The edge is normally MUTUAL, the exchange replacing the whole
-  -- text box of both objects in its frozen set, and CR 613.8b hands a
-  -- dependency loop straight back to CR 613.7's timestamp order.
+  -- Carries no Quantity, but the text boxes it took had the word changes older
+  -- than it (changesText) -- the keywords and ability lists exchangeTextBoxFrom
+  -- moves, which Aspect has no finer grain for than Keywords. Not Subtypes: CR
+  -- 612.5 exchanges the RULES TEXT, so the type line stays. The edge to such a
+  -- change is normally MUTUAL, the exchange replacing the whole text box of both
+  -- objects in its frozen set, and CR 613.8b hands a dependency loop straight
+  -- back to CR 613.7's timestamp order.
   --
   -- A REGRESSION FENCE rather than a proved behaviour: the one-way board in
   -- Parun.ProjectionSpec's "CR 613.8b a text change waits for the exchange that
@@ -6478,11 +6480,13 @@ data Unit = MkUnit
     -- CR 613.8a's exact test between two CR 612 word swaps: the swap this
     -- unit makes, when it makes one.
     uWordSwap :: Maybe (TextWord.TextWord, TextWord.TextWord),
+    -- CR 612.5: does it put on each object a text box it took as it began?
+    uTookText :: Bool,
     -- grantSources, of every part.
     uGrantSources :: Maybe [GrantSource],
-    -- The Boxes are CR 612.5's partners as the order has left them; see
+    -- The Lenders are the lent-from objects as the order has left them; see
     -- applyUnit.
-    uApply :: Count.ViewOf -> Boxes -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+    uApply :: Count.ViewOf -> Lenders -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
   }
 
 -- The objects one part of an effect reads abilities off, for changesGrant's
@@ -6520,10 +6524,16 @@ data TypeWalk = MkTypeWalk
     walkBoard :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics
   }
 
--- CR 612.5: another object's characteristics as the layer being folded has so
+-- CR 613.8a: another object's characteristics as the layer being folded has so
 -- far left them, where the fold is tracking that object -- Nothing where it is
--- not, and the caller falls back to CR 613.7's timestamp reading.
-type Boxes = ObjectId.ObjectId -> Maybe PC.ProjectedCharacteristics
+-- not, and the caller falls back to its text.
+type Lenders = ObjectId.ObjectId -> Maybe PC.ProjectedCharacteristics
+
+-- CR 612.5: is this an exchange of text boxes?
+exchangesText :: Rewrite.Modification -> Bool
+exchangesText m = case m of
+  Modification.ExchangeTextBoxes -> True
+  _ -> False
 
 -- Which aspects a P/T-defining ability's two quantities read -- modificationReads
 -- for CR 613.4a's sublayer, and over-declaring for the same reason.
@@ -6663,13 +6673,13 @@ projectDeciding admits cands =
   let forObject = projectDecidingFrom View.controlGrants noncreaturePT View.copiableCharacteristics admits cands
    in \oid gs -> Bifunctor.second fst (forObject oid gs)
 
--- CR 612.5: the seed textBoxAt folds an exchange partner from -- its copiable
--- values while it exists, and CR 608.2h's record of them once it has left.
+-- CR 612.1: an object's own text box -- its copiable values while it exists,
+-- and CR 608.2h's record of them once it has left.
 textBoxSeed :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 textBoxSeed oid gs = maybe (View.copiableCharacteristics oid gs) LastKnown.copiable (Game.lastKnownOf oid gs)
 
 -- projectDeciding with its closing gate and its CR 613.2c seed named: `snapshot`
--- departs from the gate, and textBoxAt from copiableCharacteristics. `grantsOf`
+-- departs from the gate, and printedTextOf from copiableCharacteristics. `grantsOf`
 -- is View.controlGrants, or the list a caller already holds for this `gs`. The
 -- TypeWalk is Nothing where layer 4 held nothing `resolve` could reorder.
 projectDecidingFrom :: (GameState.GameState -> [View.ControlGrant]) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics) -> (ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics) -> (Layer.Layer -> Bool) -> [Gathered] -> ObjectId.ObjectId -> GameState.GameState -> (PC.ProjectedCharacteristics, (Map.Map (ObjectId.ObjectId, Natural.Type.Natural) Bool, Maybe TypeWalk))
@@ -6700,22 +6710,8 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       countingLayers = Set.fromList (fmap gLayer (filter countsItsOwnLayer cands))
       writesByLayer = Map.fromListWith Set.union (fmap (\c -> (gLayer c, modificationWrites (gModification c))) cands)
       writtenAt lyr = Map.findWithDefault Set.empty lyr writesByLayer
-      -- CR 612.5's "the rules text of the other object", as of an effect
-      -- timestamped `ts`: the partner projected through layer 3 with every
-      -- layer-3 candidate at or after `ts` dropped, so CR 613.7's earlier
-      -- effects are part of what moves and the exchange itself is not. Layers 1
-      -- and 2 write no rules text, so the bound costs nothing below layer 3.
-      --
-      -- WELL-FOUNDED rather than circular: the filter is STRICT, so a second
-      -- exchange on the same pair is projected against a strictly shorter
-      -- candidate list and the recursion bottoms out at the copiable seed.
-      --
-      -- A partner that has LEFT is seeded from the copiable values it left with
-      -- (CR 608.2h), since Exchange of Words' ruling keeps the survivor's text box
-      -- until the enchantment itself goes. The scenario
-      -- data/scenarios/projection/cr-612-5-the-sentry-keeps-the-ping-after-the-sorcerer-dies.json
-      -- proves it.
-      textBoxAt ts gs o = fst (projectDecidingFrom grantsOf noncreaturePT textBoxSeed (<= Layer.Text) (filter (\c -> gLayer c /= Layer.Text || gTimestamp c < ts) cands) o gs)
+      -- A lender no effect of this layer reaches, which has its text alone.
+      textAt gs o = fst (projectDecidingFrom grantsOf noncreaturePT textBoxSeed (<= Layer.Text) cands o gs)
       countsItsOwnLayer c = not (Set.disjoint (modificationReads (gModification c)) (writtenAt (gLayer c)))
       -- A layer's candidates that can reach one object, in `cands` order (the
       -- key): one whose set names its objects outright (reachOnly) is filed
@@ -6819,21 +6815,12 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                   -- lets a card name the subtype ahead of the card type that
                   -- licenses it, which is how both Song of the Dryads and Life and
                   -- Limb are printed.
-                  applyUnit viewOf boxes o pc cs =
+                  applyUnit viewOf lenders o pc cs =
                     let parts = NonEmpty.toList cs
                         unitTypes = Foldable.foldl' (\ts c -> cardTypesAfter (gModification c) ts) (PC.cardTypes pc) parts
-                        -- CR 613.7 within layer 3, for the one arm that reads
-                        -- another object's rules text (CR 612.5). A thunk: an
-                        -- effect that never asks pays nothing.
-                        --
-                        -- `resolve`'s running board first, since CR 613.8 may
-                        -- have applied a LATER effect to the partner already, or
-                        -- held back an earlier one; timestamp order is the
-                        -- answer only off that board. Parun.ProjectionSpec's "CR
-                        -- 613.8b a later Hack on one Kird Ape moves with the
-                        -- exchange" proves it.
-                        textBoxOf other = Maybe.fromMaybe (textBoxAt (gTimestamp (NonEmpty.head cs)) gs other) (boxes other)
-                     in Foldable.foldl' (\p c -> applyModification textBoxOf viewOf (gSource c) (gTimestamp c) gs o unitTypes (gAffected c) (gModification c) p) pc parts
+                        -- A thunk: an effect that lends nothing pays nothing.
+                        lenderOf other = Maybe.fromMaybe (textAt gs other) (lenders other)
+                     in Foldable.foldl' (\p c -> applyModification lenderOf viewOf (gSource c) (gTimestamp c) gs o unitTypes (gAffected c) (gModification c) p) pc parts
                   -- A gathered effect's parts at this layer, as CR 613.8's ordering
                   -- asks about them. The head part answers for the unit's affected
                   -- set and its timestamp (CR 613.6, CR 613.7a).
@@ -6853,8 +6840,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             uWrites = unitWrites cs,
                             uMovable = movableAspects c,
                             uWordSwap = wordSwapOf (gModification c),
+                            uTookText = Foldable.any (exchangesText . gModification) cs,
                             uGrantSources = Foldable.fold <$> traverse (grantSources gs) cs,
-                            uApply = \viewOf boxes o pc -> applyUnit viewOf boxes o pc cs
+                            uApply = \viewOf lenders o pc -> applyUnit viewOf lenders o pc cs
                           }
                   -- One object's own P/T-defining ability as a unit (CR 613.4a).
                   -- CR 604.3a(3) makes its affected set the object alone, which is
@@ -6879,6 +6867,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                         uWrites = Set.singleton PowerA,
                         uMovable = Nothing,
                         uWordSwap = Nothing,
+                        uTookText = False,
                         uGrantSources = Just [],
                         uApply = \viewOf _ o2 pc -> applyCharacteristicPT viewOf gs o2 pc
                       }
@@ -6889,12 +6878,12 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                     Nothing -> False
                   -- Apply one effect, recording its decision the first time.
                   -- Re-inserting an existing key rewrites the value just read.
-                  applyOne viewOf boxes o (pc, ds) u =
+                  applyOne viewOf lenders o (pc, ds) u =
                     let answer = appliesTo viewOf o ds pc u
                         ds2 = case uEffect u of
                           Nothing -> ds
                           Just k -> Map.insert k answer ds
-                     in (if answer then uApply u viewOf boxes o pc else pc, ds2)
+                     in (if answer then uApply u viewOf lenders o pc else pc, ds2)
                   -- Every OTHER battlefield object's state as this layer begins,
                   -- so all of them derive the same order. Lazy, and scanned after
                   -- the projected object. Terminates for projectUpTo's reason: a
@@ -7002,13 +6991,9 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Just (p, _) -> Just (View.viewOfCharacteristics (viewOfBoard board) o (noValueAt lyr (noncreaturePT o gs p)) (View.controllerOf o gs) (View.countersOf o gs) gs)
                             Nothing -> bounded o
                           view = viewOfBoard running
-                          -- CR 612.5's partners off the same board, before the
-                          -- effect this round applies. Not a partner that has
-                          -- LEFT, which the board tracks as a blank: textBoxAt
-                          -- reads the copiable values it left with (CR 608.2h).
-                          boxes o
-                            | Map.member o (GameState.objects gs) = fmap fst (Map.lookup o running)
-                            | otherwise = Nothing
+                          -- The lenders off the same board, before the effect
+                          -- this round applies.
+                          lenders o = fmap fst (Map.lookup o running)
                           -- Every object CR 613.8a's question ranges over, the
                           -- projected one first.
                           boards = (oid, pc, ds, answersAt oid pc ds) : fmap (\(o, (p, d)) -> (o, p, d, answersAt o p d)) (Map.toList others)
@@ -7044,7 +7029,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           changesHere b j (i, a) (o, p, d, ans) =
                             not (decidedAt d a)
                               && answerFor ans j
-                              && appliesTo view o d (uApply b view boxes o p) a /= answerFor ans i
+                              && appliesTo view o d (uApply b view lenders o p) a /= answerFor ans i
                           -- `a` depends on `b` when that holds ANYWHERE: CR 613.8a
                           -- asks about the whole affected SET, which is also how CR
                           -- 613.8b's loop becomes visible. Clause (c)'s CDA
@@ -7073,7 +7058,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                   in Foldable.any
                                        ( \(o, p, _, ans) ->
                                            answerFor ans i
-                                             && writtenPT o (uApply a view boxes o p) /= writtenPT o (uApply a afterView boxes o p)
+                                             && writtenPT o (uApply a view lenders o p) /= writtenPT o (uApply a afterView lenders o p)
                                        )
                                        boards
                           -- CR 613.8a clause (b)'s last limb again, for an
@@ -7137,14 +7122,23 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                 reachesWord = case (uWordSwap a, uWordSwap b) of
                                   (Just (from, _), Just (bFrom, bTo)) -> from == bFrom || from == bTo
                                   _ -> True
+                                -- CR 612.5: an exchange took each text box as
+                                -- it began, so only an effect older than it is
+                                -- part of what it does. The scenarios
+                                -- cr-613-8b-kird-ape-s-hack-and-the-exchange-loop-back-to-timestamp-order
+                                -- and
+                                -- cr-612-5-a-later-hack-on-one-kird-ape-leaves-the-other-alone
+                                -- prove the two sides.
+                                couldTake = not (uTookText a) || uTimestamp b < uTimestamp a
                              in lyr == Layer.Text
+                                  && couldTake
                                   && not (Set.disjoint (uWrites b) (Set.fromList [Keywords, Subtypes]))
                                   && reachesWord
                                   && Foldable.any
                                     ( \(o, p, _, ans) ->
                                         answerFor ans i
                                           && answerFor ans j
-                                          && textOf (uApply b view boxes o p) /= textOf p
+                                          && textOf (uApply b view lenders o p) /= textOf p
                                     )
                                     boards
                           -- `b` applied to every object whose set holds it, judged
@@ -7152,7 +7146,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           appliedEverywhere = appliedOver running
                           appliedOver board b =
                             let viewOf = viewOfBoard board
-                             in Map.mapWithKey (\o (p, d) -> (if appliesTo viewOf o d p b then uApply b viewOf boxes o p else p, d)) board
+                             in Map.mapWithKey (\o (p, d) -> (if appliesTo viewOf o d p b then uApply b viewOf lenders o p else p, d)) board
                           -- CR 613.8a clause (b)'s last limb a third time, for an
                           -- effect that reads the KEYWORDS or ABILITIES of objects
                           -- it does not apply to (CR 702.1c's grant, CR 613.1f's
@@ -7179,16 +7173,14 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                               && let touched = lendersTouched a b
                                      after = appliedEverywhere b
                                      afterView = viewOfBoard after
-                                     afterBoxes o
-                                       | Map.member o (GameState.objects gs) = fmap fst (Map.lookup o after)
-                                       | otherwise = Nothing
+                                     afterLenders o = fmap fst (Map.lookup o after)
                                      granted p = (PC.keywords p, PC.lentKeywords p, PC.activatedAbilities p, PC.triggeredAbilities p)
                                   in maybe True (not . Foldable.null) touched
                                        && Foldable.any
                                          ( \(o, p, _, ans) ->
                                              answerFor ans i
                                                && maybe True (Foldable.any (\(source, lender) -> sourceAdmits source view o lender)) touched
-                                               && granted (uApply a view boxes o p) /= granted (uApply a afterView afterBoxes o p)
+                                               && granted (uApply a view lenders o p) /= granted (uApply a afterView afterLenders o p)
                                          )
                                          boards
                           -- Each lender of `a`'s that `b` applies to, or Nothing
@@ -7221,7 +7213,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                                   in Foldable.any
                                        ( \(o, p, _, ans) ->
                                            answerFor ans i
-                                             && given (uApply a view boxes o p) /= given (uApply a afterView boxes o (retyped o p))
+                                             && given (uApply a view lenders o p) /= given (uApply a afterView lenders o (retyped o p))
                                        )
                                        boards
                           -- CR 613.8a relates effects only, and a counter is
@@ -7262,7 +7254,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             Nothing -> False
                             Just (p, d) ->
                               let viewOf = viewOfBoard board
-                               in appliesTo viewOf (uSource a) d p b && PC.lostRulesText (uApply b viewOf boxes (uSource a) p)
+                               in appliesTo viewOf (uSource a) d p b && PC.lostRulesText (uApply b viewOf lenders (uSource a) p)
                           awaiting y = filter (waitsOnOne y) pending
                           -- Everything `queue` waits for, itself included, with
                           -- nothing reached through the effect at `without`.
@@ -7307,7 +7299,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             if ordered
                               then Foldable.minimumBy (Ord.comparing (uOrder . snd)) pending
                               else Foldable.minimumBy (Ord.comparing (uTimestamp . snd)) batch
-                       in resolve (chosen : applied) (applyOne view boxes oid (pc, ds) next) (Map.mapWithKey (\o st -> applyOne view boxes o st next) others) (filter ((/= chosen) . fst) pending)
+                       in resolve (chosen : applied) (applyOne view lenders oid (pc, ds) next) (Map.mapWithKey (\o st -> applyOne view lenders o st next) others) (filter ((/= chosen) . fst) pending)
                   -- Has landTypesSettled ordered this layer already?
                   ordered = lyr == Layer.Type && Foldable.all (Maybe.isJust . gOrder) here
                   -- Is there anything at this layer CR 613.8 could reorder?

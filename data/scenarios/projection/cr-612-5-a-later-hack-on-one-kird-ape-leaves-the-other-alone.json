@@ -1,6 +1,6 @@
 {
-  "description": "CR 613.8b a later Hack on one Kird Ape moves with the exchange",
-  "note": "The Haskell board's resolved exchange is reached by casting Exchange of Words first, then the Magical Hack (Forest to Island) on one Ape. The exchange depends on the Hack and not the reverse, so the Hack applies first and its Island travels to the other Ape, which alice's Island pumps; the hacked Ape receives the printed Forest. The checks before the Hack show neither Ape pumped once the exchange resolved.",
+  "description": "CR 612.5 a Hack made after two Kird Apes exchanged text boxes changes the hacked one alone (Exchange of Words ruling 2022-10-07)",
+  "note": "Magical Hack (Forest to Island) resolves after Exchange of Words, so it changes the text the hacked Ape received, which alice's Island pumps, and not the text the other Ape took. The checks before the Hack show neither Ape pumped once the exchange resolved.",
   "board": {
     "seats": [
       {
@@ -58,7 +58,7 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$hack", "targets": ["$hacked"], "mana": ["$island4"]}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "source": "Magical Hack", "do": {"ChooseWordSwap": {"from": {"type": "Forest"}, "to": {"type": "Island"}}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$other", "power": 2, "toughness": 3}}},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$hacked", "power": 1, "toughness": 1}}}
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$other", "power": 1, "toughness": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$hacked", "power": 2, "toughness": 3}}}
   ]
 }

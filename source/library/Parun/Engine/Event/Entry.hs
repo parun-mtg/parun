@@ -292,6 +292,7 @@ storeEntryEffect entered gs (source, modification) =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.Type.Never,
             ContinuousEffect.modification = modification,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton entered)
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs1)}}

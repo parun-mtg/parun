@@ -123,6 +123,7 @@ lingeringHandover oid lastController gs =
                 ContinuousEffect.timestamp = ts,
                 ContinuousEffect.expiry = expiry,
                 ContinuousEffect.modification = modification,
+                ContinuousEffect.textBoxes = Nothing,
                 ContinuousEffect.affected = Affected.TheseObjects frozen
               }
 
@@ -165,6 +166,7 @@ permissionRiders src gs played =
                 ContinuousEffect.timestamp = ts,
                 ContinuousEffect.expiry = expiry,
                 ContinuousEffect.modification = modification,
+                ContinuousEffect.textBoxes = Nothing,
                 ContinuousEffect.affected = Affected.TheseObjects (Set.singleton played)
               }
 
@@ -189,6 +191,7 @@ staticGrantsTo spell gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.Type.Never,
             ContinuousEffect.modification = priced modification,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton spell)
           }
    in fmap row (Projection.staticPartsOn spell gs)

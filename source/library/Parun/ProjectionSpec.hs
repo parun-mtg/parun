@@ -124,6 +124,7 @@ withDynamicEffect aff ts m gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.AtCleanup,
             ContinuousEffect.modification = m,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = aff
           }
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs)}}
@@ -1978,6 +1979,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
                     ContinuousEffect.timestamp = ts,
                     ContinuousEffect.expiry = Expiry.AtCleanup,
                     ContinuousEffect.modification = Modification.SetController pid,
+                    ContinuousEffect.textBoxes = Nothing,
                     ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
                   }
            in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
