@@ -1,0 +1,197 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Exotic Orchard",
+            "label": "orchard"
+          },
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Reflecting Pool"
+          },
+          {
+            "card": "Reflecting Pool"
+          },
+          {
+            "card": "Forest",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Reflecting Pool"
+          },
+          {
+            "card": "Reflecting Pool"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Reflecting Pool"
+          },
+          {
+            "card": "Reflecting Pool"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Exotic Orchard"
+          },
+          {
+            "card": "Reflecting Pool"
+          },
+          {
+            "card": "Reflecting Pool"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "dave"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 106.7: sixteen Exotic Orchards and Reflecting Pools over four seats answer off alice's one tapped Forest",
+  "note": "Alice's Orchard could produce {G} because each opponent's Orchard could off the Forest. Each land must be answered once: asking along every path between them is factorial and never ends.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$orchard",
+            null
+          ],
+          "object": "$elves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$orchard",
+          "tapped": true
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Llanowar Elves",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

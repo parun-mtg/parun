@@ -104,7 +104,6 @@ import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
-import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -355,11 +354,11 @@ plainYield mana = MkYield {yieldMana = mana, yieldDoubling = Map.empty, yieldX =
 -- `xCeiling` is the largest X a route announcing one is priced at
 -- (`announcing` below); payableResolutionsGiven says why its bound is exact.
 --
--- `watch` is `gs`'s watchOf and `rewritesOf` is Replacement.manaRewrites of it,
--- handed in so a sweep samples the board and gathers its replacements once
+-- `watch` is `gs`'s watchOf and `readings` is Production.readingsOf of it,
+-- handed in so a sweep samples the board and gathers what it reads of it once
 -- rather than per source.
-manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> (ObjectId.ObjectId -> Bool -> [ManaUnit.ManaUnit] -> [ManaRewrite.ManaRewrite]) -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
-manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
+manaSuppliesGiven :: Natural.Type.Natural -> Capacity -> Watch -> Production.Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> [Maybe ManaRestriction.ManaRestriction] -> ObjectId.ObjectId -> GameState.GameState -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
+manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
   let -- Applied HERE and not left to the caller: this is the one reader of a
       -- route's yield on the supply side, so wrapping it once is what makes the
       -- model a property of the walk rather than of who called it. Idempotent,
@@ -531,7 +530,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
         leaves claim
           && Foldable.elem CostComponent.TapThis (Cost.components (ManaOption.cost option))
           && ( not (Set.disjoint (watchHolders watch) (Claim.Type.pool claim))
-                 || not (Foldable.null (rewritesOf oid True (Foldable.concatMap (replicate 2 . ManaUnit.plain) everyManaType)))
+                 || not (Foldable.null (Production.readRewrites readings oid True (Foldable.concatMap (replicate 2 . ManaUnit.plain) everyManaType)))
              )
       leaves claim = case Claim.Type.axis claim of
         ClaimAxis.Removal _ -> True
@@ -680,7 +679,7 @@ manaSuppliesGiven xCeiling capacity watch rewritesOf pcs pid borrowed oid gs =
                   && (not (ChoosePlayer.attaching choice) || Attach.canHostPlayer oid pid gs)
               )
             pure (ChoosePlayer.slot choice, Set.singleton pid)
-      options = Production.manaOptionsVisiting (Just pid) Nothing rewritesOf pcs oid gs
+      options = Production.manaOptionsReading (Just pid) False readings pcs oid gs
       -- Lazy, and forced only for a permanent mixing open and closed routes or
       -- reached by a grant: manaSourcesGiven hands this nothing else pid does
       -- not control.
@@ -4363,10 +4362,10 @@ sweepGiven capacity effects grants pcs off pid gs =
   let swept = manaSourcesGiven Set.empty (supplyCapacity capacity) grants pcs off effects pid gs
       borrowed = PlayerEffect.tapForManaGrants effects gs
       watch = watchOf pcs grants gs
-      rewritesOf = Replacement.manaRewrites gs (Just pid)
+      readings = Production.readingsOf gs (Just pid)
       colors = PlayerEffect.lifeForSymbols effects
-      suppliesOn board limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch rewritesOf pcs pid (borrowed oid) oid board)
-      unturned = fmap (suppliesOn gs 0) swept
+      suppliesOn sampled board limit oid = suppliesWithLife colors pid oid gs (manaSuppliesGiven limit capacity watch sampled pcs pid (borrowed oid) oid board)
+      unturned = fmap (suppliesOn readings gs 0) swept
       -- What each untapped permanent of the payer's that untaps itself makes by
       -- turning.
       turning =
@@ -4381,7 +4380,7 @@ sweepGiven capacity effects grants pcs off pid gs =
                       -- CR 614.6: not where something else would happen, as with
                       -- a stun counter on it (CR 122.1d).
                       untapped = fmap (\((), after) -> fmap Object.tapped (Game.lookupObject oid after)) (foreseen (Event.untap oid) tapped) == Just (Just TapState.Untapped)
-                      untapping = filter (\(activations, _, _, _) -> Activations.untaps activations && Activations.times activations > 0) (suppliesOn tapped 0 oid)
+                      untapping = filter (\(activations, _, _, _) -> Activations.untaps activations && Activations.times activations > 0) (suppliesOn readings {Production.readAsked = Production.askedOn tapped} tapped 0 oid)
                       restricted = Foldable.any (not . Set.null . ManaUnit.restrictions) (Production.unitsOf (Game.poolOf pid gs) <> Foldable.concatMap (Foldable.concatMap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield))) unturned)
                       affords = admitsUnder (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing ManaNarrowing.none) (ManaCost.MkManaCost []) pid gs
                   pure (oid, if Foldable.null untapping || not untapped then [] else turnsOf affords restricted (removableBy unturned) oid (Foldable.concat (zipWith (fmap . (,)) swept unturned)) untapping)
@@ -4397,7 +4396,7 @@ sweepGiven capacity effects grants pcs off pid gs =
    in MkSweep
         { sweepIds = swept <> Map.keys others,
           sweepMeasured = zipWith (\oid routes -> routes <> Map.findWithDefault [] oid turning) swept unturned <> Map.elems others,
-          sweepRoutes = \limit oid -> suppliesOn gs limit oid <> Map.findWithDefault [] oid turning,
+          sweepRoutes = \limit oid -> suppliesOn readings gs limit oid <> Map.findWithDefault [] oid turning,
           sweepWatch = watch,
           sweepShown = pcs,
           sweepTurning = Map.keysSet turning,

@@ -7637,7 +7637,7 @@ aimingSignature sentences pid oid gs cost =
               borrowed = PlayerEffect.tapForManaGrants effects gs
               (pcs, off) = Projection.projectBoard gs
               watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
-              rewritesOf = Replacement.manaRewrites gs (Just pid)
+              readings = Production.readingsOf gs (Just pid)
               -- A route announcing an X is read at X = 0 alone: what it claims is
               -- the same at every X.
               supplies =
@@ -7645,7 +7645,7 @@ aimingSignature sentences pid oid gs cost =
                   then []
                   else do
                     source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off effects pid gs
-                    supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs
+                    supply <- Mana.manaSuppliesGiven 0 capacity watch readings pcs pid (borrowed source) source gs
                     pure (source, supply)
               -- The yield's OWN claims, narrowed per sacrifice candidate where the
               -- supply prices one (Mana.manaSuppliesGiven's fourth element).
