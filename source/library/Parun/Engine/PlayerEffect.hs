@@ -2281,7 +2281,9 @@ grantMatches variable pid source grant oid gs = Foldable.any (\view -> Filter.ma
 -- Thalia and no Medallion runs no projections at all.
 --
 -- `targets` is CR 601.2c's announcement, which `whichTargets` and `perTarget`
--- read; empty for a caller standing before CR 601.2c.
+-- read; empty for a caller standing before CR 601.2c. `gs` has the spell on the
+-- stack, a gate's caller handing in Game.asSpell's board, so its caster controls
+-- it (CR 112.2) and no count of a graveyard holds it (CR 601.2a).
 spellCostAdjustments :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 spellCostAdjustments targets pid oid gs =
   let peers = Projection.fullView gs
@@ -2442,29 +2444,34 @@ spellCostCriteria effects = do
 
 -- CR 118.8a / 601.2b: the optional additional costs effects offer `pid`
 -- casting `oid`, one per row, each with the reduction paying it brings
--- (Defiler of Dreams). Asked before CR 601.2c, so no target is read: a fence,
+-- (Defiler of Dreams), judged of the spell on the stack (Game.asSpell) as
+-- spellCostAdjustments is: a fence, no such row asking who controls it.
+-- Asked before CR 601.2c, so no target is read: a fence too,
 -- Parun.Codec.CostModifier's additionCheck refusing an optional addition that
 -- is per target or per each.
 spellOptionalAdditions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostAddition.CostAddition, AppliedReduction.AppliedReduction)]
 spellOptionalAdditions pid oid gs =
   do
-    (_, modifier) <- spellCostRows pid oid gs
+    (_, modifier) <- spellCostRows pid oid (Game.asSpell pid oid gs)
     CostChange.Add addition <- [CostModifier.change modifier]
     Just reduction <- [CostAddition.optional addition]
     pure (addition, reduction)
 
 -- Whether a cost change applying to `pid` casting `oid` reads the spell's
 -- targets (`whichTargets` or `perTarget`), so a gate standing before CR 601.2c
--- has to search the aimings (Parun.Engine.Cost.readsTargets).
+-- has to search the aimings (Parun.Engine.Cost.readsTargets). Judged of the
+-- spell on the stack (Game.asSpell), as spellCostAdjustments is: a fence, no such
+-- row in data/cards/ asking who controls the spell.
 spellCostReadsTargets :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 spellCostReadsTargets pid oid gs =
-  let readsTargets (source, effect) = case effect of
+  let onStack = Game.asSpell pid oid gs
+      readsTargets (source, effect) = case effect of
         PlayerEffect.ModifyCost modifier ->
           CostModifier.subject modifier == CostSubject.Spells
             && (Maybe.isJust (CostModifier.whichTargets modifier) || Maybe.isJust (CostModifier.perTarget modifier))
-            && matchesObjectFor pid source (CostModifier.matching modifier) oid gs
+            && matchesObjectFor pid source (CostModifier.matching modifier) oid onStack
         _ -> False
-   in Foldable.any readsTargets (applying pid gs)
+   in Foldable.any readsTargets (applying pid onStack)
 
 -- CR 601.2c / 601.2f: how many times a per-target cost change applies -- the
 -- DISTINCT objects and players among the announced `targets` that `wanted`
