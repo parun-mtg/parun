@@ -522,7 +522,14 @@ amongPending under members body = do
 -- data/scenarios/entry-replacement proves the token road, and its cr-616-1
 -- Foggy Swamp Visions pair a ForEach's separate creations (enteringAtOnce).
 orderEntries :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
-orderEntries under arriving members = do
+orderEntries under arriving members
+  | _ : _ : _ <- members = orderSeveral under arriving members
+  -- One member has no order, so its rows go uncollected; see #15416.
+  | otherwise = pure members
+
+-- `orderEntries` over two members or more.
+orderSeveral :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Set.Set ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+orderSeveral under arriving members = do
   gs <- State.get
   let seatOf oid = fmap (\obj -> Maybe.fromMaybe (Object.owner obj) (under oid)) (Game.lookupObject oid gs)
       seated = do
