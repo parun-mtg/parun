@@ -7,6 +7,7 @@ module Parun.Oracle.Syntax.Pile where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -102,7 +103,7 @@ holding number slot s = s {Scope.antecedent = [slot], Scope.called = [Text.pack 
 -- | Cards named already, in the zone they were named in.
 held :: Grammar (Oracle.Filter.Number, ObjectRef.ObjectRef)
 held =
-  let card = Grammar.admitting (\s _ -> Foldable.elem (Text.pack "card") (Scope.called s))
+  let card = Grammar.admitting (\s _ -> Maybe.isJust (Scope.pile s) && Foldable.elem (Text.pack "card") (Scope.called s))
       said number = fmap (Grammar.embed ((,) number . ObjectRef.InSlot) (\r -> case r of (n, ObjectRef.InSlot slot) | n == number -> Just slot; _ -> Nothing) . card)
       others singular = fmap (Grammar.heard . singular)
    in Grammar.choice $
@@ -211,7 +212,7 @@ destination number =
       stated = library . LibraryPlacement.Stated
       mine s = fmap Scope.whose (Scope.pile s) == Just Reference.you
       own = Grammar.admitting (\s _ -> mine s)
-      others = Grammar.admitting (\s _ -> not (mine s))
+      others = Grammar.admitting (\s _ -> Maybe.isJust (Scope.pile s) && not (mine s))
       single = number == Oracle.Filter.Singular
       -- Its owner arranges what goes to one end together (CR 401.4), who is you.
       mineTo =

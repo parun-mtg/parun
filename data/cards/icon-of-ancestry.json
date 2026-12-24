@@ -151,14 +151,14 @@
                   "value": "Creature"
                 },
                 {
-                  "type": "HasChosenSubtype"
-                },
-                {
                   "type": "HeldBy",
                   "value": {
                     "holder": "Controller",
                     "relation": "You"
                   }
+                },
+                {
+                  "type": "HasChosenSubtype"
                 }
               ]
             }

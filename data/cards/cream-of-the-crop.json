@@ -103,12 +103,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "placement": {
-                            "type": "ArrangedBy",
-                            "value": {
-                              "position": "Bottom"
-                            }
-                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "looked"
