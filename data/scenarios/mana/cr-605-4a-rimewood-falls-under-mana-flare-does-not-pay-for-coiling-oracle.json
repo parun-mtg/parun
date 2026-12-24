@@ -1,0 +1,60 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rimewood Falls",
+            "label": "land",
+            "ready": true
+          },
+          {
+            "card": "Mana Flare",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Coiling Oracle",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.4a Rimewood Falls under Mana Flare does not pay for Coiling Oracle",
+  "note": "Mana Flare adds the type the land made, so {G}{G} or {U}{U} and never {G}{U}. The land's own mana is snow and Mana Flare's is not.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $land"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
