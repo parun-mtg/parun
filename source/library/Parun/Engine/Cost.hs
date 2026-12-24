@@ -2496,7 +2496,12 @@ substitutionsOffering offersFor slots pid oid supposed manaCost =
       kinds = Map.toAscList (Map.fromListWith (+) (fmap sizeOf (ManaCost.unwrap manaCost)))
       offered (symbol, n) =
         fmap (\(substitute, ceiling_) -> (symbol, n, substitute, Foldable.minimum (n : Natural.length (substituteCandidates slots pid oid substitute (snd (supposed (substituteComponent substitute 1)))) : Maybe.maybeToList ceiling_))) (offersFor symbol)
-      offers = Foldable.concatMap offered kinds
+      -- No substitute comes in any number (ManaSymbol.Endless). A fence: no cost
+      -- offering one for every symbol (Heirloom Epic) has an {X}.
+      ending symbol = case symbol of
+        ManaSymbol.Endless _ -> False
+        _ -> True
+      offers = Foldable.concatMap offered (filter (ending . fst) kinds)
       -- The cartesian product over how many of each offer is substituted for,
       -- ascending, which is what puts the substitute-nothing entry first.
       vectors = filter withinCost (traverse (\(symbol, n, substitute, cap) -> fmap (\k -> (symbol, n, substitute, k)) [0 .. cap]) offers)
