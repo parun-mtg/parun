@@ -2695,6 +2695,18 @@ reducesNthActivation effect =
         PlayerEffect.ModifyCost modifier -> Maybe.isJust (CostModifier.onlyNth modifier) && isActivations (CostModifier.subject modifier) && isReduction (CostModifier.change modifier)
         _ -> False
 
+-- The rows of `effects`, and the ones only `srcId` itself has, making such a
+-- change to what activating some mana ability of `srcId` costs (CR 601.2f,
+-- 602.2b). Asked of the source alone, whatever else the row asks of the ability,
+-- so it may name one that changes nothing.
+manaActivationChangers :: (CostChange.CostChange -> Bool) -> [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [RowSource.RowSource]
+manaActivationChangers wanted effects pid srcId gs = do
+  (source, PlayerEffect.ModifyCost modifier) <- effects <> ownActivationRows pid srcId gs
+  CostSubject.Activations criteria <- [CostModifier.subject modifier]
+  Monad.guard (wanted (CostModifier.change modifier) && ActivationCriteria.whichKind criteria /= Just AbilityKind.NonManaAbility)
+  Monad.guard (matchesObjectFrom source (CostModifier.matching modifier) srcId gs)
+  pure source
+
 -- Could activating an ability of `srcId` be the activation some reduction
 -- among `effects` counts to its nth, and so not leave it for a mana ability
 -- paying for it (CR 602.2b)? Asked of the source alone, whatever the reduction

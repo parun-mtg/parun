@@ -1,0 +1,192 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Phyrexian Tower",
+            "label": "tower",
+            "ready": true
+          },
+          {
+            "card": "Agatha of the Vile Cauldron",
+            "label": "agatha",
+            "ready": true
+          },
+          {
+            "card": "Signpost Scarecrow",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "attached": "s1",
+            "card": "Assault Suit",
+            "label": "suit1"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Armored Warhorse",
+            "label": "warhorse"
+          },
+          {
+            "card": "Tidehollow Sculler",
+            "label": "sculler"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f Agatha of the Vile Cauldron sacrificed to pay for Signpost Scarecrow cheapens that activation and no other",
+  "final": [
+    {
+      "Count": {
+        "card": "Tidehollow Sculler",
+        "count": 1,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    },
+    {
+      "Count": {
+        "card": "Agatha of the Vile Cauldron",
+        "count": 0,
+        "player": "alice",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "The activation begun with Agatha there costs {1}, paid with one of Phyrexian Tower's {B}{B}; the next costs {2} (CR 605.3c). So {W}{B} is there and {W}{W} is not. Assault Suit keeps the Scarecrow itself from Phyrexian Tower. The sibling has two Scarecrows.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $sculler",
+            "ActivateManaAbility $tower",
+            "ActivateManaAbility $s1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "costOrder": [
+            0,
+            1
+          ],
+          "mana": [
+            "$s1",
+            "$tower",
+            null
+          ],
+          "object": "$sculler",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "White"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Artifact"
+                  },
+                  {
+                    "CardType": "Creature"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              },
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

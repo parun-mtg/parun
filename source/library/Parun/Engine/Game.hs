@@ -858,6 +858,19 @@ noteUndoing pid why = State.modify' (\gs -> gs {GameState.bookkeeping = (GameSta
 clearUndoing :: PlayerId.PlayerId -> Game.Game ()
 clearUndoing pid = State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.undone = Map.delete pid (Bookkeeping.undone (GameState.bookkeeping gs))}})
 
+-- What this act does to this board under each order its replacement effects could
+-- be applied in (CR 616.1), run and discarded; nothing where it asks a player
+-- anything else.
+everyOrder :: Game.Game a -> GameState.GameState -> [(a, GameState.GameState)]
+everyOrder act =
+  let ordered :: Program.Program (Asked.Asked GameState.GameState) b -> [b]
+      ordered program = case program of
+        Program.Return outcome -> [outcome]
+        Program.Then asked continue -> case Asked.prompt asked of
+          Prompt.ChooseReplacement _ _ entries -> Foldable.concatMap (ordered . continue . fst) (zip [0 ..] entries)
+          _ -> []
+   in ordered . State.runStateT act
+
 -- | @chooser@ picks one of @candidates@ through the prompt @question@ builds,
 -- THE ask-and-check of every choice of one player or object from a list the
 -- caller fixed. Nothing at no candidate (CR 101.3); elided at one, the options
