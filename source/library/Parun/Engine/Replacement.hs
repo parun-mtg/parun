@@ -78,6 +78,7 @@ import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
@@ -3490,16 +3491,18 @@ movesTo gs c = case damageRewriteOf c of
   _ -> Nothing
 
 -- CR 601.2c: what the slots its performed effects read hold, for a row whose
--- installing resolution bound them. Proved by the scenario
--- two-proxy-strikes-on-one-creature-ask-which-victim-is-destroyed.
+-- installing resolution bound them. Proved by the scenarios
+-- two-proxy-strikes-on-one-creature-ask-which-victim-is-destroyed and
+-- two-words-of-war-activations-ask-which-target-is-damaged.
 performedSlots :: ReplacementCandidate.ReplacementCandidate -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)
 performedSlots c = Map.restrictKeys (ReplacementCandidate.slots c) (slotsNamed (performedEffects c))
 
 -- The effects applying this row runs itself, beside its rewrite: those run in
--- the damage's place, or beside a zone change.
+-- the damage's or the draw's place, or beside a zone change.
 performedEffects :: ReplacementCandidate.ReplacementCandidate -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 performedEffects c = case ReplacementCandidate.effect c of
   ReplacementEffect.ZoneChangeR r -> ZoneChangeR.riders r
+  ReplacementEffect.DrawR (DrawR.MkDrawR _ _ _ _ _ (DrawRewrite.RunEffects _ effects)) -> effects
   _ -> foldMap runInstead (damageRewriteOf c)
 
 slotsNamed :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Set.Set SlotName.SlotName
@@ -3521,24 +3524,26 @@ linkedSource gs c =
         else Nothing
 
 -- CR 603.7 / 616.1: the delayed "when it regenerates this way" abilities
--- (with their sources and CR 603.7e controllers) the resolution that installed
--- this row armed, which only this row's application fires. Two Skeleton
--- Scavengers shields one player activated compare equal, so either order
--- leaves the same board; Matopi Golem's own shield beside a Resuscitate-granted
+-- (with their sources, CR 603.7e controllers and what the slots they read hold)
+-- the resolution that installed this row armed, which only this row's
+-- application fires. Two Skeleton Scavengers shields one player activated
+-- compare equal, so either order leaves the same board; Matopi Golem's own shield beside a Resuscitate-granted
 -- one does not, nor do two whose triggers different players control (CR
 -- 603.3b). Proved by
--- matopi-golem-regenerated-by-a-granted-shield-gets-no-counter and
--- skeleton-scavengers-asks-which-shield-when-two-players-activated-it.
-watchingShield :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> [(TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), ObjectId.ObjectId, PlayerId.PlayerId)]
+-- matopi-golem-regenerated-by-a-granted-shield-gets-no-counter,
+-- skeleton-scavengers-asks-which-shield-when-two-players-activated-it and
+-- soldevi-sentry-asks-which-shield-when-they-name-different-opponents.
+watchingShield :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> [(TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), ObjectId.ObjectId, PlayerId.PlayerId, Map.Map SlotName.SlotName Binding.Type.Binding)]
 watchingShield gs c = case ReplacementCandidate.choices c >>= SourceChoices.resolution of
   Nothing -> []
   Just resolution ->
     let watches entry =
           SourceChoices.resolution (DelayedTrigger.choices entry) == Just resolution
             && TriggeredAbility.condition (DelayedTrigger.ability entry) == TriggerCondition.SelfRegenerates
+        slotsRead = Mentions.triggeredAbilityNames Mentions.slotReads (const mempty) (Mentions.grantedAbilityNames Mentions.slotReads (const mempty)) . DelayedTrigger.ability
      in List.sort
           ( fmap
-              (\entry -> (DelayedTrigger.ability entry, DelayedTrigger.source entry, DelayedTrigger.controller entry))
+              (\entry -> (DelayedTrigger.ability entry, DelayedTrigger.source entry, DelayedTrigger.controller entry, Map.restrictKeys (DelayedTrigger.bindings entry) (slotsRead entry)))
               (filter watches (Foldable.toList (StoredEffects.delayedTriggers (GameState.stored gs))))
           )
 

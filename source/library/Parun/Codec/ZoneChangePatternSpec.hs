@@ -17,9 +17,8 @@ import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Codec.ZoneChangePattern" $ do
-  -- Rest in Peace: any object that would be put into a graveyard from
-  -- anywhere. Both narrowing fields are at their defaults, so neither reaches
-  -- the wire.
+  -- Any object that would be put into a graveyard from anywhere. Both
+  -- narrowing fields are at their defaults, so neither reaches the wire.
   Spec.it s "MkZoneChangePattern" $
     CommonSpec.assertCodec
       s
