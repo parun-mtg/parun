@@ -63,117 +63,129 @@
                                           }
                                         },
                                         {
-                                          "type": "Create",
+                                          "type": "ForEach",
                                           "value": {
-                                            "card": {
-                                              "faces": [
-                                                {
-                                                  "enchant": [
-                                                    {
-                                                      "pool": {
-                                                        "type": "Creatures"
-                                                      }
-                                                    }
-                                                  ],
-                                                  "name": "Wicked",
-                                                  "staticAbilities": [
-                                                    {
-                                                      "affected": {
-                                                        "type": "Matching",
-                                                        "value": {
-                                                          "type": "And",
-                                                          "value": [
-                                                            {
-                                                              "type": "HasCardType",
-                                                              "value": "Creature"
-                                                            },
-                                                            {
-                                                              "type": "HasAttached",
-                                                              "value": {
-                                                                "type": "IsSource"
-                                                              }
-                                                            }
-                                                          ]
-                                                        }
-                                                      },
-                                                      "modifications": [
-                                                        {
-                                                          "type": "ModifyPowerToughness",
-                                                          "value": {
-                                                            "power": {
-                                                              "type": "Literal",
-                                                              "value": 1
-                                                            },
-                                                            "toughness": {
-                                                              "type": "Literal",
-                                                              "value": 1
+                                            "body": [
+                                              {
+                                                "type": "Create",
+                                                "value": {
+                                                  "card": {
+                                                    "faces": [
+                                                      {
+                                                        "enchant": [
+                                                          {
+                                                            "pool": {
+                                                              "type": "Creatures"
                                                             }
                                                           }
-                                                        }
-                                                      ]
-                                                    }
-                                                  ],
-                                                  "triggeredAbilities": [
-                                                    {
-                                                      "condition": {
-                                                        "type": "Leaves",
-                                                        "value": {
-                                                          "destinations": [
-                                                            {
-                                                              "zone": "Graveyard"
-                                                            }
-                                                          ]
-                                                        }
-                                                      },
-                                                      "modal": {
-                                                        "modes": [
+                                                        ],
+                                                        "name": "Wicked",
+                                                        "staticAbilities": [
                                                           {
-                                                            "clauses": [
-                                                              {
-                                                                "effects": [
+                                                            "affected": {
+                                                              "type": "Matching",
+                                                              "value": {
+                                                                "type": "And",
+                                                                "value": [
                                                                   {
-                                                                    "type": "LoseLife",
+                                                                    "type": "HasCardType",
+                                                                    "value": "Creature"
+                                                                  },
+                                                                  {
+                                                                    "type": "HasAttached",
                                                                     "value": {
-                                                                      "player": {
-                                                                        "type": "Relative",
-                                                                        "value": "Opponent"
-                                                                      },
-                                                                      "quantity": {
-                                                                        "type": "Literal",
-                                                                        "value": 1
-                                                                      }
+                                                                      "type": "IsSource"
                                                                     }
                                                                   }
                                                                 ]
                                                               }
+                                                            },
+                                                            "modifications": [
+                                                              {
+                                                                "type": "ModifyPowerToughness",
+                                                                "value": {
+                                                                  "power": {
+                                                                    "type": "Literal",
+                                                                    "value": 1
+                                                                  },
+                                                                  "toughness": {
+                                                                    "type": "Literal",
+                                                                    "value": 1
+                                                                  }
+                                                                }
+                                                              }
                                                             ]
                                                           }
-                                                        ]
+                                                        ],
+                                                        "triggeredAbilities": [
+                                                          {
+                                                            "condition": {
+                                                              "type": "Leaves",
+                                                              "value": {
+                                                                "destinations": [
+                                                                  {
+                                                                    "zone": "Graveyard"
+                                                                  }
+                                                                ]
+                                                              }
+                                                            },
+                                                            "modal": {
+                                                              "modes": [
+                                                                {
+                                                                  "clauses": [
+                                                                    {
+                                                                      "effects": [
+                                                                        {
+                                                                          "type": "LoseLife",
+                                                                          "value": {
+                                                                            "player": {
+                                                                              "type": "Relative",
+                                                                              "value": "Opponent"
+                                                                            },
+                                                                            "quantity": {
+                                                                              "type": "Literal",
+                                                                              "value": 1
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              ]
+                                                            }
+                                                          }
+                                                        ],
+                                                        "typeLine": {
+                                                          "subtypes": [
+                                                            "Aura",
+                                                            "Role"
+                                                          ],
+                                                          "types": [
+                                                            "Enchantment"
+                                                          ]
+                                                        }
                                                       }
-                                                    }
-                                                  ],
-                                                  "typeLine": {
-                                                    "subtypes": [
-                                                      "Aura",
-                                                      "Role"
-                                                    ],
-                                                    "types": [
-                                                      "Enchantment"
                                                     ]
+                                                  },
+                                                  "quantity": {
+                                                    "type": "Literal",
+                                                    "value": 1
+                                                  },
+                                                  "riders": {
+                                                    "attachedTo": {
+                                                      "type": "Specified",
+                                                      "value": "creature"
+                                                    }
                                                   }
                                                 }
-                                              ]
-                                            },
-                                            "quantity": {
-                                              "type": "Literal",
-                                              "value": 1
-                                            },
-                                            "riders": {
-                                              "attachedTo": {
-                                                "type": "Specified",
-                                                "value": "returned"
                                               }
-                                            }
+                                            ],
+                                            "ref": {
+                                              "type": "InSlot",
+                                              "value": "returned"
+                                            },
+                                            "slot": "creature"
                                           }
                                         }
                                       ]

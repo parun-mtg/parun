@@ -56,13 +56,23 @@
                               "value": "You"
                             },
                             "quantity": {
-                              "type": "AgainstSlot",
+                              "type": "Count",
                               "value": {
-                                "quantity": {
-                                  "type": "Measure",
-                                  "value": "Toughness"
+                                "aggregation": {
+                                  "type": "Total",
+                                  "value": {
+                                    "type": "Measure",
+                                    "value": "Toughness"
+                                  }
                                 },
-                                "slot": "returned"
+                                "filter": {
+                                  "type": "And",
+                                  "value": []
+                                },
+                                "scope": {
+                                  "type": "OverBound",
+                                  "value": "returned"
+                                }
                               }
                             }
                           }
