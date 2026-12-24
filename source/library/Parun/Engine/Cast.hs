@@ -735,7 +735,7 @@ payableAmong among (MkPricedBoard board boardReads snapshot sources _) modes win
 -- cost with none of these keeps the least X, the only value the climb could not
 -- overrun.
 --
--- The same climb where the X feeds the cost's own graveyard readers
+-- The same climb where the X feeds the cost's own graveyard or hand readers
 -- (Cost.growthFeeds), stopped by the rest of the components.
 --
 -- CR 107.3c: a face whose text defines X is asked at that X alone, once per
@@ -881,7 +881,7 @@ payableCostAt modes window board sources x extra spending unannounced boardReads
 -- value up to the first whose COMPONENTS alone cannot be paid, `gateXs`' climb
 -- over the count instead of X, and for its reason: a reduction reading the
 -- count is not monotone in it, nor is a count feeding the cost's own graveyard
--- readers (Cost.climbedOver, which leaves those out). The other counts are asked at 0 and X at `x`.
+-- or hand readers (Cost.climbedOver, which leaves those out). The other counts are asked at 0 and X at `x`.
 -- Zero alone where no component's demand grows with the count
 -- (Cost.componentDemandGrowsWith), the only value the climb could not overrun.
 countValues :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural -> Cost.Type.Cost Keyword.Type.Keyword -> SlotName.SlotName -> [Natural.Type.Natural]
@@ -1169,7 +1169,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 --
 -- The predicates that are NOT monotone are a spell whose own reduction reads
 -- the X (readsAnnouncedX), Torgaar's least X being its dearest, a cost whose X
--- feeds its own graveyard readers (Cost.growthFeeds), and one whose
+-- feeds its own graveyard or hand readers (Cost.growthFeeds), and one whose
 -- criterion compares against it (Activatable.criterionReadsX), Nahiri's
 -- Sacrifice's being payable only at the mana values on the board. Those are the
 -- greatest payable X among `gateXs`.
