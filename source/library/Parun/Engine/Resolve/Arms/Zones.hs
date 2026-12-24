@@ -1751,7 +1751,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
   State.modify' (\gs -> gs {GameState.bookkeeping = (GameState.bookkeeping gs) {Bookkeeping.repeatPicks = outer}})
 
 draw :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Draw.Draw -> Game.Type.Game ()
-draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted) = do
+draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mDrawers mCounted mAmong) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1790,7 +1790,7 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
     -- place lands before the next.
     held <- State.gets (Seq.length . drewOf pid)
     short <- State.gets (Bookkeeping.fellShort . GameState.bookkeeping)
-    got <- Event.drawInstructionReturning settle DrawKind.Other Set.empty pid (Integer.toNaturalSaturating (Map.findWithDefault 0 pid instructed))
+    (unmodified, got) <- Event.drawInstructionReturning settle DrawKind.Other Set.empty pid (Integer.toNaturalSaturating (Map.findWithDefault 0 pid instructed))
     -- What this drawer really drew, a replacement's draws (CR 614.11a)
     -- included: the growth of their own tally.
     own <- State.gets (Seq.drop held . drewOf pid)
@@ -1802,7 +1802,7 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
     -- royal-scions-judges-its-draws-apart-from-a-draw-a-replacement-made.
     State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.fellShort = short}})
     Monad.when (toInteger (Seq.length own) < Map.findWithDefault 0 pid instructed) Common.fallShort
-    pure (got, Foldable.toList own)
+    pure (unmodified, got, Foldable.toList own)
   -- CR 121.6c's "and reveal IT": the cards the draw put into a hand, for a later
   -- clause of this resolution to name (#1899). The ids are the ones the CR 400.7
   -- funnel ANSWERED -- the incarnation in the hand -- so a reader finds the card
@@ -1816,11 +1816,20 @@ draw settle resolving source controller legal (Draw.MkDraw ref quantity mSlot mD
   -- The one/many split is every other group binder's -- one card takes the
   -- SINGLE binding, which slotOne and every singular reader can see, and
   -- several take the group.
-  Common.bindObjects resolving mSlot (Foldable.concatMap fst drawn)
+  --
+  -- CR 121.2a / 121.6c / 614.11b: an instruction a replacement resized is
+  -- modified, so none of its cards is "it" either (Jace, Mirror Mage's
+  -- 2020-09-25 ruling: "modified by a replacement effect"). Proved by the
+  -- scenario
+  -- faadiyah-seer-reveals-and-discards-neither-card-quantum-riddler-makes-its-draw.
+  Common.bindObjects resolving mSlot (Foldable.concatMap (\(unmodified, got, _) -> if unmodified then got else []) drawn)
+  -- CR 121.2a: "one of them" still reaches a resized instruction's cards:
+  -- docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md.
+  Common.bindObjects resolving mAmong (Foldable.concatMap (\(_, got, _) -> got) drawn)
   -- CR 121.1 / 608.2c: the cards a later clause counts as "drawn this way",
   -- which are not only the ones CR 121.6c lets it name:
   -- docs/decisions/whose-draws-count-as-cards-drawn-this-way.md.
-  Common.bindObjects resolving mCounted (Foldable.concatMap snd drawn)
+  Common.bindObjects resolving mCounted (Foldable.concatMap (\(_, _, own) -> own) drawn)
   -- CR 121.1 / 608.2c: the players who drew a card this way, read off the
   -- turn's draw tally, which a replacement's draws (CR 614.11a) write and a
   -- replaced draw (CR 614.6) does not: Cut a Deal's rulings, proved by

@@ -4647,7 +4647,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- amount not yet known counts as one card, and one known to be zero is no
         -- draw to forbid:
         -- docs/decisions/whether-a-player-who-cant-draw-may-choose-to-draw-zero-cards.md.
-        Effect.Draw (Draw.MkDraw ref quantity _ _ _) ->
+        Effect.Draw (Draw.MkDraw ref quantity _ _ _ _) ->
           let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
               offered = maybe 1 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
            in offered > 0 && not (Foldable.null drawers) && Foldable.all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers

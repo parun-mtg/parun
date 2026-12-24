@@ -184,6 +184,7 @@ exist and on an entry the index misses.
 - [Whether losses of life at one moment are replaced together](whether-losses-of-life-at-one-moment-are-replaced-together.md)
 - [Whether a draw that is not made spends Reed Richards's first time](whether-a-draw-that-is-not-made-spends-reed-richards-first-time.md)
 - [Whose draws count as cards drawn this way](whose-draws-count-as-cards-drawn-this-way.md)
+- [Whether "one of them" reaches the cards of an enlarged draw](whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md)
 - [How many times a prevention's additional effect runs](how-many-times-a-preventions-additional-effect-runs.md)
 - [Whether an ability's own "prevent" is a self-replacement](whether-an-abilitys-own-prevent-is-a-self-replacement.md)
 - [Which permanents enter transformed](which-permanents-enter-transformed.md)

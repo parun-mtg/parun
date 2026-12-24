@@ -11,7 +11,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- "These players, this many" plus the slot the cards CR 121.1 put into a hand are
 -- remembered under, so a later clause of the same resolution can say "it":
 -- Shahrazad and Sindbad's "draw a card and reveal it. If it isn't a land card,
--- discard it." Absent for every draw nothing looks back at.
+-- discard it." Absent for every draw nothing looks back at. It holds no card a
+-- replaced draw or a resized instruction drew (CR 121.6c).
 --
 -- A type of its own rather than a fourth field on Parun.Types.PlayerQuantity, and
 -- that record's haddock is where the rule is written: a Maybe carried for exactly
@@ -48,6 +49,11 @@ data Draw = MkDraw
     -- under, to be counted: `slot`'s, and those the same player drew in a
     -- replaced draw's place (CR 614.11a), which `slot` leaves out
     -- (docs/decisions/whose-draws-count-as-cards-drawn-this-way.md).
-    counted :: Maybe SlotName.SlotName
+    counted :: Maybe SlotName.SlotName,
+    -- | CR 121.2a: the slot the cards the instruction drew are remembered under
+    -- at whatever count a replacement left it, Soldevi Sage's "then discard one
+    -- of them"; `slot` holds none of a resized instruction's
+    -- (docs/decisions/whether-one-of-them-reaches-the-cards-of-an-enlarged-draw.md).
+    among :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
