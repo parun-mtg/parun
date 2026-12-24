@@ -639,7 +639,8 @@ side label prompt opened sheetOf entries =
 -- | The log: a heading saying how many entries are new and opening the
 -- whole log, under its own heading, over the table below the turn bar (L),
 -- then the newest few entries, hidden while the whole log is open
--- (style.css). Each turn is
+-- (style.css). Where only the heading shows, it says the latest entry too,
+-- unread by a screen reader, which the newest few already tell. Each turn is
 -- under its own heading, newest first, the entries since the seat last
 -- decided lit; nothing while the log is empty.
 logView :: Naming.Naming -> Maybe PlayerView.PlayerView -> PlayerId.PlayerId -> Screen -> [Html.Html Event]
@@ -669,6 +670,10 @@ logView naming board viewer screen =
                           <> ( do
                                  Monad.guard (unread > 0)
                                  [Element.el "span" ["unread"] [] [Element.string (show unread <> " new")]]
+                             )
+                          <> ( do
+                                 entry <- Maybe.maybeToList (Log.latest (logged screen))
+                                 [Element.el "span" ["latest"] [Element.attr "aria-hidden" (Text.pack "true")] (Mana.rich (Log.sentence naming viewer entry))]
                              )
                           <> [Element.el "span" ["expand"] [] [Element.el "span" ["closed"] [] [Element.string "Expand"], Element.el "span" ["opened"] [] [Element.string "Close"], Element.el "kbd" ["keys-only"] [Element.attr "aria-hidden" (Text.pack "true")] [Element.string "L"]]]
                       ),
