@@ -31,6 +31,7 @@ import qualified Parun.Codec.NameSource as NameSource
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.Codec.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Codec.SoleDesignation as SoleDesignation
 import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.Codec.SubtypeFamily as SubtypeFamily
 import qualified Parun.Codec.Supertype as Supertype
@@ -136,7 +137,7 @@ codec abilityCodec =
           Arm.payload "ChangeWord" ChangeWord.codec Modification.ChangeWord (\x -> case x of Modification.ChangeWord y -> Just y; _ -> Nothing),
           Arm.nullary "ChosenColorWord" Modification.ChosenColorWord,
           Arm.payload "SetController" PlayerId.codec Modification.SetController (\x -> case x of Modification.SetController y -> Just y; _ -> Nothing),
-          Arm.nullary "SetControllerToSource" Modification.SetControllerToSource,
+          Arm.optionalPayload "SetControllerToSource" SoleDesignation.codec Modification.SetControllerToSource (\x -> case x of Modification.SetControllerToSource y -> Just y; _ -> Nothing),
           Arm.payload "Colors" colors (\(scope, mode, cs) -> Modification.Colors scope mode cs) (\x -> case x of Modification.Colors scope mode cs -> Just (scope, mode, cs); _ -> Nothing),
           Arm.payload "ChosenColor" ChangeMode.codec Modification.ChosenColor (\x -> case x of Modification.ChosenColor y -> Just y; _ -> Nothing),
           Arm.nullary "ExchangeTextBoxes" Modification.ExchangeTextBoxes,

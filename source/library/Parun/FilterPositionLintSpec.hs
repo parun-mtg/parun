@@ -4382,7 +4382,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                     Nothing
                     Nothing
                     False
-                    (NonEmpty.singleton Modification.SetControllerToSource)
+                    (NonEmpty.singleton (Modification.SetControllerToSource Nothing))
                 ]
             }
     Spec.assertEqWith s "and in a control-changing static's Matching set is an offence" (otherCandidateCounts (CardSpec.survey stealing)) (0, 1)

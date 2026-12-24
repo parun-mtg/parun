@@ -35,6 +35,7 @@ import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostKeyword as CostKeyword
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FullText as FullText
@@ -59,6 +60,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
@@ -333,8 +335,14 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      Modification.SetControllerToSource
+      (Modification.SetControllerToSource Nothing)
       " {\"type\":\"SetControllerToSource\"} "
+  Spec.it s "SetControllerToSource naming a designation" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Modification.SetControllerToSource (Just (SoleDesignation.Crown Crown.Monarch)))
+      " {\"type\":\"SetControllerToSource\",\"value\":\"Monarch\"} "
   -- layer 5, CR 613.1e / 105.3: a SET, not an add.
   Spec.it s "Colors Replace carries its colour set" $
     CommonSpec.assertCodec

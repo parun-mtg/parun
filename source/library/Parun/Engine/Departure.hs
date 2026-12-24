@@ -438,7 +438,8 @@ objectsLeaveWith asOf pid gs =
 -- SOURCE stops being theirs, which the other clauses already do -- if they OWN
 -- the source it left with the first clause, and if they merely CONTROLLED it,
 -- the effect that gave them the source is a stored carrier this clause just
--- ended.
+-- ended. One naming a designation (Fealty to the Realm) hands the object to
+-- its next holder as the crown passes (CR 726.4).
 --
 -- Object.enteredUnder is a FIFTH place a player's name is recorded against an
 -- object, and it is not a carrier at all -- it must never be swept here, however
@@ -545,14 +546,15 @@ givesControlOnEntryTo pid active =
 --      (Modification.SetControllerToSource, CR 613.1b), which
 --      Projection.controlGrants re-derives from the battlefield. This one names
 --      no player: by CR 109.5 its answer is controllerOf(source), the same
---      question one object further along.
+--      question one object further along, or a designation's holder still in
+--      the game (CR 726.5), who is never `pid`.
 --
 -- Source 3 is therefore not a base case, and the proof is an induction over
 -- Projection.layerTwo's fold: its running table starts empty, and each step
--- writes either source 2's player or the controller the table already gives a
--- source -- itself source 1, source 2, an earlier write, or Nothing for a source
--- that has been deleted. None of these can be `pid`. That covers the case clause 1 alone
--- does not: a departing player who CONTROLS a control-granting Aura they do not
+-- writes either source 2's player, a designation's holder still in the game, or
+-- the controller the table already gives a source -- itself source 1, source 2,
+-- an earlier write, or Nothing for a source that has been deleted. None of these
+-- can be `pid`. That covers the case clause 1 alone does not: a departing player who CONTROLS a control-granting Aura they do not
 -- OWN.
 --
 -- Written anyway, so a FOURTH source of control could not silently skip a
