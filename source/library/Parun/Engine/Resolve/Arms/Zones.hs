@@ -3040,7 +3040,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               -- Trespassers' "put that many stun counters on it".
               tallies = Map.fromList (fmap (\oid -> (Recipient.ToObject oid, Natural.length (filter (== Just (BallotChoice.ForObject oid)) ballots))) voted)
           State.modify' (Common.bindObjectsSlot resolving (VoteObjects.slot objects) (Seq.fromList bound))
-          State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just tallies}) (VoteObjects.slot objects)))
+          State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger tallies)}) (VoteObjects.slot objects)))
     -- CR 701.38b's words. No sweep and no empty case: the listed choices are
     -- printed on the card, so the list cannot come up empty the way a
     -- sweep can.
@@ -3072,7 +3072,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               pure voter
             perVoter = Map.fromList (fmap (\voter -> (Recipient.ToPlayer voter, Natural.length (filter (== voter) votedFor))) voters)
         State.modify' (Common.bindAmountSlot resolving word (Natural.length votedFor))
-        State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just perVoter}) word))
+        State.modify' (Common.overHolderBindings resolving (Map.adjust (\binding -> binding {Binding.Type.perMember = Just (fmap toInteger perVoter)}) word))
     -- CR 701.38b's players: every player still in the game, less the voter
     -- for Mob Verdict's "another player". A voter left with no candidate casts
     -- no ballot, Objects' CR 101.3 answer.

@@ -49,7 +49,6 @@ import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
-import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
@@ -4460,7 +4459,7 @@ interveningHolds live pending =
 -- read now, off the board and frame interveningHolds reads, rather than as it
 -- resolves (Imminent Doom's ruling: "the number of counters it had on it as
 -- the ability triggered"). An amount that cannot be evaluated binds nothing,
--- Resolve's BindAmount posture; a negative one binds 0 (CR 107.1b).
+-- Resolve's BindAmount posture, a negative one (CR 107.1b) among them.
 -- data/scenarios/imminent-doom-deals-the-doom-counters-it-had-as-it-triggered.json
 -- proves it.
 --
@@ -4479,7 +4478,7 @@ asTriggered live pending
             Monad.guard (looksBack condition)
             Match.bearerBoard live oid (LoggedEvent.group (NonEmpty.head fired)) True
           fix bindings (BindAmount.MkBindAmount quantity slot) =
-            maybe bindings (\n -> Map.insert slot (Binding.toAmount (Integer.toNaturalSaturating n)) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
+            maybe bindings (\n -> Map.insert slot (Binding.toSignedAmount n) bindings) (Quantity.evaluate (Projection.viewWithLastKnownAnywhere gs) context gs oid quantity)
        in Just pending {PendingTrigger.bindings = Foldable.foldl' fix (PendingTrigger.bindings pending) (TriggeredAbility.fixed (PendingTrigger.ability pending))}
   | otherwise = Nothing
 

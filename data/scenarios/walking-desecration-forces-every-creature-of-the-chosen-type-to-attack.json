@@ -112,20 +112,6 @@
       "turn": 2,
       "step": "BeginningOfCombat",
       "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1
-          ]
-        }
-      }
-    },
-    {
-      "turn": 2,
-      "step": "BeginningOfCombat",
-      "player": "alice",
       "do": "Pass"
     },
     {

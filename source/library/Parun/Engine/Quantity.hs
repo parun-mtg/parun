@@ -363,8 +363,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- spell's own card, and what the resolution bound since is filed there.
         -- Parun.OutsideTheGameSpec's Synthetic Subgame Tithe case proves it.
         Quantity.InSlot slot ->
-          let boundOn holder = Binding.amountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
-           in fmap toInteger (Foldable.asum [boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), mOid >>= boundOn, Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))])
+          let boundOn holder = Binding.signedAmountOf slot (maybe (Map.findWithDefault Map.empty holder (GameState.detachedBindings gs)) Object.bindings (Game.lookupObject holder gs))
+           in Foldable.asum [boundOn announcedOn, Map.lookup slot (Filter.boundAmounts context), mOid >>= boundOn, Map.lookup slot (Scratch.ambientAmounts (GameState.scratch gs))]
         -- CR 601.2d: the recipient's part of the slot's announced division, which
         -- the caller applying the effect to that recipient hands over.
         Quantity.Share slot -> fmap toInteger (Map.lookup slot (Filter.shares context))

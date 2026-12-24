@@ -1029,7 +1029,7 @@ runPreventionRider :: Game.Type.Game Result.Result -> Prevention.Prevention -> G
 runPreventionRider runSubgame prevention = Foldable.for_ (Prevention.rider prevention) $ \rider ->
   Foldable.for_ (preventionRuns rider prevention) $ \(damagers, recipients, (amount, offered)) -> do
     was <- State.gets (Scratch.ambientAmounts . GameState.scratch)
-    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount amount (Map.insert Binding.offeredDamage offered was)}})
+    State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.ambientAmounts = Map.insert Binding.eventAmount (toInteger amount) (Map.insert Binding.offeredDamage (toInteger offered) was)}})
     let targets = Map.insert Binding.became recipients (Map.insert Binding.preventedDamageSource (Set.map Recipient.ToObject damagers) (PreventionRider.targets rider))
         src = PreventionRider.source rider
         controller = PreventionRider.controller rider
@@ -1346,7 +1346,7 @@ runDamageRewriteEffect runSubgame pending = do
   -- is the proof.
   State.modify' (frozen (Map.insert src (Game.acquisitionOf src gs) outer))
   State.modify' (substituting (Map.alter (const (PendingReplacementEffect.replaced pending)) src wasSubstituting))
-  State.modify' (ambient (maybe id (Map.insert Binding.eventAmount) (PendingReplacementEffect.amount pending) wasAmbient))
+  State.modify' (ambient (maybe id (Map.insert Binding.eventAmount . toInteger) (PendingReplacementEffect.amount pending) wasAmbient))
   State.modify' (spentOn (Set.union wasSpent (PendingReplacementEffect.spent pending)))
   case PendingReplacementEffect.origin pending of
     -- CR 702.89a: "destroy this Aura" changes the replaced destruction, so its

@@ -1066,7 +1066,7 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
             board = Foresight.board foreseen
             slots = if Maybe.isJust ability then Map.empty else Foresight.named foreseen
             context = Foresight.frame (Map.union (fmap (Set.singleton . Recipient.ToPlayer) players) slots) you oid foreseen
-            assumed = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView board) (context {Filter.boundAmounts = Map.fromSet (const n) unsettled}) board oid count)
+            assumed = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView board) (context {Filter.boundAmounts = Map.fromSet (const (toInteger n)) unsettled}) board oid count)
          in if Set.null unsettled then howManyIn board context addition {ManaAddition.count = count} else Natural.toIntSaturating assumed
       -- The colors of a card nobody may be told about are any
       -- (docs/decisions/what-a-land-could-produce-by-a-librarys-top-card.md).

@@ -37,27 +37,10 @@
                         }
                       },
                       {
-                        "type": "ForEach",
+                        "type": "RequireAttack",
                         "value": {
-                          "body": [
-                            {
-                              "type": "RequireAttack",
-                              "value": {
-                                "attacker": {
-                                  "type": "Matching",
-                                  "value": {
-                                    "type": "IsBound",
-                                    "value": "attacker"
-                                  }
-                                },
-                                "duration": {
-                                  "type": "UntilEndOfTurn"
-                                }
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "EachMatching",
+                          "attacker": {
+                            "type": "Matching",
                             "value": {
                               "type": "And",
                               "value": [
@@ -71,7 +54,9 @@
                               ]
                             }
                           },
-                          "slot": "attacker"
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          }
                         }
                       }
                     ]

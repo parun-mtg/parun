@@ -381,7 +381,7 @@ putCounters resolving source controller legal chosen put@PutCounters.MkPutCounte
   Foldable.for_ mSlot $ \slot ->
     Monad.unless (Foldable.null placed) . State.modify' . Common.overHolderBindings resolving . Map.insert slot $
       (Binding.toObjects (Seq.fromList (fmap fst placed)))
-        { Binding.Type.amount = Just (Foldable.sum (fmap snd placed)),
+        { Binding.Type.amount = Just (toInteger (Foldable.sum (fmap snd placed))),
           Binding.Type.division = Just (Map.fromListWith (+) (fmap (Bifunctor.first Recipient.ToObject) placed))
         }
 
@@ -2052,19 +2052,19 @@ chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot
 -- known information when it has left, as Ratchet Bomb has after CR 601.2h's
 -- sacrifice -- and a later instruction reads the number off the slot. Bound
 -- even at zero, PayAny's reason; a quantity that cannot be evaluated
--- binds nothing, Bolster's posture. A negative quantity binds 0 (CR 107.1b),
--- so a token's power and toughness, which CR 107.1b leaves negative, reads its
--- quantity in the token's face (Common.bakeTokenCharacteristics), never a
--- bound amount. The scenario
+-- binds nothing, Bolster's posture. A negative quantity stays negative, for a
+-- comparison to use (CR 107.1b); an instruction reading it as its amount
+-- takes 0. The scenario
+-- lena-selfless-champion-compares-with-her-own-negative-power proves it, and
 -- ratchet-bomb-destroys-each-nonland-permanent-with-mana-value-equal-to-its-charge-counters
--- proves the last known read.
+-- the last known read.
 bindAmount :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BindAmount.BindAmount -> Game.Type.Game ()
 bindAmount resolving source controller legal (BindAmount.MkBindAmount quantity slot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
   Foldable.for_ (Quantity.evaluateFor viewOf context gs resolving source quantity) $ \n ->
-    State.modify' (Common.bindAmountSlot resolving slot (Integer.toNaturalSaturating n))
+    State.modify' (Common.bindOrDetach resolving slot (Binding.toSignedAmount n))
 
 -- CR 608.2c: the players read once, here, and bound even where they are
 -- nobody, so a later instruction reading the slot names nobody rather than

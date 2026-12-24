@@ -1672,7 +1672,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- RequireAttack's reading below, for a Matching blocker or class.
   Effect.RequireBlock (RequireBlock.MkRequireBlock duration blocker attacker _) -> joinTwo (durationSlots duration) (joinTwo (matchingSlots blocker) (foldMap matchingSlots attacker))
   Effect.Prohibit (Prohibit.MkProhibit _ duration affected) -> joinTwo (durationSlots duration) (matchingSlots affected)
-  Effect.ForbidAttack {} -> Map.empty
+  -- RequireAttack's reading below; a slot naming the defenders is reported at
+  -- the head.
+  Effect.ForbidAttack (ForbidAttack.MkForbidAttack duration affected aimedAt) -> joinTwo (durationSlots duration) (joinTwo (matchingSlots affected) (foldMap filterSlotsOf (aimedAt >>= AimedAt.permanents)))
   -- The class is a FILTER read, RequireAttack's Matching arm below.
   Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked duration f barred _) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (filterSlotsOf barred))
   Effect.WaiveRule (WaiveRule.MkWaiveRule duration f _ while) -> joinTwo (durationSlots duration) (joinTwo (filterSlotsOf f) (foldMap conditionSlots while))
@@ -2815,6 +2817,8 @@ hasRead wanted =
       -- A ref's filter too: Ugin, the Spirit Dragon's "mana value X or less".
       refHasRead ref = Foldable.any (Quantity.hasRead wanted) (objectRefQuantities ref) || (isX && Map.member Binding.variableX (objectRefSlots ref))
       effectHasRead effect = Foldable.any refHasRead (effectObjectRefs effect) || effectOwnHasRead effect
+      filterHasRead f = isX && Map.member Binding.variableX (filterSlotsOf f)
+      classHasRead restricted = isX && Map.member Binding.variableX (matchingSlots restricted)
       -- effectHasRead's half that is not an ObjectRef's: this opcode's own fields,
       -- and its nested effects through the recursion back into hasRead.
       effectOwnHasRead effect = case effect of
@@ -2976,7 +2980,7 @@ hasRead wanted =
         Effect.Flip _ -> False
         Effect.Meld _ -> False
         -- Time and Tide's phase-in filter, read as refHasRead reads a ref's.
-        Effect.PhaseOut payload -> isX && Foldable.any (Map.member Binding.variableX . filterSlotsOf) (PhaseOut.phasingIn payload)
+        Effect.PhaseOut payload -> Foldable.any filterHasRead (PhaseOut.phasingIn payload)
         Effect.AddPhases _ -> False
         Effect.AddStep _ -> False
         Effect.EndTurn -> False
@@ -2985,12 +2989,14 @@ hasRead wanted =
         Effect.ExchangeControl _ -> False
         Effect.ArmDelayedTrigger {} -> False
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) -> Foldable.any (Quantity.hasRead wanted) (PlayerEffect.resolutionQuantitiesIn playerEffect)
-        Effect.RequireBlock {} -> False
-        Effect.Prohibit {} -> False
-        Effect.ForbidAttack {} -> False
-        Effect.ForbidBeingBlocked {} -> False
-        Effect.WaiveRule {} -> False
-        Effect.RequireAttack {} -> False
+        -- The stored classes, read as refHasRead reads a ref's filter: Droning
+        -- Bureaucrats' "mana value X".
+        Effect.RequireBlock (RequireBlock.MkRequireBlock _ blocker attacker _) -> classHasRead blocker || Foldable.any classHasRead attacker
+        Effect.Prohibit (Prohibit.MkProhibit _ _ affected) -> classHasRead affected
+        Effect.ForbidAttack (ForbidAttack.MkForbidAttack _ affected aimedAt) -> classHasRead affected || Foldable.any filterHasRead (aimedAt >>= AimedAt.permanents)
+        Effect.ForbidBeingBlocked (ForbidBeingBlocked.MkForbidBeingBlocked _ f barred _) -> filterHasRead f || filterHasRead barred
+        Effect.WaiveRule (WaiveRule.MkWaiveRule _ f _ while) -> filterHasRead f || Foldable.any (conditionHasRead wanted) while
+        Effect.RequireAttack (RequireAttack.MkRequireAttack _ attacker _) -> classHasRead attacker
         Effect.CreateEmblem {} -> False
         Effect.BecomeMonarch {} -> False
         Effect.TakeTheInitiative {} -> False

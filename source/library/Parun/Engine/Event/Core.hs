@@ -1670,7 +1670,7 @@ apply settle batch applied batchPrevented candidate event =
                   EntryAct.RemoveCounters -> Set.empty
                 context =
                   framed
-                    { Filter.boundAmounts = Map.insert Binding.devouredThisWay many (Filter.boundAmounts framed),
+                    { Filter.boundAmounts = Map.insert Binding.devouredThisWay (toInteger many) (Filter.boundAmounts framed),
                       Filter.slotObjects = Map.insert Binding.sacrificedPermanent sacrificed (Filter.slotObjects framed)
                     }
                 number = Quantity.determine viewOf context (Projection.boardAsEntering gs3) oid
