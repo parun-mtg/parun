@@ -56,7 +56,7 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "ChooseCardFromAmong", "with": "$piker" } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["$cancel", "$bolt", "$sentry"] } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$b-before", "targets": ["$rift"], "mana": ["$b1", "$b2", null] } } },
-    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#3","slots":[["target",[1,[["Object","$rift"],["Object","$bears"],["Pile",{"pile":{"type":"OfFaceDown","value":28},"ordinal":1}]]]]]}} } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#3","slots":[["target",[1,[["Object","$rift"],["Object","$bears"],["Pile",{"pile":{"type":"OfFaceDown","value":28},"ordinal":1}]]]]],"piles":[[{"type":"OfFaceDown","value":28},1]]}} } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "Shuffle", "with": ["Riftsweeper"] } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$confiscate", "targets": ["Windbrisk Heights"], "mana": ["$b3", "$b4", "$b5", "$b6", "$b7", "$b8", null] } } },

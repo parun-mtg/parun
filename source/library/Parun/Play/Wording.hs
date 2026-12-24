@@ -885,7 +885,14 @@ recipientName naming view r = case r of
   Recipient.ToPlaneswalker oid -> named view oid
   Recipient.ToBattle oid -> named view oid
   Recipient.ToObject oid -> named view oid
-  Recipient.ToPile _ -> Text.pack "a pile"
+  -- Drawn from before it is anything's target (CR 406.4), so a prompt alone
+  -- offers one, named by Parun.Play.Offer.targetName.
+  Recipient.ToPile _ -> Text.pack "a face-down pile"
+
+-- | CR 406.4: a pile of face-down exiled cards, by its number
+-- (ObjectView.faceDownPile).
+faceDownPile :: Natural.Natural -> Text.Text
+faceDownPile n = Text.pack ("face-down pile " <> show n)
 
 -- | A player action as a sentence, or nothing for one another entry tells: a
 -- die roll (CR 706.1), by its DieResultSettled or PlanarDieRolled, and a

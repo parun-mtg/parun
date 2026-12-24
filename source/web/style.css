@@ -2985,6 +2985,16 @@ details.pile[open] {
   padding: 6px 0 4px;
 }
 
+/* A face-down exiled pile's heading (Parun.Web.Board's piledTiles), on a row
+   of its own above its cards. */
+.pile-title {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
 /* An unseen card's back (Parun.Web.Card's unseen), in the pile's own gaps. */
 .pile-cards > .unseen {
   padding: 0;

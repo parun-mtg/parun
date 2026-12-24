@@ -1196,7 +1196,7 @@ picker naming request =
                     pure
                       ( let legal = Offer.bySeat shown offered
                             n = min wanted (Natural.length legal)
-                         in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if Foldable.elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) (fmap (\option -> (option, asSeat naming shown (Offer.recipientPlayer option) (Offer.targetName naming shown legal option))) legal) n n False Nothing
+                         in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if Foldable.elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) (fmap (\option -> (option, asSeat naming shown (Offer.recipientPlayer option) (Offer.targetName naming shown offer option))) legal) n n False Nothing
                       )
                 )
                 ( \chosen ->

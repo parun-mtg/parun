@@ -333,7 +333,8 @@ asLastSeen owner oid c =
       ObjectView.links = Seq.empty,
       ObjectView.awaiting = Nothing,
       ObjectView.exiledBeforeGame = Nothing,
-      ObjectView.commanderTax = Nothing
+      ObjectView.commanderTax = Nothing,
+      ObjectView.faceDownPile = Nothing
     }
 
 -- | CR 110.5: an object's status for anyone; its characteristics (as
@@ -353,7 +354,8 @@ asLastSeen owner oid c =
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
 -- its links to other objects (objectLinks), the event it waits for
 -- (awaitedEvent) and what it was exiled with before the game (CR 607.2n), for
--- every seat; and a commander's tax, for every seat (CR 903.8).
+-- every seat; and, for every seat, a commander's tax (CR 903.8) and a face-down
+-- exiled card's pile (CR 406.4).
 objectView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 objectView pid gs oid = do
   object <- Game.lookupObject oid gs
@@ -470,7 +472,8 @@ objectView pid gs oid = do
         ObjectView.awaiting = awaitedEvent gs oid,
         -- CR 607.2n / 406.3: every such card was exiled face up, for every seat.
         ObjectView.exiledBeforeGame = Map.lookup oid (GameState.exiledBeforeGame gs),
-        ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs
+        ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
+        ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
 
 -- | Every relation of `oid` to another object (Parun.Types.ObjectLink), for

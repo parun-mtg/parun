@@ -75,3 +75,4 @@ codec =
       <*> Fields.defaulted "awaiting" Nothing (Common.maybe AwaitedEvent.codec) ObjectView.awaiting
       <*> Fields.defaulted "exiledBeforeGame" Nothing (Common.maybe CardName.codec) ObjectView.exiledBeforeGame
       <*> Fields.defaulted "commanderTax" Nothing (Common.maybe (Cost.codec Keyword.codec)) ObjectView.commanderTax
+      <*> Fields.defaulted "faceDownPile" Nothing (Common.maybe Common.natural) ObjectView.faceDownPile
