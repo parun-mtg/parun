@@ -53,6 +53,10 @@
           {
             "card": "Jayemdae Tome",
             "label": "tome"
+          },
+          {
+            "card": "Jayemdae Tome",
+            "label": "tome2"
           }
         ]
       },
@@ -82,7 +86,7 @@
     ],
     "step": "Upkeep"
   },
-  "description": "CR 601.2f, 700.6: after chapter IV historic spells you cast cost {2} less",
+  "description": "CR 601.2f, 700.6, 514.2: after chapter IV historic spells you cast cost {2} less, that turn only",
   "timeline": [
     {
       "do": "Pass",
@@ -136,6 +140,20 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "refuse": {
+        "Cast": {
+          "object": "$tome2",
+          "mana": [
+            "$i1",
+            "$i2"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ],
   "note": "Divination and Jayemdae Tome cost three and four; only the historic Tome is payable with two Islands."

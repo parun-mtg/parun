@@ -44,6 +44,10 @@
           {
             "card": "Forest",
             "label": "f2"
+          },
+          {
+            "card": "Plains",
+            "label": "p2"
           }
         ],
         "hand": [
@@ -58,6 +62,10 @@
           {
             "card": "Grizzly Bears",
             "label": "bears"
+          },
+          {
+            "card": "Thraben Inspector",
+            "label": "inspector"
           }
         ]
       },
@@ -164,6 +172,45 @@
       "turn": 1
     },
     {
+      "do": {
+        "Cast": {
+          "object": "$inspector",
+          "mana": [
+            "$p2",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Clue Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
           "player": "bob",
@@ -171,7 +218,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -182,7 +229,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]

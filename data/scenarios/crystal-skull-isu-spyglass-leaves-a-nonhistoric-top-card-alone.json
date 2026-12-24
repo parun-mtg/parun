@@ -58,8 +58,22 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 700.6: Crystal Skull permits no nonhistoric spell from the top",
+  "description": "CR 401.5, 700.6: Crystal Skull lets its controller alone look at the top card, and permits no nonhistoric spell from there",
   "timeline": [
+    {
+      "check": {
+        "View": {
+          "of": "Seers",
+          "is": [
+            "alice"
+          ],
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
     {
       "refuse": {
         "Cast": {

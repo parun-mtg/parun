@@ -33,20 +33,6 @@
             "card": "Arbaaz Mir",
             "label": "mir"
           }
-        ],
-        "exile": [
-          {
-            "card": "Jhoira, Weatherlight Captain",
-            "counters": [
-              {
-                "key": {
-                  "type": "Named",
-                  "value": "memory"
-                },
-                "value": 1
-              }
-            ]
-          }
         ]
       },
       {
@@ -70,12 +56,26 @@
           {
             "card": "Island"
           }
+        ],
+        "exile": [
+          {
+            "card": "Jhoira, Weatherlight Captain",
+            "counters": [
+              {
+                "key": {
+                  "type": "Named",
+                  "value": "memory"
+                },
+                "value": 1
+              }
+            ]
+          }
         ]
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 707.2, 611.2b: The Animus copies an exiled creature card onto your legendary creature until your next turn",
+  "description": "CR 707.2, 611.2b: The Animus copies a creature card exiled from an opponent's graveyard onto your legendary creature until your next turn",
   "timeline": [
     {
       "do": {
