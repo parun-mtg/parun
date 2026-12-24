@@ -3520,7 +3520,7 @@ recordExiledWith :: ExileLink.ExileLink -> Set.Set ObjectId.ObjectId -> GameStat
 recordExiledWith link before gs =
   let arrived = Set.difference (GameState.exile gs) before
       file oid = Map.insertWith (\_ inner -> inner) oid link
-      kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.linkCounted (const True) gs row
+      kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.countsOwnExiles gs (ExileLink.source row)
       filed = gs {GameState.exiledWith = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed

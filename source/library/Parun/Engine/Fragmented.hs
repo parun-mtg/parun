@@ -26,6 +26,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
@@ -192,7 +193,7 @@ digest gs =
       linked = rankedIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
       -- A departed card's row stays where its source counts it (CR 607.2a).
-      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || LinkReaders.linkCounted (\x -> Set.member x linked) gs link) (GameState.exiledWith unlinked)
+      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (not (Set.disjoint (Binding.linkHolders link) linked) && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
       countered = Map.restrictKeys (GameState.counteredWith unlinked) linked
       noted = Map.restrictKeys (fmap (Map.mapKeys reacquire) (GameState.notes unlinked)) linked
