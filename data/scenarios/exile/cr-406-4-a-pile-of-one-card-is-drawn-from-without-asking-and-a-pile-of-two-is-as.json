@@ -333,6 +333,22 @@
                     ]
                   ]
                 ]
+              ],
+              "piles": [
+                [
+                  {
+                    "type": "OfFaceDown",
+                    "value": 35
+                  },
+                  1
+                ],
+                [
+                  {
+                    "type": "OfFaceDown",
+                    "value": 46
+                  },
+                  2
+                ]
               ]
             }
           }
@@ -485,6 +501,22 @@
                       ]
                     ]
                   ]
+                ]
+              ],
+              "piles": [
+                [
+                  {
+                    "type": "OfFaceDown",
+                    "value": 35
+                  },
+                  1
+                ],
+                [
+                  {
+                    "type": "OfFaceDown",
+                    "value": 46
+                  },
+                  2
                 ]
               ]
             }
