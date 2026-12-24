@@ -1,0 +1,341 @@
+1 Abyssal Persecutor
+1 Access Tunnel
+1 Ancient Tomb
+1 Andúril, Narsil Reforged
+1 Anger
+1 Anguished Unmaking
+1 Aragorn, Hornburg Hero
+1 Aragorn, King of Gondor
+1 Arbor Elf
+1 Arboreal Alliance
+1 Arcane Denial
+1 Arcane Signet
+1 Archivist of Gondor
+1 Arwen, Weaver of Hope
+1 Asceticism
+1 Ash Barrens
+1 Assemble the Entmoot
+1 Banishing Light
+1 Banquet Guests
+1 Basalt Monolith
+1 Bastion Protector
+1 Battlefield Forge
+1 Beast Within
+1 Beregond of the Guard
+1 Bilbo, Birthday Celebrant
+1 Birds of Paradise
+1 Blasphemous Act
+1 Bojuka Bog
+1 Boon of the Wish-Giver
+1 Boromir, Gondor's Hope
+1 Boseiju, Who Shelters All
+1 Brushland
+1 Cabal Coffers
+1 Call Forth the Tempest
+1 Call for Aid
+1 Call for Unity
+1 Canopy Vista
+1 Castle Ardenvale
+1 Cavern of Souls
+1 Cavern-Hoard Dragon
+1 Champions of Minas Tirith
+1 Choked Estuary
+1 Chromatic Lantern
+1 Clifftop Retreat
+1 Cloudstone Curio
+1 Colossal Whale
+1 Combat Celebrant
+1 Command Tower
+1 Commander's Sphere
+1 Consider
+1 Corsairs of Umbar
+1 Courageous Resolve
+1 Court of Ire
+1 Crown of Gondor
+1 Crumbling Necropolis
+1 Crypt Incursion
+1 Cultivate
+1 Círdan the Shipwright
+1 Dawn of Hope
+1 Dearly Departed
+1 Decree of Pain
+1 Deep Analysis
+1 Denethor, Stone Seer
+1 Deserted Temple
+1 Desolate Lighthouse
+1 Devastation Tide
+1 Diabolic Intent
+1 Door of Destinies
+1 Doran, the Siege Tower
+1 Dragonskull Summit
+1 Drowned Catacomb
+1 Dusk // Dawn
+1 Earthquake
+1 Elrond of the White Council
+1 Elvish Archdruid
+1 Elvish Harbinger
+1 Elvish Mystic
+1 Elvish Piper
+1 Elvish Visionary
+1 Elvish Warmaster
+1 Ensnaring Bridge
+1 Erestor of the Council
+1 Essence Warden
+1 Everflowing Chalice
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explore
+1 Extract from Darkness
+1 Fact or Fiction
+1 Faithless Looting
+1 Faramir, Steward of Gondor
+1 Farhaven Elf
+1 Farmer Cotton
+1 Farseek
+1 Fealty to the Realm
+1 Feasting Hobbit
+1 Feed the Swarm
+1 Fell Beast of Mordor
+1 Fell Beast's Shriek
+1 Fell the Mighty
+1 Field of Ruin
+1 Field-Tested Frying Pan
+1 Fiend Hunter
+1 Flamerush Rider
+1 Flooded Grove
+1 Forbidden Alchemy
+1 Foreboding Ruins
+1 Forth Eorlingas!
+1 Fortified Village
+1 Frodo, Adventurous Hobbit
+1 Frontier Warmonger
+1 Frontline Medic
+1 Frostboil Snarl
+1 Fumigate
+1 Furycalm Snarl
+1 Galadhrim Ambush
+1 Galadhrim Brigade
+1 Galadriel's Dismissal
+1 Galadriel, Elven-Queen
+1 Galadriel, Light of Valinor
+1 Gandalf of the Secret Fire
+1 Gandalf, Westward Voyager
+1 Gemstone Caverns
+1 Genesis Wave
+1 Ghost Quarter
+1 Gilded Goose
+1 Gilraen, Dúnedain Protector
+1 Gimli of the Glittering Caves
+1 Gimli's Reckless Might
+1 Glacial Fortress
+1 Go for the Throat
+1 Goblin Cratermaker
+1 Goblin Dark-Dwellers
+1 Gollum, Obsessed Stalker
+1 Graypelt Refuge
+1 Great Oak Guardian
+1 Grey Host Reinforcements
+1 Growth Spiral
+1 Gríma, Saruman's Footman
+1 Guttersnipe
+1 Gwaihir, Greatest of the Eagles
+1 Haldir, Lórien Lieutenant
+1 Hammerheim
+1 Harmonize
+1 Harsh Mentor
+1 Heirloom Blade
+1 Herald's Horn
+1 Heroic Intervention
+1 Hinterland Harbor
+1 Hithlain Rope
+1 Homeward Path
+1 Horizon Canopy
+1 Hornet Queen
+1 Hostage Taker
+1 Humble Defector
+1 In the Darkness Bind Them
+1 Increasing Devotion
+1 Inferno Titan
+1 Inscription of Abundance
+1 Isengard Unleashed
+1 Ishkanah, Grafwidow
+1 Isolated Chapel
+1 Karakas
+1 Kenrith, the Returned King
+1 Knollspine Dragon
+1 Kor Haven
+1 Languish
+1 Learn from the Past
+1 Legolas Greenleaf
+1 Legolas's Quick Reflexes
+1 Lidless Gaze
+1 Lightning Greaves
+1 Lignify
+1 Living Death
+1 Lobelia, Defender of Bag End
+1 Lonely Sandbar
+1 Lord of the Nazgûl
+1 Lossarnach Captain
+1 Lothlórien Blade
+1 Marshal's Anthem
+1 Mentor of the Meek
+1 Merciless Executioner
+1 Merry, Warden of Isengard
+1 Minamo, School at Water's Edge
+1 Minas Morgul, Dark Fortress
+1 Mind Stone
+1 Mirkwood Elk
+1 Mirkwood Trapper
+1 Mists of Lórien
+1 Model of Unity
+1 Monstrosity of the Lake
+1 Mordor on the March
+1 Moria Scavenger
+1 Mortify
+1 Motivated Pony
+1 Mouth of Ronom
+1 Murmuring Bosk
+1 Myriad Landscape
+1 Mystic Confluence
+1 Nazgûl Battle-Mace
+1 Necroblossom Snarl
+1 Night's Whisper
+1 Notion Thief
+1 Oath of Eorl
+1 Oboro, Palace in the Clouds
+1 Of Herbs and Stewed Rabbit
+1 Olórin's Searing Light
+1 Opt
+1 Orchard Strider
+1 Orcish Siegemaster
+1 Overwhelming Stampede
+1 Pact of Negation
+1 Palace Jailer
+1 Paradise Druid
+1 Path of Ancestry
+1 Path to Exile
+1 Pillar of the Paruns
+1 Pippin, Warden of Isengard
+1 Plea for Power
+1 Port Town
+1 Prairie Stream
+1 Preordain
+1 Pristine Talisman
+1 Prize Pig
+1 Prosperous Innkeeper
+1 Radagast, Wizard of Wilds
+1 Raise the Palisade
+1 Rally the Galadhrim
+1 Rammas Echor, Ancient Shield
+1 Rampaging War Mammoth
+1 Rampant Growth
+1 Rapacious Guest
+1 Realm Seekers
+1 Reanimate
+1 Reclamation Sage
+1 Reflecting Pool
+1 Rejuvenating Springs
+1 Relic of Sauron
+1 Revenge of Ravens
+1 Riders of Rohan
+1 Rings of Brighthearth
+1 River Kelpie
+1 Rogue's Passage
+1 Rohirrim Chargers
+1 Sail into the West
+1 Sam, Loyal Attendant
+1 Sandsteppe Citadel
+1 Sanguine Bond
+1 Saruman, the White Hand
+1 Sauron, Lord of the Rings
+1 Savvy Hunter
+1 Scattered Groves
+1 Scoured Barrens
+1 Scourge of the Throne
+1 Seasons Past
+1 Secluded Courtyard
+1 Second Harvest
+1 Seeds of Renewal
+1 Selfless Squire
+1 Shadowspear
+1 Shared Animosity
+1 Shelob, Dread Weaver
+1 Shineshadow Snarl
+1 Shinka, the Bloodsoaked Keep
+1 Shiny Impetus
+1 Siege-Gang Commander
+1 Smoldering Marsh
+1 Sol Ring
+1 Song of Eärendil
+1 Sorcerous Squall
+1 Soul's Attendant
+1 Stonehewer Giant
+1 Subjugate the Hobbits
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Summons of Saruman
+1 Sunken Hollow
+1 Sunpetal Grove
+1 Sunset Revelry
+1 Supreme Verdict
+1 Swan Song
+1 Sword of Hearth and Home
+1 Sword of the Animist
+1 Swords to Plowshares
+1 Sylvan Offering
+1 Sylvan Tutor
+1 Talisman of Conviction
+1 Talisman of Progress
+1 Taunt from the Rampart
+1 Tempt with Discovery
+1 Terramorphic Expanse
+1 The Balrog of Moria
+1 The Black Gate
+1 The Gaffer
+1 The Great Henge
+1 The Ozolith
+1 Thorn of Amethyst
+1 Thornwood Falls
+1 Thought Vessel
+1 Thrill of Possibility
+1 Throne of the High City
+1 Timber Protector
+1 Tireless Provisioner
+1 Too Greedily, Too Deep
+1 Toxic Deluge
+1 Trading Post
+1 Tranquil Cove
+1 Tranquil Thicket
+1 Trap the Trespassers
+1 Travel Through Caradhras
+1 Treasure Nabber
+1 Treebeard, Gracious Host
+1 Unbreakable Formation
+1 Underground River
+1 Urborg
+1 Urborg, Tomb of Yawgmoth
+1 Vanquisher's Banner
+1 Verge Rangers
+1 Village Bell-Ringer
+1 Vineglimmer Snarl
+1 Visions of Glory
+1 Wake the Dragon
+1 Wasteland
+1 Wayfarer's Bauble
+1 Weathered Wayfarer
+1 Well of Lost Dreams
+1 Whispersilk Cloak
+1 Wind-Scarred Crag
+1 Windbrisk Heights
+1 Windswift Slice
+1 Witch-king, Sky Scourge
+1 Wood Elves
+1 Woodfall Primus
+1 Woodland Cemetery
+1 Woodland Stream
+1 Worn Powerstone
+1 Worship
+1 Yavimaya, Cradle of Growth
+1 Zealous Conscripts
+1 Éomer, King of Rohan
+1 Éowyn, Shieldmaiden
