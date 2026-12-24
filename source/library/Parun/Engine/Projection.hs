@@ -6352,6 +6352,8 @@ staticallyMovable written c = gDefining c || maybe False (not . Set.disjoint wri
 -- The aspects an object's own characteristic-defining abilities write as `lyr`
 -- begins (projectDecidingFrom's seedFor), which the layers below it do not show:
 -- a set reading another object's needs `resolve`'s running board.
+-- A REGRESSION FENCE: Set.empty throughout leaves Parun.ProjectionSpec and the
+-- cr-613 scenarios green (2026-12-24).
 seedWrites :: Layer.Layer -> Set.Set Aspect
 seedWrites lyr = case lyr of
   Layer.Type -> Set.singleton Subtypes
