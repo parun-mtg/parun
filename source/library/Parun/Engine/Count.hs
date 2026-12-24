@@ -1271,7 +1271,7 @@ snapshotView viewOf context gs shape event = case event of
   -- A look (CR 701.20e) likewise: no EventShape names looking.
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
-  GameEvent.VotesRevealed {} -> Nothing
+  GameEvent.VoteFinished {} -> Nothing
   GameEvent.ChoseSecretly {} -> Nothing
   GameEvent.Announced {} -> Nothing
   GameEvent.ChoiceRevealed {} -> Nothing

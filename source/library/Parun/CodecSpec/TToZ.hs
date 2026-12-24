@@ -87,6 +87,7 @@ import qualified Parun.Codec.VanguardSpec
 import qualified Parun.Codec.VanillaCreatureTokenSpec
 import qualified Parun.Codec.VentureMarkerEnteredSpec
 import qualified Parun.Codec.ViewIsSpec
+import qualified Parun.Codec.VoteFinishedSpec
 import qualified Parun.Codec.VoteSpec
 import qualified Parun.Codec.VotedSpec
 import qualified Parun.Codec.WaiveRuleSpec
@@ -199,6 +200,7 @@ spec s = do
   Parun.Codec.VanillaCreatureTokenSpec.spec s
   Parun.Codec.VentureMarkerEnteredSpec.spec s
   Parun.Codec.ViewIsSpec.spec s
+  Parun.Codec.VoteFinishedSpec.spec s
   Parun.Codec.VotedSpec.spec s
   Parun.Codec.VoteSpec.spec s
   Parun.Codec.WaiveRuleSpec.spec s

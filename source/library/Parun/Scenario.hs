@@ -209,6 +209,7 @@ import qualified Parun.Types.TypesAre as TypesAre
 import qualified Parun.Types.View as View
 import qualified Parun.Types.ViewIs as ViewIs
 import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.When as When
 import qualified Parun.Types.XDecision as XDecision
@@ -2728,7 +2729,8 @@ renderView gs asked viewIs =
               GameEvent.Revealed revealed -> pure [nameOf (Revealed.characteristics revealed)]
               GameEvent.Looked looked -> pure [nameOf (Looked.characteristics looked)]
               GameEvent.Voted vote -> fmap pure (voted (Voted.ballot vote))
-              GameEvent.VotesRevealed ballots -> traverse voted (Foldable.toList ballots)
+              -- An open vote's ballots were each shown as they were cast.
+              GameEvent.VoteFinished vote -> if VoteFinished.secret vote then traverse voted (Foldable.toList (VoteFinished.ballots vote)) else pure []
               -- A Killer Among Us's ruling: "<player> secretly chose
               -- <subtype>" (or a number, or a permanent), then "<player> revealed
               -- <subtype>".

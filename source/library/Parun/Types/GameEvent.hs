@@ -2,7 +2,6 @@
 
 module Parun.Types.GameEvent where
 
-import qualified Data.Sequence as Sequence
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
@@ -11,7 +10,6 @@ import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AttackerBlocked as AttackerBlocked
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackerUnblocked as AttackerUnblocked
-import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameAttacked as BecameAttacked
 import qualified Parun.Types.BecameBlocking as BecameBlocking
@@ -80,6 +78,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -267,9 +266,9 @@ data GameEvent
   | -- | CR 701.38a: a ballot was cast, shown to its audience alone; never a
     -- reveal (CR 701.20a).
     Voted Voted.Voted
-  | -- | Every ballot of a secret vote, revealed at once in voting order: secret
-    -- council's card text; the ability word has no rules meaning (CR 207.2c).
-    VotesRevealed (Sequence.Seq Ballot.Ballot)
+  | -- | CR 701.38a: a vote finished, which reveals a secret one's ballots at once
+    -- (secret council's card text).
+    VoteFinished VoteFinished.VoteFinished
   | -- | A secret choice was made, shown to its audience alone: A Killer Among
     -- Us's ruling (2024-02-02).
     ChoseSecretly ChoseSecretly.ChoseSecretly

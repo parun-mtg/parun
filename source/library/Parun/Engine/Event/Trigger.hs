@@ -204,6 +204,7 @@ import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -744,7 +745,7 @@ movedOf event = case event of
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
-  GameEvent.VotesRevealed {} -> Nothing
+  GameEvent.VoteFinished {} -> Nothing
   GameEvent.ChoseSecretly {} -> Nothing
   GameEvent.Announced {} -> Nothing
   GameEvent.ChoiceRevealed {} -> Nothing
@@ -927,7 +928,8 @@ participants event =
         GameEvent.KeptDrawUnrevealed k -> player (KeptDrawUnrevealed.player k)
         GameEvent.Looked l -> ([Looked.card l], Set.toList (Looked.audience l))
         GameEvent.Voted v -> ballotParticipants (Voted.ballot v)
-        GameEvent.VotesRevealed ballots -> foldMap ballotParticipants ballots
+        -- The trigger event names the voters, not what they voted for.
+        GameEvent.VoteFinished v -> ([], Set.toList (VoteFinished.voters v))
         GameEvent.ChoseSecretly c -> ([SecretChoice.object (ChoseSecretly.choice c)], [SecretChoice.player (ChoseSecretly.choice c)])
         GameEvent.ChoiceRevealed c -> ([SecretChoice.object c], [SecretChoice.player c])
         GameEvent.Announced a -> ([Announced.object a], [Announced.player a])
@@ -1053,6 +1055,7 @@ looksBack condition = case condition of
   TriggerCondition.Visit -> False
   TriggerCondition.ChaosEnsues -> False
   TriggerCondition.DaytimeChanges -> False
+  TriggerCondition.PlayersFinishVoting -> False
   TriggerCondition.GameBegins -> False
   TriggerCondition.PlayerRollsPlanarDie _ -> False
   TriggerCondition.TurnedUpOffDeck _ -> False
@@ -1297,6 +1300,7 @@ batchScoped matches condition = case condition of
   TriggerCondition.Visit -> False
   TriggerCondition.ChaosEnsues -> False
   TriggerCondition.DaytimeChanges -> False
+  TriggerCondition.PlayersFinishVoting -> False
   TriggerCondition.GameBegins -> False
   TriggerCondition.PlayerRollsPlanarDie _ -> False
   TriggerCondition.TurnedUpOffDeck _ -> False
@@ -1935,7 +1939,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
-        GameEvent.VotesRevealed {} -> Map.empty
+        GameEvent.VoteFinished {} -> Map.empty
         GameEvent.ChoseSecretly {} -> Map.empty
         GameEvent.Announced {} -> Map.empty
         GameEvent.ChoiceRevealed {} -> Map.empty
@@ -2449,7 +2453,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
-        GameEvent.VotesRevealed {} -> Map.empty
+        GameEvent.VoteFinished {} -> Map.empty
         GameEvent.ChoseSecretly {} -> Map.empty
         GameEvent.Announced {} -> Map.empty
         GameEvent.ChoiceRevealed {} -> Map.empty
@@ -2566,7 +2570,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.KeptDrawUnrevealed {} -> Map.empty
         GameEvent.Looked {} -> Map.empty
         GameEvent.Voted {} -> Map.empty
-        GameEvent.VotesRevealed {} -> Map.empty
+        GameEvent.VoteFinished {} -> Map.empty
         GameEvent.ChoseSecretly {} -> Map.empty
         GameEvent.Announced {} -> Map.empty
         GameEvent.ChoiceRevealed {} -> Map.empty
@@ -3311,6 +3315,7 @@ zonesTriggeredFrom cond =
         -- CR 113.6's default: Firmament Sage is a creature. Sunstreak Phoenix
         -- functions from the graveyard by CR 113.6m instead.
         TriggerCondition.DaytimeChanges -> battlefield
+        TriggerCondition.PlayersFinishVoting -> battlefield
         -- CR 113.6's default; a vanguard's reaches the command zone by CR 902.7
         -- (Vanguard.functionsFromCommandZone).
         TriggerCondition.GameBegins -> battlefield
@@ -3715,6 +3720,7 @@ stateTriggersOn given gs =
               TriggerCondition.Visit -> []
               TriggerCondition.ChaosEnsues -> []
               TriggerCondition.DaytimeChanges -> []
+              TriggerCondition.PlayersFinishVoting -> []
               TriggerCondition.GameBegins -> []
               TriggerCondition.PlayerRollsPlanarDie _ -> []
               TriggerCondition.TurnedUpOffDeck _ -> []
@@ -4601,7 +4607,7 @@ resnapshot gs without event =
         GameEvent.Revealed r -> fmap (\pc -> GameEvent.Revealed r {Revealed.characteristics = pc}) (rereadBy Projection.projectShown (Revealed.card r) (Revealed.characteristics r))
         GameEvent.Looked l -> fmap (\pc -> GameEvent.Looked l {Looked.characteristics = pc}) (rereadBy Projection.projectShown (Looked.card l) (Looked.characteristics l))
         GameEvent.Voted v -> fmap (\b -> GameEvent.Voted v {Voted.ballot = b}) (rereadBallot (Voted.ballot v))
-        GameEvent.VotesRevealed ballots -> fmap GameEvent.VotesRevealed (traverse rereadBallot ballots)
+        GameEvent.VoteFinished v -> fmap (\bs -> GameEvent.VoteFinished v {VoteFinished.ballots = bs}) (traverse rereadBallot (VoteFinished.ballots v))
         GameEvent.KeptDrawUnrevealed {} -> Just event
         GameEvent.ChoseSecretly {} -> Just event
         GameEvent.Announced {} -> Just event

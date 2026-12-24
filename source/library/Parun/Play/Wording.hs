@@ -156,6 +156,7 @@ import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -803,7 +804,10 @@ event naming reader view logged =
         GameEvent.BecameMonarch (Crowned.MkCrowned crown pid) -> said [acts naming reader pid (case crown of Crown.Monarch -> "becomes the monarch"; Crown.HeadChef -> "becomes the head chef")]
         GameEvent.TookInitiative pid -> said [acts naming reader pid "takes the initiative"]
         GameEvent.Voted v -> said [ballot (Voted.ballot v)]
-        GameEvent.VotesRevealed ballots -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList ballots))]
+        -- An open vote's ballots are each told as they are cast.
+        GameEvent.VoteFinished v
+          | VoteFinished.secret v -> said [Text.pack "The votes are revealed:", listing (fmap ballot (Foldable.toList (VoteFinished.ballots v)))]
+          | otherwise -> Nothing
         GameEvent.ChoseSecretly c -> said [subject naming reader (SecretChoice.player (ChoseSecretly.choice c)), Text.pack "secretly", conjugated reader (SecretChoice.player (ChoseSecretly.choice c)) "chooses", announcement (SecretChoice.choice (ChoseSecretly.choice c))]
         GameEvent.ChoiceRevealed c -> said [acts naming reader (SecretChoice.player c) "reveals the chosen", announcement (SecretChoice.choice c)]
         GameEvent.Announced a ->

@@ -142,6 +142,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -296,12 +297,12 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       (GameEvent.ChoiceRevealed (SecretChoice.MkSecretChoice (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) (AnnouncedChoice.MkSubtype Subtype.Merfolk)))
       " {\"type\":\"ChoiceRevealed\",\"value\":{\"player\":0,\"object\":7,\"choice\":{\"type\":\"Subtype\",\"value\":\"Merfolk\"}}} "
   -- Two ballots, so a codec that reordered them would fail.
-  Spec.it s "VotesRevealed" $
+  Spec.it s "VoteFinished" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.VotesRevealed (Seq.fromList [Ballot.MkBallot (PlayerId.MkPlayerId 1) (BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "truth"))), Ballot.MkBallot (PlayerId.MkPlayerId 0) (BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "consequences")))]))
-      " {\"type\":\"VotesRevealed\",\"value\":[{\"voter\":1,\"choice\":{\"type\":\"ForWord\",\"value\":\"truth\"}},{\"voter\":0,\"choice\":{\"type\":\"ForWord\",\"value\":\"consequences\"}}]} "
+      (GameEvent.VoteFinished (VoteFinished.MkVoteFinished (Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 1]) (Seq.fromList [Ballot.MkBallot (PlayerId.MkPlayerId 1) (BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "truth"))), Ballot.MkBallot (PlayerId.MkPlayerId 0) (BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "consequences")))]) True))
+      " {\"type\":\"VoteFinished\",\"value\":{\"voters\":[0,1],\"ballots\":[{\"voter\":1,\"choice\":{\"type\":\"ForWord\",\"value\":\"truth\"}},{\"voter\":0,\"choice\":{\"type\":\"ForWord\",\"value\":\"consequences\"}}],\"secret\":true}} "
   -- An object, a player, CR 508.1b's announcement and CR 506.5's declaration
   -- size. Distinct numbers throughout, so a codec that permuted them would fail,
   -- and the announcement is a PLANESWALKER rather than the defending player: the

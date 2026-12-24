@@ -308,7 +308,7 @@ abilityTriggeredOf event = case event of
   GameEvent.KeptDrawUnrevealed {} -> Nothing
   GameEvent.Looked {} -> Nothing
   GameEvent.Voted {} -> Nothing
-  GameEvent.VotesRevealed {} -> Nothing
+  GameEvent.VoteFinished {} -> Nothing
   GameEvent.ChoseSecretly {} -> Nothing
   GameEvent.Announced {} -> Nothing
   GameEvent.ChoiceRevealed {} -> Nothing

@@ -134,6 +134,7 @@ codec =
           Arm.nullary "Visit" TriggerCondition.Visit,
           Arm.nullary "ChaosEnsues" TriggerCondition.ChaosEnsues,
           Arm.nullary "DaytimeChanges" TriggerCondition.DaytimeChanges,
+          Arm.nullary "PlayersFinishVoting" TriggerCondition.PlayersFinishVoting,
           Arm.nullary "GameBegins" TriggerCondition.GameBegins,
           Arm.payload "PlayerRollsPlanarDie" PlanarDieTrigger.codec TriggerCondition.PlayerRollsPlanarDie (\x -> case x of TriggerCondition.PlayerRollsPlanarDie y -> Just y; _ -> Nothing),
           Arm.payload "TurnedUpOffDeck" ActingPermanent.codec TriggerCondition.TurnedUpOffDeck (\x -> case x of TriggerCondition.TurnedUpOffDeck y -> Just y; _ -> Nothing),
@@ -212,6 +213,7 @@ tagOf x = case x of
   TriggerCondition.Visit {} -> "Visit"
   TriggerCondition.ChaosEnsues {} -> "ChaosEnsues"
   TriggerCondition.DaytimeChanges {} -> "DaytimeChanges"
+  TriggerCondition.PlayersFinishVoting {} -> "PlayersFinishVoting"
   TriggerCondition.GameBegins {} -> "GameBegins"
   TriggerCondition.PlayerRollsPlanarDie {} -> "PlayerRollsPlanarDie"
   TriggerCondition.TurnedUpOffDeck {} -> "TurnedUpOffDeck"

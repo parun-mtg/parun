@@ -209,6 +209,7 @@ import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Vote as Vote
 import qualified Parun.Types.VoteChoices as VoteChoices
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.VoteObjects as VoteObjects
 import qualified Parun.Types.VotePlayers as VotePlayers
 import qualified Parun.Types.Zone as Zone
@@ -2972,8 +2973,12 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
             _ | upToOne -> Nothing
             _ -> Just (NonEmpty.head listed)
       -- Each ballot is logged as it is cast, an object snapshotted as it is
-      -- voted for, and a secret vote's are revealed together once the last
-      -- is in, in voting order. Answered beside its voter.
+      -- voted for, and the vote is logged as finished once the last is in,
+      -- which reveals a secret one's. Answered beside its voter.
+      --
+      -- A seat with nothing to vote for did not vote (CR 101.3), and a vote
+      -- nobody cast never finished; one answering "up to one" with nothing did
+      -- (docs/decisions/whether-players-finish-voting-when-every-voter-abstains.md).
       cast ask = do
         let logged voter = do
               picked <- ask voter
@@ -2981,7 +2986,8 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
               Foldable.for_ ballot (Common.logBallot secret)
               pure ((voter, picked), ballot)
         ballots <- fmap Foldable.concat (Traversable.for voters (ballotsOf logged))
-        Monad.when secret (State.modify' (Event.recordEvent (GameEvent.VotesRevealed (Seq.fromList (Maybe.mapMaybe snd ballots)))))
+        let voted = Set.fromList (if upToOne then voters else Maybe.mapMaybe (fmap Ballot.voter . snd) ballots)
+        Monad.unless (Set.null voted) (State.modify' (Event.recordEvent (GameEvent.VoteFinished (VoteFinished.MkVoteFinished voted (Seq.fromList (Maybe.mapMaybe snd ballots)) secret))))
         pure (fmap fst ballots)
   case choices of
     VoteChoices.Objects objects -> do
@@ -2995,9 +3001,10 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
           -- 101.3).
           candidatesFor voter = filter (\oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source voter gs)) candidates
       case candidates of
-        -- CR 101.3: an empty list of choices, so nobody votes and nothing is bound.
-        [] -> pure ()
-        _ : _ -> do
+        -- CR 101.3: an empty list of choices, so nobody votes and nothing is
+        -- bound, unless the text lets a seat vote for nothing.
+        [] | not upToOne -> pure ()
+        _ -> do
           ballots <- fmap (fmap snd) . cast $ \voter -> ballotAmong voter (fmap BallotChoice.ForObject (candidatesFor voter))
           let tallyOf oid = Foldable.length (filter (== Just (BallotChoice.ForObject oid)) ballots)
               best = Foldable.maximum (0 : fmap tallyOf candidates)

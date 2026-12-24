@@ -43,6 +43,7 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.AttackerUnblocked as AttackerUnblocked
+import qualified Parun.Types.Ballot as Ballot
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.BecameAttached as BecameAttached
@@ -110,6 +111,7 @@ import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.OwnedZone as OwnedZone
 import qualified Parun.Types.PairwiseFrame as PairwiseFrame
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -156,6 +158,7 @@ import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
@@ -667,6 +670,20 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- CR 603.9: the player who lost. Unconditional given a match.
   (TriggerCondition.PlayerLosesGame _, GameEvent.LostTheGame loser) ->
     Binding.setTriggerPlayer loser Map.empty
+  -- CR 603.2 / 701.38a: "each opponent who voted for a choice you voted for" and
+  -- "... you didn't vote for", off this vote's ballots alone (Grudge Keeper's
+  -- ruling of 2014-05-29); an opponent with several votes can be in both
+  -- (Erestor of the Council's of 2023-06-16). A departed voter stays in: CR
+  -- 800.4i has a count find what they did, and an instruction skips them.
+  (TriggerCondition.PlayersFinishVoting, GameEvent.VoteFinished vote) ->
+    let -- An object by its id, since each ballot snapshots it anew.
+        choiceOf ballot = fmap ObjectSnapshot.object (Ballot.choice ballot)
+        (yours, others) = Seq.partition ((== you) . Ballot.voter) (VoteFinished.ballots vote)
+        mine = Set.fromList (Foldable.toList (fmap choiceOf yours))
+        theirs = Seq.filter (PlayerRelation.holds (Game.teams gs) PlayerRelation.Opponent you . Ballot.voter) others
+        (alike, apart) = Seq.partition (\ballot -> Set.member (choiceOf ballot) mine) theirs
+        votersOf ballots = Set.fromList (Foldable.toList (fmap Ballot.voter ballots))
+     in Binding.setVotedWithYou (votersOf alike) (Binding.setVotedOtherwise (votersOf apart) Map.empty)
   -- And a counted act, with its count under the event amount: Curator of Sun's
   -- Creation's "for the same value", The Temporal Anchor's "that many", Farideh,
   -- Devil's Chosen's highest result of a numbered roll, whose total goes under
@@ -1963,6 +1980,8 @@ eventBindingSlots cond = case cond of
   TriggerCondition.Visit -> Set.empty
   TriggerCondition.ChaosEnsues -> Set.empty
   TriggerCondition.DaytimeChanges -> Set.empty
+  -- Both bound given a match, either one possibly to nobody.
+  TriggerCondition.PlayersFinishVoting -> Set.fromList [Binding.votedWithYou, Binding.votedOtherwise]
   TriggerCondition.GameBegins -> Set.empty
   TriggerCondition.PlayerRollsPlanarDie _ -> Set.empty
   -- CR 701.32b's "that scheme" under a Matching subject, guaranteed given a
