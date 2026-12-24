@@ -1,0 +1,62 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Loran of the Third Path",
+            "label": "loran",
+            "ready": true
+          },
+          {
+            "card": "Laboratory Maniac"
+          }
+        ],
+        "library": [],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Laboratory Maniac"
+          }
+        ],
+        "library": [],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 2
+  },
+  "description": "CR 121.2c: alice activates Loran of the Third Path on bob's turn with both libraries empty, and bob, the active player, draws first and wins with Laboratory Maniac",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "bob"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Alice has a Laboratory Maniac too, so whoever draws first wins (CR 104.1).",
+  "timeline": [
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$loran"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

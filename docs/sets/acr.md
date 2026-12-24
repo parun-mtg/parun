@@ -35,8 +35,8 @@ Finished 2026-12-24.
 - Filed along the way: #15480 (a lint omitted freerunning costs), #15698,
   #15706 and #15710 (audit findings and weak scenarios). All closed.
 - Known defects, each described by an issue outside the set:
-  - Fall of the First Civilization has you draw first even on an opponent's
-    turn (#15576, open).
+  - Fall of the First Civilization had you draw first even on an opponent's
+    turn (#15576); closed since, so no longer a defect.
   - Bleeding Effect passed on only plain trample (#15580); closed by #15708,
     so no longer a defect.
 - Audits: 4 subagent audits, all of batch PRs; the 3 capability PRs and the 3

@@ -48,31 +48,17 @@
                                         "type": "Draw",
                                         "value": {
                                           "player": {
-                                            "type": "Relative",
-                                            "value": "You"
-                                          },
-                                          "quantity": {
-                                            "type": "Quotient",
-                                            "value": {
-                                              "divisor": {
-                                                "type": "Literal",
-                                                "value": 2
+                                            "type": "Together",
+                                            "value": [
+                                              {
+                                                "type": "Relative",
+                                                "value": "You"
                                               },
-                                              "quantity": {
+                                              {
                                                 "type": "InSlot",
-                                                "value": "thatDamage"
-                                              },
-                                              "rounding": "Down"
-                                            }
-                                          }
-                                        }
-                                      },
-                                      {
-                                        "type": "Draw",
-                                        "value": {
-                                          "player": {
-                                            "type": "InSlot",
-                                            "value": "became"
+                                                "value": "became"
+                                              }
+                                            ]
                                           },
                                           "quantity": {
                                             "type": "Quotient",
