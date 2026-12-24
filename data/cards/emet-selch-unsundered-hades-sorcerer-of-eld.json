@@ -277,6 +277,17 @@
             "value": {
               "destination": "Exile",
               "matching": {
+                "whatObject": {
+                  "type": "Or",
+                  "value": [
+                    {
+                      "type": "IsCard"
+                    },
+                    {
+                      "type": "IsToken"
+                    }
+                  ]
+                },
                 "whenDestination": "Graveyard",
                 "whoseObject": {
                   "type": "You"

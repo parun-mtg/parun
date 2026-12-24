@@ -10,8 +10,9 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 614.1a: which zone changes a redirect intercepts. Rest in Peace is
--- (Just Graveyard, Related AnyPlayer, And []) -- any object that would be put into a
--- graveyard from anywhere. `whenDestination` is compared against the event's
+-- (Just Graveyard, Related AnyPlayer, Or [IsCard, IsToken]) -- any card or token
+-- that would be put into a graveyard from anywhere, so no copy of a spell (CR
+-- 707.10). `whenDestination` is compared against the event's
 -- CURRENT destination, so a redirect NAMING a destination cannot re-fire on its
 -- own output even before CR 614.5 is consulted. A `Nothing` pattern has no such
 -- self-limit and rests on CR 614.5 alone: Parun.Engine.Event.Core.loop drops a

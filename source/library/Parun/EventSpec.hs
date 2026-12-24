@@ -288,7 +288,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
 
   -- CONTROL for Filter.Not Filter.IsToken. The same player, the same zone pair,
   -- the same funnel -- and a token, which Anafenza's "nontoken" excludes (CR
-  -- 111.6). Rest in Peace, whose pattern admits every object, exiles exactly this
+  -- 111.6). Rest in Peace, whose pattern admits a token, exiles exactly this
   -- token in the CR 704.5d case above.
   Spec.it s "CR 614.1a Anafenza does not exile an opponent's dying TOKEN creature" $ do
     anafenza <- S.printingOf s registry "Anafenza, the Foremost"
