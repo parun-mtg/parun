@@ -107,7 +107,11 @@
                                   "type": "IsSource"
                                 },
                                 {
-                                  "type": "WasCastFrom"
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Caster",
+                                    "relation": "You"
+                                  }
                                 }
                               ]
                             },
@@ -150,14 +154,64 @@
                               "type": "InHistory",
                               "value": {
                                 "type": "SpellCast",
-                                "value": "ThisGame"
+                                "value": "BeforeEvaluated"
                               }
                             }
                           }
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 1
+                          "value": 0
+                        }
+                      }
+                    },
+                    {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            "scope": {
+                              "type": "InHistory",
+                              "value": {
+                                "type": "SpellCast",
+                                "value": "ThisGame"
+                              }
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "HeldBy",
+                              "value": {
+                                "holder": "Controller",
+                                "relation": "You"
+                              }
+                            },
+                            "scope": {
+                              "type": "InHistory",
+                              "value": {
+                                "type": "SpellCast",
+                                "value": "ThisTurn"
+                              }
+                            }
+                          }
                         }
                       }
                     }

@@ -298,6 +298,9 @@ unbestowFrom before host = do
 -- a narrowed effect names the victim's characteristics ("creature spells you
 -- control can't be countered") and not only its controller.
 --
+-- A row on the spells its controller CAST (Thryx, the Sudden Storm) reaches every
+-- player and names the caster in its filter instead (Holder.Caster).
+--
 -- The typed question, so this module never sees a PlayerEffect constructor;
 -- Parun.Engine.PlayerEffect.cantBeCountered is where the casing lives.
 --

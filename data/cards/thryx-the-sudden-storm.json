@@ -72,20 +72,32 @@
             "type": "CantBeCountered",
             "value": {
               "countered": {
-                "type": "Measures",
-                "value": {
-                  "comparison": "AtLeast",
-                  "measure": "ManaValue",
-                  "operand": {
-                    "type": "Literal",
-                    "value": 5
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Caster",
+                      "relation": "You"
+                    }
+                  },
+                  {
+                    "type": "Measures",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measure": "ManaValue",
+                      "operand": {
+                        "type": "Literal",
+                        "value": 5
+                      }
+                    }
                   }
-                }
+                ]
               }
             }
           },
           "scope": {
-            "type": "You"
+            "type": "AnyPlayer"
           }
         }
       ],
