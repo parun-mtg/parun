@@ -47,7 +47,7 @@ endStepReward crown_ =
   Mint.trigger
     (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You))))
     ( Seq.singleton $ case crown_ of
-        Crown.Monarch -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing)
+        Crown.Monarch -> Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 1) Nothing Nothing Nothing Nothing)
         Crown.HeadChef -> Keyword.giftToken (PlayerRef.Relative PlayerRelation.You) TapState.Untapped Keyword.foodToken
     )
 

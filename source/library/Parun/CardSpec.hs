@@ -768,7 +768,7 @@ instantLine = spellLine CardType.Instant Set.empty []
 
 -- "You draw this many cards" -- the smallest payload an ability can carry.
 youDraw :: Integer -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-youDraw n = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal n) Nothing Nothing Nothing)
+youDraw n = Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal n) Nothing Nothing Nothing Nothing)
 
 -- "This object has [keyword]" as a static ability (CR 604.1), the smallest
 -- carrier Face.staticAbilities takes.
@@ -1055,7 +1055,7 @@ playerRefPositions =
         ("add-mana-pooled", Effect.AddMana (ManaAddition.MkManaAddition (plantedPlayer "amp") (ManaProduction.Pooled (ManaCount.MkManaCount (plantedPlayer "amp-pool") ManaFilter.Any)) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "amp", plantedPlayer "amp-pool"]),
         ("firebend", Effect.Firebend (ManaAddition.MkManaAddition (plantedPlayer "fb") (ManaProduction.AnyColor ColorSpread.OneColor) (Quantity.Type.Literal 1) ManaRetention.Ordinary Nothing Nothing Nothing False), [plantedPlayer "fb"]),
         ("search", Effect.Search (Search.MkSearch (plantedPlayer "se-searcher") (plantedPlayer "se-owner") Set.empty False Nothing (Filter.Type.And []) Seq.empty False SearchDestination.Battlefield Map.empty (Just (EntryController.Instructed (plantedPlayer "se-under"))) Nothing Nothing Nothing Nothing Set.empty False False Nothing CardSelection.ByChoice Nothing Nothing), [plantedPlayer "se-searcher", plantedPlayer "se-owner", plantedPlayer "se-under"]),
-        ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing), [plantedPlayer "dr"]),
+        ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing Nothing), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
@@ -6466,7 +6466,7 @@ effectFilters effect = case effect of
   -- canHostSubjects sweeps the same shape -- the lint is about the positions a
   -- card author can write, not about which of them the pool has used.
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ riders _ _ placement _ _) -> frame SourceHostFramed (objectRefFilters ref) <> frame Unframed (riderFilters ChosenEntryHostFramed riders <> Foldable.concatMap quantityFilters (Resolve.placementQuantities placement))
-  Effect.Draw (Draw.MkDraw _ quantity _ _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
+  Effect.Draw (Draw.MkDraw _ quantity _ _ _ _) -> frame ResolutionAmountFramed (quantityFilters quantity)
   -- The tally's Filter is a position a card author writes, so the lint reaches
   -- it: rule 729.1's "nonland card" is one of these, and Predict's chosen name
   -- another -- which is why the tally carries ResolvedMatchFramed.

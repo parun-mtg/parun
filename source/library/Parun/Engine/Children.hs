@@ -1360,7 +1360,7 @@ effectChildren c effect = case effect of
   Effect.Unattach ref -> fmap Effect.Unattach (onObjectRef c ref)
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref zone riders named origin placement duration shuffled) ->
     fmap Effect.MoveToZone (MoveToZone.MkMoveToZone <$> onObjectRef c ref <*> pure zone <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> pure origin <*> onPlacement c placement <*> traverse (onMoveDuration c) duration <*> pure shuffled)
-  Effect.Draw (Draw.MkDraw who quantity named drawers counted) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted)
+  Effect.Draw (Draw.MkDraw who quantity named drawers counted among) -> fmap Effect.Draw (Draw.MkDraw <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named <*> traverse (onSlot c) drawers <*> traverse (onSlot c) counted <*> traverse (onSlot c) among)
   Effect.Mill (Mill.MkMill who quantity tally named) -> fmap Effect.Mill (Mill.MkMill <$> onPlayer c who <*> onQuantity c quantity <*> traverse (millTallyChildren c) tally <*> traverse (onSlot c) named)
   Effect.Reveal (Reveal.MkReveal ref named revealer) -> fmap Effect.Reveal (Reveal.MkReveal <$> onObjectRef c ref <*> traverse (onSlot c) named <*> traverse (onPlayer c) revealer)
   Effect.FromOutsideTheGame (FromOutsideTheGame.MkFromOutsideTheGame count upTo destination filter_ reveal differentIn pick) ->

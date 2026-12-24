@@ -33,6 +33,7 @@
                       {
                         "type": "Draw",
                         "value": {
+                          "among": "drawn",
                           "player": {
                             "type": "Relative",
                             "value": "You"
@@ -40,8 +41,7 @@
                           "quantity": {
                             "type": "Literal",
                             "value": 3
-                          },
-                          "slot": "drawn"
+                          }
                         }
                       },
                       {

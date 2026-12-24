@@ -4446,7 +4446,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- gathers no pool.
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.And [Filter.Type.HasCardType CardType.Creature, Filter.Type.Measures (Measures.MkMeasures Measure.Power Comparison.AtLeast (Operand.OfEachOtherCandidate (OtherCandidates.MkOtherCandidates Measure.Power CandidateScope.SameController)))]
-        planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
+        planted = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching atom)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
     Spec.assertEqWith s "a planted atom in an entry trigger's filter is an offence" (otherCandidateCounts (CardSpec.survey planted)) (0, 1)
     -- And in a target slot's filter, and a chosen permanent's on the
     -- battlefield, but not in exile: chosenCandidates' exile arm never calls
@@ -4565,7 +4565,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "each names them by the trigger's target" (fmap (S.nameOf . Printing.card) offenders) []
     piker <- S.printingOf s registry "Goblin Piker"
     let attacking = Filter.Type.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.Opponent)
-        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
+        drawing reader = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = attacking})) (Effect.Draw (Draw.MkDraw reader (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
     Spec.assertBool s (offends (CardSpec.survey (drawing (PlayerRef.InSlot Binding.triggerPlayer)))) "a planted reader is an offence"
     Spec.assertBool s (not (offends (CardSpec.survey (drawing (PlayerRef.Relative PlayerRelation.You))))) "and a trigger reading nobody is not"
   -- A holder's player view is answerable only where Filter.Context.holderMatches
@@ -4988,7 +4988,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- A PERMANENT's trigger condition is source-framed, but CR 704.5n has
     -- unattached an Equipment before a CR 603.10a look-back is matched, so it
     -- is refused.
-    let onTrigger = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching buried)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))]}
+    let onTrigger = (S.combinedFace piker) {Face.triggeredAbilities = [CardSpec.oneEffectTrigger (TriggerCondition.Enters (EntersTrigger.matching buried)) (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))]}
     Spec.assertEqWith s "a trigger condition asking it is an offence too" (hostOfSourceCounts (CardSpec.survey onTrigger)) (0, 1)
     -- CastOffer.payingInstead carries SlotlessCostFramed and is paid framed by
     -- the OFFERED card (Parun.Engine.Resolve.Effect.offerCastOnce), so neither the
@@ -6580,7 +6580,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Hellish Rebuke's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace rebuke))) 1
     Spec.assertEqWith s "Takklemaggot's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace takklemaggot)) /= 0) True
     piker <- S.printingOf s registry "Goblin Piker"
-    let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing Nothing)
+    let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
         planted = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton draw)}
     Spec.assertEqWith s "an AtGrant outside a grant is seen" (unbakedAtGrants (CardSpec.survey planted)) 1
   -- CR 400.7's baked half of DurationEvent.BoundCardCast: the object a cost
@@ -6736,7 +6736,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.triggeredAbilities =
                     [ CardSpec.oneEffectTrigger
                         (TriggerCondition.Enters (EntersTrigger.matching buried))
-                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))
+                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))
                     ]
                 }
             ),
@@ -6991,7 +6991,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                 { Face.triggeredAbilities =
                     [ CardSpec.oneEffectTrigger
                         (TriggerCondition.Enters (EntersTrigger.matching buried))
-                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))
+                        (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))
                     ]
                 }
             ),
@@ -7196,7 +7196,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             { Face.triggeredAbilities =
                 [ CardSpec.oneEffectTrigger
                     (TriggerCondition.Enters (EntersTrigger.matching buried))
-                    (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing))
+                    (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing))
                 ]
             }
     Spec.assertEqWith
@@ -7381,9 +7381,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
               base {Face.triggeredAbilities = [(CardSpec.oneEffectTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) draw) {TriggeredAbility.intervening = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Comparison.AtLeast (Quantity.Type.Literal 1)))}]}
             )
           ]
-        draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing)
+        draw = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
         choosingAsItEnters quality = [PrintedReplacement.MkPrintedReplacement Nothing (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.ChooseQuality PlayerRelation.You quality))) Set.empty Nothing]
-        drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing)
+        drawing f = Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)) Nothing Nothing Nothing Nothing)
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
@@ -7521,7 +7521,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let counting tag =
           (S.combinedFace piker)
             { Face.spell =
-                Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing)))
+                Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.ManaSpent (ManaSpent.Tagged tag)) Nothing Nothing Nothing Nothing)))
             }
     Spec.assertBool s (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Legendary)))) "a count of mana from a legendary source is an offence"
     Spec.assertBool s (not (untaggedTagOffends (CardSpec.survey (counting (ProductionTag.Supertype Supertype.Snow))))) "and the same count from a snow source is not"
@@ -7594,7 +7594,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                   (Map.singleton slot (TargetSlot.required Pool.Spells Nothing))
                   ( Seq.fromList
                       [ Effect.Counter (Counter.MkCounter (ObjectRef.InSlot slot) Nothing Nothing Nothing),
-                        Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]]) Aggregation.Members)) Nothing Nothing Nothing)
+                        Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount scope (Filter.Type.And [Filter.Type.Or [Filter.Type.IsFaceDown]]) Aggregation.Members)) Nothing Nothing Nothing Nothing)
                       ]
                   )
             }

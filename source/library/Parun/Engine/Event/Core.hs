@@ -3347,7 +3347,9 @@ apply settle batch applied batchPrevented candidate event =
       -- its place, offered to every row but those already applied (CR 614.5)
       -- -- which is the card's own ruling that targeting yourself does nothing
       -- and loops nowhere. A row with no controller leaves the draw skipped, CR
-      -- 614.6's impossible instruction.
+      -- 614.6's impossible instruction. An instruction (CR 121.2a), so a row on
+      -- instructions reaches it (CR 616.1f): the scenario
+      -- quantum-riddler-adds-one-to-the-draw-notion-thief-takes proves it.
       --
       -- The draw's kind carries across, so a turn-based draw handed back to its
       -- own player is still the normal draw Chains of Mephistopheles exempts:
@@ -3355,7 +3357,7 @@ apply settle batch applied batchPrevented candidate event =
       -- two Plagiarizes "cancel each other out".
       DrawRewrite.YouDraw -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Foldable.for_ (ReplacementCandidate.controller candidate) (\you -> Caused.causedBy (Caused.substitutedCause candidate replaced) (drawSeries drawKind settle (Step.spentWith candidate applied) you 1))
+        Foldable.for_ (ReplacementCandidate.controller candidate) (\you -> Caused.causedBy (Caused.substitutedCause candidate replaced) (drawInstruction settle drawKind (Step.spentWith candidate applied) you 1))
         pure Nothing
       -- CR 614.6: Zur's Weirding's "they reveal it instead. Then any other
       -- player may pay 2 life. If a player does, put that card into its owner's
@@ -3365,8 +3367,8 @@ apply settle batch applied batchPrevented candidate event =
       -- is asked in APNAP order, each told the answers before theirs (CR 101.4,
       -- 101.4b), and every player who agreed pays (Dash Hopes' ruling: the
       -- remaining players still get the option). A player who cannot pay is not
-      -- asked (CR 118.3). An empty library reveals nothing and still asks (CR
-      -- 614.11).
+      -- asked (CR 118.3), nor one who has left the game (CR 800.4f). An empty
+      -- library reveals nothing and still asks (CR 614.11).
       --
       -- Paid, the card goes from the library to the graveyard: not drawn, and not
       -- milled (CR 701.17a's instruction is not printed). Unpaid, the event is
@@ -3388,7 +3390,7 @@ apply settle batch applied batchPrevented candidate event =
                   else pure PaymentDecision.Declines
               pure (earlier |> (payer, if decision == PaymentDecision.Pays then PayerAnswer.Paid cost Set.empty else PayerAnswer.Declined Set.empty))
         Foldable.traverse_ (Reveal.reveal RevealCause.Ordinary pid) revealed
-        answers <- Foldable.foldlM ask Seq.empty (filter (/= pid) (Game.apnapOrder gs))
+        answers <- Foldable.foldlM ask Seq.empty (filter (\x -> x /= pid && Foldable.elem x (Game.stillPlaying gs)) (Game.apnapOrder gs))
         let payers = do
               (payer, PayerAnswer.Paid {}) <- Foldable.toList answers
               pure payer
@@ -6752,12 +6754,14 @@ drawSeries first settle spent pid n =
 drawInstruction :: Settle.Settle -> DrawKind.DrawKind -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ()
 drawInstruction settle first spent pid n = Monad.void (drawInstructionReturning settle first spent pid n)
 
--- drawInstruction, answering the ids drawSeries answers: none where a row
--- replaced the instruction outright.
-drawInstructionReturning :: Settle.Settle -> DrawKind.DrawKind -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
+-- drawInstruction, answering whether the instruction ran at the count it was
+-- given, and the ids drawSeries answers: none where a row replaced it outright.
+drawInstructionReturning :: Settle.Settle -> DrawKind.DrawKind -> Set.Set CandidateId.CandidateId -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Bool, [ObjectId.ObjectId])
 drawInstructionReturning settle first spent pid n = do
   (outcome, _, _, _, _, _, _, applied) <- applyReplacementsFully settle Nothing Set.empty Map.empty spent (ProposedEvent.WouldPerform PlayerInstruction.DrawCards Nothing pid n)
-  maybe (pure []) (uncurry (drawSeries first settle applied)) (outcome >>= Replacement.asPerformed PlayerInstruction.DrawCards)
+  case outcome >>= Replacement.asPerformed PlayerInstruction.DrawCards of
+    Nothing -> pure (False, [])
+    Just (drawer, count) -> (,) (count == n) <$> drawSeries first settle applied drawer count
 
 -- `spent` is for a draw of an instruction (CR 614.5): the rows that already had
 -- their opportunity at the instruction, or at the event it replaces.

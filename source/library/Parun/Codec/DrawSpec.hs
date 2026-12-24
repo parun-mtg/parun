@@ -20,7 +20,7 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
     CommonSpec.assertCodec
       s
       Draw.codec
-      (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing)
+      (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Literal 2) Nothing Nothing Nothing Nothing)
       " {\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":2}} "
   Spec.it s "MkDraw, CR 121.1's drawn card remembered: the key is written" $
     CommonSpec.assertCodec
@@ -30,6 +30,7 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
           (PlayerRef.Relative PlayerRelation.You)
           (Quantity.Literal 1)
           (Just (SlotName.MkSlotName (Text.pack "drawn")))
+          Nothing
           Nothing
           Nothing
       )
@@ -44,6 +45,7 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
           Nothing
           (Just (SlotName.MkSlotName (Text.pack "drew")))
           Nothing
+          Nothing
       )
       " {\"drawers\":\"drew\",\"player\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
   Spec.it s "MkDraw, every card drawn this way remembered: the key is written" $
@@ -56,6 +58,20 @@ spec s = Spec.describe s "Parun.Codec.Draw" $ do
           Nothing
           Nothing
           (Just (SlotName.MkSlotName (Text.pack "drawn")))
+          Nothing
       )
       " {\"counted\":\"drawn\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":1}} "
+  Spec.it s "MkDraw, a resized instruction's cards remembered: the key is written" $
+    CommonSpec.assertCodec
+      s
+      Draw.codec
+      ( Draw.MkDraw
+          (PlayerRef.Relative PlayerRelation.You)
+          (Quantity.Literal 3)
+          Nothing
+          Nothing
+          Nothing
+          (Just (SlotName.MkSlotName (Text.pack "drawn")))
+      )
+      " {\"among\":\"drawn\",\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"quantity\":{\"type\":\"Literal\",\"value\":3}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Draw.codec
