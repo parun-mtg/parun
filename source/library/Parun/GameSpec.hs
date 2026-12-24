@@ -81,6 +81,7 @@ import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.OwnershipChange as OwnershipChange
+import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -1403,6 +1404,30 @@ mandatoryLoopBoardSpec s registry = Spec.describe s "a mandatory loop (CR 104.4b
         (after, _) = loopedTo 100 short
     Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
 
+  -- CR 733.6: Solemnity keeps undying's counter off Hidden Horror, so each time
+  -- alice declines to discard her Grizzly Bears it is sacrificed and returns
+  -- beside Mikaeus.
+  Spec.it s "CR 733.6 a loop asking only for an \"unless\" payment is a draw while it is declined" $ do
+    board <- hiddenHorrorLoop s registry
+    let short = Game.overBookkeeping (\x -> x {Bookkeeping.sinceQuestion = LoopTally.Type.empty}) (S.runningFor (LoopTally.orderedLoopLimit - 10) board)
+        (after, _) = loopedTo 100 short
+    Spec.assertEqWith s "CR 104.4b" (GameState.result after) (Just Result.Drawn)
+
+  -- Seeded short of the lower limit, which each offer keeps her from.
+  Spec.it s "CR 733.6 a declined \"unless\" payment gives the payer the longer limit" $ do
+    board <- hiddenHorrorLoop s registry
+    let (after, _) = loopedTo 100 (S.runningFor (LoopTally.mandatoryLoopLimit - 10) board)
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+
+  -- CR 104.4b: Erebos's "you may pay 2 life. If you do" is an optional action
+  -- CR 733.6 says nothing of, so declining it on every cycle draws nothing, at
+  -- the higher limit either.
+  Spec.it s "a loop offering \"you may pay. If you do\" is not a draw" $ do
+    board <- sporemoundLoop s registry S.bob ["Erebos, Bleak-Hearted"]
+    let short = Game.overBookkeeping (\x -> x {Bookkeeping.sinceQuestion = LoopTally.Type.empty}) (S.runningFor (LoopTally.orderedLoopLimit - 10) board)
+        (after, _) = loopedTo 100 short
+    Spec.assertEqWith s "bob wins by the concession" (GameState.result after) (Just (Result.Won S.bob))
+
   -- Twenty creatures enter at once beside alice's Impact Tremors: twenty
   -- triggers share one link, so a game ten links short of the limit plays them
   -- all out, and bob loses his last life to the twentieth.
@@ -1453,6 +1478,25 @@ sporemoundLoop s registry owner others = do
               }
         )
         (S.tapObject forestId gs1)
+    )
+
+-- alice's main phase as Hidden Horror enters beside her Solemnity and Mikaeus,
+-- the Unhallowed, one Grizzly Bears in her hand.
+hiddenHorrorLoop :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> m GameState.GameState
+hiddenHorrorLoop s registry = do
+  others <- traverse (S.printingOf s registry) ["Solemnity", "Mikaeus, the Unhallowed"]
+  bears <- S.printingOf s registry "Grizzly Bears"
+  horror <- S.printingOf s registry "Hidden Horror"
+  let beside = Foldable.foldl' (\g printing -> snd (S.addPermanent printing S.alice g)) (Setup.emptyGame S.bothPlayers) others
+  pure
+    ( Game.overTurn
+        ( \registers ->
+            registers
+              { TurnRegisters.phase = Phase.PrecombatMain,
+                TurnRegisters.remaining = Seq.empty
+              }
+        )
+        (snd (S.entersWithTrigger horror S.alice (snd (S.addHandCard bears S.alice beside))))
     )
 
 -- One priority window to its end, everyone passing and alice conceding at her
@@ -1547,6 +1591,41 @@ sinceQuestionSpec s registry = Spec.describe s "sinceQuestion (CR 104.4b)" $ do
     Spec.assertEqWith s "the menu is Pass and the mana ability, nothing else" (Foldable.length (Action.legalActions S.alice board)) 2
     Spec.assertEqWith s "alice was offered a choice" (longest after) 0
     Spec.assertEqWith s "and one no rule required of her" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 0
+
+  -- CR 733.6: the same offer declined and paid, by a discard that asks nothing.
+  Spec.it s "CR 733.6 an \"unless\" payment is an optional action once made, and not when declined" $ do
+    board <- hiddenHorrorLoop s registry
+    let answering :: PaymentDecision.PaymentDecision -> Prompt.Prompt r -> r
+        answering decision p = case p of
+          Prompt.ChooseToPay {} -> decision
+          _ -> S.identityAnswer p
+        after decision = S.runPure (answering decision) (S.runningFor 7 board) (Engine.placePendingTriggers *> Stack.resolveTop)
+        choice = LoopTally.Type.longest . Bookkeeping.sinceChoice . GameState.bookkeeping
+    Spec.assertEqWith s "declined, since a question" (longest (after PaymentDecision.Declines)) 0
+    Spec.assertEqWith s "declined, since a choice" (choice (after PaymentDecision.Declines)) 8
+    Spec.assertEqWith s "paid, since a choice" (choice (after PaymentDecision.Pays)) 0
+
+  -- bob, with a permanent and a card in hand, says which of Thornplate
+  -- Intimidator's two costs he would pay, and then declines to.
+  Spec.it s "CR 733.6 a choice of costs then declined is no optional action" $ do
+    intimidator <- S.printingOf s registry "Thornplate Intimidator"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let stocked = snd (S.addHandCard piker S.bob (snd (S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers))))
+        entered = snd (S.entersWithTrigger intimidator S.alice stocked)
+        after = S.runPure S.identityAnswer (S.runningFor 7 entered) (Engine.placePendingTriggers *> Stack.resolveTop)
+    Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 8
+    Spec.assertEqWith s "since a question" (longest after) 0
+    Spec.assertEqWith s "CR 118.12a bob, unpaid, loses 3 life" (S.lifeOf S.bob after) (Just 17)
+
+  -- CR 614.1a: Mox Diamond's entry is unmade when alice keeps her Mountain, and
+  -- her "you may" was still asked.
+  Spec.it s "an optional payment to enter counts though the entry is unmade" $ do
+    diamond <- S.printingOf s registry "Mox Diamond"
+    mountain <- S.printingOf s registry "Mountain"
+    let (diamondId, gs1) = S.addHandCard diamond S.alice (Setup.emptyGame S.bothPlayers)
+        after = S.runPure S.identityAnswer (S.runningFor 7 (snd (S.addHandCard mountain S.alice gs1))) (Event.changeZone Settle.none diamondId Zone.Battlefield)
+    Spec.assertEqWith s "since a choice" (LoopTally.Type.longest (Bookkeeping.sinceChoice (GameState.bookkeeping after))) 0
+    Spec.assertEqWith s "the Diamond is in the graveyard" (fmap Seq.length (Map.lookup S.alice (GameState.graveyard after))) (Just 1)
 
   -- CR 613.7m: alice must order the stamps of two permanents of hers, so only
   -- the tally a required ordering restarts is.

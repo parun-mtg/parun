@@ -2767,7 +2767,7 @@ jointOffer resolving source controller offer legal committed gate team = do
                 pure (payer, shareOf (part picked))
               offered payable pick =
                 let attempt failed = do
-                      decision <- if forced then pure PaymentDecision.Pays else Game.choose (Prompt.ChooseToPay decider asker resolving offer option Seq.empty)
+                      decision <- if forced then pure PaymentDecision.Pays else Game.chooseRestarting (Common.restartingOffer gate) (Prompt.ChooseToPay decider asker resolving offer option Seq.empty)
                       if decision /= PaymentDecision.Pays
                         then pure Nothing
                         else do
@@ -2960,12 +2960,12 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
 -- CR 101.4 / 608.2e: `payers`, in the order given, each choose and then all pay.
 -- `rehearse` asks one payer and makes their payment, told what the payers
 -- before them did; it is undone, so nobody chooses against another's payment
--- (CR 101.4a). Then each payment is made again from its answers, as ONE event
--- judged on the one board it began on (Event.asPartOf): a lone payer's too
--- where the offers are a loop's (`looped`), whose parts nobody orders. One the
--- others have since made fail asks its payer again (payAgain). `payOffers` and
--- `loopOffers` share it, each keeping what it needs of a payer's answers in
--- `x`.
+-- (CR 101.4a), but it was asked (Game.rollBackTo). Then each payment is made
+-- again from its answers, as ONE event judged on the one board it began on
+-- (Event.asPartOf): a lone payer's too where the offers are a loop's
+-- (`looped`), whose parts nobody orders. One the others have since made fail
+-- asks its payer again (payAgain). `payOffers` and `loopOffers` share it, each
+-- keeping what it needs of a payer's answers in `x`.
 --
 -- `joined` runs last inside that event, on the payments made: what follows from
 -- not paying, where it is no later action (Common.joinsPayments). The scenarios
@@ -2989,7 +2989,7 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
       ( \earlier payer -> do
           before <- State.get
           plan <- rehearse earlier payer
-          Monad.unless inTurn (State.put before)
+          Monad.unless inTurn (Game.rollBackTo before)
           pure (earlier |> (payer, plan))
       )
       Seq.empty

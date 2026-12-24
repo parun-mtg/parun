@@ -63,6 +63,7 @@ import qualified Parun.Engine.Forage as Forage
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
@@ -7165,6 +7166,10 @@ payGateAgreed resolving source controller offer earlier payer gate slots owed op
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
       causing = asCausedBy resolving source controller gs
+      -- Picking an option pays nothing yet where the payer can still refuse.
+      unsettled = case PayGate.obligation gate of
+        PayObligation.Optional -> PaymentDecision.Declines
+        PayObligation.Mandatory -> PaymentDecision.Pays
       payable = filter (\cost -> Cost.canPayReading slots (gateSubject resolving gate gs) payer source (total cost) causing) (gateOptionsFor resolving source payer options gs)
   if Foldable.notElem payer (Game.stillPlaying gs)
     then pure Nothing
@@ -7173,15 +7178,26 @@ payGateAgreed resolving source controller offer earlier payer gate slots owed op
         [] -> pure Nothing
         [only] -> pure (Just only)
         _ -> do
-          answer <- Game.choose (Prompt.ChooseCost (Decide.deciderFor payer gs) payer resolving (fmap Cost.untagged payable) earlier CostStep.Elsewhere)
+          answer <- Game.chooseRestarting (const (restartingOffer gate unsettled)) (Prompt.ChooseCost (Decide.deciderFor payer gs) payer resolving (fmap Cost.untagged payable) earlier CostStep.Elsewhere)
           pure (Foldable.find ((== answer) . Cost.untagged) payable)
       case picked of
         Nothing -> pure Nothing
         Just cost -> do
           decision <- case PayGate.obligation gate of
             PayObligation.Mandatory -> pure PaymentDecision.Pays
-            PayObligation.Optional -> Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer resolving offer cost earlier)
+            PayObligation.Optional -> Game.chooseRestarting (restartingOffer gate) (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer resolving offer cost earlier)
           pure (if decision == PaymentDecision.Pays then Just cost else Nothing)
+
+-- CR 104.4b: what an answer to a gate's offer restarts. Paying is an optional
+-- action, and so is declining "you may pay. If you do", but declining "[A] unless
+-- [B]" lets a loop go on as though [A] were mandatory (CR 733.6). The branch of
+-- the clause making the offer tells them apart (CR 118.12a).
+-- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
+restartingOffer :: PayGate.PayGate -> PaymentDecision.PaymentDecision -> Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
+restartingOffer gate decision = case (decision, PayGate.branch gate) of
+  (PaymentDecision.Declines, PayBranch.IfNotPaid) -> LoopTally.restartOrdered
+  (PaymentDecision.Declines, PayBranch.IfNonePaid) -> LoopTally.restartOrdered
+  _ -> LoopTally.restart
 
 -- CR 805.2: the one component a Jointly gate (Parun.Types.PayerGrouping)
 -- splits among the team, each sharer then paying from what they control: a

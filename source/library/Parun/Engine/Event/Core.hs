@@ -6245,7 +6245,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                       -- entry unmade as CR 701.27j's is below. A card that was already in the graveyard
                       -- stays there.
                       Just EntryRefusal.Unpaid -> do
-                        State.put unentered
+                        Game.rollBackTo unentered
                         State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.refusedEntries = fmap (Set.insert oid) (Scratch.refusedEntries (GameState.scratch g))}})
                         if fromZone == Zone.Graveyard then pure Seq.empty else changeZoneReturning settle oid Zone.Graveyard
                       -- CR 303.4g: an Aura with nothing to enchant "remains in its
@@ -6255,13 +6255,13 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                       -- Parun.CopySpec's Betrayal pair proves the stack branch, and
                       -- no test drives another origin.
                       Just EntryRefusal.Unhosted -> do
-                        State.put unentered
+                        Game.rollBackTo unentered
                         if fromZone == Zone.Stack then changeZoneReturning settle oid Zone.Graveyard else pure Seq.empty
                       -- CR 614.17d with CR 608.3e and CR 400.4a: the
                       -- EntryRestriction branch above's answer, for a permanent
                       -- that can't enter as it would exist.
                       Just EntryRefusal.Prohibited -> do
-                        State.put unentered
+                        Game.rollBackTo unentered
                         if fromZone == Zone.Stack then changeZoneReturning settle oid Zone.Graveyard else pure Seq.empty
                       -- CR 614.6 / 614.12: a battlefield-bound redirect, asked inside
                       -- the entry loop (Replacement.matchesPrinted), takes the card,
@@ -6302,7 +6302,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                   if refused
                     then pure (foldMap snd refusal)
                     else do
-                      State.put unentered
+                      Game.rollBackTo unentered
                       if fromZone == Zone.Stack then changeZoneReturning settle oid Zone.Graveyard else pure Seq.empty
                 else do
                   -- CR 709.5h: an ability that triggers on a door opening fires "regardless
