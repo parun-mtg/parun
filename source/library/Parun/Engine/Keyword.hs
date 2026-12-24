@@ -6828,6 +6828,9 @@ bushidoHalf condition n =
 -- Arming per payment is also CR 702.154d -- two enlist instances each fire for
 -- their own tap and no other.
 --
+-- Not implemented: CR 603.2d's additional times, which skip a reflexive entry
+-- though the creature has this ability (Roaming Throne) (#15462).
+--
 -- THE BONUS reads Binding.tappedPermanent, station's slot for the same question
 -- ("the tapped creature"), bound at the arming to the creature the cost tapped.
 -- CR 611.2d freezes it as the ability resolves, so a creature that has since

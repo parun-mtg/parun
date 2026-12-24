@@ -14,9 +14,10 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 -- revealed must be (Nicanzil, Current Conductor's "explores a land card"; no
 -- Filter asks nothing), who must have paid for it (Hibernation's End's "whenever
 -- you pay"; no relation asks nothing), which exert paragraph it was made through
--- (Glory-Bound Initiate's "when you do"; no name asks nothing), and per permanent or per batch (CR 603.2c) -- Teferi's
--- Imp's "whenever this creature phases out", The War Doctor's "whenever one or
--- more other permanents phase out".
+-- (Glory-Bound Initiate's "when you do"; no name asks nothing), and per
+-- permanent or per batch (CR 603.2c) -- Teferi's Imp's "whenever this creature
+-- phases out", The War Doctor's "whenever one or more other permanents phase
+-- out".
 data PermanentActsTrigger = MkPermanentActsTrigger
   { acted :: PermanentActed.PermanentActed (Maybe (Filter.Filter Keyword.Keyword)) () (Maybe PlayerRelation.PlayerRelation) (Maybe AbilityName.AbilityName) ActingPermanent.ActingPermanent,
     batching :: Batching.Batching
