@@ -333,6 +333,8 @@ library
     Parun.Codec.AttackWindowSpec
     Parun.Codec.Audience
     Parun.Codec.AudienceSpec
+    Parun.Codec.AwaitedEvent
+    Parun.Codec.AwaitedEventSpec
     Parun.Codec.Backup
     Parun.Codec.BackupSpec
     Parun.Codec.Ballot
@@ -3078,6 +3080,7 @@ library
     Parun.Types.AttackTrigger
     Parun.Types.AttackWindow
     Parun.Types.Audience
+    Parun.Types.AwaitedEvent
     Parun.Types.Backup
     Parun.Types.Ballot
     Parun.Types.BallotChoice

@@ -1580,6 +1580,23 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertEqWith s "the longest name wins" (tapped "Shocking Grasp") (Just (Question.Web.MkRead (ObjectId.MkObjectId 6)))
     Spec.assertEqWith s "newest turn first, its heading on top" (fmap snd (Foldable.toList (Log.newestFirst (Seq.fromList (zip [0 :: Int ..] [event "a", turn 1, event "b", event "c", turn 2, event "d"]))))) [turn 2, event "d", turn 1, event "c", event "b", event "a"]
 
+  Spec.it s "the log's heading says the latest entry, for a phone" $ do
+    let event = Log.MkEvent Log.MkMajor . Text.pack
+        turn = Log.MkTurn 1 S.alice
+        asked = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        within tag html = Html.search (Text.isPrefixOf (Text.pack tag) . Html.toText) html >>= \path -> Html.at path html
+        latest logged =
+          fmap Html.toText $
+            within "<section class=\"log-pane\"" (Question.Web.view Wording.unnamed asked Question.Web.blank {Question.Web.logged = Seq.fromList logged})
+              >>= within "<summary"
+              >>= within "<span class=\"latest\""
+        said t = Just (Text.pack ("<span class=\"latest\" aria-hidden=\"true\">" <> t <> "</span>"))
+    Spec.assertEqWith s "the later of two" (latest [turn, event "a", event "b"]) (said "b")
+    Spec.assertEqWith s "not a turn's heading" (latest [turn, event "a", Log.MkTurn 2 S.bob]) (said "a")
+    Spec.assertEqWith s "not a minor entry" (latest [turn, event "a", Log.MkEvent Log.MkMinor (Text.pack "b")]) (said "a")
+    Spec.assertEqWith s "a run of mana abilities" (latest [turn, event "a", Log.MkMana S.alice [Text.pack "Forest"]]) (said (Text.unpack (Log.sentence Wording.unnamed (Just S.alice) (Log.MkMana S.alice [Text.pack "Forest"]))))
+    Spec.assertEqWith s "nothing under headings alone" (latest [Log.MkPregame, turn]) Nothing
+
   Spec.it s "a priority offering only a pass, the hotseat's concession, and play or draw are answered unasked" $ do
     let gs = Setup.emptyGame S.bothPlayers
     Spec.assertEqWith s "pass" (Question.Web.automatic Question.Web.MkStandard (requestFor gs (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass]))) (Just (R.Number 0))
