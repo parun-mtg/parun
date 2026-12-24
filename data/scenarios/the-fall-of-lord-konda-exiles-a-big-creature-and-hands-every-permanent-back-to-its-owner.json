@@ -284,38 +284,6 @@
       "turn": 3
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1,
-            2
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 3
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1,
-            2,
-            3,
-            4
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 3
-    },
-    {
       "check": {
         "View": {
           "is": "alice",

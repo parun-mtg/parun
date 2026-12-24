@@ -2439,8 +2439,9 @@ cardKindChoiceReachesPlayer =
           ( do
               Effect.Proliferate (Just targeted) <- Foldable.toList (Mode.allEffects mode)
               named <- case AnotherCounter.slotStepOf targeted of
-                SlotStep.MkSlotStep named KindStep.AnotherOrRemoveOne -> [named]
-                SlotStep.MkSlotStep _ KindStep.Another -> []
+                Just (SlotStep.MkSlotStep named KindStep.AnotherOrRemoveOne) -> [named]
+                Just (SlotStep.MkSlotStep _ KindStep.Another) -> []
+                Nothing -> []
               pure (maybe True (Card.poolWithin Pool.Players . TargetSlot.pool) (Map.lookup named (Mode.targetSlots mode)))
           )
    in Foldable.any (Foldable.any offends . Modal.modes) . faceModals

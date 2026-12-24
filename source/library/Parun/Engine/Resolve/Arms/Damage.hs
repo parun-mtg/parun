@@ -402,7 +402,7 @@ pairFighters controller firsts seconds =
         else pairEach firsts seconds
 
 modifyTarget :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-modifyTarget resolving source controller legal chosen (ModifyTarget.MkModifyTarget duration modification ref each) = do
+modifyTarget resolving source controller legal chosen modify@(ModifyTarget.MkModifyTarget _ _ ref _) = do
   -- The affected objects are enumerated once, by the same sweep every
   -- ObjectRef-taking opcode uses. Nothing to affect (an illegal slot per CR
   -- 608.2b, a set that matched nothing) arrives as the empty list.
@@ -412,6 +412,12 @@ modifyTarget resolving source controller legal chosen (ModifyTarget.MkModifyTarg
   -- Mirkwood Trapper's "that player chooses an attacking creature. It gets
   -- +2/+0" is the reader.
   affected <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  State.modify' (modified resolving source controller legal modify affected)
+
+-- modifyTarget over the objects its reference named, as a state function:
+-- Parun.Engine.Resolve.wouldDestroyOf asks it of a board nothing resolved on.
+modified :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ModifyTarget.ModifyTarget (GrantedAbility.GrantedAbility Card.Type.Card) -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+modified resolving source controller legal (ModifyTarget.MkModifyTarget duration modification ref each) affected gs =
   -- CR 611.2c's third sentence: an effect modifying no characteristic and no
   -- controller (CR 613.11's layer, a classification) keeps a described group
   -- live, so a creature matching only later is in it, and the effect is stored
@@ -420,89 +426,88 @@ modifyTarget resolving source controller legal chosen (ModifyTarget.MkModifyTarg
   let live = case (ref, each) of
         (ObjectRef.EachMatching f, Nothing) | Projection.layer modification == Layer.Rules -> Just f
         _ -> Nothing
-  State.modify' $ \gs ->
-    case (live, Common.frozenAffected gs affected) of
-      (Nothing, []) -> gs
-      (_, targets) -> case Expiry.arm (Just resolving) legal controller source duration gs of
-        -- CR 611.2b: the duration never started, so nothing is stored.
-        Nothing -> gs
-        Just expiry ->
-          -- CR 611.2c: the swept ids are frozen into the stored effect, so the
-          -- set never changes afterwards, unless `live` kept it a class. ONE
-          -- effect over the whole set, which is one timestamp for CR 613.7 to
-          -- order.
-          --
-          -- CR 608.2h / 611.2d: the VALUE is locked here too, against the
-          -- SOURCE (CR 113.7a) and its controller, not an affected object.
-          -- CR 601.2b's announced X is read off `resolving` instead, since
-          -- only the ability object holds it. A quantity that cannot be
-          -- evaluated now is undetermined for good, so nothing is stored.
-          --
-          -- Through effectContext and NOT Filter.contextFor, so the resolution's
-          -- own slot bindings ride along: Rush of Blood's X is the power of the
-          -- creature in its own target slot, and a slotless context answers
-          -- Nothing and stores nothing at all.
-          --
-          -- With `each` named, CR 701.10b's "that creature's power" instead: the
-          -- freeze runs once per affected object with that object bound under
-          -- the name, and each gets an effect of its own value.
-          --
-          -- A name the modification states for the resolving ability's own
-          -- object is that object's ability as acquired beside it
-          -- (Binding.nameAsRead), so an acquired Gliding Licid's "loses this
-          -- ability" names that ability alone; a name stated for another
-          -- object stays as written. A REGRESSION FENCE: the Licid's attach
-          -- re-timestamps the grant past the removal (CR 613.7e), so no
-          -- board observes the qualified name.
-          let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-              asRead = case modification of
-                Modification.LoseNamedAbility name | targets == [source] -> Modification.LoseNamedAbility (Binding.nameAsRead (Slots.resolvingAbilityName resolving gs) name)
-                _ -> modification
-              freezeFor objs ctx = (objs, Projection.freezeQuantities (Slots.effectViewOf resolving source legal gs) gs resolving source ctx asRead)
-              frozenSets = case each of
-                Nothing -> [freezeFor targets context]
-                Just slot -> fmap (\t -> freezeFor [t] (Slots.effectContextNaming slot t gs resolving controller source legal (Slots.slotBindings resolving gs))) targets
-              -- CR 113.11: a part adding a keyword is not created for an
-              -- object that can't have it now, and never comes back. The
-              -- scenario archetype-of-courage/cr-113-11-a-resolved-grant-is-not-created-and-stays-gone-after-the-archetype-leaves
-              -- proves it.
-              store swept g m = case (live, Projection.admitting gs m swept) of
-                (Nothing, []) -> g
-                (_, objs) -> stored objs g m
-              stored objs g m =
-                let (ts, g1) = Game.freshTimestamp g
-                    eff =
-                      ContinuousEffect.MkContinuousEffect
-                        { ContinuousEffect.source = source,
-                          ContinuousEffect.timestamp = ts,
-                          ContinuousEffect.expiry = expiry,
-                          ContinuousEffect.modification = m,
-                          ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (Affected.Matching . Common.liveClass legal resolving controller source gs) live
-                        }
-                 in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
-              -- CR 608.2h: a granted ability's AtGrant seats are fixed now,
-              -- Hellish Rebuke's caster among them; its scenarios prove it.
-              storeSet g (objs, frozen) = case frozen of
-                Nothing -> g
-                Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
-              -- CR 109.5 / 602.1b: a reference to who may activate a granted
-              -- ability, written outside its quotes, is the grant's own text,
-              -- so its "you" is this resolution's controller (Martyrdom's
-              -- "Only you"), baked now as the seat it names. data/scenarios'
-              -- Martyrdom files prove it.
-              --
-              -- Unprinted: a reference naming several players or none stays
-              -- unbaked, read from the receiver's controller, and a static
-              -- grant's is never baked. Parun.AbilitySlotLintSpec's "CR 602.1b
-              -- no card grants an activated ability whose activator names
-              -- other than you" keeps both out of card data.
-              bakeActivator m = case m of
-                Modification.GainAbility (GrantedAbility.Activated a)
-                  | Activator.Player who <- ActivatedAbility.activator a,
-                    [p] <- Slots.playerRefPlayers legal resolving source controller gs who ->
-                      Modification.GainAbility (GrantedAbility.Activated a {ActivatedAbility.activator = Activator.Player (PlayerRef.Specific p)})
-                _ -> m
-           in Foldable.foldl' storeSet gs frozenSets
+   in case (live, Common.frozenAffected gs affected) of
+        (Nothing, []) -> gs
+        (_, targets) -> case Expiry.arm (Just resolving) legal controller source duration gs of
+          -- CR 611.2b: the duration never started, so nothing is stored.
+          Nothing -> gs
+          Just expiry ->
+            -- CR 611.2c: the swept ids are frozen into the stored effect, so the
+            -- set never changes afterwards, unless `live` kept it a class. ONE
+            -- effect over the whole set, which is one timestamp for CR 613.7 to
+            -- order.
+            --
+            -- CR 608.2h / 611.2d: the VALUE is locked here too, against the
+            -- SOURCE (CR 113.7a) and its controller, not an affected object.
+            -- CR 601.2b's announced X is read off `resolving` instead, since
+            -- only the ability object holds it. A quantity that cannot be
+            -- evaluated now is undetermined for good, so nothing is stored.
+            --
+            -- Through effectContext and NOT Filter.contextFor, so the resolution's
+            -- own slot bindings ride along: Rush of Blood's X is the power of the
+            -- creature in its own target slot, and a slotless context answers
+            -- Nothing and stores nothing at all.
+            --
+            -- With `each` named, CR 701.10b's "that creature's power" instead: the
+            -- freeze runs once per affected object with that object bound under
+            -- the name, and each gets an effect of its own value.
+            --
+            -- A name the modification states for the resolving ability's own
+            -- object is that object's ability as acquired beside it
+            -- (Binding.nameAsRead), so an acquired Gliding Licid's "loses this
+            -- ability" names that ability alone; a name stated for another
+            -- object stays as written. A REGRESSION FENCE: the Licid's attach
+            -- re-timestamps the grant past the removal (CR 613.7e), so no
+            -- board observes the qualified name.
+            let context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+                asRead = case modification of
+                  Modification.LoseNamedAbility name | targets == [source] -> Modification.LoseNamedAbility (Binding.nameAsRead (Slots.resolvingAbilityName resolving gs) name)
+                  _ -> modification
+                freezeFor objs ctx = (objs, Projection.freezeQuantities (Slots.effectViewOf resolving source legal gs) gs resolving source ctx asRead)
+                frozenSets = case each of
+                  Nothing -> [freezeFor targets context]
+                  Just slot -> fmap (\t -> freezeFor [t] (Slots.effectContextNaming slot t gs resolving controller source legal (Slots.slotBindings resolving gs))) targets
+                -- CR 113.11: a part adding a keyword is not created for an
+                -- object that can't have it now, and never comes back. The
+                -- scenario archetype-of-courage/cr-113-11-a-resolved-grant-is-not-created-and-stays-gone-after-the-archetype-leaves
+                -- proves it.
+                store swept g m = case (live, Projection.admitting gs m swept) of
+                  (Nothing, []) -> g
+                  (_, objs) -> stored objs g m
+                stored objs g m =
+                  let (ts, g1) = Game.freshTimestamp g
+                      eff =
+                        ContinuousEffect.MkContinuousEffect
+                          { ContinuousEffect.source = source,
+                            ContinuousEffect.timestamp = ts,
+                            ContinuousEffect.expiry = expiry,
+                            ContinuousEffect.modification = m,
+                            ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (Affected.Matching . Common.liveClass legal resolving controller source gs) live
+                          }
+                   in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
+                -- CR 608.2h: a granted ability's AtGrant seats are fixed now,
+                -- Hellish Rebuke's caster among them; its scenarios prove it.
+                storeSet g (objs, frozen) = case frozen of
+                  Nothing -> g
+                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
+                -- CR 109.5 / 602.1b: a reference to who may activate a granted
+                -- ability, written outside its quotes, is the grant's own text,
+                -- so its "you" is this resolution's controller (Martyrdom's
+                -- "Only you"), baked now as the seat it names. data/scenarios'
+                -- Martyrdom files prove it.
+                --
+                -- Unprinted: a reference naming several players or none stays
+                -- unbaked, read from the receiver's controller, and a static
+                -- grant's is never baked. Parun.AbilitySlotLintSpec's "CR 602.1b
+                -- no card grants an activated ability whose activator names
+                -- other than you" keeps both out of card data.
+                bakeActivator m = case m of
+                  Modification.GainAbility (GrantedAbility.Activated a)
+                    | Activator.Player who <- ActivatedAbility.activator a,
+                      [p] <- Slots.playerRefPlayers legal resolving source controller gs who ->
+                        Modification.GainAbility (GrantedAbility.Activated a {ActivatedAbility.activator = Activator.Player (PlayerRef.Specific p)})
+                  _ -> m
+             in Foldable.foldl' storeSet gs frozenSets
 
 -- CR 608.2d: a word swap is not among CR 601.2b-d's announcements, so the
 -- choice is made here, as the effect applies. Observable: a countered Magical
@@ -860,7 +865,9 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         | Seq.null descriptions = filter_
         | otherwise = Filter.Type.And [filter_, Filter.Type.Or (Foldable.toList descriptions)]
       fits searcher g oid = Filter.matches (searchContext g) (viewOfCandidate searcher g oid)
-      matches1 searcher g oid = fits searcher g oid admits
+      -- CR 608.2d: a put's pick offers no card that can't enter
+      -- (Common.mayBePut).
+      matches1 searcher g oid = fits searcher g oid admits && Common.mayBePut resolving source controller legal zones destination underRef searcher oid g
       described searcher g = Common.matchDescriptions (fits searcher g) descriptions
       -- CR 400.2: the library and the hand are the hidden zones. CR 701.23b,
       -- CR 701.23c and CR 701.23d are each scoped to a hidden zone, so this is

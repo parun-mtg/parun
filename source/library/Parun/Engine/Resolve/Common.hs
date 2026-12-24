@@ -583,7 +583,9 @@ applyClauseEffects resolving source applyOne =
 -- A clause's instructions (applyClauseEffects), one CR 608.2f event where the
 -- clause says they are (Clause.simultaneous): a loop pass's bracket, board and
 -- aftermath (Parun.Engine.Resolve.Arms.Zones.forEach). The scenarios named for
--- Goblin Welder prove it.
+-- Goblin Welder prove it, and
+-- cr-608-2f-reins-of-power-leaves-purphoros-turned-on-by-the-creatures-it-takes
+-- for control.
 applyClause ::
   Settle.Settle ->
   ObjectId.ObjectId ->
@@ -597,6 +599,9 @@ applyClause settle resolving source applyOne clause =
         then do
           board <- State.get
           Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\effect -> applyOne effect <* Event.noteDeparted))
+          -- A regression fence: no card tells Reins of Power's two control
+          -- effects at two timestamps from one.
+          State.modify' (asOneControlEffect board)
           Settle.entryEffects settle (const True)
           observeAction settle (Just resolving)
           State.modify' Trigger.fileBoards
@@ -673,25 +678,29 @@ choosesAnyNumber effect =
           RemovalCount.All -> False
         _ -> False
 
--- CR 608.2f: does this instruction's action reach the destroy, the sacrifice or
--- the MoveToZone funnel, each of which reads the board the action began on?
+-- CR 608.2f: does this instruction's action reach the destroy, the sacrifice,
+-- the MoveToZone or the control (installControl) funnel, each of which reads the
+-- board the action began on?
 readsOneBoard :: Effect.Effect card ability -> Bool
 readsOneBoard effect = case effect of
   Effect.Destroy {} -> True
+  Effect.GainControl {} -> True
   Effect.MoveToZone {} -> True
   Effect.Sacrifice {} -> True
   Effect.PlayerSacrifices {} -> True
   _ -> False
 
 -- CR 608.2f: run `act`, a loop's one action over all its members, against the
--- one board it began on, where it destroys, sacrifices or moves: each
--- permanent's last known information (CR 608.2h), the replacements and entry
+-- one board it began on, where it destroys, sacrifices, moves or gives control:
+-- each permanent's last known information (CR 608.2h), the replacements and entry
 -- prohibitions in force and the hosts an Aura may take are the ones from before
 -- any member's went, or from the start of the event the loop is itself part of
 -- (joinsPayments). The Giant Albatross and Oath of Lim-Dûl scenarios ending
 -- neither-was-alone and neither-attacker-was-alone prove it, and for a move
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
--- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
+-- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth,
+-- and for control
+-- cr-608-2f-guardian-beast-given-away-first-still-keeps-its-controllers-artifact.
 --
 -- A loss or gain of life, a loss of the game, a placement of counters or an
 -- attachment is pooled instead
@@ -742,9 +751,10 @@ poolFor effect = case effect of
   _ -> Nothing
 
 -- CR 608.2f: does a loop's pass over this instruction come out the same in any
--- order, since it happens for every member at once (poolFor) and asks nothing
--- as each part joins? An instruction whose reference might ask keeps the
--- order's prompt.
+-- order, since it happens for every member at once (poolFor, or a control
+-- change recording nothing for its own member: asOneControlEffect) and asks
+-- nothing as each part joins? An instruction whose reference might ask keeps
+-- the order's prompt.
 orderless :: Effect.Effect card ability -> Bool
 orderless effect =
   let swept ref = case ref of
@@ -760,7 +770,10 @@ orderless effect =
         Effect.AttachAll {} -> True
         Effect.AttachTarget {} -> True
         _ -> False
-   in Maybe.isJust (poolFor effect) && not asks && Foldable.all swept (Slots.effectObjectRefs effect)
+      together = case effect of
+        Effect.GainControl gain -> Maybe.isNothing (GainControl.slot gain)
+        _ -> Maybe.isJust (poolFor effect)
+   in together && not asks && Foldable.all swept (Slots.effectObjectRefs effect)
 
 -- Run `act` with `pool` open, then `settling` over what it put there, with the
 -- pool closed again.
@@ -850,8 +863,9 @@ settledParts parts settled =
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
 -- choices to agree with the funnel's (Event.sacrificeIn), for a move's
--- picks, hosts and entries (Arms.Zones.moveToZone), and for damage's amount and
--- source (Arms.Damage.dealDamage): the enclosing event's
+-- picks, hosts and entries (Arms.Zones.moveToZone), for damage's amount and
+-- source (Arms.Damage.dealDamage), and for what a control change takes
+-- (Arms.Counters.gainControl): the enclosing event's
 -- where one is open (onOneBoard), else the live one. What the resolution has
 -- bound since is read live, off the resolving object (bindAmountSlot). A permanent the action already took is still
 -- on it, so a caller offering a choice drops those (stillPresent). The scenarios
@@ -1366,6 +1380,33 @@ canEnter resolving source controller legal entry target g =
         Nothing -> False
       refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
    in not barred && not staysPut && not refused && not hostless
+
+-- CR 608.2d: may an Effect.Search naming no library, which is a card's "put"
+-- rather than a search (CR 701.23b), offer the card? Not where it would put it
+-- onto the battlefield and it can't enter (canEnter), under the player the card
+-- names or else the searcher (CR 110.2a). A search of a library finds the card
+-- all the same (CR 701.23a), and so does a put attached to a fixed host:
+-- Danitha, Benalia's Hope's ruling (2022-09-09) lets a card that can't be
+-- attached to her be chosen. Shared by the Search arm and effectIsImpossible, so
+-- the offer and the pick cannot disagree. The scenario
+-- cr-608-2d-swift-warkite-under-grafdiggers-cage-offers-only-the-hand-s-creature
+-- proves it.
+mayBePut ::
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  PlayerId.PlayerId ->
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  Set.Set Zone.Zone ->
+  SearchDestination.SearchDestination ->
+  Maybe EntryController.EntryController ->
+  PlayerId.PlayerId ->
+  ObjectId.ObjectId ->
+  GameState.GameState ->
+  Bool
+mayBePut resolving source controller legal zones destination under searcher oid gs =
+  let riders = EntryRiders.defaultValue {EntryRiders.under = Maybe.fromMaybe (EntryController.Instructed (PlayerRef.Specific searcher)) under}
+      puts = Foldable.elem destination [SearchDestination.Battlefield, SearchDestination.BattlefieldTapped]
+   in Set.member Zone.Library zones || not puts || canEnter resolving source controller legal riders oid gs
 
 -- CR 608.2d: the view with Filter.View.canEnterBattlefield answered, canEnter
 -- asked with the default riders under each player still in the game.
@@ -4622,9 +4663,11 @@ effectIsImpossible asked resolving source controller legal gs effect =
         --
         -- Naming no library, it is a card's "put" from a hand or graveyard
         -- rather than a search (CR 701.23b), so one that must take a card is
-        -- impossible where none matches. The scenario
+        -- impossible where none matches or none that does can enter (mayBePut). The
+        -- scenarios
         -- cr-608-2d-nahiri-the-lithomancer-offers-no-equipment-from-an-empty-hand-and-graveyard
-        -- proves it. Not judged where the filter reads a slot a sibling
+        -- and cr-608-2d-dread-tiller-under-worms-of-the-earth-offers-no-put
+        -- prove them. Not judged where the filter reads a slot a sibling
         -- instruction has yet to bind, a regression fence: Nissa of Shadowed
         -- Boughs binds her number of lands a clause ahead.
         Effect.Search payload ->
@@ -4636,8 +4679,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
                   ref -> named ref
                 pure (searcher, owner)
               forbidden (searcher, owner) = PlayerEffect.prohibitsSearching searcher owner controller gs
-              matching owner zone = filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (Search.filter payload)) (Game.cardsIn zone owner gs)
-              nothingToPut (_, owner) = Foldable.all (Foldable.null . matching owner) (Search.zones payload)
+              puttable searcher oid = Filter.matches context (Projection.viewOfObject oid gs) (Search.filter payload) && mayBePut resolving source controller legal (Search.zones payload) (Search.destination payload) (Search.under payload) searcher oid gs
+              nothingToPut (searcher, owner) = Foldable.all (\zone -> not (Foldable.any (puttable searcher) (Game.cardsIn zone owner gs))) (Search.zones payload)
               mustPut = not (Search.upTo payload) && Foldable.any positive (Search.quantity payload)
               judged = Foldable.all bound (Map.keys (Slots.filterSlotsOf (Search.filter payload)))
            in not (Search.outsideTheGame payload)
@@ -5300,8 +5343,8 @@ logBallot secret ballot = do
 
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`. The
 -- Effect.Proliferate arm's body, once per proliferate its CR 614.1a
--- replacements left standing.
-proliferateOnce :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+-- replacements left standing, answering the permanents that got a counter.
+proliferateOnce :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
 proliferateOnce source controller = do
   gs <- State.get
   let reach = Plane.rangePerspective source controller gs
@@ -5314,19 +5357,23 @@ proliferateOnce source controller = do
       -- 801.18's planar source.
       permanents = filter (\oid -> not (Foldable.null (objectKinds gs oid)) && Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach) onBattlefield
       players = filter (not . Foldable.null . playerKinds gs) everyone
-  Monad.unless (Foldable.null permanents && Foldable.null players) $ do
-    (pickedPermanents, pickedPlayers) <-
-      Game.choose (Prompt.ChooseProliferate (Decide.deciderFor controller gs) controller permanents players)
-    -- FILTERED, NOT TRUSTED: an answer naming something not offered is dropped.
-    giveAnotherOfEachKind
-      source
-      controller
-      gs
-      (filter (\oid -> Set.member oid pickedPermanents) permanents)
-      (filter (\pid -> Set.member pid pickedPlayers) players)
+  given <-
+    if Foldable.null permanents && Foldable.null players
+      then pure []
+      else do
+        (pickedPermanents, pickedPlayers) <-
+          Game.choose (Prompt.ChooseProliferate (Decide.deciderFor controller gs) controller permanents players)
+        -- FILTERED, NOT TRUSTED: an answer naming something not offered is dropped.
+        giveAnotherOfEachKind
+          source
+          controller
+          gs
+          (filter (\oid -> Set.member oid pickedPermanents) permanents)
+          (filter (\pid -> Set.member pid pickedPlayers) players)
   -- "Whenever you proliferate" fires even when nothing was chosen (Tekuthal,
   -- Inquiry Dominus's ruling), so the event is recorded outside the guard.
   State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Proliferate controller)))
+  pure given
 
 -- CR 122.1: the kinds of counter on a permanent, and on a player, in `gs`.
 objectKinds :: GameState.GameState -> ObjectId.ObjectId -> [CounterKind.CounterKind Keyword.Type.Keyword]
@@ -5338,8 +5385,9 @@ playerKinds gs pid = foldMap (Map.keys . Map.filter (> 0) . Player.counters) (Ma
 -- Give each permanent and player one more counter of each kind it bears in
 -- `before` (CR 608.2h: read before any lands), `controller`'s effect of
 -- `source` doing it: the Effect.Proliferate arm's placement, chosen (CR
--- 701.34a) or targeted.
-giveAnotherOfEachKind :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game ()
+-- 701.34a) or targeted. Answers the permanents the funnel settled at least one
+-- counter on, PutCounters.slot's reading.
+giveAnotherOfEachKind :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game [ObjectId.ObjectId]
 giveAnotherOfEachKind source controller before permanents players = do
   -- CR 701.34b: a kind a team shares (Game.counterSharers, Two-Headed Giant's
   -- poison) gets one additional counter however many of its members were
@@ -5370,8 +5418,9 @@ giveAnotherOfEachKind source controller before permanents players = do
   -- and data/scenarios/all-will-be-one-joins-a-players-counter-kinds-and-splits-players-under-urzas-armor.json
   -- prove it.
   Event.simultaneously $ do
-    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents))
+    landed <- Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents)
     Event.putPlayerCounters (fmap (\pid -> (pid, Map.singleton (CounterCause.ByEffect controller) (Map.fromList (fmap (\(_, kind) -> (kind, 1)) (filter ((== pid) . fst) given))))) (ListUtils.nubOrd (fmap fst given)))
+    pure (fmap fst (filter ((> 0) . Foldable.sum . snd) (zip permanents landed)))
 
 -- CR 603.7c: stamp the land an earthbend animated onto the resolving object, so
 -- the environment the arming opcode captures next carries it. Parun.Engine.Earthbend's
@@ -6569,8 +6618,10 @@ exploreOne settle resolving oid = do
 -- 701.50c), the board filed between them for CR 603.4 and CR 603.8 --
 -- between-instructions' cr-701-* scenarios prove it. The last one's is filed as
 -- the instruction ends (Resolve.Effect.applyEffectWith).
-inTurn :: [Game.Type.Game ()] -> Game.Type.Game ()
-inTurn = Foldable.sequence_ . List.intersperse (State.modify' Trigger.fileBoards)
+inTurn :: [Game.Type.Game a] -> Game.Type.Game [a]
+inTurn steps = case steps of
+  [] -> pure []
+  first : rest -> (:) <$> first <*> traverse (State.modify' Trigger.fileBoards *>) rest
 
 -- CR 701.50d: one permanent's connive N. Rule 701.50a's bare connive is this
 -- with N of one, so there is no second road.
@@ -6657,15 +6708,15 @@ frozenAffected gs = filter (\oid -> Map.member oid (GameState.objects gs) && not
 -- CR 613.1b / 611.2c: install a layer-2 control effect giving `recipient` the
 -- objects `ref` names, for `duration` -- GainControl's arm. `mSlot` takes the
 -- objects the stored effect affects (CR 608.2c), `recipient`'s own among them
--- (the Mob Rule ruling of 2014-11-24).
--- data/scenarios/broadcast-takeover-steals-untaps-and-hastes-every-artifact-alices-opponents-control.json
--- and data/scenarios/mob-rule-untaps-and-hastes-every-big-creature-alices-own-included.json
--- are the proof.
-installControl :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Duration.Duration -> ObjectRef.ObjectRef -> Maybe SlotName.SlotName -> GameState.GameState -> GameState.GameState
-installControl legal resolving controller source recipient duration ref mSlot gs =
+-- (the Mob Rule ruling of 2014-11-24). `board` is the one the action began on
+-- (actionBoard), which names the objects and says what bars them (CR 608.2f).
+-- data/scenarios/mob-rule-untaps-and-hastes-every-big-creature-alices-own-included.json
+-- is the proof.
+installControl :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Duration.Duration -> ObjectRef.ObjectRef -> Maybe SlotName.SlotName -> GameState.GameState -> GameState.GameState -> GameState.GameState
+installControl legal resolving controller source recipient duration ref mSlot board gs =
   -- Enumerated ONCE by the shared sweep; a player recipient, an illegal slot
   -- (CR 608.2b) and a set that matched nothing all change nothing.
-  case controllable recipient gs (frozenAffected gs (Slots.objectRefObjects legal resolving controller source gs ref)) of
+  case controllable recipient board (frozenAffected gs (Slots.objectRefObjects legal resolving controller source board ref)) of
     [] -> gs
     targets
       -- CR 800.4b: an object doesn't change to the control of a player who has

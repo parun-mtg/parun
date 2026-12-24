@@ -1579,22 +1579,23 @@ applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b / 205.1a's set: every copied subtype of the clause's own families
   -- goes and the clause's come in, so a Food is no Treasure
   -- (shelob-child-of-ungoliant-s-copy-of-goldhound-is-a-food-and-no-treasure).
-  -- Over creature types, CR 707.9d strips the abilities that would define them:
-  -- changeling (CR 702.73a), which
-  -- dino-dna-copies-drop-the-copied-land-type-and-changeling proves, and a
-  -- characteristic-defining static ability, which
+  -- Whichever subtypes it states, CR 707.9d strips the abilities that would
+  -- define them: changeling (CR 702.73a), which
+  -- dino-dna-copies-drop-the-copied-land-type-and-changeling and, over a Food,
+  -- cr-707-9d-urza-s-copy-of-shelob-s-food-from-a-changeling-is-only-a-food-soldier
+  -- prove, and a characteristic-defining static ability, which
   -- the-scarab-god-s-copies-of-stonework-packbeast-and-mistform-ultimus-are-only-zombies
   -- proves.
   CopyException.SetSubtypes subtypes ->
     let families = foldMap Subtype.correlatedCardTypes subtypes
         set = snapshot {PC.subtypes = Set.union subtypes (Set.filter (Set.disjoint families . Subtype.correlatedCardTypes) (PC.subtypes snapshot))}
-     in if Foldable.any Subtype.isCreatureType subtypes
-          then
+     in if Set.null subtypes
+          then set
+          else
             set
               { PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords set),
                 PC.staticAbilities = filter (not . definesCreatureTypes) (PC.staticAbilities set)
               }
-          else set
   -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't legendary"
   -- (Multiversal Recruitment), so a DIFFERENCE rather than an empty set -- the
   -- clause names one supertype and a copy of a snow legendary permanent is still

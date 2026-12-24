@@ -56,6 +56,11 @@ data Scratch = MkScratch
     -- record as their cause. Nothing outside one, and inside a cost's payment outside a
     -- resolution (Parun.Engine.Cost.payComponent).
     causing :: !(Maybe Cause.Cause),
+    -- | CR 601.2h / 602.2b: the spell or ability whose cost is being paid
+    -- (Event.payingFor), which `causing` leaves out and a life change or draw
+    -- in its cost takes as its cause (Parun.Engine.Game.gainOrDrawCause). Nothing
+    -- outside such a payment.
+    payingFor :: !(Maybe Cause.Cause),
     -- | CR 701.8a / 701.21a: the permanent whose destruction or sacrifice is
     -- moving it, and which of the two (Parun.Engine.Event.Core.removing), which
     -- Moved.removal records. Nothing outside one.
@@ -98,10 +103,10 @@ data Scratch = MkScratch
     -- resolves, which a count its entry makes reads the cast off before the
     -- move is logged (Quantity.Convokers). Empty at every priority window.
     enteringSpells :: !(Map.Map ObjectId.ObjectId ObjectId.ObjectId),
-    -- | CR 614.12 / 608.2f: the zone each permanent that has entered so far in
-    -- the Event.arrivingTogether scope under way left, so a later member's
-    -- entry still counts it there (Parun.Engine.Projection.boardAsEntering).
-    -- Empty outside one.
+    -- | CR 614.12 / 608.2f: the zone each member moved so far in the
+    -- Event.arrivingTogether scope under way left, whether it entered or went
+    -- elsewhere instead (CR 614.6), so a later member's entry still counts it
+    -- there (Parun.Engine.Projection.boardAsEntering). Empty outside one.
     enteredFrom :: !(Map.Map ObjectId.ObjectId EntryOrigin.EntryOrigin),
     -- | CR 614.12b: the members of a CR 608.2f move onto the battlefield that
     -- have not yet been moved, each with the player it will enter under, which
@@ -220,8 +225,8 @@ data Scratch = MkScratch
     -- | CR 609.1 / 614.1a: keyed to the source of the replacement whose queued
     -- effects are running (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), the cause of the event they substitute for
-    -- (PendingReplacementEffect.replaced), which a life gain or loss they make
-    -- takes (Parun.Engine.Event.Life.lifeCause). Empty outside such a drain.
+    -- (PendingReplacementEffect.replaced), which a life gain, loss or draw they
+    -- make takes (Parun.Engine.Game.gainOrDrawCause). Empty outside such a drain.
     substituting :: !(Map.Map ObjectId.ObjectId Cause.Cause),
     -- | CR 614.5: while a replacement's queued effects run (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), the rows that had their opportunity at the event

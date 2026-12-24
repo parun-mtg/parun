@@ -221,15 +221,14 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "target"
-                          },
-                          "slot": "taken"
+                          }
                         }
                       },
                       {
                         "type": "Untap",
                         "value": {
                           "type": "InSlot",
-                          "value": "taken"
+                          "value": "target"
                         }
                       }
                     ]

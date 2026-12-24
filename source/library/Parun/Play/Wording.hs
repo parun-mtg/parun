@@ -743,9 +743,13 @@ event naming reader view logged =
                   if from == Zone.Battlefield && to == Zone.Battlefield
                     then said [PromptOffer.snapshotName (Moved.characteristics m), Text.pack "is created"]
                     else
-                      if to == Zone.Graveyard
-                        then said [PromptOffer.snapshotName (Moved.characteristics m), Text.pack "is put into", zoneOf to, Text.pack "from", zoneOf from]
-                        else said [PromptOffer.snapshotName (Moved.characteristics m), Text.pack "moves from", zoneOf from, Text.pack "to", zoneOf to]
+                      -- Event.Record.recordMintedArrival's: it left no zone.
+                      if ZoneChange.departed (Moved.change m) == ZoneChange.object (Moved.change m)
+                        then said [PromptOffer.snapshotName (Moved.characteristics m), Text.pack "is put into", zoneOf to]
+                        else
+                          if to == Zone.Graveyard
+                            then said [PromptOffer.snapshotName (Moved.characteristics m), Text.pack "is put into", zoneOf to, Text.pack "from", zoneOf from]
+                            else said [PromptOffer.snapshotName (Moved.characteristics m), Text.pack "moves from", zoneOf from, Text.pack "to", zoneOf to]
         GameEvent.Discarded d -> said [acts naming reader (Discarded.player d) "discards", name (Discarded.card d)]
         GameEvent.Milled m -> said [acts naming reader (Milled.player m) "mills", Text.intercalate (Text.pack ", ") (fmap name (Foldable.toList (Milled.cards m)))]
         GameEvent.Drew d -> said [acts naming reader (Drew.player d) "draws a card"]

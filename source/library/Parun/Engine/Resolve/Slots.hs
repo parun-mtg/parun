@@ -196,6 +196,7 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
+import qualified Parun.Types.Foreseen as Foreseen
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
@@ -1394,7 +1395,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
       (joinTwo (maybe Map.empty oneSlot subject) (case portion of Just (SearchPortion.Among slot) -> Map.singleton slot SlotArity.Many; Just (SearchPortion.Top _) -> Map.empty; Nothing -> Map.empty))
   Effect.ExileAllGraveyards -> Map.empty
   -- The whole set: the arm gives every recipient in the slot its counters.
-  Effect.Proliferate targeted -> foldMap ((\y -> Map.singleton y SlotArity.Many) . AnotherCounter.slotOf) targeted
+  Effect.Proliferate targeted -> foldMap (\slot -> Map.singleton slot SlotArity.Many) (targeted >>= AnotherCounter.slotOf)
   Effect.Rethrow -> Map.empty
   -- A READ: the slot names the permanent whose stored results are rerolled.
   Effect.RerollStoredResults slot -> oneSlot slot
@@ -3176,7 +3177,8 @@ boundSlots effect = case effect of
   -- library it read.
   Effect.Search search -> foldMap Set.singleton (Search.slot search) <> foldMap Set.singleton (Search.handSlot search) <> foldMap Set.singleton (Search.librarySlot search)
   Effect.ExileAllGraveyards -> Set.empty
-  Effect.Proliferate _ -> Set.empty
+  -- The permanents this proliferate ACTUALLY put a counter on, PutCounters' `slot`.
+  Effect.Proliferate targeted -> foldMap Set.singleton (targeted >>= AnotherCounter.boundOf)
   Effect.Rethrow -> Set.empty
   Effect.RerollStoredResults _ -> Set.empty
   -- Binds nothing: the name goes on the SOURCE (ObjectChoices.names) and is read
@@ -4693,7 +4695,7 @@ framedByRetargets live bindings context =
               Just obj -> not (Foldable.null (copyRetargets (Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf original gs)) original gs [candidate]))
    in context {Filter.slotCouldTarget = \slot candidate -> Foldable.any (couldTarget candidate) (Map.findWithDefault Set.empty slot objects)}
 
--- CR 701.8a: the objects this effect destroys, as its reference names them --
+-- CR 701.8a / 608.2c: what this effect does toward what its spell destroys --
 -- what Parun.Engine.Resolve.wouldDestroyOf reads off a spell for
 -- Filter.WouldDestroy. Nothing for every other instruction, a destruction nested
 -- inside another one included: Equinox's rulings (2004-10-04) count neither an
@@ -4703,9 +4705,9 @@ framedByRetargets live bindings context =
 -- Casing on Effect here is a CLASSIFICATION, Parun.Engine.ManaAbility's posture:
 -- every arm answers the one question in the type.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
-destroyedRef :: Effect.Effect card ability -> Maybe ObjectRef.ObjectRef
-destroyedRef effect = case effect of
-  Effect.Destroy d -> Just (Destroy.ref d)
+foreseen :: Effect.Effect card ability -> Maybe (Foreseen.Foreseen ability)
+foreseen effect = case effect of
+  Effect.Destroy d -> Just (Foreseen.Destroys (Destroy.ref d))
   Effect.Abandon {} -> Nothing
   Effect.ActivateManaAbilities {} -> Nothing
   Effect.Adapt {} -> Nothing
@@ -4734,7 +4736,7 @@ destroyedRef effect = case effect of
   Effect.Bid {} -> Nothing
   Effect.BindAmount {} -> Nothing
   Effect.BindLeaders {} -> Nothing
-  Effect.BindObjects {} -> Nothing
+  Effect.BindObjects bind -> Just (Foreseen.Names bind)
   Effect.BindPlayers {} -> Nothing
   Effect.Blight {} -> Nothing
   Effect.BlockAttacker {} -> Nothing
@@ -4830,7 +4832,7 @@ destroyedRef effect = case effect of
   Effect.Meld {} -> Nothing
   Effect.Mentor {} -> Nothing
   Effect.Mill {} -> Nothing
-  Effect.ModifyTarget {} -> Nothing
+  Effect.ModifyTarget modify -> Just (Foreseen.Modifies modify)
   Effect.MoveCounters {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.MoveToZone {} -> Nothing

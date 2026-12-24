@@ -54,3 +54,6 @@ codec =
       -- Defaulted for the same reason: only a permanent entering transformed
       -- sets it.
       <*> Fields.defaulted "enteredTransformed" False Common.boolean Moved.enteredTransformed
+      -- Defaulted for the same reason: only an object created off the
+      -- battlefield sets it.
+      <*> Fields.defaulted "fromNothing" False Common.boolean Moved.fromNothing

@@ -24,6 +24,7 @@ codec =
         PutIntoZoneTrigger.MkPutIntoZoneTrigger
           <$> Fields.defaulted "card" (PutIntoZoneTrigger.card defaults) ActingPermanent.codec PutIntoZoneTrigger.card
           <*> Fields.defaulted "from" Set.empty (Common.set Zone.codec) PutIntoZoneTrigger.from
+          <*> Fields.defaulted "orFromNothing" False Common.boolean PutIntoZoneTrigger.orFromNothing
           <*> Fields.required "to" Zone.codec PutIntoZoneTrigger.to
           <*> Fields.defaulted "scope" (PutIntoZoneTrigger.scope defaults) TurnScope.codec PutIntoZoneTrigger.scope
           <*> Fields.defaulted "duringResolution" False Common.boolean PutIntoZoneTrigger.duringResolution

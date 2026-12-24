@@ -52,8 +52,8 @@ data PendingReplacementEffect = MkPendingReplacementEffect
     -- besides running the effects.
     origin :: PendingOrigin.PendingOrigin,
     -- | CR 609.1 / 614.1a: the cause of the event the row replaced
-    -- (Scratch.causing as it was proposed), which a life gain or loss the
-    -- effects make takes, and umbra armor's destruction of its Aura
+    -- (Scratch.causing or Scratch.payingFor as it was proposed), which a life
+    -- gain, loss or draw the effects make takes, and umbra armor's destruction of its Aura
     -- (Parun.Engine.Resolve.Effect.runDamageRewriteEffect). See
     -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
     replaced :: Maybe Cause.Cause,

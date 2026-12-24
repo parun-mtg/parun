@@ -1313,7 +1313,7 @@ matchesPrinted viewOf gs event candidate =
         -- source leaving the battlefield --
         -- which Ring of Ma'rûf's own cost makes it do; see relationHolds and #2662.
         (ReplacementEffect.DrawR pat, ProposedEvent.WouldDraw pid kind) ->
-          let causing = Scratch.causing (GameState.scratch gs)
+          let causing = Game.gainOrDrawCause gs
               excepted drawn = DrawR.exceptFirstInDrawStep pat && drawn == DrawKind.TurnBased pid
            in matchesPlayer gs candidate (DrawR.whose pat) pid
                 && stocked gs (DrawR.rewrite pat) pid
@@ -1327,7 +1327,8 @@ matchesPrinted viewOf gs event candidate =
                 -- docs/decisions/whether-a-draw-that-is-not-made-spends-reed-richards-first-time.md.
                 && (not (DrawR.firstEachTurn pat) || Foldable.all excepted (Game.wouldDrawThisTurn pid gs))
                 -- CR 609.1: which spell or ability causes the draw, read live
-                -- (Scratch.causing) as ZoneChangePattern.causedBy is: the keyword
+                -- (Game.gainOrDrawCause), so a draw another replacement
+                -- substituted keeps its cause: the keyword
                 -- representing it (Unpredictable Cyclone's "a cycling ability", CR
                 -- 702.29a) and its source, off CR 113.7a's last known information,
                 -- since a cycled card is in the graveyard by then ("of another
@@ -1855,7 +1856,7 @@ jointlyPayable demands = case demands of
 matchesPutter :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> CounterSubject.CounterSubject -> CounterCause.CounterCause -> Bool
 matchesPutter gs candidate subject cause = case (subject, cause) of
   -- CR 609.1: which keyword represents the ability whose effect this is, read
-  -- live (Scratch.causing) as DrawR.sourceKeyword is. The scenario
+  -- live (Scratch.causing). The scenario
   -- zabaz-adds-a-counter-only-to-what-a-modular-triggered-ability-puts proves it.
   (CounterSubject.ByEffect mFamily, CounterCause.ByEffect _) ->
     Foldable.all (\family -> Foldable.any ((== Just family) . Cause.keyword) (Scratch.causing (GameState.scratch gs))) mFamily
@@ -4516,11 +4517,11 @@ linkedTrigger whenYouDo
 -- Thresher's and Port Town's rulings), and is judged as that card, projected
 -- over the same board. The entering object itself never is:
 -- Arsenal Thresher's "other". CoEntering.Unrevealable is CR 702.38a's
--- exclusion of the rest of the move: the batch already moved
--- (Scratch.enteringBeside) and the members not yet moved
--- (Scratch.enteringPending). The arsenal-thresher(s)-entering-*,
--- port-town-entering-beside-* and cr-702-38a-a-beast-*-together-* scenarios
--- prove each leg.
+-- exclusion of the rest of the move: the members already moved
+-- (Scratch.enteringBeside) and those not yet moved (Scratch.enteringPending).
+-- The arsenal-thresher(s)-entering-*, port-town-entering-beside-* and
+-- cr-702-38a-a-beast-*-together-* scenarios prove each leg. Scratch.enteredFrom
+-- adds one that went elsewhere instead, a regression fence.
 revealableFromHand :: CoEntering.CoEntering -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 revealableFromHand coEntering pid entering filter_ gs =
   let board = Projection.boardAsEntering gs
@@ -4528,7 +4529,7 @@ revealableFromHand coEntering pid entering filter_ gs =
       context = Projection.withCharacteristicsOf entering gs (Filter.contextIn gs Nothing (Just entering))
       matching oid = Filter.matches context (viewOf oid) filter_
       scratch = GameState.scratch gs
-      together = Set.union (Scratch.enteringBeside scratch) (Map.keysSet (Scratch.enteringPending scratch))
+      together = Set.unions [Scratch.enteringBeside scratch, Map.keysSet (Scratch.enteredFrom scratch), Map.keysSet (Scratch.enteringPending scratch)]
       offerable oid = case coEntering of
         CoEntering.Revealable -> oid /= entering
         CoEntering.Unrevealable -> oid /= entering && not (Set.member oid together)

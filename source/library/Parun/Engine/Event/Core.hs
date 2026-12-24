@@ -1121,7 +1121,7 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
-                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                PendingReplacementEffect.replaced = Game.instructionCause g,
                                 PendingReplacementEffect.amount = Nothing,
                                 PendingReplacementEffect.spent = Step.spentWith candidate applied
                               }
@@ -3171,10 +3171,10 @@ apply settle batch applied batchPrevented candidate event =
       -- "you" as well: its pattern is LifeLossPattern's Related You.
       --
       -- CR 609.1 / 614.1: caused as substitutedCause says, of the loss's
-      -- cause read live (lifeCause), WouldLoseLife carrying none.
+      -- cause read live (Game.gainOrDrawCause), WouldLoseLife carrying none.
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        gainCause <- State.gets (Caused.substitutedCause candidate . Life.lifeCause)
+        gainCause <- State.gets (Caused.substitutedCause candidate . Game.gainOrDrawCause)
         settled <- resolveLifeGainSpent settle (Step.spentWith candidate applied) gainCause pid n
         Caused.causedBy gainCause (Life.gainLifeTotal pid settled)
         pure Nothing
@@ -3192,7 +3192,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeLossRewrite.TransformSourceOrLose total -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         turned <- transformSource (ReplacementCandidate.source candidate)
-        replacedLoss <- State.gets Life.lifeCause
+        replacedLoss <- State.gets Game.gainOrDrawCause
         let you = PlayerRef.Relative PlayerRelation.You
             effects =
               Seq.singleton (Effect.Type.SetLifeTotal (PlayerQuantity.MkPlayerQuantity you (Quantity.Type.Literal (toInteger total))))
@@ -4435,17 +4435,19 @@ runEntry settle seat diverting origin given oid = do
       Entry.designateProtector oid
       State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
       State.modify' Game.endEntryEvent
-      -- CR 614.12 / 608.2f: an entered member of a simultaneous batch is still
-      -- in the zone it left for a later member's count (Scratch.enteredFrom),
-      -- kept only while an arrivingTogether scope is open, which a member of a
-      -- batch is always inside.
-      scoped <- State.gets (Maybe.isJust . Scratch.arrivals . GameState.scratch)
-      let entered = scoped && Maybe.isJust outcome && hosted
-      Foldable.for_ (if entered then origin else Nothing) $ \from ->
-        State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteredFrom = Map.insert oid from (Scratch.enteredFrom (GameState.scratch gs))}})
+      Monad.when (Maybe.isJust outcome && hosted) (Foldable.for_ origin (noteOrigin oid))
       pure $ case outcome of
         Nothing -> Just EntryRefusal.Unpaid
         Just _ -> if hosted then Nothing else Just EntryRefusal.Unhosted
+
+-- CR 614.12 / 608.2f: a member of a simultaneous batch that has moved is still
+-- in the zone it left for a later member's entry (Scratch.enteredFrom), kept
+-- only while an arrivingTogether scope is open, which a member of a batch is
+-- always inside.
+noteOrigin :: ObjectId.ObjectId -> EntryOrigin.EntryOrigin -> Game.Type.Game ()
+noteOrigin oid from = do
+  scoped <- State.gets (Maybe.isJust . Scratch.arrivals . GameState.scratch)
+  Monad.when scoped (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteredFrom = Map.insert oid from (Scratch.enteredFrom (GameState.scratch gs))}}))
 
 -- The single counter-PLACEMENT funnel for an OBJECT recipient (CR 122.6: counters
 -- as markers on a permanent -- not to be confused with `Counterspell.counter`, CR 701.6's
@@ -6280,6 +6282,10 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         landed <- changeZoneWithCause settle discarded Nothing Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
                         Monad.when shuffles (Library.shuffleForEntry pid)
                         pure landed
+                    -- CR 614.6 / 608.2f: a card an entry sent elsewhere was where
+                    -- it was until then. One that stayed put is no new object.
+                    Foldable.for_ (Game.entryOriginOf oid unentered) $ \from ->
+                      Foldable.for_ (Seq.filter (/= oid) fallen) (\landed -> noteOrigin landed from)
                     pure (fmap (\r -> (r, if fromZone == Zone.Stack || Mint.isDiverted r then fallen else Seq.empty)) refusal)
               -- Read off the refusal and not off whether `newId` still names an
               -- object: the graveyard move above re-mints from the rolled-back
@@ -6465,7 +6471,8 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         -- player returns"). Proved by
                         -- data/scenarios/arboria/cr-110-2a-arboria-credits-each-owner-a-myr-servitor-returns.json.
                         Moved.putBy = if dest == Zone.Battlefield then Just (entryPutter putting under pid) else Nothing,
-                        Moved.enteredTransformed = turnedOver
+                        Moved.enteredTransformed = turnedOver,
+                        Moved.fromNothing = False
                       }
                   -- CR 713.8's second clause: "two cards are put into the
                   -- appropriate zone". One event per card AFTER the leading one,

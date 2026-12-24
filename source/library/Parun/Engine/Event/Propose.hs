@@ -19,7 +19,6 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Flip as Flip
-import qualified Parun.Engine.Event.Life as Life
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Status as Status
 import qualified Parun.Engine.Game as Game
@@ -226,14 +225,14 @@ settleLosses settle board cause owed = do
 -- `settle` is drawSeries', for the draws Lich makes in the gain's place.
 --
 -- CR 609.1: the gain's cause is the spell or ability whose effect is being
--- performed (lifeCause), read live since the gain has not happened yet; Nothing
+-- performed (Game.gainOrDrawCause), read live since the gain has not happened yet; Nothing
 -- for combat damage's lifelink, which no spell or ability causes (Rain of
 -- Gore's ruling); see
 -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
 -- The rain-of-gore scenarios in data/scenarios/life-replacement prove it.
 resolveLifeGain :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
 resolveLifeGain settle pid n = do
-  cause <- State.gets Life.lifeCause
+  cause <- State.gets Game.gainOrDrawCause
   Core.resolveLifeGainSpent settle Set.empty cause pid n
 
 -- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every

@@ -32,6 +32,7 @@
                   "type": "IsCard"
                 }
               },
+              "orFromNothing": true,
               "scope": {
                 "type": "PlayersTurn",
                 "value": {

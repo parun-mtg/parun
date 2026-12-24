@@ -410,11 +410,11 @@ candidateCause candidate = fmap (\controller -> Cause.MkCause controller (Replac
 substitutedCause :: ReplacementCandidate.ReplacementCandidate -> Maybe Cause.Cause -> Maybe Cause.Cause
 substitutedCause candidate replaced = Foldable.asum [replaced, candidateCause candidate]
 
--- causedBy for what a replacement row does in an event's place
--- (candidateCause), `body` handed the replaced event's cause.
+-- causedBy for what a replacement row does in a draw's place
+-- (candidateCause), `body` handed the replaced draw's cause.
 asRowEffect :: ReplacementCandidate.ReplacementCandidate -> (Maybe Cause.Cause -> Game.Type.Game a) -> Game.Type.Game a
 asRowEffect candidate body = do
-  replaced <- State.gets (Scratch.causing . GameState.scratch)
+  replaced <- State.gets Game.gainOrDrawCause
   causedBy (candidateCause candidate) (body replaced)
 
 -- CR 609.1: run `body` as the effect of the spell or ability `cause`
@@ -423,11 +423,22 @@ asRowEffect candidate body = do
 -- shape, so a mana ability's effect nested inside another resolution answers
 -- for itself and the outer one resumes after it.
 causedBy :: Maybe Cause.Cause -> Game.Type.Game a -> Game.Type.Game a
-causedBy cause body = do
-  saved <- State.gets (Scratch.causing . GameState.scratch)
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.causing = cause}})
+causedBy cause = performing cause Nothing
+
+-- CR 601.2h / 602.2b: run `body` as part of the cost of the spell or ability
+-- `cause` names, which causes the life changes and draws in it and nothing
+-- else (Game.instructionCause), or with Nothing as part of no spell's or ability's.
+payingFor :: Maybe Cause.Cause -> Game.Type.Game a -> Game.Type.Game a
+payingFor = performing Nothing
+
+performing :: Maybe Cause.Cause -> Maybe Cause.Cause -> Game.Type.Game a -> Game.Type.Game a
+performing cause paidFor body = do
+  causing <- State.gets (Scratch.causing . GameState.scratch)
+  paying <- State.gets (Scratch.payingFor . GameState.scratch)
+  let under c p g = g {GameState.scratch = (GameState.scratch g) {Scratch.causing = c, Scratch.payingFor = p}}
+  State.modify' (under cause paidFor)
   result <- body
-  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.causing = saved}})
+  State.modify' (under causing paying)
   pure result
 
 -- Why a resolving instruction's discard happens: ByEffect (CR 609.1), unless

@@ -923,7 +923,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.RemoveCounters payload -> Counters.removeCounters resolving source controller legal payload
   Effect.RemoveCountersAmong payload -> Counters.removeCountersAmong resolving source controller legal payload
   Effect.MoveCounters payload -> Counters.moveCounters resolving source controller legal payload
-  Effect.Proliferate payload -> Counters.proliferate source controller legal payload
+  Effect.Proliferate payload -> Counters.proliferate resolving source controller legal payload
   Effect.Bolster payload -> Counters.bolster resolving source controller legal payload
   Effect.Adapt payload -> Counters.adapt resolving source controller legal payload
   Effect.Earthbend payload -> Counters.earthbendArm applyEffectWith runSubgame resolving source controller legal chosen payload
@@ -1292,7 +1292,7 @@ settleWith runSubgame =
 -- transforms" row's (PendingOrigin.AsTransforms) is part of the transform, so
 -- the transform's event is sampled again after it (Event.resampleTransformed).
 --
--- CR 609.1 / 614.1a: a life gain or loss the effects make is the replaced
+-- CR 609.1 / 614.1a: a life gain, loss or draw the effects make is the replaced
 -- event's cause's (PendingReplacementEffect.replaced, Scratch.substituting), so
 -- Firesong and Sunspeaker sees Fateful Absence cause the life The Darkness
 -- Crystal gains. The scenario

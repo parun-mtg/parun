@@ -13,7 +13,7 @@ data GainControl = MkGainControl
   { duration :: Duration.Duration,
     ref :: ObjectRef.ObjectRef,
     -- | Where a later instruction finds the objects this one affected (CR
-    -- 608.2c): Broadcast Takeover's "Untap them."
+    -- 608.2c): Mob Rule's "Untap those creatures."
     slot :: Maybe SlotName.SlotName,
     -- | The new controller, who must be exactly one player: the effect's
     -- controller for Zealous Conscripts, an opponent for Jinxed Idol, a

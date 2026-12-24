@@ -657,6 +657,7 @@ blankScratch =
       Scratch.owedDraws = Nothing,
       Scratch.payingOnResolution = False,
       Scratch.causing = Nothing,
+      Scratch.payingFor = Nothing,
       Scratch.removing = Nothing,
       Scratch.contested = Map.empty,
       Scratch.ambientAmounts = Map.empty,
@@ -3592,6 +3593,29 @@ activationCost oid gs = do
     Source.OfSpellCopy _ -> Nothing
     Source.OfCardCopy _ -> Nothing
 
+-- CR 609.1: the spell or ability one of whose instructions is being performed,
+-- in its effect (Scratch.causing) or in the cost being paid for it
+-- (Scratch.payingFor), Firesong and Sunspeaker's ruling of 2018-04-27's "its
+-- cost or effect". Only a life change or a draw, and what replaces a move, asks
+-- after the cost: whatever else a cost does reads Scratch.causing (Guerrilla
+-- Tactics' ruling of 2004-10-04).
+instructionCause :: GameState.GameState -> Maybe Cause.Cause
+instructionCause gs = Foldable.asum [Scratch.causing (GameState.scratch gs), Scratch.payingFor (GameState.scratch gs)]
+
+-- CR 609.1 / 614.1a: the cause of a life gain, loss or draw being made:
+-- instructionCause's, or for one a replacement's queued effects make, the cause
+-- of the event they substitute for (Scratch.substituting), so The Darkness
+-- Crystal's gain in place of a death Wrath of God causes is Wrath of God's, and
+-- Phial of Galadriel's draws in place of a cycling draw the cycling ability's.
+-- See
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
+gainOrDrawCause :: GameState.GameState -> Maybe Cause.Cause
+gainOrDrawCause gs =
+  let substituted = do
+        causing <- Scratch.causing (GameState.scratch gs)
+        Map.lookup (Cause.source causing) (Scratch.substituting (GameState.scratch gs))
+   in Foldable.asum [substituted, instructionCause gs]
+
 -- CR 112.1 / 113.3b / 113.3c: which of CR 115.1's three kinds a spell or ability
 -- is, off its KIND (its Source) alone, isSpell's and isAbility's reading
 -- without their zone conjunct: CR 608.2h's last-known original
@@ -4918,8 +4942,9 @@ leftItsZone l = case LeftTheGame.cause l of
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR
 -- 800.4a's GameEvent.LeftTheGame; Nothing while it has not left. A move naming
 -- it among its own arrivals is Event.Record.recordMintedArrival's pseudo-move
--- minting it -- a token created (CR 111.2), a conjured card, or either one a
--- redirect diverted (CR 614.6, Event.Mint.placeDiverted) -- not a departure.
+-- minting it -- a token created (CR 111.2), a conjured card, a card exiled from
+-- outside the game (CR 400.11b), or one a redirect diverted (CR 614.6,
+-- Event.Mint.placeDiverted) -- not a departure.
 -- The scenario
 -- banisher-priest-token-copy-and-its-card-return-their-prisoners-together
 -- proves Parun.Engine.MoveDuration.dueIn's reading of a token's.
@@ -4957,7 +4982,7 @@ hostAsLastExisted bearer gs = do
 -- new GameEvent constructor is classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
-  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _ _) -> Just change
+  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _ _ _) -> Just change
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing

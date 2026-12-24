@@ -516,4 +516,4 @@ settleMinted start ids = do
     -- CR 603.2c / 701.7a: one creation is one event however many tokens it
     -- makes, whether or not the caller opened a bracket (populate, amass, a
     -- cost). The marneus-calgar-draws-once-for-the-two-* scenarios prove it.
-    Nothing -> Record.simultaneously (Foldable.traverse_ (Record.recordMintedArrival Zone.Battlefield) ids)
+    Nothing -> Record.simultaneously (Foldable.traverse_ (Record.recordMintedArrival False Zone.Battlefield) ids)

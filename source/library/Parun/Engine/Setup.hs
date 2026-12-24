@@ -960,7 +960,7 @@ chooseConspiracies pid = do
 -- are is
 -- docs/decisions/which-cards-a-rebuilt-game-offers-to-exile-before-shuffling.md:
 -- what Event.outsideOffer finds outside the game, unless the format's decks are
--- not drafted. Each is brought in as a wished-in card is (Event.bringChosen),
+-- not drafted. Each is brought in as a wished-in card is (Event.bringUnlogged),
 -- so CR 730.5 puts one a subgame exiled into its owner's main-game library.
 -- Parun.SetupSpec's "exiling before the shuffle" cases prove it.
 --
@@ -994,7 +994,7 @@ exileBeforeShuffling pid = do
         answer <- Game.choose (Prompt.ChooseFromOutsideTheGame (Decide.deciderFor pid gs) pid candidates 0 atMost)
         let chosen = Event.settleOutside id available 0 atMost answer
         Monad.when (PregameExile.Engine.admits exile copies (List.genericLength chosen)) $ do
-          exiled <- Event.bringChosen (Zone.Exile, LibraryPosition.defaultValue) False pid chosen
+          exiled <- Event.bringUnlogged (Zone.Exile, LibraryPosition.defaultValue) False pid chosen
           State.modify' (\g -> g {GameState.exiledBeforeGame = Foldable.foldl' (\linked oid -> Map.insert oid name linked) (GameState.exiledBeforeGame g) exiled})
 
 -- CR 407.2: when playing for ante, each player in turn order puts one random

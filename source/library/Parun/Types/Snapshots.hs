@@ -107,9 +107,9 @@ data Snapshots state = MkSnapshots
     -- `lastKnown` does.
     boardAsCast :: !(Map.Map ObjectId.ObjectId (ObjectId.ObjectId, state)),
     -- | CR 614.6 / 608.2f: the destruction whose replacement's queued effects
-    -- are running, the loop action destroying or sacrificing for each member, or
-    -- the payments of one offer (Parun.Engine.Event.Caused.asPartOf), its board's
-    -- own copy of this field empty. Nothing outside those three.
+    -- are running, a loop's one action over all its members, a simultaneous
+    -- clause, or the payments of one offer (Parun.Engine.Event.Caused.asPartOf),
+    -- its board's own copy of this field empty. Nothing outside those four.
     enclosingEvent :: !(Maybe (EnclosingEvent.EnclosingEvent state)),
     -- | CR 614.4 / 614.12: the board the first entry of the event under way began
     -- on, its entrants taken off, held until the event ends: the life totals a

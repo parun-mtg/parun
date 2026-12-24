@@ -142,6 +142,7 @@ import qualified Parun.Types.Uses as Uses
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneChange as ZoneChange
 
 deckSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 deckSpec s registry = Spec.describe s "Deck" $ do
@@ -1439,6 +1440,7 @@ pregameExileSpec s registry = Spec.describe s "exiling before the shuffle" $ do
     Spec.assertEqWith s "alice is offered her two instants, up to two" (offersOf asked) [OfferedExile 0 S.alice ["Lightning Bolt", "Shock"] 0 2]
     Spec.assertEqWith s "taken, both are in exile, linked by the name" (linkedAt 0 asked) (Just [("Lightning Bolt", "Arcane Savant"), ("Shock", "Arcane Savant")])
     Spec.assertEqWith s "CR 406.3 in the exile zone, hers" (List.sort (cardNames (Set.toAscList (GameState.exile taken)) taken)) ["Lightning Bolt", "Shock"]
+    Spec.assertEqWith s "CR 103.8 put there before the first turn, so in no turn's log" (filter ((== Zone.Exile) . ZoneChange.to) (S.zoneChangesOf taken)) []
     Spec.assertEqWith s "CR 400.11b and her sideboard holds only the Mountain" (poolNames S.alice taken) [("Mountain", 1)]
     Spec.assertEqWith s "declined, nothing is exiled" (GameState.exiledBeforeGame declined) Map.empty
     Spec.assertEqWith s "and her sideboard is whole" (poolNames S.alice declined) [("Lightning Bolt", 1), ("Mountain", 1), ("Shock", 1)]

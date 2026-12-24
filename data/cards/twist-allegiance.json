@@ -71,13 +71,6 @@
                                 "holder": "Controller",
                                 "relation": "You"
                               }
-                            },
-                            {
-                              "type": "Not",
-                              "value": {
-                                "type": "IsBound",
-                                "value": "taken"
-                              }
                             }
                           ]
                         }
@@ -88,7 +81,12 @@
                         "value": "target"
                       }
                     }
-                  },
+                  }
+                ],
+                "simultaneous": true
+              },
+              {
+                "effects": [
                   {
                     "type": "Untap",
                     "value": {
