@@ -119,6 +119,7 @@ import qualified Parun.Json.NullSpec
 import qualified Parun.Json.NumberSpec
 import qualified Parun.Json.ObjectSpec
 import qualified Parun.Json.PairSpec
+import qualified Parun.Json.PrettySpec
 import qualified Parun.Json.StringSpec
 import qualified Parun.Json.ValueSpec
 import qualified Parun.JsonCodec.ArmSpec
@@ -422,6 +423,7 @@ spec s dataRoot reference corpus = do
   Parun.Json.NumberSpec.spec s
   Parun.Json.ObjectSpec.spec s
   Parun.Json.PairSpec.spec s
+  Parun.Json.PrettySpec.spec s
   Parun.Json.StringSpec.spec s
   Parun.Json.ValueSpec.spec s
   Parun.JsonCodec.ArmSpec.spec s

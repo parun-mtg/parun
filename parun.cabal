@@ -2761,6 +2761,8 @@ library
     Parun.Json.ObjectSpec
     Parun.Json.Pair
     Parun.Json.PairSpec
+    Parun.Json.Pretty
+    Parun.Json.PrettySpec
     Parun.Json.String
     Parun.Json.StringSpec
     Parun.Json.Value
