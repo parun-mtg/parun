@@ -1631,8 +1631,8 @@ slotsRead delayed ability =
 --     names: Haunting Wind's "that artifact", not Burning-Tree Shaman.
 --   - an Enters one's Binding.attachedHost: Claustrophobia taps the enchanted
 --     creature, Angelic Gift never mentions it.
---   - a SpellCast one's Binding.castSpellTargets, narrowed to the targets its
---     filter describes where it refers to those alone
+--   - a SpellCast one's Binding.castSpellTargets, narrowed to the targets the
+--     ability describes where it refers to those alone
 --     (Referent.spellTargetsReferredTo); `matching` answers which they are.
 --
 -- Another condition's slot is the object it watched (a damaged permanent, CR
