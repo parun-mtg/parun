@@ -2284,11 +2284,12 @@ grantMatches variable pid source grant oid gs = Foldable.any (\view -> Filter.ma
 -- read; empty for a caller standing before CR 601.2c.
 spellCostAdjustments :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 spellCostAdjustments targets pid oid gs =
-  modifierAdjustments
-    (spellCostRows pid oid gs)
-    (\source wanted -> Foldable.any (perTargetMatches pid source gs wanted) (Set.toList targets))
-    (\source wanted -> perTargetCount targets pid source gs wanted)
-    (perEachCount pid oid gs)
+  let peers = Projection.fullView gs
+   in modifierAdjustments
+        (spellCostRows pid oid gs)
+        (\source wanted -> Foldable.any (perTargetMatches peers pid source gs wanted) (Set.toList targets))
+        (\source wanted -> perTargetCount peers targets pid source gs wanted)
+        (perEachCount pid oid gs)
 
 -- CR 118.7 / 116.2: the cost increases, reductions and additional components
 -- that apply to `pid` paying the cost of this special action with `oid` --
@@ -2474,23 +2475,23 @@ spellCostReadsTargets pid oid gs =
 -- Filter.View's `targetCount`, which counts instances, is not this. Merging by
 -- referent is a fence: the announcement's union already merges a recipient named
 -- twice, and no test names one object under two of CR 115.4's tags.
-perTargetCount :: Set.Set Recipient.Recipient -> PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> PerTarget.PerTarget -> Natural.Type.Natural
-perTargetCount targets pid source gs perTarget =
+perTargetCount :: Count.ViewOf -> Set.Set Recipient.Recipient -> PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> PerTarget.PerTarget -> Natural.Type.Natural
+perTargetCount peers targets pid source gs perTarget =
   let referent r = (Recipient.objectOf r, Recipient.playerOf r)
-      matching = Set.map referent (Set.filter (perTargetMatches pid source gs (PerTarget.matching perTarget)) targets)
-   in Foldable.sum (fmap (perTargetTimes pid source gs perTarget . fst) (Set.toList matching))
+      matching = Set.map referent (Set.filter (perTargetMatches peers pid source gs (PerTarget.matching perTarget)) targets)
+   in Foldable.sum (fmap (perTargetTimes peers pid source gs perTarget . fst) (Set.toList matching))
 
 -- CR 601.2f: how many times ONE matching target repeats a per-target change --
 -- once, or its `each` read against that target with perEachCount's context
 -- (Warrior's Blades' "for each +1/+1 counter on the creature it targets"). A
 -- player target has no object to read, so a count gives it no times: a fence,
--- since no `each` in data/cards/ admits a player.
-perTargetTimes :: PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> PerTarget.PerTarget -> Maybe ObjectId.ObjectId -> Natural.Type.Natural
-perTargetTimes pid source gs perTarget target = case PerTarget.each perTarget of
+-- since no `each` in data/cards/ admits a player. `peers` is perTargetMatches'.
+perTargetTimes :: Count.ViewOf -> PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> PerTarget.PerTarget -> Maybe ObjectId.ObjectId -> Natural.Type.Natural
+perTargetTimes peers pid source gs perTarget target = case PerTarget.each perTarget of
   Nothing -> 1
   Just quantity ->
     let context = contextFor (Just (targetPerspective pid source gs)) source gs
-     in maybe 0 Integer.toNaturalSaturating (target >>= \oid -> Quantity.evaluate (Projection.fullView gs) context gs oid quantity)
+     in maybe 0 Integer.toNaturalSaturating (target >>= \oid -> Quantity.evaluate peers context gs oid quantity)
 
 -- CR 118.9: does a free-cast grant cover this card? Its filter is matched as
 -- matchesObjectFor matches, `pid` its "you", with its `amount` framed in
@@ -2588,10 +2589,13 @@ perEachCount pid oid gs source countedAgainst quantity =
    in maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) context gs against quantity)
 
 -- Does one announced target count towards a per-target change? perTargetCount's
--- question of a single recipient.
-perTargetMatches :: PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Recipient.Recipient -> Bool
-perTargetMatches pid source gs wanted r =
-  maybe False (\view -> Filter.matches (contextFor (Just (targetPerspective pid source gs)) source gs) view wanted) (Count.viewOfRecipient (Projection.fullView gs) gs r)
+-- question of a single recipient. `peers` is the caller's one
+-- Projection.fullView of `gs`, so asking many targets gathers once; bind the
+-- partial application outside the loop to share the context too.
+perTargetMatches :: Count.ViewOf -> PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Recipient.Recipient -> Bool
+perTargetMatches peers pid source gs wanted =
+  let context = contextFor (Just (targetPerspective pid source gs)) source gs
+   in maybe False (\view -> Filter.matches context view wanted) . Count.viewOfRecipient peers gs
 
 -- CR 109.5: the "you" a cost modifier's TARGET criteria are read with -- the
 -- row's controller, which is Kopala, Warden of Waves' "a Merfolk
@@ -2615,20 +2619,32 @@ targetPerspective pid source gs = Maybe.fromMaybe pid (Foldable.asum [RowSource.
 -- answering alike are interchangeable to them (Parun.Engine.Cost.aimingSignature).
 -- Asked of every such change in force rather than only those reaching the cost
 -- at hand: an extra question only splits targets further, which stays exact.
-targetQuestions :: PlayerId.PlayerId -> GameState.GameState -> Recipient.Recipient -> [Integer]
-targetQuestions pid gs r =
+--
+-- `effects` are `applying pid gs` and `peers` Projection.fullView of `gs`, both
+-- the caller's. Bind the partial application outside a loop over targets, or
+-- each target frames every row again.
+targetQuestions :: [(RowSource.RowSource, PlayerEffect.PlayerEffect)] -> Count.ViewOf -> PlayerId.PlayerId -> GameState.GameState -> Recipient.Recipient -> [Integer]
+targetQuestions effects peers pid gs =
   let ask (source, effect) = case effect of
         PlayerEffect.ModifyCost modifier ->
-          let matches wanted = case CostModifier.subject modifier of
-                CostSubject.Spells -> perTargetMatches pid source gs wanted r
-                CostSubject.Activations _ -> maybe False (\oid -> matchesObjectFor (targetPerspective pid source gs) source wanted oid gs) (Recipient.objectOf r)
-                -- Refused a target criterion (Parun.Codec.CostModifier).
-                CostSubject.SpecialActions _ -> False
-                CostSubject.KeywordCosts _ -> False
-              weighed perTarget = if matches (PerTarget.matching perTarget) then toInteger (perTargetTimes pid source gs perTarget (Recipient.objectOf r)) else -1
-           in fmap (toInteger . fromEnum . matches) (Maybe.maybeToList (CostModifier.whichTargets modifier)) <> fmap weighed (Maybe.maybeToList (CostModifier.perTarget modifier))
+          let matches wanted =
+                let meets = perTargetMatches peers pid source gs wanted
+                 in case CostModifier.subject modifier of
+                      CostSubject.Spells -> meets
+                      -- An activation's criterion reads objects alone
+                      -- (activationCostAdjustments).
+                      CostSubject.Activations _ -> \r -> Maybe.isJust (Recipient.objectOf r) && meets r
+                      -- Refused a target criterion (Parun.Codec.CostModifier).
+                      CostSubject.SpecialActions _ -> const False
+                      CostSubject.KeywordCosts _ -> const False
+              weighed perTarget =
+                let counted = matches (PerTarget.matching perTarget)
+                    times = perTargetTimes peers pid source gs perTarget
+                 in \r -> if counted r then toInteger (times (Recipient.objectOf r)) else -1
+           in fmap (\wanted -> toInteger . fromEnum . matches wanted) (Maybe.maybeToList (CostModifier.whichTargets modifier)) <> fmap weighed (Maybe.maybeToList (CostModifier.perTarget modifier))
         _ -> []
-   in Foldable.concatMap ask (applying pid gs)
+      questions = Foldable.concatMap ask effects
+   in \r -> fmap (\question -> question r) questions
 
 -- Professor Hojo's "the FIRST activated ability you activate during your turn"
 -- and Kíli the Resourceful's "the first equip ability you activate each turn":
@@ -2805,7 +2821,8 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
       -- Asked against the TARGET's projection with the modifier's own permanent
       -- as Parun.Engine.Filter's source, which is what makes Filter.IsSource read
       -- "this creature" here, and with `targetPerspective`'s "you".
-      matchingTargets source wanted = filter (\oid -> matchesObjectFor (targetPerspective pid source gs) source wanted oid gs) (Set.toList targets)
+      matchingTargets source wanted = filter (perTargetMatches peers pid source gs wanted . Recipient.ToObject) (Set.toList targets)
+      peers = Projection.fullView gs
       -- CR 602.1b: an instruction of the source's own ability misses one another
       -- object lent it, whatever name or keyword they share; the lent one's
       -- comes under the lender's name (Projection.lentCostRows). The scenario
@@ -2838,7 +2855,7 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
               pure (source, modifier)
           )
           (\source wanted -> not (Foldable.null (matchingTargets source wanted)))
-          (\source perTarget -> Foldable.sum (fmap (perTargetTimes pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
+          (\source perTarget -> Foldable.sum (fmap (perTargetTimes peers pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
           (perEachCount pid srcId gs)
       -- CR 702.193a/b: power-up's own reduction by "this permanent's mana cost",
       -- the rule's and not an effect's, so it is asked of the ability's stamp
