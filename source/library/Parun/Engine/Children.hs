@@ -794,7 +794,7 @@ filterChildren children predicate = case predicate of
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> fmap (Filter.ActedOnThisTurn . ActedOn.MkActedOn action) (actorChildren children actor)
   Filter.ConvokedSourceThisTurn -> pure predicate
   Filter.TappedToPaySourceThisTurn _ -> pure predicate
-  Filter.DealtDamageThisTurn kind by excess n -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n) (traverse (nest children) by)
+  Filter.DealtDamageThisTurn kind by excess n window -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n window) (traverse (nest children) by)
   Filter.LostLifeThisTurn -> pure predicate
   Filter.ActivatedThisTurn -> pure predicate
   Filter.ActedThisTurn _ -> pure predicate

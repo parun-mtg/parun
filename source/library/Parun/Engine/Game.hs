@@ -4257,8 +4257,8 @@ damageInLog =
 
 -- CR 120.1 / 608.2i: every damage event dealt this game BEFORE the turn in
 -- progress, oldest first: each finished turn's (History.pastTurns). The live
--- log's is the caller's to join, since Filter.DealtDamageTo's
--- Lookback.ThisTurn reads that half alone.
+-- log's is the caller's to join, since the Lookback.ThisTurn of
+-- Filter.DealtDamageTo and Filter.DealtDamageThisTurn reads that half alone.
 -- palladia-mors-loses-hexproof-for-good-once-it-deals-damage proves the past
 -- turns are read.
 damageBeforeThisTurn :: GameState.GameState -> Seq.Seq DamageEvent.DamageEvent

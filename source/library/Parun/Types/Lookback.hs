@@ -10,6 +10,6 @@ data Lookback
     -- its beginning of combat step began -- Glen Elendra's "this combat".
     ThisCombat
   | -- | Since the candidate became the object it is (CR 400.7) -- Palladia-Mors,
-    -- the Ruiner's "hasn't dealt damage yet".
+    -- the Ruiner's "hasn't dealt damage yet" -- or, for a player, this game.
     AsThisObject
   deriving (Bounded, Enum, Eq, Ord, Show)

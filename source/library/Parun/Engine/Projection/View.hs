@@ -245,6 +245,7 @@ viewOfCardLapsed lapsed face =
           -- a permanent. viewOfCharacteristics is the view that holds an id and
           -- answers.
           Filter.dealtDamageThisTurn = [],
+          Filter.dealtDamageBeforeThisTurn = [],
           -- CR 119.3: only a player loses life.
           Filter.lostLifeThisTurn = False,
           -- CR 700.10 asks after an OBJECT; this builder describes a printed
@@ -839,6 +840,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.goaded = not (Set.null (PC.goadedBy pc)) || maybe False (not . Set.null . Object.goadedBy) (Game.lookupObject oid gs),
       Filter.leftLibraryThisTurn = Count.leftLibraryThisTurn oid gs,
       Filter.dealtDamageThisTurn = Count.dealtDamageThisTurn oid gs,
+      Filter.dealtDamageBeforeThisTurn = Count.dealtDamageBeforeThisTurn oid gs,
       -- CR 119.3: only a player loses life.
       Filter.lostLifeThisTurn = False,
       Filter.activatedThisTurn = Count.activatedThisTurn oid gs,

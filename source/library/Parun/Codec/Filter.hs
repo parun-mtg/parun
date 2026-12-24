@@ -3,6 +3,7 @@
 module Parun.Codec.Filter where
 
 import qualified Data.Maybe as Maybe
+import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Numeric.Natural as Natural
 import qualified Parun.Codec.AbilityKind as AbilityKind
@@ -41,6 +42,7 @@ import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
 import qualified Parun.Codec.Layout as Layout
 import qualified Parun.Codec.LibraryDeparture as LibraryDeparture
+import qualified Parun.Codec.Lookback as Lookback
 import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Codec.Measure as Measure
@@ -83,6 +85,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FilterPerspective as FilterPerspective
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.Lookback as Lookback.Type
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.ParityOperand as ParityOperand
@@ -202,7 +205,7 @@ codec keywordCodec =
       Arm.nullary "ConvokedSourceThisTurn" Filter.ConvokedSourceThisTurn,
       Arm.optionalPayload "TappedToPaySourceThisTurn" KeywordFamily.codec Filter.TappedToPaySourceThisTurn (\x -> case x of Filter.TappedToPaySourceThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "CantPayKeywordCost" KeywordCostPart.codec Filter.CantPayKeywordCost (\x -> case x of Filter.CantPayKeywordCost y -> Just y; _ -> Nothing),
-      Arm.optionalPayload "DealtDamageThisTurn" (dealtDamageThisTurn keywordCodec) (maybe (Filter.DealtDamageThisTurn Nothing Nothing False 1) (\(k, b, e, n) -> Filter.DealtDamageThisTurn k b e n)) (\x -> case x of Filter.DealtDamageThisTurn Nothing Nothing False 1 -> Just Nothing; Filter.DealtDamageThisTurn k b e n -> Just (Just (k, b, e, n)); _ -> Nothing),
+      Arm.optionalPayload "DealtDamageThisTurn" (dealtDamageThisTurn keywordCodec) (maybe (Filter.DealtDamageThisTurn Nothing Nothing False 1 Lookback.Type.ThisTurn) (\(k, b, e, n, w) -> Filter.DealtDamageThisTurn k b e n w)) (\x -> case x of Filter.DealtDamageThisTurn Nothing Nothing False 1 Lookback.Type.ThisTurn -> Just Nothing; Filter.DealtDamageThisTurn k b e n w -> Just (Just (k, b, e, n, w)); _ -> Nothing),
       Arm.nullary "LostLifeThisTurn" Filter.LostLifeThisTurn,
       Arm.nullary "ActivatedThisTurn" Filter.ActivatedThisTurn,
       Arm.payload "ActedThisTurn" PermanentAction.codec Filter.ActedThisTurn (\x -> case x of Filter.ActedThisTurn y -> Just y; _ -> Nothing),
@@ -293,14 +296,22 @@ controls keywordCodec =
 
 -- | Which damage counts: its kind, the filter its source matched, and whether
 -- only damage with an excess.
-dealtDamageThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Maybe DamageKind.Type.DamageKind, Maybe (Filter.Filter keyword), Bool, Natural.Natural)
+dealtDamageThisTurn :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Maybe DamageKind.Type.DamageKind, Maybe (Filter.Filter keyword), Bool, Natural.Natural, Lookback.Type.Lookback)
 dealtDamageThisTurn keywordCodec =
-  Fields.object $
-    (,,,)
-      <$> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) (\(k, _, _, _) -> k)
-      <*> Fields.defaulted "by" Nothing (Common.maybe (codec keywordCodec)) (\(_, b, _, _) -> b)
-      <*> Fields.defaulted "excess" False Common.boolean (\(_, _, e, _) -> e)
-      <*> Fields.defaulted "sourcesAtLeast" 1 Common.natural (\(_, _, _, n) -> n)
+  Fields.objectWith windowIsPrinted $
+    (,,,,)
+      <$> Fields.defaulted "kind" Nothing (Common.maybe DamageKind.codec) (\(k, _, _, _, _) -> k)
+      <*> Fields.defaulted "by" Nothing (Common.maybe (codec keywordCodec)) (\(_, b, _, _, _) -> b)
+      <*> Fields.defaulted "excess" False Common.boolean (\(_, _, e, _, _) -> e)
+      <*> Fields.defaulted "sourcesAtLeast" 1 Common.natural (\(_, _, _, n, _) -> n)
+      <*> Fields.defaulted "window" Lookback.Type.ThisTurn Lookback.codec (\(_, _, _, _, w) -> w)
+
+-- | Unprinted: a ThisCombat window, refused; Parun.Codec.FilterSpec's
+-- "rejects" case proves it.
+windowIsPrinted :: (Maybe DamageKind.Type.DamageKind, Maybe (Filter.Filter keyword), Bool, Natural.Natural, Lookback.Type.Lookback) -> Either Text.Text (Maybe DamageKind.Type.DamageKind, Maybe (Filter.Filter keyword), Bool, Natural.Natural, Lookback.Type.Lookback)
+windowIsPrinted asked@(_, _, _, _, window)
+  | window == Lookback.Type.ThisCombat = Left (Text.pack "DealtDamageThisTurn: a ThisCombat window is unprinted and not supported")
+  | otherwise = Right asked
 
 -- | Which holder, and the player Filter it must match.
 heldByMatching :: (Typeable.Typeable keyword, Eq keyword) => Codec.Codec keyword -> Codec.Codec (Holder.Holder, Filter.Filter keyword)
