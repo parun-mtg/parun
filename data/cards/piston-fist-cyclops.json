@@ -12,31 +12,29 @@
           "value": 1
         },
         {
-          "type": "OfType",
+          "type": "Hybrid",
           "value": {
-            "type": "Colored",
-            "value": "Blue"
+            "left": {
+              "type": "Colored",
+              "value": "Blue"
+            },
+            "right": {
+              "type": "Colored",
+              "value": "Red"
+            }
           }
         },
         {
-          "type": "OfType",
+          "type": "Hybrid",
           "value": {
-            "type": "Colored",
-            "value": "Red"
-          }
-        },
-        {
-          "type": "OfType",
-          "value": {
-            "type": "Colored",
-            "value": "Blue"
-          }
-        },
-        {
-          "type": "OfType",
-          "value": {
-            "type": "Colored",
-            "value": "Red"
+            "left": {
+              "type": "Colored",
+              "value": "Blue"
+            },
+            "right": {
+              "type": "Colored",
+              "value": "Red"
+            }
           }
         }
       ],

@@ -6,14 +6,6 @@
         "battlefield": [
           {
             "card": "Whipkeeper",
-            "counters": [
-              {
-                "key": {
-                  "type": "PlusOnePlusOne"
-                },
-                "value": 2
-              }
-            ],
             "label": "wk",
             "ready": true
           }
@@ -42,6 +34,12 @@
           },
           {
             "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
           }
         ],
         "manaPool": "R",
@@ -51,10 +49,16 @@
         "battlefield": [
           {
             "card": "Hill Giant",
-            "label": "hg"
+            "label": "giant"
           }
         ],
         "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
           {
             "card": "Island"
           },
@@ -79,15 +83,15 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 120.3, 608.2h: Whipkeeper deals damage to target creature equal to the damage already dealt to it this turn",
-  "note": "Whipkeeper (1/1 with two +1/+1 counters) is shocked for 2 and survives; tapping it deals 2 to Hill Giant.",
+  "description": "CR 120.6, 704.5g: Whipkeeper deals damage equal to the damage already dealt this turn to its target, not to itself",
+  "note": "Shock deals 2 to Hill Giant; Whipkeeper, undamaged, deals 2 more and the Giant dies.",
   "timeline": [
     {
       "do": {
         "Cast": {
           "object": "$shock",
           "targets": [
-            "$wk"
+            "$giant"
           ]
         }
       },
@@ -105,7 +109,7 @@
       "check": {
         "Damage": {
           "damage": 2,
-          "object": "$wk"
+          "object": "$giant"
         }
       },
       "player": "alice",
@@ -117,7 +121,7 @@
         "Activate": {
           "object": "$wk",
           "targets": [
-            "$hg"
+            "$giant"
           ]
         }
       },
@@ -133,9 +137,11 @@
     },
     {
       "check": {
-        "Damage": {
-          "damage": 2,
-          "object": "$hg"
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
         }
       },
       "player": "alice",

@@ -485,10 +485,6 @@
         "Red",
         "Green"
       ],
-      "loyalty": {
-        "type": "Literal",
-        "value": 3
-      },
       "name": "Arlinn, Embraced by the Moon",
       "oracleText": "[+1]: Creatures you control get +1/+1 and gain trample until end of turn.\n[−1]: Arlinn deals 3 damage to any target. Transform Arlinn.\n[−6]: You get an emblem with \"Creatures you control have haste and '{T}: This creature deals damage equal to its power to any target.'\"",
       "typeLine": {

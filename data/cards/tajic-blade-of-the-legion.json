@@ -102,6 +102,9 @@
           "Human",
           "Soldier"
         ],
+        "supertypes": [
+          "Legendary"
+        ],
         "types": [
           "Creature"
         ]

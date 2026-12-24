@@ -95,6 +95,9 @@
           "Centaur",
           "Druid"
         ],
+        "supertypes": [
+          "Legendary"
+        ],
         "types": [
           "Creature"
         ]

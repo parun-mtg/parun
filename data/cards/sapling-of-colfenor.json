@@ -208,6 +208,9 @@
           "Treefolk",
           "Shaman"
         ],
+        "supertypes": [
+          "Legendary"
+        ],
         "types": [
           "Creature"
         ]
