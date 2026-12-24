@@ -131,10 +131,8 @@
                 "type": "PlayerPlaysLand",
                 "value": {
                   "filter": {
-                    "type": "IsExiledWithSource",
-                    "value": {
-                      "type": "OwnAbilities"
-                    }
+                    "type": "IsBound",
+                    "value": "exiled"
                   },
                   "from": "Exile",
                   "player": "You"
@@ -163,10 +161,8 @@
                           }
                         },
                         {
-                          "type": "IsExiledWithSource",
-                          "value": {
-                            "type": "OwnAbilities"
-                          }
+                          "type": "IsBound",
+                          "value": "exiled"
                         }
                       ]
                     }
