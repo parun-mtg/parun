@@ -1029,6 +1029,24 @@ spec s registry = Spec.describe s "Protocol" $ do
         Spec.assertEqWith s "CR 702.22d the legal band stands" (banded afterApart) [Set.fromList [banding, first]]
       _ -> Spec.assertFailure s "fixture should give alice three creatures and bob a Jace"
 
+  Spec.it s "CR 508.1d required creatures a bound or a restriction leaves no room for may stay home" $ do
+    berserkers <- S.printingOf s registry "Berserkers of Blood Ridge"
+    arbiter <- S.printingOf s registry "Silent Arbiter"
+    crawlspace <- S.printingOf s registry "Crawlspace"
+    errantry <- S.printingOf s registry "Errantry"
+    let allowed = Combat.attackCreaturesAllowed S.alice (\_ _ -> True)
+        (one, underArbiter, _) = S.combatBoardOf [berserkers, berserkers] [arbiter]
+        (two, underCrawlspace, _) = S.combatBoardOf [berserkers, berserkers, berserkers] [crawlspace]
+        (three, unbounded, _) = S.combatBoardOf [berserkers, berserkers] []
+    Spec.assertBool s (allowed (take 1 underArbiter) one) "one of two under a Silent Arbiter"
+    Spec.assertBool s (allowed (take 2 underCrawlspace) two) "two of three at a Crawlspace's controller"
+    Spec.assertBool s (not (allowed (take 1 unbounded) three)) "but not one of two with no bound"
+    case unbounded of
+      lone : _ -> do
+        let (aura, enchanted) = S.addPermanent errantry S.alice three
+        Spec.assertBool s (allowed [lone] (S.attach aura lone enchanted)) "one that can only attack alone, its Errantry shutting the other out"
+      [] -> Spec.assertFailure s "fixture should give alice two creatures"
+
   Spec.it s "CR 508.1b-d an announcement that would make the declaration illegal is never offered, so nothing is rewound" $ do
     siren <- S.printingOf s registry "Alluring Siren"
     jace <- S.printingOf s registry "Jace Beleren"
