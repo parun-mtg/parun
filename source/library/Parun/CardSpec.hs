@@ -2932,6 +2932,8 @@ reservedSlots =
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.damagedPlayers,
+        Binding.votedWithYou,
+        Binding.votedOtherwise,
         Binding.mentoredCreature,
         Binding.exploitedCreature,
         Binding.attachedHost,
@@ -4689,7 +4691,7 @@ modificationFilters amounts modification = case modification of
   Modification.ChangeWord {} -> []
   Modification.ChosenColorWord -> []
   Modification.SetController _ -> []
-  Modification.SetControllerToSource -> []
+  Modification.SetControllerToSource _ -> []
   Modification.Colors {} -> []
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
@@ -4926,6 +4928,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.Visit -> []
         TriggerCondition.ChaosEnsues -> []
         TriggerCondition.DaytimeChanges -> []
+        TriggerCondition.PlayersFinishVoting -> []
         TriggerCondition.GameBegins -> []
         TriggerCondition.PlayerRollsPlanarDie _ -> []
         TriggerCondition.TurnedUpOffDeck subject -> actingFilters subject

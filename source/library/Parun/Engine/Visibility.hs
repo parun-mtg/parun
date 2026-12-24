@@ -82,7 +82,7 @@ witnessed pid logged = case LoggedEvent.event logged of
   GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
   GameEvent.Looked looked -> visibleIf (Set.member pid (Looked.audience looked))
   GameEvent.Voted voted -> visibleIf (Set.member pid (Voted.audience voted))
-  GameEvent.VotesRevealed _ -> Visibility.Visible
+  GameEvent.VoteFinished _ -> Visibility.Visible
   GameEvent.ChoseSecretly chose -> visibleIf (Set.member pid (ChoseSecretly.audience chose))
   GameEvent.ChoiceRevealed _ -> Visibility.Visible
   GameEvent.Announced _ -> Visibility.Visible -- CR 608.2d

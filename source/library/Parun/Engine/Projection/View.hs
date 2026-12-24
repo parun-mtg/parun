@@ -37,6 +37,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
 import qualified Parun.Engine.Subtype as Subtype
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -104,6 +105,7 @@ import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpecialAction as SpecialAction
 import qualified Parun.Types.StaticAbility as StaticAbility
@@ -245,6 +247,7 @@ viewOfCardLapsed lapsed face =
           -- a permanent. viewOfCharacteristics is the view that holds an id and
           -- answers.
           Filter.dealtDamageThisTurn = [],
+          Filter.dealtDamageBeforeThisTurn = [],
           -- CR 119.3: only a player loses life.
           Filter.lostLifeThisTurn = False,
           -- CR 700.10 asks after an OBJECT; this builder describes a printed
@@ -839,6 +842,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       Filter.goaded = not (Set.null (PC.goadedBy pc)) || maybe False (not . Set.null . Object.goadedBy) (Game.lookupObject oid gs),
       Filter.leftLibraryThisTurn = Count.leftLibraryThisTurn oid gs,
       Filter.dealtDamageThisTurn = Count.dealtDamageThisTurn oid gs,
+      Filter.dealtDamageBeforeThisTurn = Count.dealtDamageBeforeThisTurn oid gs,
       -- CR 119.3: only a player loses life.
       Filter.lostLifeThisTurn = False,
       Filter.activatedThisTurn = Count.activatedThisTurn oid gs,
@@ -3022,7 +3026,10 @@ data ControlGrant = MkControlGrant
   { cgSource :: ObjectId.ObjectId,
     cgAffected :: Affected.Affected,
     cgTimestamp :: Timestamp.Timestamp,
-    cgCondition :: Maybe Condition.Type.Condition
+    cgCondition :: Maybe Condition.Type.Condition,
+    -- CR 726.5: the designation whose holder gains control, or Nothing for the
+    -- source's controller.
+    cgHolder :: Maybe SoleDesignation.SoleDesignation
   }
   deriving (Eq, Ord, Show)
 
@@ -3050,22 +3057,21 @@ controlGrants gs =
   let grantsOf permId = case Game.lookupObject permId gs of
         Nothing -> []
         Just permObj ->
-          let isControl sa = Foldable.any isControlOp (StaticAbility.modifications sa)
-              isControlOp m = case m of
-                Modification.SetControllerToSource -> True
-                _ -> False
-              toGrant ts sa =
-                MkControlGrant
-                  { cgSource = permId,
-                    cgAffected = StaticAbility.affected sa,
-                    cgTimestamp = ts,
-                    cgCondition = StaticAbility.condition sa
-                  }
-              keeps sa = isControl sa && functionsFromZone Zone.Battlefield sa
+          let toGrants ts sa = do
+                Modification.SetControllerToSource holder <- Foldable.toList (StaticAbility.modifications sa)
+                pure
+                  MkControlGrant
+                    { cgSource = permId,
+                      cgAffected = StaticAbility.affected sa,
+                      cgTimestamp = ts,
+                      cgCondition = StaticAbility.condition sa,
+                      cgHolder = holder
+                    }
+              keeps = functionsFromZone Zone.Battlefield
            in -- A granted ability too, at CR 613.7a's later of the two timestamps,
               -- for the reason permanentParts gathers one.
-              fmap (toGrant (staticTimestampOf permId permObj gs)) (filter keeps (staticAbilitiesOf permId gs))
-                <> fmap (\(ts, sa) -> toGrant (max (Object.timestamp permObj) ts) sa) (filter (keeps . snd) (grantedStaticAbilitiesOf permId gs))
+              Foldable.concatMap (toGrants (staticTimestampOf permId permObj gs)) (filter keeps (staticAbilitiesOf permId gs))
+                <> Foldable.concatMap (\(ts, sa) -> toGrants (max (Object.timestamp permObj) ts) sa) (filter (keeps . snd) (grantedStaticAbilitiesOf permId gs))
    in Foldable.concatMap grantsOf (abilitySources gs)
 
 -- CR 110.2 / 108.4a / 613.1b: an object's default controller, or its owner where
@@ -3152,8 +3158,17 @@ layerTwo grants gs =
       granted g i = MkControlEffect i (cgTimestamp g) False (grantMoves g)
       effects = zipWith (\i build -> build i) [0 ..] (fmap fixed fixedRows <> fmap loose (filter (Maybe.isNothing . fixedRow) stored) <> fmap granted grants)
       grantMoves g ctrl
-        | holdsIn ctrl g, Just pid <- ctrl (cgSource g) = Map.fromSet (const pid) (controlNames ctrl gs (cgSource g) (cgAffected g))
+        | holdsIn ctrl g, Just pid <- recipientOf ctrl g = Map.fromSet (const pid) (controlNames ctrl gs (cgSource g) (cgAffected g))
         | otherwise = Map.empty
+      -- CR 726.5: a designation is read off the board, never the table, so the
+      -- grant hands over nothing while no one has it. CR 801.10 / 801.11: nor
+      -- while its holder is outside the range of the source's controller.
+      recipientOf ctrl g = case cgHolder g of
+        Nothing -> ctrl (cgSource g)
+        Just designation -> do
+          pid <- Turn.holderOf designation gs
+          Monad.guard (Plane.exemptFromRange (cgSource g) gs || Foldable.all (\you -> Game.inRangeOf you pid gs) (ctrl (cgSource g)))
+          pure pid
       controllerIn table o = case Map.lookup o table of
         Just pid -> Just pid
         Nothing -> fmap defaultControllerOf (Game.lookupObject o gs)

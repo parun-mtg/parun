@@ -1,0 +1,245 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Model of Unity",
+            "label": "model",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Council's Judgment",
+            "label": "judgment"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "alice-plains"
+          },
+          {
+            "card": "Island",
+            "label": "alice-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "alice-swamp"
+          },
+          {
+            "card": "Mountain",
+            "label": "alice-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-forest"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice-wastes"
+          }
+        ],
+        "manaPool": "WWW",
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker-2"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "bob-plains"
+          },
+          {
+            "card": "Island",
+            "label": "bob-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "bob-swamp"
+          }
+        ],
+        "name": "bob"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Mountain",
+            "label": "carol-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "carol-forest"
+          },
+          {
+            "card": "Swamp",
+            "label": "carol-swamp"
+          }
+        ],
+        "name": "carol"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.38b a vote for another permanent of the same name is a vote for another choice, and Model of Unity's \"may\" is each player's own",
+  "note": "bob voted for the other Goblin Piker and is asked nothing; carol voted with alice and declines.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$judgment"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$piker"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$piker-2"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$piker"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseScry",
+          "with": [
+            [
+              "$alice-plains"
+            ],
+            [
+              "$alice-island"
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Island#2",
+            "$alice-swamp",
+            "$alice-mountain",
+            "$alice-forest",
+            "$alice-wastes",
+            "Plains#2"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$bob-plains",
+            "$bob-island",
+            "$bob-swamp"
+          ],
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$carol-mountain",
+            "$carol-forest",
+            "$carol-swamp"
+          ],
+          "of": "Zone",
+          "player": "carol",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

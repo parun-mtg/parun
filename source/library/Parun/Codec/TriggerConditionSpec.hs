@@ -819,6 +819,13 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
       TriggerCondition.codec
       TriggerCondition.DaytimeChanges
       " {\"type\":\"DaytimeChanges\"} "
+  -- CR 701.38a: nullary, any vote.
+  Spec.it s "PlayersFinishVoting" $
+    CommonSpec.assertCodec
+      s
+      TriggerCondition.codec
+      TriggerCondition.PlayersFinishVoting
+      " {\"type\":\"PlayersFinishVoting\"} "
   -- Nullary, either direction.
   Spec.it s "GameBegins" $
     CommonSpec.assertCodec

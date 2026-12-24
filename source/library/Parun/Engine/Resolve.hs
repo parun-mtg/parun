@@ -27,12 +27,12 @@ import qualified Parun.Engine.Event.Caused as Event
 import qualified Parun.Engine.Event.Copy as Event
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Delayed as Event
-import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.InstructionLimit as InstructionLimit
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Modal as Modal
@@ -1028,9 +1028,9 @@ resolveChosenModes runSubgame stackId srcId modes = do
           -- nothing (Planetarium of Wan Shi Tong's ruling of 2025-10-02): the
           -- two Planetarium files in data/scenarios prove it.
           instruction = case Object.source obj of
-            Source.OfTrigger triggered -> Event.instructionRecord effectController triggered
+            Source.OfTrigger triggered -> InstructionLimit.instructionRecord effectController triggered
             _ -> Nothing
-          spent = maybe False (Event.instructionSpent gs . snd) instruction
+          spent = maybe False (InstructionLimit.instructionSpent gs . snd) instruction
        in do
             Monad.unless removed $ do
               recordAbilityResolution obj
@@ -1038,7 +1038,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                 chooseDefendingPlayer stackId srcId effectController (fmap snd modes)
                 folds <- traverse resolveOne modes
                 Foldable.for_ instruction $ \(named, record) ->
-                  Monad.when (Foldable.any (\(_, _, ran) -> Set.member named ran) folds) (State.modify' (Event.instructionTaken record))
+                  Monad.when (Foldable.any (\(_, _, ran) -> Set.member named ran) folds) (State.modify' (InstructionLimit.instructionTaken record))
             State.modify' (Game.cease stackId)
             Monad.unless removed (recordAbilityFinished effectController obj)
 

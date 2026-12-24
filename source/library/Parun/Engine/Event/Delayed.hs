@@ -110,6 +110,7 @@ controllerTurnScoped cond = case cond of
   TriggerCondition.Visit -> False
   TriggerCondition.ChaosEnsues -> False
   TriggerCondition.DaytimeChanges -> False
+  TriggerCondition.PlayersFinishVoting -> False
   TriggerCondition.GameBegins -> False
   TriggerCondition.PlayerRollsPlanarDie _ -> False
   TriggerCondition.TurnedUpOffDeck _ -> False

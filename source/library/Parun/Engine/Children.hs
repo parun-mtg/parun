@@ -795,7 +795,7 @@ filterChildren children predicate = case predicate of
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> fmap (Filter.ActedOnThisTurn . ActedOn.MkActedOn action) (actorChildren children actor)
   Filter.ConvokedSourceThisTurn -> pure predicate
   Filter.TappedToPaySourceThisTurn _ -> pure predicate
-  Filter.DealtDamageThisTurn kind by excess n -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n) (traverse (nest children) by)
+  Filter.DealtDamageThisTurn kind by excess n window -> fmap (\by' -> Filter.DealtDamageThisTurn kind by' excess n window) (traverse (nest children) by)
   Filter.LostLifeThisTurn -> pure predicate
   Filter.ActivatedThisTurn -> pure predicate
   Filter.ActedThisTurn _ -> pure predicate
@@ -2116,6 +2116,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerExpends _ -> pure condition
   TriggerCondition.ChaosEnsues -> pure condition
   TriggerCondition.DaytimeChanges -> pure condition
+  TriggerCondition.PlayersFinishVoting -> pure condition
   TriggerCondition.GameBegins -> pure condition
   TriggerCondition.PlayerRollsPlanarDie _ -> pure condition
   TriggerCondition.TurnedUpOffDeck subject -> fmap TriggerCondition.TurnedUpOffDeck (actingChildren c subject)
@@ -4342,7 +4343,7 @@ modificationChildren c modification = case modification of
   Modification.SetName _ -> pure modification
   Modification.InsertNameWords _ -> pure modification
   Modification.SetController _ -> pure modification
-  Modification.SetControllerToSource -> pure modification
+  Modification.SetControllerToSource _ -> pure modification
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors
   Modification.ChosenColor _ -> pure modification
   Modification.SwitchPowerToughness -> pure modification

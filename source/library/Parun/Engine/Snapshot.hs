@@ -28,8 +28,8 @@ import qualified Parun.Types.RowSource as RowSource
 
 -- LAZY FIELDS: each is a thunk until a question forces it, so a caller that
 -- asks no projection question pays for no projection. Built by `given`,
--- `whole` or `onDemand` only, which keep the derived fields agreeing with the
--- first two.
+-- `whole`, `each` or `onDemand` only, which keep the derived fields agreeing
+-- with the first two.
 data Snapshot = MkSnapshot
   { -- Every object's characteristics, or empty to project each object on
     -- demand (Projection.projectGiven's fallback).
@@ -81,6 +81,11 @@ given pcs offBoard_ grants_ gs =
 -- the battlefield.
 whole :: GameState.GameState -> Snapshot
 whole gs = let (pcs, offBoard_) = Projection.projectBoard gs in given pcs offBoard_ (Projection.controlGrants gs) gs
+
+-- `whole`, each permanent projected when first read and then kept: for a caller
+-- that may ask about few of them, or about one of them often.
+each :: GameState.GameState -> Snapshot
+each gs = let (pcs, offBoard_) = Projection.projectEach gs in given pcs offBoard_ (Projection.controlGrants gs) gs
 
 -- Each object projected only when asked about: for a caller asking about one
 -- object, where projecting the rest would be waste.

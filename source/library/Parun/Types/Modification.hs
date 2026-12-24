@@ -32,6 +32,7 @@ import qualified Parun.Types.NameSource as NameSource
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
+import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
@@ -458,7 +459,10 @@ data Modification ability
     -- separate. Deriving from the SOURCE's controller is what keeps them so --
     -- gaining control of the creature does not gain control of the Aura, and
     -- gaining control of the Aura DOES move the creature.
-    SetControllerToSource
+    --
+    -- CR 726.5: naming a designation, the controller becomes whoever has it
+    -- instead, and nobody's changes while no one does (Fealty to the Realm).
+    SetControllerToSource (Maybe SoleDesignation.SoleDesignation)
   | -- | layer 5, CR 613.1e / 105.3: this object becomes these colours, replacing
     -- its colours or in addition to them as the mode says, within the scope. An
     -- empty set under Replace is "becomes colourless" (CR 105.2c).

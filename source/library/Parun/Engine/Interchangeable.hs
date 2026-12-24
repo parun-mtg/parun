@@ -328,7 +328,9 @@ alike pcs stamps gs x y =
               Filter.Engine.couldAttackThisTurn view,
               (Filter.Engine.leftLibraryThisTurn view, Filter.Engine.castOrdinal view),
               -- Less each event's recipient, which is the viewed object itself.
-              fmap (\ev -> ev {DamageEvent.target = Recipient.ToObject (DamageEvent.source ev)}) (Filter.Engine.dealtDamageThisTurn view),
+              -- Paired: the tuple is at its Eq instance's width.
+              let unaddressed ev = ev {DamageEvent.target = Recipient.ToObject (DamageEvent.source ev)}
+               in (fmap unaddressed (Filter.Engine.dealtDamageThisTurn view), fmap unaddressed (Filter.Engine.dealtDamageBeforeThisTurn view)),
               Filter.Engine.lostLifeThisTurn view,
               Filter.Engine.activatedThisTurn view,
               Filter.Engine.actedThisTurn view,

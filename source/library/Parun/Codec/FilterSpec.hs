@@ -3,6 +3,7 @@
 
 module Parun.Codec.FilterSpec where
 
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -670,32 +671,43 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing Nothing False 1)
+      (Filter.DealtDamageThisTurn Nothing Nothing False 1 Lookback.ThisTurn)
       " {\"type\":\"DealtDamageThisTurn\"} "
   Spec.it s "DealtDamageThisTurn, by a source" $
     CommonSpec.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing (Just (Filter.IsInZone Zone.Stack)) False 1)
+      (Filter.DealtDamageThisTurn Nothing (Just (Filter.IsInZone Zone.Stack)) False 1 Lookback.ThisTurn)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"by\":{\"type\":\"IsInZone\",\"value\":\"Stack\"}}} "
   Spec.it s "DealtDamageThisTurn, combat damage by a source" $
     CommonSpec.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype Supertype.Legendary)) False 1)
+      (Filter.DealtDamageThisTurn (Just DamageKind.Combat) (Just (Filter.HasSupertype Supertype.Legendary)) False 1 Lookback.ThisTurn)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"kind\":\"Combat\",\"by\":{\"type\":\"HasSupertype\",\"value\":\"Legendary\"}}} "
   Spec.it s "DealtDamageThisTurn, excess damage" $
     CommonSpec.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing Nothing True 1)
+      (Filter.DealtDamageThisTurn Nothing Nothing True 1 Lookback.ThisTurn)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"excess\":true}} "
   Spec.it s "DealtDamageThisTurn, by at least three sources" $
     CommonSpec.assertCodec
       s
       codec
-      (Filter.DealtDamageThisTurn Nothing Nothing False 3)
+      (Filter.DealtDamageThisTurn Nothing Nothing False 3 Lookback.ThisTurn)
       " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"sourcesAtLeast\":3}} "
+  Spec.it s "DealtDamageThisTurn, this game" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (Filter.DealtDamageThisTurn Nothing Nothing False 1 Lookback.AsThisObject)
+      " {\"type\":\"DealtDamageThisTurn\",\"value\":{\"window\":\"AsThisObject\"}} "
+  Spec.it s "DealtDamageThisTurn rejects a ThisCombat window" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"DealtDamageThisTurn\",\"value\":{\"window\":\"ThisCombat\"}}")))
+      "expected a decode failure"
   Spec.it s "LostLifeThisTurn" $
     CommonSpec.assertCodec
       s

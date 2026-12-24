@@ -122,7 +122,7 @@ modification m = case m of
     _ -> Nothing
   Modification.GainKeyword _ -> Just Polarity.Helps
   Modification.LoseAllAbilities _ -> Just Polarity.Harms
-  Modification.SetControllerToSource -> Just Polarity.Harms
+  Modification.SetControllerToSource _ -> Just Polarity.Harms
   _ -> Nothing
 
 -- | Whether an Aura harms or helps what it enchants (CR 303.4), from the

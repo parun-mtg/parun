@@ -40,6 +40,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LibraryDeparture as LibraryDeparture
+import qualified Parun.Types.Lookback as Lookback
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbolKind as ManaSymbolKind
 import qualified Parun.Types.Measure as Measure
@@ -525,7 +526,11 @@ data Filter keyword
     -- damage with a CR 120.10 excess (Maarika, Brutal Gladiator), and the
     -- count is how many distinct sources dealt it at least (Admiral Beckett
     -- Brass's "by three or more Pirates"; CR 120.1, one source counts once).
-    DealtDamageThisTurn (Maybe DamageKind.DamageKind) (Maybe (Filter keyword)) Bool Natural.Natural
+    -- The window is how far back: AsThisObject is the whole game for a player
+    -- (Gollum, Obsessed Stalker).
+    --
+    -- Unprinted: a ThisCombat window, which the codec refuses.
+    DealtDamageThisTurn (Maybe DamageKind.DamageKind) (Maybe (Filter keyword)) Bool Natural.Natural Lookback.Lookback
   | -- | CR 119.3 / 608.2i: the candidate PLAYER lost life earlier this turn --
     -- Rix Maadi Guildmage's "target player who lost life this turn".
     LostLifeThisTurn

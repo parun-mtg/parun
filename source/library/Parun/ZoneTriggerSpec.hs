@@ -66,6 +66,8 @@ import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.AttackerUnblocked as AttackerUnblocked
+import qualified Parun.Types.Ballot as Ballot
+import qualified Parun.Types.BallotChoice as BallotChoice
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecameAttached as BecameAttached
 import qualified Parun.Types.BecameAttacked as BecameAttacked
@@ -273,6 +275,7 @@ import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Types.UnblockedTrigger as UnblockedTrigger
 import qualified Parun.Types.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.WatchedAbility as WatchedAbility
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.Zone as Zone
@@ -1939,6 +1942,8 @@ representativeEvents cond =
         TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
         -- CR 732.1a's own event, day becoming night.
         TriggerCondition.DaytimeChanges -> one (GameEvent.DaytimeChanged Daytime.Night)
+        -- CR 701.38a's own event, one opponent voting.
+        TriggerCondition.PlayersFinishVoting -> one (GameEvent.VoteFinished (VoteFinished.MkVoteFinished (Set.singleton S.bob) (Seq.singleton (Ballot.MkBallot S.bob (BallotChoice.ForPlayer S.bob))) False))
         TriggerCondition.GameBegins -> one GameEvent.GameBegan
         -- CR 901.9's own event, carrying the stated face as the roll's result,
         -- or none, a reroll's, where the condition states none.
@@ -2362,6 +2367,7 @@ everyTriggerCondition =
     TriggerCondition.Visit,
     TriggerCondition.ChaosEnsues,
     TriggerCondition.DaytimeChanges,
+    TriggerCondition.PlayersFinishVoting,
     TriggerCondition.GameBegins,
     TriggerCondition.PlayerRollsPlanarDie (PlanarDieTrigger.MkPlanarDieTrigger PlayerRelation.You (Just PlanarDieFace.Planeswalker)),
     -- Pompeii's blank roll.

@@ -48,6 +48,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.FloatingCandidate as FloatingCandidate
 import qualified Parun.Codec.GameSettings as GameSettings
 import qualified Parun.Codec.HandSight as HandSight
+import qualified Parun.Codec.HeldBoard as HeldBoard
 import qualified Parun.Codec.IgnoredAbility as IgnoredAbility
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.LastKnown as LastKnown
@@ -358,7 +359,7 @@ codec resolve =
       <*> Fields.defaulted "controlSample" Map.empty (Common.naturalMap ObjectId.codec PlayerId.codec) (Snapshots.controlSample . GameState.snapshots)
       <*> Fields.defaulted "controlBarred" Map.empty (Common.naturalMap ObjectId.codec (Common.set PlayerId.codec)) (Snapshots.controlBarred . GameState.snapshots)
       <*> Fields.defaulted "boardAtControlSample" Nothing (Common.maybe (codec resolve)) (Snapshots.boardAtControlSample . GameState.snapshots)
-      <*> Fields.defaulted "heldBoards" [] (Common.list (codec resolve)) (Snapshots.heldBoards . GameState.snapshots)
+      <*> Fields.defaulted "heldBoards" [] (Common.list (HeldBoard.codec (codec resolve))) (Snapshots.heldBoards . GameState.snapshots)
       <*> Fields.defaulted "boardAsCast" Map.empty (Common.naturalMap ObjectId.codec (Common.tuple ObjectId.codec (codec resolve))) (Snapshots.boardAsCast . GameState.snapshots)
       <*> Fields.defaulted "enclosingEvent" Nothing (Common.maybe (EnclosingEvent.codec (codec resolve))) (Snapshots.enclosingEvent . GameState.snapshots)
       <*> Fields.defaulted "boardAsEntryBegan" Nothing (Common.maybe (codec resolve)) (Snapshots.boardAsEntryBegan . GameState.snapshots)

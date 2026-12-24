@@ -593,7 +593,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- departure (CR 800.4) can leave behind answers 0. Nothing stays reserved for a
         -- reference that could not be resolved at all.
         --
-        -- CR 726.5 is applied HERE and only here: NO MONARCH answers Just 0, not
+        -- CR 726.5, for a condition or a count (Projection.View.layerTwo applies
+        -- it to a control grant): NO MONARCH answers Just 0, not
         -- Nothing. No holder means CR 726.1's "there is no monarch
         -- in a game until an effect instructs a player to become the monarch", and a
         -- 0 on the measured side of a static ability's "as long as" clause makes that

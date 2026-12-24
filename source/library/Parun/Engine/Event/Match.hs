@@ -1305,7 +1305,7 @@ anyTriggerReads event = case event of
   GameEvent.KeptDrawUnrevealed {} -> True
   GameEvent.Looked {} -> False
   GameEvent.Voted {} -> False
-  GameEvent.VotesRevealed {} -> False
+  GameEvent.VoteFinished {} -> True
   GameEvent.ChoseSecretly {} -> False
   GameEvent.Announced {} -> False
   GameEvent.ChoiceRevealed {} -> False
@@ -3055,6 +3055,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- Parun.Engine.Daytime.becomes records no event for.
         TriggerCondition.DaytimeChanges -> case event of
           GameEvent.DaytimeChanged _ -> True
+          _ -> False
+        -- CR 701.38a / 701.38c: any vote, whoever cast its ballots.
+        TriggerCondition.PlayersFinishVoting -> case event of
+          GameEvent.VoteFinished _ -> True
           _ -> False
         -- CR 901.8 / 901.9c: the roller, read against CR 109.5's "you" as
         -- PlayerActs does, rolled the planar die, or rolled the stated face as

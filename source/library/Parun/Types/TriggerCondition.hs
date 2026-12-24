@@ -294,6 +294,9 @@ data TriggerCondition
   | -- | CR 732.1a: "whenever day becomes night or night becomes day" (Firmament
     -- Sage), against a GameEvent.DaytimeChanged.
     DaytimeChanges
+  | -- | CR 701.38a: "whenever players finish voting" (Erestor of the Council),
+    -- against a GameEvent.VoteFinished.
+    PlayersFinishVoting
   | -- | "At the beginning of the game" (Seshiro the Anointed Avatar), against a
     -- GameEvent.GameBegan.
     GameBegins

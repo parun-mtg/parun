@@ -1208,6 +1208,8 @@ library
     Parun.Codec.HandSightSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
+    Parun.Codec.HeldBoard
+    Parun.Codec.HeldBoardSpec
     Parun.Codec.HexproofExemption
     Parun.Codec.HexproofExemptionSpec
     Parun.Codec.HiddenZone
@@ -1658,6 +1660,8 @@ library
     Parun.Codec.PendingReplacementEffectSpec
     Parun.Codec.PendingSkipEffect
     Parun.Codec.PendingSkipEffectSpec
+    Parun.Codec.PendingTrigger
+    Parun.Codec.PendingTriggerSpec
     Parun.Codec.PerCreature
     Parun.Codec.PerformerR
     Parun.Codec.PermanentActed
@@ -2336,6 +2340,8 @@ library
     Parun.Codec.VoteChoices
     Parun.Codec.Voted
     Parun.Codec.VotedSpec
+    Parun.Codec.VoteFinished
+    Parun.Codec.VoteFinishedSpec
     Parun.Codec.VoteObjects
     Parun.Codec.VotePlayers
     Parun.Codec.VoteSpec
@@ -2556,6 +2562,7 @@ library
     Parun.Engine.Ignore
     Parun.Engine.IgnoredAbility
     Parun.Engine.Initiative
+    Parun.Engine.InstructionLimit
     Parun.Engine.Interchangeable
     Parun.Engine.Interchangeable.Mentions
     Parun.Engine.Interchangeable.OwnSource
@@ -3559,6 +3566,7 @@ library
     Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening
+    Parun.Types.HeldBoard
     Parun.Types.HexproofExemption
     Parun.Types.HiddenZone
     Parun.Types.History
@@ -4247,6 +4255,7 @@ library
     Parun.Types.Vote
     Parun.Types.VoteChoices
     Parun.Types.Voted
+    Parun.Types.VoteFinished
     Parun.Types.VoteObjects
     Parun.Types.VotePlayers
     Parun.Types.VotesReceived
