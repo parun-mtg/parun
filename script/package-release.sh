@@ -34,12 +34,12 @@ for dir in "$work/parun-$version"-*/; do
     asset=parun-$version-wasm
     mkdir "$work/stage/$asset"
     cp -R "$dir/artifact/web" "$dir/artifact/parun.wasm" "$work/stage/$asset/"
-    tar --create --gzip --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
+    tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
     # npm reads a package from the archive's one directory, and installs it by
     # the asset's URL.
     mkdir "$work/npm"
     cp -R "$dir/artifact/manabrew" "$work/npm/package"
-    tar --create --gzip --file "$out/parun-manabrew-$version.tgz" --directory "$work/npm" package
+    tar --create --use-compress-program='gzip -9' --file "$out/parun-manabrew-$version.tgz" --directory "$work/npm" package
     continue
   fi
   os=${platform%-*}
@@ -55,9 +55,9 @@ for dir in "$work/parun-$version"-*/; do
   done
   cp -R "$data" "$work/stage/$asset/data"
   if test "$os" = Windows; then
-    (cd "$work/stage" && zip --quiet --recurse-paths "$out/$asset.zip" "$asset")
+    (cd "$work/stage" && zip -9 --quiet --recurse-paths "$out/$asset.zip" "$asset")
   else
-    tar --create --gzip --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
+    tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
   fi
 done
 ls -l "$out"
