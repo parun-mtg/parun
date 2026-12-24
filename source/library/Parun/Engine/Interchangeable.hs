@@ -674,7 +674,7 @@ unread oid =
       Mentions.exileTally = mempty,
       Mentions.defending = mempty,
       Mentions.host = mempty,
-      Mentions.aimed = mempty,
+      Mentions.aimed = const mempty,
       Mentions.melded = id
     }
 
@@ -1239,7 +1239,7 @@ textAnswers asking gs obj =
 -- | Whether a cost component holds this object's id outright, as one built for
 -- a permanent chosen at CR 601.2b does (Filter.IsObject).
 componentNames :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Keyword -> Bool
-componentNames oid = Monoid.getAny . Mentions.costComponentNames (idOnly oid) (Mentions.keywordNames (idOnly oid))
+componentNames oid = Monoid.getAny . Mentions.costComponentNames (idOnly oid)
 
 -- The question asked of text: only an id it holds outright names the object.
 idOnly :: ObjectId.ObjectId -> Mentions.Asking Monoid.Any
