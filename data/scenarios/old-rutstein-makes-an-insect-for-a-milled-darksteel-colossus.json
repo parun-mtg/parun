@@ -49,7 +49,7 @@
       }
     ]
   },
-  "description": "CR 701.17a / 701.9c: Darksteel Colossus, revealed as it is shuffled into its owner's library, still answers that a creature card was milled",
+  "description": "CR 701.17a: Darksteel Colossus, revealed as it is shuffled into its owner's library, still answers that a creature card was milled",
   "note": "docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md. An artifact creature card is not a noncreature one, so no Blood.",
   "timeline": [
     {

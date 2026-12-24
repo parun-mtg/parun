@@ -211,7 +211,7 @@ digest gs =
       -- whose printing reads HistoryRead.Moves (`readers`), so a lap that
       -- moves anything is read, and one that moves nothing holds no earlier
       -- turn's departed id it did not hold before.
-      told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid)
+      told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid, Count.wasMilled gs oid)
       departed = show (fmap (\known -> known {LastKnown.perpetual = []}) (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held), Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
       rendered = shown <> departed
       ids = ranked objectIdTag rendered
@@ -544,7 +544,7 @@ lapIsRead there gs =
 -- own events (Parun.Engine.Resolve.Effect, Parun.Engine.Cost's reversal and mana
 -- triggers, the trigger scan, the CR 704.5h watermark); readers keyed by an
 -- id (Parun.Engine.Game.arrivalsOf, entryGroup,
--- Parun.Engine.Count.revealedInPlace, revealedArriving,
+-- Parun.Engine.Count.revealedInPlace, revealedArriving, wasMilled,
 -- Parun.Engine.Game.departedIn), whose answers `digest` compares, or
 -- that mints a new one (Parun.Engine.Event.Reveal.forgetShown); and
 -- Parun.Engine.PlayerView's witnessed log, which no rule reads.

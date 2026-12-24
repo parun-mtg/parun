@@ -30,7 +30,6 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
-import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
@@ -1888,17 +1887,16 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- tally counts (CR 400.7). A card a replacement diverted to another PUBLIC
   -- zone is bound too, so no reader of the slot is zone-scoped: proven by
   -- oko-shadowmoor-scion-takes-a-milled-card-rest-in-peace-exiled. One diverted
-  -- to a hidden zone is bound only if revealed on its way, to answer what it was
+  -- to a hidden zone is bound to answer what it was
   -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md:
-  -- old-rutstein-makes-an-insect-for-a-milled-darksteel-colossus); no reader
+  -- old-rutstein-makes-an-insect-for-a-card-yawgmoths-testament-hid); no reader
   -- taking a card finds it there (Count.lostToHiddenZone).
   --
   -- ACROSS millers, since the slot is one name and no reader is per-player --
   -- the tally's own posture. The one/many split is every other group binder's:
   -- one milled card takes the SINGLE binding, which slotOne and every singular
   -- reader can see, and several take the group.
-  found <- State.gets (\after -> filter (Count.findableAfterMove after) arrivals)
-  Common.bindObjects resolving mSlot found
+  Common.bindObjects resolving mSlot arrivals
   -- The tally, read from the pre-move state because CR 400.7 has since minted
   -- new ids. Each milled card is judged by its own CR 613 projection: rule
   -- 613.1 starts from the actual object and names no zone, so a library card is
@@ -1935,8 +1933,9 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- tally, and swapping effectContext back for a bare Filter.contextFor leaves
   -- the whole suite green. It is written because CR 608.2c states it.
   --
-  -- A card that landed hidden and unrevealed answers no characteristic
-  -- (Count.answersOf): gorging-vulture-gains-nothing-for-cards-yawgmoths-testament-hid.
+  -- A card counts wherever it landed:
+  -- aberrant-researcher-transforms-for-an-instant-yawgmoths-testament-hid. One
+  -- whose move was cancelled was not milled.
   --
   -- Bound onto the resolving object, so a later effect reads it as
   -- Quantity.InSlot; bound even at zero, since zero is an answer. ONE number
@@ -1945,7 +1944,7 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
     gs2 <- State.get
     let tallyContext = Slots.effectContext gs2 resolving controller source legal (Slots.slotBindings resolving gs2)
         viewOfMilled = Projection.viewsOf gs
-        counted (oid, arrived) = Foldable.any (Count.answersOf gs2 (MillTally.filter tally)) arrived && Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
+        counted (oid, arrived) = not (Seq.null arrived) && Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
     State.modify' (Common.bindAmountSlot resolving (MillTally.slot tally) (Natural.length (filter counted milled)))
 
 -- CR 701.20a: show the named cards to every player. CR 701.20b keeps them where

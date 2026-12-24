@@ -110,8 +110,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2h, 115.7a: Captured by the Consulate whose host stopped being a creature before its trigger resolved leaves the target unchanged",
-  "note": "The same board, but Aura of Silence destroys Opalescence instead: Anthem stops being a creature and Captured goes to the graveyard (CR 704.5m). Captured last enchanted no creature, so Disenchant keeps its now-gone target and Anthem survives.",
+  "description": "CR 608.2h, 115.7a: Captured by the Consulate, put into the graveyard because its host stopped being a creature, still redirects to that host",
+  "note": "The same board, but Aura of Silence destroys Opalescence instead: Anthem stops being a creature and Captured goes to the graveyard (CR 704.5m). Anthem is the last permanent it was attached to, so Disenchant destroys it. docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md",
   "timeline": [
     {
       "do": {
@@ -225,7 +225,7 @@
           "card": "Glorious Anthem",
           "count": 1,
           "player": "bob",
-          "zone": "Battlefield"
+          "zone": "Graveyard"
         }
       },
       "player": "alice",

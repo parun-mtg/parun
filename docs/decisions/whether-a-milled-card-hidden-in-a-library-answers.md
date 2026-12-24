@@ -1,30 +1,32 @@
 # Whether a milled card hidden in a library answers
 
-- **Question**: Old Rutstein mills Darksteel Colossus, which is revealed and
-  shuffled into its owner's library instead, or Yawgmoth's Testament puts the
-  milled card on the bottom unrevealed. May "if a creature card is milled this
-  way" still ask what the card was?
-- **Rules**: CR 701.17c, 701.9c, 400.7j, 400.2, 701.20a; CR of 2026-11-06. No
-  ruling names a milled card that went to a library.
-- **Decision**: Only if it was revealed on its way, as CR 701.9c has it for a
-  discard. An unrevealed one answers no question about a characteristic,
-  "nonland" included, for an effect or a trigger
-  (`docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md`), though it was
-  still milled
+- **Question**: Yawgmoth's Testament puts the instant Aberrant Researcher
+  milled on the bottom of its owner's library, unrevealed. May "if an instant
+  or sorcery card was milled this way" still ask what the card was?
+- **Rules**: CR 701.17c, 701.9c, 614.6, 400.7j, 400.2; CR of 2026-11-06.
+  Aberrant Researcher's ruling (2016-04-08): if a replacement effect puts the
+  card in "a zone other than your graveyard", it still transforms if the card
+  was an instant or sorcery card. The ruling names no library and no
+  unrevealed card, and excepts neither.
+- **Decision**: Yes, revealed on its way or not, for an effect, a cost or a
+  trigger: a question about a milled card asks what it was, wherever it went,
+  as it was milled wherever it went
   (`docs/decisions/whether-a-milled-card-put-into-a-library-was-milled.md`).
-  Neither can be taken "from among" the milled cards, which needs a public zone
-  (CR 701.17c).
-- **Rejected**: No for both, reading CR 701.17c's "find" as covering every
-  question: everyone saw the revealed card, and asking what it was does not
-  find it. Yes for both: nobody saw the unrevealed card, and CR 701.9c undefines
-  the same card discarded.
-- **Site**: `Parun.Engine.Count.findableAfterMove` and
-  `Parun.Engine.Count.answersOf`, read by
-  `Parun.Engine.Resolve.Arms.Zones.mill` and
-  `Parun.Engine.Event.Binding.admittedMilled`. Proved by the scenarios
-  `old-rutstein-makes-an-insect-for-a-milled-darksteel-colossus`,
-  `old-rutstein-makes-nothing-for-a-card-yawgmoths-testament-hid`,
-  `gorging-vulture-gains-nothing-for-cards-yawgmoths-testament-hid`,
-  `glowing-one-gains-nothing-for-a-milled-card-yawgmoths-testament-hid` and
+  It still cannot be taken "from among" the milled cards, which needs a public
+  zone (CR 701.17c). A discard keeps CR 701.9c
+  (`docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md`).
+- **Rejected**: Only if it was revealed, by analogy with CR 701.9c: that rule
+  is about discards, CR 701.17 has no counterpart, and the ruling excepts no
+  zone. No for both, reading CR 701.17c's "find" as covering every question:
+  the ruling answers one without finding the card.
+- **Site**: `Parun.Engine.Count.arrivedFindable`, whose
+  `Parun.Engine.Count.wasMilled` admits every milled card. Proved by the
+  scenarios
+  `aberrant-researcher-transforms-for-an-instant-yawgmoths-testament-hid`,
+  `gorging-vulture-gains-life-for-cards-yawgmoths-testament-hid`,
+  `glowing-one-gains-life-for-a-milled-card-yawgmoths-testament-hid`,
+  `old-rutstein-makes-an-insect-for-a-card-yawgmoths-testament-hid`,
+  `grindstone-repeats-when-the-second-milled-card-is-one-yawgmoths-testament-hid`,
+  `old-rutstein-makes-an-insect-for-a-milled-darksteel-colossus` and
   `charmed-pendant-adds-mana-for-a-card-wheel-of-sun-and-moon-revealed`.
-- **Issue**: #14906.
+- **Issue**: #14906, #15622.

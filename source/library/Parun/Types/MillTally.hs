@@ -20,8 +20,7 @@ import qualified Parun.Types.SlotName as SlotName
 -- each permanent destroyed this way". `filter` is which of the milled cards
 -- count: rule 729.1 says "nonland card".
 --
--- It asks every milled card, wherever a replacement sent it, though one put
--- unrevealed into a library answers only a Filter asking no characteristic
+-- It asks every milled card, wherever a replacement sent it
 -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md). So a
 -- card counting those "put into a graveyard this way" (CR 614.6) counts the
 -- mill's own slot in the graveyard instead: Dread Summons.
