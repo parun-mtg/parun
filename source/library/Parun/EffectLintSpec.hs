@@ -2741,14 +2741,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.CounterAndMark (PermanentActed.MkPermanentActed _ slot () () ()) -> [slot]
           Effect.BecomeProtector slot -> [slot]
           Effect.Mentor slot -> [slot]
-          -- Effect.Attach is NOT one: CR 301.5c makes a slot naming several
-          -- objects the Equipment controller's choice, and its arm asks
-          -- slotGroup first and hands the group to Attach.arbitrate.
+          -- Effect.Attach and Effect.AttachBound are NOT: CR 301.5c makes a slot
+          -- naming several objects the Equipment controller's choice, and
+          -- Slots.attachDestinations hands the group to Attach.arbitrate.
           Effect.AttachTarget (AttachTarget.MkAttachTarget slot _) -> [slot]
           Effect.AttachTargetToEach (AttachTarget.MkAttachTarget slot _) -> [slot]
-          -- The DESTINATION alone: AttachBound's `subject` goes through
-          -- objectRefObjects, which reads slotGroup and attaches every member.
-          Effect.AttachBound (AttachBound.MkAttachBound _ destination) -> [destination]
           -- The host alone, through legalOne: the haunting card goes through
           -- slotBoundObjects, which reads slotGroup first and exiles every member.
           Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]

@@ -3969,6 +3969,14 @@ hiddenCardsOf zone = case zone of
 slotGroup :: SlotName.SlotName -> ObjectId.ObjectId -> GameState.GameState -> Maybe (Seq.Seq ObjectId.ObjectId)
 slotGroup slot resolving gs = Seq.filter (\x -> Map.notMember x (GameState.phasedOut gs)) <$> Binding.objectsOf slot (resolvingBindings resolving gs)
 
+-- What an attach to a slot may move to: every object of a group binding, a
+-- definition and so never a target (CR 115.10a), or else the one legal
+-- recipient. Shared by the attaching arms and CR 608.2d's offer.
+attachDestinations :: SlotName.SlotName -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> [Recipient.Recipient]
+attachDestinations slot resolving legal gs = case fmap Foldable.toList (slotGroup slot resolving gs) of
+  Just group@(_ : _) -> fmap Recipient.ToObject group
+  _ -> Maybe.maybeToList (legalOne slot legal)
+
 -- The bindings of the object whose own resolution this is, live while it is still
 -- on the stack and CR 608.2h's last known information once it is not.
 --

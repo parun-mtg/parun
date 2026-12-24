@@ -1247,19 +1247,19 @@ askedChooser resolving source controller legal ref = do
     (_, [named]) -> Players.answering controller source named
     _ -> pure Nothing
 
--- CR 701.3a for several movers going to one destination together. CR 613.7m:
+-- CR 701.3a for several movers going to their destinations together. CR 613.7m:
 -- they take CR 701.3c's stamps in APNAP order, each seat choosing its own, asked
 -- before the fold that mints them, as turnPermanentsOver asks -- and only of the
 -- movers the move will restamp, since Event.attach refuses the rest (CR 701.3b).
 -- data/scenarios/restamp's "orders Auras attached together" pair (Glamer
 -- Spinners) proves the order.
-attachTogether :: [ObjectId.ObjectId] -> Recipient.Recipient -> Game.Type.Game ()
-attachTogether movers recipient = do
+attachTogether :: [(ObjectId.ObjectId, Recipient.Recipient)] -> Game.Type.Game ()
+attachTogether moves = do
   gs <- State.get
-  let restamped mover = Maybe.isJust (Attach.moveFor Attach.attachmentFor mover recipient gs)
-  ordered <- Restamp.order (filter restamped movers)
-  Foldable.for_ (ordered <> filter (not . restamped) movers) $ \mover ->
-    Event.attach mover recipient
+  let restamped (mover, recipient) = Maybe.isJust (Attach.moveFor Attach.attachmentFor mover recipient gs)
+      (moving, staying) = List.partition restamped moves
+  ordered <- Restamp.order (fmap fst moving)
+  Foldable.for_ (Maybe.mapMaybe (\mover -> Foldable.find ((== mover) . fst) moving) ordered <> staying) (uncurry Event.attach)
 
 -- | Which members of a bound group a "from among them" choice offers.
 data Members
@@ -4491,10 +4491,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- "sigarda-s-aid-offers-no-attach" AttachBound; AttachAsThoughCreature
         -- is a regression fence, no printed "may" in data/cards reaching it.
         Effect.Attach slot ->
-          let destinations = case fmap Foldable.toList (Slots.slotGroup slot resolving gs) of
-                Just group@(_ : _) -> fmap Recipient.ToObject group
-                _ -> Maybe.maybeToList (Slots.legalOne slot legal)
-           in movesNothing Attach.attachmentFor [source] destinations
+          movesNothing Attach.attachmentFor [source] (Slots.attachDestinations slot resolving legal gs)
         Effect.AttachAsThoughCreature slot -> movesNothing Attach.attachmentAsThoughCreature [source] (Maybe.maybeToList (Slots.legalOne slot legal))
         -- CR 701.3b with the destination chosen on resolution: the subject named and
         -- no candidate the executing arm offers (Attach.hostsFor) moves it, none at
@@ -4505,7 +4502,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.AttachTarget attach -> hostsMoveNothing attach
         Effect.AttachTargetToEach attach -> hostsMoveNothing attach
         Effect.AttachBound (AttachBound.MkAttachBound subject destination) ->
-          movesNothing Attach.attachmentFor (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) (Maybe.maybeToList (Slots.legalOne destination legal))
+          movesNothing Attach.attachmentFor (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) (Slots.attachDestinations destination resolving legal gs)
         -- The group's twin, over Objects.attachAll's movers and destinations. A
         -- chosen group is weighed one candidate at a time: Filter.CanHostSubject
         -- admits at least as much for a part as for the whole, so a lone candidate
