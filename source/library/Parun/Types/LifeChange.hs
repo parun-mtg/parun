@@ -17,9 +17,9 @@ data LifeChange = MkLifeChange
     first :: Bool,
     -- | CR 119.3 / 119.4 / 120.3a: what caused a loss, Nothing on a gain.
     cause :: Maybe LifeLossCause.LifeLossCause,
-    -- | CR 609.1: the spell or ability whose effect caused the change, gain or
-    -- loss (Scratch.causing); Nothing for one no spell or ability caused (a
-    -- combat damage lifelink gain).
+    -- | CR 609.1: the spell or ability whose effect or cost caused the change,
+    -- gain or loss (Parun.Engine.Game.gainOrDrawCause); Nothing for one no spell
+    -- or ability caused (a combat damage lifelink gain).
     causedBy :: Maybe Cause.Cause
   }
   deriving (Eq, Ord, Show)

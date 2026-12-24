@@ -133,6 +133,7 @@ import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Chosen as Chosen
@@ -302,6 +303,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendTrigger as SpendTrigger
+import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
@@ -8892,7 +8894,8 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
         -- proves it.
         let (convoking, others) = List.partition (convokes . fst) substitutes
             (exiling, tapping) = List.partition (exiles . fst) others
-            own_ = payInOrder perform moment announced slots pid
+            own_ = toward . payInOrder perform moment announced slots pid
+            toward = payingToward pid subject
             after outcome next = case outcome of
               Payment.Unpaid -> pure Payment.Unpaid
               Payment.Paid _ -> next
@@ -8906,7 +8909,7 @@ paySubstitutingReadingThen refuses slots perform began earlier moment subject an
         convoked <- after tapped (paySubstitutes convoking)
         paidBehind <- after convoked (own_ behind)
         exiled <- after paidBehind (paySubstitutes exiling)
-        paidSecond <- after exiled (payPass perform moment announced slots pid second)
+        paidSecond <- after exiled (toward (payPass perform moment announced slots pid second))
         let (outcome, substituted) = case (paidAhead, convoked, paidBehind) of
               (Payment.Paid boundAhead, Payment.Paid byConvoking, Payment.Paid boundBehind)
                 | Payment.Paid _ <- paidSecond -> (mergeBound boundAhead (mergeBound boundBehind paidSecond), byConvoking)
@@ -10845,7 +10848,7 @@ payActivation perform picked inFlight pid oid named narrowing lent cost = do
   -- data/scenarios/yasharn-implacable-earth proves it.
   allowed <- State.gets (\gs -> withoutForbiddenPayments Map.empty (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing ManaNarrowing.none) pid oid gs cost)
   outcome <- case allowed of
-    Just payable | paid -> payParts perform PaymentMoment.OutsideResolution Nothing Map.empty pid (symbolLife <> partsOf oid lent (Cost.components payable))
+    Just payable | paid -> payingToward pid (PaymentSubject.Activating oid AbilityKind.ManaAbility named Nothing narrowing) (payParts perform PaymentMoment.OutsideResolution Nothing Map.empty pid (symbolLife <> partsOf oid lent (Cost.components payable)))
     _ -> pure Payment.Unpaid
   let settled = case outcome of
         Payment.Paid _ -> paid
@@ -10947,10 +10950,11 @@ nextPromise oid printed gs =
 -- a cost's reveal is kept for (`revealPaying`).
 --
 -- CR 609.1: a cost to cast or activate causes nothing (Guerrilla Tactics'
--- ruling of 2004-10-04), so nothing a component moves records a cause
--- (Event.causedBy Nothing). A CR 118.12 cost paid on resolution keeps the
--- resolving spell's or ability's cause (Tamiyo, Collector of Tales' ruling of
--- 2019-05-03; Ajani's Last Stand's of 2018-07-13).
+-- ruling of 2004-10-04), so nothing a component moves records a cause, though a
+-- life gain in a move's place is the spell's or ability's paid for
+-- (`payingToward`). A CR 118.12 cost paid on resolution keeps the resolving
+-- spell's or ability's cause (Tamiyo, Collector of Tales' ruling of 2019-05-03;
+-- Ajani's Last Stand's of 2018-07-13).
 --
 -- A fence rather than a proof: no test pays a cost that moves a card inside an effect's scope, such
 -- as a sacrificing mana ability activated to pay a resolving pay gate.
@@ -10965,8 +10969,30 @@ payComponent perform moment paidFor slots pid oid component = uncausedAt moment 
 -- note.
 uncausedAt :: PaymentMoment.PaymentMoment -> Game.Type.Game a -> Game.Type.Game a
 uncausedAt moment = case moment of
-  PaymentMoment.OutsideResolution -> Event.causedBy Nothing
+  PaymentMoment.OutsideResolution -> \body -> do
+    paidFor <- State.gets (Scratch.payingFor . GameState.scratch)
+    Event.payingFor paidFor body
   PaymentMoment.DuringResolution _ _ -> id
+
+-- CR 601.2h / 602.2b: run `body` as `pid` paying the cost of the spell or
+-- ability `subject` names (Event.payingFor), which causes the life changes and
+-- draws in it, by Firesong and Sunspeaker's ruling of 2018-04-27; as it stands
+-- for a payment made for neither. Around each payment and never a reversal,
+-- whose merge wants the scratch as the payment found it (Reversal). See
+-- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
+payingToward :: PlayerId.PlayerId -> PaymentSubject.PaymentSubject -> Game.Type.Game a -> Game.Type.Game a
+payingToward pid subject = case subject of
+  PaymentSubject.Casting oid _ -> Event.payingFor (Just (Cause.MkCause pid oid Nothing (Just StackObjectKind.Spell)))
+  PaymentSubject.Activating source kind _ keyword _ ->
+    let stacked = case kind of
+          AbilityKind.NonManaAbility -> Just StackObjectKind.ActivatedAbility
+          AbilityKind.ManaAbility -> Nothing
+     in Event.payingFor (Just (Cause.MkCause pid source (Keyword.familyOf =<< keyword) stacked))
+  PaymentSubject.ForNeither _ _ -> id
+  PaymentSubject.Unlocking _ -> id
+  PaymentSubject.TurningFaceUp {} -> id
+  PaymentSubject.Foretelling _ -> id
+  PaymentSubject.SettingAside _ _ -> id
 
 -- One printed instruction of a cost: its lone component, or the several a
 -- CostComponent.OneInstruction groups, paid as ONE event

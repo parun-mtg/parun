@@ -1292,7 +1292,7 @@ settleWith runSubgame =
 -- transforms" row's (PendingOrigin.AsTransforms) is part of the transform, so
 -- the transform's event is sampled again after it (Event.resampleTransformed).
 --
--- CR 609.1 / 614.1a: a life gain or loss the effects make is the replaced
+-- CR 609.1 / 614.1a: a life gain, loss or draw the effects make is the replaced
 -- event's cause's (PendingReplacementEffect.replaced, Scratch.substituting), so
 -- Firesong and Sunspeaker sees Fateful Absence cause the life The Darkness
 -- Crystal gains. The scenario

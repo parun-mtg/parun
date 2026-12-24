@@ -1642,7 +1642,8 @@ withEvents events gs =
           { Scratch.enteringTogether = Nothing,
             Scratch.arrivals = Nothing,
             Scratch.payingOnResolution = False,
-            Scratch.causing = Nothing
+            Scratch.causing = Nothing,
+            Scratch.payingFor = Nothing
           }
     }
 

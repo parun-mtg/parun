@@ -1,0 +1,120 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Firesong and Sunspeaker",
+            "label": "firesong"
+          },
+          {
+            "card": "Enduring Angel",
+            "label": "angel"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Apostle's Blessing",
+            "label": "blessing"
+          }
+        ],
+        "life": 2,
+        "manaPool": "C",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.1a / 609.1 / 107.4f: under Firesong and Sunspeaker, the life alice's total gains as Enduring Angel's replacement sets it to 3 in place of the 2 life she pays for Apostle's Blessing's {W/P} is a gain that white instant causes",
+  "note": "Firesong's ruling of 2018-04-27: a spell causes a gain an instruction in its cost is modified into. alice goes 2 to 3, a gain of 1, and the one trigger deals 3 to bob, 20 - 3 = 17.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$blessing",
+          "targets": [
+            "$firesong"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $firesong",
+            "Apostle's Blessing"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 3,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseWord",
+          "with": "artifacts"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

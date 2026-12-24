@@ -1120,7 +1120,7 @@ apply settle batch applied batchPrevented candidate event =
                                 PendingReplacementEffect.controller = controller,
                                 PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                                 PendingReplacementEffect.origin = PendingOrigin.ZoneChangeRider,
-                                PendingReplacementEffect.replaced = Scratch.causing (GameState.scratch g),
+                                PendingReplacementEffect.replaced = Game.instructionCause g,
                                 PendingReplacementEffect.amount = Nothing,
                                 PendingReplacementEffect.spent = Step.spentWith candidate applied
                               }
@@ -3170,10 +3170,10 @@ apply settle batch applied batchPrevented candidate event =
       -- "you" as well: its pattern is LifeLossPattern's Related You.
       --
       -- CR 609.1 / 614.1: caused as substitutedCause says, of the loss's
-      -- cause read live (lifeCause), WouldLoseLife carrying none.
+      -- cause read live (Game.gainOrDrawCause), WouldLoseLife carrying none.
       LifeLossRewrite.GainInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        gainCause <- State.gets (Caused.substitutedCause candidate . Life.lifeCause)
+        gainCause <- State.gets (Caused.substitutedCause candidate . Game.gainOrDrawCause)
         settled <- resolveLifeGainSpent settle (Step.spentWith candidate applied) gainCause pid n
         Caused.causedBy gainCause (Life.gainLifeTotal pid settled)
         pure Nothing
@@ -3191,7 +3191,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeLossRewrite.TransformSourceOrLose total -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         turned <- transformSource (ReplacementCandidate.source candidate)
-        replacedLoss <- State.gets Life.lifeCause
+        replacedLoss <- State.gets Game.gainOrDrawCause
         let you = PlayerRef.Relative PlayerRelation.You
             effects =
               Seq.singleton (Effect.Type.SetLifeTotal (PlayerQuantity.MkPlayerQuantity you (Quantity.Type.Literal (toInteger total))))
