@@ -156,7 +156,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Subjugate the Hobbits takes each noncommander creature with mana value 3 or less",
+  "description": "Subjugate the Hobbits takes each noncommander creature with mana value 3 or less, and keeps them past the turn",
   "timeline": [
     {
       "do": {
@@ -242,6 +242,30 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "$bears",
+          "of": "Controller"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": "alice",
+          "object": "$mystic",
+          "of": "Controller"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }

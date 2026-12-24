@@ -58,12 +58,30 @@
             "card": "Forest",
             "label": "g9",
             "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "g10",
+            "ready": true
+          },
+          {
+            "card": "Forest",
+            "label": "g11",
+            "ready": true
           }
         ],
         "hand": [
           {
             "card": "Haldir, Lórien Lieutenant",
             "label": "haldir"
+          },
+          {
+            "card": "Battlegrowth",
+            "label": "bg1"
+          },
+          {
+            "card": "Battlegrowth",
+            "label": "bg2"
           }
         ],
         "library": [
@@ -108,7 +126,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Other Elves gain vigilance and +X/+X, X the counters on Haldir; Haldir itself does not",
+  "description": "Other Elves gain vigilance and +X/+X, X the counters on Haldir as the ability resolves; Haldir itself does not",
+  "note": "CR 608.2h: one counter arrives in response and counts, one after the ability has resolved and does not.",
   "timeline": [
     {
       "do": {
@@ -154,6 +173,23 @@
       "turn": 1
     },
     {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$g10",
+            null
+          ],
+          "object": "$bg1",
+          "targets": [
+            "Haldir, Lórien Lieutenant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
@@ -163,8 +199,26 @@
       "check": {
         "PowerToughness": {
           "object": "$elves",
-          "power": 3,
-          "toughness": 3
+          "power": 1,
+          "toughness": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$elves",
+          "power": 4,
+          "toughness": 4
         }
       },
       "player": "alice",
@@ -189,8 +243,8 @@
       "check": {
         "PowerToughness": {
           "object": "Haldir, Lórien Lieutenant",
-          "power": 2,
-          "toughness": 2
+          "power": 3,
+          "toughness": 3
         }
       },
       "player": "alice",
@@ -203,6 +257,67 @@
           "object": "$bears",
           "power": 2,
           "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Vigilance"
+          },
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$g11",
+            null
+          ],
+          "object": "$bg2",
+          "targets": [
+            "Haldir, Lórien Lieutenant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "Haldir, Lórien Lieutenant",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$elves",
+          "power": 4,
+          "toughness": 4
         }
       },
       "player": "alice",

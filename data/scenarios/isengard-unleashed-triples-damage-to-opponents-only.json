@@ -43,6 +43,11 @@
             "card": "Hill Giant",
             "label": "mine",
             "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "r8",
+            "ready": true
           }
         ],
         "hand": [
@@ -57,6 +62,10 @@
           {
             "card": "Shock",
             "label": "s2"
+          },
+          {
+            "card": "Shock",
+            "label": "s3"
           }
         ],
         "library": [
@@ -79,6 +88,23 @@
         "name": "alice"
       },
       {
+        "battlefield": [
+          {
+            "card": "Wall of Stone",
+            "label": "wall"
+          },
+          {
+            "card": "Mountain",
+            "label": "q1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "t1"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -101,7 +127,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Damage from your source to an opponent or their permanent is tripled, to your own creature it is not",
+  "description": "Damage from your source to an opponent or their permanent is tripled; damage to your own creature, or from an opponent's source, is not",
   "timeline": [
     {
       "do": {
@@ -165,7 +191,8 @@
       "do": {
         "Cast": {
           "mana": [
-            "$r7"
+            "$r7",
+            null
           ],
           "object": "$s2",
           "targets": [
@@ -190,6 +217,108 @@
           "object": "$mine"
         }
       },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$r8"
+          ],
+          "object": "$s3",
+          "targets": [
+            "$wall"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Damage": {
+          "damage": 6,
+          "object": "$wall"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$q1"
+          ],
+          "object": "$t1",
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 12,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
