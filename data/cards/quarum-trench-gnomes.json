@@ -27,21 +27,8 @@
                             "type": "ManaR",
                             "value": {
                               "matching": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  },
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Plains"
-                                  },
-                                  {
-                                    "type": "IsBound",
-                                    "value": "target"
-                                  }
-                                ]
+                                "type": "IsBound",
+                                "value": "target"
                               },
                               "produces": {
                                 "type": "OfType",

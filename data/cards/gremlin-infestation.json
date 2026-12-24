@@ -52,6 +52,18 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "HostOfBound",
+                            "value": {
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      },
+                      {
                         "type": "DealDamage",
                         "value": {
                           "parts": [
@@ -67,8 +79,8 @@
                                     "type": "HolderOfBound",
                                     "value": {
                                       "holder": "Controller",
-                                      "hop": "Host",
-                                      "slot": "self"
+                                      "hop": "Itself",
+                                      "slot": "host"
                                     }
                                   }
                                 }

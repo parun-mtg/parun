@@ -92,6 +92,19 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "HostOfBound",
+                            "value": {
+                              "leftFirst": true,
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      },
+                      {
                         "type": "PutCounters",
                         "value": {
                           "kind": {
@@ -127,38 +140,24 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsHostOfSource"
+                              "type": "HasCounters",
+                              "value": {
+                                "kind": {
+                                  "type": "PowerToughness",
+                                  "value": [
+                                    1,
+                                    0
+                                  ]
                                 },
-                                {
-                                  "type": "HasCounters",
-                                  "value": {
-                                    "kind": {
-                                      "type": "PowerToughness",
-                                      "value": [
-                                        1,
-                                        0
-                                      ]
-                                    },
-                                    "operand": {
-                                      "type": "Literal",
-                                      "value": 3
-                                    }
-                                  }
+                                "operand": {
+                                  "type": "Literal",
+                                  "value": 3
                                 }
-                              ]
+                              }
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
+                              "type": "OverBound",
+                              "value": "host"
                             }
                           }
                         },
@@ -174,10 +173,8 @@
                         "value": {
                           "dealer": "enchanted",
                           "dealers": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "IsHostOfSource"
-                            }
+                            "type": "InSlot",
+                            "value": "host"
                           },
                           "parts": [
                             {

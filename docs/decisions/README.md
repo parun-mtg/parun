@@ -164,6 +164,7 @@ exist and on an entry the index misses.
 - [The creature Captured by the Consulate redirects to after it leaves](the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md)
 - [Whether Teyo leaves battles open to attack](whether-teyo-leaves-battles-open-to-attack.md)
 - [Whether a creature that left before its Aura still deals the damage the Aura gives it](whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md)
+- [Whether an Aura whose host left first still reads that host's controller](whether-an-aura-whose-host-left-first-still-reads-that-hosts-controller.md)
 - [Johan's waiver lapses once Johan leaves the battlefield](johans-waiver-lapses-once-johan-leaves-the-battlefield.md)
 - [What Printlifter Ooze's "other creatures" are other than](what-printlifter-oozes-other-creatures-are-other-than.md)
 - [Whether a departed meld card is still one you own and control](whether-a-departed-meld-card-is-still-one-you-own-and-control.md)
