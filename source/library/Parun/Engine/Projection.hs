@@ -7407,11 +7407,19 @@ projectAll = fst . projectBoard
 -- usually reads few of them (#6472).
 projectBoard :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
 projectBoard gs =
+  let (board, offBoard) = projectEach gs
+   in -- A strict map: each value is projected with it.
+      (Map.map id board, offBoard)
+
+-- projectBoard with the first map's values thunks too: for a caller reading few
+-- of the permanents, or each several times.
+projectEach :: GameState.GameState -> (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics)
+projectEach gs =
   let cands = gather gs
       -- Bound separately, NOT inlined: projectWith does its candidate-only work
       -- when applied to `cands`, so this sharing spans every object on the board.
       forObject = projectFrom cands
-   in ( Map.fromSet (\oid -> forObject oid gs) (GameState.battlefield gs),
+   in ( Map.Lazy.fromSet (\oid -> forObject oid gs) (GameState.battlefield gs),
         Map.Lazy.fromSet (\oid -> forObject oid gs) (offBattlefield gs)
       )
 
