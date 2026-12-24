@@ -1,0 +1,229 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "components": [
+              {
+                "type": "TapThis"
+              }
+            ],
+            "mana": []
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ModifyTarget",
+                        "value": {
+                          "duration": {
+                            "type": "UntilEndOfTurn"
+                          },
+                          "modification": {
+                            "type": "GainAbility",
+                            "value": {
+                              "type": "Replacement",
+                              "value": {
+                                "effect": {
+                                  "type": "DamageR",
+                                  "value": {
+                                    "matching": {
+                                      "whatSource": {
+                                        "type": "IsSource"
+                                      },
+                                      "whichKind": "Combat",
+                                      "whoRecipient": {
+                                        "type": "AnyPlayer"
+                                      }
+                                    },
+                                    "rewrite": {
+                                      "type": "PreventAll"
+                                    },
+                                    "riders": [
+                                      {
+                                        "type": "Draw",
+                                        "value": {
+                                          "player": {
+                                            "type": "Relative",
+                                            "value": "You"
+                                          },
+                                          "quantity": {
+                                            "type": "Quotient",
+                                            "value": {
+                                              "divisor": {
+                                                "type": "Literal",
+                                                "value": 2
+                                              },
+                                              "quantity": {
+                                                "type": "InSlot",
+                                                "value": "thatDamage"
+                                              },
+                                              "rounding": "Down"
+                                            }
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "Draw",
+                                        "value": {
+                                          "player": {
+                                            "type": "InSlot",
+                                            "value": "became"
+                                          },
+                                          "quantity": {
+                                            "type": "Quotient",
+                                            "value": {
+                                              "divisor": {
+                                                "type": "Literal",
+                                                "value": 2
+                                              },
+                                              "quantity": {
+                                                "type": "InSlot",
+                                                "value": "thatDamage"
+                                              },
+                                              "rounding": "Down"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "target"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "pool": {
+                      "type": "Creatures"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Defender"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Sokrates, Athenian Teacher",
+      "oracleText": "Defender\nSokrates has hexproof as long as it's untapped.\nSokratic Dialogue — {T}: Until end of turn, target creature gains \"If this creature would deal combat damage to a player, prevent that damage. This creature's controller and that player each draw half that many cards, rounded down.\"",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "IsSource"
+                      },
+                      {
+                        "type": "Not",
+                        "value": {
+                          "type": "IsTapped"
+                        }
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Hexproof"
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 4
+      },
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Advisor"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
