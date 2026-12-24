@@ -300,7 +300,8 @@ alike pcs stamps gs x y =
       b = loneId y
       sameObject = case (loneObject x, loneObject y) of
         -- Object.exposed is bookkeeping too: whether an id reached a seat
-        -- changes no rule's answer, only which ids a shuffle re-mints.
+        -- changes no rule's answer, only which ids a shuffle re-mints
+        -- (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
         (Just ox, Just oy) ->
           ox {Object.timestamp = Object.timestamp oy, Object.exposed = Object.exposed oy, Object.controlClock = if sameClock then Object.controlClock ox else Object.controlClock oy} == oy
             && loneCommander x == loneCommander y
@@ -461,8 +462,10 @@ representatives picked pcs gs candidates =
 --     permanent, so namedByAnother already separates it.
 --   * Snapshots.waitingPeriods is keyed by stack objects, and a condition in it
 --     names only what that object's bindings do, which namedByAnother searches.
---   * Snapshots.handSights is keyed by cards in hands and is bookkeeping, as
---     Object.exposed is: who has seen a card changes no rule's answer.
+--   * Snapshots.handSights is keyed by cards that are or were in hands and is
+--     bookkeeping, as Object.exposed is: who has seen a card changes no rule's
+--     answer
+--     (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
 --   * GameState.damagePreventedBy is read only for the source of the ability
 --     resolving, a spell already gone from the stack, never for a candidate.
 --   * TurnRegisters.drawsThisTurn names cards, and is read here through the same two

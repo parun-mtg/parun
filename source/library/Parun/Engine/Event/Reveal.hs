@@ -33,6 +33,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandSight as HandSight
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -227,8 +228,9 @@ settleShown gs =
    in noteHandSights printedReminted (Foldable.foldl' (flip Record.expose) reminted seen) {GameState.revealedTops = now}
 
 -- CR 400.2: each card another player sees in a hand now (Visibility.handsShown),
--- as it is now, and the earlier sights of the cards still in one
--- (Snapshots.handSights). Over printedRows taken of this same `gs`.
+-- as it is now, and the earlier sights (Snapshots.handSights), a card since gone
+-- by its last known information, which holds no board. Over printedRows taken of
+-- this same `gs`.
 noteHandSights :: [PlayerEffect.PrintedRow] -> GameState.GameState -> GameState.GameState
 noteHandSights printed gs =
   let snapshots = GameState.snapshots gs
@@ -239,10 +241,12 @@ noteHandSights printed gs =
       board = Trigger.withoutFiledBoards gs {GameState.snapshots = snapshots {Snapshots.handSights = Map.empty}}
       sightOf oid = HandSight.MkHandSight (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)) (Projection.project oid board)
       latest = Map.mapWithKey (\oid -> let sight = sightOf oid in Map.fromSet (const sight)) shown
-      held = Map.filterWithKey (\oid _ -> Game.zoneOf oid gs == Just Zone.Hand) earlier
+      kept = Map.mapMaybeWithKey (\oid seen -> if Game.zoneOf oid gs == Just Zone.Hand then Just seen else fmap (goneAs seen) (Map.lookup oid (Snapshots.lastKnown snapshots))) earlier
+      -- Forced, so no sight keeps this state.
+      goneAs seen known = let characteristics = LastKnown.characteristics known in seq characteristics (Map.map (\sight -> sight {HandSight.characteristics = characteristics}) seen)
    in if Map.null earlier && Map.null shown
         then gs
-        else gs {GameState.snapshots = snapshots {Snapshots.handSights = Map.unionWith Map.union latest held}}
+        else gs {GameState.snapshots = snapshots {Snapshots.handSights = Map.unionWith Map.union latest kept}}
 
 -- forgetShown over every card an instruction reordered, in the order given.
 forgetAllShown :: (Foldable t) => t ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

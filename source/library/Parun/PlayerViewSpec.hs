@@ -120,6 +120,7 @@ import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -136,6 +137,7 @@ import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.Taking as Taking
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
@@ -1238,6 +1240,82 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertEqWith s "the control: known to both" (known (settledReveals shown), knownToAlice (settledReveals shown)) ([giant], [giant])
       Spec.assertEqWith s "carol concedes, her hand unseen" (knownToAlice (S.departs Departure.Type.Conceded S.carol (settledReveals shown))) [giant]
       Spec.assertEqWith s "bob's Shock leaves unseen" (known (settledReveals gone)) []
+    Spec.describe s "CR 400.2 one of two identical cards leaving" $ do
+      -- Bob's hand, seen by alice's Peek. His Reach Through Mists then draws
+      -- the top of his library unseen, and her second Peek is there to look again.
+      let red = ManaType.Colored Color.Red
+          peeked hand library script =
+            played
+              ( (stock S.alice) {Seat.hand = Seq.fromList [S.aliased "peek" (S.cardSetup "Peek"), S.aliased "again" (S.cardSetup "Peek")], Seat.library = Seq.fromList (replicate 3 (S.cardSetup "Island")), Seat.manaPool = [blue, blue]}
+                  :| [ (stock S.bob)
+                         { Seat.hand = Seq.fromList (fmap labelledCard hand <> [S.aliased "mists" (S.cardSetup "Reach Through Mists")]),
+                           Seat.library = Seq.fromList (fmap labelledCard library <> [S.cardSetup "Island", S.cardSetup "Island"]),
+                           Seat.manaPool = [blue, red, red]
+                         }
+                     ]
+              )
+              ([acting S.alice (casting "peek" [S.seatRef S.bob]), acting S.alice Move.Pass, acting S.bob Move.Pass] <> script)
+          labelledCard (label, name) = S.aliased label (S.cardSetup name)
+          drawing = drawingWith unassisted
+          drawingWith choices = [acting S.alice Move.Pass, acting S.bob (S.castAction (S.aliasRef "mists") choices), acting S.bob Move.Pass, acting S.alice Move.Pass, acting S.alice Move.Pass]
+          -- Pays from the pool, declining the Guides' mana.
+          unassisted = Choices.none {Choices.manaSources = Seq.singleton Nothing}
+          exiling label = [acting S.bob (Move.Take (Taking.MkTaking (Text.pack ("ActivateManaAbility " <> label)) Choices.none))]
+          guide label = (label, "Elvish Spirit Guide")
+      Spec.it s "a Guide seen and one drawn since: none is known, whichever is exiled" $ do
+        before <- peeked (fmap guide ["seen"]) (fmap guide ["drawn"]) drawing
+        Spec.assertEqWith s "the control: one known of two held" (namesKnown S.alice before, Foldable.length (Game.zoneMembers Zone.Hand S.bob before)) (["Elvish Spirit Guide"], 2)
+        seen <- peeked (fmap guide ["seen"]) (fmap guide ["drawn"]) (drawing <> exiling "$seen")
+        drawn <- peeked (fmap guide ["seen"]) (fmap guide ["drawn"]) (drawing <> exiling "Elvish Spirit Guide#2")
+        Spec.assertEqWith s "one of the two exiled" (fmap (\gs -> (Foldable.length (Game.zoneMembers Zone.Hand S.bob gs), Foldable.length (Game.zoneMembers Zone.Exile S.bob gs))) [seen, drawn]) [(1, 1), (1, 1)]
+        Spec.assertEqWith s "the seen one and the drawn one" (fmap (namesKnown S.alice) [seen, drawn]) [[], []]
+      Spec.it s "a card seen and one drawn since: none is known, whichever is cycled" $ do
+        -- CR 602.2a: cycling reveals the card first.
+        let wraith label = (label, "Street Wraith")
+            cycled number = peeked [wraith "seen"] [wraith "drawn"] (drawingWith Choices.none <> [acting S.bob (S.activateAction (S.namedRef "Street Wraith" number) Choices.none)])
+        after <- traverse cycled [1, 2]
+        Spec.assertEqWith s "one held, one cycled" (fmap (\gs -> (Foldable.length (filter (\oid -> Projection.namesOf oid gs == Set.singleton (cardNamed "Street Wraith")) (Game.zoneMembers Zone.Hand S.bob gs)), Foldable.length (filter (\oid -> Projection.namesOf oid gs == Set.singleton (cardNamed "Street Wraith")) (Game.zoneMembers Zone.Graveyard S.bob gs)))) after) [(1, 1), (1, 1)]
+        Spec.assertEqWith s "the seen one and the drawn one" (fmap (namesKnown S.alice) after) [[], []]
+      Spec.it s "two seen together and one drawn since: one is known, whichever is exiled" $ do
+        let left label = peeked (fmap guide ["first", "second"]) (fmap guide ["drawn"]) (drawing <> exiling label)
+        after <- traverse left ["$first", "$second", "Elvish Spirit Guide#3"]
+        Spec.assertEqWith s "one known of two held" (fmap (\gs -> (namesKnown S.alice gs, Foldable.length (Game.zoneMembers Zone.Hand S.bob gs))) after) (replicate 3 (["Elvish Spirit Guide"], 2))
+      Spec.it s "a copy seen after the other left is known" $ do
+        gs <- peeked (fmap guide ["seen"]) (fmap guide ["drawn"]) (drawing <> exiling "$seen" <> [acting S.bob Move.Pass, acting S.alice (casting "again" [S.seatRef S.bob]), acting S.alice Move.Pass, acting S.bob Move.Pass])
+        Spec.assertEqWith s "known" (namesKnown S.alice gs) ["Elvish Spirit Guide"]
+      Spec.it s "a different card leaving takes nothing from it" $ do
+        gs <- peeked (fmap guide ["seen"]) [("bolt", "Lightning Bolt")] (drawing <> [acting S.bob (S.castAction (S.namedRef "Lightning Bolt" 1) unassisted {Choices.targets = Just [S.seatRef S.alice]})])
+        Spec.assertEqWith s "known" (namesKnown S.alice gs) ["Elvish Spirit Guide"]
+      Spec.it s "CR 702.94a a copy revealed as it is drawn is a second one" $ do
+        let wrath label = (label, "Thunderous Wrath")
+            answering prompt reply = acting S.bob (Move.Answer (Answer.MkAnswer (Text.pack prompt) (Reply.Text (Text.pack reply)) False))
+        gs <- peeked [wrath "seen"] [wrath "drawn"] [acting S.alice Move.Pass, answering "OfferedMiracleReveal" "Exercises", acting S.bob (S.castAction (S.aliasRef "mists") Choices.none), acting S.bob Move.Pass, acting S.alice Move.Pass, acting S.alice Move.Pass, answering "OfferedCast" "Declines"]
+        Spec.assertEqWith s "both" (Foldable.length (filter (== "Thunderous Wrath") (namesKnown S.alice (settledReveals gs)))) 2
+      -- Alice's Telepathy shows two Guides until bob's Demystify; the third he
+      -- draws unseen.
+      Spec.it s "two shown by Telepathy: one is known, whichever is exiled" $ do
+        let shown label =
+              played
+                ( (stock S.alice) {Seat.battlefield = Seq.singleton (S.settled "telepathy" "Telepathy")}
+                    :| [ (stock S.bob)
+                           { Seat.hand = Seq.fromList (fmap (labelledCard . guide) ["first", "second"] <> [S.aliased "demystify" (S.cardSetup "Demystify"), S.aliased "mists" (S.cardSetup "Reach Through Mists")]),
+                             Seat.library = Seq.fromList (fmap (labelledCard . guide) ["drawn"] <> [S.cardSetup "Island"]),
+                             Seat.manaPool = [ManaType.Colored Color.White, blue]
+                           }
+                       ]
+                )
+                ([acting S.alice Move.Pass, acting S.bob (S.castAction (S.aliasRef "demystify") unassisted), acting S.bob Move.Pass] <> drawing <> exiling label)
+        after <- traverse shown ["$first", "$second", "Elvish Spirit Guide#3"]
+        Spec.assertEqWith s "one known of two held" (fmap (\gs -> (namesKnown S.alice gs, Foldable.length (Game.zoneMembers Zone.Hand S.bob gs))) after) (replicate 3 (["Elvish Spirit Guide"], 2))
+      Spec.it s "another printing leaving takes nothing from it" $ do
+        base <- S.printingOf s registry "Elvish Spirit Guide"
+        let printedAt set number = base {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number))}
+            (seen, g1) = S.addHandCard (printedAt "ALL" "89") S.bob (Setup.emptyGame S.bothPlayers)
+            (_, shown) = Engine.runGamePure S.identityAnswer g1 (Event.reveal RevealCause.Ordinary S.bob seen)
+            leaving printing =
+              let (drawn, g2) = S.addHandCard printing S.bob shown
+               in S.runPure S.identityAnswer g2 (Event.changeZone Settle.none drawn Zone.Exile)
+        Spec.assertEqWith s "the other printing, and the same one" (fmap (namesKnown S.alice . leaving) [printedAt "DMR" "157", printedAt "ALL" "89"]) [["Elvish Spirit Guide"], []]
     Spec.it s "CR 713.8 both cards of a melded permanent returned to a hand, each by its own face" $ do
       rats <- S.printingOf s registry "Graf Rats"
       scavengers <- S.printingOf s registry "Midnight Scavengers"
