@@ -1225,9 +1225,9 @@ heldBack source = do
   [Element.el "details" ["held-types"] [] [Element.el "summary" [] [] [Element.text (Text.unwords (heldCount held))], Element.text (Text.unwords held)]]
 
 -- | What the tile cannot fit: tapped, its designations and choices spelled
--- out, what it is attached to, its links (linked), what an ability says,
--- the modes chosen for a spell or ability and what it targets, and the card
--- behind a face-down one.
+-- out, what it is attached to, the face-down pile it is in (CR 406.4), its
+-- links (linked), what an ability says, the modes chosen for a spell or
+-- ability and what it targets, and the card behind a face-down one.
 status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 status naming texts view o =
   (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
@@ -1249,6 +1249,7 @@ status naming texts view o =
            [Text.pack "Keyword abilities: " <> Text.intercalate (Text.pack ", ") (keywords o)]
        )
     <> fmap (\r -> Text.pack "Attached to " <> Wording.recipientName naming view r) (Maybe.maybeToList (ObjectView.attachedTo o))
+    <> fmap (\n -> Text.pack "In " <> Wording.faceDownPile n) (Maybe.maybeToList (ObjectView.faceDownPile o))
     <> fmap snd (linked view o)
     <> quoted texts view o
     <> moded texts view o

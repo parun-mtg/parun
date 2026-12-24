@@ -328,7 +328,8 @@ asLastSeen owner oid c =
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
       ObjectView.links = Seq.empty,
-      ObjectView.commanderTax = Nothing
+      ObjectView.commanderTax = Nothing,
+      ObjectView.faceDownPile = Nothing
     }
 
 -- | CR 110.5: an object's status for anyone; its characteristics (as
@@ -346,8 +347,8 @@ asLastSeen owner oid c =
 -- 603.3c-d announce to every seat;
 -- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
--- its links to other objects (objectLinks); and a commander's tax, for every
--- seat (CR 903.8).
+-- its links to other objects (objectLinks); and, for every seat, a
+-- commander's tax (CR 903.8) and a face-down exiled card's pile (CR 406.4).
 objectView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 objectView pid gs oid = do
   object <- Game.lookupObject oid gs
@@ -461,7 +462,8 @@ objectView pid gs oid = do
               ObjectChoices.objects = chosen Chosen.Objects
             },
         ObjectView.links = objectLinks gs oid,
-        ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs
+        ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
+        ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
 
 -- | Every relation of `oid` to another object (Parun.Types.ObjectLink), for

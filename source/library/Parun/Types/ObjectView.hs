@@ -82,6 +82,8 @@ data ObjectView = MkObjectView
     -- | Its relations to other objects (Parun.Engine.PlayerView.objectLinks), carried on this end only, a pairing on both; a seat inverts the rest for the other.
     links :: Seq.Seq ObjectLink.ObjectLink,
     -- | CR 903.8: what a commander in the command zone costs its owner beyond its mana cost, Nothing for anything untaxed.
-    commanderTax :: Maybe (Cost.Cost Keyword.Keyword)
+    commanderTax :: Maybe (Cost.Cost Keyword.Keyword),
+    -- | CR 406.4: the number of the pile a face-down exiled card is in (Parun.Engine.Exile.pileNumbers), the same for every seat, and Nothing for anything else.
+    faceDownPile :: Maybe Natural.Natural
   }
   deriving (Eq, Show)

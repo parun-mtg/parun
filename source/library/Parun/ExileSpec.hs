@@ -46,9 +46,11 @@ module Parun.ExileSpec where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -65,7 +67,11 @@ import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Target as Target
+import qualified Parun.Play.Offer as Offer
+import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
+import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
@@ -74,6 +80,7 @@ import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GameEvent as GameEvent
@@ -92,8 +99,10 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
+import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StepBegan as StepBegan
@@ -103,6 +112,9 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Web.Board as Web.Board
+import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Html as Html
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Face-down exile" $ do
@@ -110,6 +122,7 @@ spec s registry = Spec.describe s "Face-down exile" $ do
   extractPower s registry
   glimpseRefusedDraws s registry
   windbriskHeights s registry
+  numberedPiles s registry
   Spec.describe s "Ignorant Bliss" $ do
     -- CR 406.3a and CR 406.4's first half, read through the pool that offers
     -- exiled cards as targets. The board is deliberately one board: alice's two
@@ -277,6 +290,138 @@ spec s registry = Spec.describe s "Face-down exile" $ do
       -- this green.
       Spec.assertEqWith s "and nothing in a hand is face down in exile" (concealedIn Zone.Hand S.alice after) []
       Spec.assertEqWith s "the delayed ability was spent" (Foldable.length (StoredEffects.delayedTriggers (GameState.stored after))) 0
+
+-- CR 406.4's piles as a client tells them apart: the number each has in every
+-- seat's view, the headings and sheet the web client draws from it, and the
+-- words a prompt offers it by.
+numberedPiles :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+numberedPiles s registry = Spec.describe s "Numbered piles" $ do
+  Spec.it s "CR 406.4 Bomat Courier attacking on two turns makes two piles of one card, numbered alike for both seats" $ do
+    after <- courierAndPlans s registry [] 3
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatIn pid <> "oldest first, the face-up card in none") (numbersIn pid after) [("Ogre Sentry", Nothing), ("Lightning Bolt", Just 1), ("Goblin Piker", Just 2)]
+      Spec.assertEqWith s (seatIn pid <> "a heading each") (headingsFor pid after) (fmap Text.pack ["Face-down pile 1 (1 card)", "Face-down pile 2 (1 card)"])
+  Spec.it s "CR 406.4 Colfenor's Plans makes one pile of seven" $ do
+    after <- courierAndPlans s registry ["Colfenor's Plans"] 0
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith s (seatIn pid <> "all seven in it") (fmap snd (numbersIn pid after)) (Nothing : replicate 7 (Just 1))
+      Spec.assertEqWith s (seatIn pid <> "the heading") (headingsFor pid after) [Text.pack "Face-down pile 1 (7 cards)"]
+  Spec.it s "CR 406.4 the exile zone lists its face-up cards, then Colfenor's Plans's pile and each of Bomat Courier's under its heading" $ do
+    after <- courierAndPlans s registry ["Colfenor's Plans"] 3
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      let view = PlayerView.viewFor pid after
+          exiled = foldMap SeatView.exile (PlayerView.Type.seats view)
+          keys picks = fmap (Text.pack . show . ObjectId.unwrap . ObjectView.object) (filter ((== picks) . ObjectView.faceDownPile) exiled)
+          sheets = fmap (filter (Text.isPrefixOf (Text.pack "In face-down")) . Web.Card.status Wording.unnamed Map.empty view) exiled
+      Spec.assertEqWith s (seatIn pid <> "the headings and counts") (headingsFor pid after) (fmap Text.pack ["Face-down pile 1 (7 cards)", "Face-down pile 2 (1 card)", "Face-down pile 3 (1 card)"])
+      Spec.assertEqWith
+        s
+        (seatIn pid <> "each card beneath its own pile's, in the order the view lists them")
+        (fmap fst (Web.Board.piledTiles Wording.unnamed plainMarks view exiled))
+        (keys Nothing <> Foldable.concatMap (\n -> Text.pack ("face-down-" <> show n) : keys (Just n)) [1, 2, 3])
+      Spec.assertEqWith s (seatIn pid <> "each card's sheet says its pile, the face-up card's nothing") sheets (fmap (foldMap (\n -> [Text.pack ("In face-down pile " <> show n)]) . ObjectView.faceDownPile) exiled)
+  Spec.it s "CR 702.143e a card foretold after Ignorant Bliss is a pile of its own, and a prompt offering both piles words them apart" $ do
+    board <- blissAndForetold s registry False
+    Foldable.for_ [S.alice, S.bob] $ \pid ->
+      Spec.assertEqWith s (seatIn pid <> "Ignorant Bliss's two cards, then the foretold one") (numbersIn pid board) [("Lightning Bolt", Just 1), ("Goblin Piker", Just 1), ("Augury Raven", Just 2), ("Ogre Sentry", Nothing)]
+    labels <- offeredTo s registry S.bob board
+    Spec.assertEqWith s "bob may look at neither pile" labels (Set.fromList (fmap Text.pack ["Face-down pile 1", "Face-down pile 2, a foretold card", "Your Ogre Sentry 3/3, in exile"]))
+  Spec.it s "CR 406.4 a pile offered alone is worded by its number on the board, not its place in the offer" $ do
+    board <- blissAndForetold s registry True
+    Spec.assertEqWith s "the foretold card is the older pile" (numbersIn S.alice board) [("Augury Raven", Just 1), ("Lightning Bolt", Just 2), ("Goblin Piker", Just 2), ("Ogre Sentry", Nothing)]
+    labels <- offeredTo s registry S.alice board
+    Spec.assertBool s (Set.member (Text.pack "Face-down pile 2") labels) ("alice is offered Ignorant Bliss's pile by its number: " <> show labels)
+    Spec.assertEqWith s "and her foretold card by name, in no pile" (Set.size (Set.filter (Text.isInfixOf (Text.pack "pile")) labels), Set.size labels) (1, 3)
+
+seatIn :: PlayerId.PlayerId -> String
+seatIn pid = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
+
+-- Every exiled card by name beside the number of its pile in this seat's view,
+-- by owner and then in the order the view lists them.
+numbersIn :: PlayerId.PlayerId -> GameState.GameState -> [(String, Maybe Natural.Natural)]
+numbersIn pid gs = do
+  o <- foldMap SeatView.exile (PlayerView.Type.seats (PlayerView.viewFor pid gs))
+  pure (foldMap (Text.unpack . CardName.unwrap . S.nameOf) (Game.cardOf (ObjectView.object o) gs), ObjectView.faceDownPile o)
+
+-- The face-down piles' headings on the board as this seat is drawn it.
+headingsFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
+headingsFor pid gs = fmap Html.spoken (Html.elements (Text.pack "h4") (Web.Board.view Wording.unnamed plainMarks Map.empty (PlayerView.viewFor pid gs)))
+
+plainMarks :: Web.Board.Marks ObjectId.ObjectId
+plainMarks = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
+
+-- alice, an Ogre Sentry of hers exiled face up, casts these cards and passes
+-- until they resolve, then attacks with Bomat Courier on every turn of hers up
+-- to this one.
+courierAndPlans :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> [String] -> Natural.Natural -> m GameState.GameState
+courierAndPlans s registry spells final =
+  let swamps = fmap (\n -> "s" <> show n) [1 :: Int .. 4]
+      deck = S.cardSetup "Island"
+      mine =
+        (S.battlefield S.alice (S.settled "courier" "Bomat Courier" : fmap (\label -> S.settled label "Swamp") swamps))
+          { Seat.hand = Seq.fromList (fmap (\name -> S.aliased name (S.cardSetup name)) spells),
+            Seat.exile = Seq.singleton (S.cardSetup "Ogre Sentry"),
+            -- Colfenor's Plans takes the first seven and its controller's draw.
+            Seat.library = Seq.fromList ((if Foldable.null spells then [] else replicate 7 deck) <> [S.cardSetup "Lightning Bolt"] <> (if Foldable.null spells then [deck] else []) <> [S.cardSetup "Goblin Piker"] <> replicate 5 deck)
+          }
+      theirs = (S.playerSetup S.bob) {Seat.library = Seq.fromList (replicate 5 deck)}
+      choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) swamps)}
+      casting name = S.on S.precombatMain S.alice (S.castAction (S.aliasRef name) choices)
+      attacking = S.on S.declareAttackers S.alice (S.attack [S.aliasRef "courier"])
+      through = do
+        now <- State.gets (TurnRegisters.turnNumber . GameState.turn)
+        Monad.when (now <= final) (Engine.runStep *> through)
+      script = S.turn 1 (fmap casting spells <> (Monad.guard (final > 0) *> [attacking])) <> S.turn 3 (Monad.guard (final >= 3) *> [attacking])
+   in S.play s registry (S.board (mine :| [theirs]) S.alice S.precombatMain) script (if final > 0 then Monad.void through else Monad.void Engine.priorityLoop)
+
+-- castBliss's board and alice's foretold Augury Raven, foretold before the
+-- casting or after it.
+blissAndForetold :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> Bool -> m GameState.GameState
+blissAndForetold s registry foretoldFirst = do
+  island <- S.printingOf s registry "Island"
+  raven <- S.printingOf s registry "Augury Raven"
+  bliss <- S.printingOf s registry "Ignorant Bliss"
+  mountain <- S.printingOf s registry "Mountain"
+  piker <- S.printingOf s registry "Goblin Piker"
+  bolt <- S.printingOf s registry "Lightning Bolt"
+  sentry <- S.printingOf s registry "Ogre Sentry"
+  let foretelling gs =
+        let (ravenId, held) = S.addHandCard raven S.alice gs
+         in S.runPure S.identityAnswer held (Foretell.foretell S.manaPerformer S.alice ravenId)
+      casting gs =
+        let (blissId, g1) = S.addHandCard bliss S.alice gs
+            (_, g2) = S.addHandCard piker S.alice g1
+            (_, g3) = S.addHandCard bolt S.alice g2
+         in S.runPure S.identityAnswer (S.runPure S.identityAnswer g3 (S.cast S.alice blissId)) Engine.priorityLoop
+      (_, exiled) = S.addExiledCard sentry S.bob (S.landsFor mountain S.alice 2 (S.landsInPlay island 2))
+      ready gs =
+        gs
+          { GameState.turn =
+              (GameState.turn gs)
+                { TurnRegisters.activePlayer = S.alice,
+                  TurnRegisters.phase = Phase.PrecombatMain,
+                  TurnRegisters.priority = Just S.alice
+                }
+          }
+  pure (ready (if foretoldFirst then casting (foretelling (ready exiled)) else foretelling (ready (casting (ready exiled)))))
+
+-- The words this seat, casting Synthetic Blind Reclamation, is offered its
+-- targets in.
+offeredTo :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> PlayerId.PlayerId -> GameState.GameState -> m (Set.Set Text.Text)
+offeredTo s registry pid gs = do
+  island <- S.printingOf s registry "Island"
+  reclamation <- S.printingOf s registry "Synthetic Blind Reclamation"
+  let (spellId, board) = S.addHandCard reclamation pid (S.landsFor island pid 2 gs)
+      watching :: Asked.Asked GameState.GameState r -> State.State (Set.Set Text.Text) r
+      watching asked = case Asked.prompt asked of
+        prompt@(Prompt.ChooseTargets {}) -> do
+          let offer = PromptOffer.offerOf Protocol.namer (Asked.game asked) prompt
+              question = Question.MkQuestion pid (Text.pack "ChooseTargets") offer Nothing Nothing
+              view = PlayerView.viewFor pid (Asked.game asked)
+          State.modify' (Set.union (Set.fromList (do (_, slots) <- Maybe.maybeToList (Offer.slotsOf question); (_, _, legal) <- slots; fmap (Offer.targetName Wording.unnamed view offer) legal)))
+          pure (S.identityAnswer prompt)
+        prompt -> pure (S.identityAnswer prompt)
+  pure (State.execState (Engine.runGameAsked watching board (S.cast pid spellId)) Set.empty)
 
 -- CR 702.143a's foretold card carries CR 406.3's permission to look at a card
 -- exiled face down off its stamp rather than off an opcode, and CR 406.4 is what

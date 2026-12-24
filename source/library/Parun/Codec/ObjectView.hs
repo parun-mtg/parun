@@ -71,3 +71,4 @@ codec =
       <*> Fields.contramap ObjectView.chosen ObjectChoices.fields
       <*> Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
       <*> Fields.defaulted "commanderTax" Nothing (Common.maybe (Cost.codec Keyword.codec)) ObjectView.commanderTax
+      <*> Fields.defaulted "faceDownPile" Nothing (Common.maybe Common.natural) ObjectView.faceDownPile
