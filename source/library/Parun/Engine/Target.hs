@@ -2582,6 +2582,18 @@ askChooser reader controller chooser oid source seed x slots sets mine = do
           drawn <- traverse (drawFromPiles (Just chooser)) (Map.union picked answer)
           pure (fmap fst drawn, foldMap snd drawn)
 
+-- Whether a player's choice filled any slot of an announcement
+-- (BecameTarget.chosen), which a draw at random (TargetSlot.selection) does
+-- not: docs/decisions/which-targets-trigger-psychic-battle.md.
+--
+-- Unprinted: one announcement mixing a chosen slot with a random one, whose
+-- random target this would count as chosen; Parun.CardSpec's "no ability mixes
+-- a target drawn at random with a chosen one" keeps it out of card data.
+playerChose :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bool
+playerChose slots chosen =
+  let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
+   in not (Foldable.all Set.null (Map.withoutKeys chosen (Map.keysSet drawn)))
+
 -- CR 601.2d: each divided slot's announced division, asked once CR 601.2c's
 -- targets are fixed, every target getting at least one. Asked of the seat that
 -- chose the slot's targets (`seats`, from chooseTargets; the controller where

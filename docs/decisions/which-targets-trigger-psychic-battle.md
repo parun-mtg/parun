@@ -28,6 +28,8 @@
     Ricochet's lowest roller). A change to a kind of target ("another
     creature") is picked even from one option, as a lone legal target is
     when casting (CR 601.2c): Quicksilver Dragon's.
+  - An announcement whose target is "chosen at random" (Goblin Test Pilot,
+    Scab-Clan Giant) chose none: the draw picks it, as Grip of Chaos's does.
   - The winner may change every target of the object, not only the ones just
     chosen: CR 115.7's change takes a spell or ability, and the card's "the
     target or targets" names that object's.
@@ -38,7 +40,8 @@
   kept target of a change, which no `BecameTarget` event records and which
   CR 115.7d calls unchanged; confining the winner to the targets just
   chosen, which needs a change narrower than any CR 115.7 verb.
-- **Site**: `Parun.Engine.Resolve.Arms.Objects`'s copy arm and
+- **Site**: `Parun.Engine.Target.playerChose` for an announcement;
+  `Parun.Engine.Resolve.Arms.Objects`'s copy arm and
   `changeTargets`, `Parun.Engine.Resolve.Common.copyStatedTargets` and
   `retargetOne`, proved by the scenarios under
   `data/scenarios/psychic-battle/`:
@@ -51,6 +54,8 @@
   `cr-115-7a-603-2-psychic-battle-ignores-grip-of-chaos-s-random-target`,
   `cr-115-7b-603-2-psychic-battle-ignores-spellskite-s-change-to-itself`,
   `cr-115-7b-603-2-psychic-battle-triggers-on-quicksilver-dragon-s-lone-option`
+  `cr-115-7d-603-2-psychic-battle-s-winner-may-change-a-target-redirect-left-alone`,
+  `cr-601-2c-603-2-psychic-battle-ignores-goblin-test-pilot-s-random-target`
   and
-  `cr-115-7d-603-2-psychic-battle-s-winner-may-change-a-target-redirect-left-alone`.
-- **Issue**: #13144, #13165, #13173.
+  `cr-603-3d-603-2-psychic-battle-ignores-scab-clan-giant-s-random-target`.
+- **Issue**: #13144, #13165, #13173, #15586.

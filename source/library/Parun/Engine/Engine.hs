@@ -1170,7 +1170,8 @@ placeBorne srcId pending = do
       -- CR 107.3i is the third: a "when you cast this spell" ability is an
       -- instance of X on the spell itself, so it reads the X the spell
       -- announced (Genesis Hydra), off the spell's own bindings since the
-      -- spell is still on the stack as the ability triggers.
+      -- spell is still on the stack as the ability triggers. Read again as the
+      -- ability resolves (Stack.rereadCastX).
       --
       -- CR 107.3e is the fourth: a "when you cycle this card" ability reads
       -- the X announced for the cycling cost, which
@@ -1427,7 +1428,7 @@ placeBorne srcId pending = do
               -- joint check accepted, so a re-asked answer never made anything a
               -- target.
               announced <- State.get
-              Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller Nothing True chosen
+              Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller Nothing (Target.playerChose slots chosen) chosen
               -- CR 700.13: and putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
               -- CR 603.3: the ability is on the stack, its targets announced, which
