@@ -7,8 +7,8 @@
 -- `isManaAbility` folds all three over a whole ABILITY and adds the no-target
 -- and not-a-loyalty-ability clauses. `playerChoice` is CR 608.2d's question
 -- beside them, which the mana supply model asks of a mana ability's effects.
--- `costFillsGraveyard` asks CR 601.2g's question of one cost component for
--- Parun.Engine.Cost.arriving.
+-- `costFills` asks CR 601.2g's question of one cost component for
+-- Parun.Engine.Cost.arriving and fedInto.
 --
 -- The ability-level half lives here rather than in Parun.Engine.Mana because
 -- Parun.Engine.Projection needs it -- CR 605.1a's classification is half of
@@ -28,6 +28,7 @@
 -- reached from this one: Cost imports Mana imports Projection imports this.
 module Parun.Engine.ManaAbility where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
@@ -355,78 +356,88 @@ costMovesLibraryCard component = case component of
   CostComponent.OneInstruction _ -> False
   CostComponent.PayManaCostOf _ -> False
 
--- CR 601.2g-h: could paying this component, of a mana ability's cost or beside
--- the reader in one cost, put a card into a graveyard before a part reading one
--- is paid? Asked of the
+-- CR 601.2g-h: the zone paying this component, of a mana ability's cost or
+-- beside the reader in one cost, could put a known card into before a part
+-- reading that zone is paid: a graveyard or a hand. Asked of the
 -- component alone, so it over-admits: an empty hand, a token, a permanent
--- another player owns. Parun.Engine.Cost.arriving and selfFed read it.
+-- another player owns. Parun.Engine.Cost.arriving and fedInto read it.
 --
 -- EXHAUSTIVE with no wildcard, costMovesLibraryCard's posture.
-costFillsGraveyard :: CostComponent.CostComponent Keyword.Keyword -> Bool
-costFillsGraveyard component = case component of
+costFills :: CostComponent.CostComponent Keyword.Keyword -> Maybe Zone.Zone
+costFills component = case component of
   -- CR 701.21a and CR 701.9a put the card into its owner's graveyard.
-  CostComponent.SacrificeThis -> True
-  CostComponent.Sacrifice {} -> True
-  CostComponent.DiscardCards {} -> True
-  CostComponent.DiscardThis _ -> True
+  CostComponent.SacrificeThis -> Just Zone.Graveyard
+  CostComponent.Sacrifice {} -> Just Zone.Graveyard
+  CostComponent.DiscardCards {} -> Just Zone.Graveyard
+  CostComponent.DiscardThis _ -> Just Zone.Graveyard
   -- CR 701.61a's Food is sacrificed.
-  CostComponent.Forage _ -> True
+  CostComponent.Forage _ -> Just Zone.Graveyard
   -- CR 701.17a, where the move is a mill.
-  CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Graveyard
-  CostComponent.PutExiledIntoGraveyard _ -> True
+  CostComponent.MoveTopOfLibrary move -> Monad.guard (MoveTopOfLibrary.destination move == Zone.Graveyard) *> Just Zone.Graveyard
+  CostComponent.PutExiledIntoGraveyard _ -> Just Zone.Graveyard
+  -- CR 400.3 puts the card into its owner's hand.
+  CostComponent.ReturnThis -> Just Zone.Hand
+  CostComponent.ReturnPermanents {} -> Just Zone.Hand
   -- A hand, a library or exile: CostDestination names no graveyard.
-  CostComponent.MoveCardsFromGraveyard _ -> False
-  CostComponent.MoveThisFrom _ -> False
-  CostComponent.MoveCardsFromHand _ -> False
-  CostComponent.ReturnThis -> False
-  CostComponent.ReturnPermanents {} -> False
-  CostComponent.ExilePermanents {} -> False
-  CostComponent.ExileMaterials {} -> False
-  CostComponent.ExileTopFromGraveyard _ -> False
-  CostComponent.CollectEvidence {} -> False
-  CostComponent.ExileCardsTotalling _ -> False
-  CostComponent.CollectEvidenceOfTargets -> False
-  CostComponent.BeholdAndExile _ -> False
-  CostComponent.PutCardFromHandOntoBattlefield _ -> False
+  CostComponent.MoveCardsFromGraveyard move -> intoHand (MoveCardsFromGraveyard.destination move)
+  CostComponent.MoveThisFrom move -> intoHand (MoveThisFrom.destination move)
+  CostComponent.MoveCardsFromHand move -> intoHand (MoveCardsFromHand.destination move)
+  CostComponent.ExilePermanents {} -> Nothing
+  CostComponent.ExileMaterials {} -> Nothing
+  CostComponent.ExileTopFromGraveyard _ -> Nothing
+  CostComponent.CollectEvidence {} -> Nothing
+  CostComponent.ExileCardsTotalling _ -> Nothing
+  CostComponent.CollectEvidenceOfTargets -> Nothing
+  CostComponent.BeholdAndExile _ -> Nothing
+  CostComponent.PutCardFromHandOntoBattlefield _ -> Nothing
   -- These move no card.
-  CostComponent.Unattach _ -> False
-  CostComponent.RevealTopOfLibrary _ -> False
-  -- CR 121.1 puts the card into the hand.
-  CostComponent.DrawCard -> False
-  CostComponent.RevealSecretChoice -> False
-  CostComponent.RevealThis -> False
-  CostComponent.RevealCardsFromHand _ -> False
-  CostComponent.Behold _ -> False
-  CostComponent.TapThis -> False
-  CostComponent.UntapThis -> False
-  CostComponent.ExertThis -> False
+  CostComponent.Unattach _ -> Nothing
+  CostComponent.RevealTopOfLibrary _ -> Nothing
+  -- CR 121.1 puts the card into the hand, but an unknown one (CR 401.2), which
+  -- Parun.Engine.Cost.afterDraws answers for.
+  CostComponent.DrawCard -> Nothing
+  CostComponent.RevealSecretChoice -> Nothing
+  CostComponent.RevealThis -> Nothing
+  CostComponent.RevealCardsFromHand _ -> Nothing
+  CostComponent.Behold _ -> Nothing
+  CostComponent.TapThis -> Nothing
+  CostComponent.UntapThis -> Nothing
+  CostComponent.ExertThis -> Nothing
   -- CR 701.21a for a sacrifice, Sacrifice's answer above; a tap fills nothing.
-  CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Sacrifice
-  CostComponent.TapPermanents {} -> False
-  CostComponent.PayLife _ -> False
-  CostComponent.PayComputedLife _ -> False
-  CostComponent.PayEnergy _ -> False
-  CostComponent.AddLoyaltyToThis _ -> False
-  CostComponent.RemoveLoyaltyFromThis _ -> False
-  CostComponent.RemoveCountersFromThis _ -> False
-  CostComponent.RemoveCounters {} -> False
-  CostComponent.PutCountersOnThis _ -> False
-  CostComponent.PutCountersOnPayer _ -> False
+  CostComponent.TapForTotalPower payload -> Monad.guard (TapForTotalPower.act payload == TotalPowerAct.Sacrifice) *> Just Zone.Graveyard
+  CostComponent.TapPermanents {} -> Nothing
+  CostComponent.PayLife _ -> Nothing
+  CostComponent.PayComputedLife _ -> Nothing
+  CostComponent.PayEnergy _ -> Nothing
+  CostComponent.AddLoyaltyToThis _ -> Nothing
+  CostComponent.RemoveLoyaltyFromThis _ -> Nothing
+  CostComponent.RemoveCountersFromThis _ -> Nothing
+  CostComponent.RemoveCounters {} -> Nothing
+  CostComponent.PutCountersOnThis _ -> Nothing
+  CostComponent.PutCountersOnPayer _ -> Nothing
   -- CR 704.3: a creature its counters kill dies only when state-based actions
   -- are next checked, after the payment.
-  CostComponent.Blight _ -> False
-  CostComponent.FlipCoin -> False
-  CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
-  CostComponent.AddMana _ -> False
-  CostComponent.GainControl _ -> False
-  CostComponent.ChooseQuality _ -> False
-  CostComponent.Waterbend _ -> False
-  CostComponent.WaterbendInstead _ -> False
-  CostComponent.TapInsteadOfMana _ -> False
-  CostComponent.VariableAtLeast _ -> False
-  CostComponent.OneInstruction _ -> False
-  CostComponent.PayManaCostOf _ -> False
+  CostComponent.Blight _ -> Nothing
+  CostComponent.FlipCoin -> Nothing
+  CostComponent.ChooseOpponent _ -> Nothing
+  CostComponent.PlayersAct _ -> Nothing
+  CostComponent.AddMana _ -> Nothing
+  CostComponent.GainControl _ -> Nothing
+  CostComponent.ChooseQuality _ -> Nothing
+  CostComponent.Waterbend _ -> Nothing
+  CostComponent.WaterbendInstead _ -> Nothing
+  CostComponent.TapInsteadOfMana _ -> Nothing
+  CostComponent.VariableAtLeast _ -> Nothing
+  CostComponent.OneInstruction _ -> Nothing
+  CostComponent.PayManaCostOf _ -> Nothing
+
+-- `costFills` asked of a graveyard.
+costFillsGraveyard :: CostComponent.CostComponent Keyword.Keyword -> Bool
+costFillsGraveyard component = costFills component == Just Zone.Graveyard
+
+-- The hand, where a cost moving cards puts them there.
+intoHand :: CostDestination.CostDestination -> Maybe Zone.Zone
+intoHand destination = Monad.guard (destination == CostDestination.Hand) *> Just Zone.Hand
 
 -- Whether a cost moving cards puts them into a library, costMovesLibraryCard's
 -- question of a destination.
