@@ -2468,7 +2468,7 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
   -- A loop of gains makes them all as it ends (Common.poolFor), LoseLife's road.
   case Scratch.loopPool (GameState.scratch gs) of
     Just (LoopPool.Gains earlier) -> State.modify' (Common.setPool (Just (LoopPool.Gains (Map.unionWith (<>) earlier gains))))
-    _ -> Event.simultaneously (Common.gainTogether settle gains)
+    _ -> Event.holdingDraws settle (Event.simultaneously (Common.gainTogether settle gains))
 
 -- CR 701.12c: both sides reach each other's PREVIOUS total, so both deltas are
 -- read off the same game state before either is written. Written as a gain and

@@ -801,7 +801,7 @@ setPool pool gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPo
 settlePool :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> LoopPool.LoopPool -> Game.Type.Game ()
 settlePool settle deal pool = case pool of
   LoopPool.Losses cause losses -> Monad.void (loseTogether settle cause losses)
-  LoopPool.Gains gains -> gainTogether settle gains
+  LoopPool.Gains gains -> Event.holdingDraws settle (gainTogether settle gains)
   LoopPool.Damage events -> deal (Replacement.oneEventPerRecipient (Foldable.toList events))
   LoopPool.Counters shares -> do
     let summed = Map.fromListWith (Map.unionWith (Map.unionWith (+))) (Foldable.toList shares)

@@ -300,7 +300,7 @@ involveInRange pids gs
 -- Event.createTokens, so a token minted partway through a batch by any other
 -- road enters at a group of its own, which is what
 -- Parun.Engine.Event.Trigger's `arrivedOnBattlefieldLater` reads to keep it from
--- witnessing the batch's earlier events. CR 510.2's combat damage IS: Parun.Engine.Damage.dealWave
+-- witnessing the batch's earlier events. CR 510.2's combat damage IS: Parun.Engine.Damage.applyDamage
 -- brackets each combat damage step -- the damage and its CR 120.3 results, with
 -- lifelink's gains recorded after the bracket closes, since CR 702.15e makes
 -- each source's gain an event of its own. So is CR 608.2f's one damage

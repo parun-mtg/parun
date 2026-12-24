@@ -567,7 +567,8 @@ representatives picked pcs gs candidates =
 --
 -- Scratch.arrivals is required to hold no arrival rather than to be closed: an
 -- open scope with none names no object, and every simultaneous move opens one
--- (Event.simultaneously), Restamp.order's batches included.
+-- (Event.simultaneously), Restamp.order's batches included. Scratch.owedDraws
+-- likewise, which every damage batch opens (Event.holdingDraws).
 quiet :: GameState.GameState -> Bool
 quiet gs =
   Seq.null (GameState.broughtIn gs)
@@ -585,6 +586,7 @@ quiet gs =
     && Map.null (GameState.detachedBindings gs)
     && Maybe.isNothing (Scratch.enteringTogether (GameState.scratch gs))
     && Foldable.all Seq.null (Scratch.arrivals (GameState.scratch gs))
+    && Foldable.all Seq.null (Scratch.owedDraws (GameState.scratch gs))
     && Map.null (Scratch.contested (GameState.scratch gs))
 
 -- Whether a stored row, or the combat in progress, MIGHT name this object.

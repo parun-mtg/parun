@@ -118,6 +118,7 @@ damageEvent gs kind cause source target amount =
             -- The batch's to stamp, with the excess.
             DamageEvent.recipientCardTypes = Set.empty,
             DamageEvent.recipientController = Nothing,
+            DamageEvent.recipientToughness = Nothing,
             DamageEvent.kind = kind,
             -- The DealDamage arm's to set, from its own instruction.
             DamageEvent.unpreventable = False

@@ -112,6 +112,7 @@ import qualified Parun.Codec.OutsideCardSpec
 import qualified Parun.Codec.OutsideDestinationSpec
 import qualified Parun.Codec.OutsideObjectSpec
 import qualified Parun.Codec.OutsidePickSpec
+import qualified Parun.Codec.OwedDrawSpec
 import qualified Parun.Codec.OwnPriceSpec
 import qualified Parun.Codec.OwnedZoneSpec
 import qualified Parun.Spec as Spec
@@ -218,6 +219,7 @@ spec s = do
   Parun.Codec.OutsideDestinationSpec.spec s
   Parun.Codec.OutsidePickSpec.spec s
   Parun.Codec.OutsideObjectSpec.spec s
+  Parun.Codec.OwedDrawSpec.spec s
   Parun.Codec.OwnPriceSpec.spec s
   Parun.Codec.OwnedZoneSpec.spec s
   Parun.Codec.ObjectDamageSpec.spec s

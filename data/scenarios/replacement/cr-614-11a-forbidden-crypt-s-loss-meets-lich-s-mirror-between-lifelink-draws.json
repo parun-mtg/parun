@@ -109,7 +109,7 @@
       }
     }
   ],
-  "note": "Lich turns Vampire Nighthawk's 2 lifelink life into two draws inside the combat damage batch. The Crypt replaces the first; with an empty graveyard alice would lose, and the Mirror resets her (Lich, the Crypt and the Nighthawk shuffle away with it) before Lich's second draw, which is ordinary: seven and one Islands. Without the settle both Crypt losses queue and the second finds no Mirror.",
+  "note": "Lich turns Vampire Nighthawk's 2 lifelink life into two draws once the combat damage is dealt. The Crypt replaces the first; with an empty graveyard alice would lose, and the Mirror resets her (Lich, the Crypt and the Nighthawk shuffle away with it) before Lich's second draw, which is ordinary: seven and one Islands. Without the settle both Crypt losses queue and the second finds no Mirror.",
   "timeline": [
     {
       "do": {

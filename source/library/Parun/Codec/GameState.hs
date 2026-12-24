@@ -64,6 +64,7 @@ import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.OpenSearch as OpenSearch
 import qualified Parun.Codec.OutsideCard as OutsideCard
 import qualified Parun.Codec.OutsideObject as OutsideObject
+import qualified Parun.Codec.OwedDraw as OwedDraw
 import qualified Parun.Codec.PastTurn as PastTurn
 import qualified Parun.Codec.PendingEntryEffect as PendingEntryEffect
 import qualified Parun.Codec.PendingReplacementEffect as PendingReplacementEffect
@@ -151,7 +152,7 @@ import qualified Parun.Types.TurnKind as TurnKind
 codec :: (CardName.Type.CardName -> Maybe Card.Type.Card) -> Codec.Codec GameState.GameState
 codec resolve =
   Fields.object $
-    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals payingOnResolution causing payingFor lastKnown departedHoldings stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent boardAsEntryBegan unbegunRows waitingPeriods handSights delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops loopPool repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames endedGames movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns awaitingExtraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested thrownBeside thrownFor rerolling pendingShuffles openSearches removing activating casting mustCast replacementAcquisitions substituting spentReplacements bracketsAroundReplacement undone ->
+    ( \settings objects library hand graveyard battlefield phasedOut exile command ante sideDecks turn players outsideObjects broughtIn departedCards manaPool nextEventGroup eventGroupDepth enteringTogether arrivals owedDraws payingOnResolution causing payingFor lastKnown departedHoldings stackArchive battlefieldWhenTriggered boardAfterEvent boardBeforeEvent controlSample controlBarred boardAtControlSample heldBoards boardAsCast enclosingEvent boardAsEntryBegan unbegunRows waitingPeriods handSights delayedTriggers continuousEffects copyEffects replacements laterPayments copyCasts pendingPreventionRiders pendingReplacementEffects pendingSkipEffects contested ambientAmounts detachedBindings pendingEntryEffects enteringBeside enteringSubjects enteringSpells enteredFrom enteringPutters putting enteringPending enteringSince deferredLots heldUses refusedEntries enteringCounters copyExceptionCounters playerEffects blockRequirements attackRequirements objectProhibitions attackProhibitions evasions ruleWaivers ignoredAbilities seating turnOrderReversed turnsBegun result restartSignal nextObjectId printings lookedUp referenceNames referenceCards outsideCopies outsideFinds copyStandIns namedCopyChoices notedCards notes nextPrintingId nextTimestamp sinceQuestion sinceChoice loopInvolvement drewFromEmpty fellShort loopGroups turnOrderReversedByStatic landsPlayed cardsPlayed keptFaceDown announcedTops actionTops loopPicks choosingLoops loopPool repeatPicks revealedTops departedThisTurn triggeredThisGame pendingControl control crowns initiative daytime pastTurns damagePreventedBy expiredLastTurns resolvedNames endedGames movedUntil haunting encoded exiledWith enteredWith counteredWith exilePiles exiledBeforeGame extraTurns awaitingExtraTurns turnMarkers parkedTurns subgamesThisMatch gamesThisMatch gameNumber limits throwing rethrowRequested thrownBeside thrownFor rerolling pendingShuffles openSearches removing activating casting mustCast replacementAcquisitions substituting spentReplacements bracketsAroundReplacement undone ->
         GameState.MkGameState
           { GameState.match =
               MatchScope.MkMatchScope
@@ -181,6 +182,7 @@ codec resolve =
               Scratch.MkScratch
                 { Scratch.enteringTogether = enteringTogether,
                   Scratch.arrivals = arrivals,
+                  Scratch.owedDraws = owedDraws,
                   Scratch.payingOnResolution = payingOnResolution,
                   Scratch.causing = causing,
                   Scratch.payingFor = payingFor,
@@ -349,6 +351,7 @@ codec resolve =
       <*> Fields.defaulted "eventGroupDepth" 0 Common.natural (Bookkeeping.eventGroupDepth . GameState.bookkeeping)
       <*> Fields.defaulted "enteringTogether" Nothing (Common.maybe EnteringTogether.codec) (Scratch.enteringTogether . GameState.scratch)
       <*> Fields.defaulted "arrivals" Nothing (Common.maybe (Common.seq Arrival.codec)) (Scratch.arrivals . GameState.scratch)
+      <*> Fields.defaulted "owedDraws" Nothing (Common.maybe (Common.seq OwedDraw.codec)) (Scratch.owedDraws . GameState.scratch)
       <*> Fields.defaulted "payingOnResolution" False Common.boolean (Scratch.payingOnResolution . GameState.scratch)
       <*> Fields.defaulted "causing" Nothing (Common.maybe Cause.codec) (Scratch.causing . GameState.scratch)
       <*> Fields.defaulted "payingFor" Nothing (Common.maybe Cause.codec) (Scratch.payingFor . GameState.scratch)
