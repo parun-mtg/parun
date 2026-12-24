@@ -1407,7 +1407,7 @@ anyTriggerReads event = case event of
 -- batch, for an arm that totals over it.
 matchesTriggerGiven :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> EventGroup.EventGroup -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
 matchesTriggerGiven bindings frozen board group gs =
-  let groupEvents = filter ((== group) . LoggedEvent.group) (Foldable.toList (Turn.eventsThisTurn gs))
+  let groupEvents = filter ((== group) . LoggedEvent.group) (Foldable.toList (Turn.runningLog gs))
    in matchesAt bindings frozen board (gameAfter group gs) (Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))) groupEvents gs
 
 -- matchesTriggerGiven with the two filed games and the group's events in hand,

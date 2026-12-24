@@ -60,7 +60,8 @@ data TurnRegisters = MkTurnRegisters
     -- (Engine.handoffTurn), never by a reader. A new reader of it as history
     -- owes its construct's arm in Parun.Engine.Interchangeable.Mentions a
     -- Parun.Types.HistoryRead (CR 733.3). This turn's own log: a history read
-    -- takes every running turn's, Parun.Engine.Turn.eventsThisTurn.
+    -- takes every running turn's, Parun.Engine.Turn.eventsThisTurn. The game's
+    -- first turn's opens with what came before it (CR 103.8), which that drops.
     events :: Seq.Seq LoggedEvent.LoggedEvent,
     -- | CR 807.5b: the groups of `events` an object on this turn's stack
     -- caused (Parun.Engine.Game.byStackObject), recorded in Grand Melee only;
@@ -91,8 +92,8 @@ data TurnRegisters = MkTurnRegisters
     endTurnSignal :: EndTurnSignal.EndTurnSignal,
     -- | CR 121.1: the cards each player has drawn this turn, in order, each as the
     -- incarnation that reached the hand; its length is the ordinal stamped onto
-    -- GameEvent.Drew. Cleared for every player at turn handoff, and after CR
-    -- 103.5's opening hands.
+    -- GameEvent.Drew. Cleared for every player at turn handoff, and before the
+    -- first turn (Parun.Engine.Setup.beginGame).
     drawsThisTurn :: Map.Map PlayerId.PlayerId (Seq.Seq ObjectId.ObjectId),
     -- | CR 508.1a-d: the creatures that could have been declared as attackers
     -- in a declare attackers step this turn, written as each such step's

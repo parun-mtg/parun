@@ -2724,7 +2724,7 @@ closeTurn gs =
         { -- The outgoing turn's tallies, cleared together; newTurn and
           -- unbegunRegisters set its position.
           GameState.turn =
-            (GameState.turn gs)
+            (Turn.clearTallies (GameState.turn gs))
               { -- The outgoing turn's; runStep files the next one's.
                 TurnRegisters.asTurnBegan = Nothing,
                 -- CR 608.2i is why a log exists at all. It does not say how far back;
@@ -2735,41 +2735,6 @@ closeTurn gs =
                 TurnRegisters.events = Seq.empty,
                 -- Its watermarks, which no stack object outlives a turn to read.
                 TurnRegisters.stackedIn = Map.empty,
-                -- CR 121.1's per-turn draw tally, cleared for EVERY player: a player
-                -- draws on turns that are not theirs, so "each turn" is the whole map.
-                TurnRegisters.drawsThisTurn = Map.empty,
-                -- CR 508.1: who could have attacked is asked of THIS turn's
-                -- declare attackers steps.
-                TurnRegisters.couldAttackThisTurn = Set.empty,
-                -- CR 614.1a's "the first time ... each turn", for every player.
-                TurnRegisters.wouldCreateTokens = Set.empty,
-                TurnRegisters.wouldDraw = Set.empty,
-                -- CR 602.5b's "Activate only once each turn", cleared for every
-                -- object rather than the active player's: the rider is about the
-                -- object, and a permanent whose controller is not the active player
-                -- gets its activation back here just the same.
-                TurnRegisters.activatedThisTurn = Map.empty,
-                -- CR 602.2's activation history, which "the first activated ability
-                -- you activate each turn" reads: a turn's, for every player.
-                TurnRegisters.activationsThisTurn = Seq.empty,
-                -- CR 601.3's "Once each turn, you may cast ..." (Johann, Apprentice
-                -- Sorcerer), cleared for every object beside the activation-side
-                -- rider above and for its reason: the budget is the permission's
-                -- rather than a player's, so a permanent whose controller is not the
-                -- active player gets its use back here just the same.
-                TurnRegisters.castPermissionsUsedThisTurn = Map.empty,
-                -- Night Shift of the Living Dead's "Do this only once each turn", the
-                -- budget on a CR 706.2 modifier, cleared for every object for its reason.
-                TurnRegisters.rollModifiersUsedThisTurn = Map.empty,
-                -- Warped Space's "Once each turn", the budget on a CR 118.9
-                -- grant, cleared for every object for its reason.
-                TurnRegisters.freeCastsUsedThisTurn = Map.empty,
-                -- CR 603.2h's "that turn": a taken instruction frees its ability at
-                -- the next turn, for every object.
-                TurnRegisters.instructionsTakenThisTurn = Seq.empty,
-                TurnRegisters.rollsThisTurn = Seq.empty,
-                -- CR 607.2e's "noted for it this turn", for every object.
-                TurnRegisters.notedThisTurn = Map.empty,
                 -- Cleared with the log they describe, as the boards below are.
                 TurnRegisters.scannedThrough = 0,
                 TurnRegisters.damageScannedThrough = 0,

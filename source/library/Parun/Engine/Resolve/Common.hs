@@ -5591,7 +5591,7 @@ enteredBeside oid gs = case Game.entryGroup oid gs of
   Just group ->
     Set.delete oid . Set.fromList $
       do
-        logged <- Foldable.toList (Turn.eventsThisTurn gs)
+        logged <- Foldable.toList (Turn.runningLog gs)
         Monad.guard (LoggedEvent.group logged == group)
         Just zc <- [Game.enteredBattlefieldChange (LoggedEvent.event logged)]
         pure (ZoneChange.object zc)

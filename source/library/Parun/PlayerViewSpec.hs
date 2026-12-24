@@ -263,7 +263,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
   Spec.it s "CR 121.1 the whole view logs every event, the moves no seat saw included" $ do
     gs <- started s registry
     let logged viewpoint = PlayerView.Type.witnessed (PlayerView.viewFor viewpoint gs)
-    Spec.assertEqWith s "every event" (logged Viewpoint.Everything) (Foldable.toList (Turn.eventsThisTurn gs))
+    Spec.assertEqWith s "every event" (logged Viewpoint.Everything) (Foldable.toList (Turn.runningLog gs))
     Spec.assertBool s (Foldable.length (logged Viewpoint.EverySeat) < Foldable.length (logged Viewpoint.Everything)) "the cards drawn moved unseen"
   Spec.it s "a view of no seat's names no viewer and none of a seat's own memory, and each round-trips" $ do
     begun <- started s registry

@@ -97,7 +97,6 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
-import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
@@ -126,8 +125,8 @@ viewFor viewpoint gs =
           PlayerView.blockers = Combat.blockers (TurnRegisters.combat (GameState.turn gs)),
           PlayerView.bands = filter ((>= 2) . Set.size) (Game.standingBands (TurnRegisters.combat (GameState.turn gs))),
           PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView viewpoint gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
-          PlayerView.witnessed = Foldable.toList (witnessedIn (Turn.eventsThisTurn gs)),
-          PlayerView.witnessedLastTurn = Foldable.toList (witnessedIn (Game.turnLog WhichTurn.LastTurn Nothing gs)),
+          PlayerView.witnessed = Foldable.toList (witnessedIn (Turn.runningLog gs)),
+          PlayerView.witnessedLastTurn = Foldable.toList (witnessedIn (Game.newestFinishedLog gs)),
           PlayerView.endedGames = fmap (\ended -> ended {EndedGame.events = witnessedIn (EndedGame.events ended)}) (Turn.lately gs),
           PlayerView.crowns = GameState.crowns gs,
           PlayerView.initiative = GameState.initiative gs,
@@ -219,7 +218,7 @@ knownHand :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [O
 knownHand pid gs seat =
   let held = Game.zoneMembers Zone.Hand seat gs
       hidden = Set.fromList (filter (\oid -> Visibility.sees (Viewpoint.Seat pid) oid gs /= Visibility.Type.Visible) held)
-      newestFirst = foldMap (Foldable.toList . Seq.reverse) (Turn.eventsThisTurn gs : fmap PastTurn.events (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs)))))
+      newestFirst = foldMap (Foldable.toList . Seq.reverse) (Turn.runningLog gs : fmap PastTurn.events (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs)))))
       witnessed logged = Visibility.witnessed (Viewpoint.Seat pid) logged == Visibility.Type.Visible
       -- An owner no record gives may be this seat.
       ofSeat oid = maybe True (== seat) (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)

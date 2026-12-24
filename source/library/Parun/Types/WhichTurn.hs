@@ -7,7 +7,7 @@ module Parun.Types.WhichTurn where
 -- since the perspective's own last one, the tallied player's own last turn, or
 -- the whole game.
 data WhichTurn
-  = -- | The turn in progress, TurnRegisters.events.
+  = -- | The turn in progress, Parun.Engine.Turn.eventsThisTurn.
     ThisTurn
   | -- | The turn before it, the newest of History.pastTurns: empty on the
     -- game's first turn.
