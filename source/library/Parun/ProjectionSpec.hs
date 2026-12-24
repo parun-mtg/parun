@@ -723,7 +723,7 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   -- controller was baked at resolution (SetController) or is derived from the
   -- effect's source (SetControllerToSource).
   Spec.it s "CR 613.1b: SetControllerToSource is a layer-2 modification" $
-    Spec.assertEqWith s "layer 2" (Projection.layer Modification.SetControllerToSource) Layer.Control
+    Spec.assertEqWith s "layer 2" (Projection.layer (Modification.SetControllerToSource Nothing)) Layer.Control
 
   Spec.it s "no effects: the projection is the base printing (Piker is 2/1)" $ do
     piker <- S.printingOf s registry "Goblin Piker"

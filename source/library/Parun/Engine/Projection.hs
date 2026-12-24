@@ -280,7 +280,7 @@ layer m = case m of
   Modification.InsertNameWords _ -> Layer.Text
   Modification.HasFullText _ -> Layer.Text
   Modification.SetController _ -> Layer.Control
-  Modification.SetControllerToSource -> Layer.Control
+  Modification.SetControllerToSource _ -> Layer.Control
   Modification.Colors {} -> Layer.Color
   Modification.ChosenColor _ -> Layer.Color
   Modification.SwitchPowerToughness -> Layer.SwitchPT
@@ -1089,7 +1089,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- CR 613.1b layer 2: controllerOf reads StoredEffects.continuousEffects
         -- directly. Identity here to keep gather/project's walk total.
         Modification.SetController _ -> pc
-        Modification.SetControllerToSource -> pc
+        Modification.SetControllerToSource _ -> pc
         -- CR 105.3: the new colours replace all previous ones, or join them
         -- under the parenthetical.
         Modification.Colors ColorScope.AsCharacteristic mode cs -> pc {PC.colors = withColors mode cs (PC.colors pc)}
@@ -1405,7 +1405,7 @@ cardTypesAfter m types = case m of
   Modification.Colors {} -> types
   Modification.ChosenColor _ -> types
   Modification.SetController _ -> types
-  Modification.SetControllerToSource -> types
+  Modification.SetControllerToSource _ -> types
 
 -- CR 612.5 / 611.2c: the OTHER side of a two-object exchange, read out of the
 -- effect's own frozen affected set. Nothing when the set is not exactly the two
@@ -2692,7 +2692,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- Nothing frozen: no resolution stores this arm.
         Modification.ChosenColorWord -> Just m
         Modification.SetController _ -> Just m
-        Modification.SetControllerToSource -> Just m
+        Modification.SetControllerToSource _ -> Just m
         Modification.Colors {} -> Just m
         -- CR 608.2h: the colour the source holds as this resolves is locked
         -- in, ChosenSubtype's reason. Proved by data/scenarios/'s
@@ -2771,7 +2771,7 @@ quantitiesOf m = case m of
   Modification.ChangeWord {} -> []
   Modification.ChosenColorWord -> []
   Modification.SetController _ -> []
-  Modification.SetControllerToSource -> []
+  Modification.SetControllerToSource _ -> []
   Modification.Colors {} -> []
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
@@ -2833,7 +2833,7 @@ referenceQuery m = case m of
   Modification.ChangeWord {} -> Nothing
   Modification.ChosenColorWord -> Nothing
   Modification.SetController _ -> Nothing
-  Modification.SetControllerToSource -> Nothing
+  Modification.SetControllerToSource _ -> Nothing
   Modification.Colors {} -> Nothing
   Modification.ChosenColor _ -> Nothing
   Modification.SwitchPowerToughness -> Nothing
@@ -2897,7 +2897,7 @@ setsLandSubtype m = case m of
   Modification.GainCastingPermission _ -> False
   -- A control op, not a type change.
   Modification.SetController _ -> False
-  Modification.SetControllerToSource -> False
+  Modification.SetControllerToSource _ -> False
   -- The OTHER subtype set: CR 305.7's strip is about a LAND whose subtype is set,
   -- and CR 205.1a/205.1b's creature-type set carries no such clause.
   Modification.CreatureSubtype {} -> False
@@ -4423,7 +4423,7 @@ removesAbilities m = case m of
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SetController _ -> False
-  Modification.SetControllerToSource -> False
+  Modification.SetControllerToSource _ -> False
 
 -- | CR 613.1f / 605.1: does a "loses all abilities" naming `kind` take an
 -- ability of kind `k`? Every kind where it names none.
@@ -6029,7 +6029,7 @@ modificationWrites m = case m of
   Modification.Colors ColorScope.AsDamageSource _ _ -> Set.empty
   Modification.ChosenColor _ -> Set.singleton Colors
   Modification.SetController _ -> Set.singleton Controller
-  Modification.SetControllerToSource -> Set.singleton Controller
+  Modification.SetControllerToSource _ -> Set.singleton Controller
   -- Writes a rules marker which, like controllerGrants below, has no
   -- dedicated Aspect and no reader inside the layer fold.
   Modification.AssignCombatDamage _ -> Set.singleton Keywords
@@ -6158,7 +6158,7 @@ modificationReads m = case m of
   Modification.Colors {} -> Set.empty
   Modification.ChosenColor _ -> Set.empty
   Modification.SetController _ -> Set.empty
-  Modification.SetControllerToSource -> Set.empty
+  Modification.SetControllerToSource _ -> Set.empty
 
 -- Which aspects evaluating a Quantity reads off a projection -- filterReads for
 -- the OTHER half of a P/T modification, and exhaustive for the same reason.
@@ -8546,7 +8546,7 @@ grantsKeywordWhere p m = case m of
   Modification.ChangeWord {} -> False
   Modification.ChosenColorWord -> False
   Modification.SetController _ -> False
-  Modification.SetControllerToSource -> False
+  Modification.SetControllerToSource _ -> False
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
@@ -8642,7 +8642,7 @@ grantsMintingType m = case m of
   Modification.AddSupertype _ -> False
   Modification.RemoveSupertype _ -> False
   Modification.SetController _ -> False
-  Modification.SetControllerToSource -> False
+  Modification.SetControllerToSource _ -> False
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
@@ -8753,7 +8753,7 @@ grantsAbilityWhere p m = case m of
   Modification.AddSupertype _ -> False
   Modification.RemoveSupertype _ -> False
   Modification.SetController _ -> False
-  Modification.SetControllerToSource -> False
+  Modification.SetControllerToSource _ -> False
   Modification.Colors {} -> False
   Modification.ChosenColor _ -> False
   Modification.SwitchPowerToughness -> False
@@ -8948,7 +8948,8 @@ controlsGiven grants pid gs =
 givesControlTo :: PlayerId.PlayerId -> ContinuousEffect.ContinuousEffect Card.Type.Card -> Bool
 givesControlTo pid eff = case ContinuousEffect.modification eff of
   Modification.SetController who -> who == pid
-  -- Names no player, so it cannot be classified from the effect alone: CR 109.5
-  -- makes its player the current controller of the source.
-  Modification.SetControllerToSource -> False
+  -- Names no player, so it cannot be classified from the effect alone: its
+  -- player is the source's current controller (CR 109.5) or a designation's
+  -- current holder (CR 726.5).
+  Modification.SetControllerToSource _ -> False
   _ -> False

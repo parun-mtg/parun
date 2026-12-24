@@ -4342,7 +4342,7 @@ modificationChildren c modification = case modification of
   Modification.SetName _ -> pure modification
   Modification.InsertNameWords _ -> pure modification
   Modification.SetController _ -> pure modification
-  Modification.SetControllerToSource -> pure modification
+  Modification.SetControllerToSource _ -> pure modification
   Modification.Colors reach mode colors -> Modification.Colors reach mode <$> modificationColors c colors
   Modification.ChosenColor _ -> pure modification
   Modification.SwitchPowerToughness -> pure modification

@@ -4691,7 +4691,7 @@ modificationFilters amounts modification = case modification of
   Modification.ChangeWord {} -> []
   Modification.ChosenColorWord -> []
   Modification.SetController _ -> []
-  Modification.SetControllerToSource -> []
+  Modification.SetControllerToSource _ -> []
   Modification.Colors {} -> []
   Modification.ChosenColor _ -> []
   Modification.SwitchPowerToughness -> []
