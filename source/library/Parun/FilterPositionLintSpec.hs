@@ -6296,7 +6296,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- judges a target in any zone.
   Spec.it s "CR 109.2 no card reads a single target without confining it to the battlefield" $ do
     let found = zonelessOnlyTargets . CardSpec.encodeFace
-        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . zonelessOnlyTargets . CardSpec.surveyedEncoding) . snd) pool)
+        offenders = fmap fst (filter (Foldable.any ((/= 0) . CardSpec.surveyedWalk (Text.pack "TargetsOnlyOne") (Foldable.length . zonelessOnlyTargets)) . snd) pool)
     Spec.assertEqWith s "every single target is a permanent, a player or the source" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: Muck Drubb's target slot is accepted, and refused once its
     -- nest, or one branch of it, names no zone.
