@@ -96,8 +96,8 @@
                             }
                           },
                           "filter": {
-                            "type": "IsBound",
-                            "value": "milled"
+                            "type": "HasChosenName",
+                            "value": "AnyChooser"
                           },
                           "scope": {
                             "type": "OverBound",

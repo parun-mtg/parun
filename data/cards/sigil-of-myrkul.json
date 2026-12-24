@@ -150,7 +150,13 @@
                             "type": "Literal",
                             "value": 1
                           },
-                          "slot": "milled"
+                          "tally": {
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "slot": "milled"
+                          }
                         }
                       }
                     ]
@@ -161,7 +167,7 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "BoundCount",
+                          "type": "InSlot",
                           "value": "milled"
                         },
                         "threshold": {

@@ -1587,7 +1587,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 
 -- How many CR 201.4 chosen-name atoms this card carries inside one of the
 -- ADMITTED positions -- a CR 701.23 search's filter, a CR 701.17 mill's tally,
--- a guess's proposition, a hand sweep's own filter, an EFFECT's ObjectRef, a mode's target slot, a player
+-- an amount an effect counts (CardSpec.ResolutionAmountFramed), a guess's proposition, a hand sweep's own filter, an EFFECT's ObjectRef, a mode's target slot, a player
 -- effect's own Filter,
 -- printed or stored, a static ability's affected set (Projection.affectedContext),
 -- a mode clause's own "if", which Parun.Engine.Resolve.gateHolds reads through
@@ -1614,7 +1614,7 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenNameCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
+  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
@@ -3285,7 +3285,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Predict", 1), -- its own mill tally
         ("Foreshadow", 1), -- its own mill tally, as Predict
         ("Liar's Pendulum", 1), -- its guess's proposition
-        ("Lammastide Weave", 1), -- its own mill tally
+        ("Lammastide Weave", 2), -- its own mill tally and its life gain's count
         ("Petra Sphinx", 1), -- the ObjectRef its move names
         ("Conundrum Sphinx", 1), -- the ObjectRef its move names
         ("Declaration of Naught", 1), -- its activated ability's target slot

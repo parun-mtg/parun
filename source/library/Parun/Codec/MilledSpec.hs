@@ -3,6 +3,7 @@
 module Parun.Codec.MilledSpec where
 
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.Milled as Milled
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
@@ -21,8 +22,9 @@ spec s = Spec.describe s "Parun.Codec.Milled" $ do
       Milled.codec
       ( Milled.MkMilled
           { Milled.player = PlayerId.MkPlayerId 0,
-            Milled.cards = Seq.fromList [ObjectId.MkObjectId 7, ObjectId.MkObjectId 8]
+            Milled.cards = Seq.fromList [ObjectId.MkObjectId 7, ObjectId.MkObjectId 8],
+            Milled.revealed = Set.singleton (ObjectId.MkObjectId 8)
           }
       )
-      " {\"player\":0,\"cards\":[7,8]} "
+      " {\"player\":0,\"cards\":[7,8],\"revealed\":[8]} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Milled.codec
