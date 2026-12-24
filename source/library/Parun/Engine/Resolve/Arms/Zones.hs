@@ -40,6 +40,7 @@ import qualified Parun.Engine.Event.Create as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Outside as Event
+import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
@@ -2422,7 +2423,7 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   -- synonym. CR 704.5a's state-based action is the existing one in
   -- Parun.Engine.Sba.
   --
-  -- Through Common.loseTogether and so Event.resolveLifeLoss, CR 614.1's funnel
+  -- Through Event.loseTogether and so Event.resolveLifeLoss, CR 614.1's funnel
   -- for the class, carrying the opcode's own cause -- CR 119.3's ByEffect for
   -- every printing, CR 729.1a's ByRadiation for the one ability Parun.Engine.Rad
   -- mints: a row scoped to damage does not reach this road, which is Worship's
@@ -2437,7 +2438,7 @@ loseLife settle resolving source controller legal (LifeLoss.MkLifeLoss ref quant
   pool <- State.gets (Scratch.loopPool . GameState.scratch)
   lost <- case pool of
     Just (LoopPool.Losses pooledCause earlier) -> 0 <$ State.modify' (Common.setPool (Just (LoopPool.Losses pooledCause (Map.unionWith (<>) earlier owed))))
-    _ -> Event.simultaneously (Common.loseTogether settle cause owed)
+    _ -> Event.simultaneously (Event.loseTogether settle cause owed)
   -- Rule 702.101a's "the total life lost this way", written where a later
   -- effect of this resolution reads it as Quantity.InSlot. The SETTLED total,
   -- summed after CR 614.1's replacements and CR 101.2's "can't" had their say,
@@ -2469,7 +2470,7 @@ gainLife settle resolving source controller legal (PlayerQuantity.MkPlayerQuanti
   -- A loop of gains makes them all as it ends (Common.poolFor), LoseLife's road.
   case Scratch.loopPool (GameState.scratch gs) of
     Just (LoopPool.Gains earlier) -> State.modify' (Common.setPool (Just (LoopPool.Gains (Map.unionWith (<>) earlier gains))))
-    _ -> Event.holdingDraws settle (Event.simultaneously (Common.gainTogether settle gains))
+    _ -> Event.holdingDraws settle (Event.simultaneously (Event.gainTogether settle gains))
 
 -- CR 701.12c: both sides reach each other's PREVIOUS total, so both deltas are
 -- read off the same game state before either is written. Written as a gain and
@@ -2509,7 +2510,7 @@ exchangeLifeTotals settle resolving controller legal (LifeExchange.MkLifeExchang
             -- CR 701.12a's "the entire exchange", which either happens or does not --
             -- so the gain and the loss it decomposes into share one
             -- Parun.Types.EventGroup rather than reading as two events in sequence.
-            lost <- Event.simultaneously $ do
+            lost <- Event.holdingDraws settle . Event.simultaneously $ do
               thisChange <- Common.changeLifeByDelta settle this thisDelta
               thatChange <- Common.changeLifeByDelta settle that thatDelta
               pure
@@ -2570,7 +2571,7 @@ exchangeValues settle resolving source controller legal (ExchangeValues.MkExchan
   -- action.
   Foldable.for_ (side one) $ \(oneValue, oneWrite) ->
     Foldable.for_ (side other) $ \(otherValue, otherWrite) ->
-      Foldable.for_ ((>>) <$> oneWrite otherValue <*> otherWrite oneValue) Event.simultaneously
+      Foldable.for_ ((>>) <$> oneWrite otherValue <*> otherWrite oneValue) (Event.holdingDraws settle . Event.simultaneously)
 
 -- CR 119.5: a DELTA per player against that player's own current total, so one
 -- seat may gain while another loses. Through Event.loseLifeTotal and
@@ -2607,7 +2608,7 @@ setLifeTotal settle resolving source controller legal (PlayerQuantity.MkPlayerQu
   recipients <- fmap snd (Foldable.foldlM pickFor ([], []) (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)))
   -- CR 608.2f's bracket, the GainLife arm's: one instruction setting several
   -- players' totals is one event, however the per-seat deltas fall out.
-  Event.simultaneously . Foldable.for_ recipients $ \pid ->
+  Event.holdingDraws settle . Event.simultaneously . Foldable.for_ recipients $ \pid ->
     -- A player with no row is nobody to move.
     Foldable.for_ (Map.lookup pid (GameState.players gs)) $ \player ->
       -- An undeterminable total is no instruction, asked per recipient: one
@@ -2730,7 +2731,7 @@ redistributeLifeTotals settle source controller = do
     -- CR 608.2f's bracket, the ExchangeLifeTotals arm's: one redistribution is
     -- one action taken on every seat it names, so the whole permutation's gains
     -- and losses share one Parun.Types.EventGroup.
-    Monad.when (isPermutation && oneEach && Foldable.all reachable (Map.toList assignment)) . Event.simultaneously . Foldable.for_ (Map.toList assignment) $ \(taker, giver) ->
+    Monad.when (isPermutation && oneEach && Foldable.all reachable (Map.toList assignment)) . Event.holdingDraws settle . Event.simultaneously . Foldable.for_ (Map.toList assignment) $ \(taker, giver) ->
       Common.changeLifeByDelta settle taker (lifeOf giver - lifeOf taker)
 
 -- CR 702.179c: each named player's speed increases by this much. Its two

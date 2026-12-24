@@ -20,7 +20,7 @@
   opportunities over one simultaneous event; and recording one loss for the
   whole, which the second ruling's "number of times" speaks against. Damage is
   recorded as one loss by rulings of its own (`Parun.Engine.Damage.processDamage`).
-- **Site**: `Parun.Engine.Resolve.Common.loseTogether`, proved by the scenarios
+- **Site**: `Parun.Engine.Event.Propose.loseTogether`, proved by the scenarios
   `rottenmouth-viper-transforms-enduring-angel-once-for-two-blight-counters` and
   `exquisite-blood-triggers-for-each-of-rottenmouth-viper-s-losses`; and
   `gainTogether` beside it, by
