@@ -90,13 +90,16 @@
                     "type": "OwnAbilities"
                   }
                 },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Flying"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -107,14 +110,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "FirstStrike"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -125,14 +131,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "DoubleStrike"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -143,14 +152,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Deathtouch"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -161,14 +173,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Haste"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -179,12 +194,15 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Hexproof"
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -195,14 +213,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Indestructible"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -213,14 +234,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Lifelink"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -231,14 +255,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Menace"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -249,12 +276,15 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Protection"
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -265,14 +295,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Reach"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -283,12 +316,15 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Trample"
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
@@ -299,14 +335,17 @@
                   "value": {
                     "type": "OwnAbilities"
                   }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Vigilance"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             }
           ]

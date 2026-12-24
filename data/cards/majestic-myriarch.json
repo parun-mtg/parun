@@ -159,13 +159,16 @@
                                   }
                                 ]
                               },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
+                              },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Flying"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -198,14 +201,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "FirstStrike"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -238,14 +244,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "DoubleStrike"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -278,14 +287,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Deathtouch"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -318,14 +330,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Haste"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -358,12 +373,15 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfFamily",
                                 "value": "Hexproof"
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -396,14 +414,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Indestructible"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -436,14 +457,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Lifelink"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -476,14 +500,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Menace"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -516,14 +543,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Reach"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -556,12 +586,15 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfFamily",
                                 "value": "Trample"
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {
@@ -594,14 +627,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Battlefield"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Vigilance"
                                 }
-                              },
-                              "zone": "Battlefield"
+                              }
                             }
                           },
                           "ref": {

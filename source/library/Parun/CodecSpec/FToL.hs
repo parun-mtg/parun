@@ -85,6 +85,7 @@ import qualified Parun.Codec.KeywordCostSpec
 import qualified Parun.Codec.KeywordCountSpec
 import qualified Parun.Codec.KeywordDesignatorSpec
 import qualified Parun.Codec.KeywordFamilySpec
+import qualified Parun.Codec.KeywordHoldersSpec
 import qualified Parun.Codec.KeywordInstanceSpec
 import qualified Parun.Codec.KeywordRiderGrantSpec
 import qualified Parun.Codec.KeywordSpec
@@ -228,6 +229,7 @@ spec s = do
   Parun.Codec.KeywordDesignatorSpec.spec s
   Parun.Codec.KeywordRiderGrantSpec.spec s
   Parun.Codec.KeywordFamilySpec.spec s
+  Parun.Codec.KeywordHoldersSpec.spec s
   Parun.Codec.KeywordInstanceSpec.spec s
   Parun.Codec.KeywordsAreSpec.spec s
   Parun.Codec.KeywordSpec.spec s

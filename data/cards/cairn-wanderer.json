@@ -41,13 +41,16 @@
                   "type": "HasCardType",
                   "value": "Creature"
                 },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
+                },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Flying"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -56,14 +59,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Fear"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -72,14 +78,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "FirstStrike"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -88,14 +97,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "DoubleStrike"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -104,14 +116,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Deathtouch"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -120,14 +135,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Haste"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -136,12 +154,15 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Landwalk"
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -150,14 +171,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Lifelink"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -166,12 +190,15 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Protection"
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -180,14 +207,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Reach"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -196,12 +226,15 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Trample"
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -210,14 +243,17 @@
                 "among": {
                   "type": "HasCardType",
                   "value": "Creature"
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Shroud"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             },
             {
@@ -227,13 +263,16 @@
                   "type": "HasCardType",
                   "value": "Creature"
                 },
+                "from": {
+                  "type": "InZone",
+                  "value": "Graveyard"
+                },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Vigilance"
                   }
-                },
-                "zone": "Graveyard"
+                }
               }
             }
           ]
