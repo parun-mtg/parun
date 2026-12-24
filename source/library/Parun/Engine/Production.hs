@@ -342,7 +342,7 @@ askedOn gs =
       asksOf oid =
         Set.unions
           ( do
-              ((_, _, _, clauses), _) <- producingRoutesOfGiven Nothing True (sourceProjection pcs oid gs) oid gs
+              ((_, _, _, clauses), _) <- producingRoutesOfGiven Nothing Hypothetically (sourceProjection pcs oid gs) oid gs
               (_, additions) <- clauses
               (foreseen, addition) <- additions
               ManaProduction.CouldProduce could <- [Foresight.beforeTapped (ManaAddition.production addition)]
@@ -365,6 +365,17 @@ askedOn gs =
       answers = Map.Lazy.fromSet (\oid -> if Foldable.all Set.null (Map.lookup oid asks) then measured answerOf oid else Map.findWithDefault (measured answerOf oid) oid solved) (GameState.battlefield gs)
       answerOf oid = Map.findWithDefault (measured answerOf oid) oid answers
    in MkAsked viewOf answerOf
+
+-- What a permanent's mana is asked for.
+data Asking
+  = -- | What it could produce (CR 106.7).
+    Hypothetically
+  | -- | What an activation of it would add (CR 605.3b).
+    Activating
+  | -- | What an instruction of a resolving mana ability adds, its "if" already
+    -- judged and those before it followed (CR 608.2c).
+    Resolving
+  deriving (Eq, Show)
 
 -- What a sweep over the sources of one board gathers of it once: its
 -- replacements of mana (Replacement.manaRewrites) for one activator, and what
@@ -533,8 +544,8 @@ colorRuns perColor howMany
 -- card's "Activate only as an instant" keeps it out of every payment window
 -- (Cost.midPayment), so its mana is only ever floated at priority.
 --
--- A clause's printed "may", "if you do" and "or" are not read: MTGJSON's dump
--- of 2026-08-23 has no mana ability printing one on a clause (mana-ability
+-- A clause's printed "may", "if you do" and "or" are not read by the payment:
+-- MTGJSON's dump of 2026-08-23 has no mana ability printing one on a clause (mana-ability
 -- lines matching "may", "If you do" or "unless"; Rhystic Cave's "unless" is the
 -- one hit, above). Thomil, the Destroyer's "You may sacrifice a creature. If
 -- you do, add {B}{B}{B}" is a loyalty ability and so no mana ability (CR 605.1a).
@@ -547,24 +558,26 @@ manaRoutesOfGiven :: Maybe PlayerId.PlayerId -> PC.ProjectedCharacteristics -> O
 manaRoutesOfGiven activator pc oid gs =
   fmap
     (\((cost, restrictions, ability, clauses), _) -> (cost, restrictions, ability, fmap (fmap (fmap snd)) clauses))
-    (producingRoutesOfGiven activator False pc oid gs)
+    (producingRoutesOfGiven activator Activating pc oid gs)
 
 -- The same routes, or, for CR 106.7's "an ability of that permanent"
--- (`everyAbility`), those of every ability that would add mana as it resolves:
+-- (Hypothetically), those of every ability that would add mana as it resolves:
 -- an activated ability that is no mana ability and a triggered one beside them
 -- (Obsidian Charmaw's ruling, 2021-06-18: "if one of that land's abilities
 -- resolved"). A triggered ability's route costs nothing and names no activated
 -- ability, and one whose intervening "if" fails now would do nothing (CR 603.4),
 -- as would one whose "only once each turn" is spent (CR 603.2h).
 --
--- Each addition is beside how things stand as it is reached, and for CR 106.7's
--- question an ability has a route per way its own earlier instructions could go
--- (Foresight.foresee).
+-- Each addition is beside how things stand as it is reached, an ability having a
+-- route per way its own earlier instructions could go (Foresight.foresee):
+-- Empowered Autogenerator's activation counts the counter it puts on first. One
+-- `Resolving` has followed them.
 --
 -- Each beside its ability's target slots, none for a mana ability (CR 605.1a).
-producingRoutesOfGiven :: Maybe PlayerId.PlayerId -> Bool -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [((Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [(Foresight.Foreseen, ManaAddition.ManaAddition)])]), Map.Map SlotName.SlotName TargetSlot.TargetSlot)]
-producingRoutesOfGiven activator everyAbility pc oid gs =
-  let -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
+producingRoutesOfGiven :: Maybe PlayerId.PlayerId -> Asking -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [((Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [(Foresight.Foreseen, ManaAddition.ManaAddition)])]), Map.Map SlotName.SlotName TargetSlot.TargetSlot)]
+producingRoutesOfGiven activator asking pc oid gs =
+  let everyAbility = asking == Hypothetically
+      -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
       -- as Parun.Engine.Activatable.abilitiesForGiven reads it: Jack-o'-Lantern
       -- in a graveyard offers its "Exile this card from your graveyard" and an
       -- Ashnod's Altar there nothing, which data/scenarios'
@@ -581,6 +594,7 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
       you = youOf activator oid gs
       context = Projection.sourceContext gs you oid
       holds = maybe True (Condition.holds (Projection.fullView gs) context gs oid)
+      holdsOn board = maybe True (Condition.holds (Projection.fullView board) (Projection.sourceContext board you oid) board oid)
       -- CR 106.7's "if the ability were to resolve at that time": a clause's "if"
       -- is asked as the ability resolves, so a count of its resolutions this turn
       -- counts this one (Omnath, Locus of Creation, Soulbright Flamekin). A test
@@ -596,7 +610,7 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
                   slots = Map.union (Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject oid)), (Binding.thisAbility, Set.singleton (Recipient.ToObject abilityId))]) (Foresight.named foreseen)
                in maybe True (Condition.holds (Projection.fullView (Foresight.board foreseen)) (Projection.framedBySlots board slots (Projection.sourceContext board you oid)) board oid . Condition.assumingMet (Set.union (foldMap Event.Binding.eventBindingSlots event) (Foresight.unseen foreseen)))
             Nothing -> holds
-        | otherwise = holds
+        | otherwise = maybe holds (const (holdsOn (Foresight.board foreseen))) (Foresight.settling foreseen)
       activatedSource ability =
         Source.OfAbility
           ActivatedAbilitySource.MkActivatedAbilitySource
@@ -623,9 +637,9 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
       -- An addition that names no ability reads its choices as additionRuns does.
       offered cost targets event source name clauses
         | everyAbility = Foresight.foresee (Foresight.beginnings cost targets event you oid gs clauses) (opens event source) you (Game.acquisitionFor name oid gs) oid clauses
-        | otherwise =
-            let now = Foresight.begin gs
-             in [fmap (\clause -> (clause, if opens event source now clause then fmap ((,) now) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause))) else [])) clauses]
+        | asking == Activating && settledFirst clauses = Foresight.foresee [now] (opens event source) you (Game.acquisitionFor name oid gs) oid clauses
+        | otherwise = [fmap (\clause -> (clause, if asking == Resolving || opens event source now clause then fmap ((,) now) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause))) else [])) clauses]
+      now = Foresight.begin gs
       slotsOf = foldMap Mode.targetSlots . Modal.Type.modes
       selectionRoutes ability =
         fmap
@@ -644,6 +658,13 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
           then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability) && not (spent ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
           else []
    in fromSubtypes <> fromAbilities <> fromTriggers
+
+-- CR 608.2c: does an instruction settle anything (ManaAbility.settles) ahead of
+-- the last one of these clauses adding mana?
+settledFirst :: [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
+settledFirst clauses =
+  let backwards = List.reverse (Foldable.concatMap (Foldable.toList . Clause.effects) clauses)
+   in Foldable.any (Maybe.isJust . ManaAbility.settles) (List.dropWhile (Maybe.isNothing . ManaAbility.manaProduced) backwards)
 
 -- CR 118.12: could a payment on resolution open this gate? Only a sacrifice is
 -- judged, by the permanents on the battlefield; any other cost is taken as
@@ -805,19 +826,18 @@ spendTriggerOf reader controller source gs whenSpent = do
 -- between them is choosing. What survives here is what
 -- Parun.Engine.Cost.chooseManaYield offers whole.
 manaOptionsOf :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOf activator oid gs = manaOptionsReading activator False (readingsOf gs activator) Map.empty oid gs
+manaOptionsOf activator oid gs = manaOptionsReading activator Activating (readingsOf gs activator) Map.empty oid gs
 
 -- The same options against a pre-projected board (#200), as the source's
 -- controller would activate them.
 manaOptionsOfGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsOfGiven pcs oid gs = manaOptionsReading Nothing False (readingsOf gs Nothing) pcs oid gs
+manaOptionsOfGiven pcs oid gs = manaOptionsReading Nothing Activating (readingsOf gs Nothing) pcs oid gs
 
--- The same options. `hypothetical` is CR 106.7's question rather than an
--- activation: then every ability counts (producingRoutesOfGiven) and no cost
--- limits an amount (additionRuns). `readings` is readingsOf of `gs` for this
+-- The same options. Asked Hypothetically, every ability counts
+-- (producingRoutesOfGiven) and no cost limits an amount (additionRuns). `readings` is readingsOf of `gs` for this
 -- `activator`, which a sweep gathers once.
-manaOptionsReading :: Maybe PlayerId.PlayerId -> Bool -> Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
-manaOptionsReading activator hypothetical readings pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsReading activator hypothetical readings readings Map.empty gs pcs oid gs))
+manaOptionsReading :: Maybe PlayerId.PlayerId -> Asking -> Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaOption.ManaOption]
+manaOptionsReading activator asking readings pcs oid gs = ListUtils.nubOrd (fmap fst (pricedOptionsReading activator asking readings readings Map.empty gs pcs oid gs))
 
 -- CR 601.2h / 608.2h: each option as OFFERED beside the same option priced with
 -- the slots its cost's payment bound -- Priest of Yawgmoth's "equal to the
@@ -835,16 +855,19 @@ manaOptionsReading activator hypothetical readings pcs oid gs = ListUtils.nubOrd
 -- known information. data/scenarios/mana-activator's Nyxbloom Ancient and Cabal
 -- Coffers scenarios prove the first two, and
 -- data/scenarios/doubling-cube-doubles-what-its-own-cost-leaves.json the third.
-manaRepricingsGiven :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
-manaRepricingsGiven activator paid resolving pcs oid gs =
+--
+-- `asking` is Activating, or Resolving for an instruction reached.
+manaRepricingsGiven :: Asking -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+manaRepricingsGiven asking activator paid resolving pcs oid gs =
   let readings = readingsOf gs activator
-   in ListUtils.nubOrd (pricedOptionsReading activator False readings (maybe readings (\board -> readingsOf board activator) resolving) paid (Maybe.fromMaybe gs resolving) pcs oid gs)
+   in ListUtils.nubOrd (pricedOptionsReading activator asking readings (maybe readings (\board -> readingsOf board activator) resolving) paid (Maybe.fromMaybe gs resolving) pcs oid gs)
 
 -- Both prices off ONE traversal of the colour choices, so a pair's halves are
 -- the same choice. Unshared: manaOptionsOfGiven forces the offered half alone.
-pricedOptionsReading :: Maybe PlayerId.PlayerId -> Bool -> Readings -> Readings -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
-pricedOptionsReading activator hypothetical readings pricedReadings paid resolving pcs oid gs =
-  let -- The source's projection, read by its routes and stamped on every unit.
+pricedOptionsReading :: Maybe PlayerId.PlayerId -> Asking -> Readings -> Readings -> Map.Map SlotName.SlotName Binding.Type.Binding -> GameState.GameState -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(ManaOption.ManaOption, ManaOption.ManaOption)]
+pricedOptionsReading activator asking readings pricedReadings paid resolving pcs oid gs =
+  let hypothetical = asking == Hypothetically
+      -- The source's projection, read by its routes and stamped on every unit.
       here = sourceProjection pcs oid gs
       tags = productionTagsGiven here oid gs
       -- CR 106.6, stamped from the instruction that adds the unit: the
@@ -903,9 +926,13 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
       --
       -- The PRICED half reads the same quantity on `resolving` with the
       -- payment's slots bound, and an offer reading one of them reads 0.
+      --
+      -- Each half reads what the ability's own earlier instructions change
+      -- (Foresight.settling), made on its own board.
       you = youOf activator oid gs
       countContext = Projection.sourceContext gs you oid
-      pricedContext = (Projection.framedBySlots resolving pricedSlots (Projection.sourceContext resolving you oid)) {Filter.boundAmounts = Map.mapMaybe Binding.Type.amount paid}
+      pricedContext = pricedContextOn resolving
+      pricedContextOn board = (Projection.framedBySlots board pricedSlots (Projection.sourceContext board you oid)) {Filter.boundAmounts = Map.mapMaybe Binding.Type.amount paid}
       pricedSlots = Binding.recipientsBySlot (Binding.targetsOf paid) paid
       howManyIn board context addition = max 0 (Integer.toIntSaturating (Maybe.fromMaybe 0 (Quantity.evaluate (Projection.viewWithLastKnownAnywhere board) context board oid (ManaAddition.count addition))))
       -- "Any one color" is one CR 105.4 choice per INSTRUCTION, so the count
@@ -1075,11 +1102,17 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
         Nothing -> producedAsking activator (Foresight.named foreseen) (readAsked readings) (Game.acquisitionFor reader oid gs) oid (Foresight.board foreseen) (Foresight.beforeTapped (ManaAddition.production addition))
       additionRuns caps settled ability foreseen addition =
         let reader = ActivatedAbility.name =<< ability
-            offeredCount = howManyIn gs countContext addition
-            pricedCount = howManyIn resolving pricedContext addition
+            (offeredBoard, offeredContext, pricedBoard, pricedFrame) = case Foresight.settling foreseen of
+              Nothing -> (gs, countContext, resolving, pricedContext)
+              Just change ->
+                let board = Foresight.board foreseen
+                    changed = change resolving
+                 in (board, Projection.sourceContext board you oid, changed, pricedContextOn changed)
+            offeredCount = howManyIn offeredBoard offeredContext addition
+            pricedCount = howManyIn pricedBoard pricedFrame addition
             producedWith slots reading board = producedAsking activator slots (readAsked reading) (Game.acquisitionFor reader oid gs) oid board (ManaAddition.production addition)
-            offeredProduced = producedWith Map.empty readings gs
-            pricedProduced = producedWith pricedSlots pricedReadings resolving
+            offeredProduced = producedWith Map.empty readings offeredBoard
+            pricedProduced = producedWith pricedSlots pricedReadings pricedBoard
             runsOf answer howMany = case answer of
               Settles run -> [Foldable.concat (replicate howMany (fmap (unitFor reader addition) run))]
               Offers spread types -> fmap (fmap (unitFor reader addition)) (choicesOf howMany spread types)
@@ -1097,7 +1130,7 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
                 p <- priced
                 pure (o, p)
               _ -> zip offered priced
-   in Foldable.concatMap expand (producingRoutesOfGiven activator hypothetical here oid gs)
+   in Foldable.concatMap expand (producingRoutesOfGiven activator asking here oid gs)
 
 -- Every unit one option adds, whoever gets it, in printed order within each
 -- recipient's share (Parun.Types.ManaOption.yield).
@@ -1364,7 +1397,7 @@ manaTypesOf oid gs = manaTypesReading (readingsOf gs Nothing) Map.empty oid gs
 manaTypesReading :: Readings -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [ManaType.ManaType]
 manaTypesReading readings pcs oid gs = case Game.lastKnownOf oid gs of
   Just known -> Set.toList (LastKnown.couldProduce known)
-  Nothing -> ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsReading Nothing True readings pcs oid gs))
+  Nothing -> ListUtils.nubOrd (Foldable.concatMap (typesOf . Mana.MkMana . yieldUnits) (manaOptionsReading Nothing Hypothetically readings pcs oid gs))
 
 -- manaTypesOf as Filter.Context's couldProduce asks it.
 couldProduce :: GameState.GameState -> ObjectId.ObjectId -> Set.Set ManaType.ManaType

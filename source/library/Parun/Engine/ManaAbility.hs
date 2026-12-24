@@ -913,8 +913,9 @@ playerChoice effect = case effect of
   Effect.ChangeTargets _ -> Nothing
 
 -- CR 608.2c / 608.2d: what does this effect settle that a later mana addition of
--- its ability can read (Parun.Types.Settled)? Read by Production's Foresight for
--- CR 106.7, and through slotSettled by Mana.manaSuppliesGiven.
+-- its ability can read (Parun.Types.Settled)? Read by Production's Foresight,
+-- by Parun.Engine.Cost.tapForManaWith to count again, and through slotSettled by
+-- Mana.manaSuppliesGiven.
 --
 -- `playerChoice`'s posture, over what is settled rather than who chooses. Nothing
 -- where the effect settles nothing a mana addition in the pool reads, or settles

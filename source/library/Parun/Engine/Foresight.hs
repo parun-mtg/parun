@@ -1,7 +1,8 @@
 {-# LANGUAGE Safe #-}
 
--- CR 106.7: what an ability's own earlier instructions would settle before each
--- instruction adding mana, "if the ability were to resolve at that time". Every
+-- What an ability's own earlier instructions would settle before each instruction
+-- adding mana: for CR 106.7, "if the ability were to resolve at that time", and
+-- for a mana ability's offer, made before any of them is followed (CR 605.3b). Every
 -- outcome their choices allow is followed, up to what public information rules
 -- out (docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md).
 -- Parun.Engine.Production reads the mana off each; nothing here changes a game.
@@ -92,6 +93,9 @@ import qualified Parun.Types.ZoneScope as ZoneScope
 data Foreseen = MkForeseen
   { -- | The board, the source's counters and chosen colors as they would be.
     board :: GameState.GameState,
+    -- | What made `board` of the one it began on, to be made of another as well;
+    -- Nothing where nothing has changed it.
+    settling :: Maybe (GameState.GameState -> GameState.GameState),
     -- | The stickers its slots would name (Filter.slotStickers).
     stickers :: Map.Map SlotName.SlotName StickerRef.StickerRef,
     -- | The slots that would name a library's top card, which nobody may be
@@ -105,7 +109,7 @@ data Foreseen = MkForeseen
   }
 
 begin :: GameState.GameState -> Foreseen
-begin gs = MkForeseen {board = gs, stickers = Map.empty, unseen = Set.empty, named = Map.empty, ran = Set.empty}
+begin gs = MkForeseen {board = gs, settling = Nothing, stickers = Map.empty, unseen = Set.empty, named = Map.empty, ran = Set.empty}
 
 -- How things could stand as an ability of `oid` with these clauses begins to
 -- resolve: `begin` with the slots its cost, its targets and its event fill.
@@ -172,7 +176,8 @@ frame bound you oid foreseen =
 
 -- CR 608.2c: every way the clauses of an ability of `oid` could go, each clause
 -- beside the mana additions it reaches and how things stand at each. `opens`
--- says whether a clause's other riders let it run, and `starts` is `beginnings`.
+-- says whether a clause's other riders let it run, and `starts` is
+-- `beginnings`, or `begin` alone for an activation.
 -- A clause that may be declined goes both ways where a later one could tell, and
 -- so does one nobody can judge.
 foresee :: [Foreseen] -> (Foreseen -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool) -> Maybe PlayerId.PlayerId -> Acquisition.Acquisition -> ObjectId.ObjectId -> [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [[(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [(Foreseen, ManaAddition.ManaAddition)])]]
@@ -240,7 +245,7 @@ instruction asCost you acquisition oid foreseen effect =
       playersOf :: PlayerRef.PlayerRef -> [PlayerId.PlayerId]
       playersOf = maybe (Turn.turnOrder gs) (\pids -> if Foldable.null pids then Turn.turnOrder gs else pids) . Count.playersFor viewOf context gs
       unjudged = [(foreseen, Unjudged)]
-      withBoard changed = foreseen {board = changed}
+      changing f = foreseen {board = f gs, settling = Just (maybe f (f .) (settling foreseen))}
    in case ManaAbility.settles effect of
         Nothing -> unjudged
         Just (Settled.Objects slot ref _) -> case ref of
@@ -257,7 +262,7 @@ instruction asCost you acquisition oid foreseen effect =
         -- CR 105.4: several colors offer no type that one of them alone does not.
         Just (Settled.Colors _ among) -> do
           color <- maybe [minBound .. maxBound] Foldable.toList among :: [Color.Color]
-          pure (withBoard (Game.recordChoice Chosen.Colors acquisition (const (Just (Set.singleton color))) oid gs), Happens)
+          pure (changing (Game.recordChoice Chosen.Colors acquisition (const (Just (Set.singleton color))) oid), Happens)
         Just (Settled.CountersPut put) ->
           let (own, others) = List.partition (isSource . PutCountersPart.ref) (Foldable.toList (PutCounters.parts put))
               allowed part = filter (\kind -> not (CounterRestriction.prohibited oid kind gs)) (PutCountersPart.kind part : PutCountersPart.alternatives part)
@@ -275,7 +280,7 @@ instruction asCost you acquisition oid foreseen effect =
                 countersLanding oid (cause pid) (Map.filter (> 0) (Map.fromListWith (+) kinds)) gs
            in if Foldable.null own
                 then unjudged
-                else fmap (\landed -> (withBoard (overCounters (Map.unionWith (+) landed) oid gs), outcome landed)) (ListUtils.nubOrd placements)
+                else fmap (\landed -> (changing (overCounters (Map.unionWith (+) landed) oid), outcome landed)) (ListUtils.nubOrd placements)
         Just (Settled.CountersRemoved removal)
           | isSource (RemoveCounters.ref removal) ->
               let kind = RemoveCounters.kind removal
@@ -285,7 +290,7 @@ instruction asCost you acquisition oid foreseen effect =
                     | min asked present > 0 = Happens
                     | asked > 0 = Impossible
                     | otherwise = Idle
-               in [(withBoard (overCounters (Map.adjust (\n -> Natural.minusSaturating n asked) kind) oid gs), outcome)]
+               in [(changing (overCounters (Map.adjust (\n -> Natural.minusSaturating n asked) kind) oid), outcome)]
           | otherwise -> unjudged
         -- CR 123.3b: only its owner puts a sticker on it.
         Just (Settled.StickerPut put)

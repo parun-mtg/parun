@@ -435,7 +435,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
           (Mana.MkMana [])
           shareOf
           ( Maybe.listToMaybe
-              (fmap snd (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) Map.empty (Just (setPool pid pool gs)) pcs oid gs)))
+              (fmap snd (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven Production.Activating (Just pid) Map.empty (Just (setPool pid pool gs)) pcs oid gs)))
           )
       -- CR 601.2h / 608.2h on the supply side: a yield reading the permanent
       -- its cost sacrifices, exiles or untaps -- Priest of Yawgmoth's "equal to the
@@ -476,7 +476,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
                   Claim.Type.count claim == 1,
                   Maybe.isNothing (Claim.Type.selection claim) ->
                     let pricedFor candidate = do
-                          (offered, priced) <- Production.manaRepricingsGiven (Just pid) (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) (without claim candidate) pcs oid gs
+                          (offered, priced) <- Production.manaRepricingsGiven Production.Activating (Just pid) (Binding.paidObjects slot (Set.singleton (Recipient.ToObject candidate))) (without claim candidate) pcs oid gs
                           Monad.guard (offered == option)
                           pure (shareOf priced)
                         byYield =
@@ -523,7 +523,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
                           x <- [0 .. xCeiling]
                           yield <-
                             ListUtils.nubOrd
-                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) Nothing pcs oid gs)))
+                              (fmap (\(_, priced) -> plainYield (shareOf priced)) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven Production.Activating (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) Nothing pcs oid gs)))
                           let atX = measuredCost (ManaOption.cost option) {Cost.mana = fmap (substituteX x) (Cost.mana (ManaOption.cost option))} option
                           pure (activations, yield {yieldX = Just x}, manaCost, activations {Activations.charges = Activations.charges atX, Activations.chargesNext = Activations.chargesNext atX})
                       )
@@ -563,7 +563,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
       revealed option = case pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) (ManaOption.steps option)) of
         Just (slot, filter_) ->
           let candidates = filter (not . Game.beingCast gs) (Slots.handCardsOf (Projection.sourceContext gs (Just pid) oid) gs pid filter_)
-              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (bound picked) Nothing pcs oid (shown picked)))
+              pricedWith picked = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven Production.Activating (Just pid) (bound picked) Nothing pcs oid (shown picked)))
               -- CR 701.20a: a card in a hand counts only once revealed
               -- (Count.arrivedFindable), so the board is priced as the reveal
               -- leaves it.
@@ -622,7 +622,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
       announcedByComponent option = readsX option && not (announcing option) && Foldable.any CostAmount.Engine.componentHasVariable (Cost.components (ManaOption.cost option))
       yieldsAt x option =
         ListUtils.nubOrd
-          (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) Nothing pcs oid gs)))
+          (fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven Production.Activating (Just pid) (Map.singleton Binding.variableX (Binding.toAmount x)) Nothing pcs oid gs)))
       -- The counters X could be taken from, where the source's own of one kind
       -- are all it takes; 0 for any other announced component.
       sourceCarries option = case filter CostAmount.Engine.componentHasVariable (Cost.components (ManaOption.cost option)) of
@@ -664,7 +664,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
                     -- Refused by Parun.Codec.CountersFromPermanents.
                     CounterSpread.FromAmongAtMost -> []
         _ -> Nothing
-      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven (Just pid) (Map.singleton Binding.removedCounters (Binding.toAmount n)) Nothing pcs oid gs))
+      pricedRemoving option n = fmap (\(_, priced) -> shareOf priced) (filter (\(offered, _) -> offered == option) (Production.manaRepricingsGiven Production.Activating (Just pid) (Map.singleton Binding.removedCounters (Binding.toAmount n)) Nothing pcs oid gs))
       -- The route measured removing `n` counters where its cost fixes a floor.
       measuredRemoving option n =
         let atLeast component = case component of
@@ -684,7 +684,7 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
                   && (not (ChoosePlayer.attaching choice) || Attach.canHostPlayer oid pid gs)
               )
             pure (ChoosePlayer.slot choice, Set.singleton pid)
-      options = Production.manaOptionsReading (Just pid) False readings pcs oid gs
+      options = Production.manaOptionsReading (Just pid) Production.Activating readings pcs oid gs
       -- Lazy, and forced only for a permanent mixing open and closed routes or
       -- reached by a grant: manaSourcesGiven hands this nothing else pid does
       -- not control.
