@@ -4706,11 +4706,12 @@ resnapshot gs without event =
         GameEvent.ClassLevelSet {} -> Just event
         GameEvent.Plotted {} -> Just event
         GameEvent.BecameTapped {} -> Just event
-        GameEvent.TappedToPay {} -> Just event
         GameEvent.BecameUntapped {} -> Just event
         -- Kept, snapshot and all, CountersPut's reason: no trigger's match reads
-        -- the snapshot, only Count.tappedForManaThisTurn's look-back.
+        -- the snapshot, only Count.tappedForManaThisTurn's look-back and
+        -- EventShape.TappedToPay's.
         GameEvent.TappedForMana {} -> Just event
+        GameEvent.TappedToPay {} -> Just event
         GameEvent.ManaAdded {} -> Just event
         GameEvent.ManaAbilityResolved {} -> Just event
         GameEvent.CoinFlipped {} -> Just event

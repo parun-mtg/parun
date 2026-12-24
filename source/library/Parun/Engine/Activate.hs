@@ -68,7 +68,6 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.StaticRead as StaticRead
-import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.XDecision as XDecision
@@ -633,8 +632,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                       -- reason, naming the keyword its stamp names. The source's
                       -- own {T} is not recorded: no reader can observe it.
                       let costTapped = Set.union tappers (Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedPermanent (Binding.targetsOf bound)))))
-                          paidTaps = fmap (\tapped -> GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.source = srcId, TappedToPay.keyword = Keyword.familyOf =<< stamp}) (Set.toAscList costTapped)
-                      Monad.unless (Foldable.null paidTaps) (Event.simultaneously (Foldable.traverse_ (State.modify' . Event.recordEvent) paidTaps))
+                      Cost.recordTapsToPay srcId [Keyword.familyOf =<< stamp] costTapped
                       -- CR 601.2c through CR 602.2b: each chosen object became a
                       -- target of this ability, which is what CR 702.21a's ward
                       -- watches -- and an activated ability is the half
