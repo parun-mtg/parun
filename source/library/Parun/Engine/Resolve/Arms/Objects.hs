@@ -988,6 +988,9 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                     -- Delver of Secrets case proves it of an archived original, and
                     -- double-major-copies-a-delver-of-secrets-spell-as-a-token-that-transforms
                     -- of a live one.
+                    --
+                    -- A raised intensity is not among them:
+                    -- docs/decisions/what-intensity-a-copy-of-a-spell-has.md.
                     except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
                     stampCopiable = case kind of
                       StackObjectKind.Spell | Maybe.isJust (Game.lookupObject original gs) -> let copied = Event.liveCopiedToken original gs in Binding.setTurnedCopy (fmap except (TokenCopy.turned copied)) . Binding.setOwnCopy (except (TokenCopy.values copied))

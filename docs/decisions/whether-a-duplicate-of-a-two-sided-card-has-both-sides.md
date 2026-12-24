@@ -11,7 +11,8 @@
 - **Decision**: Both sides. Where the copiable values are the ones the
   conjured card has of itself, the duplicate is that card and nothing is
   stamped over it. Any other original (a copy, a merge, a permanent with its
-  back face up or cast prototyped) still stamps the values it shows, one set.
+  back face up or cast prototyped) still stamps the values it shows, one set. For the back face that is
+  provisional: which face it should show is #15369.
 - **Rejected**: Always stamping, which made Fire // Ice one spell costing
   both halves together and left Thraben Gargoyle no face to transform into; CR
   709.3c and 707.8a give even a copy both sides.
