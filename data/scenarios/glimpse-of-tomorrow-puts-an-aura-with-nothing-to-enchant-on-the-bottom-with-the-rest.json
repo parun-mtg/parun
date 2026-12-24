@@ -137,8 +137,8 @@
             "$rest",
             "Forest",
             "Mountain",
-            "Shock",
-            "Holy Strength"
+            "Holy Strength",
+            "Shock"
           ],
           "of": "Zone",
           "player": "alice",

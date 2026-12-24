@@ -2113,9 +2113,11 @@ effectObjectRefs effect =
         -- spellweaver-volute-casts-a-copy-exiles-the-card-and-moves-to-another-instant),
         -- Animal Magnetism's "an opponent chooses a creature card from among them"
         -- (animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top),
-        -- and River Song's Diary's "choose one of them at random"
-        -- (river-songs-diary-casts-one-of-four-exiled-spells-drawn-at-random).
-        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, RandomAmong], BindObjects.objects payload)]
+        -- River Song's Diary's "choose one of them at random"
+        -- (river-songs-diary-casts-one-of-four-exiled-spells-drawn-at-random),
+        -- and Hew the Entwood's "choose any number of artifact and/or land cards"
+        -- (hew-the-entwood-chooses-its-lands-before-sorcerous-spyglass-shows-a-hand).
+        Effect.BindObjects payload -> [([PileFromAmong, CardInGraveyard, CardFromAmong, AnyCardsFromAmong, RandomAmong], BindObjects.objects payload)]
         Effect.BindLeaders {} -> []
         Effect.Tap tap -> read_ [Tap.ref tap]
         -- The scenario
