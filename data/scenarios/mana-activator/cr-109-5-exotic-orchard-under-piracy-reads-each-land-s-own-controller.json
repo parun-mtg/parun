@@ -1,6 +1,6 @@
 {
   "description": "CR 109.5 / 106.7 bob's Exotic Orchard tapped by alice under Piracy adds the {G} bob's own Gaea's Cradle could produce",
-  "note": "\"An opponent controls\" is read for alice, so her Island gives nothing. The Cradle's own \"you\" stays bob, who alone controls a creature: read for alice it could produce no mana.",
+  "note": "\"An opponent controls\" is read for alice, so the Orchard itself answers too, with the {U} of her Island. The Cradle's own \"you\" stays bob, who alone controls a creature: read for alice it could produce no mana.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -85,9 +85,58 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseManaYield",
+            "offer": {
+              "source": "$orchard",
+              "yields": [
+                [
+                  {
+                    "type": "Colored",
+                    "value": "Blue"
+                  }
+                ],
+                [
+                  {
+                    "type": "Colored",
+                    "value": "Green"
+                  }
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "do": {
         "Take": {
-          "action": "ActivateManaAbility $orchard"
+          "action": "ActivateManaAbility $orchard",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Green"
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
         }
       }
     },
