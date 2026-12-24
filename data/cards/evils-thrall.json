@@ -21,57 +21,71 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasSubtype",
+                                "value": "Villain"
+                              },
+                              {
+                                "type": "Measures",
+                                "value": {
+                                  "comparison": "GreaterThan",
+                                  "measure": "ManaValue",
+                                  "operand": {
+                                    "type": "OfBound",
+                                    "value": {
+                                      "measure": "ManaValue",
+                                      "slot": "target"
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              },
+                              "zone": "Battlefield"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "villains"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "LessThan",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasSubtype",
-                              "value": "Villain"
-                            },
-                            {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "GreaterThan",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "OfBound",
-                                  "value": {
-                                    "measure": "ManaValue",
-                                    "slot": "target"
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "villains"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -100,52 +114,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasSubtype",
-                              "value": "Villain"
-                            },
-                            {
-                              "type": "Measures",
-                              "value": {
-                                "comparison": "GreaterThan",
-                                "measure": "ManaValue",
-                                "operand": {
-                                  "type": "OfBound",
-                                  "value": {
-                                    "measure": "ManaValue",
-                                    "slot": "target"
-                                  }
-                                }
-                              }
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "villains"
                     },
                     "threshold": {
                       "type": "Literal",

@@ -41,7 +41,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "With no cards in hand, Infernal Tutor instead searches for any card",
+  "description": "With no cards in hand, Infernal Tutor instead searches for any card, and reveals it to nobody (CR 701.23e)",
   "note": "Tutor leaves the hand as it is cast, so the hand is empty at resolution and any card may be taken.",
   "timeline": [
     {
@@ -98,6 +98,18 @@
           "count": 1,
           "player": "alice",
           "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Witnessed",
+          "player": "bob"
         }
       },
       "player": "alice",
