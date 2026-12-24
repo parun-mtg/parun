@@ -285,16 +285,19 @@ data Asked = MkAsked
     askedAnswer :: ObjectId.ObjectId -> Set.Set ManaType.ManaType
   }
 
--- CR 106.7: the permanents, `oid` itself aside, a "could produce" of an ability
--- of `oid` asks about: those of the battlefield its filter matches, and the
--- departed ones it names by slot (CR 608.2h), Squandered Resources' sacrificed
--- land.
+-- CR 106.7: the permanents a "could produce" of an ability of `oid` asks about:
+-- those of the battlefield its filter matches, and the departed ones it names by
+-- slot (CR 608.2h), Squandered Resources' sacrificed land.
 --
--- Not implemented: `oid` itself, where a player who does not control it
--- activated the ability (Piracy), is not asked (#15372).
+-- `oid` itself is asked only when someone other than its controller activated
+-- the ability (Piracy), its own answer being read from its controller's seat:
+-- the scenario cr-109-5-exotic-orchard-under-piracy-reads-the-orchard-itself.
+-- For its controller that is the answer being worked out, which adds nothing.
 askedBy :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Asked -> ObjectId.ObjectId -> GameState.GameState -> CouldProduce.CouldProduce -> Set.Set ObjectId.ObjectId
 askedBy you bound asked oid gs could =
-  let framed = Projection.framedBySlots gs bound (Projection.sourceContext gs (youOf you oid gs) oid)
+  let seat = youOf you oid gs
+      framed = Projection.framedBySlots gs bound (Projection.sourceContext gs seat oid)
+      asksItself = seat /= youOf Nothing oid gs
       departed =
         Set.fromList
           ( do
@@ -303,7 +306,7 @@ askedBy you bound asked oid gs could =
               Monad.guard (Maybe.isJust (Game.lastKnownOf other gs))
               pure other
           )
-      matches other = other /= oid && maybe False (\seen -> Filter.matches framed seen (CouldProduce.among could)) (askedView asked other)
+      matches other = (other /= oid || asksItself) && maybe False (\seen -> Filter.matches framed seen (CouldProduce.among could)) (askedView asked other)
    in Set.filter matches (Set.union (GameState.battlefield gs) departed)
 
 -- CR 106.7 over a whole board: what each permanent of `gs` could produce. The
