@@ -3213,6 +3213,10 @@ startStep phase = do
   -- 805.4d's once-per-player fan-out is the trigger scan's
   -- (Parun.Engine.Event.Trigger.stepTriggerPlayers).
   State.modify' (\gs -> Event.recordEvent (GameEvent.StepBegan (StepBegan.MkStepBegan phase (TurnRegisters.activePlayer (GameState.turn gs)))) gs)
+  -- CR 702.57b: a step or phase that isn't an upkeep ends the reveal for good, so
+  -- an upkeep added later in the turn doesn't bring it back.
+  Monad.when (phase /= Phase.Beginning BeginningStep.Upkeep) $
+    State.modify' (\gs -> Event.closeReveal (RevealWindow.DuringUpkeep (TurnRegisters.turnNumber (GameState.turn gs))) gs)
   -- CR 614.10b: an action a skip put after it is the first thing that happens
   -- during the next step, phase or turn to actually occur, which begins here
   -- (Time Vault's ruling: "before anything else happens in the next turn").

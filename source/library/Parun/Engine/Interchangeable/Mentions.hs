@@ -252,6 +252,9 @@ data Asking r = MkAsking
     -- | A reference, by the attachment and not by a slot, to what the source is
     -- attached to (CR 301.5a / 303.4b).
     host :: r,
+    -- | A reference, by a filter and not by a slot, to what a spell or ability
+    -- targets (CR 115.1).
+    aimed :: r,
     -- | What an inline card answers as a meld pair's combined back face (CR
     -- 713.1a), given what it answers as any inline card.
     melded :: r -> r
@@ -274,6 +277,7 @@ combinedBackFaces =
             exileTally = mempty,
             defending = mempty,
             host = mempty,
+            aimed = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
    in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
@@ -294,6 +298,7 @@ readsPrevention =
             exileTally = mempty,
             defending = mempty,
             host = mempty,
+            aimed = mempty,
             melded = id
           }
    in Monoid.getAny
@@ -318,6 +323,7 @@ readsSourceLinks =
       exileTally = mempty,
       defending = mempty,
       host = mempty,
+      aimed = mempty,
       melded = id
     }
 
@@ -336,6 +342,7 @@ slotReads =
       exileTally = Set.empty,
       defending = Set.empty,
       host = Set.empty,
+      aimed = Set.empty,
       melded = id
     }
 
@@ -358,6 +365,12 @@ readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.An
 -- names one" holds it to the pool.
 refersToHost :: Asking Monoid.Any
 refersToHost = readsSourceLinks {sourceLinks = mempty, host = Monoid.Any True, slotRead = Monoid.Any . (== Binding.Engine.attachedHost)}
+
+-- | CR 609.7a: the question whose answer is whether a cast trigger refers to the
+-- spell's targets, by a filter or by the slot they are bound under
+-- (Parun.Engine.Referent.spellTargetsReferredTo).
+refersToSpellTargets :: Asking Monoid.Any
+refersToSpellTargets = readsSourceLinks {sourceLinks = mempty, aimed = Monoid.Any True, slotRead = Monoid.Any . (== Binding.Engine.castSpellTargets)}
 
 -- | CR 201.5a / 609.7a: the question whose answer is whether a granted ability
 -- refers to `granter`, the object that granted it, by the id its name was baked
@@ -390,6 +403,7 @@ readsDefendingPlayer =
             exileTally = mempty,
             defending = Monoid.Any True,
             host = mempty,
+            aimed = mempty,
             melded = id
           }
    in Monoid.getAny . Const.getConst . Children.modeChildren (modalVisitors asking (const mempty) (const mempty)) {Children.modalTargetSlot = const (Const.Const mempty)}
@@ -528,6 +542,9 @@ filterNames asking criterion = case criterion of
   Filter.ControlledByRole PlayerRole.Defending -> defending asking
   Filter.IsHostOfSource -> host asking
   Filter.HasAttached nested | isSource nested -> host asking <> filterNames asking nested
+  Filter.TargetsMatching nested -> aimed asking <> filterNames asking nested
+  Filter.TargetsOnlyOne nested -> aimed asking <> filterNames asking nested
+  Filter.TargetedBy nested -> aimed asking <> filterNames asking nested
   Filter.ControllerRelatesToBound _ hop slot -> hoppedNames asking hop slot
   _ ->
     Const.getConst $
@@ -1150,7 +1167,8 @@ measureNames asking x = case x of
   Measure.UnlockedDoors -> mempty
   Measure.LockedDoors -> mempty
   Measure.ModesChosen -> mempty
-  Measure.TargetCount -> mempty
+  -- "With a single target", which is that target.
+  Measure.TargetCount -> aimed asking
   Measure.ActivatedAbilityCount -> mempty
   Measure.TotalKeywordValue _ -> mempty
 

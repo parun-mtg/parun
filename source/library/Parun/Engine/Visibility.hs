@@ -66,7 +66,7 @@ revealedNow oid gs =
         RevealWindow.WhileOnStack sid -> Game.zoneOf sid gs == Just Zone.Stack -- CR 701.20a
         RevealWindow.UntilPriority -> True -- CR 701.20a, until Engine.performSettle closes it
         RevealWindow.UntilFirstTurn -> Turn.pregame gs -- CR 103.6b
-        RevealWindow.DuringUpkeep turn -> TurnRegisters.turnNumber (GameState.turn gs) == turn && TurnRegisters.phase (GameState.turn gs) == Phase.Beginning BeginningStep.Upkeep -- CR 702.57b
+        RevealWindow.DuringUpkeep turn -> TurnRegisters.turnNumber (GameState.turn gs) == turn && TurnRegisters.phase (GameState.turn gs) == Phase.Beginning BeginningStep.Upkeep -- CR 702.57b, until Engine.startStep closes it
    in visibleIf (Foldable.any (Foldable.any live . Object.revealed) (Game.lookupObject oid gs))
 
 -- | Whether a player saw what a logged event showed: everyone sees a reveal

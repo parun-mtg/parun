@@ -1473,8 +1473,9 @@ playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 -- opponent". Read off the stack object when the trigger binds, so a target
 -- changed later (CR 115.7) is not seen
 -- (docs/decisions/which-objects-a-cast-triggers-those-creatures-names.md). An
--- empty group where the spell targets no object. Not a target, `castSpell`'s
--- posture.
+-- empty group where the spell targets no object. Kept only for an ability that
+-- refers to them (CR 609.7a, Event.Trigger.arrivalsIfRead). Not a target,
+-- `castSpell`'s posture.
 castSpellTargets :: SlotName.SlotName
 castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")
 

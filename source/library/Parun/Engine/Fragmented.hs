@@ -584,6 +584,7 @@ historyReads =
       Mentions.exileTally = Set.empty,
       Mentions.defending = Set.empty,
       Mentions.host = Set.empty,
+      Mentions.aimed = Set.empty,
       Mentions.melded = id
     }
 

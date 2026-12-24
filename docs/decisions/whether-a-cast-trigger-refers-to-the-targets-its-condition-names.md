@@ -1,0 +1,22 @@
+# Whether a cast trigger refers to the targets its condition names
+
+- **Question**: Forum Necroscribe triggers "whenever you cast an instant or
+  sorcery spell that targets a creature", and its effect never mentions that
+  creature again. While the ability waits on the stack and the creature has
+  left, is the creature an "object referred to by an object on the stack" that
+  a player choosing a source of damage may pick?
+- **Rules**: CR 603.3, 609.7a (CR of 2026-11-06); no ruling answers it.
+- **Decision**: Yes. The ability on the stack has the whole text, its trigger
+  condition included, so words there refer as words in the effect do. "With a
+  single target" (Spinerock Tyrant) and "targets only a single creature"
+  (Leyline of Resonance) refer to that target likewise. Guttersnipe, which
+  mentions no target, refers to none, and heroic's "a spell that targets this
+  creature" refers to its own creature alone.
+- **Rejected**: Only what the effect mentions: Stab Wound's "enchanted
+  creature's controller", in its condition alone, already refers to the
+  enchanted creature, and one rule should answer both.
+- **Site**: `Parun.Engine.Referent.spellTargetsReferredTo`, whose comment cites
+  this entry. Proved by the scenarios
+  `cr-609-7a-a-cast-trigger-refers-to-the-spells-targets-only-if-its-text-does`
+  and its `--control` files.
+- **Issue**: #15671.

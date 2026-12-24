@@ -1578,49 +1578,69 @@ slotsRead delayed ability =
       deferred = fmap Set.unions (traverse (Slots.deferredSlots declared) (Modal.allEffects (TriggeredAbility.modal ability)))
    in fmap (Set.union (Map.keysSet (Slots.triggeredAbilitySlots ability))) deferred
 
--- CR 609.7a: a Leaves trigger's CR 400.7e new objects, Binding.became and the
--- Attached form's Binding.departedCard, kept only where the ability reads them.
--- Rancor's and Journey to Eternity's "return it" refer to that card; Doomed
--- Traveler's and Screams from Within's text never names it, so bound unread it
--- would be a source the ability refers to (Resolve.Common.referredToSources).
--- An ability this one arms reads `became` off the environment the arm captures
+-- CR 609.7a: the event's objects that a condition's own words never name, kept
+-- only where the ability refers to them, since one bound unread would be a source
+-- it refers to (Resolve.Common.referredToSources). Which those are is
+-- `unnamed`'s:
+--
+--   - a Leaves condition's CR 400.7e new objects, Binding.became and the
+--     Attached form's Binding.departedCard. Rancor's and Journey to Eternity's
+--     "return it" refer to that card; Doomed Traveler's and Screams from
+--     Within's text never does.
+--   - a PermanentSacrificed one's `became`, the same new object: Prowling
+--     Geistcatcher exiles it, Mortician Beetle never mentions it. The permanent
+--     sacrificed is Binding.departedPermanent, which the condition names.
+--   - an AbilityActivated one's `became`, the source of the ability its event
+--     names: Haunting Wind's "that artifact", not Burning-Tree Shaman.
+--   - an Enters one's Binding.attachedHost: Claustrophobia taps the enchanted
+--     creature, Angelic Gift never mentions it.
+--   - a SpellCast one's Binding.castSpellTargets
+--     (Referent.spellTargetsReferredTo).
+--
+-- Another condition's slot is the object it watched (a damaged permanent, CR
+-- 603.2c's batch key), the arrival its event IS (CR 603.6) or the permanent an
+-- attachment came to, so an AnyOf asks only the branches that can bind the slot:
+-- Kai Winn, Faithless Leader's spell-cast branch binds no `became`, so its
+-- activation branch's source goes unread too
+-- (cr-609-7a-an-activation-trigger-also-watching-casts-refers-to-the-source-only-if-it-names-it).
+--
+-- An ability this one arms reads a slot off the environment the arm captures
 -- (CR 603.7c), so its reads count: Ivory Gargoyle's delayed return keeps the
 -- card, Blood Spatter Analysis's "when you do" does not
 -- (cr-609-7a-a-dies-trigger-that-arms-another-refers-to-the-card-only-if-either-names-it).
 -- `delayed` is the declarations its arms name. Kept too wherever the slot walk
--- cannot tell the whole of the reads (Slots.deferredSlots). Only a Leaves
--- condition's `became` is a card the event did not name: another condition's is the object
--- it watched (a damaged permanent, CR 603.2c's batch key), or the arrival its
--- event IS (CR 603.6). An AbilityActivated condition's is the source of the
--- ability its event names, which Burning-Tree Shaman's text never mentions, so
--- it is kept only where read too (Haunting Wind's "that artifact"). An AnyOf
--- asks only the branches that can bind either slot: Kai Winn, Faithless
--- Leader's spell-cast branch binds neither, so its activation branch's source
--- goes unread too
--- (cr-609-7a-an-activation-trigger-also-watching-casts-refers-to-the-source-only-if-it-names-it).
--- The scenarios
+-- cannot tell the whole of the reads (Slots.deferredSlots). The scenarios
 -- cr-609-7a-a-creature-s-dies-trigger-refers-to-its-graveyard-card-only-if-it-returns-it,
--- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it
+-- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it,
+-- cr-609-7a-a-sacrifice-trigger-refers-to-the-sacrificed-creature-and-not-its-graveyard-card,
+-- cr-609-7a-an-aura-s-enters-trigger-refers-to-its-host-only-if-it-names-it
 -- and, for a delayed trigger,
 -- cr-609-7a-a-delayed-dies-trigger-refers-to-the-graveyard-card-only-if-it-returns-it
 -- prove it.
 arrivalsIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
-arrivalsIfRead delayed ability =
-  let unnamed condition = case condition of
-        TriggerCondition.Leaves {} -> True
-        TriggerCondition.AbilityActivated {} -> True
-        TriggerCondition.AnyOf conditions -> Foldable.all unnamed (filter bindsArrival conditions)
-        TriggerCondition.CausedBy narrowed -> unnamed (CausedBy.condition narrowed)
+arrivalsIfRead delayed ability bindings =
+  let unnamed slot condition = case condition of
+        TriggerCondition.Leaves {} -> slot == Binding.became || slot == Binding.departedCard
+        TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
+        TriggerCondition.AbilityActivated {} -> slot == Binding.became
+        TriggerCondition.Enters {} -> slot == Binding.attachedHost
+        TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets
+        TriggerCondition.AnyOf conditions -> Foldable.all (unnamed slot) (filter (binds slot) conditions)
+        TriggerCondition.CausedBy narrowed -> unnamed slot (CausedBy.condition narrowed)
         _ -> False
-      arrivals = [Binding.became, Binding.departedCard]
-      bindsArrival condition =
-        let slots = Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition)
-         in Foldable.any (\slot -> Set.member slot slots) arrivals
-   in case slotsRead delayed ability of
-        Just named
-          | unnamed (TriggeredAbility.condition ability) ->
-              \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Set.notMember x named) arrivals)
-        _ -> id
+      binds slot condition = Set.member slot (Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition))
+      named = slotsRead delayed ability
+      ifNamed slot = Foldable.all (Set.member slot) named
+      unread = do
+        (slot, referredTo) <-
+          [ (Binding.became, ifNamed Binding.became),
+            (Binding.departedCard, ifNamed Binding.departedCard),
+            (Binding.attachedHost, Referent.hostReferredTo delayed (Right ability)),
+            (Binding.castSpellTargets, Referent.spellTargetsReferredTo delayed ability)
+          ]
+        Monad.guard (Map.member slot bindings && unnamed slot (TriggeredAbility.condition ability) && not referredTo)
+        pure slot
+   in Map.withoutKeys bindings (Set.fromList unread)
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
 -- or Nothing where it triggers once. An ability that reads CR 603.2b's "that
