@@ -2915,7 +2915,8 @@ chooseNameAmong chooser source made names = case names of
 -- "overwrite" is the continuous-effect sense -- both effects exist and the later
 -- one works -- so a Word of Command cast at a player Mindslaver already controls
 -- layers over the CR 724.1 row, and Parun.Engine.Stack's lapse hands that row
--- back; see #3351.
+-- back; see #3351 and
+-- docs/decisions/whether-a-later-player-controlling-effect-ends-an-earlier-one.md.
 --
 -- The stack is kept in creation order, so appending is what "last created"
 -- means and Parun.Engine.Decide.effective reads the end of it.
