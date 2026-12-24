@@ -68,6 +68,7 @@
     "step": "PrecombatMain"
   },
   "description": "Returning at once arms nothing: the creature comes back without counters",
+  "note": "An ability armed anyway would find a new object and return nothing (CR 400.7), so the empty stack at the end step is what shows none was.",
   "timeline": [
     {
       "do": {
@@ -108,6 +109,17 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
       "turn": 1
     },
     {

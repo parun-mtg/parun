@@ -33,7 +33,7 @@
         ],
         "library": [
           {
-            "card": "Island",
+            "card": "Forest",
             "label": "l1"
           },
           {
@@ -49,11 +49,11 @@
             "label": "l4"
           },
           {
-            "card": "Island",
+            "card": "Swamp",
             "label": "l5"
           },
           {
-            "card": "Island",
+            "card": "Mountain",
             "label": "l6"
           },
           {
@@ -140,11 +140,11 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
+            "$l6",
             "$l1",
-            "$l2",
             "$l4",
-            "$l5",
-            "$l6"
+            "$l2",
+            "$l5"
           ]
         }
       },
@@ -187,6 +187,26 @@
           "of": "Zone",
           "player": "alice",
           "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$l7",
+            "Swamp",
+            "Grizzly Bears",
+            "Elite Vanguard",
+            "Forest",
+            "Mountain"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
       },
       "player": "alice",

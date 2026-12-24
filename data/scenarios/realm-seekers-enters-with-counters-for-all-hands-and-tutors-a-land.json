@@ -74,6 +74,10 @@
           {
             "card": "Island",
             "label": "y"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "z"
           }
         ],
         "name": "alice"
@@ -197,6 +201,19 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "Search",
+          "with": [
+            "$z"
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "Search",
@@ -215,7 +232,8 @@
           "prompt": "Shuffle",
           "with": [
             "$x",
-            "$y"
+            "$y",
+            "$z"
           ]
         }
       },
@@ -231,6 +249,33 @@
             "type": "PlusOnePlusOne"
           },
           "object": "Realm Seekers"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Swamp",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Swamp"
+          ],
+          "of": "Witnessed",
+          "player": "bob"
         }
       },
       "player": "alice",

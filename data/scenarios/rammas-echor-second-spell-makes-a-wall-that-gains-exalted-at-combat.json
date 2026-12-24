@@ -17,6 +17,10 @@
             "card": "Mountain",
             "label": "m2",
             "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
           }
         ],
         "hand": [
@@ -58,6 +62,12 @@
         "name": "alice"
       },
       {
+        "battlefield": [
+          {
+            "card": "Wall of Stone",
+            "label": "theirs"
+          }
+        ],
         "library": [
           {
             "card": "Island"
@@ -89,7 +99,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Rammas Echor: the second spell each turn draws and makes a Wall, and your defenders gain exalted at combat",
+  "description": "Rammas Echor: the second spell each turn draws and makes a Wall, and at combat only your creatures with defender gain exalted, until end of turn",
   "timeline": [
     {
       "do": {
@@ -212,6 +222,48 @@
       "player": "alice",
       "step": "DeclareAttackers",
       "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Exalted"
+          },
+          "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Exalted"
+          },
+          "object": "$theirs"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 0,
+          "keyword": {
+            "type": "Exalted"
+          },
+          "object": "Wall Token"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }
