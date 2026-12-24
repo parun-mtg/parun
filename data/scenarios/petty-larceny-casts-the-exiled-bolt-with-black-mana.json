@@ -31,6 +31,26 @@
             "label": "larceny"
           }
         ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
         "name": "alice"
       },
       {
@@ -53,7 +73,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Petty Larceny exiles the top two cards of the opponent's library, makes a Treasure, and lets its caster spend mana of any type on them",
+  "description": "Petty Larceny exiles the top two cards of the opponent's library face down, makes a Treasure, and lets its caster spend mana of any type on them on a later turn",
   "timeline": [
     {
       "do": {
@@ -105,10 +125,24 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "is": [
+            "alice"
+          ],
+          "object": "Lightning Bolt",
+          "of": "Seers"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
           "mana": [
-            "$s5",
+            "$s1",
             null
           ],
           "object": "Lightning Bolt",
@@ -119,13 +153,13 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
     },
     {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
     },
     {
       "check": {
@@ -136,7 +170,7 @@
       },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1
+      "turn": 3
     }
   ]
 }

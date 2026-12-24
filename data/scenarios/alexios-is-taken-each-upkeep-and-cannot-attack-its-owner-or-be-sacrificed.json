@@ -6,7 +6,8 @@
         "battlefield": [
           {
             "card": "Alexios, Deimos of Kosmos",
-            "label": "alex"
+            "label": "alex",
+            "tapped": true
           },
           {
             "card": "Swamp",
@@ -112,7 +113,7 @@
     ],
     "step": "PostcombatMain"
   },
-  "description": "CR 508.1c / 701.21a each upkeep's player gains control of Alexios, which attacks someone other than its owner and cannot be sacrificed",
+  "description": "CR 508.1c / 508.1d / 701.21a each upkeep's player gains control of Alexios and untaps it; it must attack, someone other than its owner, and cannot be sacrificed",
   "timeline": [
     {
       "check": {
@@ -167,6 +168,17 @@
             "type": "Haste"
           },
           "object": "$alex"
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$alex",
+          "tapped": false
         }
       },
       "player": "bob",
@@ -229,12 +241,28 @@
       "turn": 2
     },
     {
+      "player": "bob",
+      "refuse": {
+        "Attack": []
+      },
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
       "do": {
         "Attack": [
           "$alex"
         ]
       },
       "player": "bob",
+      "step": "DeclareAttackers",
+      "turn": 2
+    },
+    {
+      "player": "bob",
+      "refuse": {
+        "ChooseAttackTarget": "$alice"
+      },
       "step": "DeclareAttackers",
       "turn": 2
     },

@@ -39,6 +39,10 @@
           {
             "card": "Overpowering Attack",
             "label": "over"
+          },
+          {
+            "card": "Mountain",
+            "label": "drop"
           }
         ],
         "library": [
@@ -193,6 +197,12 @@
       "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
           "life": 16,
@@ -200,7 +210,28 @@
         }
       },
       "player": "alice",
-      "step": "EndStep",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "$drop"
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mountain",
+          "count": 6,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]

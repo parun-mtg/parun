@@ -42,50 +42,6 @@
                   {
                     "effects": [
                       {
-                        "type": "BindAmount",
-                        "value": {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasSubtype",
-                                    "value": "Assassin"
-                                  },
-                                  {
-                                    "type": "HeldBy",
-                                    "value": {
-                                      "holder": "Controller",
-                                      "relation": "You"
-                                    }
-                                  }
-                                ]
-                              },
-                              "scope": {
-                                "type": "InZone",
-                                "value": {
-                                  "player": {
-                                    "type": "Relative",
-                                    "value": "AnyPlayer"
-                                  },
-                                  "zone": "Battlefield"
-                                }
-                              }
-                            }
-                          },
-                          "slot": "assassins"
-                        }
-                      }
-                    ]
-                  },
-                  {
-                    "effects": [
-                      {
                         "type": "Search",
                         "value": {
                           "destination": "RevealThenTop",
@@ -119,8 +75,38 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "InSlot",
-                          "value": "assassins"
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasSubtype",
+                                  "value": "Assassin"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
+                              }
+                            }
+                          }
                         },
                         "threshold": {
                           "type": "Literal",
@@ -139,13 +125,7 @@
                           "zone": "Hand"
                         }
                       }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        1
-                      ]
-                    }
+                    ]
                   }
                 ]
               }

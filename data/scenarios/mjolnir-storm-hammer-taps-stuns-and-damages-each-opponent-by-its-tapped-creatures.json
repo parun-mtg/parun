@@ -226,6 +226,18 @@
       "turn": 1
     },
     {
+      "player": "alice",
+      "refuse": {
+        "ChooseTargets": {
+          "target": [
+            "$c1"
+          ]
+        }
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
       "do": {
         "ChooseTargets": {
           "target": [

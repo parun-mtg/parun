@@ -70,6 +70,22 @@
   "description": "CR 106.6 Brotherhood Headquarters' coloured mana pays for Assassin and freerunning spells and not for others",
   "timeline": [
     {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $init",
+            "ActivateManaAbility $hq"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "player": "alice",
       "refuse": {
         "Cast": {
