@@ -257,7 +257,7 @@ recurring =
           amounting (Grammar.exactly "you lose life" (life LifeDirection.Lost PlayerRelation.You)),
           amounting (befalling (Grammar.exactly "an opponent gains life" (life LifeDirection.Gained PlayerRelation.Opponent))),
           amounting (befalling (Grammar.exactly "an opponent loses life" (life LifeDirection.Lost PlayerRelation.Opponent))),
-          Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing))),
+          Grammar.exactly "you attack" (TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.You Nothing TriggerFrequency.EveryTime Nothing Batching.EachOccurrence))),
           under (uncurry (permanent Target.becameSlot "enters") entering),
           uncurry (apart "enters" enters) entering,
           uncurry (permanent Target.becameSlot "is turned face up") turning,

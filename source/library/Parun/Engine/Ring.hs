@@ -325,7 +325,8 @@ theRingLootsOnAttack =
                   { DeclarationTrigger.player = PlayerRelation.You,
                     DeclarationTrigger.attackers = Just (AttackCount.MkAttackCount AttackMeasure.Creatures 1 yourRingBearer),
                     DeclarationTrigger.frequency = TriggerFrequency.EveryTime,
-                    DeclarationTrigger.while = Nothing
+                    DeclarationTrigger.while = Nothing,
+                    DeclarationTrigger.batching = Batching.EachOccurrence
                   }
             )
         )

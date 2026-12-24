@@ -207,6 +207,7 @@ exist and on an entry the index misses.
 - [Whether a reroll reaches a die before the lowest roll is ignored](whether-a-reroll-reaches-a-die-before-the-lowest-roll-is-ignored.md)
 - [Whether a copy of an ability rolls for this ability](whether-a-copy-of-an-ability-rolls-for-this-ability.md)
 - [Who rolled a Die creature's die](who-rolled-a-die-creatures-die.md)
+- [How much of a team's attack a limited range sees](how-much-of-a-teams-attack-a-limited-range-sees.md)
 - [Whether Monitor Monitor rerolls a Die creature outside a roll](whether-monitor-monitor-rerolls-a-die-creature-outside-a-roll.md)
 - [How a subgame's wish sees a face-down main-game object](how-a-subgames-wish-sees-a-face-down-main-game-object.md)
 - [What "a prepared spell" names](what-a-prepared-spell-names.md)

@@ -145,6 +145,7 @@
                   },
                   "floor": 1
                 },
+                "batching": "OneOrMore",
                 "player": "AnyPlayer"
               }
             }

@@ -43,6 +43,7 @@
                   },
                   "floor": 2
                 },
+                "batching": "OneOrMore",
                 "player": "Opponent"
               }
             }
