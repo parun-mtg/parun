@@ -1488,9 +1488,6 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "a source that chose nothing is vacuously false" $ do
       Spec.assertBool s (not (Filter.matches self blackCreature (Filter.Type.HasChosenColor Nothing))) "contextFor leaves it Nothing"
 
-  -- CR 702.16k: what the carrier's chosen player CONTROLS, plus what they OWN
-  -- that no other player controls. `blackCreature` is controlled by player 0 and
-  -- owned by player 1, which is the one view that tells the two halves apart.
   -- CR 607.5a: each choice left unmade, and the same atom once it is made.
   Spec.describe s "readsUndefinedChoice" $ do
     let undefinedUntil atom made label = do
@@ -1511,52 +1508,13 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "is False of a filter reading no choice" $ do
       Spec.assertBool s (not (Filter.readsUndefinedChoice self (Filter.Type.Not (Filter.Type.HasColor Color.Red)))) "red"
 
-  Spec.describe s "OfChosenPlayer" $ do
-    let chose n = self {Filter.carrierChosenPlayer = Just (PlayerId.MkPlayerId n)}
-        loose = blackCreature {Filter.controller = Nothing}
-    Spec.it s "matches an object the chosen player controls" $ do
-      Spec.assertBool s (Filter.matches (chose 0) blackCreature Filter.Type.OfChosenPlayer) "controlled by the chosen player"
+  -- CR 702.16k: baked to OfSpecificPlayer before any match
+  -- (Parun.Engine.Keyword.withChoices), the reason its position lint exists.
+  Spec.it s "OfChosenPlayer is vacuously false unbaked" $ do
+    Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.OfChosenPlayer)) "no context answers it"
 
-    -- The rule's own exclusion, and the half a naive "controls or owns" reading
-    -- loses: player 1 owns this creature, and player 0 controls it.
-    Spec.it s "CR 702.16k does not match an owned object another player controls" $ do
-      Spec.assertBool s (not (Filter.matches (chose 1) blackCreature Filter.Type.OfChosenPlayer)) "owned but controlled elsewhere"
-
-    -- CR 108.4: a card outside the battlefield and the stack has no controller,
-    -- which is what "not controlled by another player" reaches.
-    Spec.it s "CR 108.4 matches an owned object nobody controls" $ do
-      Spec.assertBool s (Filter.matches (chose 1) loose Filter.Type.OfChosenPlayer) "owned and uncontrolled"
-
-    Spec.it s "does not match an object a third player owns and nobody controls" $ do
-      Spec.assertBool s (not (Filter.matches (chose 2) loose Filter.Type.OfChosenPlayer)) "somebody else's card"
-
-    -- This atom's vacuous direction, and the reason the position lint exists.
-    Spec.it s "a carrier that chose nobody is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches self blackCreature Filter.Type.OfChosenPlayer)) "contextFor leaves it Nothing"
-
-    -- CR 109.1: a player is not an object, so neither half can name one.
-    Spec.it s "a player candidate is vacuously false" $ do
-      Spec.assertBool s (not (Filter.matches (chose 0) aPlayer Filter.Type.OfChosenPlayer)) "player"
-
-    -- CR 702.16k's targeting clause, which names the aiming spell or ability's
-    -- controller BESIDE the two halves above, rule 702.16b still barring an
-    -- ability from a source the chosen player controls. `loose` matches neither
-    -- half for player 0, so there only the aimer moves.
-    Spec.it s "CR 702.16k an aiming controller widens the two halves" $ do
-      let aimedBy n = (chose 0) {Filter.aimingController = Just (Just (PlayerId.MkPlayerId n))}
-      Spec.assertBool s (Filter.matches (aimedBy 0) loose Filter.Type.OfChosenPlayer) "the chosen player is aiming"
-      Spec.assertBool s (not (Filter.matches (aimedBy 1) loose Filter.Type.OfChosenPlayer)) "somebody else is, at a source neither half names"
-      Spec.assertBool s (Filter.matches (aimedBy 1) blackCreature Filter.Type.OfChosenPlayer) "somebody else is, at a source the chosen player controls"
-
-    -- CR 109.5's absent "you", the posture every player-referencing atom here
-    -- takes: an aiming object whose controller is unknown names nobody.
-    Spec.it s "an aimer with no controller adds nothing" $ do
-      Spec.assertBool s (not (Filter.matches ((chose 0) {Filter.aimingController = Just Nothing}) loose Filter.Type.OfChosenPlayer)) "no perspective"
-
-  -- CR 702.16i / 702.16k: OfChosenPlayer's two halves and its aimer, for every
-  -- player relating thus to the perspective. `self`'s perspective is player 0,
-  -- who controls `blackCreature`; player 1 owns it.
-  -- CR 702.16k: the same three disjuncts for one player named outright, read
+  -- CR 702.16k: what the player CONTROLS, what they OWN that no other player
+  -- controls (CR 108.4), and what they aim (the targeting clause), read
   -- against no perspective. Player 0 controls `blackCreature`; player 1 owns it.
   Spec.describe s "OfSpecificPlayer" $ do
     let ofPlayer n = Filter.Type.OfSpecificPlayer (PlayerId.MkPlayerId n)
@@ -1568,6 +1526,21 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
       Spec.assertBool s (Filter.matches nobody loose (ofPlayer 1)) "owned by player 1, uncontrolled"
       Spec.assertBool s (not (Filter.matches nobody loose (ofPlayer 2))) "somebody else's card"
       Spec.assertBool s (Filter.matches nobody {Filter.aimingController = Just (Just (PlayerId.MkPlayerId 2))} loose (ofPlayer 2)) "player 2 is aiming"
+
+    -- CR 109.1: a player is not an object, so neither half can name one.
+    Spec.it s "a player candidate is vacuously false" $ do
+      Spec.assertBool s (not (Filter.matches nobody aPlayer (ofPlayer 0))) "player"
+
+    -- Rule 702.16b still bars an ability from a source the player controls,
+    -- whoever aims it.
+    Spec.it s "CR 702.16k an aiming controller widens the two halves" $ do
+      let aimedBy aimer = nobody {Filter.aimingController = Just (fmap PlayerId.MkPlayerId aimer)}
+      Spec.assertBool s (not (Filter.matches (aimedBy (Just 1)) loose (ofPlayer 0))) "somebody else is, at a source neither half names"
+      Spec.assertBool s (Filter.matches (aimedBy (Just 1)) blackCreature (ofPlayer 0)) "somebody else is, at a source the player controls"
+      Spec.assertBool s (not (Filter.matches (aimedBy Nothing) loose (ofPlayer 0))) "an aimer with no controller adds nothing"
+
+  -- CR 702.16i / 702.16k: the same three disjuncts for every player relating
+  -- thus to the perspective. `self`'s perspective is player 0.
 
   Spec.describe s "OfRelatedPlayer" $ do
     let opponents = Filter.Type.OfRelatedPlayer PlayerRelation.Opponent

@@ -5955,12 +5955,12 @@ data Framing
     -- Not InTargetSlot either, because the minted ability has ONE slot and no
     -- announcement behind it, so the bindings that position's atoms compare
     -- against are empty -- Filter.Context.slotNames, slotControllers and
-    -- carrierChosenPlayer are all unfilled, exactly as they are for a
+    -- carrierStickers are all unfilled, exactly as they are for a
     -- SlotlessCostFramed cost.
     --
     -- So every atom lint treats it as an offence and the sweep still reaches it,
     -- which is the conservative direction on both axes: a card writing CR
-    -- 702.16k's chosen player, CR 709.4a's bound name, CR 110.2's bound
+    -- 123.6's carrier stickers, CR 709.4a's bound name, CR 110.2's bound
     -- controller or CR 115.10a's bound object into an equip quality is rejected
     -- rather than silently vacuous.
     MintedTargetSlot

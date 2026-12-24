@@ -1307,14 +1307,13 @@ cantBeBlockedBy reaching defending blockers attackers gs =
               stating = Projection.sourceContext gs (Projection.controllerOf source gs) source
               -- Lazy in the power and toughness, which a filter naming no
               -- source-power or source-toughness atom never forces.
-              -- CR 702.16k: the carrier of rule 702.16f's minted row IS the
-              -- attacker (Affected.Matching Filter.IsSource), so the chosen
-              -- player comes off the same object the power does.
+              -- CR 123.6: the carrier of rule 702.16f's minted row IS the
+              -- attacker (Affected.Matching Filter.IsSource), so the stickers
+              -- come off the same object the power does.
               context attacker = case frame of
                 PairwiseFrame.Counterpart ->
                   (Projection.pairwiseContext gs attacker)
-                    { Filter.carrierChosenPlayer = Game.chosenPlayerOf attacker gs,
-                      Filter.carrierStickers = Game.stickersOn attacker gs
+                    { Filter.carrierStickers = Game.stickersOn attacker gs
                     }
                 PairwiseFrame.Source -> stating
               matched attacker blocker = Filter.matches (amounted (context attacker)) (blockerView reaching blocker attacker gs) wanted

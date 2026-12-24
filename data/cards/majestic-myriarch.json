@@ -360,10 +360,8 @@
                                 ]
                               },
                               "keyword": {
-                                "type": "OfKeyword",
-                                "value": {
-                                  "type": "Hexproof"
-                                }
+                                "type": "OfFamily",
+                                "value": "Hexproof"
                               },
                               "zone": "Battlefield"
                             }
@@ -560,10 +558,8 @@
                                 ]
                               },
                               "keyword": {
-                                "type": "OfKeyword",
-                                "value": {
-                                  "type": "Trample"
-                                }
+                                "type": "OfFamily",
+                                "value": "Trample"
                               },
                               "zone": "Battlefield"
                             }

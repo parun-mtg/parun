@@ -178,12 +178,11 @@ barredBy narrow pcs subject host gs =
                 gs
             barred =
               Filter.matches
-                -- CR 702.16k: the carrier is the row's source, which for a row
+                -- CR 123.6: the carrier is the row's source, which for a row
                 -- rule 702.16 minted is the protected host itself -- the same
                 -- frame this function's haddock states for the minted case.
                 (Projection.sourceContext gs you source)
-                  { Filter.carrierChosenPlayer = Game.chosenPlayerOf source gs,
-                    Filter.carrierStickers = Game.stickersOn source gs
+                  { Filter.carrierStickers = Game.stickersOn source gs
                   }
                 subjectView
                 (if Foldable.null changes then attachers else WordSwap.rewrite changes attachers)

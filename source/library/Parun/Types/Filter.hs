@@ -327,8 +327,9 @@ data Filter keyword
     IsLastExiledWithSource
   | -- | CR 607.2d: the candidate is an object the SOURCE last chose (ObjectChoices.objects; Scheming Fence's "the chosen permanent").
     IsChosenObject
-  | -- | CR 702.16k: the candidate is an object the protection carrier's chosen
-    -- player controls, or one they own that no other player controls.
+  | -- | CR 702.16k / 607.2d: the candidate is the chosen player's, by
+    -- OfSpecificPlayer's three readings (True-Name Nemesis). Baked to it as a
+    -- grant applies or is stored; vacuously False unbaked.
     OfChosenPlayer
   | -- | CR 702.16a / 123.6: a name of the candidate's starts with the same letter as a name sticker on the protection carrier, spaces and punctuation ignored (Knight in _____ Armor).
     NameStartsLikeCarrierSticker
@@ -340,7 +341,7 @@ data Filter keyword
     -- readings. Runtime-only, HeldByPlayer's posture.
     OfSpecificPlayer PlayerId.PlayerId
   | -- | CR 702.16k / 608.2h: the candidate is the player's a slot binds, by
-    -- OfChosenPlayer's three readings (Eon Frolicker's "that player"). Baked
+    -- OfSpecificPlayer's three readings (Eon Frolicker's "that player"). Baked
     -- to OfSpecificPlayer as a resolution stores it; vacuously False unbaked.
     OfBoundPlayer SlotName.SlotName
   | -- | CR 115.1: the candidate is a PLAYER who relates thus to the perspective

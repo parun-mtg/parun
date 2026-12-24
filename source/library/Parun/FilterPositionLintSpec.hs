@@ -1954,19 +1954,27 @@ ofChosenPlayerTag = Text.pack "OfChosenPlayer"
 nameStartsLikeCarrierStickerTag :: Text.Text
 nameStartsLikeCarrierStickerTag = Text.pack "NameStartsLikeCarrierSticker"
 
+-- CR 607.2d's "protection from the chosen player": answerable only as the bare
+-- quality of a granted keyword, where Parun.Engine.Keyword.withChoices bakes it.
+-- hasChosenCardTypeCounts' two numbers, with no source-framed position.
+ofChosenPlayerCounts :: CardSpec.Surveyed -> (Int, Int)
+ofChosenPlayerCounts card =
+  let bare k = case k of
+        Keyword.Protection protection -> Protection.quality protection == Filter.Type.OfChosenPlayer
+        _ -> False
+      granted = grantedChosen bare (CardSpec.surveyedFace card)
+   in (granted, CardSpec.surveyedAtoms ofChosenPlayerTag card - granted)
+
 -- How many carrier atoms tagged `tag` this card carries inside a KEYWORD's
 -- own filter, and how many anywhere else. The second number is the offence; the
--- first is what True-Name Nemesis and Knight in _____ Armor legitimately have
--- one of.
+-- first is what Knight in _____ Armor legitimately has one of.
 carrierCounts :: Text.Text -> CardSpec.Surveyed -> (Int, Int)
 carrierCounts tag card =
   let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms tag f) (filter (\(framing, _) -> (framing == CardSpec.KeywordFramed) == wanted) (CardSpec.surveyedFilters card)))
    in (total True, total False)
 
--- CR 702.16k's chosen player is answerable only where
--- Filter.Context.carrierChosenPlayer is filled, and CR 123.6's carrier
--- stickers only where Filter.Context.carrierStickers is, beside it; the four
--- fillers are the four
+-- CR 123.6's carrier stickers are answerable only where
+-- Filter.Context.carrierStickers is filled; the four fillers are the four
 -- positions rule 702.16 reads a protection QUALITY in
 -- (Parun.Engine.Replacement.candidateContext, Parun.Engine.Target.targetable,
 -- Parun.Engine.AttachRestriction.barredBy,
@@ -1978,27 +1986,15 @@ carrierCounts tag card =
 -- Every one of them takes the filter off a keyword AS A KEYWORD, which is why
 -- CR 702.6c's equip quality is not in this bucket: rule 702.6a's minted ability
 -- carries that payload into a target slot answered by
--- Parun.Engine.Target.slotContext, which sets carrierChosenPlayer to Nothing. It
+-- Parun.Engine.Target.slotContext, which leaves carrierStickers empty. It
 -- arrives as MintedTargetSlot rather than KeywordFramed and so offends here,
--- which is the point of that framing; the "CR 702.16k an equip quality is not a
+-- which is the point of that framing; the "CR 123.6 an equip quality is not a
 -- protection quality" case below is what proves it.
 --
--- The frame is KEYWORD rather than PROTECTION, which is wider than rule 702.16k
--- alone, and the width cuts two ways. CR 702.11d's hexproof quality is the
--- harmless half: Parun.Engine.Target.targetable evaluates it against the very
--- Context that fills the field, so a hexproof-from-the-chosen-player card would
--- be answerable in that one position too.
---
--- CR 702.14a's landwalk is the other half, and this frame admits it while nothing
--- answers it: Parun.Engine.Combat.landwalkAllowsGiven matches the criterion
--- through a plain Filter.contextFor, which leaves carrierChosenPlayer Nothing, so
--- `Landwalk OfChosenPlayer` would pass this lint and be vacuously False. No
--- printing can reach it -- rule 702.14a's quality is "usually a land type, but it
--- can also be the card type land plus any combination of land types, card types,
--- and/or supertypes", a list with no player on it -- so the hole is unreachable
--- rather than merely unoccupied. Narrowing the fence to Keyword.Protection is not
--- a one-line change: `keywordFramed` tags every keyword's filter alike, and
--- telling them apart wants a Framing this type does not draw.
+-- The frame is KEYWORD rather than PROTECTION, which is wider: it admits CR
+-- 702.14a's landwalk, whose criterion Parun.Engine.Combat.landwalkAllowsGiven
+-- matches through a plain Filter.contextFor, vacuously. No printing can reach
+-- it, rule 702.14a's quality being a list with no name on it.
 --
 -- Two offences under one name, for hasChosenNameOffends' two reasons: the
 -- traversal found the atom outside a keyword, or the traversal and the codec
@@ -3432,24 +3428,41 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
         ("Gideon's Intervention", 3) -- its printed player ability and its two damage rows' sources
       ]
-  -- CR 702.16k's chosen player and CR 123.6's carrier stickers in the same
-  -- frame one atom over: answerable only where a protection quality is read,
-  -- and every one of those four positions takes its filter off a keyword. See
-  -- carrierOffends for the two offences.
-  Spec.it s "CR 702.16k no card asks OfChosenPlayer or NameStartsLikeCarrierSticker outside a keyword's own filter" $ do
-    Foldable.for_ [(ofChosenPlayerTag, "True-Name Nemesis"), (nameStartsLikeCarrierStickerTag, "Knight in _____ Armor")] $ \(tag, author) -> do
-      let offenders = fmap fst (filter (Foldable.any (carrierOffends tag) . snd) pool)
-      Spec.assertEqWith s "the atom sits only in a keyword's filter" (fmap (S.nameOf . Printing.card) offenders) []
-      -- NOT vacuous: the pool authors the atom, and the card that does is
-      -- ACCEPTED here rather than skipped.
-      assertAuthors s registry pool "each author's atom is framed by its own keyword" (carrierCounts tag) [(author, 1)]
+  -- CR 702.16k's chosen player: answerable only where Keyword.withChoices bakes
+  -- it, a bare quality granted by a static ability or a resolution.
+  Spec.it s "CR 702.16k no card asks OfChosenPlayer but as a granted bare protection quality" $ do
+    let offends = (/= 0) . snd . ofChosenPlayerCounts
+        offenders = fmap fst (filter (Foldable.any offends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in a granted keyword" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "its author grants it" ofChosenPlayerCounts [("True-Name Nemesis", 1)]
+    -- The same atom printed as a keyword, or buried in a granted one, which
+    -- nothing bakes.
+    piker <- S.printingOf s registry "Goblin Piker"
+    nemesis <- S.printingOf s registry "True-Name Nemesis"
+    let protecting quality = Keyword.Protection Protection.MkProtection {Protection.quality = quality, Protection.spares = Nothing}
+        printed = (S.combinedFace piker) {Face.keywords = Map.singleton (protecting Filter.Type.OfChosenPlayer) 1}
+        bury m = case m of
+          Modification.GainKeyword (Keyword.Protection _) -> Modification.GainKeyword (protecting (Filter.Type.And [Filter.Type.OfChosenPlayer]))
+          other -> other
+        buried = (S.combinedFace nemesis) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap bury (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace nemesis))}
+    Spec.assertEqWith s "a printed keyword offends" (ofChosenPlayerCounts (CardSpec.survey printed)) (0, 1)
+    Spec.assertEqWith s "a buried granted quality offends" (ofChosenPlayerCounts (CardSpec.survey buried)) (0, 1)
+  -- CR 123.6's carrier stickers: answerable only where a protection quality is
+  -- read, and every one of those four positions takes its filter off a keyword.
+  -- See carrierOffends for the two offences.
+  Spec.it s "CR 123.6 no card asks NameStartsLikeCarrierSticker outside a keyword's own filter" $ do
+    let offenders = fmap fst (filter (Foldable.any (carrierOffends nameStartsLikeCarrierStickerTag) . snd) pool)
+    Spec.assertEqWith s "the atom sits only in a keyword's filter" (fmap (S.nameOf . Printing.card) offenders) []
+    -- NOT vacuous: the pool authors the atom, and the card that does is
+    -- ACCEPTED here rather than skipped.
+    assertAuthors s registry pool "its author's atom is framed by its own keyword" (carrierCounts nameStartsLikeCarrierStickerTag) [("Knight in _____ Armor", 1)]
   -- The hole that bucket had while every keyword payload was KeywordFramed. CR
   -- 702.6c's equip quality is a payload that is NOT read as a keyword: rule
   -- 702.6a's minted ability carries it into a target slot, which
-  -- Parun.Engine.Target.slotContext answers with carrierChosenPlayer unfilled, so
-  -- an equip quality asking CR 702.16k's chosen player would have passed the lint
+  -- Parun.Engine.Target.slotContext answers with carrierStickers unfilled, so
+  -- an equip quality asking CR 123.6's carrier stickers would have passed the lint
   -- above and then matched nothing. MintedTargetSlot is what makes it loud.
-  Spec.it s "CR 702.16k an equip quality is not a protection quality" $ do
+  Spec.it s "CR 123.6 an equip quality is not a protection quality" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     blade <- S.printingOf s registry "Dúnedain Blade"
     let base = S.combinedFace piker
@@ -3457,20 +3470,20 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Buried under both combinators, so a lint reading only the top of a
         -- Filter would miss it.
         equipping quality = Keyword.Equip (Equip.MkEquip (Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) []) [] Nothing quality EquipTarget.Creature Nothing)
-    Foldable.for_ [(Filter.Type.OfChosenPlayer, ofChosenPlayerTag), (Filter.Type.NameStartsLikeCarrierSticker, nameStartsLikeCarrierStickerTag)] $ \(atom, tag) -> do
-      let buried = Filter.Type.And [Filter.Type.Or [creatures, atom]]
-          offending = base {Face.keywords = Map.singleton (equipping (Just buried)) 1}
-          protecting = base {Face.keywords = Map.singleton (Keyword.Protection Protection.MkProtection {Protection.quality = buried, Protection.spares = Nothing}) 1}
-      -- Ordered FIRST, and the assertion this framing exists for.
-      Spec.assertBool s (carrierOffends tag (CardSpec.survey offending)) "the atom in an equip quality offends"
-      Spec.assertEqWith s "counted outside the keyword bucket" (carrierCounts tag (CardSpec.survey offending)) (0, 1)
-      -- The pair differing in exactly ONE thing: the same buried atom on the same
-      -- face, moved into a quality rule 702.16 really does read off the keyword.
-      Spec.assertBool s (not (carrierOffends tag (CardSpec.survey protecting))) "the same atom in a protection quality does not"
-      Spec.assertEqWith s "counted inside it" (carrierCounts tag (CardSpec.survey protecting)) (1, 0)
+    let tag = nameStartsLikeCarrierStickerTag
+        buried = Filter.Type.And [Filter.Type.Or [creatures, Filter.Type.NameStartsLikeCarrierSticker]]
+        offending = base {Face.keywords = Map.singleton (equipping (Just buried)) 1}
+        protecting = base {Face.keywords = Map.singleton (Keyword.Protection Protection.MkProtection {Protection.quality = buried, Protection.spares = Nothing}) 1}
+    -- Ordered FIRST, and the assertion this framing exists for.
+    Spec.assertBool s (carrierOffends tag (CardSpec.survey offending)) "the atom in an equip quality offends"
+    Spec.assertEqWith s "counted outside the keyword bucket" (carrierCounts tag (CardSpec.survey offending)) (0, 1)
+    -- The pair differing in exactly ONE thing: the same buried atom on the same
+    -- face, moved into a quality rule 702.16 really does read off the keyword.
+    Spec.assertBool s (not (carrierOffends tag (CardSpec.survey protecting))) "the same atom in a protection quality does not"
+    Spec.assertEqWith s "counted inside it" (carrierCounts tag (CardSpec.survey protecting)) (1, 0)
     -- So the framing rejects the ATOM and not the position: the printed quality
     -- in the pool carries it and is accepted.
-    Spec.assertBool s (not (carrierOffends ofChosenPlayerTag (CardSpec.survey (S.combinedFace blade)))) "Dúnedain Blade's own quality is accepted"
+    Spec.assertBool s (not (carrierOffends nameStartsLikeCarrierStickerTag (CardSpec.survey (S.combinedFace blade)))) "Dúnedain Blade's own quality is accepted"
     Spec.assertEqWith
       s
       "and arrives framed as a minted target slot"

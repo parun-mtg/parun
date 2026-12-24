@@ -830,9 +830,9 @@ attachRestrictionSpec s registry = Spec.describe s "AttachRestriction" $ do
     Spec.assertBool s (S.onBattlefield firstWard afterAlone) "and a lone Ward stays on the creature it protects"
   -- CR 702.16k's Aura sentence: "Such a permanent or player ... can't be
   -- enchanted by Auras that player controls." True-Name Nemesis, whose quality is
-  -- Filter.OfChosenPlayer -- read by Parun.Engine.AttachRestriction.barredBy
-  -- off Filter.Context.carrierChosenPlayer, which it fills off the minted row's
-  -- source (the protected host itself).
+  -- Filter.OfChosenPlayer, baked to the player as its static ability grants it
+  -- (Parun.Engine.Keyword.withChoices) and read by
+  -- Parun.Engine.AttachRestriction.barredBy.
   --
   -- THREE SEATS and a pair of boards differing only in WHOM the Nemesis chose.
   -- alice's Pacifism is an ordinary white Aura with no quality of its own, so

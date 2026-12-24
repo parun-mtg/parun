@@ -15,7 +15,8 @@ module Parun.Types.KeywordFamily where
 -- written instance; Parun.Types.Filter asks for either.
 --
 -- One constructor per PAYLOAD-CARRYING Keyword constructor, and deliberately none
--- for the nullary ones. A nullary keyword's family would be the keyword, so
+-- for the nullary ones but Trample, whose variant is a second nullary keyword (CR
+-- 702.19c). Any other nullary keyword's family would be the keyword, so
 -- Filter.HasKeywordFamily would say exactly what Filter.HasKeyword already says
 -- and "a creature with flying" would have two spellings. As it stands the two
 -- atoms partition: HasKeyword Flying is the only way to write CR 702.9's
@@ -52,6 +53,8 @@ data KeywordFamily
     -- creature with protection" names, as against protection from black
     -- (Akroma, Vision of Ixidor), and Shay Cormac's "lose protection".
     Protection
+  | -- | CR 702.19a, 702.19c: trample and its variant trample over planeswalkers.
+    Trample
   | -- | CR 702.21a: ward [cost]. The family a card writing "a creature with
     -- ward" names, as against ward {2}; Shay Cormac's "lose ward".
     Ward
@@ -198,11 +201,11 @@ data KeywordFamily
     Escalate
   | -- | CR 702.122a: crew N.
     Crew
-  | -- | CR 702.124i: partner—[text], whichever of the four. No card in the pool
-    -- asks yet, and it is owed at the keyword rather than at the first asker.
+  | -- | CR 702.124i: partner—[text], whichever of the four (Akroma,
+    -- Vision of Ixidor's "partner", CR 702.124n).
     PartnerText
-  | -- | CR 702.124j: partner with [name], whichever name. No card in the pool
-    -- asks yet, and it is owed at the keyword rather than at the first asker.
+  | -- | CR 702.124j: partner with [name], whichever name (Akroma, Vision of
+    -- Ixidor's "partner", CR 702.124n).
     PartnerWith
   | -- | CR 702.123a: fabricate N.
     Fabricate
