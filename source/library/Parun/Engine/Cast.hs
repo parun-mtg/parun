@@ -680,8 +680,7 @@ payableCostGiven among modes window board sources extra spending narrowing board
 -- The snapshot `oid`'s cast is priced off, `gs` its board. CR 601.2a: the card is
 -- on the stack (Game.asSpell) before a cost is worked out or paid, so no
 -- permanent's projection counts it in its old zone. The scenarios
--- cr-601-2a-viridian-joiner-with-bonehoard-*, cr-601-2a-anger-gives-no-haste-*,
--- cr-601-2a-maro-*, cr-601-2a-necrotic-ooze-* and cr-601-2a-secretkeeper-* prove it.
+-- cr-601-2a-anger-gives-no-haste-* prove it.
 castSnapshot :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Snapshot.Snapshot
 castSnapshot pid oid gs
   | Game.beingCast gs oid =
@@ -2873,7 +2872,9 @@ castableGiven shared up pid oid name facing gs =
 data SharedBoard = MkSharedBoard [Projection.ControlGrant] (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) (Maybe Mana.Sources)
 
 -- CR 601.2a: Nothing where the card leaving its zone can change a permanent, so
--- each cast is priced on its own board's projection (castSnapshot).
+-- each cast is priced on its own board's projection (castSnapshot). The scenarios
+-- cr-601-2a-viridian-joiner-with-bonehoard-*, cr-601-2a-maro-*,
+-- cr-601-2a-necrotic-ooze-* and cr-601-2a-secretkeeper-* prove it.
 sharedBoard :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Maybe Mana.Sources -> GameState.GameState -> Maybe SharedBoard
 sharedBoard grants pcs swept gs
   | Projection.projectsByCards pcs gs = Nothing
