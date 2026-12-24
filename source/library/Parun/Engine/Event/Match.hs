@@ -293,20 +293,22 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- event rather than TurnRegisters.activePlayer: under the shared team turns
   -- option each player on the active team is an attacking player (CR 805.10a).
   -- A count's creatures are admittedAttackers, the set eventBindings stamps.
-  -- A team's combined attack (CR 805.10b; Event.Binding.teamDeclaration) is
+  -- A team's combined attack (CR 805.10b; Event.Binding.combinedDeclaration) is
   -- one occurrence, matched off its first admitted declarer's event, which
   -- Combat.declareAttackers groups with its teammates'; its count is the
   -- team's.
   -- Parun.PlanechaseSpec's "CR 805.10b City of the Daleks triggers once for
   -- the planar team's combined attack" proves the one occurrence, and
   -- data/scenarios/planechase/cr-805-10b-valor-s-reach-counts-the-team-s-two-attackers-across-both-members.json
-  -- the team's count.
+  -- the team's count; data/scenarios/team's cr-805-10b-lightmine-field-* and
+  -- cr-805-10b-argent-dais-* prove both for a trigger naming no player.
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
     let relation = DeclarationTrigger.player t
+        declaring = Event.Binding.declaringPlayers gs bearer context t you attacker
         leads =
-          not (Event.Binding.teamDeclaration context relation)
+          not (Event.Binding.combinedDeclaration context t)
             || Foldable.find
-              (Filter.relationHolds context relation you)
+              declaring
               ( do
                   GameEvent.AttackersDeclared p <- fmap LoggedEvent.event groupEvents
                   pure p
@@ -316,7 +318,7 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
           && leads
           && case DeclarationTrigger.attackers t of
             Nothing -> True
-            Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (Event.Binding.admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (Event.Binding.declaringPlayers context relation you attacker))))
+            Just count -> reachesFloor count (fmap (declaredPower gs) (Foldable.toList (Event.Binding.admittedAttackers board atEvent gs bearer you (AttackCount.filter count) declaring)))
           && case DeclarationTrigger.frequency t of
             TriggerFrequency.EveryTime -> True
             -- "For the first time each turn" narrows the EVENT, so an earlier

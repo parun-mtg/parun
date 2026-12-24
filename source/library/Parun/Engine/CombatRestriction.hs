@@ -48,6 +48,7 @@ import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.RuleAbilities as RuleAbilities.Engine
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Engine.WordSwap as WordSwap
 import qualified Parun.Extra.Integer as Integer
@@ -185,13 +186,38 @@ cantBeAttacked targets gs =
 -- seats (the CR 205.3m scenarios in data/scenarios/combat), where the declaring defender is
 -- also the first one. A regression fence rather than a proven behaviour, and the
 -- mutation that swaps this seat for the old one leaves the suite green.
+--
+-- An INTERSECTION over the attacking players, `cantAttack`'s shape: a gate
+-- naming the attacking player (Goblin Goon) means the controller of the attacker
+-- being blocked (CR 805.10c), so a creature it stops against one teammate may
+-- still block another's. `cantBlockAttacker` is that per-attacker residue.
 cantBlock :: Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 cantBlock defending candidates gs =
   Set.unions
-    [ restricted blocking defending candidates gs,
+    [ let rows = gathered gs
+          barredAgainst attackers = restrictedIn (filter (not . liftedAgainst attackers defending gs) rows) blocking candidates gs
+       in case Turn.activePlayers gs of
+            -- No attacking player: `cantAttack`'s reading with no defending one.
+            [] -> barredAgainst []
+            first : rest -> Foldable.foldl' (\barred player -> Set.intersection barred (barredAgainst [player])) (barredAgainst [first]) rest,
       detained candidates gs,
       blockProhibited candidates gs
     ]
+
+-- CR 805.10c: which (blocker, attacker) pairs a CantBlock restriction forbids,
+-- its gate read at the blocker's controller as the defending player and at the
+-- attacker's as the attacking one -- the residue `cantBlock`'s intersection
+-- drops. Goblin Goon, observable only where a team attacks together.
+-- data/scenarios/team's cr-805-10c-goblin-goon-* prove it.
+cantBlockAttacker :: [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
+cantBlockAttacker blockers attackers gs =
+  let rows = gathered gs
+      byController oids = Map.toList (Map.fromListWith (flip (<>)) (fmap (\oid -> (Projection.controllerOf oid gs, [oid])) oids))
+      between (defending, theirs) (attacker, attacks) =
+        Set.cartesianProduct
+          (restrictedIn (filter (not . liftedAgainst (Maybe.maybeToList attacker) defending gs) rows) blocking theirs gs)
+          (Set.fromList attacks)
+   in Set.unions (between <$> byController blockers <*> byController attackers)
 
 -- CR 508.1c / 611.1: the candidates a stored, resolution-generated restriction
 -- forbids attacking. Netter en-Dal's "target creature can't attack this
@@ -1065,13 +1091,19 @@ gathered gs =
 -- False (Filter.matches) and so leaves the restriction in force -- the honest
 -- answer outside combat, there being no attack to make.
 lifted :: Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Bool
-lifted defending gs (source, changes, restriction) = case gate restriction of
+lifted defending gs = liftedAgainst (Turn.activePlayers gs) defending gs
+
+-- `lifted` with the attacking players a gate may name (CR 805.10c) the caller's
+-- to say too.
+liftedAgainst :: [PlayerId.PlayerId] -> Maybe PlayerId.PlayerId -> GameState.GameState -> (ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], CombatRestriction.CombatRestriction) -> Bool
+liftedAgainst attackers defending gs (source, changes, restriction) = case gate restriction of
   Nothing -> False
   Just condition ->
     Condition.holds
       (Projection.fullView gs)
       (Projection.sourceContext gs (Projection.controllerOf source gs) source)
-        { Filter.defendingPlayers = Maybe.maybeToList defending
+        { Filter.defendingPlayers = Maybe.maybeToList defending,
+          Filter.activePlayers = attackers
         }
       gs
       source
@@ -1351,7 +1383,7 @@ barredBlocks reaching blockers attackers gs =
   let seatOf attacker = Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere attacker gs
       bySeat = Map.fromListWith (flip (<>)) (fmap (\attacker -> (seatOf attacker, [attacker])) attackers)
       atSeat (seat, theirs) = Set.union (cantBeBlockedBy reaching seat blockers theirs gs) (cantBlockCreatures reaching seat blockers theirs gs)
-   in Set.unions (storedEvasions reaching blockers attackers gs : fmap atSeat (Map.toList bySeat))
+   in Set.unions (cantBlockAttacker blockers attackers gs : storedEvasions reaching blockers attackers gs : fmap atSeat (Map.toList bySeat))
 
 -- CR 609.4: the blocker's view, with reach for a pair in `reaching`.
 blockerView :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Filter.View

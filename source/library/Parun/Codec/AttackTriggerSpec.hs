@@ -12,6 +12,7 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.DeclarationTrigger as DeclarationTrigger
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -36,7 +37,7 @@ spec s = Spec.describe s "Parun.Codec.AttackTrigger" $ do
     CommonSpec.assertCodec
       s
       AttackTrigger.codec
-      (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.AnyPlayer Nothing TriggerFrequency.EveryTime Nothing))
+      (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger PlayerRelation.AnyPlayer Nothing TriggerFrequency.EveryTime Nothing Batching.EachOccurrence))
       " {\"type\":\"Declaration\",\"value\":{\"player\":\"AnyPlayer\"}} "
   Spec.it s "Unblocked" $
     CommonSpec.assertCodec

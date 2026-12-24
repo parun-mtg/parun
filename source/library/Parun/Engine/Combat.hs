@@ -3449,8 +3449,9 @@ attemptAttackDeclaration perform pid asked forced rejected = do
               -- trigger from this declaration on the stack together.
               --
               -- One event group, the BecameAttacked batch's reason: CR 805.10b's
-              -- combined attack is the team's one declaration, which a team's
-              -- trigger reads once (Parun.Engine.Event.Binding.teamDeclaration).
+              -- combined attack is the team's one declaration, which a
+              -- trigger on the whole of it reads once
+              -- (Parun.Engine.Event.Binding.combinedDeclaration).
               State.modify'
                 ( Event.simultaneouslyPure
                     (\g -> Foldable.foldl' (\h p -> Event.recordEvent (GameEvent.AttackersDeclared p) h) g (filter (\p -> Foldable.any ((== p) . attackerOf) survivors) side))

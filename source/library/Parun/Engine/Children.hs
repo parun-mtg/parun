@@ -2166,13 +2166,14 @@ attackTriggerChildren c trigger = case trigger of
               )
           <*> traverse (attackCountChildren c) attackers
       )
-  AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_) ->
+  AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_ batching) ->
     fmap
       AttackTrigger.Declaration
       ( DeclarationTrigger.MkDeclarationTrigger who
           <$> traverse (attackCountChildren c) attackers
           <*> triggerFrequency c HistoryRead.Attacks frequency
           <*> traverse (triggerState c) while_
+          <*> pure batching
       )
   AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger creature batching) ->
     fmap AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger <$> triggerFilter c creature <*> pure batching)

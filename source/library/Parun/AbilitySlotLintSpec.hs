@@ -98,6 +98,7 @@ import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
@@ -1815,7 +1816,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- than on the constructor: CR 508.1 lets only the active player declare,
         -- so "whenever YOU attack" can only happen on the controller's turn and
         -- "whenever A PLAYER attacks" can happen on anyone's.
-        attacksWith relation ability = ability {TriggeredAbility.condition = TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger relation Nothing TriggerFrequency.EveryTime Nothing))}
+        attacksWith relation ability = ability {TriggeredAbility.condition = TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger relation Nothing TriggerFrequency.EveryTime Nothing Batching.EachOccurrence))}
         youAttack = face {Face.delayedAbilities = fmap (attacksWith PlayerRelation.You) (Face.delayedAbilities face)}
         anyoneAttacks = face {Face.delayedAbilities = fmap (attacksWith PlayerRelation.AnyPlayer) (Face.delayedAbilities face)}
         -- CR 102.1: a damage trigger's turn scope, Fblthp, Impossibly Lost's
