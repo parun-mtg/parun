@@ -827,7 +827,15 @@ checkStateBasedActions instead = Monad.void (performStateBasedActions instead)
 -- the Snapshot the pass judged by, with the state it was taken of
 -- (Engine.settlePasses).
 performStateBasedActions :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
-performStateBasedActions instead = Event.causedBy Nothing $ do
+performStateBasedActions = performStateBasedActionsGiven Nothing
+
+-- performStateBasedActions, judging by `given`, a Projection.projectBoard that
+-- reads as the current state's would (Engine.projectsLike). What runs here
+-- ahead of checkOnce writes Scratch.causing, Scratch.arrivals,
+-- Bookkeeping.eventGroupDepth, Snapshots.boardAfterEvent and
+-- Snapshots.heldBoards, none of which a projection reads.
+performStateBasedActionsGiven :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState))
+performStateBasedActionsGiven given instead = Event.causedBy Nothing $ do
   -- CR 704.1 / 704.2: a state-based action is a game rule's, never the effect
   -- (CR 609.1) of a spell resolving around a mid-resolution check (CR 725.1c),
   -- so Tamiyo, Collector of Tales stops no CR 704.5s sacrifice.
@@ -843,7 +851,7 @@ performStateBasedActions instead = Event.causedBy Nothing $ do
   -- CR 800.4a's fourth clause comes "Then", after the departures this pass
   -- performs, so it runs once the pass's event has closed
   -- (Departure.leaveTogether).
-  (acted, judged, thenExile) <- Event.simultaneously (checkOnce instead)
+  (acted, judged, thenExile) <- Event.simultaneously (checkOnce given instead)
   thenExile
   pure (acted, judged)
 
@@ -864,13 +872,13 @@ wouldMove act gs =
 
 -- The pass itself, which is one event; `performStateBasedActions` above says why
 -- CR 800.4a's fourth clause is handed back rather than run here.
-checkOnce :: (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState), Game.Type.Game ())
-checkOnce instead = do
+checkOnce :: Maybe (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) -> (PendingReplacementEffect.PendingReplacementEffect -> Game.Type.Game ()) -> Game.Type.Game (Bool, (Snapshot.Snapshot, GameState.GameState), Game.Type.Game ())
+checkOnce given instead = do
   gs <- State.get
   let -- CR 704.5f/g are checked against the state BEFORE any of them apply: SBAs
       -- are simultaneous. Project the whole board once (one gather) and judge each
       -- object against it, rather than re-projecting per object.
-      (pcs, offBoard) = Projection.projectBoard gs
+      (pcs, offBoard) = Maybe.fromMaybe (Projection.projectBoard gs) given
       -- The other two whole-board walks the pass shares, beside `pcs` and for the
       -- same CR 704.3 reason: the filtered-enchant fallthrough in fallsOff below
       -- took a fresh gather, control-grant walk and base-pool build PER Aura --
