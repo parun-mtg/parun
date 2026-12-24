@@ -570,6 +570,8 @@ main = do
   sphere <- fetchOrThrow registry "Damping Sphere"
   ashnod <- fetchOrThrow registry "Ashnod's Altar"
   magus <- fetchOrThrow registry "Magus of the Moon"
+  crossroads <- fetchOrThrow registry "Concordant Crossroads"
+  steward <- fetchOrThrow registry "Steward of the Harvest"
   tropical <- fetchOrThrow registry "Tropical Island"
   Harness.defaultMain
     config
@@ -595,6 +597,10 @@ main = do
       Harness.whnf "castable 40" (castableCount True mountain anthem piker) 40,
       -- The line above's paired control: the same question card by card.
       Harness.whnf "castable 40 unshared" (castableCount False mountain anthem piker) 40,
+      -- #15062: three statics lending the abilities of cards in exile.
+      Harness.whnf "castable 10 lend" (castableCount True mountain steward angel) 10,
+      -- The line above's paired control: a plain keyword grant.
+      Harness.whnf "castable 10 grant" (castableCount True mountain crossroads angel) 10,
       Harness.whnf "payable plural payable" (payable plural (generic 4)) 0,
       Harness.whnf "payable plural short" (payable plural (generic 14)) 0,
       Harness.whnf "payable plural far short" (payable plural (generic 40)) 0,
