@@ -45,6 +45,7 @@ import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Compares as Compares
@@ -95,6 +96,20 @@ holds viewOf context gs oid condition =
             (Filter.perspective context)
         -- An unanswerable quantity is False, as for one comparison.
         Condition.Type.IsNumber kind measured -> maybe False (isNumber kind) (evaluate measured)
+
+-- The condition with each test reading a slot in `slots` answered yes, the rest
+-- left to ask. A condition holds no negation, so it then holds exactly where
+-- some answer to those tests would have it hold.
+-- Production.producingRoutesOfGiven asks CR 106.7's question this way.
+assumingMet :: Set.Set SlotName.SlotName -> Condition.Type.Condition -> Condition.Type.Condition
+assumingMet slots condition =
+  let met quantities = if Foldable.all (Set.disjoint slots . QuantitySlot.allSlots) quantities then condition else Condition.Type.All []
+   in case condition of
+        Condition.Type.Compares c -> met [Compares.measured c, Compares.threshold c]
+        Condition.Type.Any conditions -> Condition.Type.Any (fmap (assumingMet slots) conditions)
+        Condition.Type.All conditions -> Condition.Type.All (fmap (assumingMet slots) conditions)
+        Condition.Type.During _ -> condition
+        Condition.Type.IsNumber _ measured -> met [measured]
 
 -- CR 607.5a: does the condition count by a choice the context's source never
 -- made (Filter.readsUndefinedChoice)? A state trigger's then never triggers.

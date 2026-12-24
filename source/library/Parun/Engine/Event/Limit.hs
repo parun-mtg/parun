@@ -8,18 +8,17 @@ import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
-import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.InstructionLimit as InstructionLimit
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.Card as Card.Type
-import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -29,13 +28,11 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PendingTrigger as PendingTrigger
-import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
-import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- Everything that has triggered and is not yet on the stack, from all three
@@ -139,7 +136,7 @@ withinTriggerLimit gs =
         TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
         TriggerLimit.Unlimited -> False
         TriggerLimit.OncePerGame -> False
-      tally :: [LimitKey] -> Map.Map LimitKey Natural.Type.Natural
+      tally :: [InstructionLimit.LimitKey] -> Map.Map InstructionLimit.LimitKey Natural.Type.Natural
       tally = Foldable.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
       go spent pendings = case pendings of
         [] -> []
@@ -150,9 +147,9 @@ withinTriggerLimit gs =
             | otherwise -> pending : go (Map.insertWith (+) key 1 spent) rest
    in go
         ( tally
-            ( fmap spentKey (filter perTurn (Maybe.mapMaybe (abilityTriggeredOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
-                <> fmap spentKey (Foldable.toList (History.triggeredThisGame (GameState.history gs)))
-                <> fmap spentKey (Foldable.toList (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs))
+            ( fmap InstructionLimit.spentKey (filter perTurn (Maybe.mapMaybe (abilityTriggeredOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
+                <> fmap InstructionLimit.spentKey (Foldable.toList (History.triggeredThisGame (GameState.history gs)))
+                <> fmap InstructionLimit.spentKey (Foldable.toList (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs))
             )
         )
 
@@ -166,49 +163,6 @@ allowance ability = case TriggeredAbility.limit ability of
   TriggerLimit.OncePerGame -> 1
   TriggerLimit.Unlimited -> 1
 
--- What ONE INSTANCE of a triggered ability is, for the rider's purposes: what it
--- hangs on and which ability it is -- the discriminator Parun.Types.TriggerEntry
--- carries, and its haddock argues for the ability VALUE over an ordinal -- plus
--- the controller for a SOURCELESS ability or CR 603.2h's rider. Rule 726.2 and rule
--- 702.179d give each player their own instance of one inherent ability with no
--- object to tell them apart, where an object-borne ability is CR 113.7's one
--- instance whoever controls it.
---
--- The controller component is proved by data/scenarios/team's "CR 702.179d
--- each active teammate's speed rises once": under the shared team turns option two
--- active players each spend their own instance of rule 702.179d's ability.
--- CR 603.2h's by data/scenarios/baron-strucker-hydra-overlord-spends-a-taken-instruction-only-for-the-controller-who-took-it.json.
---
--- A grant is told apart by its name, drawn from its granter
--- (Binding.acquiredFrom), so a new granter's grant is unspent; the Well Rested
--- and Tyvar the Bellicose files in data/scenarios prove it. The ability is the
--- one printed, before any text change (CR 612.1), as
--- Projection.printedActivatedAbility keys an activation's rider; data/scenarios'
--- elvish-warmaster-* text-change pair proves it, spent before the change and
--- under one, and baron-strucker-s-instruction-taken-under-one-text-change-stays-spent-under-another
--- CR 603.2h's.
-type LimitKey = (TriggerSource.TriggerSource, Maybe PlayerId.PlayerId, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card))
-
-limitKey :: TriggerSource.TriggerSource -> PlayerId.PlayerId -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.Type.GrantedAbility Card.Type.Card) -> LimitKey
-limitKey src ctrl ability =
-  ( src,
-    case src of
-      TriggerSource.Sourceless -> Just ctrl
-      TriggerSource.OfObject _ -> case TriggeredAbility.limit ability of
-        -- CR 603.2h: what "its source's controller" has taken, so a new
-        -- controller's instance is unspent.
-        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> Just ctrl
-        TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
-        TriggerLimit.Unlimited -> Nothing
-        TriggerLimit.OncePerGame -> Nothing,
-    ability
-  )
-
--- The key a record of an ability having triggered, or of its instruction having
--- been taken, spent.
-spentKey :: AbilityTriggered.AbilityTriggered -> LimitKey
-spentKey record = limitKey (AbilityTriggered.source record) (AbilityTriggered.controller record) (Maybe.fromMaybe (AbilityTriggered.ability record) (AbilityTriggered.printed record))
-
 -- CR 612.1: a pending trigger's ability as printed where a text change rewrote
 -- it (AbilityTriggered.printed), and Nothing for a sourceless one, which no text
 -- change reaches.
@@ -219,57 +173,13 @@ unrewrittenPending gs pending = case PendingTrigger.source pending of
 
 -- The key one pending trigger spends, or Nothing when its ability prints no
 -- rider.
-limitedKey :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe LimitKey
+limitedKey :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe InstructionLimit.LimitKey
 limitedKey gs pending =
-  let key = limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (Maybe.fromMaybe (PendingTrigger.ability pending) (unrewrittenPending gs pending))
+  let key = InstructionLimit.limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (Maybe.fromMaybe (PendingTrigger.ability pending) (unrewrittenPending gs pending))
    in case TriggeredAbility.limit (PendingTrigger.ability pending) of
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.PerTurn _ -> Just key
         TriggerLimit.OncePerGame -> Just key
-
--- CR 603.2h: the clause a resolving triggered ability's "Do this only once each
--- turn" qualifies and the record taking it spends, keyed as limitedKey keys a
--- pending trigger, or Nothing when its ability prints no such rider.
--- `controller` is the ability's (CR 603.3a). Only an object-borne ability
--- reaches the stack as a Parun.Types.TriggeredAbilitySource, so the source is
--- always an object.
-instructionRecord :: PlayerId.PlayerId -> TriggeredAbilitySource.TriggeredAbilitySource -> Maybe (ClauseIndex.ClauseIndex, AbilityTriggered.AbilityTriggered)
-instructionRecord controller src =
-  let ability = TriggeredAbilitySource.ability src
-   in case TriggeredAbility.limit ability of
-        TriggerLimit.PerTurn (SpentOn.TakingInstruction instruction) ->
-          Just
-            ( instruction,
-              AbilityTriggered.MkAbilityTriggered
-                { AbilityTriggered.source = TriggerSource.OfObject (TriggeredAbilitySource.source src),
-                  AbilityTriggered.controller = controller,
-                  AbilityTriggered.ability = ability,
-                  AbilityTriggered.stackObject = Nothing,
-                  AbilityTriggered.causers = Map.empty,
-                  AbilityTriggered.printed = TriggeredAbilitySource.printed src
-                }
-            )
-        TriggerLimit.PerTurn (SpentOn.Triggering _) -> Nothing
-        TriggerLimit.Unlimited -> Nothing
-        TriggerLimit.OncePerGame -> Nothing
-
--- CR 603.2h: has this instruction been taken this turn? An instance that
--- triggered before it was taken does nothing as it resolves (Nykthos Paragon's
--- ruling of 2021-06-18), so the resolution asks this as well as
--- withinTriggerLimit.
-instructionSpent :: GameState.GameState -> AbilityTriggered.AbilityTriggered -> Bool
-instructionSpent gs record =
-  Foldable.any ((== spentKey record) . spentKey) (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs)
-
--- CR 603.2h: spend the instruction's turn.
-instructionTaken :: AbilityTriggered.AbilityTriggered -> GameState.GameState -> GameState.GameState
-instructionTaken record gs =
-  gs
-    { GameState.turn =
-        (GameState.turn gs)
-          { TurnRegisters.instructionsTakenThisTurn = TurnRegisters.instructionsTakenThisTurn (GameState.turn gs) |> record
-          }
-    }
 
 -- `triggeredEvent` read back: the record an event carries if it is one ability
 -- triggering (CR 603.3b), and nothing otherwise.

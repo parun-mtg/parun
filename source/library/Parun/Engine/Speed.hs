@@ -167,7 +167,7 @@ opponentsLoseLifeDuringYourTurn =
 -- Or "your speed can increase beyond 4" (Gomif, Fast Racer), which lifts that
 -- limit while its controller controls it. A disjunct of the Condition rather
 -- than a second minted ability, so the once-each-turn rider, keyed on the
--- ability's value (Event.limitKey), stays one allowance; and read live at both
+-- ability's value (InstructionLimit.limitKey), stays one allowance; and read live at both
 -- checks, so a Gomif gone before the trigger resolves lifts nothing, proven by
 -- speed/cr-608-2a-gomif-gone-before-the-trigger-resolves-speed-stops-at-4.json.
 belowMaxSpeed :: Condition.Condition
