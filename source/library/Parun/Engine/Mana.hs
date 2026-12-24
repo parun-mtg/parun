@@ -5876,8 +5876,9 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
             -- A conversion waits until after a doubling, where both the mana and
             -- its copy can still go into it, unless its source left before: then
             -- a mana is doubled as itself or as what that source made of it
-            -- (`sooner`). Each mana in the pool carries which of the conversions'
-            -- objects had left when it arrived, which no board of printed cards was found to observe.
+            -- (`sooner`). Each mana in the pool carries what it could be turned
+            -- into as it arrived (`arrive`), which no board of printed cards was
+            -- found to tell from what it could be at the start.
             --
             -- This is one position of that walk: every pool the option leaves
             -- of the pools before it, `gone` having left once it resolves.
