@@ -3,14 +3,6 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UUUU",
-        "hand": [
-          {
-            "card": "Become Anonymous",
-            "label": "become"
-          }
-        ],
         "battlefield": [
           {
             "card": "Bubble Smuggler",
@@ -51,6 +43,12 @@
             "label": "i6"
           }
         ],
+        "hand": [
+          {
+            "card": "Become Anonymous",
+            "label": "become"
+          }
+        ],
         "library": [
           {
             "card": "Hill Giant"
@@ -66,10 +64,11 @@
             "card": "Island",
             "label": "fourth"
           }
-        ]
+        ],
+        "manaPool": "UUUU",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Verity Circle",
@@ -77,8 +76,8 @@
           },
           {
             "card": "Grizzly Bears",
-            "label": "stolen",
-            "controller": "alice"
+            "controller": "alice",
+            "label": "stolen"
           }
         ],
         "library": [
@@ -94,7 +93,8 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -104,14 +104,9 @@
   "timeline": [
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Cast": {
           "mana": [
-            null,
-            null,
-            null,
             null
           ],
           "object": "$become",
@@ -119,18 +114,15 @@
             "$token"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Cast": {
           "mana": [
-            null,
-            null,
-            null,
             null
           ],
           "object": "$become",
@@ -138,18 +130,14 @@
             "$stolen"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
           "mana": [
-            null,
-            null,
-            null,
             null
           ],
           "object": "$become",
@@ -157,24 +145,24 @@
             "$smuggler"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -184,91 +172,91 @@
             "Hill Giant"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "OrderTimestamps": [
           "Lightning Bolt",
           "Bubble Smuggler",
           "Hill Giant"
         ]
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Tapped": {
           "object": "Lightning Bolt",
           "tapped": true
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Tapped": {
           "object": "Bubble Smuggler",
           "tapped": true
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Tapped": {
           "object": "Hill Giant",
           "tapped": true
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Stack",
-          "is": []
+          "is": [],
+          "of": "Stack"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Names": {
           "names": [],
           "object": "Lightning Bolt"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Lightning Bolt",
           "power": 2,
           "toughness": 2
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Keywords": {
           "count": 1,
@@ -287,49 +275,49 @@
           },
           "object": "Lightning Bolt"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Seers",
+          "is": [
+            "alice"
+          ],
           "object": "Lightning Bolt",
-          "is": [
-            "alice"
-          ]
+          "of": "Seers"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Names": {
           "names": [],
           "object": "Bubble Smuggler"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Bubble Smuggler",
           "power": 2,
           "toughness": 2
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Keywords": {
           "count": 1,
@@ -348,49 +336,49 @@
           },
           "object": "Bubble Smuggler"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Seers",
-          "object": "Bubble Smuggler",
           "is": [
             "alice"
-          ]
+          ],
+          "object": "Bubble Smuggler",
+          "of": "Seers"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Names": {
           "names": [],
           "object": "Hill Giant"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Hill Giant",
           "power": 2,
           "toughness": 2
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Keywords": {
           "count": 1,
@@ -409,55 +397,56 @@
           },
           "object": "Hill Giant"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Seers",
-          "object": "Hill Giant",
           "is": [
             "alice"
-          ]
+          ],
+          "object": "Hill Giant",
+          "of": "Seers"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "check": {
-        "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Exile",
-          "is": []
-        }
-      }
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "check": {
         "View": {
+          "is": [],
           "of": "Zone",
           "player": "alice",
-          "zone": "Library",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
           "is": [
             "$third",
             "$fourth"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "refuse": {
         "Take": {
           "action": "TurnFaceUp Lightning Bolt",
@@ -465,12 +454,11 @@
             "$i1"
           ]
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Take": {
           "action": "TurnFaceUp Bubble Smuggler Disguise",
@@ -480,56 +468,80 @@
             "$i3",
             "$i4",
             "$i5",
-            "$i6"
+            "$i6",
+            null
           ]
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "PowerToughness": {
           "object": "Bubble Smuggler",
           "power": 6,
           "toughness": 5
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Tapped": {
           "object": "Bubble Smuggler",
           "tapped": true
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
-        "Activate": {
-          "object": "$elves"
+        "Take": {
+          "action": "ActivateManaAbility $elves"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $circle"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

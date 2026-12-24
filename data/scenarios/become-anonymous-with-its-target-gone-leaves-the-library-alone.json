@@ -3,18 +3,16 @@
     "active": "alice",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UUUU",
-        "hand": [
-          {
-            "card": "Become Anonymous",
-            "label": "become"
-          }
-        ],
         "battlefield": [
           {
             "card": "Grizzly Bears",
             "label": "bears"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Become Anonymous",
+            "label": "become"
           }
         ],
         "library": [
@@ -26,11 +24,11 @@
             "card": "Lightning Bolt",
             "label": "bolt"
           }
-        ]
+        ],
+        "manaPool": "UUUU",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "manaPool": "U",
         "hand": [
           {
             "card": "Unsummon",
@@ -50,7 +48,9 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "manaPool": "U",
+        "name": "bob"
       }
     ],
     "step": "PrecombatMain"
@@ -59,113 +59,98 @@
   "note": "bob's Unsummon returns the targeted Grizzly Bears.",
   "timeline": [
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
-          "mana": [
-            null,
-            null,
-            null,
-            null
-          ],
-          "object": "$become",
-          "targets": [
-            "$bears"
-          ]
+          "object": "$become"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "bob",
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "mana": [
-            null
-          ],
-          "object": "$unsummon",
-          "targets": [
-            "$bears"
-          ]
+          "object": "$unsummon"
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
-    },
-    {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
-    },
-    {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
           "is": [
             "$giant",
             "$bolt"
-          ]
-        }
-      }
-    },
-    {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
-      "check": {
-        "View": {
+          ],
           "of": "Zone",
           "player": "alice",
-          "zone": "Battlefield",
-          "is": []
+          "zone": "Library"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "View": {
+          "is": [],
           "of": "Zone",
           "player": "alice",
-          "zone": "Graveyard",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
           "is": [
             "Become Anonymous"
-          ]
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
