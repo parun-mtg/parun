@@ -184,9 +184,10 @@ foot :: PlayerView.PlayerView -> Maybe PlayerId.PlayerId
 foot board = PlayerView.viewer board Applicative.<|> fmap SeatView.player (Maybe.listToMaybe (PlayerView.seats board))
 
 -- | The table: the opponents, the stack, the teammates (CR 808.1) of the seat
--- at the foot, and that seat's own. The others go in turn order from the seat's, those
--- still in the game only (CR 800.4a), side by side where the screen allows;
--- each spell on the stack says its text as `texts` holds it (Card.written).
+-- at the foot, and that seat's own. The others go in turn order from the
+-- seat's, those still in the game only (CR 800.4a), side by side where the
+-- screen allows; each spell on the stack says its text as `texts` holds it
+-- (Card.written).
 view :: Naming.Naming -> Marks msg -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Html.Html msg
 view naming marks texts board =
   let (mine, others) = List.partition ((== foot board) . Just . SeatView.player) (fromFoot board)
