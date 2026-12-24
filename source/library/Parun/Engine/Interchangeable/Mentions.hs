@@ -506,7 +506,7 @@ filterNames asking criterion = case criterion of
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> keyed asking <> history asking (HistoryRead.PairedActs action) <> actorNames asking actor
   Filter.ConvokedSourceThisTurn -> keyed asking <> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
   Filter.TappedToPaySourceThisTurn _ -> keyed asking <> history asking HistoryRead.TapsToPay
-  Filter.DealtDamageThisTurn _ nested _ _ -> keyed asking <> history asking HistoryRead.Damage <> foldMap (filterNames asking) nested
+  Filter.DealtDamageThisTurn _ nested _ _ _window -> keyed asking <> history asking HistoryRead.Damage <> foldMap (filterNames asking) nested
   Filter.ActivatedThisTurn -> keyed asking <> history asking HistoryRead.Activations
   Filter.ActedThisTurn action -> keyed asking <> history asking (HistoryRead.PermanentActs action)
   Filter.DealtDamageTo (DealtDamageTo.MkDealtDamageTo party _kind _window dealer) -> keyed asking <> history asking HistoryRead.Damage <> damagedPartyNames asking party <> actorNames asking dealer

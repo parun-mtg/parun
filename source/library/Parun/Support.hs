@@ -2088,6 +2088,7 @@ stubView table oid =
                 Filter.goaded = False,
                 Filter.leftLibraryThisTurn = Set.empty,
                 Filter.dealtDamageThisTurn = [],
+                Filter.dealtDamageBeforeThisTurn = [],
                 Filter.lostLifeThisTurn = False,
                 Filter.activatedThisTurn = False,
                 Filter.actedThisTurn = Set.empty,

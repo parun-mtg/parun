@@ -492,6 +492,11 @@ data View = MkView
     -- what was dealt. The events themselves, so a source filter can judge
     -- each source as it dealt the damage (dealtByView).
     dealtDamageThisTurn :: [DamageEvent.DamageEvent],
+    -- CR 120.1 / 608.2i: the same for every EARLIER turn, off
+    -- Game.damageBeforeThisTurn, which Lookback.AsThisObject joins to
+    -- `dealtDamageThisTurn`. An object's are by its id (CR 400.7); a player is
+    -- the same throughout. Lazy for its reason.
+    dealtDamageBeforeThisTurn :: [DamageEvent.DamageEvent],
     -- CR 119.3 / 608.2i: did this PLAYER candidate lose life earlier this
     -- turn? Filled by Parun.Engine.Count.playerView, `dealtDamageThisTurn`'s
     -- posture; False for every object, which has no life total.
@@ -1311,6 +1316,7 @@ nobodyView =
       -- Parun.Engine.Target.admittedGiven's Recipient.ToPlayer arm -- build the
       -- view through it. Parun.DamageSpec's Needle Drop case is what proves it.
       dealtDamageThisTurn = [],
+      dealtDamageBeforeThisTurn = [],
       -- The DEFAULT and not the answer, `dealtDamageThisTurn`'s posture:
       -- Parun.Engine.Count.playerView overwrites it from Game.lifeChangedIn.
       lostLifeThisTurn = False,
@@ -3769,9 +3775,17 @@ matches context view predicate = case predicate of
   -- Admiral Beckett Brass. CR 400.7 makes a source that has since moved a new
   -- object, which leaves the id its damage was dealt under unchanged. A count
   -- of 0 reads as 1: the atom asks whether damage was dealt at all.
-  Filter.DealtDamageThisTurn kind by excess atLeast ->
-    let sources = do
-          ev <- dealtDamageThisTurn view
+  --
+  -- AsThisObject adds the earlier turns' damage: the whole game's for a player,
+  -- the Gollum, Obsessed Stalker scenarios under data/scenarios/damage prove it.
+  -- The codec refuses ThisCombat, which matches nothing here.
+  Filter.DealtDamageThisTurn kind by excess atLeast window ->
+    let dealt = case window of
+          Lookback.ThisTurn -> dealtDamageThisTurn view
+          Lookback.ThisCombat -> []
+          Lookback.AsThisObject -> dealtDamageBeforeThisTurn view <> dealtDamageThisTurn view
+        sources = do
+          ev <- dealt
           Monad.guard (Foldable.all (== DamageEvent.kind ev) kind)
           Monad.guard (Foldable.all (matches context (dealtByView ev)) by)
           Monad.guard (not excess || DamageEvent.excess ev > 0)
@@ -4439,7 +4453,7 @@ manaValueThresholds predicate = case predicate of
   Filter.IsGoaded -> []
   Filter.LeftLibraryThisTurn _ -> []
   Filter.CantPayKeywordCost _ -> []
-  Filter.DealtDamageThisTurn _ by _ _ -> foldMap manaValueThresholds by
+  Filter.DealtDamageThisTurn _ by _ _ _ -> foldMap manaValueThresholds by
   Filter.LostLifeThisTurn -> []
   Filter.ActivatedThisTurn -> []
   Filter.ActedThisTurn _ -> []
@@ -4862,7 +4876,7 @@ readsSourceValues predicate = case predicate of
   Filter.IsGoaded -> False
   Filter.LeftLibraryThisTurn _ -> False
   Filter.CantPayKeywordCost _ -> False
-  Filter.DealtDamageThisTurn _ by _ _ -> Foldable.any readsSourceValues by
+  Filter.DealtDamageThisTurn _ by _ _ _ -> Foldable.any readsSourceValues by
   Filter.LostLifeThisTurn -> False
   Filter.ActivatedThisTurn -> False
   Filter.ActedThisTurn _ -> False

@@ -593,6 +593,7 @@ playerView :: GameState.GameState -> PlayerId.PlayerId -> Filter.View
 playerView gs pid =
   (Filter.playerView pid)
     { Filter.dealtDamageThisTurn = damageThisTurn ((== Just pid) . Game.damagedPlayer) gs,
+      Filter.dealtDamageBeforeThisTurn = damageBeforeThisTurn ((== Just pid) . Recipient.playerOf) gs,
       -- CR 119.3 / 608.2i: the same division for a life total. Damage reaches
       -- the log as its own life loss (CR 120.3a), so no damage read is needed.
       Filter.lostLifeThisTurn = Game.lifeChangedIn LifeDirection.Lost (Turn.eventsThisTurn gs) pid > 0,
@@ -1561,7 +1562,8 @@ dealtToView ev view =
   view
     { Filter.cardTypes = Set.union (DamageEvent.recipientCardTypes ev) (Set.difference (Filter.cardTypes view) damageableCardTypes),
       Filter.controller = DamageEvent.recipientController ev,
-      Filter.dealtDamageThisTurn = [ev]
+      Filter.dealtDamageThisTurn = [ev],
+      Filter.dealtDamageBeforeThisTurn = []
     }
 
 -- CR 120.1a: the card types a permanent can be dealt damage as.
@@ -1820,6 +1822,7 @@ lastKnownView peers oid gs lastKnown =
           Filter.hadToAttackThisCombat = hadToAttackThisCombat oid gs,
           Filter.leftLibraryThisTurn = leftLibraryThisTurn oid gs,
           Filter.dealtDamageThisTurn = dealtDamageThisTurn oid gs,
+          Filter.dealtDamageBeforeThisTurn = dealtDamageBeforeThisTurn oid gs,
           -- CR 119.3: only a player loses life.
           Filter.lostLifeThisTurn = False,
           Filter.activatedThisTurn = activatedThisTurn oid gs,
@@ -2017,6 +2020,16 @@ damageThisTurn admits gs =
     Monad.guard (admits (LoggedEvent.event logged))
     GameEvent.DamageDealt ev <- [LoggedEvent.event logged]
     pure ev
+
+-- CR 120.1 / 400.7: the damage events that dealt this object damage on an
+-- earlier turn. An id names one object for its whole life.
+dealtDamageBeforeThisTurn :: ObjectId.ObjectId -> GameState.GameState -> [DamageEvent.DamageEvent]
+dealtDamageBeforeThisTurn oid = damageBeforeThisTurn ((== Just oid) . Recipient.objectOf)
+
+-- The earlier turns' damage events whose recipient the predicate admits,
+-- damageThisTurn's counterpart.
+damageBeforeThisTurn :: (Recipient.Recipient -> Bool) -> GameState.GameState -> [DamageEvent.DamageEvent]
+damageBeforeThisTurn admits = filter (admits . DamageEvent.target) . Foldable.toList . Game.damageBeforeThisTurn
 
 -- CR 700.10: was this object the source of an ability activated this turn?
 -- Every logged activation counts, resolved or not, whoever activated it and
@@ -2344,6 +2357,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 120.1 damages an OBJECT, and this view describes a snapshot rather
       -- than one -- there is no id here for the turn's damage to have named.
       Filter.dealtDamageThisTurn = [],
+      Filter.dealtDamageBeforeThisTurn = [],
       -- CR 119.3: only a player loses life.
       Filter.lostLifeThisTurn = False,
       -- CR 700.10 names an OBJECT as a source, and this view describes a
