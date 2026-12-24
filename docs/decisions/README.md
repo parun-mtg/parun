@@ -216,6 +216,7 @@ exist and on an entry the index misses.
 - [Whether a perpetual effect follows a card home from a subgame](whether-a-perpetual-effect-follows-a-card-home-from-a-subgame.md)
 - [Whether a card that has moved still intensifies](whether-a-card-that-has-moved-still-intensifies.md)
 - [Who decides when two players control each other](who-decides-when-two-players-control-each-other.md)
+- [Whether a later player-controlling effect ends an earlier one](whether-a-later-player-controlling-effect-ends-an-earlier-one.md)
 - [Whether an ineligible active player takes the crown](whether-an-ineligible-active-player-takes-the-crown.md)
 - [Which active player takes the monarch or initiative under shared team turns](which-active-player-takes-the-monarch-or-initiative-under-shared-team-turns.md)
 - [When a team sharing a turn settles the order its players draw in](when-a-team-sharing-a-turn-settles-the-order-its-players-draw-in.md)

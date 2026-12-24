@@ -2317,16 +2317,13 @@ controlPlayerNext controller legal next =
                   PlayerControl.manaFromLandsOnly = False,
                   PlayerControl.timestamp = stamp
                 }
-            -- CR 724.1a: the new row overwrites a pending one of its own
-            -- duration, which could never work again. One of the OTHER
-            -- duration stays, that rule's "overwrite" being the
-            -- continuous-effect sense (Common.pushControl): a combat phase's
-            -- control scheduled after a whole turn's hands the turn back as
-            -- the phase ends. Scenario
-            -- secret-of-bloodbending-over-a-mindslaver-hands-the-turn-back-after-combat
-            -- proves it.
-            others = filter ((/= duration) . PlayerControl.duration) . NonEmpty.toList
-            schedule g pid = g {GameState.pendingControl = Map.alter (\old -> Just (NonEmpty.prependList (foldMap others old) (pure row))) pid (GameState.pendingControl g)}
+            -- CR 724.1a: added after any row already pending, not in place of
+            -- it, that rule's "overwrite" being the continuous-effect sense
+            -- (Common.pushControl): an earlier effect works again once every
+            -- later one is over or its controller has left
+            -- (docs/decisions/whether-a-later-player-controlling-effect-ends-an-earlier-one.md).
+            after new old = old <> new
+            schedule g pid = g {GameState.pendingControl = Map.insertWith after pid (pure row) (GameState.pendingControl g)}
          in Foldable.foldl' schedule stamped (Common.controlledTeam controller target stamped)
       -- Not a player recipient or an illegal slot (CR 608.2b): no-op.
       _ -> gs

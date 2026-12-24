@@ -182,10 +182,8 @@ data GameState = MkGameState
     -- controlled, each promoted into `control` as the turn or combat phase its
     -- duration names begins (CR 724.1b) with the timestamp of its creation.
     --
-    -- At most one row per duration, the last created (CR 724.1a), and one per
-    -- duration rather than one per player for `control`'s reason: a combat
-    -- phase's control scheduled after a whole turn's must hand that turn back.
-    -- Never empty.
+    -- Oldest first and never empty, every row kept for `control`'s reason: an
+    -- earlier one works again once the later ones are gone (CR 724.1a).
     pendingControl :: Map.Map PlayerId.PlayerId (NonEmpty.NonEmpty PlayerControl.PlayerControl),
     -- | CR 724: who is being controlled right now, keyed by the controlled
     -- player. Keyed rather than a single slot for the active player because CR
