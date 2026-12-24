@@ -9,6 +9,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.HandSight as HandSight
+import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -83,10 +84,10 @@ data Snapshots state = MkSnapshots
     -- below Parun.Engine.ObjectRestriction, which answers it.
     controlBarred :: !(Map.Map ObjectId.ObjectId (Set.Set PlayerId.PlayerId)),
     -- | CR 603.8: each board since triggers were last placed that armed a state
-    -- trigger no earlier one had, oldest first. Each entry's own copy of this
-    -- field and of the filed boards is empty. Written by
+    -- trigger no earlier one had, oldest first, beside what it armed. Each
+    -- entry's own copy of this field and of the filed boards is empty. Written by
     -- Parun.Engine.Event.Trigger.holdBoard, cleared as triggers are placed.
-    heldBoards :: ![state],
+    heldBoards :: ![HeldBoard.HeldBoard state],
     -- | CR 601.2i: the whole game as each spell whose text holds a
     -- Quantity.AsCast, or which is a permanent spell, became cast, beside the
     -- spell's id on it, so that reading answers what its text says when it is

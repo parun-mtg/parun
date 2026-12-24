@@ -1208,6 +1208,8 @@ library
     Parun.Codec.HandSightSpec
     Parun.Codec.Happening
     Parun.Codec.HappeningSpec
+    Parun.Codec.HeldBoard
+    Parun.Codec.HeldBoardSpec
     Parun.Codec.HexproofExemption
     Parun.Codec.HexproofExemptionSpec
     Parun.Codec.HiddenZone
@@ -1658,6 +1660,8 @@ library
     Parun.Codec.PendingReplacementEffectSpec
     Parun.Codec.PendingSkipEffect
     Parun.Codec.PendingSkipEffectSpec
+    Parun.Codec.PendingTrigger
+    Parun.Codec.PendingTriggerSpec
     Parun.Codec.PerCreature
     Parun.Codec.PerformerR
     Parun.Codec.PermanentActed
@@ -3559,6 +3563,7 @@ library
     Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening
+    Parun.Types.HeldBoard
     Parun.Types.HexproofExemption
     Parun.Types.HiddenZone
     Parun.Types.History

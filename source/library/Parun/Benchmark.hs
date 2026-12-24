@@ -26,6 +26,7 @@ import qualified Parun.Engine.Action as Action
 import qualified Parun.Engine.Cast as Cast
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.Script as Script
@@ -42,6 +43,7 @@ import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Deck as Deck
+import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Generator as Generator
@@ -62,6 +64,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
+import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Weights as Weights
@@ -357,6 +360,20 @@ intruderLoop alarm gond bears n =
    in Set.size (GameState.battlefield (snd (Engine.runGameAskedPure answer ready Engine.priorityLoop)))
 {-# NOINLINE intruderLoop #-}
 
+-- #15219: one instruction to draw `n` cards, the first player controlling
+-- `watcher`, a `land` and thirty Grizzly Bears. With Dandan every draw is a CR
+-- 603.8 check of the board, armed throughout where the land is no Island; with
+-- another Bears in its place, the paired control, none is.
+watchedDraws :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> Int
+watchedDraws watcher land bears n =
+  let players = playersFrom 0
+      alice = NonEmpty.head players
+      shelve gs = let (printingId, interned) = Game.intern land gs in snd (Engine.runGamePure Script.passing interned (Setup.createCard alice printingId))
+      board = Foldable.foldr (const shelve) (onBattlefield players (watcher : land : List.genericReplicate (30 :: Natural.Type.Natural) bears)) [1 .. n]
+      drawn = snd (Engine.runGamePure Script.passing board (Core.drawInstruction Settle.none DrawKind.Other Set.empty alice n))
+   in Foldable.length (Map.findWithDefault Seq.empty alice (GameState.library drawn))
+{-# NOINLINE watchedDraws #-}
+
 -- Mana.canPay's answer for one cost on one board. Parameterized for the reason
 -- 'goldfish' gives: the board depends on the argument, so nothing floats out.
 payable :: [Printing.Printing] -> ManaCost.ManaCost -> Natural.Type.Natural -> Bool
@@ -565,6 +582,8 @@ main = do
   alarm <- fetchOrThrow registry "Intruder Alarm"
   gond <- fetchOrThrow registry "Presence of Gond"
   bears <- fetchOrThrow registry "Grizzly Bears"
+  dandan <- fetchOrThrow registry "Dandân"
+  island <- fetchOrThrow registry "Island"
   ironworks <- fetchOrThrow registry "Krark-Clan Ironworks"
   stone <- fetchOrThrow registry "Mind Stone"
   sphere <- fetchOrThrow registry "Damping Sphere"
@@ -581,6 +600,11 @@ main = do
       Harness.whnf "intruder loop 25" (intruderLoop alarm gond bears) 25,
       Harness.whnf "intruder loop 50" (intruderLoop alarm gond bears) 50,
       Harness.whnf "intruder loop 100" (intruderLoop alarm gond bears) 100,
+      -- #15219: a draw's cost beside a state trigger, and without one.
+      Harness.whnf "draw 40 state trigger" (watchedDraws dandan island bears) 40,
+      -- One already armed, which each draw's check weighs too.
+      Harness.whnf "draw 40 armed state trigger" (watchedDraws dandan mountain bears) 40,
+      Harness.whnf "draw 40 no state trigger" (watchedDraws bears island bears) 40,
       Harness.whnf "goldfish 2p" (goldfish deck) 0,
       Harness.whnf "casting 2p" (casting deck) 0,
       Harness.whnf "fighting 2p" (fighting deck) 0,

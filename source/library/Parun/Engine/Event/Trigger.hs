@@ -128,6 +128,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
@@ -671,23 +672,28 @@ fileBoardsAfter gs =
 holdBoard :: GameState.GameState -> GameState.GameState
 holdBoard gs =
   let held = Snapshots.heldBoards (GameState.snapshots gs)
-      board = withoutFiledBoards gs
-      armed boards = case reverse boards of
-        [] -> 0
-        latest : earlier -> Foldable.length (stateTriggersAcross Nothing (reverse earlier) latest)
+      latest = heldBoard (withoutFiledBoards gs)
+      accounted = Foldable.foldl' widenArmed [] (fmap HeldBoard.armed held)
       partway = Bookkeeping.eventGroupDepth (GameState.bookkeeping gs) > Scratch.bracketsAroundReplacement (GameState.scratch gs) || not (Map.null (Scratch.enteringSubjects (GameState.scratch gs)))
-   in if partway || not (mayBearStateTrigger gs) || armed (held <> [board]) <= armed held
+   in if partway || Foldable.null (newlyArmed accounted (HeldBoard.armed latest))
         then gs
-        else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [board]}}
+        else gs {GameState.snapshots = (GameState.snapshots gs) {Snapshots.heldBoards = held <> [latest]}}
 
--- Could any object bear a CR 603.8 state trigger? holdBoard's gate, read
--- without projecting the board: the abilities each object that could have one
--- starts from, and whatever grants one. A superset of what `stateTriggersOn`
--- arms: a lend, a full text and an exchanged text box are taken to bring one,
--- since what they bring is on another object, which may have left. The scenarios
+-- CR 603.8: `board`, which carries no filed boards of its own, beside what is
+-- armed on it.
+heldBoard :: GameState.GameState -> HeldBoard.HeldBoard GameState.GameState
+heldBoard board = HeldBoard.MkHeldBoard {HeldBoard.board = board, HeldBoard.armed = stateTriggersArmedOn Nothing board}
+
+-- Could this permanent bear a CR 603.8 state trigger? Read without projecting
+-- it: the abilities it starts from, or anything in force granting one, which is
+-- taken to reach every permanent. A superset of what its projection holds: a
+-- merged permanent, a lend, a full text and an exchanged text box are taken to
+-- bring one, since what they bring is on another object, which may have left.
+-- The scenarios
 -- data/scenarios/between-instructions/cr-603-8-cloudshift-on-the-only-other-creature-costs-a-*
--- prove the three.
-mayBearStateTrigger :: GameState.GameState -> Bool
+-- prove the four. Bind the partial application outside a loop, which then asks
+-- about the grants once.
+mayBearStateTrigger :: GameState.GameState -> ObjectId.ObjectId -> Bool
 mayBearStateTrigger gs =
   let states ability = case TriggeredAbility.condition ability of
         TriggerCondition.StateIs _ -> True
@@ -699,10 +705,8 @@ mayBearStateTrigger gs =
         Modification.HasFullText _ -> True
         Modification.ExchangeTextBoxes -> True
         _ -> Projection.grantsAbilityWhere (\g -> case g of GrantedAbility.Triggered ability -> states ability; _ -> False) m
-      bears oid = merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)
-   in Foldable.any bears (GameState.battlefield gs)
-        || Foldable.any bears (GameState.command gs)
-        || Projection.grantInForce brings gs
+      granted = Projection.grantInForce brings gs
+   in \oid -> granted || merged oid || Foldable.any (Foldable.any states . Face.triggeredAbilities) (Projection.abilityFaceOfId oid gs)
 
 -- A board to file or hold, which carries none of its own.
 withoutFiledBoards :: GameState.GameState -> GameState.GameState
@@ -3607,16 +3611,20 @@ zonesTriggeredFrom cond =
 -- restrict the bearer. Parun.ZoneTriggerSpec's "CommandZoneStateTrigger" proves it.
 --
 -- `given` is a Snapshot of `gs`, or of a state differing from it in no field a
--- snapshot reads (Engine.settlePasses), whose board and grants stand in for a
--- fresh gather.
+-- snapshot reads (Engine.settlePasses). Without one, only the permanents
+-- `mayBearStateTrigger` admits and those their conditions read are projected,
+-- each once: this runs after every instruction and every draw (`fileBoards`).
 stateTriggersOn :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
 stateTriggersOn given gs =
-  let onBattlefield oid = case Projection.controllerOfGiven grants oid gs of
+  let bearers = maybe (filter (mayBearStateTrigger gs)) (const id) given (Set.toAscList (GameState.battlefield gs))
+      snapshot = Maybe.fromMaybe (Snapshot.each gs) given
+      viewOf = Just . Snapshot.views snapshot
+      onBattlefield oid = case Projection.controllerOfGiven (Snapshot.grants snapshot) oid gs of
         Nothing -> []
         -- CR 603.3a / 109.5: the ability's controller is its source's, and that is
         -- what "you" in the condition means. Outside the layer fold, so the ViewOf
         -- is the FULL projection rather than the layer-bounded one.
-        Just ctrl -> forOne oid ctrl (PC.triggeredAbilities (projected oid gs))
+        Just ctrl -> forOne oid ctrl (PC.triggeredAbilities (Projection.projectGiven (Snapshot.projected snapshot) oid gs))
       -- standingOf's `commandCandidate`, read the same way: CR 113.6p's objects
       -- only, unfiltered by `functionsIn` (CR 114.4 is about the object), the owner
       -- as controller (CR 114.2, CR 902.6), and the ability face's (CR 114.3).
@@ -3626,14 +3634,6 @@ stateTriggersOn given gs =
             Just face <- Projection.abilityFaceOf oid obj gs ->
               forOne oid (Plane.commandControllerOf oid obj gs) (Face.triggeredAbilities face)
         _ -> []
-      -- The same hoist eventTriggers' `grants` binding makes.
-      grants = maybe (Projection.controlGrants gs) Snapshot.grants given
-      -- Projection.project with one gather for the whole board, as
-      -- Projection.projectAll shares it: per permanent, the sweep cost the
-      -- square of the board (#9339).
-      projected = case given of
-        Just snapshot -> Projection.projectGiven (Snapshot.projected snapshot)
-        Nothing -> Projection.projectFrom (Projection.gather gs)
       -- CR 603.8's suppression, COUNTED rather than tested. Scoped to (source,
       -- ability), so two permanents bearing the identical triggered ability
       -- suppress independently -- one instance per source, not one for the whole
@@ -3679,9 +3679,9 @@ stateTriggersOn given gs =
             -- Lurebound Scarecrow's ruling, 2008-05-01).
             meeting (StateTrigger.MkStateTrigger subject cond) = case subject of
               _ | Condition.readsUndefinedChoice context cond -> []
-              ActingPermanent.Self -> Nothing <$ Monad.guard (Condition.holds (Projection.fullView gs) context gs oid cond)
+              ActingPermanent.Self -> Nothing <$ Monad.guard (Condition.holds viewOf context gs oid cond)
               ActingPermanent.Matching f ->
-                fmap Just (filter (\x -> maybe False (\view -> Filter.matches context view f) (Projection.fullView gs x) && Condition.holds (Projection.fullView gs) context gs x cond) (Set.toList (GameState.battlefield gs)))
+                fmap Just (filter (\x -> maybe False (\view -> Filter.matches context view f) (viewOf x) && Condition.holds viewOf context gs x cond) (Set.toList (GameState.battlefield gs)))
             liveCondition condition = case condition of
               TriggerCondition.StateIs state -> meeting state
               TriggerCondition.Enters _ -> []
@@ -3877,7 +3877,7 @@ stateTriggersOn given gs =
       -- ability of every source.
       if Foldable.any (\sid -> Maybe.isNothing (Game.lookupObject sid gs)) (Game.allStacks gs)
         then []
-        else Foldable.concatMap onBattlefield (Set.toAscList (GameState.battlefield gs)) <> Foldable.concatMap inCommand (Set.toAscList (GameState.command gs))
+        else Foldable.concatMap onBattlefield bearers <> Foldable.concatMap inCommand (Set.toAscList (GameState.command gs))
 
 -- CR 603.8: a state trigger triggers "as soon as the game state matches", so
 -- one armed on any board held since triggers were last placed (`holdBoard`) has
@@ -3899,16 +3899,23 @@ stateTriggersOn given gs =
 --
 -- `given` is stateTriggersOn's, for `gs` alone.
 stateTriggers :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggers given gs = stateTriggersAcross given (Snapshots.heldBoards (GameState.snapshots gs)) gs
+stateTriggers given gs = Foldable.foldl' widenArmed [] (fmap HeldBoard.armed (Snapshots.heldBoards (GameState.snapshots gs)) <> [stateTriggersArmedOn given gs])
 
--- `stateTriggers` over the boards given, oldest first.
-stateTriggersAcross :: Maybe Snapshot.Snapshot -> [GameState.GameState] -> GameState.GameState -> [PendingTrigger.PendingTrigger]
-stateTriggersAcross given boards live =
-  let armedOn snapshot board = Maybe.mapMaybe (asTriggered board) (stateTriggersOn snapshot board)
-      key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
+-- stateTriggersOn, each as it triggers there (`asTriggered`).
+stateTriggersArmedOn :: Maybe Snapshot.Snapshot -> GameState.GameState -> [PendingTrigger.PendingTrigger]
+stateTriggersArmedOn given gs = Maybe.mapMaybe (asTriggered gs) (stateTriggersOn given gs)
+
+-- `earlier` and what `newlyArmed` finds beyond it.
+widenArmed :: [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
+widenArmed earlier armed = earlier <> newlyArmed earlier armed
+
+-- CR 603.8: the instances among `armed`, one board's, that `earlier` does not
+-- hold already (`stateTriggers`).
+newlyArmed :: [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
+newlyArmed earlier armed =
+  let key pending = (PendingTrigger.source pending, PendingTrigger.ability pending, Map.lookup Binding.became (PendingTrigger.bindings pending))
       held k = Foldable.length . filter ((== k) . key)
-      widen acc armed = acc <> fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) acc) (zip (List.inits armed) armed))
-   in Foldable.foldl' widen [] (fmap (armedOn Nothing) boards <> [armedOn given live])
+   in fmap snd (filter (\(before, pending) -> held (key pending) before >= held (key pending) earlier) (zip (List.inits armed) armed))
 
 -- CR 603.7a's floor is the watermark's job, and is all an ordinary entry
 -- needs. This is the card's OWN further restriction: an ability printed "on

@@ -37,6 +37,7 @@ import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CountersPlaced as CountersPlaced
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.History as History
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -225,7 +226,7 @@ withoutAnnouncement before entry between closed =
         -- The list only grows, so the announcement's own boards are the ones
         -- between the two lengths, as `eventsOf`'s segment is.
         let boards = Snapshots.heldBoards . GameState.snapshots
-        heldBoards <- fmap (take (Foldable.length (boards before)) (boards closed) <>) (traverse boardWithout (drop (Foldable.length (boards entry)) (boards closed)))
+        heldBoards <- fmap (take (Foldable.length (boards before)) (boards closed) <>) (traverse (fmap Trigger.heldBoard . boardWithout . HeldBoard.board) (drop (Foldable.length (boards entry)) (boards closed)))
         boardAsCast <- mapOf (Snapshots.boardAsCast . GameState.snapshots)
         enclosingEvent <- one (Snapshots.enclosingEvent . GameState.snapshots)
         boardAsEntryBegan <- one (Snapshots.boardAsEntryBegan . GameState.snapshots)

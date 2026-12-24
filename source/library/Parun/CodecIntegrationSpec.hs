@@ -61,6 +61,7 @@ import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HandSight as HandSight
+import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.History as History
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -493,7 +494,7 @@ gameStateRoundTripSpec s registry corpus = do
   Spec.it s "a held board round trips" $ do
     mountain <- S.printingOf s registry "Mountain"
     let board = S.oneMountainState mountain Phase.PrecombatMain
-    roundTrips "a held board" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.heldBoards = [board]}}
+    roundTrips "a held board" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.heldBoards = [HeldBoard.MkHeldBoard board []]}}
 
   -- Snapshots.boardAsCast, CR 601.2i's board a spell became cast on, likewise.
   Spec.it s "a board as cast round trips" $ do
