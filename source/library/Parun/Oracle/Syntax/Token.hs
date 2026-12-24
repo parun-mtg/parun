@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
@@ -43,8 +44,7 @@ tokens =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["a "],
             Grammar.parse = \s t -> do
-              article <- fmap Text.pack ["a ", "an "]
-              rest <- foldMap pure (Text.stripPrefix article t)
+              rest <- foldMap (\article -> Attempt.strip (Text.pack article) t) ["a ", "an "]
               (c, after, end) <- Grammar.parse (token Oracle.Filter.Singular) s rest
               pure ((Quantity.Literal 1, c), after, end),
             Grammar.render = \s (n, c) -> do

@@ -5,6 +5,7 @@ module Parun.Executable where
 import qualified Control.Exception as Exception
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
 import qualified Data.Either as Either
@@ -339,9 +340,9 @@ readCommand arguments = do
 -- named on stderr if it differs from what is read. With --out every accepted
 -- card is written to DIR instead, the pool's included. A name written @FILE
 -- stands for the names FILE lists, one a line. Each card rejected is named on
--- stderr with why: the passage not read, or read two ways. Each card accepted is
--- listed with its abilities, each marked new or named with a pool card that
--- shares its wording; with --no-sharing, by name alone. As many threads as the
+-- stderr with why, a line for each passage not read, ">>>" where it stops, or
+-- read two ways. Each card accepted is listed with its abilities, each marked
+-- new or named with a pool card that shares its wording; with --no-sharing, by name alone. As many threads as the
 -- runtime has capabilities read the cards, which are reported and written in the
 -- order of their names.
 readCards :: DataRoot.DataRoot -> FilePath -> Maybe FilePath -> Maybe Text.Text -> Bool -> [Text.Text] -> IO ()
@@ -385,8 +386,8 @@ readCards dataRoot candidatesPath out set shares requested =
                 Foldable.traverse_ (TextIO.putStrLn . sharing (worded pool) . snd) accepted
               else Foldable.traverse_ (TextIO.putStrLn . wholeName . snd) accepted
             putStrLn $ "rejected: " <> show (Foldable.length rejected)
-            -- The words before a reason's colon.
-            Foldable.traverse_ (\(reason, n) -> TextIO.putStrLn (Text.pack "  " <> reason <> Text.pack (": " <> show n))) (tally (Text.takeWhile (/= ':')) rejected)
+            -- The words before a card's first reason's colon.
+            Foldable.traverse_ (\(reason, n) -> TextIO.putStrLn (Text.pack "  " <> reason <> Text.pack (": " <> show n))) (tally (Text.takeWhile (/= ':') . NonEmpty.head) rejected)
 
 -- A file's text, or an exit naming it when it is not UTF-8.
 readUtf8 :: FilePath -> IO Text.Text
@@ -433,21 +434,23 @@ sharing byWording card =
         others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
    in Text.unlines (name : fmap line (abilitiesOf card))
 
--- One card read in full, with its file's bytes, or why not.
-readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Text.Text -> IO (Either Text.Text (Card.Type.Card, ByteString.ByteString))
+-- One card read in full, with its file's bytes, or every reason it is not.
+readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Text.Text -> IO (Either (NonEmpty.NonEmpty Text.Text) (Card.Type.Card, ByteString.ByteString))
 readOne known records name =
-  case Maybe.fromMaybe (Left (Text.pack "not in CANDIDATES")) (Map.lookup name records) >>= Reading.card >>= Ingest.stamp known of
-    Left reason -> fmap Left (Exception.evaluate reason)
-    Right card -> fmap (\bytes -> Right (card, bytes)) (Exception.evaluate (cardBytes card))
+  let alone :: Either Text.Text a -> Either (NonEmpty.NonEmpty Text.Text) a
+      alone = Bifunctor.first NonEmpty.singleton
+   in case alone (Maybe.fromMaybe (Left (Text.pack "not in CANDIDATES")) (Map.lookup name records)) >>= Reading.card >>= alone . Ingest.stamp known of
+        Left reasons -> fmap Left (traverse Exception.evaluate reasons)
+        Right card -> fmap (\bytes -> Right (card, bytes)) (Exception.evaluate (cardBytes card))
 
 -- What became of one card read, or not: Right with what was done and the card,
 -- or Left with why not.
-settleOne :: FilePath -> Maybe FilePath -> Text.Text -> Either Text.Text (Card.Type.Card, ByteString.ByteString) -> IO (Either Text.Text (String, Card.Type.Card))
+settleOne :: FilePath -> Maybe FilePath -> Text.Text -> Either (NonEmpty.NonEmpty Text.Text) (Card.Type.Card, ByteString.ByteString) -> IO (Either (NonEmpty.NonEmpty Text.Text) (String, Card.Type.Card))
 settleOne root out name outcome =
   case outcome of
-    Left reason -> do
-      TextIO.hPutStrLn IO.stderr (name <> Text.pack ": " <> reason)
-      pure (Left reason)
+    Left reasons -> do
+      Foldable.for_ reasons $ \reason -> TextIO.hPutStrLn IO.stderr (name <> Text.pack ": " <> reason)
+      pure (Left reasons)
     Right (card, bytes) -> fmap (fmap (\done -> (done, card))) $ case out of
       Just dir -> Right "written" <$ ByteString.writeFile (Registry.cardPath dir (Registry.filedAs card)) bytes
       Nothing -> do

@@ -6,11 +6,15 @@
 module Parun.Ingest.Reading where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Semigroup as Semigroup
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Engine.ManaAbility as ManaAbility
@@ -42,38 +46,49 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 type Face = Face.Face Card.Card
 
--- | The card whose faces 'Ingest.printedFaces' gives, or why it is not read: one
--- normal face, or a preparation card's two (CR 723).
-card :: [(Face, Maybe Text.Text, Maybe Text.Text)] -> Either Text.Text Card.Card
+-- | The card whose faces 'Ingest.printedFaces' gives, or why it is not read, every
+-- passage not read being a reason: one normal face, or a preparation card's two
+-- (CR 723).
+card :: [(Face, Maybe Text.Text, Maybe Text.Text)] -> Either (NonEmpty Text.Text) Card.Card
 card printed = do
-  faces <- traverse face printed
+  faces <- every (fmap face printed)
   case faces of
     [only] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Normal, Card.faces = only :| []}
     [own, spell] -> Right Card.MkCard {Card.synthetic = False, Card.layout = Layout.Preparation, Card.faces = own :| [spell]}
-    _ -> Left (Text.pack "faces: neither one nor two")
+    _ -> refuse "faces: neither one nor two"
+
+-- | One reason alone.
+refuse :: String -> Either (NonEmpty Text.Text) a
+refuse = Left . NonEmpty.singleton . Text.pack
+
+-- | All of them, or every reason one of them is none.
+every :: [Either (NonEmpty Text.Text) a] -> Either (NonEmpty Text.Text) [a]
+every xs = case Either.partitionEithers xs of
+  ([], as) -> Right as
+  (reasons : more, _) -> Left (Semigroup.sconcat (reasons :| more))
 
 -- | One face, its power and toughness as printed.
-face :: (Face, Maybe Text.Text, Maybe Text.Text) -> Either Text.Text Face
+face :: (Face, Maybe Text.Text, Maybe Text.Text) -> Either (NonEmpty Text.Text) Face
 face (printed, power, toughness) = do
   let types = TypeLine.types (Face.typeLine printed)
   -- Neither number is in the record.
-  Monad.unless (Set.disjoint (Set.fromList [CardType.Planeswalker, CardType.Battle]) types) (Left (Text.pack "type: loyalty or defense"))
-  Monad.when (Oracle.qualified printed) (Left (Text.pack "text: a level, a station symbol or a solution"))
-  abilities <- traverse one (Oracle.readings printed)
+  Monad.unless (Set.disjoint (Set.fromList [CardType.Planeswalker, CardType.Battle]) types) (refuse "type: loyalty or defense")
+  Monad.when (Oracle.qualified printed) (refuse "text: a level, a station symbol or a solution")
+  abilities <- every (fmap (Bifunctor.first NonEmpty.singleton . one) (Oracle.stopping printed))
   -- The text overload changes (CR 702.96a) is a second set of instructions,
   -- which no passage prints.
-  Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) abilities) (Left (Text.pack "text: overload changes it"))
-  p <- traverse number power
-  t <- traverse number toughness
-  whole <- Foldable.foldlM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
+  Monad.when (Foldable.any (\x -> case x of Ability.Keywords ks -> Foldable.any overloads ks; _ -> False) abilities) (refuse "text: overload changes it")
+  p <- Bifunctor.first NonEmpty.singleton (traverse number power)
+  t <- Bifunctor.first NonEmpty.singleton (traverse number toughness)
+  whole <- Bifunctor.first NonEmpty.singleton $ Foldable.foldlM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
   -- "Each target beyond the first" counts the spell's only targets.
   let chosen = foldMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell whole))
       beyond = Maybe.mapMaybe Pricing.counted (CastingCosts.costReductions (Face.castingCosts whole))
-  Monad.unless (Foldable.all (\slot -> chosen == [slot]) beyond) (Left (Text.pack "text: a cost for targets the spell does not choose"))
+  Monad.unless (Foldable.all (\slot -> chosen == [slot]) beyond) (refuse "text: a cost for targets the spell does not choose")
   -- A star is what an ability says it is, and nothing else is (CR 208.2a).
   let starred = (p == Just Quantity.Star, t == Just Quantity.Star)
       defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
-  Monad.unless (starred == defined) (Left (Text.pack "power/toughness: a star no ability defines, or a number one does"))
+  Monad.unless (starred == defined) (refuse "power/toughness: a star no ability defines, or a number one does")
   Right whole
 
 overloads :: Keyword.Keyword -> Bool
@@ -92,11 +107,12 @@ number t = case Text.stripPrefix (Text.pack "-") t of
       _ -> Ingest.literal t
   Nothing -> if t == Text.pack "*" then Right Quantity.Star else Ingest.literal t
 
--- | What a passage says, if it says one thing.
-one :: (Text.Text, [Ability.Ability]) -> Either Text.Text Ability.Ability
-one (passage, readings) = case ListUtils.nubOrdOn (show . Meaning.said) readings of
+-- | What a passage says, if it says one thing. One not read is given with ">>>"
+-- where it stops, @rest@ being what is left of it there.
+one :: ((Text.Text, [Ability.Ability]), Text.Text) -> Either Text.Text Ability.Ability
+one ((passage, readings), rest) = case ListUtils.nubOrdOn (show . Meaning.said) readings of
   [a] -> Right a
-  [] -> Left (Text.pack "not read: " <> passage)
+  [] -> Left (Text.pack "not read: " <> Text.dropEnd (Text.length rest) passage <> Text.pack ">>>" <> rest)
   _ -> Left (Text.pack "read two ways: " <> passage)
 
 -- | The face with one more ability.

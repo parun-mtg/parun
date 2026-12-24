@@ -2813,6 +2813,7 @@ library
     Parun.Oracle.Replacement
     Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
+    Parun.Oracle.Syntax.Attempt
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
