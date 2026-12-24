@@ -687,19 +687,23 @@ heldBoard board = HeldBoard.MkHeldBoard {HeldBoard.board = board, HeldBoard.arme
 -- Could this permanent bear a CR 603.8 state trigger? Read without projecting
 -- it: the abilities it starts from, or anything in force granting one, which is
 -- taken to reach every permanent. A superset of what its projection holds: a
--- merged permanent, a lend, a full text and an exchanged text box are taken to
--- bring one, since what they bring is on another object, which may have left.
--- The scenarios
+-- lend, a full text and an exchanged text box are taken to bring one, since what
+-- they bring is on another object, which may have left. The scenarios
 -- data/scenarios/between-instructions/cr-603-8-cloudshift-on-the-only-other-creature-costs-a-*
--- prove the four. Bind the partial application outside a loop, which then asks
+-- prove the three. Bind the partial application outside a loop, which then asks
 -- about the grants once.
 mayBearStateTrigger :: GameState.GameState -> ObjectId.ObjectId -> Bool
 mayBearStateTrigger gs =
   let states ability = case TriggeredAbility.condition ability of
         TriggerCondition.StateIs _ -> True
         _ -> False
-      -- A merged permanent has its other components' abilities too (CR 702.140e).
-      merged oid = maybe False (not . Seq.null . Game.componentsOf . Object.source) (Game.lookupObject oid gs)
+      -- A merged permanent, or a copy of one, has its other components'
+      -- abilities too (CR 702.140e), which its ability face lacks where the
+      -- topmost one has halves (Projection.View.copiableReadingOf). A fence: no
+      -- scenario merges under such a card.
+      merged oid = case Game.lookupLayerOne oid gs of
+        Nothing -> False
+        Just obj -> not (Seq.null (Game.componentsOf (Object.source obj))) || Foldable.any (not . Foldable.null . PC.mergedDonors) (Game.copyStampOf obj)
       brings m = case m of
         Modification.GainCardAbilities lend -> CardAbilities.triggered lend
         Modification.HasFullText _ -> True
