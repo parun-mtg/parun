@@ -2143,19 +2143,20 @@ surveil settle resolving source controller legal (Surveil.MkSurveil ref quantity
       case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
         -- CR 701.25c: surveil 0 is not a surveil at all, so nothing widens
         -- it. CR 701.25b's extra cards join the ones looked at, each grant's
-        -- "may" asked on its own, read off the board the surveil begins on.
+        -- "may" asked on its own, read off the board the surveil begins on,
+        -- and not asked once the look already takes in the whole library.
         Just n | n > 0 -> do
-          extras <- Traversable.for
-            ( do
-                (grant, grantEffect@(PlayerEffect.Type.AdditionalSurveilCards count)) <- PlayerEffect.offeredExtras pid gs
-                pure (grant, grantEffect, count)
-            )
-            $ \(grant, grantEffect, count) -> do
-              answer <- Game.choose (Prompt.OfferedExtra (Decide.deciderFor pid gs) pid grant grantEffect)
-              case answer of
-                OptionalDecision.Exercises -> pure count
-                OptionalDecision.Declines -> pure 0
-          fmap Just (Common.decideSurveil (n + toInteger (Foldable.sum extras)) pid)
+          let widen total (grant, grantEffect, count)
+                | Foldable.null (snd (Event.topCards total pid gs)) = pure total
+                | otherwise = do
+                    answer <- Game.choose (Prompt.OfferedExtra (Decide.deciderFor pid gs) pid grant grantEffect)
+                    pure $ case answer of
+                      OptionalDecision.Exercises -> total + toInteger count
+                      OptionalDecision.Declines -> total
+          total <- Foldable.foldlM widen n $ do
+            (grant, grantEffect@(PlayerEffect.Type.AdditionalSurveilCards count)) <- PlayerEffect.offeredExtras pid gs
+            pure (grant, grantEffect, count)
+          fmap Just (Common.decideSurveil total pid)
         _ -> pure Nothing
   arrivals <- traverse (Common.applySurveil settle) decided
   -- CR 608.2c / 400.7j: Chandra, Chill of Compliance's "if you put a
@@ -2952,10 +2953,13 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- The votes a grant only OFFERS (Ballot Broker's "you may vote an
       -- additional time") come after the seat's own, each grant's "may" asked on
       -- its own and its ballots cast at once, still before the next seat votes.
-      ballotsOf ask voter = do
+      -- A seat with nothing to vote for is asked no "may": either answer casts
+      -- no ballot (CR 101.3).
+      ballotsOf offers ask voter = do
         own <- Monad.replicateM (Natural.toIntSaturating (PlayerEffect.votesAllowed voter gs)) (ask voter)
         offered <- Traversable.for
           ( do
+              Monad.guard (not (Foldable.null (offers voter)))
               (grant, grantEffect@(PlayerEffect.Type.AdditionalVotes (ExtraVotes.Optional count))) <- PlayerEffect.offeredExtras voter gs
               pure (grant, grantEffect, count)
           )
@@ -2984,14 +2988,19 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       --
       -- A seat with nothing to vote for did not vote (CR 101.3), and a vote
       -- nobody cast never finished; one answering "up to one" with nothing did
-      -- (docs/decisions/whether-players-finish-voting-when-every-voter-abstains.md).
-      cast ask = do
+      -- (docs/decisions/whether-players-finish-voting-when-every-voter-abstains.md),
+      -- beside ballots too: the scenario
+      -- cr-801-7-model-of-unity-misses-a-vote-with-an-abstainer-out-of-range
+      -- proves it.
+      --
+      -- `offers` is each voter's share of the listed choices.
+      cast offers = do
         let logged voter = do
-              picked <- ask voter
+              picked <- ballotAmong voter (offers voter)
               let ballot = fmap (Ballot.MkBallot voter) (picked >>= traverse (\x -> Projection.objectSnapshot x gs))
               Foldable.for_ ballot (Common.logBallot secret)
               pure ((voter, picked), ballot)
-        ballots <- fmap Foldable.concat (Traversable.for voters (ballotsOf logged))
+        ballots <- fmap Foldable.concat (Traversable.for voters (ballotsOf offers logged))
         let voted = Set.fromList (if upToOne then voters else Maybe.mapMaybe (fmap Ballot.voter . snd) ballots)
         Monad.unless (Set.null voted) (State.modify' (Event.recordEvent (GameEvent.VoteFinished (VoteFinished.MkVoteFinished voted (Seq.fromList (Maybe.mapMaybe snd ballots)) secret))))
         pure (fmap fst ballots)
@@ -3011,7 +3020,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
         -- bound, unless the text lets a seat vote for nothing.
         [] | not upToOne -> pure ()
         _ -> do
-          ballots <- fmap (fmap snd) . cast $ \voter -> ballotAmong voter (fmap BallotChoice.ForObject (candidatesFor voter))
+          ballots <- fmap (fmap snd) . cast $ fmap BallotChoice.ForObject . candidatesFor
           let tallyOf oid = Foldable.length (filter (== Just (BallotChoice.ForObject oid)) ballots)
               best = Foldable.maximum (0 : fmap tallyOf candidates)
               -- Every candidate on the winning tally, and none at all where nobody
@@ -3031,7 +3040,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
     -- sweep can.
     VoteChoices.Words voteWords -> do
       let offered = fmap BallotChoice.ForWord (NonEmpty.toList voteWords)
-      ballots <- cast (\x -> ballotAmong x offered)
+      ballots <- cast (const offered)
       -- The aspect rule 701.38a's vote determines here is a NUMBER per word,
       -- bound on the SOURCE as Effect.FlipCoin's tallies are, for the clause
       -- rule 701.38b connects to that word to read as Quantity.InSlot.
@@ -3073,7 +3082,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
     VoteChoices.Players (VotePlayers.MkVotePlayers another slot) -> do
       let table = Players.table (Plane.rangePerspective source controller gs) gs
           candidatesFor voter = filter (\pid -> not (another && pid == voter) && Foldable.elem pid (Players.table (Plane.rangePerspective source voter gs) gs)) table
-      picks <- fmap (fmap snd) . cast $ \voter -> ballotAmong voter (fmap BallotChoice.ForPlayer (candidatesFor voter))
+      picks <- fmap (fmap snd) . cast $ fmap BallotChoice.ForPlayer . candidatesFor
       let tally = Map.fromList (fmap (\pid -> (pid, Natural.length (filter (== Just (BallotChoice.ForPlayer pid)) picks))) (Foldable.concatMap candidatesFor voters))
       Monad.when (Foldable.any Maybe.isJust picks) (State.modify' (Common.overHolderBindings resolving (Map.insert slot (Binding.toVotes tally))))
 
