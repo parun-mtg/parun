@@ -709,6 +709,16 @@ splitComponents next objects =
               else Foldable.foldl' (mint obj) (acc, oid) components
    in Foldable.foldl' step (Map.empty, next) (Map.toAscList objects)
 
+-- CR 400.7: a card one game hands another (CR 728.2, 730.2, 730.5), as the
+-- library card the other shuffles: a hand-written zone move outside
+-- Event.changeZone, so the per-incarnation reset that funnel performs is made
+-- here, through the same Object.newIncarnation. The id stays, so unless the card
+-- lay unseen in a library it is exposed, and the shuffle re-mints it (CR
+-- 701.24a, Event.forgetShown). Parun.PlayerViewSpec's "CR 701.24a a card another
+-- game showed" cases prove it.
+toLibraryCard :: Object.Object -> Object.Object
+toLibraryCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Library, Object.exposed = Object.zone obj /= Zone.Library || Event.reachedSeat obj}
+
 -- CR 728.2 / 730.2: build every player's library from the EXISTING object pool
 -- -- each player's owned cards, wherever they currently sit -- then shuffle and
 -- draw opening hands (CR 103.5). Deliberately not newGame: it reuses the real
@@ -766,11 +776,6 @@ startGameFromCards perform exemptions = do
       isCard obj = case Object.source obj of
         Source.OfCard _ -> True
         _ -> False
-      -- CR 400.7: a hand-written zone move outside Event.changeZone, so the
-      -- per-incarnation reset that funnel performs has to happen here too --
-      -- through the same Object.newIncarnation, so that a field added later
-      -- cannot be forgotten on one path and reset on the other.
-      toLibraryCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Library}
       -- Tug of War's ruling (2022-10-07), the specific word over CR 123.5 on CR
       -- 730.2c's move: a commander's owner "removes all stickers from it", as
       -- newIncarnation does; proved by Parun.StickerSpec's "CR 730.2c". A
@@ -1700,10 +1705,6 @@ funnelBack finalSub parent =
       isCard obj = case Object.source obj of
         Source.OfCard _ -> True
         _ -> False
-      -- CR 400.7, exactly as startGameFromCards' own toLibraryCard: the second
-      -- hand-written zone move outside Event.changeZone, performing that
-      -- funnel's per-incarnation reset through the one shared function.
-      toLibraryCard obj = (Object.newIncarnation obj) {Object.zone = Zone.Library}
       -- Tug of War's ruling (2022-10-07), as startGameFromCards' own
       -- toCommandCard: "No counters, stickers, or other effects from the
       -- subgame move back into the main game" on CR 730.5c's move.
@@ -1777,7 +1778,9 @@ funnelBack finalSub parent =
         Nothing -> False
       recoveredIds = Set.filter (not . survived) departedIds
       returned = fmap toLibraryCard (Map.filter isCard (Map.withoutKeys subObjects (Set.unions [subCmdIds, Map.keysSet subBacked, Map.keysSet subPlanar, Map.keysSet subSchemes])))
-      recovered = fmap toLibraryCard (fromParent (Set.difference recoveredIds (Set.union oldCmdIds oldSuppIds)))
+      -- Exposed whatever the parent saw: the card had this id in the subgame's
+      -- library too, where a seat may have seen it.
+      recovered = fmap ((\obj -> obj {Object.exposed = True}) . toLibraryCard) (fromParent (Set.difference recoveredIds (Set.union oldCmdIds oldSuppIds)))
       -- A supplementary deck whose owner departed inside the subgame goes back
       -- to being their deck, the commander's reason below.
       recoveredSupp = fromParent (Set.intersection recoveredIds oldSuppIds)

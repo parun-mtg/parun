@@ -972,7 +972,8 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
     Spec.assertEqWith s "the parent pool going in genuinely carried per-incarnation state" (not (Foldable.all forgotten (Map.elems (GameState.objects parent)))) True
     Spec.assertEqWith s "alice and carol come back through the subgame pool" (Foldable.length (libraryObjects S.alice) + Foldable.length (libraryObjects S.carol)) 6
     Spec.assertEqWith s "bob, who departed, comes back through the parent pool" (Foldable.length (libraryObjects S.bob)) 3
-    Spec.assertEqWith s "every returned card forgot its previous existence" (Foldable.all forgotten everyone) True
+    Spec.assertEqWith s "every returned card forgot its previous existence" (Foldable.all (\x -> forgotten x {Object.exposed = False}) everyone) True
+    Spec.assertEqWith s "CR 701.24a and none keeps through the shuffle an id the subgame used" (Foldable.all Object.exposed everyone) True
 
   -- The narrower door: continuesAfterDeparture reads `finalSub`'s seating
   -- at the END of the subgame, but objectsLeaveWith's own gate fired at

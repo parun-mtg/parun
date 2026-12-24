@@ -161,8 +161,13 @@ revealOf event = case event of
 forgetShown :: ObjectId.ObjectId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
 forgetShown oid gs = case Game.lookupObject oid gs of
   Just obj
-    | Object.zone obj == Zone.Library && (Object.exposed obj || not (Set.null (Object.revealed obj))) -> remint oid gs
+    | Object.zone obj == Zone.Library && reachedSeat obj -> remint oid gs
   _ -> (oid, gs)
+
+-- CR 701.24a: whether a seat holds this library card's id: exposed, or in a live
+-- CR 701.20a window.
+reachedSeat :: Object.Object -> Bool
+reachedSeat obj = Object.exposed obj || not (Set.null (Object.revealed obj))
 
 -- A library card swapped into the same place in its pile under a fresh id,
 -- through Object.newIncarnation. Not a zone change, so nothing is logged and no

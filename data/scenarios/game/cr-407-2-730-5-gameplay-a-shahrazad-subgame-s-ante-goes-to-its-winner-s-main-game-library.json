@@ -308,9 +308,9 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain#7",
-            "Mountain#8",
-            "Mountain#9"
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4"
           ]
         }
       },
@@ -362,12 +362,12 @@
         "View": {
           "is": [
             [
-              "Mountain#11",
+              "Mountain#3",
               "bob",
               "alice"
             ],
             [
-              "Mountain#12",
+              "Mountain#4",
               "carol",
               "alice"
             ]
