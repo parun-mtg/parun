@@ -5,32 +5,12 @@
       {
         "battlefield": [
           {
-            "card": "Vanille, Cheerful l'Cie",
-            "label": "vanille"
+            "card": "Gisela, the Broken Blade",
+            "label": "gisela"
           },
           {
-            "card": "Fang, Fearless l'Cie",
-            "label": "fang"
-          },
-          {
-            "card": "Swamp",
-            "label": "s1"
-          },
-          {
-            "card": "Swamp",
-            "label": "s2"
-          },
-          {
-            "card": "Swamp",
-            "label": "s3"
-          },
-          {
-            "card": "Forest",
-            "label": "f1"
-          },
-          {
-            "card": "Forest",
-            "label": "f2"
+            "card": "Bruna, the Fading Light",
+            "label": "bruna"
           }
         ],
         "library": [
@@ -64,22 +44,26 @@
       {
         "battlefield": [
           {
-            "card": "Swamp",
-            "label": "b1"
+            "card": "Island",
+            "label": "i1"
           },
           {
-            "card": "Swamp",
-            "label": "b2"
+            "card": "Island",
+            "label": "i2"
           },
           {
-            "card": "Swamp",
-            "label": "b3"
+            "card": "Island",
+            "label": "i3"
+          },
+          {
+            "card": "Island",
+            "label": "i4"
           }
         ],
         "hand": [
           {
-            "card": "Murder",
-            "label": "murder"
+            "card": "Ray of Command",
+            "label": "ray"
           }
         ],
         "library": [
@@ -111,70 +95,84 @@
         "name": "bob"
       }
     ],
-    "step": "Upkeep"
+    "step": "PostcombatMain"
   },
-  "description": "CR 603.4, 608.2h, 701.42c: Vanille killed in response to its meld trigger was last owned and controlled by alice, who may still pay {3}{B}{G} and exiles Fang alone",
+  "description": "CR 603.4: Gisela taken by bob in response to its meld trigger is one alice owns but does not control, so neither it nor Bruna is exiled",
   "timeline": [
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
     {
       "do": {
         "Cast": {
           "mana": [
-            "$b1",
-            "$b2",
-            "$b3"
+            "$i1",
+            "$i2",
+            "$i3",
+            "$i4"
           ],
-          "object": "$murder",
+          "object": "$ray",
           "targets": [
-            "$vanille"
+            "$gisela"
           ]
         }
       },
       "player": "bob",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     },
     {
-      "do": {
-        "ChooseToPay": {
-          "decision": "Pays",
-          "mana": [
-            "$s1",
-            "$f1",
-            "$s2",
-            "$s3",
-            "$f2"
-          ]
+      "do": "Pass",
+      "player": "bob",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": "bob",
+          "object": "$gisela",
+          "of": "Controller"
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "turn": 1
     },
     {
       "check": {
         "Count": {
-          "card": "Fang, Fearless l'Cie",
+          "card": "Bruna, the Fading Light",
           "count": 1,
           "player": "alice",
-          "zone": "Exile"
+          "zone": "Battlefield"
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "step": "Upkeep",
+      "turn": 2
     },
     {
       "check": {
         "Count": {
-          "card": "Vanille, Cheerful l'Cie",
+          "card": "Gisela, the Broken Blade",
           "count": 1,
           "player": "alice",
-          "zone": "Graveyard"
+          "zone": "Battlefield"
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }

@@ -6720,6 +6720,8 @@ standingSourceReaders =
     -- CR 701.54e: a creature off the battlefield is no Ring-bearer, as Sauron's
     -- ruling has it.
     <> ["Frodo, Adventurous Hobbit", "Sauron, the Necromancer"]
+    -- docs/decisions/whether-a-departed-meld-card-is-still-one-you-own-and-control.md
+    <> ["Gisela, the Broken Blade", "Graf Rats", "Hanweir Battlements", "Mishra, Claimed by Gix", "Titania, Voice of Gaea", "Urza, Lord Protector", "Vanille, Cheerful l'Cie"]
 
 -- Every last known read of the source in an encoding as the battlefield count
 -- standingSourceReads rejects.

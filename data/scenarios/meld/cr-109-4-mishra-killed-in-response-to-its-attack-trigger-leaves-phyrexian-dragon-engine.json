@@ -95,7 +95,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2h, 701.42c: Mishra, Claimed by Gix killed in response to its attack trigger was last attacking under alice's ownership and control, so Phyrexian Dragon Engine is exiled alone",
+  "description": "CR 109.4: Mishra, Claimed by Gix killed in response to its attack trigger is no longer one alice controls, so the drain happens and Phyrexian Dragon Engine stays on the battlefield",
   "note": "One attacker is left as the trigger resolves, so it drains 1.",
   "timeline": [
     {
@@ -133,7 +133,7 @@
           "card": "Phyrexian Dragon Engine",
           "count": 1,
           "player": "alice",
-          "zone": "Exile"
+          "zone": "Battlefield"
         }
       },
       "player": "alice",

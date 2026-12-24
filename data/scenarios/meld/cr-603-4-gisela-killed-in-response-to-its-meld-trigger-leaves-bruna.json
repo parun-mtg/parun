@@ -89,8 +89,7 @@
     ],
     "step": "PostcombatMain"
   },
-  "description": "CR 603.4, 608.2h, 701.42c: Gisela killed in response to its meld trigger was last owned and controlled by alice, so Bruna is exiled alone and stays there",
-  "note": "docs/decisions/whether-a-departed-meld-card-is-still-one-you-own-and-control.md. Its twin has bob take Gisela before killing it.",
+  "description": "CR 603.4: Gisela killed in response to its meld trigger is no longer one alice owns and controls, so Bruna stays on the battlefield",
   "timeline": [
     {
       "do": {
@@ -115,19 +114,6 @@
           "card": "Bruna, the Fading Light",
           "count": 1,
           "player": "alice",
-          "zone": "Exile"
-        }
-      },
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 2
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Bruna, the Fading Light",
-          "count": 0,
-          "player": "alice",
           "zone": "Battlefield"
         }
       },
@@ -142,19 +128,6 @@
           "count": 1,
           "player": "alice",
           "zone": "Graveyard"
-        }
-      },
-      "player": "alice",
-      "step": "Upkeep",
-      "turn": 2
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Brisela, Voice of Nightmares",
-          "count": 0,
-          "player": "alice",
-          "zone": "Battlefield"
         }
       },
       "player": "alice",
