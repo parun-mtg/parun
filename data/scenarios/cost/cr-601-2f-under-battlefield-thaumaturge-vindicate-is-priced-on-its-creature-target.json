@@ -1,0 +1,54 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Plains",
+            "label": "plains"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp"
+          },
+          {
+            "card": "Battlefield Thaumaturge"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Vindicate",
+            "label": "vindicate"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f under Battlefield Thaumaturge a Vindicate on two lands is offered for its one creature target",
+  "note": "The lands are legal targets the Thaumaturge gives no reduction for, and come before it, so the gate must price the creature apart from them.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $vindicate",
+            "ActivateManaAbility $plains",
+            "ActivateManaAbility $swamp"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
