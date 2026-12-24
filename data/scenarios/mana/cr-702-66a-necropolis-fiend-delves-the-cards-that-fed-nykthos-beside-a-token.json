@@ -1,0 +1,115 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Memnite",
+            "label": "memnite4",
+            "token": true
+          },
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nykthos"
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Mass of Ghouls",
+            "label": "mass"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite2"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite3"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere2"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere3"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere4"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere5"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Necropolis Fiend",
+            "label": "necropolis"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.66a / 111.7 Necropolis Fiend delves the cards that fed Nykthos, though a token could have been sacrificed first",
+  "note": "A Memnite pays for Nykthos, which makes {B}{B}; the other four creatures make {C}{C} each, and the four cards among the five are exiled for the last four of the fourteen five Spheres of Resistance make it cost, which no mana alone comes to.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $necropolis",
+            "ActivateManaAbility $nykthos",
+            "ActivateManaAbility $ashnods"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

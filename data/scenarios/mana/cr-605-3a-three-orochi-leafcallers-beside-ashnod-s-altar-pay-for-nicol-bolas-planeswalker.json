@@ -1,0 +1,118 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods_altar1",
+            "ready": true
+          },
+          {
+            "card": "Orochi Leafcaller",
+            "label": "orochi_leafcaller1",
+            "ready": true
+          },
+          {
+            "card": "Orochi Leafcaller",
+            "label": "orochi_leafcaller2",
+            "ready": true
+          },
+          {
+            "card": "Orochi Leafcaller",
+            "label": "orochi_leafcaller3",
+            "ready": true
+          },
+          {
+            "card": "Mishra's Workshop",
+            "label": "mishras_workshop1",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite1",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite2",
+            "ready": true
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "manaforge_cinder1",
+            "ready": true
+          },
+          {
+            "card": "Skyshroud Elf",
+            "label": "skyshroud_elf1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Nicol Bolas, Planeswalker",
+            "label": "spell0"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 7,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.3a three Orochi Leafcallers, Skyshroud Elf and three other filters beside Ashnod's Altar pay for Nicol Bolas, Planeswalker",
+  "note": "Offered quickly: which of the Leafcallers has left makes no difference while one is there. Mishra's Workshop pays for none of it.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell0",
+            "ActivateManaAbility $ashnods_altar1",
+            "ActivateManaAbility $orochi_leafcaller1",
+            "ActivateManaAbility $orochi_leafcaller2",
+            "ActivateManaAbility $orochi_leafcaller3",
+            "ActivateManaAbility $mishras_workshop1",
+            "ActivateManaAbility $prismite1",
+            "ActivateManaAbility $prismite2",
+            "ActivateManaAbility $manaforge_cinder1",
+            "ActivateManaAbility $skyshroud_elf1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

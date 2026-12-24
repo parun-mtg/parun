@@ -1,0 +1,99 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Phyrexian Tower",
+            "label": "phyrexian_tower1",
+            "ready": true
+          },
+          {
+            "card": "Prismite",
+            "label": "prismite1",
+            "ready": true
+          },
+          {
+            "card": "Satyr Hedonist",
+            "label": "satyr_hedonist1",
+            "ready": true
+          },
+          {
+            "card": "Manaforge Cinder",
+            "label": "manaforge_cinder1",
+            "ready": true
+          },
+          {
+            "card": "Doubling Cube",
+            "label": "doubling_cube1",
+            "ready": true
+          },
+          {
+            "card": "Priest of Yawgmoth",
+            "label": "priest_of_yawgmoth1",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Child of Alara",
+            "label": "spell0"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "life": 4,
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.10f a Doubling Cube beside Priest of Yawgmoth, Phyrexian Tower and two filters does not pay for Child of Alara",
+  "note": "Refused quickly: Prismite alone makes {W}, {U} or {G}, a mana lost each time, and doubling first or last leaves too little for all three.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $phyrexian_tower1",
+            "ActivateManaAbility $prismite1",
+            "ActivateManaAbility $satyr_hedonist1",
+            "ActivateManaAbility $manaforge_cinder1",
+            "ActivateManaAbility $doubling_cube1",
+            "ActivateManaAbility $priest_of_yawgmoth1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

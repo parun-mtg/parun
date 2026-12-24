@@ -3173,6 +3173,11 @@ sourceOptions clauses admitting contends board demanded needs supplies =
       -- supplies each of any type in T. Exact, since a matching taking those
       -- n supplies takes some multiset of T. Wizard's Rockets' X = 6 is one
       -- alternative, not 210.
+      --
+      -- What every one of the yields adds stands beside that, and yields alike
+      -- in how many units of each kind they hold collapse where they are every
+      -- combination: Grand Architect's {C}{C} and Pili-Pala's one mana of any
+      -- color (`turnsOf`) are one alternative, not five.
       alternativesOf yields =
         let (narrow, wide) = List.partition (\units -> Foldable.length units <= 1) yields
             unions =
@@ -3180,26 +3185,22 @@ sourceOptions clauses admitting contends board demanded needs supplies =
                 (\((admits, generic, _), units) -> collapsed admits generic units)
                 (Map.toList (Map.fromListWith (<>) (fmap (\units -> ((foldMap admitting units, Foldable.all paysGeneric units, Foldable.any ManaUnit.undecided units), units)) narrow)))
             blank unit = (unit {ManaUnit.manaType = ManaType.Colorless}, admitting unit)
-            alike units = case ListUtils.nubOrd (fmap blank units) of
-              [shape] -> Just (Natural.length units, shape)
-              _ -> Nothing
-            families =
-              Map.fromListWith
-                Set.union
-                ( do
-                    units <- wide
-                    Just key <- [alike units]
-                    pure (key, Set.singleton (List.sort (fmap ManaUnit.manaType units)))
-                )
-            complete (n, _) multisets =
-              let types = Set.size (Set.unions (fmap Set.fromList (Set.toList multisets)))
-               in toInteger (Set.size multisets) == multichoose (toInteger types) (toInteger n)
-            spread ((n, (unit, admits)), multisets) =
-              let types = Set.unions (fmap Set.fromList (Set.toList multisets))
-               in List.genericReplicate n (rewriteSupply clauses (supplyAmong admits (paysGeneric unit) (fmap (\manaType -> unit {ManaUnit.manaType = manaType}) (Set.toList types))))
-            spreads = Map.filterWithKey complete families
-            apart = fmap (fmap (rewriteSupply clauses . supplyOf admitting)) (filter (maybe True (\z -> Map.notMember z spreads) . alike) wide)
-         in case ListUtils.nubOrd (filter (not . Foldable.null) (unions <> fmap spread (Map.toList spreads) <> apart)) of
+            -- A yield's types under the kind of unit each is.
+            kindsIn units = fmap List.sort (Map.fromListWith (<>) (fmap (\unit -> (blank unit, [ManaUnit.manaType unit])) units))
+            families = Map.fromListWith Set.union (fmap (\units -> let kinds = kindsIn units in (fmap Natural.length kinds, Set.singleton kinds)) wide)
+            -- What every yield of a family adds, and what each adds beside it.
+            shared members = case Set.toList members of
+              [] -> Map.empty
+              first : rest -> Foldable.foldl' (Map.intersectionWith (\kept types -> kept \\ (kept \\ types))) first rest
+            beside members = Map.unionsWith (\(types, n) (types', _) -> (Set.union types types', n)) (fmap (fmap (\types -> (Set.fromList types, Natural.length types)) . flip (Map.intersectionWith (\\)) (shared members)) (Set.toList members))
+            complete members = toInteger (Set.size members) == Foldable.product (fmap (\(types, n) -> multichoose (toInteger (Set.size types)) (toInteger n)) (beside members))
+            spread members =
+              let supplyFor (unit, admits) types = rewriteSupply clauses (supplyAmong admits (paysGeneric unit) (fmap (\manaType -> unit {ManaUnit.manaType = manaType}) types))
+               in Foldable.concat (Map.mapWithKey (\kind types -> fmap (supplyFor kind . pure) types) (shared members))
+                    <> Foldable.concat (Map.mapWithKey (\kind (types, n) -> List.genericReplicate n (supplyFor kind (Set.toList types))) (beside members))
+            spreads = Map.filter complete families
+            apart = fmap (fmap (rewriteSupply clauses . supplyOf admitting)) (filter (\units -> Map.notMember (fmap Natural.length (kindsIn units)) spreads) wide)
+         in case ListUtils.nubOrd (filter (not . Foldable.null) (unions <> fmap spread (Map.elems spreads) <> apart)) of
               [] -> [[]]
               some -> some
       optionsFor group@((activations, _, doubling, announcing, _), xEntries) =
@@ -3855,6 +3856,10 @@ data Entry = MkEntry
     -- | The sources any of which could make this, where a board takes them all.
     entryMakers :: Set.Set ObjectId.ObjectId
   }
+
+-- One mana in the pool, under which conversions' products it could be turned into
+-- as it arrived (payableSparing's `arrive`).
+type Arrived = (Set.Set Int, Supply)
 
 -- Whose payment makes a demand: the cost's own, or a mana ability's, told by what
 -- a position reads of it (payableSparing's `standing`).
@@ -4767,6 +4772,13 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
             start = into_ supply
          in ListUtils.nubOrd (supply : fmap (\(_, _, made) -> made) (Map.elems (Map.restrictKeys numbered (close start start))))
       formed = Map.fromSet (chained Set.empty) (Set.fromList everySupply)
+      -- One mana arriving once `gone` has left, and what it could be: two that
+      -- could be the same are one, whichever of several converting alike left.
+      arrive :: Set.Set ObjectId.ObjectId -> Supply -> Arrived
+      arrive gone supply = (Set.fromList (Maybe.mapMaybe (\form -> Map.lookup form productAt) (drop 1 (formsOf gone supply))), supply)
+      formsIn (made, supply) = supply : Map.elems (Map.restrictKeys products made)
+      products = Map.fromDistinctAscList (zip [0 :: Int ..] (ListUtils.nubOrd (fmap (\(_, _, supply) -> supply) conversions)))
+      productAt = Map.fromList (fmap (\(index, supply) -> (supply, index)) (Map.toList products))
       -- Every supply a board could hold before any conversion.
       everySupply = pooled <> Foldable.concatMap (\(_, option) -> optionSupplies option <> Foldable.concatMap (Foldable.concat . Map.elems) (optionDoublings option)) (Foldable.concat options)
       pooled = fmap (rewriteSupply clauses . supplyOf admitting) (Production.unitsOf (Game.poolOf pid gs))
@@ -5661,8 +5673,8 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
                     pool <- Set.lookupMin after
                     Monad.guard (fed (toInteger (Foldable.length pool)) left)
                     pure after
-                  poolAtStart :: Set.Set [(Set.Set ObjectId.ObjectId, Supply)]
-                  poolAtStart = Set.singleton (List.sort (fmap ((,) Set.empty) (pooled <> Foldable.concatMap (optionSupplies . snd . snd) free)))
+                  poolAtStart :: Set.Set [Arrived]
+                  poolAtStart = Set.singleton (List.sort (fmap (arrive Set.empty) (pooled <> Foldable.concatMap (optionSupplies . snd . snd) free)))
                   -- Whether what is left could make of this pool what the cost
                   -- asks, of every set: `bounded`'s question of one pool.
                   reaches left pool =
@@ -5786,9 +5798,9 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
                   -- leave no count of doublings. Each count left carries the
                   -- choices that met the sets before, since one that meets the
                   -- next as well spares its knapsack.
-                  narrowing allowed valuing counted narrow found =
-                    let floating = servingIn counted pooled
-                        enough doubledBy total = maybe False (asked counted <=) (doublingFrom counted doubledBy (floating + total))
+                  narrowing allowed valuing standing_ counted narrow found =
+                    let (_, floating, holds) = checked valuing standing_ counted
+                        enough doubledBy total = holds doubledBy (floating + total)
                         meets doubledBy = Foldable.any (enough doubledBy . Foldable.sum . fmap (valuing counted))
                         reached = Map.filterWithKey (\doubledBy (total, _) -> allowed doubledBy && enough doubledBy total) (best valuing counted)
                         (next, telling) = case found of
@@ -5797,11 +5809,31 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
                             | Foldable.and (Map.mapWithKey meets seen) -> (seen, before)
                             | otherwise -> (Map.intersectionWith (\others (_, chosen) -> chosen : others) seen reached, counted : before)
                      in if Map.null next then Nothing else narrow (Just (next, telling))
-                  checked valuing counted = (valuing counted, servingIn counted pooled, \doubledBy total -> maybe False (asked counted <=) (doublingFrom counted doubledBy total))
-                  over allowed valuing sets = do
-                    (counts, telling) <- Foldable.foldr (narrowing allowed valuing) id sets Nothing
-                    pure MkBound {boundLife = life, boundDoublings = Just (Map.keysSet counts), boundChecks = fmap (checked valuing) telling}
-               in Maybe.maybeToList (over (== 0) plainly setsPlainly) <> (if doubles then Maybe.maybeToList (over (> 0) doubledly setsDoubled) else [])
+                  -- `boundChecks`' entry for one set.
+                  checked valuing standing_ counted = let (floating, holds) = standing_ counted in (valuing counted, floating, holds)
+                  multiplied counted = (servingIn counted pooled, \doubledBy total -> maybe False (asked counted <=) (doublingFrom counted doubledBy total))
+                  -- The same at `n` doublings, each activation costing more
+                  -- than it makes charged that much too, as it is even after
+                  -- them all, so what the rest add is counted as multiplied.
+                  lastly n counted option = multiplying ^ n * doubledly counted option + owing counted option
+                  owing counted option
+                    | weighedDoublings option > 0 = 0
+                    | otherwise = case weighedApart option of
+                        Each [] -> min 0 (worth counted option)
+                        Each each -> Foldable.sum (fmap (min 0 . worth counted) each)
+                        Among ways
+                          | not (Foldable.null ways) && Foldable.all ((<= 0) . worth counted) ways -> worth counted option
+                          | otherwise -> 0
+                  unwound n counted = (multiplying ^ n * servingIn counted pooled - Foldable.sum (fmap (\k -> multiplying ^ k * cheapestOf counted) [1 .. n]), \_ total -> asked counted <= total)
+                  over allowed valuing standing_ sets = do
+                    (counts, telling) <- Foldable.foldr (narrowing allowed valuing standing_) id sets Nothing
+                    pure MkBound {boundLife = life, boundDoublings = Just (Map.keysSet counts), boundChecks = fmap (checked valuing standing_) telling}
+                  overDoubled = do
+                    first <- Maybe.maybeToList (over (> 0) doubledly multiplied setsDoubled)
+                    n <- foldMap Set.toList (boundDoublings first)
+                    next <- Maybe.maybeToList (over (== n) (lastly n) (unwound n) setsDoubled)
+                    pure next {boundChecks = boundChecks next <> boundChecks first}
+               in Maybe.maybeToList (over (== 0) plainly multiplied setsPlainly) <> (if doubles then overDoubled else [])
             setsPlainly = setsOf spentPlainly
             setsDoubled = setsOf spentDoubled
             costKinds :: Map.Map (Whose, Demand) (Supply -> Bool)
@@ -5814,10 +5846,12 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
             asked counted = charge counted wantedTally
             supplied (_, serving) option = Foldable.sum (Map.restrictKeys (weighedSupplies option) serving)
             worth counted option = supplied counted option - charge counted (weighedDemands option)
+            -- The least a doubling costs of a set.
+            cheapestOf counted = case fmap (\option -> if weighedDoublings option > 1 then 0 else charge counted (weighedDemands option)) (filter ((> 0) . weighedDoublings) (Foldable.concat weighed)) of
+              [] -> 0
+              some -> Foldable.minimum some
             doublingFrom counted doubledBy total =
-              let cheapest = case fmap (\option -> if weighedDoublings option > 1 then 0 else charge counted (weighedDemands option)) (filter ((> 0) . weighedDoublings) (Foldable.concat weighed)) of
-                    [] -> 0
-                    some -> Foldable.minimum some
+              let cheapest = cheapestOf counted
                   double left = if left < cheapest then Nothing else Just (multiplying * (left - cheapest))
                in Foldable.foldlM (\left () -> double left) total (List.genericReplicate doubledBy ())
             -- A board walked in its order rather than matched, because the yield
@@ -5842,18 +5876,19 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
             -- A conversion waits until after a doubling, where both the mana and
             -- its copy can still go into it, unless its source left before: then
             -- a mana is doubled as itself or as what that source made of it
-            -- (`sooner`). Each mana in the pool carries which of the conversions'
-            -- objects had left when it arrived, which no board of printed cards was found to observe.
+            -- (`sooner`). Each mana in the pool carries what it could be turned
+            -- into as it arrived (`arrive`), which no board of printed cards was
+            -- found to tell from what it could be at the start.
             --
             -- This is one position of that walk: every pool the option leaves
             -- of the pools before it, `gone` having left once it resolves.
-            poolsAfter :: Set.Set ManaType.ManaType -> Set.Set ObjectId.ObjectId -> ((ObjectId.ObjectId, Maybe ObjectId.ObjectId), SourceOption) -> Set.Set [(Set.Set ObjectId.ObjectId, Supply)] -> Set.Set [(Set.Set ObjectId.ObjectId, Supply)]
+            poolsAfter :: Set.Set ManaType.ManaType -> Set.Set ObjectId.ObjectId -> ((ObjectId.ObjectId, Maybe ObjectId.ObjectId), SourceOption) -> Set.Set [Arrived] -> Set.Set [Arrived]
             poolsAfter named gone (key@(oid, _), option) pools =
               let serve before demand =
                     Set.fromList
                       ( do
                           pool <- Set.toList before
-                          held <- leastOf (filter (\(left, supply) -> Foldable.any (\form -> Set.member (nestedSubject oid) (supplyAdmits form) && servesFor key form demand) (formsOf left supply)) (ListUtils.nubOrd pool))
+                          held <- leastOf (filter (Foldable.any (\form -> Set.member (nestedSubject oid) (supplyAdmits form) && servesFor key form demand) . formsIn) (ListUtils.nubOrd pool))
                           pure (List.delete held pool)
                       )
                   settle becoming supply =
@@ -5861,19 +5896,19 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
                         payingAs manaType = fmap (\each -> Set.intersection named (Set.insert manaType (spendableAs each (supplyTags supply) manaType))) narrower
                         other = ListUtils.nubOrdOn payingAs (List.sortOn (\y -> Map.notMember y becoming) unnamed)
                      in if Set.size (supplyMade supply) <= 1 || supplyUndecided supply then [supply] else fmap (madeAs supply) (naming <> other)
-                  sooner left supply =
-                    let later = formsOf (Set.union gone left) supply
-                     in filter (\form -> Foldable.notElem form later) (formsOf left supply)
+                  sooner held =
+                    let later = formsOf gone (snd held)
+                     in filter (\form -> Foldable.notElem form later) (formsIn held)
                   -- Mana alike is counted rather than named.
-                  settling becoming ((left, supply), n) = boundedMultisets n (fmap (\way -> (way, n)) (ListUtils.nubOrd (Foldable.concatMap (settle becoming) (supply : sooner left supply))))
+                  settling becoming (held@(_, supply), n) = boundedMultisets n (fmap (\way -> (way, n)) (ListUtils.nubOrd (Foldable.concatMap (settle becoming) (supply : sooner held))))
                   double pool becoming = do
                     settled <- Foldable.concat <$> traverse (settling becoming) (Map.toList (Map.fromListWith (+) (fmap (\held -> (held, 1)) pool)))
-                    pure (fmap ((,) gone) (settled <> Foldable.concatMap (copiesOf becoming) settled))
+                    pure (fmap (arrive gone) (settled <> Foldable.concatMap (copiesOf becoming) settled))
                in Set.fromList
                     ( do
                         pool <- Set.toList (Foldable.foldl' serve pools (optionDemands option))
                         doubled <- Foldable.foldlM double pool (optionDoublings option)
-                        pure (List.sort (doubled <> fmap ((,) gone) (optionSupplies option)))
+                        pure (List.sort (doubled <> fmap (arrive gone) (optionSupplies option)))
                     )
             -- `narrower` is CR 609.4b's clauses about the cost, and about each
             -- mana ability's own: data/scenarios/mana's
@@ -5885,8 +5920,8 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
             -- Whether one mana could do nothing the other couldn't, doubled or
             -- not. A conversion one could go into the other could too, and both
             -- come out the same.
-            atMost (left, supply) (left', supply') =
-              Set.isSubsetOf left' left
+            atMost (made_, supply) (made_', supply') =
+              Set.isSubsetOf made_ (maybe id Set.insert (Map.lookup supply' productAt) made_')
                 && ( supply == supply'
                        || worse supply supply'
                          && ( not doubles
@@ -5906,7 +5941,7 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
                 && Foldable.all (\copy -> supplyMade copy == Set.singleton made') copies'
                 && Foldable.and (zipWith worse copies copies')
             leaves pool =
-              let hallHolds subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) . uncurry formsOf) pool)
+              let hallHolds subset = Foldable.length (filter (\y -> Foldable.elem y subset) wanted_) <= Foldable.length (filter (Foldable.any (\form -> Set.member subject (supplyAdmits form) && Foldable.any (servesCost form) subset) . formsIn) pool)
                in Foldable.all hallHolds (List.subsequences (Set.toList (Set.fromList wanted_)))
             wanted_ = demands <> List.genericReplicate generic anyTypeDemand
             -- The boards the relaxation leaves, those doubling nothing first.
