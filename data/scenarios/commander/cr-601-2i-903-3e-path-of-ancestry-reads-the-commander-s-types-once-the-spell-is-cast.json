@@ -1,0 +1,238 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Path of Ancestry",
+            "label": "path",
+            "ready": true
+          },
+          {
+            "card": "Olivia Voldaren",
+            "commander": true,
+            "label": "olivia"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Swamp",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blades of Velis Vel",
+            "label": "blades"
+          },
+          {
+            "card": "Demon of Catastrophes",
+            "label": "demon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Craw Wurm"
+          }
+        ],
+        "manaPool": "RR",
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2i / 903.3e: Path of Ancestry compares creature types once the spell is cast, so a commander sacrificed to pay for it is no longer every type",
+  "note": "Path of Ancestry's 2023-07-28 ruling: the types are checked immediately after the cast. Blades of Velis Vel makes Olivia Voldaren every creature type until Demon of Catastrophes's additional cost sacrifices her; in the graveyard she is only a Vampire, so no scry is asked. The control sacrifices Grizzly Bears instead.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            null
+          ],
+          "object": "$blades",
+          "targets": [
+            "$olivia"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$path",
+            "$s1",
+            "$s2",
+            "$s3"
+          ],
+          "object": "$demon",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": null,
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "spendTrigger": {
+                  "ability": {
+                    "condition": {
+                      "type": "Reflexive"
+                    },
+                    "modal": {
+                      "modes": [
+                        {
+                          "clauses": [
+                            {
+                              "effects": [
+                                {
+                                  "type": "Scry",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "You"
+                                    },
+                                    "quantity": {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "casts": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      {
+                        "type": "Shares",
+                        "value": {
+                          "anchor": {
+                            "type": "YourCommander"
+                          },
+                          "trait": {
+                            "type": "CreatureType"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "controller": 0,
+                  "source": 0
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseSacrifices",
+          "with": [
+            "$olivia"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Leaves"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Hill Giant",
+            "Craw Wurm"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Demon of Catastrophes",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

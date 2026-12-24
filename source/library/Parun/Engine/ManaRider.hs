@@ -147,8 +147,9 @@ matchesCondition oid gs rider = spentOnMatches oid gs (ManaRider.condition rider
 -- Matched against the object's own view under its CONTROLLER's perspective --
 -- the context Parun.Engine.Mana.admitsUnder builds for a restriction's filter,
 -- and honest here for the same reason: the clause names no source and binds no
--- slot. Framed by that player's commanders (Path of Ancestry), as the payment
--- is recorded (CR 601.2h).
+-- slot. Framed by that player's commanders (Path of Ancestry), on the board
+-- the caller hands over: a rider's as the payment is recorded (CR 601.2h), a
+-- spend trigger's as the spell becomes cast (CR 601.2i).
 spentOnMatches :: ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Bool
 spentOnMatches oid gs =
   Filter.matches

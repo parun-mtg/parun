@@ -497,12 +497,14 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- which is CR 118.6's unpayable cost, exactly what Cost.mana's own Maybe
         -- means -- and honest, since no cost equal to no mana cost can be paid.
         --
-        -- An {X} copied out of the mana cost stays an {X}, per CR 107.3a: CR
-        -- 107.3g's zero settles the card's own mana VALUE where it lies (CR
-        -- 202.3e), not this alternative cost, which is paid at CR 601.2h after
-        -- CR 601.2a has put the spell on the stack. Parun.CastSpec's "CR 107.3a
-        -- a granted flashback {X}{R} announces X rather than treating it as 0"
+        -- An {X} copied out of the mana cost of a card cast for it stays an
+        -- {X}, per CR 107.3a: CR 107.3g's zero settles the card's own mana
+        -- VALUE where it lies (CR 202.3e), not this alternative cost, which is
+        -- paid at CR 601.2h after CR 601.2a has put the spell on the stack.
+        -- data/scenarios/cast's cr-107-3a-a-granted-flashback-x-r scenario
         -- proves it, with Lier granting Blaze its own {X}{R}.
+        -- Encore's stays too (Araumi of the Dead Tide's 2020-11-10 ruling);
+        -- scavenge's is 0, which Keyword.withCost settles.
         --
         -- Baked by `granting` as GainKeyword's is: Scotty, Miracle Worker's
         -- Filter.IsSource names Scotty (Parun.Types.BeamMeUp's unreturnable).

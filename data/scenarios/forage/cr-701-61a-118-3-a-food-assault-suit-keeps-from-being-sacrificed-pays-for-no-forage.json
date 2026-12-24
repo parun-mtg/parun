@@ -1,0 +1,86 @@
+{
+  "description": "CR 701.61a / 101.2 / 118.3: Assault Suit keeps alice's only Food, Gingerbrute, from being sacrificed, so with an empty graveyard Thornvault Forager's forage can't be paid",
+  "note": "The Forager offers only its printed {G}: a payable forage would raise a choice of mana ability.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Thornvault Forager",
+            "label": "forager",
+            "ready": true
+          },
+          {
+            "card": "Gingerbrute",
+            "label": "ginger"
+          },
+          {
+            "card": "Assault Suit",
+            "label": "suit",
+            "attached": "ginger"
+          }
+        ],
+        "graveyard": []
+      },
+      {
+        "name": "bob"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $forager"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "ManaPool",
+          "player": "alice",
+          "is": [
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Green"
+              },
+              "tags": [
+                {
+                  "CardType": "Creature"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "card": "Gingerbrute",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    }
+  ]
+}
