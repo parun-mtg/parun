@@ -41,6 +41,10 @@
             "card": "Mountain",
             "label": "m1",
             "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
           }
         ],
         "hand": [
@@ -78,7 +82,12 @@
         "name": "alice"
       },
       {
-        "battlefield": [],
+        "battlefield": [
+          {
+            "card": "Nazgûl",
+            "label": "theirs"
+          }
+        ],
         "hand": [],
         "library": [
           {
@@ -111,7 +120,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "The new token makes the ninth Wraith",
+  "description": "The new token makes the ninth Wraith, and every Wraith you control is 9/9 until end of turn",
+  "note": "Alice's Bears are no Wraith and bob's Nazgûl is not hers, so both keep their size.",
   "timeline": [
     {
       "do": {
@@ -152,6 +162,86 @@
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$lord",
+          "power": 9,
+          "toughness": 9
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$w0",
+          "power": 9,
+          "toughness": 9
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$w6",
+          "power": 9,
+          "toughness": 9
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 2,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$theirs",
+          "power": 1,
+          "toughness": 2
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": []
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$w0",
+          "power": 1,
+          "toughness": 2
+        }
+      },
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }
