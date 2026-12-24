@@ -2302,14 +2302,17 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         --
         -- CR 603.10: activating looks back in time under no CR 603.10a-g
         -- exception, so a source the costs took away has nothing attached to
-        -- it once they are paid -- its characteristics are last known, its
-        -- attachments the board's (`unattachedIfGone`). Imprison's scenario
+        -- it once they are paid, while one that dies only afterwards (CR 704.3)
+        -- still has -- its characteristics are last known, its attachments the
+        -- event's board's (`attachedAtEvent`). The scenarios
         -- imprison-ignores-a-t-ability-whose-cost-sacrificed-the-enchanted-creature
-        -- proves it.
+        -- and
+        -- illusionists-bracers-copies-the-ability-whose-cost-leaves-walking-ballista-to-die
+        -- prove each.
         TriggerCondition.AbilityActivated f -> case event of
           GameEvent.AbilityActivated activated ->
             let activator = AbilityWasActivated.player activated
-                admits view = Filter.matches (activatorContext activator) (unattachedIfGone gs view) f
+                admits view = Filter.matches (activatorContext activator) (attachedAtEvent board atEvent gs view) f
              in case AbilityWasActivated.ability activated of
                   Just abilId -> Maybe.isJust (Game.lookupObject abilId gs) && admits (Projection.viewOfSpell activator abilId gs)
                   Nothing -> admits (Projection.viewOfUnstackedAbility activator (AbilityWasActivated.source activated) (AbilityWasActivated.facts activated) (AbilityWasActivated.activationCost activated) gs)
@@ -2457,19 +2460,12 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- counter's landing place by object id on a board where the watcher and the
         -- subject are two permanents.
         --
-        -- Read LIVE off the game as it stands, like a Matching Enters and unlike
-        -- Leaves: CR 708.8 leaves the permanent on the battlefield with its
-        -- normal copiable values restored, so there is nothing for CR 603.10a's
-        -- look-back to recover and the live read is what CR 603.10's first sentence
-        -- asks for. It is also the only read that can answer a narrowed form correctly
-        -- -- CR 708.2 gives a face-down permanent only the characteristics its listing
-        -- names and never the card's, so a Filter applied to the pre-turning object
-        -- would decline every "a Dragon is turned face up" there is.
-        --
-        -- viewWithLastKnown rather than viewOfObject: a permanent turned face up and
-        -- gone again before the CR 117.5 boundary is still read as it was on the
-        -- battlefield (CR 608.2h) instead of vanishing from the match. Nothing is a permanent that is gone AND filed no last known
-        -- information, about which no Filter can honestly answer.
+        -- Read off `board`, CR 603.10's battlefield immediately after the event
+        -- (Event.Binding.postEventView), as a Matching Enters is: before it, CR 708.2
+        -- shows none of the card's characteristics, and by the scan its new
+        -- protection may have shed an Aura (CR 704.5m). The scenarios
+        -- secret-plans-draws-though-turning-akroma-face-up-sheds-control-magic and
+        -- fatal-mutation-destroys-a-white-knight-whose-protection-sheds-it prove it.
         --
         -- The player who turned it is read against CR 109.5's "you" (Growing Dread's
         -- "whenever you turn"), not the permanent's controller: an effect can turn
@@ -2481,9 +2477,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
             PlayerRelation.holds (Game.teams gs) (TurnedFaceUpTrigger.player trigger) you (TurnedFaceUp.player t)
               && case TurnedFaceUpTrigger.permanent trigger of
                 ActingPermanent.Self -> TurnedFaceUp.object t == bearer
-                ActingPermanent.Matching f -> case Projection.viewWithLastKnown (TurnedFaceUp.object t) gs (TurnedFaceUp.object t) of
-                  Nothing -> False
-                  Just view -> Filter.matches bearerContext view f
+                ActingPermanent.Matching f -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs (TurnedFaceUp.object t))
           _ -> False
         -- CR 701.27f through CR 603.2: a Self subject is the permanent that
         -- transformed, and the names the event carries are what it turned INTO, which
@@ -2543,9 +2537,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- event" needs for a HasAttached, and viewWithLastKnownAnywhere so an attacher
         -- that has since left is still read (CR 608.2h).
         --
-        -- viewWithLastKnown rather than viewOfObject, a Matching TurnedFaceUp's reason:
-        -- a permanent that turned over and left before the CR 117.5 boundary is still
-        -- read as it was on the battlefield (CR 608.2h).
+        -- viewWithLastKnown rather than viewOfObject: a permanent that turned over and
+        -- left before the CR 117.5 boundary is still read as it was on the battlefield
+        -- (CR 608.2h).
         TriggerCondition.Transforms (TransformTrigger.MkTransformTrigger subject intoItself) -> case event of
           GameEvent.Transformed transformed ->
             (not intoItself || maybe False (\own -> not (Set.disjoint (Filter.names own) (PC.names (Transformed.characteristics transformed)))) (Projection.viewWithLastKnown bearer gs bearer)) && case subject of
@@ -2634,8 +2628,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- destination: an Equipment attached to nothing, or an Aura enchanting a player,
         -- has no host id to compare and answers False.
         --
-        -- A LIVE read, a Matching TurnedFaceUp's posture: nothing here is a zone
-        -- change, so CR 603.10a's look-back does not reach this condition, and the
+        -- A LIVE read: nothing here is a zone change, so CR 603.10a's look-back does
+        -- not reach this condition, and the
         -- attachment as it stands when the trigger is gathered is CR 603.2's own
         -- reading of "equipped creature".
         TriggerCondition.AttachedCreatureMentors -> case event of
@@ -2693,8 +2687,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           (CrewRole.Enlister, GameEvent.Enlisted ev) -> Enlisted.enlister ev == bearer
           _ -> False
         -- CR 702.112b: a permanent the Filter admits was given the renowned designation.
-        -- A Matching TurnedFaceUp's arm above, line for line, and for its reasons: the
-        -- permanent is read as it stands (viewWithLastKnown for CR 608.2h, a designation
+        -- The permanent is read as it stands (viewWithLastKnown for CR 608.2h, a designation
         -- being no zone change), and the bearer contributes only CR 109.5's perspective
         -- and the Filter.Context's source -- which is what makes Filter.IsSource the
         -- self-scoped reading.
@@ -3141,7 +3134,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- CR 701.3a read from the HOST (a Host end): something became attached to the
         -- BEARER, and the Filter narrows WHAT. Two questions, and the split is the condition's
         -- shape -- a bare id comparison for the host (a Self Enters) and a Filter
-        -- read for the attachment (a Matching TurnedFaceUp's arm), which is why the
+        -- read for the attachment (a Matching TurnedFaceUp's), which is why the
         -- condition carries one Filter and matches on two objects.
         --
         -- Recipient.objectOf and not equality on the whole Recipient: CR 701.3a's
@@ -3151,9 +3144,16 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- named the same way twice. A ToPlayer host has no object and declines here,
         -- which is right: the bearer of this condition is a permanent.
         --
-        -- viewWithLastKnown for a Matching TurnedFaceUp's reason -- an attachment that
-        -- is gone by the CR 117.5 boundary is still read as it was (CR 608.2h)
-        -- instead of vanishing from the match.
+        -- Every Attaches read is off `board`, CR 603.10's battlefield immediately
+        -- after the event (CR 603.2e), since what follows can move control or shed
+        -- an Aura before the scan. The scenarios
+        -- siona-makes-a-soldier-though-blue-ward-then-costs-her-controller-the-creature,
+        -- siona-makes-a-soldier-though-the-same-eureka-then-costs-her-controller-the-creature
+        -- and
+        -- siona-makes-one-soldier-when-eureka-gives-her-controller-the-creature-between-two-auras
+        -- prove it. The Neither end's context is framed on that game by the same rule,
+        -- which no scenario tells apart.
+        --
         -- CR 701.3a read from the ATTACHMENT (an Attachment end): the BEARER became
         -- attached, and the Filter narrows what it went ONTO. The Host end's mirror,
         -- and the two questions swap sides -- a bare id comparison for the attachment, a Filter
@@ -3165,13 +3165,11 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- not admit one anyway. That decline is what makes the host binding guaranteed
         -- given a match, which eventBindingSlots needs.
         --
-        -- viewWithLastKnown with the host as its OWN source, so CR 608.2h answers for a
-        -- host that is already gone by the CR 117.5 boundary.
         -- CR 701.3d read from the attachment (Unattaches): the BEARER became
         -- unattached, and the Filter narrows what it came OFF. Structurally the
         -- Attachment end with the other event, which is what the two rules are.
         --
-        -- viewWithLastKnown is load-bearing here rather than defensive: CR 701.3d
+        -- viewWithLastKnown, not the board after the event, is load-bearing: CR 701.3d
         -- counts the HOST leaving its zone as becoming unattached, so the ordinary case
         -- is a host that no longer exists, and CR 603.10c is the rule that says this
         -- ability looks back at it.
@@ -3188,7 +3186,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (AttachDirection.Attaches, GameEvent.BecameAttached a) -> Just (BecameAttached.attachment a, BecameAttached.host a)
                 (AttachDirection.Unattaches, GameEvent.BecameUnattached a) -> Just (BecameUnattached.attachment a, BecameUnattached.host a)
                 _ -> Nothing
-              admitsIn context g oid = maybe False (\view -> Filter.matches context view g) (Projection.viewWithLastKnown oid gs oid)
+              (framing, viewOf) = case direction of
+                AttachDirection.Attaches -> (atEvent, Event.Binding.postEventView board atEvent gs)
+                AttachDirection.Unattaches -> (gs, \oid -> Projection.viewWithLastKnown oid gs oid)
+              admitsIn context g oid = maybe False (\view -> Filter.matches context view g) (viewOf oid)
               admits = admitsIn bearerContext f
            in case link of
                 Nothing -> False
@@ -3196,7 +3197,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                   AttachmentEnd.Host -> Recipient.objectOf host == Just bearer && admits attachment
                   AttachmentEnd.Attachment -> attachment == bearer && maybe False admits (Recipient.objectOf host)
                   AttachmentEnd.Neither attaching ->
-                    let hostContext = Projection.framedByBindings gs (Binding.setAttachingObject attachment bindings) (Projection.sourceContext gs (Just you) bearer)
+                    let hostContext = Projection.framedByBindings framing (Binding.setAttachingObject attachment bindings) (Projection.sourceContext framing (Just you) bearer)
                      in admitsIn bearerContext attaching attachment && maybe False (admitsIn hostContext f) (Recipient.objectOf host)
         -- CR 123.3: a player the relation names put a sticker of one of these kinds
         -- on an object the filter admits, read as it is or as it last was.
@@ -3267,13 +3268,14 @@ leftPile gs bearer link arrived context = case Game.linkSeenBy bearer gs =<< lin
   Just l -> context {Filter.sourceExiled = Map.insert arrived l (Filter.sourceExiled context)}
   Nothing -> context
 
--- CR 603.10: an activated ability's view with its source's last-known
--- attachments dropped once the source has left, since nothing is attached to an
--- object that no longer exists after the activation. A live source's view
--- already reads the board's.
-unattachedIfGone :: GameState.GameState -> Filter.View -> Filter.View
-unattachedIfGone gs view =
-  let detach source = case Filter.identity source of
-        Just oid | Maybe.isNothing (Game.lookupObject oid gs) -> source {Filter.attachedViews = []}
+-- CR 603.10: an activated ability's view with its source's attachments as they
+-- stood immediately after the activation: the board sample's for a permanent on
+-- it, none for a source the costs had already taken away.
+attachedAtEvent :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> Filter.View -> Filter.View
+attachedAtEvent board atEvent gs view =
+  let attach source = case Filter.identity source of
+        Just oid
+          | Just candidate <- Map.lookup oid board -> source {Filter.attachedViews = Filter.attachedViews (Projection.sampledView board atEvent oid candidate gs)}
+          | Maybe.isNothing (Game.lookupObject oid atEvent) -> source {Filter.attachedViews = []}
         _ -> source
-   in view {Filter.abilitySource = fmap detach (Filter.abilitySource view)}
+   in view {Filter.abilitySource = fmap attach (Filter.abilitySource view)}
