@@ -187,7 +187,7 @@
     },
     {
       "turn": 1,
-      "step": "PrecombatMain",
+      "step": "EndStep",
       "player": "bob",
       "check": {
         "PowerToughness": {
