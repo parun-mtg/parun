@@ -5965,7 +5965,16 @@ afterDraws board slots pid oid paysMana components gs =
 -- rules charge {2} for. `manaActivationAdjustments` is the gather, and
 -- Cost.tapForManaWith charges the same total off the same one.
 manaActivations :: Mana.Capacity
-manaActivations measure pcs pid oid cost restrictions ability gs = manaActivationsGiven (PlayerEffect.applying pid gs) measure pcs pid oid cost restrictions ability gs
+manaActivations = regathering (\measure pcs pid oid cost restrictions ability gs -> manaActivationsGiven (PlayerEffect.applying pid gs) measure pcs pid oid cost restrictions ability gs)
+
+-- This capacity, which answers Mana.ForSupplyOn out of what that board holds.
+regathering :: Mana.Capacity -> Mana.Capacity
+regathering capacity measure = case measure of
+  Mana.ForSupplyOn pid board ->
+    let (pcs, off) = Projection.projectBoard board
+     in manaActivationsFor (Projection.controlGrants board) (ActivationProhibition.gathered board) (PlayerEffect.applying pid board) pcs off pid board Mana.ForSupply
+  Mana.ForOffer -> capacity measure
+  Mana.ForSupply -> capacity measure
 
 -- The same capacity given the player effects the CALLER has already gathered.
 -- `manaActivationAdjustments` is a walk of everything in play asking each what
@@ -5985,7 +5994,7 @@ manaActivations measure pcs pid oid cost restrictions ability gs = manaActivatio
 -- Each row carries the SOURCE that printed it, which the gather under this needs
 -- and no reader here reads: see Parun.Engine.PlayerEffect.matchesObjectFrom.
 manaActivationsGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Mana.Capacity
-manaActivationsGiven effects measure pcs pid oid cost restrictions ability gs =
+manaActivationsGiven effects = regathering $ \measure pcs pid oid cost restrictions ability gs ->
   manaActivationsFor (Projection.controlGrants gs) (ActivationProhibition.gathered gs) effects pcs (Projection.projectOffBoard gs) pid gs measure pcs pid oid cost restrictions ability gs
 
 -- The same capacity given the board walks a mana-source sweep would otherwise
@@ -6002,7 +6011,7 @@ manaActivationsGiven effects measure pcs pid oid cost restrictions ability gs =
 -- (Mana.supplyCapacity), which never reads it.
 manaActivationsFor :: [Projection.ControlGrant] -> [(ObjectId.ObjectId, [(TextWord.TextWord, TextWord.TextWord)], ActivationProhibition.Type.ActivationProhibition)] -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Mana.Capacity
 manaActivationsFor grants rows effects pcs off pid gs =
-  let capacity = manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs off pid gs)
+  let capacity = regathering (manaActivationsOn grants rows effects (Mana.supplySourcesGiven capacity grants pcs off pid gs))
    in capacity
 
 -- The same capacity given that sweep, `sources`, which MUST be
@@ -6016,6 +6025,7 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
       counted = case measure of
         Mana.ForOffer -> effects
         Mana.ForSupply -> always
+        Mana.ForSupplyOn _ _ -> always
       adjustments = manaActivationAdjustmentsGiven counted pid ability oid gs
       riderGrants = PlayerEffect.keywordRiderGrantsGiven effects (ActivatedAbility.keyword =<< ability) oid gs
       -- The COMPONENT half of CR 601.2f, applied here so every conjunct below
@@ -6049,10 +6059,13 @@ manaActivationsOn grants rows effects sources measure pcs pid oid printedCost re
         Mana.ForSupply
           | Foldable.null nth || reduced == charged -> []
           | otherwise -> reduced
+        Mana.ForSupplyOn _ _ -> []
       reduced = chargedUnder (manaActivationAdjustmentsGiven effects pid ability oid gs)
       payable = case measure of
         Mana.ForOffer -> Foldable.any (\(counters, claims) -> manaPartPayable sources pcs charged pid oid (ActivatedAbility.name =<< ability) (manaAbilityNarrowing ability) cost counters claims gs) (ways (Cost.mana cost))
-        Mana.ForSupply -> Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const (board, gs)))
+        Mana.ForSupply -> supplied
+        Mana.ForSupplyOn _ _ -> supplied
+      supplied = Maybe.isJust (Cost.mana cost) && Maybe.isJust (under (const (board, gs)))
       board = Snapshot.onDemand gs
       under = payableUnder [] board Map.empty pid oid (Cost.components cost) gs
       -- The claims of the components on each board they can be paid on: this one,
@@ -6724,10 +6737,12 @@ supplyManaSourcesGiven capacity = Mana.supplySourcesGiven (stackedManaActivation
 -- payment agree because this function states exactly the move between them.
 stackedManaActivations :: Mana.Capacity -> Mana.Capacity
 stackedManaActivations capacity =
-  let stackedAt measure pcs pid oid cost restrictions ability gs =
-        if Foldable.any ActivationRestriction.needsEmptyStack restrictions
-          then Mana.noActivations
-          else capacity measure pcs pid oid cost restrictions ability gs
+  let stackedAt measure =
+        let measured = capacity measure
+         in \pcs pid oid cost restrictions ability gs ->
+              if Foldable.any ActivationRestriction.needsEmptyStack restrictions
+                then Mana.noActivations
+                else measured pcs pid oid cost restrictions ability gs
    in midPayment stackedAt
 
 -- CR 602.5e inside CR 605.3a's payment windows: a route whose rider keeps it to
@@ -6737,10 +6752,12 @@ stackedManaActivations capacity =
 -- its "unless any player pays {1}" from leaving a payment short: the mana a
 -- paid gate withholds was never counted as supply and never offered mid-payment.
 midPayment :: Mana.Capacity -> Mana.Capacity
-midPayment capacity measure pcs pid oid cost restrictions ability gs =
-  if Foldable.any ActivationRestriction.refusedMidPayment restrictions
-    then Mana.noActivations
-    else capacity measure pcs pid oid cost restrictions ability gs
+midPayment capacity measure =
+  let measured = capacity measure
+   in \pcs pid oid cost restrictions ability gs ->
+        if Foldable.any ActivationRestriction.refusedMidPayment restrictions
+          then Mana.noActivations
+          else measured pcs pid oid cost restrictions ability gs
 
 -- The same question given a board the CALLER has already walked; handing the
 -- board in changes no answer. Build `sources` with supplyManaSourcesGiven

@@ -16,6 +16,21 @@
           {
             "card": "Heartstone",
             "label": "heartstone"
+          },
+          {
+            "card": "Island",
+            "label": "i1",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i2",
+            "ready": true
+          },
+          {
+            "card": "Island",
+            "label": "i3",
+            "ready": true
           }
         ],
         "hand": [
@@ -70,7 +85,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 602.5b Shire Scarecrow is activated once each turn, whatever it costs beside Heartstone and after it",
-  "note": "Skyseer's Chariot makes it {3} and Heartstone {2}: Krark-Clan Ironworks could pay for one with Heartstone and for one without, but its ability allows one, so {W}{W} is not there and {2}{W} is.",
+  "note": "Skyseer's Chariot makes it {3} and Heartstone {2}: the Islands and Krark-Clan Ironworks could pay for one with Heartstone and for one without, but its ability allows one, so {W}{W} is not there and {2}{W} is.",
   "timeline": [
     {
       "do": {
@@ -109,7 +124,10 @@
             "Pass",
             "Cast $griffin",
             "ActivateManaAbility $ironworks",
-            "ActivateManaAbility $shire"
+            "ActivateManaAbility $shire",
+            "ActivateManaAbility $i1",
+            "ActivateManaAbility $i2",
+            "ActivateManaAbility $i3"
           ],
           "of": "Offered",
           "player": "alice"

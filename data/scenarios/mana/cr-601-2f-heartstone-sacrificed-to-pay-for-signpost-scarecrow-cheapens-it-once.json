@@ -1,0 +1,88 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Krark-Clan Ironworks",
+            "label": "ironworks"
+          },
+          {
+            "card": "Signpost Scarecrow",
+            "label": "s1",
+            "ready": true
+          },
+          {
+            "card": "Heartstone",
+            "label": "heartstone"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Armored Warhorse",
+            "label": "warhorse"
+          },
+          {
+            "card": "Benalish Marshal",
+            "label": "marshal"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2f Heartstone sacrificed to Krark-Clan Ironworks cheapens Signpost Scarecrow's activation begun beside it and no later one",
+  "note": "Keeping Heartstone, Krark-Clan Ironworks makes {C}{C} for two activations at {1}; sacrificing it, one costs {1} and the rest {2}. Either way two {W} is the most.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $warhorse",
+            "ActivateManaAbility $ironworks",
+            "ActivateManaAbility $s1"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

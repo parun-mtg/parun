@@ -18,6 +18,11 @@
             "card": "Signpost Scarecrow",
             "label": "s1",
             "ready": true
+          },
+          {
+            "attached": "s1",
+            "card": "Assault Suit",
+            "label": "suit1"
           }
         ],
         "hand": [
@@ -85,7 +90,7 @@
       }
     }
   ],
-  "note": "The activation begun with Agatha there costs {1}, paid with one of Phyrexian Tower's {B}{B}; the next costs {2} (CR 605.3c). So {W}{B} is there and {W}{W} is not. The sibling has two Scarecrows.",
+  "note": "The activation begun with Agatha there costs {1}, paid with one of Phyrexian Tower's {B}{B}; the next costs {2} (CR 605.3c). So {W}{B} is there and {W}{W} is not. Assault Suit keeps the Scarecrow itself from Phyrexian Tower. The sibling has two Scarecrows.",
   "timeline": [
     {
       "check": {
@@ -98,19 +103,6 @@
           ],
           "of": "Offered",
           "player": "alice"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseSacrifices",
-          "with": [
-            "$agatha"
-          ]
         }
       },
       "player": "alice",

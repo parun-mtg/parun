@@ -214,7 +214,10 @@ inFlightRoute inFlight oid ability = Set.member (oid, ability) inFlight
 data Measure
   = ForOffer
   | ForSupply
-  deriving (Bounded, Enum, Eq, Ord, Show)
+  | -- | ForSupply for this player on a board other than the one the capacity's
+    -- caller gathered its effects from: that board less a permanent holding one
+    -- (`sweepWithout`). Applied to this alone it gathers once for every route.
+    ForSupplyOn PlayerId.PlayerId GameState.GameState
 
 -- The same question asked by the SUPPLY WALK rather than at the offer: what one
 -- activation of this route puts on a board, with the mana CR 602.2b makes that
@@ -4455,7 +4458,12 @@ sweepGiven capacity effects grants pcs off pid gs =
       without gone =
         let left = Foldable.foldl' (\board oid -> Entry.endLapsed (Leave.leaveTheGame board board oid)) gs gone
             (pcs', off') = Projection.projectBoard left
-         in sweepGiven capacity (PlayerEffect.applying pid left) (Projection.controlGrants left) pcs' off' pid left
+            regathered = capacity (ForSupplyOn pid left)
+            afresh measure = case measure of
+              ForOffer -> capacity ForOffer
+              ForSupply -> regathered
+              ForSupplyOn _ _ -> capacity measure
+         in sweepGiven afresh (PlayerEffect.applying pid left) (Projection.controlGrants left) pcs' off' pid left
    in MkSweep
         { sweepIds = swept <> Map.keys others,
           sweepMeasured = zipWith (\oid routes -> routes <> Map.findWithDefault [] oid turning) swept unturned <> Map.elems others,
