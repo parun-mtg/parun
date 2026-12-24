@@ -186,6 +186,7 @@ import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Diff as Diff
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
@@ -1673,6 +1674,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "Turn 2 began.") (said 2))) "only the newest"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "began.") (said 0))) "none since"
     Spec.assertBool s (not (Text.isInfixOf (Text.pack "began.") (said 3))) "nor before the seat ever decided"
+
+  Spec.it s "a seat a bot took over since the seat last decided is said above the prompt and while others decide, by the seat's name, and kept in the log" $ do
+    let request = requestFor (Setup.emptyGame S.bothPlayers) (Prompt.ChooseAction (Decider.MkDecider S.alice) S.alice [Action.Pass])
+        called = Naming.MkNaming (Map.singleton S.bob (Text.pack "Maya"))
+        line = Text.pack "A bot now plays Maya's seat."
+        screen fresh' = Question.Web.blank {Question.Web.logged = Seq.fromList [Log.MkTurn 1 S.bob, Log.MkChanged (Change.MkBotSeated S.bob)], Question.Web.fresh = fresh'}
+        times shown = Text.count line (Html.content shown)
+        asked = times . Question.Web.view called request . screen
+        -- The recent log and the whole one say it besides.
+        inLog = asked 0
+    Spec.assertBool s (inLog > 0) "in the log"
+    Spec.assertEqWith s "asked" (asked 1) (inLog + 1)
+    Spec.assertEqWith s "watching" (fmap times (Question.Web.watching called (Just S.alice) [S.bob] False request (screen 1))) (Just (inLog + 1))
 
   Spec.it s "CR 103.1 full control asks who of three seats takes the first turn, each seat a button" $ do
     let asked = bare (Text.pack "ChooseStarter") starters

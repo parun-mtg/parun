@@ -28,6 +28,7 @@ import qualified Parun.Types.PlayerView as PlayerView
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Mana as Mana
@@ -42,6 +43,8 @@ data Entry
     MkEvent Weight Text.Text
   | -- | CR 605.1a: a run of one player's mana abilities, by their sources' names.
     MkMana PlayerId.PlayerId [Text.Text]
+  | -- | Who plays a seat changed.
+    MkChanged Change.Change
   deriving (Eq, Show)
 
 data Weight
@@ -136,6 +139,7 @@ sentence naming viewer entry = case entry of
   MkTurn n active -> Text.pack ("Turn " <> show n <> ": ") <> (if active == viewer then Text.pack "your turn" else Wording.player naming active <> Text.pack "'s turn")
   MkEvent _ t -> t
   MkMana pid sources -> Wording.gotMana naming (Just viewer) pid sources
+  MkChanged change -> Change.sentence naming change
 
 -- | The entries less each heading with no event under it: a turn nothing
 -- has happened in yet, or one whose events a cut left out.
@@ -149,6 +153,7 @@ isTurn entry = case entry of
   MkTurn _ _ -> True
   MkEvent _ _ -> False
   MkMana _ _ -> False
+  MkChanged _ -> False
 
 -- | The last entry logged that is neither a heading nor minor.
 latest :: Seq.Seq Entry -> Maybe Entry
@@ -179,6 +184,7 @@ item naming viewer linked fresh entry =
         MkTurn _ _ -> Element.el "li" ["turn"] [] [Element.text (sentence naming viewer entry)]
         MkEvent w t -> said (w == MkMinor) t
         MkMana _ _ -> said False (sentence naming viewer entry)
+        MkChanged _ -> said False (sentence naming viewer entry)
 
 -- | Entries in the order given, each beside its place in the log, as a list
 -- per turn under that turn's heading ("Turn 5 · You"), a turn with no
@@ -195,6 +201,7 @@ grouped naming viewer linked lit entries =
         MkTurn n active -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (Text.pack ("Turn " <> show n <> " \x00b7 ") <> (if active == viewer then Text.pack "You" else Wording.player naming active))]]
         MkEvent _ _ -> []
         MkMana _ _ -> []
+        MkChanged _ -> []
       run items = case items of
         (_, i, first) : _ ->
           [ ( Text.pack (show i),

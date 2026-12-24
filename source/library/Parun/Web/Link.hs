@@ -29,6 +29,7 @@ import qualified Parun.Engine.PlayerView as PlayerView.Engine
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
+import qualified Parun.Json.Pair as Pair
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
@@ -54,10 +55,12 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Web.BotSettings as BotSettings
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Name as Name
+import qualified Parun.Web.Rejoin as Rejoin
 import qualified Parun.Web.Replay as Web.Replay
 import qualified Parun.Web.Route as Route
 
@@ -92,6 +95,8 @@ data Message
     -- (Parun.Web.Question.decisive), whoever is asked, or leaving a game of
     -- more, or a subgame, at a priority (Parun.Web.Question.atPriority).
     MkConcede
+  | -- | Who plays another seat changed.
+    MkChanged Change.Change
   | -- | The game ended: the guest's ending, its log and life trail built
     -- from what the host sent its seat (seeing), which a page that reloaded
     -- lost.
@@ -185,6 +190,7 @@ encode build message =
         MkDeciding seat shown depth clocks -> ("deciding", [Value.pair "seat" (Value.integer (toInteger (PlayerId.unwrap seat))), Value.pair "view" (Codec.encode Codec.PlayerView.codec shown), Value.pair "depth" (Codec.encode Common.natural depth), Value.pair "clocks" (Codec.encode banksCodec clocks)])
         MkAnswer reply -> ("answer", [Value.pair "reply" (Codec.Reply.toValue reply)])
         MkConcede -> ("concede", [])
+        MkChanged change -> ("changed", [Value.pair "change" (Codec.encode Change.codec change)])
         MkEnd ending' ->
           ( "end",
             [ Value.pair "verdict" (Codec.encode Ending.verdictCodec (Ending.verdict ending')),
@@ -240,6 +246,7 @@ decode build line =
           "deciding" -> MkDeciding <$> (Common.field "seat" pairs >>= Common.asInteger >>= natural) <*> (Common.field "view" pairs >>= Codec.decode Codec.PlayerView.codec) <*> (Common.field "depth" pairs >>= Codec.decode Common.natural) <*> clocks
           "answer" -> MkAnswer <$> (Common.field "reply" pairs >>= Codec.Reply.fromValue)
           "concede" -> Right MkConcede
+          "changed" -> MkChanged <$> (Common.field "change" pairs >>= Codec.decode Change.codec)
           "end" ->
             fmap MkEnd $
               Ending.MkEnding
@@ -259,12 +266,14 @@ entryValue e = case e of
   Log.MkTurn n active -> Value.object [Value.pair "turn" (Value.integer (toInteger n)), Value.pair "active" (Codec.encode Codec.PlayerId.codec active)]
   Log.MkEvent weight said -> Value.object [Value.pair "event" (Value.text said), Value.pair "minor" (Value.boolean (weight == Log.MkMinor))]
   Log.MkMana pid sources -> Value.object [Value.pair "mana" (Codec.encode Codec.PlayerId.codec pid), Value.pair "from" (Value.array (fmap Value.text sources))]
+  Log.MkChanged change -> Value.object [Value.pair "changed" (Codec.encode Change.codec change)]
 
 -- | A log entry from the wire (entryValue).
 entryOf :: Value.Value -> Either Text.Text Log.Entry
 entryOf value = do
   fields <- Common.asObject value
   case (Common.optionalField "pregame" fields, Common.optionalField "turn" fields, Common.optionalField "mana" fields) of
+    _ | Just change <- Common.optionalField "changed" fields -> Log.MkChanged <$> Codec.decode Change.codec change
     (Just _, _, _) -> Right Log.MkPregame
     (Nothing, Just n, _) -> Log.MkTurn <$> Codec.decode Common.natural n <*> (Common.field "active" fields >>= Codec.decode Codec.PlayerId.codec)
     (Nothing, Nothing, Just pid) -> Log.MkMana <$> Codec.decode Codec.PlayerId.codec pid <*> (Common.field "from" fields >>= Common.asArray >>= traverse Common.asText)
@@ -318,10 +327,12 @@ data Channel m = MkChannel
 -- closes, `rejoin` connects it anew and the guest is sent `places`, the
 -- match-up its history names, without the options, which a game under way
 -- has no use for, its seat with what `seen` says it has seen, and the
--- request again, which a guest whose page reloaded needs all of; the
--- end of input, which stops the game, only where it does not.
-remote :: (Monad m) => m Bool -> [Place] -> m Ending.Seen -> m Banks -> m (Maybe (Either Text.Text R.Reply)) -> Channel m -> Protocol.Exchange m
-remote rejoin places seen clocks conceded channel request =
+-- request again, which a guest whose page reloaded needs all of. Where it
+-- does not, the end of input: `handOver` run first where the seat is a
+-- bot's from now on, which answers the request (Command.answerer), and else
+-- the game stops.
+remote :: (Monad m) => m Rejoin.Outcome -> [Place] -> m Ending.Seen -> m Banks -> m (Maybe (Either Text.Text R.Reply)) -> m () -> Channel m -> Protocol.Exchange m
+remote rejoin places seen clocks conceded handOver channel request =
   let asked = clocks >>= send channel . MkAsk request >> replied
       replied = do
         heard <- receive channel
@@ -330,8 +341,11 @@ remote rejoin places seen clocks conceded channel request =
           Just MkConcede -> conceded >>= maybe replied (pure . Just)
           Just _ -> replied
           Nothing -> do
-            back <- rejoin
-            if back then seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Question.seat (Request.question request)) seen') >> asked else pure Nothing
+            outcome <- rejoin
+            case outcome of
+              Rejoin.MkBack -> seen >>= \seen' -> send channel (MkMatchup places []) >> send channel (MkStart (Question.seat (Request.question request)) seen') >> asked
+              Rejoin.MkGivenUp -> pure Nothing
+              Rejoin.MkHandedOver -> Nothing <$ handOver
    in asked
 
 -- | This seat's view of the game as it ended, holding what happened after
@@ -380,10 +394,14 @@ deciding decides = Command.asking (\decider gs depth -> Foldable.traverse_ (\sea
 -- way: a request is answered through `local`, its reply what to send back;
 -- the end is said; whose decision the game waits on is shown, on the board
 -- as the guest's seat then sees it, at that depth, with the clocks then;
+-- a change of who plays a seat is logged, one missed while the channel was
+-- down read off the match-up told as the guest rejoined ('changesTo');
 -- anything else is ignored.
 data Heard
   = MkReply Message
   | MkWaitingOn PlayerId.PlayerId PlayerView.PlayerView Natural.Type.Natural Banks
+  | MkNoted Change.Change
+  | MkSeating [Place]
   | MkEnded Ending.Ending
   | MkIgnored
   deriving (Eq, Show)
@@ -397,20 +415,60 @@ guest :: (Monad m) => (Banks -> Protocol.Exchange m) -> Message -> m Heard
 guest local message = case message of
   MkAsk request clocks -> maybe MkIgnored (either (const MkIgnored) (MkReply . MkAnswer)) <$> local clocks request
   MkEnd ending' -> pure (MkEnded ending')
+  MkChanged change -> pure (MkNoted change)
+  MkMatchup places _ -> pure (MkSeating places)
   MkDeciding seat shown depth clocks -> pure (MkWaitingOn seat shown depth clocks)
   _ -> pure MkIgnored
+
+-- | The places with these seats a bot's, taken over from their players.
+botted :: Set.Set PlayerId.PlayerId -> [Place] -> [Place]
+botted handed = zipWith (\n p -> if Set.member (PlayerId.MkPlayerId n) handed then p {bot = True, ready = Nothing} else p) [0 ..]
+
+-- | The places after a change of who plays a seat.
+changedBy :: Change.Change -> [Place] -> [Place]
+changedBy change = case change of
+  Change.MkBotSeated seat -> botted (Set.singleton seat)
+
+-- | The changes that make the seats of `before` those of `after`: each a bot
+-- took over.
+changesTo :: [Place] -> [Place] -> [Change.Change]
+changesTo after before = do
+  (n, now, was) <- List.zip3 [0 ..] after before
+  Monad.guard (bot now && not (bot was))
+  pure (Change.MkBotSeated (PlayerId.MkPlayerId n))
+
+-- | A line of a kept game past its first ('saved').
+data Step
+  = -- | A seat's reply.
+    MkReplied R.Reply
+  | -- | This seat a bot's from here on, which plays so (Parun.Play.Opponent).
+    MkHanded PlayerId.PlayerId (Difficulty.Difficulty, Persona.Persona)
+  deriving (Eq, Show)
+
+-- | The seats a bot took over before the next reply, each with how it
+-- plays, and the steps from that reply on.
+handovers :: [Step] -> ([(PlayerId.PlayerId, (Difficulty.Difficulty, Persona.Persona))], [Step])
+handovers left = case left of
+  MkHanded seat how : rest -> let (more, after) = handovers rest in ((seat, how) : more, after)
+  _ -> ([], left)
+
+-- | The next reply, if it is the next step, and the steps after it.
+nextReply :: [Step] -> (Maybe R.Reply, [Step])
+nextReply left = case left of
+  MkReplied reply : rest -> (Just reply, rest)
+  _ -> (Nothing, left)
 
 -- | A game as the page playing it keeps it (the host's, for a game with
 -- guests), to pick it up after a reload (Protocol.resumed): its seed, where
 -- it began, how each bot plays by its slot (Parun.Play.Opponent;
--- Lobby.botAt), every reply so far, each with every timed seat's time
--- left once it was made, and the clock running as the page was left, if
+-- Lobby.botAt), every step so far, each with every timed seat's time
+-- left once it was made (Parun.Web.Clock.allBanks), and the clock running as the page was left, if
 -- one was and no reply followed (Parun.Web.Clock.resumed).
 data Saved = MkSaved
   { seed :: Key.Type.Key,
     origin :: Origin,
     bots :: Map.Map Int (Difficulty.Difficulty, Persona.Persona),
-    replies :: [(R.Reply, Banks)],
+    steps :: [(Step, Banks)],
     running :: Maybe Clock.Kept
   }
   deriving (Eq, Show)
@@ -468,7 +526,11 @@ fillingAt game seat = Map.findWithDefault defaultFilling seat (fillings game)
 -- | The game with each seat an invited player fills filled by
 -- 'defaultFilling' instead.
 uninvited :: PlayedOn -> PlayedOn
-uninvited game = game {fillings = Map.filter (/= MkFilledByInvite) (fillings game)}
+uninvited game = withBots (Map.keysSet (Map.filter (== MkFilledByInvite) (fillings game))) game
+
+-- | The game with each of these seats filled by 'defaultFilling' instead.
+withBots :: Set.Set PlayerId.PlayerId -> PlayedOn -> PlayedOn
+withBots handed game = game {fillings = Map.withoutKeys (fillings game) handed}
 
 -- | A filling as a saved game names it: here, yours, goldfish, invited, or a bot as
 -- bot, its difficulty and its persona (Parun.Play.Opponent), dash-separated.
@@ -517,7 +579,7 @@ data Sitting
   deriving (Eq, Ord, Show)
 
 -- | A saved game as the page keeps it, stamped with the build that played
--- it: a line for the game, then one per reply (savedReply), so a reply is
+-- it: a line for the game, then one per step (savedStep), so a step is
 -- kept by adding its line, and last the clock running (savedRunning), if
 -- any. A replay played on is kept by its route (Parun.Web.Route) and its
 -- seating.
@@ -552,27 +614,37 @@ saved build game =
                 "bots"
                 ( Value.array
                     ( do
-                        (i, (level, style)) <- Map.toList (bots game)
-                        pure (Value.object [Value.pair "slot" (Value.integer (toInteger i)), Value.pair "difficulty" (Value.string (fst (Opponent.difficultyName level))), Value.pair "persona" (Value.string (fst (Opponent.personaName style)))])
+                        (i, how) <- Map.toList (bots game)
+                        pure (Value.object (Value.pair "slot" (Value.integer (toInteger i)) : styleFields how))
                     )
                 )
             ]
               <> begun
           )
-   in Text.intercalate (Text.pack "\n") (Common.render header : fmap savedReply (replies game) <> foldMap (pure . savedRunning) (running game))
+   in Text.intercalate (Text.pack "\n") (Common.render header : fmap savedStep (steps game) <> foldMap (pure . savedRunning) (running game))
+
+-- | How a bot plays, as a saved game keeps it.
+styleFields :: (Difficulty.Difficulty, Persona.Persona) -> [Pair.Pair Value.Value]
+styleFields (level, style) = [Value.pair "difficulty" (Value.string (fst (Opponent.difficultyName level))), Value.pair "persona" (Value.string (fst (Opponent.personaName style)))]
 
 -- | Each seat's name as a saved game keeps it, by seat, a typed one too,
 -- since the page keeps it.
 namesValue :: [Maybe Name.Name] -> Value.Value
 namesValue = Value.array . fmap (maybe Value.null (Value.text . Name.text))
 
--- | A reply's line in a saved game, with the time banks then.
-savedReply :: (R.Reply, Banks) -> Text.Text
-savedReply (reply, clocks) = Common.render (Value.object [Value.pair "reply" (Codec.Reply.toValue reply), Value.pair "clocks" (Codec.encode banksCodec clocks)])
+-- | A step's line in a saved game, with the time banks then. A handover's
+-- starts as page.js's keepGame reads it, which keeps it where a reply is
+-- taken back.
+savedStep :: (Step, Banks) -> Text.Text
+savedStep (step, clocks) =
+  let said = case step of
+        MkReplied reply -> Value.pair "reply" (Codec.Reply.toValue reply)
+        MkHanded seat how -> Value.pair "handover" (Value.object (Value.pair "seat" (Codec.encode Codec.PlayerId.codec seat) : styleFields how))
+   in Common.render (Value.object [said, Value.pair "clocks" (Codec.encode banksCodec clocks)])
 
 -- | The running clock's line in a saved game (Parun.Web.Clock.Kept), which
 -- the page adds, stamped with when it was left, as it hides or unloads
--- (page.js), and drops as the next reply is added.
+-- (page.js), and drops as the next step is added.
 savedRunning :: Clock.Kept -> Text.Text
 savedRunning kept =
   Common.render . Value.object . pure . Value.pair "running" . Value.object $
@@ -595,16 +667,19 @@ unsaved build kept =
         started <- Common.field "started" fields >>= Common.asInteger
         leaving <- traverse Common.asInteger (Common.optionalField "left" fields)
         pure (Clock.MkKept seat' (Natural.toDouble bank / 1000) started leaving)
-      replyOf fields = (,) <$> (Common.field "reply" fields >>= Codec.Reply.fromValue) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
+      stepOf fields = (,) <$> maybe (MkReplied <$> (Common.field "reply" fields >>= Codec.Reply.fromValue)) handedOf (Common.optionalField "handover" fields) <*> (Common.field "clocks" fields >>= Codec.decode banksCodec)
       seat value = do
         fields <- Common.asObject value
         (,) <$> (Common.field "deck" fields >>= Common.asText) <*> (Common.field "list" fields >>= Common.asText)
       styleOf value = do
         fields <- Common.asObject value
         i <- Common.field "slot" fields >>= Common.asInteger >>= maybe (Left (Text.pack "not a slot")) Right . Integer.toInt
-        level <- Common.field "difficulty" fields >>= Common.asText >>= named "a difficulty" Opponent.difficultyName
-        style <- Common.field "persona" fields >>= Common.asText >>= named "a persona" Opponent.personaName
-        pure (i, (level, style))
+        how <- howOf fields
+        pure (i, how)
+      howOf fields = (,) <$> (Common.field "difficulty" fields >>= Common.asText >>= named "a difficulty" Opponent.difficultyName) <*> (Common.field "persona" fields >>= Common.asText >>= named "a persona" Opponent.personaName)
+      handedOf value = do
+        fields <- Common.asObject value
+        MkHanded <$> (Common.field "seat" fields >>= Codec.decode Codec.PlayerId.codec) <*> howOf fields
       replayedFrom header value = do
         route <- Common.asText value
         case Route.parse route of
@@ -646,6 +721,6 @@ unsaved build kept =
           let (answered, final) = case List.unsnoc lines' of
                 Just (before, end) | Just ran <- Common.optionalField "running" end -> (before, Just ran)
                 _ -> (lines', Nothing)
-          answers <- traverse replyOf answered
+          answers <- traverse stepOf answered
           pending <- traverse runningOf final
           pure (MkSaved key begun (Map.fromList styles) answers pending)

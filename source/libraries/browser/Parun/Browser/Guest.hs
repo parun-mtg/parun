@@ -9,6 +9,7 @@ module Parun.Browser.Guest where
 
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.IORef as IORef
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -38,12 +39,13 @@ import qualified Parun.Web.Seat as Seat
 -- as the seat's time ran out, say), a card tapped showing its text through
 -- `lookUp`, the home screen through `leave`, a concession sent to the host
 -- at once, whether the seat is asked or not, the log starting from what the
--- host says the seat has `seen`, the clocks running as the host last said;
+-- host says the seat has `seen`, the clocks running as the host last said,
+-- each change of who plays a seat logged and kept in `placesRef`, the match-up;
 -- how it came out. Once the channel closes, `rejoin` connects it anew, and
 -- the game goes on as the host asks again; it stops where `rejoin` does not
 -- connect.
-play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
-play page lookUp levelRef channel link rejoin called seat seen leave = do
+play :: (Stack.HasCallStack) => Browser.Page Screen.Event -> (CardName.CardName -> Either InvalidCorpus.InvalidCorpus (Maybe Card.Card)) -> IORef.IORef Web.Question.Level -> Link.Channel IO -> Int -> IO Bool -> Naming.Naming -> PlayerId.PlayerId -> Ending.Seen -> IORef.IORef [Link.Place] -> (Maybe PlayerView.PlayerView -> IO Hotseat.Leave) -> IO Ending.Played
+play page lookUp levelRef channel link rejoin called seat seen placesRef leave = do
   seatRef <- IORef.newIORef . Seat.newSeat called seat seen =<< IORef.readIORef levelRef
   Hotseat.keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure Ending.MkAbandoned) $ do
     -- The seat the host last said decides, until the guest's own is asked.
@@ -72,6 +74,9 @@ play page lookUp levelRef channel link rejoin called seat seen leave = do
           s <- PlayerView.seats shown
           Monad.guard (SeatView.player s /= seat)
           pure (SeatView.player s)
+        noted changes = Foldable.for_ changes $ \change -> do
+          IORef.modifyIORef' placesRef (Link.changedBy change)
+          IORef.modifyIORef' seatRef (Seat.note change seat)
         loop = do
           deciding <- IORef.readIORef decidingRef
           heard <- Hotseat.awaiting lookUp page seatRef leave concede (\state -> maybe (others state) pure deciding) (Link.receive channel)
@@ -87,5 +92,7 @@ play page lookUp levelRef channel link rejoin called seat seen leave = do
                 -- The host's, which holds what this page did not see: the
                 -- killing blow, and the game before a reload.
                 Link.MkEnded ending -> pure ending
+                Link.MkNoted change -> noted [change] >> loop
+                Link.MkSeating places -> IORef.readIORef placesRef >>= noted . Link.changesTo places >> loop
                 Link.MkIgnored -> loop
     Ending.MkFinished <$> loop

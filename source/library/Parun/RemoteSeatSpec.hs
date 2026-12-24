@@ -5,7 +5,8 @@
 -- invites and players here: games whose guests' seats are played from other
 -- pages, each over its own channel held in memory, the agreement that starts
 -- them, a game whose seats share the host's page, and a game on the
--- clocks (Parun.Web.Clock), and a seat leaving a subgame at once.
+-- clocks (Parun.Web.Clock), a seat leaving a subgame at once, and a dropped
+-- guest's seat handed to a bot.
 module Parun.RemoteSeatSpec where
 
 import qualified Control.Monad as Monad
@@ -46,6 +47,7 @@ import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.Difficulty as Difficulty
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Generator as Generator
 import qualified Parun.Types.Limits as Limits
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.Persona as Persona
@@ -66,6 +68,8 @@ import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Weights as Weights
+import qualified Parun.Web.BotSettings as BotSettings
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Html as Html
@@ -73,6 +77,7 @@ import qualified Parun.Web.Link as Link
 import qualified Parun.Web.Lobby as Lobby
 import qualified Parun.Web.Log as Log
 import qualified Parun.Web.Question as Question.Web
+import qualified Parun.Web.Rejoin as Rejoin
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "RemoteSeat" $ do
@@ -145,7 +150,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           Link.MkAsk {} -> True
           _ -> False
         wire = Link.MkChannel (\message -> State.modify' (fmap (<> [message]))) replies
-        (answered, (_, sent)) = State.runState (Link.remote (pure True) played (pure Ending.unseen) clocks (pure Nothing) wire request) (0, [])
+        (answered, (_, sent)) = State.runState (Link.remote (pure Rejoin.MkBack) played (pure Ending.unseen) clocks (pure Nothing) (pure ()) wire request) (0, [])
     Spec.assertEqWith s "answered" answered (Just (Right (R.Text (Text.pack "Play"))))
     Spec.assertEqWith s "the clocks with each request" sent [Link.MkAsk request (Map.fromList [(S.alice, 300), (S.bob, 60)]), Link.MkMatchup played [], Link.MkStart S.bob Ending.unseen, Link.MkAsk request (Map.fromList [(S.alice, 290), (S.bob, 60)])]
 
@@ -153,7 +158,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
     let request = Request.MkRequest Nothing (Question.MkQuestion S.bob (Text.pack "PlayOrDraw") (R.Array [R.Text (Text.pack "Play"), R.Text (Text.pack "Draw")]) Nothing Nothing) Nothing 0
         wire :: Link.Channel (State.State [Link.Message])
         wire = Link.MkChannel (const (pure ())) (State.state (\heard -> (Maybe.listToMaybe heard, drop 1 heard)))
-        answered = State.evalState (Link.remote (pure False) [] (pure Ending.unseen) (pure Map.empty) (pure (Just (Left (Text.pack "conceded")))) wire request)
+        answered = State.evalState (Link.remote (pure Rejoin.MkGivenUp) [] (pure Ending.unseen) (pure Map.empty) (pure (Just (Left (Text.pack "conceded")))) (pure ()) wire request)
     Spec.assertEqWith s "conceded" (answered [Link.MkReady True, Link.MkConcede, Link.MkAnswer (R.Text (Text.pack "Play"))]) (Just (Left (Text.pack "conceded")))
     Spec.assertEqWith s "replied" (answered [Link.MkAnswer (R.Text (Text.pack "Play")), Link.MkConcede]) (Just (Right (R.Text (Text.pack "Play"))))
 
@@ -186,7 +191,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         -- Waiting gives up once the deadline passed (Browser.within).
         within deadline decide = decide >>= \answered -> State.gets fst >>= \at -> pure (if at >= deadline then Nothing else Just answered)
         timed request = Clock.timed (State.gets fst) within (State.gets snd) (State.modify' . fmap) (const (pure ())) (seatOf request) onScreen request
-    (outcome, (_, after)) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob]))
+    (outcome, (_, after)) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob]))
     Spec.assertEqWith s "the game stops" (fmap fst outcome) (Left (Text.pack "end of input"))
     Spec.assertEqWith s "Player 2 out of time" (Clock.out after) (Just S.bob)
     Spec.assertEqWith s "each seat charged its own time" (Clock.left after, Clock.running after) (Map.fromList [(S.alice, 120), (S.bob, 0)], Nothing)
@@ -211,7 +216,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
           if out && Question.kind (Request.question request) == Text.pack "Concede"
             then pure (Just (Right (R.Text (Text.pack "Concedes"))))
             else Clock.timed (Trans.lift (State.gets fst)) within (Trans.lift (State.gets snd)) (Trans.lift . State.modify' . fmap) expire (seatOf request) onScreen request
-    let (outcome, (_, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob, S.carol]))
+    let (outcome, (_, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) timed (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (0 :: Double, Clock.starting (Just 2) (Set.fromList [S.alice, S.bob, S.carol]))
     case outcome of
       Right (Right (Result.Won winner, gs)) -> do
         Spec.assertBool s (winner /= S.bob) "a seat still playing wins"
@@ -248,7 +253,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
             _ -> do
               Monad.when (Maybe.isJust gone) (Trans.lift (State.put (gone, logged <> [(seatOf request, kindOf request, turnOf request)])))
               pure (Just (Right (answer request)))
-        (outcome, (left, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) exchange (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (Nothing, [])
+        (outcome, (left, after)) = State.runState (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) exchange (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known n)) [1, 2, 3])) (S.seeded 1) Map.empty Nothing (NonEmpty.fromList decks))) (Nothing, [])
         actions = do
           (seat, "ChooseAction", turn) <- after
           pure (seat, turn)
@@ -315,7 +320,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "a guest whose connection drops mid-game rejoins, is sent the match-up, its seat and the request again, and the game finishes" $ do
     -- A second round of turns: the guest rejoins past turn 1.
     matchup <- cut 8 <$> BotSpec.bears s registry
-    (outcome, wire) <- State.runStateT (hosted [S.bob] matchup) (MkWire Map.empty Map.empty Map.empty (Map.singleton S.bob 40) 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty)
+    (outcome, wire) <- State.runStateT (hosted [S.bob] matchup) (MkWire Map.empty Map.empty Map.empty (Map.singleton S.bob 40) 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty Map.empty)
     Spec.assertEqWith s "finished" (Monad.void outcome) (Right ())
     Spec.assertEqWith s "rejoined once" (rejoins wire) 1
     let firstTurn = fmap fst . Maybe.listToMaybe
@@ -340,7 +345,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
   Spec.it s "the match-up a game's guests are told again names every seat and none of its decks, each deck chosen, the bot's drawn, and coloured" $ do
     let seat name = (Text.pack name, Text.pack "20 Forest\n")
         seats = seat "sets/a/one" :| [(Text.pack "sets/a/two", Text.pack "Name: Kamahl's Temper\n20 Forest\n"), seat "sets/a/three"]
-        rematched = Lobby.rematch seats (Map.singleton 1 1) Map.empty
+        rematched = Lobby.rematch seats (Map.singleton 1 1) Set.empty Map.empty
         -- Decks this browser holds are coloured by name, a guest's by its list.
         named name = Map.findWithDefault Set.empty name (Map.fromList [(Text.pack "sets/a/one", Set.singleton Color.White), (Text.pack "sets/a/two", Set.singleton Color.Blue), (Text.pack "sets/a/three", Set.singleton Color.Black)])
         listed contents = if contents == Text.pack "20 Forest\n" then Set.singleton Color.Green else Set.empty
@@ -378,6 +383,52 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
       (fmap (\n -> n - k) (reverse (filter (\n -> n >= k) (searches whole))))
     Spec.assertEqWith s "keeps only the replies made after them, the bot's among them" (take k replies <> reverse (kept resumed)) replies
 
+  Spec.it s "a guest dropping at its own question whose seat is handed to a bot: the bot answers that same question and every later one, the dropped page sent nothing more, the seat no longer timed, and the game reaches a result" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    let (outcome, table) = handedTable False False [] matchup
+        (earlier, later) = List.break (isHanded . fst) (made table)
+        -- The seat and kind of each prompt, by how many replies were made
+        -- before it.
+        dropped = do
+          (n, seat, kind) <- prompts table
+          Monad.guard (n == Foldable.length earlier)
+          pure (seat, kind)
+        times = fmap (Map.lookup S.bob . snd) later
+    case outcome of
+      Right (Right (Result.Won _, _)) -> pure ()
+      _ -> Spec.assertBool s False ("finished: " <> show (fmap (fmap fst) outcome))
+    Spec.assertEqWith s "dropped at its priority" dropped [(S.bob, "ChooseAction")]
+    case later of
+      (Link.MkHanded seat how, _) : (Link.MkReplied reply, _) : _ -> do
+        Spec.assertEqWith s "handed over to the default bot" (seat, how) (S.bob, BotSettings.defaultBot)
+        case Maybe.listToMaybe (reverse (sentTo S.bob table)) of
+          Just (Link.MkAsk request _) -> Spec.assertBool s (reply /= answer request) "the bot's answer to it, where the page passes"
+          other -> Spec.assertBool s False ("the last the dropped page is sent is that question: " <> show other)
+      _ -> Spec.assertBool s False ("the handover and an answer kept: " <> show (fmap fst later))
+    Spec.assertBool s (Foldable.any (\(n, seat, _) -> seat == S.bob && n > Foldable.length earlier) (prompts table)) "the bot is asked again"
+    Spec.assertBool s (not (Foldable.null (sentTo S.carol table)) && Foldable.length (sentTo S.carol table) > Foldable.length (filter isHanded (fmap fst (made table)))) "the other guest plays on"
+    Spec.assertEqWith s "off the clocks" (Map.member S.bob (Clock.left (tableClocks table))) False
+    Spec.assertBool s (Foldable.all (Foldable.any (\left -> left > 0 && left < 600)) times && Foldable.length (ListUtils.nubOrd times) == 1) ("its time left kept as it dropped: " <> show (take 3 times))
+
+  Spec.it s "a game picked up from its lines, a seat handed to a bot among them, asks what the game played through asked, and ends the same" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    -- The second time, the seat drops as a reply of its own is refused.
+    Foldable.for_ [False, True] $ \stumbles -> do
+      let (outcome, whole) = handedTable stumbles False [] matchup
+      sameAgain s matchup outcome whole [1, 2]
+
+  Spec.it s "CR 104.3a / 800.4 a seat conceding at the priority a bot was handed keeps the handover as its replies are taken back, and the game picked up from its lines ends the same" $ do
+    matchup <- threeSeats 8 <$> BotSpec.bears s registry
+    let (outcome, whole) = handedTable False True [] matchup
+        around = fmap fst (List.dropWhile (not . isHanded . fst) (made whole))
+    case outcome of
+      Right (Right (Result.Won winner, gs)) -> do
+        Spec.assertBool s (winner /= S.carol) "a seat still playing wins"
+        Spec.assertEqWith s "Player 3 left the game, conceding" (fmap Player.status (Map.lookup S.carol (GameState.players gs))) (Just (Status.Departed Departure.Conceded))
+      _ -> Spec.assertBool s False ("finished: " <> show (fmap (fmap fst) outcome))
+    Spec.assertEqWith s "the handover kept, before the concession" (take 2 around) [Link.MkHanded S.bob BotSettings.defaultBot, Link.MkReplied (R.Text (Text.pack "Concedes"))]
+    sameAgain s matchup outcome whole [2, 3]
+
 -- A game between these seats, every seat in `guests` played from its own
 -- page over its own channel and the rest from the host's: it finishes, each
 -- page answers only its own seat and is sent only its own seat's view, each
@@ -385,7 +436,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
 -- each guest is told how it ended.
 wholeGame :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> [PlayerId.PlayerId] -> m ()
 wholeGame s matchup guests = do
-  (outcome, wire) <- State.runStateT (hosted guests matchup) (MkWire Map.empty Map.empty Map.empty Map.empty 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty)
+  (outcome, wire) <- State.runStateT (hosted guests matchup) (MkWire Map.empty Map.empty Map.empty Map.empty 0 [] Map.empty Map.empty [] Map.empty Map.empty Map.empty Map.empty)
   case outcome of
     Right (Result.Won _, _) -> do
       let endingOf g = Link.ending Wording.unnamed Ending.MkStopped [Text.pack "over"] Text.empty g False outcome (Map.findWithDefault Ending.unseen g (hostSeen wire))
@@ -397,7 +448,7 @@ wholeGame s matchup guests = do
         let own = Ending.loggedFor g (Map.findWithDefault Ending.unseen g (pageSeen wire))
             (before, after) = Seq.splitAt (Seq.length own) (Ending.witnessed (endingOf g))
         Spec.assertEqWith s ("guest " <> show g <> " is told the log its page kept") before own
-        Spec.assertBool s (Foldable.any (\entry -> case entry of Log.MkEvent _ _ -> True; Log.MkMana _ _ -> True; Log.MkTurn {} -> False; Log.MkPregame -> False) after) ("guest " <> show g <> " is told what happened after its last request: " <> show after)
+        Spec.assertBool s (Foldable.any (\entry -> case entry of Log.MkEvent _ _ -> True; Log.MkMana _ _ -> True; Log.MkChanged _ -> True; Log.MkTurn {} -> False; Log.MkPregame -> False) after) ("guest " <> show g <> " is told what happened after its last request: " <> show after)
     _ -> Spec.assertBool s False ("finished: " <> show (fmap fst outcome))
   let host = do
         (pid, _) <- NonEmpty.toList matchup
@@ -433,7 +484,7 @@ onOneScreen s registry = do
   matchup <- cut 7 <$> BotSpec.bears s registry
   let options = Lobby.playOptions (Map.singleton 0 (Difficulty.MkEasy, Persona.MkBalanced)) 2 S.alice (Set.singleton S.bob)
       onScreen request = State.modify' (request :) >> pure (Just (Right (answer request)))
-  (outcome, requests) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) onScreen (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) []
+  (outcome, requests) <- State.runStateT (Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) onScreen (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known n)) [1, 2])) (S.seeded 1) Map.empty Nothing matchup) []
   pure (outcome, reverse requests, options)
 
 -- The requests of these, in order, before which the screen is handed
@@ -452,7 +503,8 @@ handedOver yours requests = fmap snd (filter (\(before, request) -> Question.Web
 -- guest's seat sees it, Nothing at its own, latest first, a repeat dropped; and what each seat's page saw, a
 -- guest's from what it was sent as it last rejoined, as a page reloaded
 -- would (Link.MkStart), and what the host saw it sent each guest
--- (Link.seeing).
+-- (Link.seeing); and each change of who plays a seat each guest was told,
+-- in order.
 data Wire = MkWire
   { inbox :: Map.Map PlayerId.PlayerId [Text.Text],
     asked :: Map.Map (Maybe PlayerId.PlayerId) [(PlayerId.PlayerId, Maybe PlayerId.PlayerId)],
@@ -465,7 +517,8 @@ data Wire = MkWire
     deciders :: [PlayerId.PlayerId],
     owed :: Map.Map PlayerId.PlayerId [Maybe Link.Told],
     pageSeen :: Map.Map PlayerId.PlayerId Ending.Seen,
-    hostSeen :: Map.Map PlayerId.PlayerId Ending.Seen
+    hostSeen :: Map.Map PlayerId.PlayerId Ending.Seen,
+    noted :: Map.Map PlayerId.PlayerId [Change.Change]
   }
 
 build :: Text.Text
@@ -483,7 +536,137 @@ hosted guests matchup =
         State.modify' (\w -> w {deciders = seat : deciders w, owed = Foldable.foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
         now <- State.gets lastTold >>= Link.telling (Map.fromList (fmap (\g -> (g, channel g)) guests)) seat gs depth Map.empty
         State.modify' (\w -> w {lastTold = now})
-   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
+   in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Link.deciding decides] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) Game.unanswered (Protocol.bySeat (Map.fromList (fmap (\g -> (g, Link.seeing (\shown -> State.modify' (\w -> w {hostSeen = seenBy shown (hostSeen w)})) (Link.remote (rejoined g) played (Map.findWithDefault Ending.unseen g . hostSeen <$> State.get) (pure Map.empty) (pure Nothing) (pure ()) (channel g)))) guests)) (page hostPage)))) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
+
+-- Bears for three, each deck cut to this many cards.
+threeSeats :: Natural.Natural -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck)
+threeSeats n matchup = cut n (matchup <> pure (S.carol, snd (NonEmpty.head matchup)))
+
+-- A game whose guest's seat is handed to a bot, as the host's page keeps it
+-- (Parun.Browser.Hotseat.game): the steps kept to make again, and all made;
+-- the bots that took over; what each guest was sent, in order; the seat
+-- and kind of each prompt a seat answers, by how many steps were made
+-- before it; the time and the clocks; the seats asked concession questions
+-- just before the prompt pending (Command.concessionRun); and the seat that
+-- conceded.
+data Table = MkTable
+  { toMake :: [Link.Step],
+    made :: [(Link.Step, Link.Banks)],
+    taken :: Map.Map Natural.Natural (SearchBudget.SearchBudget, Weights.Weights),
+    sentOut :: [(PlayerId.PlayerId, Link.Message)],
+    prompts :: [(Int, PlayerId.PlayerId, String)],
+    tableTime :: Double,
+    tableClocks :: Clock.Clocks,
+    concessions :: ([PlayerId.PlayerId], Bool),
+    conceded :: Maybe PlayerId.PlayerId
+  }
+
+type Tabled = Except.ExceptT PlayerId.PlayerId (State.State Table)
+
+isHanded :: Link.Step -> Bool
+isHanded step = case step of
+  Link.MkHanded _ _ -> True
+  Link.MkReplied _ -> False
+
+sentTo :: PlayerId.PlayerId -> Table -> [Link.Message]
+sentTo g = fmap snd . filter ((== g) . fst) . sentOut
+
+-- Alice hosts, Bob and Carol guests, each on ten minutes and taking a second
+-- over each answer, the steps `start` made again first. Bob's channel closes
+-- at his first priority with more to do than pass, or, where he `stumbles`,
+-- as he is asked it again, an answer of his refused; and the host hands his
+-- seat to a bot. Where Carol `concedes`, she does while the bot decides.
+handedTable :: Bool -> Bool -> [Link.Step] -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> (Either PlayerId.PlayerId (Either Text.Text (Result.Result, GameState.GameState)), Table)
+handedTable stumbles concedes start matchup =
+  let table :: (Table -> a) -> Tabled a
+      table = Trans.lift . State.gets
+      change :: (Table -> Table) -> Tabled ()
+      change = Trans.lift . State.modify'
+      seatOf = Question.seat . Request.question
+      record step banks = change (\t -> t {made = made t <> [(step, banks)]})
+      keep step = table (\t -> Clock.allBanks (tableTime t) (tableClocks t)) >>= record step
+      next = do
+        (reply, rest) <- table (Link.nextReply . toMake)
+        change (\t -> t {toMake = rest})
+        Foldable.for_ reply (\r -> record (Link.MkReplied r) Map.empty)
+        pure reply
+      takeOver seat how = change (\t -> t {taken = Map.insert (PlayerId.unwrap seat + 1) (BotSettings.botPlay how) (taken t), tableClocks = Clock.setAside seat (tableClocks t)})
+      handOver seat = do
+        change (\t -> t {tableClocks = Clock.stop (tableTime t) (tableClocks t)})
+        takeOver seat BotSettings.defaultBot
+        keep (Link.MkHanded seat BotSettings.defaultBot)
+      playing = do
+        (handed, rest) <- table (Link.handovers . toMake)
+        change (\t -> t {toMake = rest})
+        Foldable.for_ handed $ \(seat, how) -> takeOver seat how >> record (Link.MkHanded seat how) Map.empty
+        bots <- table taken
+        pure (Lobby.playOptions Map.empty 3 S.alice (Set.fromList [S.bob, S.carol])) {PlayOptions.bots = bots}
+      -- Bob's priority with more to do than pass.
+      busy request = seatOf request == S.bob && Question.Web.atPriority request && (case Question.offer (Request.question request) of R.Array (_ : _ : _) -> True; _ -> False)
+      channelOf g =
+        Link.MkChannel
+          (\message -> change (\t -> t {sentOut = sentOut t <> [(g, message)]}))
+          ( do
+              asked' <- table (Maybe.listToMaybe . reverse . sentTo g)
+              pure $ case asked' of
+                Just (Link.MkAsk request _)
+                  | busy request -> if stumbles && Maybe.isNothing (Request.problem request) then Just (Link.MkAnswer R.Null) else Nothing
+                  | otherwise -> Just (Link.MkAnswer (answer request))
+                _ -> Nothing
+          )
+      onClock ask request = Clock.timed (table tableTime) (\_ act -> fmap Just act) (table tableClocks) (\f -> change (\t -> t {tableClocks = f (tableClocks t)})) (const (pure ())) (seatOf request) (\r -> change (\t -> t {tableTime = tableTime t + 1}) >> ask r) request
+      remoteOf g = onClock (Link.remote (pure Rejoin.MkHandedOver) played (pure Ending.unseen) (pure Map.empty) (pure Nothing) (handOver g) (channelOf g))
+      asking request = do
+        gone <- table conceded
+        if gone == Just (seatOf request) && Question.kind (Request.question request) == Text.pack "Concede"
+          then pure (Just (Right (R.Text (Text.pack "Concedes"))))
+          else Protocol.bySeat (Map.fromList (fmap (\g -> (g, remoteOf g)) [S.bob, S.carol])) (onClock (pure . Just . Right . answer)) request
+      -- Carol leaving as the page takes her replies since her concession
+      -- question back (Parun.Browser.Hotseat's leaveNow, page.js's keepGame).
+      breathe = do
+        now <- table (\t -> concedes && Maybe.isNothing (conceded t) && not (Map.null (taken t)) && Foldable.null (toMake t))
+        Monad.when now $ do
+          (run, _) <- table concessions
+          change (\t -> t {conceded = Just S.carol, made = Foldable.foldr (const retracted) (made t) (List.dropWhile (/= S.carol) run)})
+          Except.throwE S.carol
+      retracted steps = case List.span (isHanded . fst) (reverse steps) of
+        (handovers, _ : earlier) -> reverse earlier <> reverse handovers
+        (_, []) -> steps
+      watching =
+        Observer.MkObserver
+          { Observer.before = \prompted -> Game.underneath $ do
+              change (\t -> t {concessions = Command.concessionRun prompted (concessions t)})
+              Foldable.for_ (Protocol.requestFor prompted) $ \request -> change (\t -> t {prompts = prompts t <> [(Foldable.length (made t), seatOf request, Text.unpack (Question.kind (Request.question request)))]}),
+            Observer.after = \_ _ -> pure ()
+          }
+      exchange = Protocol.resumed next (const (pure ())) (keep . Link.MkReplied) asking
+      seats = Map.fromList (fmap (\n -> (Command.idOf n, Command.answerer (S.fixtureRegistry []) exchange next (keep . Link.MkReplied) (pure Map.empty) Search.unkept breathe Search.unhurried playing Search.known n)) [1, 2, 3])
+   in State.runState
+        (Except.runExceptT (Game.run (Command.rewinding Except.catchE) (S.fixtureRegistry []) GameSettings.plain Limits.standard [watching] seats (S.seeded 1) Map.empty Nothing matchup))
+        (MkTable start [] Map.empty [] [] 0 (Clock.starting (Just 10) (Set.fromList [S.alice, S.bob, S.carol])) ([], False) Nothing)
+
+-- The game picked up from its lines as `whole` kept them, once with each of
+-- `counts`, how many of them there were from the handover on: it asks what
+-- the game asked after them, makes the same steps and ends the same.
+sameAgain :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Either PlayerId.PlayerId (Either Text.Text (Result.Result, GameState.GameState)) -> Table -> [Int] -> m ()
+sameAgain s matchup outcome whole counts = do
+  let steps = fmap fst (made whole)
+      handedAt = Foldable.length (takeWhile (not . isHanded) steps)
+      game stepped = Link.MkSaved (Generator.key (S.seeded 1)) (Link.MkLobby (Link.MkDealt (pure (Text.pack "one", Text.empty)) [] [] Map.empty GameSettings.plain Nothing)) Map.empty stepped Nothing
+      after k = List.dropWhile (\(n, _, _) -> n < k) . prompts
+  Spec.assertBool s (Foldable.length steps > handedAt + 1) "setup: the seat is handed over, and the bot answers"
+  Foldable.for_ (fmap (handedAt +) counts) $ \k -> do
+    lines' <- either (Spec.assertFailure s . Text.unpack) pure (Link.unsaved build (Link.saved build (game (take k (made whole)))))
+    let (again, resumed) = handedTable False False (fmap fst (Link.steps lines')) matchup
+    Spec.assertEqWith s "asks what the game played through asked after them" (after (k + 1) resumed) (after (k + 1) whole)
+    Spec.assertEqWith s "makes the same steps" (fmap fst (made resumed)) steps
+    Spec.assertEqWith s "ends the same" (fmap (fmap fst) again) (fmap (fmap fst) outcome)
+    Spec.assertBool s (Foldable.notElem S.bob (fmap fst (filter (isAsked . snd) (sentOut resumed)))) "the seat handed over asked nothing on its own page"
+
+isAsked :: Link.Message -> Bool
+isAsked message = case message of
+  Link.MkAsk _ _ -> True
+  _ -> False
 
 -- Each deck cut to this many cards, its printings in turn. A game every seat
 -- passes through ends once a seat draws from an empty library (CR 704.5b), so
@@ -502,10 +685,10 @@ played = [Link.MkPlace Nothing False Nothing Link.MkChosen (Just True) False Set
 
 -- A guest rejoining, which connects the first time and not again, its page
 -- reloaded.
-rejoined :: (Monad m) => PlayerId.PlayerId -> State.StateT Wire m Bool
+rejoined :: (Monad m) => PlayerId.PlayerId -> State.StateT Wire m Rejoin.Outcome
 rejoined g = do
   State.modify' (\w -> w {rejoins = rejoins w + 1, pageSeen = Map.delete g (pageSeen w)})
-  (<= 1) . rejoins <$> State.get
+  (\w -> if rejoins w <= 1 then Rejoin.MkBack else Rejoin.MkGivenUp) <$> State.get
 
 -- A game the host's page plays every seat of, picked up after the replies
 -- stored (Protocol.resumed): the requests seen while they last, and each
@@ -520,13 +703,13 @@ data Resumed = MkResumed
   }
 
 resumedGame :: (Monad m) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Resumed m (Either Text.Text (Result.Result, GameState.GameState))
-resumedGame matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) resuming)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
+resumedGame matchup = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, Game.wired (S.fixtureRegistry []) Game.unanswered resuming)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
 -- resumedGame with Bob's seat the search bot ('searching'), its answers
 -- stored and kept alongside the page's (Game.remembered).
 againstSearch :: (Monad m) => NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Resumed m (Either Text.Text (Result.Result, GameState.GameState))
 againstSearch matchup =
-  let seat pid = if pid == S.bob then Game.remembered nextStored (\reply -> State.modify' (\r -> r {kept = reply : kept r})) searching else Game.wired (S.fixtureRegistry []) resuming
+  let seat pid = if pid == S.bob then Game.remembered nextStored (\reply -> State.modify' (\r -> r {kept = reply : kept r})) searching else Game.wired (S.fixtureRegistry []) Game.unanswered resuming
    in Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [] (Map.fromList (fmap (\(pid, _) -> (pid, seat pid)) (NonEmpty.toList matchup))) (S.seeded 1) Map.empty Nothing matchup
 
 -- The search bot, at 2 samples cut off after 40 prompts, noting each search.
@@ -563,6 +746,8 @@ channel g =
             Link.MkReply reply -> State.modify' (\w -> w {inbox = Map.insertWith (flip (<>)) g [Link.encode build reply] (inbox w)})
             Link.MkEnded {} -> State.modify' (\w -> w {ended = Map.insert g heard (ended w)})
             Link.MkWaitingOn seat shown depth _ -> State.modify' (\w -> w {waitedOn = Map.insertWith (<>) g [(seat, shown, depth)] (waitedOn w)})
+            Link.MkNoted change -> State.modify' (\w -> w {noted = Map.insertWith (flip (<>)) g [change] (noted w)})
+            Link.MkSeating _ -> pure ()
             Link.MkIgnored -> pure ()
    in Link.MkChannel send (received g)
 
@@ -632,7 +817,7 @@ shahrazadSubgame printings exchange start =
       seat = Answerer.MkAnswerer $ \prompted ->
         if Foldable.null (Asked.enclosing prompted)
           then pure (GameSpec.subgameAnswer (Asked.prompt prompted))
-          else Answerer.unwrap (Game.wired (S.fixtureRegistry []) exchange) prompted
+          else Answerer.unwrap (Game.wired (S.fixtureRegistry []) Game.unanswered exchange) prompted
       logging request =
         let question = Request.question request
          in Game.underneath (Trans.lift (State.modify' (fmap (<> [(Question.seat question, Text.unpack (Question.kind question), Request.depth request)]))))

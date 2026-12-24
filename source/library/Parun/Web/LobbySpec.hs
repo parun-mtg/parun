@@ -924,15 +924,22 @@ spec s = Spec.describe s "Parun.Web.Lobby" $ do
 
   Spec.describe s "rematch" $ do
     Spec.it s "returns to the decks played, the invited slot still connected, and nobody ready" $ do
-      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 5) Map.empty
+      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 5) Set.empty Map.empty
       Spec.assertEq s (Lobby.mine back, Lobby.theirs back) (Just a, [Just b, Nothing])
       Spec.assertEq s (Map.toList (fmap (\i -> (Lobby.linkNumber i, Lobby.connected i, Lobby.guestDeck i, Lobby.guestReady i)) (Lobby.invites back))) [(1, (5, True, Just (Text.pack "list c"), False))]
       Spec.assertEqWith s "a new invite takes a link number of its own" (fmap Lobby.linkNumber (Map.lookup 2 (Lobby.invites (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty back)))) (Just 6)
       Spec.assertBool s (not (Lobby.ready back) && not (Lobby.starts back)) "nobody ready"
       Spec.assertBool s (Lobby.starts (Lobby.heard 1 (Link.MkReady True) (Lobby.update Lobby.MkReady Text.empty back))) "starts once both are ready"
 
+    Spec.it s "seats a bot with a random deck, in place of the invite, where one took over a player's seat" $ do
+      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.fromList [(0, 3), (1, 5)]) (Set.singleton 1) Map.empty
+      Spec.assertEqWith s "no deck held, the player's unnamed here" (Lobby.theirs back) [Nothing, Nothing]
+      Spec.assertEqWith s "the other's invite" (Map.keys (Lobby.invites back)) [0]
+      Spec.assertEqWith s "the default bot's" (Lobby.botAt 1 (Lobby.bots back)) BotSettings.defaultBot
+      Spec.assertEqWith s "a new invite takes a link number the closed one never had" (fmap Lobby.linkNumber (Map.lookup 2 (Lobby.invites (Lobby.update (Lobby.MkAdd Lobby.MkInvited) Text.empty back)))) (Just 6)
+
     Spec.it s "returns a player on this screen to their slot and their deck" $ do
-      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 1) (Map.fromList [(0, Link.MkYours), (1, Link.MkHandedOver)])
+      let back = Lobby.rematch ((a, Text.pack "list a") :| [(b, Text.pack "list b"), (c, Text.pack "list c")]) (Map.singleton 1 1) Set.empty (Map.fromList [(0, Link.MkYours), (1, Link.MkHandedOver)])
       Spec.assertEq s (Lobby.theirs back, Lobby.locals back, Map.keys (Lobby.invites back)) ([Just b, Nothing], Map.singleton 0 Link.MkYours, [1])
 
   Spec.describe s "withDecks" $ do

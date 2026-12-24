@@ -9,6 +9,7 @@ module Parun.Play.Game where
 import qualified Control.Exception as Exception
 import qualified Control.Monad.Trans.Class as Trans
 import qualified Control.Monad.Trans.Except as Except
+import qualified Control.Monad.Trans.Maybe as MaybeT
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
@@ -69,9 +70,15 @@ goldfish registry = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   _ -> Answerer.unwrap (Driver.seated (Answerer.MkAnswerer (pure . Script.passing . Asked.prompt)) Chance.chance) asked
 
 -- | A program speaking the protocol (Protocol.Exchange): each request out,
--- its reply back, Nothing at the end of input.
-wired :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)
-wired registry exchange = Protocol.over (judgingNames registry) (\request -> underneath (exchange request) >>= maybe (stop (Text.pack "end of input")) pure) Chance.chance
+-- its reply back; at the end of input the prompt pending goes to `ended`.
+wired :: (Monad m) => Registry.Registry m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Play m) -> Protocol.Exchange m -> Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)
+wired registry ended exchange =
+  let speaking = Protocol.over (\asked -> Trans.lift . judgingNames registry asked) (MaybeT.MaybeT . underneath . exchange) (Answerer.MkAnswerer (Trans.lift . Answerer.unwrap Chance.chance))
+   in Answerer.MkAnswerer $ \asked -> MaybeT.runMaybeT (Answerer.unwrap speaking asked) >>= maybe (Answerer.unwrap ended asked) pure
+
+-- | A seat no one answers any more, its input ended: play stops.
+unanswered :: (Monad m) => Answerer.Answerer (Asked.Asked GameState.GameState) (Play m)
+unanswered = Answerer.MkAnswerer (const (stop (Text.pack "end of input")))
 
 -- | `live` with its answers to each prompt a seat answers (Protocol.requestFor)
 -- given to `kept` as replies, and taken from `stored` instead while it has
@@ -155,19 +162,22 @@ underneath = Trans.lift . Trans.lift
 -- | CR 103.1: the seat that plays first, of `seats` in turn order. `--first`
 -- names it; otherwise a seat drawn from the generator chooses which seat
 -- takes the first turn, the bot through 'Bot.starting' and any other seat by
--- `ask`, which is Nothing at the end of input. Each step is told through
--- `tell`. With the seat that plays first, the seat drawn to choose it, if one
--- was.
-starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe (Natural.Natural, Maybe Natural.Natural))
-starter tell ask seats options = case PlayOptions.first options of
-  Just seat -> pure (Just (seat, Nothing))
-  Nothing -> do
-    chooser <- Generator.Play.pick seats
-    Trans.lift (tell (Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first.")))
-    chosen <-
-      if Map.member chooser (PlayOptions.bots options)
-        then fmap Just (Bot.starting chooser seats)
-        else Trans.lift (ask chooser seats)
-    Traversable.for chosen $ \seat -> do
-      Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
-      pure (seat, Just chooser)
+-- `ask`, which is Nothing at the end of input, a seat that is a bot's by
+-- then (`current` reads the options as they stand) choosing as a bot. Each
+-- step is told through `tell`. With the seat that plays first, the seat drawn
+-- to choose it, if one was.
+starter :: (Monad m) => (Text.Text -> m ()) -> (Natural.Natural -> NonEmpty.NonEmpty Natural.Natural -> m (Maybe Natural.Natural)) -> NonEmpty.NonEmpty Natural.Natural -> m PlayOptions.PlayOptions -> State.StateT Generator.Generator m (Maybe (Natural.Natural, Maybe Natural.Natural))
+starter tell ask seats current = do
+  first <- Trans.lift (fmap PlayOptions.first current)
+  case first of
+    Just seat -> pure (Just (seat, Nothing))
+    Nothing -> do
+      chooser <- Generator.Play.pick seats
+      Trans.lift (tell (Text.pack ("Seat " <> show chooser <> " was picked at random to choose who plays first.")))
+      let orBot other = do
+            options <- Trans.lift current
+            if Map.member chooser (PlayOptions.bots options) then fmap Just (Bot.starting chooser seats) else other
+      chosen <- orBot (Trans.lift (ask chooser seats) >>= maybe (orBot (pure Nothing)) (pure . Just))
+      Traversable.for chosen $ \seat -> do
+        Trans.lift (tell (Text.pack ("Seat " <> show seat <> " plays first.")))
+        pure (seat, Just chooser)

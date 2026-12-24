@@ -55,8 +55,10 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Start as Start
+import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Breath as Breath
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Element as Element
@@ -109,11 +111,15 @@ data Start
 -- 730.1a) dealt here, which leaves it at once, the rest playing on
 -- (Leaving.MkLeaving), else at its next concession question, the page live
 -- while a remote seat decides (awaiting) or the engine works (breathing); leaving
--- for the home screen through `leave`. The game picks up after the replies in
--- `stored`, each made again (Protocol.resumed) and each bot's given back
--- to it (Game.remembered), its clocks as the last reply left them, the
+-- for the home screen through `leave`. A remote seat the host hands over is
+-- the lobby's default bot's from then on (BotSettings.defaultBot): `release`
+-- lets its channel go and tells the other guests, its time left is set
+-- aside, and every other seat a person plays has it logged. The game picks
+-- up after the steps in `stored`, each reply made again (Protocol.resumed)
+-- and each bot's given back to it (Game.remembered), each seat handed over
+-- again, its clocks as the last step left them, the
 -- clock `running` as the page was left charged (Web.Clock.resumed), and
--- every reply made from there, a bot's too, is given to `kept` with the
+-- every step made from there, a bot's reply too, is given to `kept` with the
 -- time banks then, each made since a seat's concession question taken back
 -- through `retract` as it leaves at a priority, and each clock as it starts
 -- to `keepRunning` (Web.Clock.keeping); the seat each prompt asks, a
@@ -125,9 +131,12 @@ data Start
 -- loses to a reload: how it came out, or why it could not start, taking
 -- no seat's side where another person plays at this screen
 -- (Link.MkHandedOver).
-game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(R.Reply, Link.Banks)] -> Maybe Web.Clock.Kept -> (R.Reply -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> IO ()) -> (Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
-game page registry cards table levelRef bots start names clock host goldfish remotes heeds locals seed stored running kept retract keepRunning decides tell leave = do
-  let people = Set.insert host (Map.keysSet remotes <> Map.keysSet locals)
+game :: (Stack.HasCallStack) => Browser.Page Screen.Event -> Registry.Registry Identity.Identity -> [Either Text.Text Card.Card] -> IO (Either Text.Text LegalityTable.LegalityTable) -> IORef.IORef Web.Question.Level -> Map.Map Int (Difficulty.Difficulty, Persona.Persona) -> Start -> [Maybe Name.Name] -> Maybe Natural.Type.Natural -> PlayerId.PlayerId -> Set.Set PlayerId.PlayerId -> Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> IO () -> Protocol.Exchange IO) -> Map.Map PlayerId.PlayerId (Int, IO Bool) -> (PlayerId.PlayerId -> IO ()) -> Map.Map PlayerId.PlayerId Link.Sitting -> Key.Type.Key -> [(Link.Step, Link.Banks)] -> Maybe Web.Clock.Kept -> (Link.Step -> Link.Banks -> IO ()) -> IO () -> (Web.Clock.Kept -> IO ()) -> (PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO ()) -> ((PlayerId.PlayerId -> Ending.Ending) -> IO ()) -> (Maybe PlayerView.PlayerView -> IO Leave) -> IO (Either [Text.Text] Ending.Played)
+game page registry cards table levelRef bots start names clock host goldfish remotes heeds release locals seed stored running kept retract keepRunning decides tell leave = do
+  let handedBefore = do
+        (Link.MkHanded seat _, _) <- stored
+        pure seat
+      people = Set.insert host (Map.keysSet remotes <> Map.keysSet locals)
       called = Name.naming names
       -- What the page tells another browser of a seat's name: no name
       -- typed here crosses the wire.
@@ -136,7 +145,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
         MkDealt _ seats -> Natural.length seats
         MkBranched scenario _ -> Natural.length (Scenario.seatsOf scenario)
       options = (Lobby.playOptions bots count host (people <> goldfish)) {PlayOptions.goldfish = Set.map ((+ 1) . PlayerId.unwrap) goldfish}
-  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
+  seatRef <- IORef.newIORef . (\s -> s {Seat.yours = Set.insert host (Map.keysSet (Map.filter (== Link.MkYours) locals)), Seat.handed = Foldable.elem Link.MkHandedOver locals, Seat.clocks = Web.Clock.resumed (Web.Clock.starting clock people) (fmap snd stored) handedBefore running}) . Seat.newSeat called host Ending.unseen =<< IORef.readIORef levelRef
   keepingLevel levelRef seatRef . Exception.handle (\Abandoned.MkAbandonedGame -> pure (Right Ending.MkAbandoned)) $ do
     -- The game's format, and how it is played from there: its outcome and
     -- the scenario a game dealt here replays as.
@@ -147,17 +156,20 @@ game page registry cards table levelRef bots start names clock host goldfish rem
           Left _ -> pure (Left (foldMap (Either.fromLeft []) listed))
           Right lists -> do
             settled <- Command.settle Browser.dataRoot settings Nothing (zip (fmap fst (NonEmpty.toList seats)) (NonEmpty.toList lists))
-            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe pooled -> fmap (fmap Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe options pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
+            pure . flip fmap settled $ \format -> (format, \send next keep watchers breathe playing pooled -> fmap (fmap Command.rendered) (Command.game (const (pure ())) (Text.pack "the web client") send next keep watchers breathe playing pooled registry settings {GameSettings.format = format} (fmap DeckList.deck lists) seed))
       MkBranched scenario at ->
         let format = case Scenario.Type.start scenario of
               Start.FromDecks settings _ _ _ -> GameSettings.format settings
               Start.FromBoard _ -> Nothing
-         in pure (Right (format, \send next keep watchers breathe pooled -> fmap (\outcome -> (outcome, Text.empty)) (Command.branch send next keep watchers breathe options pooled registry scenario at seed)))
+         in pure (Right (format, \send next keep watchers breathe playing pooled -> fmap (\outcome -> (outcome, Text.empty)) (Command.branch send next keep watchers breathe playing pooled registry scenario at seed)))
     prior <- either (pure . Left) (\(format, _) -> Command.pooled table format cards) ready
     case (,) <$> ready <*> prior of
       Left problems -> pure (Left problems)
       Right ((_, played), pooled) -> do
         storedRef <- IORef.newIORef (fmap fst stored)
+        -- The seats handed to a bot, by number (PlayOptions.bots), each with
+        -- how it plays.
+        takenRef <- IORef.newIORef Map.empty
         -- What each guest's seat was sent.
         guestsRef <- IORef.newIORef (Ending.unseen <$ remotes)
         breathRef <- IORef.newIORef . Breath.new =<< Clock.getMonotonicTime
@@ -183,7 +195,34 @@ game page registry cards table levelRef bots start names clock host goldfish rem
               Foldable.traverse_ keepRunning . Web.Clock.keeping at epoch . Seat.clocks =<< IORef.readIORef seatRef
               ask request
             banks = Web.Clock.banks <$> Clock.getMonotonicTime <*> (Seat.clocks <$> IORef.readIORef seatRef)
-            keep reply = banks >>= kept reply
+            keep reply = keepStep (Link.MkReplied reply)
+            keepStep step = do
+              at <- Clock.getMonotonicTime
+              IORef.readIORef seatRef >>= kept step . Web.Clock.allBanks at . Seat.clocks
+            -- The options as they stand, each seat handed over before the
+            -- next reply stored handed over again first.
+            playing = do
+              handed <- IORef.atomicModifyIORef' storedRef $ \left -> let (seats, rest) = Link.handovers left in (rest, seats)
+              Foldable.traverse_ (uncurry takeOver) handed
+              taken <- IORef.readIORef takenRef
+              pure options {PlayOptions.bots = taken <> PlayOptions.bots options}
+            -- A seat a bot's from now on, a concession it had yet to make
+            -- forgotten.
+            takeOver seat how = do
+              let change = Change.MkBotSeated seat
+              IORef.modifyIORef' takenRef (Map.insert (PlayerId.unwrap seat + 1) (BotSettings.botPlay how))
+              IORef.modifyIORef' leftRef (Map.delete seat)
+              IORef.modifyIORef' seatRef $ \s -> (Foldable.foldr (Seat.note change) s (host : Map.keys locals)) {Seat.clocks = Web.Clock.setAside seat (Seat.clocks s)}
+              IORef.modifyIORef' guestsRef (Map.mapWithKey (Ending.note change))
+              release seat
+            -- A remote seat handed over as its question is pending, charged
+            -- until then.
+            handOver seat = do
+              at <- Clock.getMonotonicTime
+              IORef.modifyIORef' seatRef (\s -> s {Seat.clocks = Web.Clock.stop at (Seat.clocks s)})
+              takeOver seat BotSettings.defaultBot
+              keepStep (Link.MkHanded seat BotSettings.defaultBot)
+              IORef.modifyIORef' breathRef (Breath.ask seat True at)
             -- A seat conceding where that decides the game ends it at once.
             concedeAs :: PlayerId.PlayerId -> IO a
             concedeAs seat = IORef.writeIORef concededRef (Just seat) >> Exception.Extra.throw (Conceded.MkConceded (PlayerId.unwrap seat))
@@ -261,9 +300,9 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             -- question leaves at once where it can, else at its next
             -- concession question, its pass read.
             remoteConceded request seat = Nothing <$ (concedeAt request seat >>= \left -> Monad.unless left (leaves seat))
-            elsewhere = Map.mapWithKey (\seat ask -> timed seat (\request -> deafTo seat (awaiting lookUp page seatRef leave concedeHeard (const [seat]) (Link.seeing (sentTo seat) (ask (Map.findWithDefault Ending.unseen seat <$> IORef.readIORef guestsRef) banks (remoteConceded request seat)) request)))) remotes
+            elsewhere = Map.mapWithKey (\seat ask -> timed seat (\request -> deafTo seat (awaiting lookUp page seatRef leave concedeHeard (const [seat]) (Link.seeing (sentTo seat) (ask (Map.findWithDefault Ending.unseen seat <$> IORef.readIORef guestsRef) banks (remoteConceded request seat) (handOver seat)) request)))) remotes
             sentTo seat shown = IORef.modifyIORef' guestsRef (Map.adjust (Ending.see (calledFor seat) shown) seat)
-            next = IORef.atomicModifyIORef' storedRef $ \left -> maybe ([], Nothing) (\(reply, rest) -> (rest, Just reply)) (List.uncons left)
+            next = IORef.atomicModifyIORef' storedRef $ \left -> let (reply, rest) = Link.nextReply left in (rest, reply)
             -- What a seat sees as its reply is made again, and what a
             -- seat this page plays was asked.
             replayed request
@@ -274,10 +313,11 @@ game page registry cards table levelRef bots start names clock host goldfish rem
             -- Each seat this page plays sees the game move on while
             -- another browser's seat decides (awaiting).
             movedOn seat gs depth = do
-              moving seatRef breathRef (host : Map.keys locals) (\s -> Map.member (PlayerId.unwrap s + 1) (PlayOptions.bots options)) seat gs depth
+              taken <- IORef.readIORef takenRef
+              moving seatRef breathRef (host : Map.keys locals) (\s -> Map.member (PlayerId.unwrap s + 1) (taken <> PlayOptions.bots options)) seat gs depth
               banks >>= decides seat gs depth
             breathe = breathing lookUp page seatRef leave concedeHeard breathRef
-        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing (Protocol.bySeat elsewhere here))) next keep [Link.deciding movedOn, watchPending] breathe pooled)
+        (outcome, scenario) <- hearingGuests (played (Protocol.resumed next replayed keep (departing (Protocol.bySeat elsewhere here))) next keep [Link.deciding movedOn, watchPending] breathe playing pooled)
         finished <- IORef.readIORef seatRef
         sent <- IORef.readIORef guestsRef
         conceded <- IORef.readIORef concededRef

@@ -4331,6 +4331,7 @@ library
     Parun.Web.CardSearch
     Parun.Web.CardSpec
     Parun.Web.CardsSpec
+    Parun.Web.Change
     Parun.Web.Clock
     Parun.Web.ClockSpec
     Parun.Web.DeckBrowser
