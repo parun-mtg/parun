@@ -310,16 +310,7 @@ onBattlefield players printings = inZones players [] printings []
 -- graveyard.
 inZones :: NonEmpty.NonEmpty PlayerId.PlayerId -> [Printing.Printing] -> [Printing.Printing] -> [Printing.Printing] -> GameState.GameState
 inZones players held printings buried =
-  let pid = NonEmpty.head players
-      place zone gs printing =
-        let (printingId, interned) = Game.intern printing gs
-            (oid, created) = Engine.runGamePure Script.passing interned (Setup.createCard pid printingId)
-            settled =
-              created
-                { GameState.objects = Map.adjust (\object -> object {Object.zone = zone, Object.sickness = Sickness.Settled pid}) oid (GameState.objects created),
-                  GameState.library = Map.adjust (Seq.filter (/= oid)) pid (GameState.library created)
-                }
-         in Game.insertIntoZone zone LibraryPosition.Bottom pid oid settled
+  let place = placeFor (NonEmpty.head players)
       board = Foldable.foldl' (place Zone.Hand) (Foldable.foldl' (place Zone.Graveyard) (Foldable.foldl' (place Zone.Battlefield) (Setup.emptyGame players) printings) buried) held
    in board
         { GameState.turn =
@@ -328,6 +319,18 @@ inZones players held printings buried =
                 TurnRegisters.remaining = Seq.empty
               }
         }
+
+-- One card put into a zone under its owner, settled (CR 302.6).
+placeFor :: PlayerId.PlayerId -> Zone.Zone -> GameState.GameState -> Printing.Printing -> GameState.GameState
+placeFor pid zone gs printing =
+  let (printingId, interned) = Game.intern printing gs
+      (oid, created) = Engine.runGamePure Script.passing interned (Setup.createCard pid printingId)
+      settled =
+        created
+          { GameState.objects = Map.adjust (\object -> object {Object.zone = zone, Object.sickness = Sickness.Settled pid}) oid (GameState.objects created),
+            GameState.library = Map.adjust (Seq.filter (/= oid)) pid (GameState.library created)
+          }
+   in Game.insertIntoZone zone LibraryPosition.Bottom pid oid settled
 
 -- #9339: Intruder Alarm and Presence of Gond on Grizzly Bears, the first
 -- player activating the granted ability until the battlefield holds `n`
@@ -395,9 +398,12 @@ legalActionCountOf printings buried n =
 -- legalActionCount over `held` in the first player's hand, `printings` on
 -- their battlefield and `buried` in their graveyard.
 legalActionsIn :: [Printing.Printing] -> [Printing.Printing] -> [Printing.Printing] -> Int
-legalActionsIn held printings buried =
+legalActionsIn held printings buried = legalActionsOn (inZones (playersFrom 0) held printings buried)
+
+-- How many actions the first player may take on a board, holding priority.
+legalActionsOn :: GameState.GameState -> Int
+legalActionsOn gs =
   let players = playersFrom 0
-      gs = inZones players held printings buried
    in Foldable.length
         ( Action.legalActions
             (NonEmpty.head players)
@@ -408,6 +414,16 @@ legalActionsIn held printings buried =
                     }
               }
         )
+
+-- #15213: Bone Splinters in the first player's hand beside a Swamp and one
+-- creature to sacrifice, the second player controlling `taxer` and `n` more of
+-- the creature: every target is asked what the cost reads of it.
+taxedTargetsCount :: Printing.Printing -> Printing.Printing -> Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> Int
+taxedTargetsCount splinters swamp creature taxer n =
+  let players = playersFrom 0
+      mine = inZones players [splinters] [swamp, creature] []
+   in legalActionsOn (Foldable.foldl' (placeFor (NonEmpty.last players) Zone.Battlefield) mine (taxer : List.genericReplicate n creature))
+{-# NOINLINE taxedTargetsCount #-}
 
 -- #8644: Behold the Sinister Six! in hand under the first player's own Hinata,
 -- Dawn-Crowned, which reads its targets, over the first `n` of `named`, no
@@ -558,6 +574,8 @@ main = do
   behold <- fetchOrThrow registry "Behold the Sinister Six!"
   hinata <- fetchOrThrow registry "Hinata, Dawn-Crowned"
   named <- loadDistinctCreatures registry
+  splinters <- fetchOrThrow registry "Bone Splinters"
+  regent <- fetchOrThrow registry "Icefall Regent"
   swamp <- fetchOrThrow registry "Swamp"
   forest <- fetchOrThrow registry "Forest"
   signet <- fetchOrThrow registry "Rakdos Signet"
@@ -637,6 +655,13 @@ main = do
       -- #8644: a different-names slot over 20 and 40 cards, each its own name.
       Harness.whnf "legal actions 20 different names" (differentNamesCount behold hinata named) 20,
       Harness.whnf "legal actions 40 different names" (differentNamesCount behold hinata named) 40,
+      -- #15213: a cost that reads its targets, over 40 and 80 of them.
+      Harness.whnf "legal actions 40 taxed targets" (taxedTargetsCount splinters swamp piker regent) 40,
+      Harness.whnf "legal actions 80 taxed targets" (taxedTargetsCount splinters swamp piker regent) 80,
+      -- The two lines above' paired control: a Goblin Piker for the Regent, so
+      -- nothing reads the targets.
+      Harness.whnf "legal actions 40 untaxed targets" (taxedTargetsCount splinters swamp piker piker) 40,
+      Harness.whnf "legal actions 80 untaxed targets" (taxedTargetsCount splinters swamp piker piker) 80,
       -- #9184's shapes. A cost only a filter pays: Frozen Shade's {B} beside a
       -- Mountain and a Rakdos Signet apiece, which plainPayable leaves to the
       -- walk. Interchangeable Signets are one class of boards and one ordering

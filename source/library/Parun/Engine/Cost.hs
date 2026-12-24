@@ -3979,8 +3979,8 @@ totallingPayable board slots pid oid exile n gs =
     (fmap (tallyShareGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidatesGiven board slots pid oid exile gs))
 
 -- CR 202.3's mana value of one card, read off its CR 613 projection.
-evidenceValue :: ObjectId.ObjectId -> GameState.GameState -> Integer
-evidenceValue candidate gs = Filter.shareTotal [tallyShare CardTally.ManaValue candidate gs]
+evidenceValue :: (ObjectId.ObjectId -> Filter.View) -> ObjectId.ObjectId -> Integer
+evidenceValue viewOf candidate = Filter.shareTotal [tallyShareGiven CardTally.ManaValue viewOf candidate]
 
 -- One card's share of a tally, read off its CR 613 projection -- `tapPower`'s
 -- posture one zone over, and through the same projection `exileCandidates` matches the
@@ -6723,7 +6723,7 @@ fixComputed :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameSt
 fixComputed slots gs component
   | targetComputed component =
       let permanents = Set.filter (\candidate -> Game.zoneOf candidate gs == Just Zone.Battlefield) (Set.unions (Map.elems (Binding.objectsOfSlots slots)))
-       in CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed (Integer.toNaturalSaturating (Foldable.sum (fmap (\x -> evidenceValue x gs) (Set.toList permanents)))))
+       in CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed (Integer.toNaturalSaturating (Foldable.sum (fmap (evidenceValue (Projection.viewsOf gs)) (Set.toList permanents)))))
   | otherwise = component
 
 -- fixComputed over a whole cost. Urgent Necropsy's ruling locks its X in once
@@ -7615,12 +7615,15 @@ aimingSignature sentences pid oid gs cost =
               wanted = Maybe.mapMaybe CostReduction.whichTargets sentences
               claims = claimsOf Map.empty pid oid (Cost.components cost) gs
               computed = Foldable.any targetComputed (Cost.components cost)
+              -- One gather for every target asked.
+              viewOf = Projection.viewsOf gs
               ofObject r f = maybe 0 f (Recipient.objectOf r)
-              self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (Projection.viewOfObject o gs) w)))) wanted
+              self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (viewOf o) w)))) wanted
               claimed r = Foldable.concatMap (\c -> [ofObject r (toInteger . fromEnum . (\x -> Set.member x (Claim.Type.pool c))), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
-              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (\x -> evidenceValue x gs)] else []
+              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (evidenceValue viewOf)] else []
               axes = Set.fromList (fmap Claim.Type.axis claims)
               effects = PlayerEffect.applying pid gs
+              questions = PlayerEffect.targetQuestions effects (Just . viewOf) pid gs
               capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
               borrowed = PlayerEffect.tapForManaGrants effects gs
               (pcs, off) = Projection.projectBoard gs
@@ -7664,11 +7667,12 @@ aimingSignature sentences pid oid gs cost =
               -- A claim reading its objects' values tells targets apart by what
               -- no Integer here carries: every subset instead.
               grouping = Foldable.any Claim.readsValues (claims <> Foldable.concatMap (relevant . snd) supplies)
-           in if grouping then Nothing else Just (\r -> (PlayerEffect.targetQuestions pid gs r <> self r <> claimed r <> evidence r <> pooled r, routes r))
+           in if grouping then Nothing else Just (\r -> (questions r <> self r <> claimed r <> evidence r <> pooled r, routes r))
 
 -- aimingSignature as the key Parun.Engine.Target.aimingsBy classes targets by:
 -- the target itself where no signature can be given, so the search falls back
--- to every subset.
+-- to every subset. Bind the partial application outside the loop over targets,
+-- or each target rebuilds the signature.
 aimingKey :: [CostReduction.CostReduction] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Recipient.Recipient -> Either Recipient.Recipient ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim.Type.Claim)], Mana.Yield, ManaCost.ManaCost)])
 aimingKey sentences pid oid gs cost = maybe Left (Right .) (aimingSignature sentences pid oid gs cost)
 
