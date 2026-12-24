@@ -8,6 +8,50 @@
             "type": "Any",
             "value": [
               {
+                "type": "All",
+                "value": [
+                  {
+                    "type": "During",
+                    "value": {
+                      "scope": {
+                        "type": "PlayersTurn",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      },
+                      "window": {
+                        "type": "Step",
+                        "value": {
+                          "type": "Beginning",
+                          "value": "Upkeep"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "Compares",
+                    "value": {
+                      "comparison": "AtLeast",
+                      "measured": {
+                        "type": "PhasesBegunThisTurn",
+                        "value": {
+                          "type": "Step",
+                          "value": {
+                            "type": "Beginning",
+                            "value": "Upkeep"
+                          }
+                        }
+                      },
+                      "threshold": {
+                        "type": "Literal",
+                        "value": 2
+                      }
+                    }
+                  }
+                ]
+              },
+              {
                 "type": "During",
                 "value": {
                   "scope": {

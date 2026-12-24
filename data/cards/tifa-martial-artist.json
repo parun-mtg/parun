@@ -111,20 +111,40 @@
                   },
                   {
                     "condition": {
-                      "type": "Compares",
-                      "value": {
-                        "comparison": "Exactly",
-                        "measured": {
-                          "type": "PhasesBegunThisTurn",
+                      "type": "All",
+                      "value": [
+                        {
+                          "type": "During",
                           "value": {
-                            "type": "CombatPhase"
+                            "scope": {
+                              "type": "PlayersTurn",
+                              "value": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            },
+                            "window": {
+                              "type": "CombatPhase"
+                            }
                           }
                         },
-                        "threshold": {
-                          "type": "Literal",
-                          "value": 1
+                        {
+                          "type": "Compares",
+                          "value": {
+                            "comparison": "Exactly",
+                            "measured": {
+                              "type": "PhasesBegunThisTurn",
+                              "value": {
+                                "type": "CombatPhase"
+                              }
+                            },
+                            "threshold": {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          }
                         }
-                      }
+                      ]
                     },
                     "effects": [
                       {
