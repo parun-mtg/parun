@@ -1,0 +1,147 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g3"
+          },
+          {
+            "card": "Samurai of the Pale Curtain",
+            "label": "samurai"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere0"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere1"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere2"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere3"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere4"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere5"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere6"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere7"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere8"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Three Tree City",
+            "label": "city"
+          },
+          {
+            "card": "Gurmag Angler",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.6 Gurmag Angler costing one more is not paid by Three Tree City and the creatures sacrificed after the Samurai",
+  "note": "The board beside this one with a ninth Sphere of Resistance.",
+  "timeline": [
+    {
+      "do": {
+        "PlayLand": "$city"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Goblin"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility Three Tree City"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

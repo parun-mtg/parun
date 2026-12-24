@@ -5118,7 +5118,9 @@ shackles candidates gs =
 --     again on the board that leaves;
 --   * one sacrificing what holds a source back (`shackles`), where that frees
 --     the source or another such permanent is left to take (Cursed Totem beside
---     Llanowar Elves), and a tap for a type of mana that would end with it;
+--     Llanowar Elves) or lets the cards sacrificed after it reach a graveyard
+--     the cost draws on (`diverters`), and a tap for a type or an amount of
+--     mana that would end with it (Gaea's Cradle beside Collector Ouphe);
 --   * one paid for with mana (`eating`): ahead of such a sacrifice where that
 --     could take it or what it counts (Selvala, Heart of the Wilds), and a
 --     tapped permanent's own untap ahead of its next tap (Pili-Pala); and
@@ -5126,7 +5128,8 @@ shackles candidates gs =
 --     lending it could be sacrificed before what it taps untaps itself
 --     (Mana.turnsOf): Pili-Pala beside Citanul Hierophants and Ashnod's Altar.
 --
--- `owesLife` is whether the payment could spend life, `named` the types of mana
+-- `owesLife` is whether the payment could spend life, `drawsGraveyard` whether
+-- cards in the payer's graveyard could pay part of it, `named` the types of mana
 -- it tells apart, `most` how much of it the cost asks for, past which another
 -- activation adds nothing, `reaches` whether all a board's sources could add
 -- comes to the cost (`couldReach`), without which feeding one buys nothing,
@@ -5141,11 +5144,12 @@ shackles candidates gs =
 --
 -- None exiling something for its mana, or returning it: scanning data/cards/ on
 -- 2026-12-23 for a mana ability one of those makes add more found none.
-madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sources) -> ((GameState.GameState, Mana.Sources) -> Bool) -> Bool -> Set.Set ManaType.ManaType -> Natural.Type.Natural -> [Claim.Type.Claim] -> [ObjectId.ObjectId] -> Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> [(GameState.GameState, Mana.Sources)]
-madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs =
+madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sources) -> ((GameState.GameState, Mana.Sources) -> Bool) -> Bool -> Bool -> Set.Set ManaType.ManaType -> Natural.Type.Natural -> [Claim.Type.Claim] -> [ObjectId.ObjectId] -> Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> [(GameState.GameState, Mana.Sources)]
+madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidFor swept pid gs =
   let reading = Mana.sourceReading swept
       gainers = if owesLife || not (Set.null reading) then Mana.sourceGaining swept else Set.empty
-      shacklesOf (board, from) = shackles (Mana.takeable from) board
+      divertersOf (board, from) = if drawsGraveyard then diverters from pid board else Set.empty
+      shacklesOf (board, from) = Set.union (shackles (Mana.takeable from) board) (divertersOf (board, from))
       shackled = shacklesOf (gs, swept)
       lifeOf = maybe 0 Player.life . Map.lookup pid . GameState.players
       lifeBarred = PlayerEffect.prohibitsPayingLife subject pid gs
@@ -5159,9 +5163,10 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
       -- The mana made here: what floated already may be wanted elsewhere.
       added board = Natural.minusSaturating (Natural.length (floating board)) (Natural.length (floating gs))
       -- What the rest of a payment could tell of a board: two alike in it differ
-      -- only in which of several objects is left, none of them a mana source.
+      -- only in which of several objects is left, none of them a mana source or
+      -- one holding a source or a sacrificed card back.
       told (board, from) =
-        ( Natural.length (GameState.battlefield board),
+        ( (Natural.length (GameState.battlefield board), Natural.length (shacklesOf (board, from))),
           Mana.sourceIds from,
           outputs from,
           fmap Set.size (Mana.sourceSpoiled from),
@@ -5197,16 +5202,23 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
         let (pcs, _) = Projection.projectBoard board
             standing = outputs from
             shackling = shacklesOf (board, from)
-            -- The sources making a type here that one could no longer make once
-            -- what holds another back has left.
-            typesOf = Set.intersection named . Set.unions . Map.keys
-            telling = Map.filter (not . Set.null) (fmap typesOf standing)
+            -- The sources making a type or an amount here that one could no
+            -- longer make once what holds another back has left, one such
+            -- permanent or all of them (Tolarian Academy beside two Cursed
+            -- Totems). Only a source reading the board loses an amount.
+            counting = Foldable.any (\source -> Set.member source reading) (Mana.sourceIds from)
+            telling = Foldable.any (Foldable.any (not . Set.disjoint named) . Map.keys) standing
+            wantedOf :: Map.Map (Set.Set ManaType.ManaType) Natural.Type.Natural -> Map.Map (Set.Set ManaType.ManaType) Natural.Type.Natural
+            wantedOf = Map.mapKeysWith max (Set.intersection named)
+            matched after types n = Foldable.or (Map.mapWithKey (\others m -> Set.isSubsetOf types others && m >= n) after)
+            diverting = divertersOf (board, from)
             fading = Set.fromList $ do
-              shackle <- if Map.null telling || added board >= most then [] else ListUtils.nubOrdOn (\oid -> Map.lookup oid pcs) (Set.toList shackling)
-              let freed = outputs (sweep (Entry.endLapsed (Leave.leaveTheGame board board shackle)))
-              Monad.guard (improves standing freed)
-              (source, types) <- Map.toList telling
-              Monad.guard (source /= shackle && not (Set.isSubsetOf types (typesOf (Map.findWithDefault Map.empty source freed))))
+              let each = fmap Set.singleton (ListUtils.nubOrdOn (\oid -> Map.lookup oid pcs) (Set.toList shackling))
+              gone <- if added board >= most || not (counting || telling) then [] else each <> (if counting && Set.size shackling > 1 then [shackling] else [])
+              let freed = outputs (sweep (Foldable.foldl' (\state oid -> Entry.endLapsed (Leave.leaveTheGame state state oid)) board gone))
+              Monad.guard (improves standing freed || not (Set.disjoint gone diverting))
+              (source, output) <- Map.toList standing
+              Monad.guard (Set.notMember source gone && not (Foldable.and (Map.mapWithKey (matched (wantedOf (Map.findWithDefault Map.empty source freed))) (wantedOf output))))
               pure source
             supplied = zip (Mana.sourceIds from) (Mana.sourceSupplies from)
             eaters = eatersOf ahead (board, from)
@@ -5305,7 +5317,7 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
                   worthwhile
                     | eating = True
                     | components == [CostComponent.TapThis] && hungry source = True
-                    | otherwise = owesLife && gained || improves standing (outputs next) || spending_ && feeds || releasing && not (Set.null (shacklesOf (after, next)))
+                    | otherwise = owesLife && gained || improves standing (outputs next) || spending_ && feeds || releasing && (not (Set.null (shacklesOf (after, next))) || Foldable.any (\oid -> Set.member oid diverting) taken)
               Monad.guard worthwhile
               fmap ((,) improved) results
       onward ahead n seen level =
@@ -5334,7 +5346,7 @@ payableLater subject spending pid charges manaCost total_ swept gs =
       boards =
         filter
           (\(board, _) -> Foldable.all (\(oid, components) -> componentsPayable Map.empty pid oid components board) charges)
-          (madeFirst subject (midPaymentSources pid) (couldReach subject spending False totals pid) owesLife (Mana.typesNamed spending totals swept) (mostAsked totals) (claims gs) (fmap fst charges) swept pid gs)
+          (madeFirst subject (midPaymentSources pid) (couldReach subject spending False totals pid) owesLife (Foldable.any (Foldable.any costReadsGraveyard . snd) charges) (Mana.typesNamed spending totals swept) (mostAsked totals) (claims gs) (fmap fst charges) swept pid gs)
       energy = Foldable.sum (fmap (energyOwedBy . snd) charges)
       counters board = Foldable.concatMap (\(oid, components) -> counterClaimsOf Map.empty pid oid components board) charges
    in \under life totalled ->
@@ -5366,8 +5378,11 @@ mostAsked = Foldable.foldl' max 0 . fmap (Foldable.foldl' max 0 . fmap Mana.dema
 -- a card into a graveyard (Scryfall `o:/: add [^\n]*\. ?(you )?(mill|discard|sacrifice|put)/`
 -- and `o:/tapped for mana[^\n]*(mill|discard|sacrifice)/`, 2026-12-18); a card
 -- adding mana and then discarding would refute it.
-arriving :: Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
-arriving sources pid gs =
+--
+-- `arriving` asks each as this board stands; `movable` leaves out whether the
+-- move would end in the graveyard.
+movable :: Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+movable sources pid gs =
   let options source = Production.manaOptionsOf (Just pid) source gs
       -- One object of a component, whatever number the payer announces.
       single component = case component of
@@ -5392,17 +5407,36 @@ arriving sources pid gs =
               Effect.Sacrifice sacrifice -> SacrificeEffect.ref sacrifice == ObjectRef.InSlot Binding.triggerSource
               _ -> False
          in Foldable.any (\(clause, _) -> Foldable.any sacrifices (Clause.effects clause) && happens clause) (ManaOption.steps option)
-      -- CR 614.6: whether that move, made now, would end in the graveyard: not
-      -- under Rest in Peace, nor for a permanent exiled if it would leave.
-      lands candidate =
-        let move = case Game.zoneOf candidate gs of
-              Just Zone.Battlefield -> Event.sacrifice Settle.none pid candidate
-              _ -> Monad.void (Event.discardReturning Settle.none DiscardCause.Ordinary Nothing pid candidate)
-            held board = Natural.length (Game.cardsIn Zone.Graveyard pid board)
-         in case Mana.foreseen move gs of
-              Just ((), after) -> held after > held gs || Game.zoneOf candidate after == Game.zoneOf candidate gs
-              Nothing -> True
-   in Set.filter (\candidate -> joins candidate && lands candidate) (foldMap filled (Mana.sourceIds sources))
+   in Set.filter joins (foldMap filled (Mana.sourceIds sources))
+
+arriving :: Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+arriving sources pid gs = Set.filter (landsInGraveyard pid gs) (movable sources pid gs)
+
+-- CR 614.6: whether sacrificing or discarding this, now, would end in `pid`'s
+-- graveyard: not under Rest in Peace, nor for a permanent exiled if it would
+-- leave.
+landsInGraveyard :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Bool
+landsInGraveyard pid gs candidate =
+  let move = case Game.zoneOf candidate gs of
+        Just Zone.Battlefield -> Event.sacrifice Settle.none pid candidate
+        _ -> Monad.void (Event.discardReturning Settle.none DiscardCause.Ordinary Nothing pid candidate)
+      held board = Natural.length (Game.cardsIn Zone.Graveyard pid board)
+   in case Mana.foreseen move gs of
+        Just ((), after) -> held after > held gs || Game.zoneOf candidate after == Game.zoneOf candidate gs
+        Nothing -> True
+
+-- CR 614.6: the permanents a mana ability could take whose replacement could
+-- keep cards sacrificed or discarded for mana out of `pid`'s graveyard, for as
+-- long as they stay: Samurai of the Pale Curtain. None where every other card
+-- such an ability could take arrives there now.
+diverters :: Mana.Sources -> PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+diverters sources pid gs =
+  let replaces effect = case effect of
+        ReplacementEffect.ZoneChangeR {} -> True
+        _ -> False
+      standing = Set.intersection (Mana.takeable sources) (GameState.battlefield gs)
+      holding = if Set.null standing then Set.empty else Set.intersection standing (Replacement.replacersWhere replaces gs)
+   in if Set.null holding || Foldable.all (landsInGraveyard pid gs) (Set.difference (movable sources pid gs) holding) then Set.empty else holding
 
 -- `gs` with this card of `pid`'s in their graveyard, the plain move: nothing
 -- replaces it and nothing sees it. A merged or melded permanent arrives as each
@@ -5581,7 +5615,7 @@ canPayReading slots subject pid oid stated gs =
         || not (Foldable.all requiresNoMana totals)
           && Foldable.any
             (\(board, from) -> canPayFrom True from slots subject pid oid fixed board)
-            (madeFirst subject (midPaymentSources pid) (couldReach subject ManaSpending.AsProduced (Foldable.any (offersSubstitutes . statedSubstitutions components slots pid oid gs) totals) totals pid) owesLife (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf slots pid oid components gs) [oid] swept pid gs)
+            (madeFirst subject (midPaymentSources pid) (couldReach subject ManaSpending.AsProduced (Foldable.any (offersSubstitutes . statedSubstitutions components slots pid oid gs) totals) totals pid) owesLife (Foldable.any costReadsGraveyard components) (Mana.typesNamed ManaSpending.AsProduced totals swept) (mostAsked totals) (claimsOf slots pid oid components gs) [oid] swept pid gs)
 
 -- `canPayReading` on this board alone, `sources` its midPaymentSources; `opened`
 -- where the board is one an open mana window left (`madeFirst`), so a cost
@@ -6469,15 +6503,16 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
       owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
       sweeping state = let (pcs, off) = Projection.projectBoard state in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid state))) (Projection.controlGrants state) pcs off pid state
       -- Delve reads the graveyard a sacrifice for mana would first fill, with a
-      -- card and no token (CR 111.7).
+      -- card and no token (CR 111.7). What exiles the card now may be sacrificed
+      -- before it (`diverters`).
       helped = Foldable.or $ do
-        board_ <- [gs, Foldable.foldl' (movedToGraveyard pid) gs (take 1 (Set.toList (arriving sources pid gs)))]
+        board_ <- [gs, Foldable.foldl' (movedToGraveyard pid) gs (take 1 (Set.toList (movable sources pid gs)))]
         fmap (offersSubstitutes . substitute (asItStands board_)) totals
       laterOn (state, from) =
         canPaySomeCompletionOn True slots subject spending (Mana.costClausesFor spending (Mana.sourceClauses from) pid subject state) from (Snapshot.onDemand state) pid oid total_ substitute fixed state
    in canPaySomeCompletionOn False slots subject spending costClauses sources board pid oid total_ substitute stated gs
         || not (Foldable.all requiresNoMana totals)
-          && Foldable.any laterOn (madeFirst subject sweeping (couldReach subject spending helped totals pid) owesLife (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOfGiven board slots pid oid (Cost.components stated) gs) [oid] sources pid gs)
+          && Foldable.any laterOn (madeFirst subject sweeping (couldReach subject spending helped totals pid) owesLife (helped || Foldable.any costReadsGraveyard (Cost.components stated)) (Mana.typesNamed spending totals sources) (mostAsked totals) (claimsOfGiven board slots pid oid (Cost.components stated) gs) [oid] sources pid gs)
 
 -- `canPaySomeCompletionGiven` on this board alone; `opened` as `canPayFrom`'s.
 canPaySomeCompletionOn :: Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Mana.Sources -> Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> (ManaCost.ManaCost -> [ManaCost.ManaCost]) -> (Supposition -> ManaCost.ManaCost -> [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])]) -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Bool

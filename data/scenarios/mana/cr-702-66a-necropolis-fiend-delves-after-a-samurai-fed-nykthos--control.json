@@ -1,0 +1,141 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nykthos",
+            "ready": true
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar",
+            "ready": true
+          },
+          {
+            "card": "Samurai of the Pale Curtain",
+            "label": "samurai",
+            "ready": true
+          },
+          {
+            "card": "Mass of Ghouls",
+            "label": "mass",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite2",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite3",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere1",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere2",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere3",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere4",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere5",
+            "ready": true
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere6",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Necropolis Fiend",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.66a Necropolis Fiend costing one more is not paid by the creatures sacrificed after Samurai of the Pale Curtain fed Nykthos",
+  "note": "The board beside this one with a sixth Sphere of Resistance.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $nykthos",
+            "ActivateManaAbility $altar"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

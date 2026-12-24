@@ -2814,6 +2814,7 @@ library
     Parun.Oracle.Syntax.Keyword
     Parun.Oracle.Syntax.Noun
     Parun.Oracle.Syntax.Number
+    Parun.Oracle.Syntax.Pricing
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Static

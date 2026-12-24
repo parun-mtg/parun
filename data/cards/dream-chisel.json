@@ -26,7 +26,16 @@
                 }
               },
               "matching": {
-                "type": "IsFaceDown"
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasCardType",
+                    "value": "Creature"
+                  },
+                  {
+                    "type": "IsFaceDown"
+                  }
+                ]
               },
               "subject": {
                 "type": "Spells"
