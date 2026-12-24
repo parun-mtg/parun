@@ -1,11 +1,8 @@
 {
-  "description": "Trostani Discordant at alice's end step: each player regains control of the creatures they own",
   "board": {
     "active": "alice",
-    "step": "EndStep",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Trostani Discordant",
@@ -14,13 +11,13 @@
           },
           {
             "card": "Grizzly Bears",
+            "controller": "bob",
             "label": "bears",
-            "ready": true,
-            "controller": "bob"
+            "ready": true
           }
         ],
-        "hand": [],
         "graveyard": [],
+        "hand": [],
         "library": [
           {
             "card": "Island"
@@ -46,20 +43,20 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Hill Giant",
+            "controller": "alice",
             "label": "giant",
-            "ready": true,
-            "controller": "alice"
+            "ready": true
           }
         ],
-        "hand": [],
         "graveyard": [],
+        "hand": [],
         "library": [
           {
             "card": "Island"
@@ -85,67 +82,56 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "EndStep"
   },
+  "description": "Trostani Discordant at alice's end step: each player regains control of the creatures they own",
+  "note": "Alice's Bears are under bob's control and bob's Giant under alice's: after the trigger each is back with its owner.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Controller",
+          "is": "bob",
           "object": "$bears",
-          "is": "bob"
+          "of": "Controller"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1
-          ]
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Controller",
+          "is": "alice",
           "object": "$bears",
-          "is": "alice"
+          "of": "Controller"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Controller",
+          "is": "bob",
           "object": "$giant",
-          "is": "bob"
+          "of": "Controller"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     }
-  ],
-  "note": "Alice's Bears are under bob's control and bob's Giant under alice's: after the trigger each is back with its owner."
+  ]
 }

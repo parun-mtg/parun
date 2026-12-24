@@ -2558,9 +2558,10 @@ endCombatPhase runDamageRewriteEffect runReplacementEffects runSubgame = do
 -- Exactly one new controller or nothing: a slot CR 608.2b emptied names
 -- nobody to give the object to.
 gainControl :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GainControl.GainControl -> Game.Type.Game ()
-gainControl resolving source controller legal (GainControl.MkGainControl duration ref mSlot to) =
+gainControl resolving source controller legal (GainControl.MkGainControl duration ref mSlot to) = do
+  board <- Common.actionBoard resolving source
   State.modify' $ \gs -> case Slots.playerRefPlayers legal resolving source controller gs to of
-    [recipient] -> Common.installControl legal resolving controller source recipient duration ref mSlot gs
+    [recipient] -> Common.installControl legal resolving controller source recipient duration ref mSlot board gs
     _ -> gs
 
 -- CR 701.12b: each of the two sides goes to the other's controller,

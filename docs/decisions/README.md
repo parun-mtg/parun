@@ -40,6 +40,7 @@ exist and on an entry the index misses.
 - [The format of a game whose lists' headers disagree](the-format-of-a-game-whose-lists-headers-disagree.md)
 - [What a creature an effect makes block may block](what-a-creature-an-effect-makes-block-may-block.md)
 - [Whether a control effect ending is gaining control](whether-a-control-effect-ending-is-gaining-control.md)
+- [Whether "them" includes a permanent whose control could not be gained](whether-them-includes-a-permanent-whose-control-could-not-be-gained.md)
 - [Whether another player may choose a departed player's tap](whether-another-player-may-choose-a-departed-players-tap.md)
 - [Where a player's event team comes from](where-a-players-event-team-comes-from.md)
 - [What mana value a transformed token copy has](what-mana-value-a-transformed-token-copy-has.md)
