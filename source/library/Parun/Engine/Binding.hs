@@ -1475,7 +1475,8 @@ playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 -- changed later (CR 115.7) is not seen
 -- (docs/decisions/which-objects-a-cast-triggers-those-creatures-names.md). An
 -- empty group where the spell targets no object. Kept only for an ability that
--- refers to them (CR 609.7a, Event.Trigger.arrivalsIfRead). Not a target,
+-- refers to them, and only those its condition describes where it describes any
+-- (CR 609.7a, Event.Trigger.arrivalsIfRead). Not a target,
 -- `castSpell`'s posture.
 castSpellTargets :: SlotName.SlotName
 castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")

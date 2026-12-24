@@ -22,10 +22,13 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 303.4b / 301.5a: does this activated or triggered ability, or a delayed
@@ -41,8 +44,9 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 hostReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Either (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Bool
 hostReferredTo delayed = Monoid.getAny . either (activatedAnswer Mentions.refersToHost delayed) (triggeredAnswer Mentions.refersToHost delayed)
 
--- | CR 603.3 / 609.7a: does this triggered ability, its condition included, or
--- a delayed ability it arms, refer to what the spell it triggered on targets?
+-- | CR 603.3 / 609.7a: which of the targets of the spell it triggered on this
+-- triggered ability, its condition included, or a delayed ability it arms,
+-- refers to: Nothing for them all, else those one of the filters matches.
 -- Guttersnipe never mentions a target and Akroan Skyguard names itself alone;
 -- Forum Necroscribe says "that targets a creature", Spinerock Tyrant "a single
 -- target" and Orvar, the All-Form "one of those permanents". `delayed` is the
@@ -51,11 +55,31 @@ hostReferredTo delayed = Monoid.getAny . either (activatedAnswer Mentions.refers
 -- prove it; a condition alone is enough by
 -- docs/decisions/whether-a-cast-trigger-refers-to-the-targets-its-condition-names.md.
 --
--- Not implemented: telling the targets a condition describes from the spell's
--- others, so a trigger on "a spell that targets a creature" refers to them all
--- (#15687).
-spellTargetsReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
-spellTargetsReferredTo delayed = Monoid.getAny . triggeredAnswer Mentions.refersToSpellTargets delayed
+-- "A spell that targets a creature" describes the creatures alone, and a slot
+-- read beside it, Storm, Windrider's "those creatures", refers back to them. The
+-- scenarios
+-- cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-condition-describes
+-- prove it.
+--
+-- Not implemented: telling the targets an effect describes from the spell's
+-- others, so Orvar refers to them all (#15797).
+spellTargetsReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe [Filter.Filter Keyword.Keyword]
+spellTargetsReferredTo delayed ability =
+  let (described, condition) = targetsDescribed (TriggeredAbility.condition ability)
+      asking
+        | Foldable.null described = Mentions.refersToSpellTargets
+        | otherwise = Mentions.refersToSpellTargets {Mentions.slotRead = const mempty}
+      answer = triggeredAnswer asking delayed ability {TriggeredAbility.condition = condition}
+   in if Monoid.getAny answer then Nothing else Just described
+
+-- The filters a condition describes targets by (Filter.TargetsMatching), and the
+-- condition without them.
+targetsDescribed :: TriggerCondition.TriggerCondition -> ([Filter.Filter Keyword.Keyword], TriggerCondition.TriggerCondition)
+targetsDescribed =
+  let taken criterion = case criterion of
+        Filter.TargetsMatching described -> ([described], Filter.And [])
+        _ -> Children.filterChildren (Children.descending taken) criterion
+   in Children.triggerConditionChildren Children.triggerLeaves {Children.triggerFilter = taken, Children.triggerNested = targetsDescribed}
 
 -- | CR 201.5a: the object that granted this activated or triggered ability,
 -- where the ability or a delayed ability it arms refers to it. Compulsory
