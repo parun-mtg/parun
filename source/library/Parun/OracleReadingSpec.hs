@@ -551,12 +551,17 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       (inWording Scope.empty)
 
   -- The current wording is the first, and the card reference prints it.
-  Spec.it s "returns no card from a library to a hand" $ do
-    let text = "Look at the top card of your library. You may reveal that card and put it into your hand."
-        read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
-        current = foldMap (take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_
-    Spec.assertEqWith s "one wording" (Foldable.length current) 1
-    Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "eturn")) current)) (show current)
+  Spec.it s "returns no card from a library to a hand" $
+    Foldable.for_
+      [ "Look at the top card of your library. You may put that card into your hand.",
+        "Look at the top card of your library. Put it into your hand."
+      ]
+      ( \text -> do
+          let read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+              current = foldMap (take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_
+          Spec.assertEqWith s (text <> ": one wording") (Foldable.length current) 1
+          Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "eturn")) current)) (show current)
+      )
 
   Spec.it s "reads nothing of cards that were not looked at" $
     Foldable.for_
@@ -568,7 +573,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library. Put the rest into your graveyard.",
         -- One card has no rest, and of several none is "it".
         "Look at the top card of your library. Put the rest into your graveyard.",
-        "Look at the top two cards of your library. If it's a land card, you may put it onto the battlefield.",
+        "Look at the top two cards of your library. If it's a land card, you gain 2 life.",
         -- A card is no creature (CR 109.2).
         "Look at the top card of your library. Destroy that creature.",
         -- Whose library it is.
