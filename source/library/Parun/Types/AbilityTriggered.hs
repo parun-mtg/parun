@@ -4,6 +4,7 @@ module Parun.Types.AbilityTriggered where
 
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.ObjectId as ObjectId
@@ -44,6 +45,10 @@ data AbilityTriggered = MkAbilityTriggered
     -- where none had (Parun.Engine.Projection.unrewrittenTriggeredAbility). What a
     -- per-turn memory of the ability is keyed by, a text change leaving it the
     -- same ability.
-    printed :: !(Maybe (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)))
+    printed :: !(Maybe (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card))),
+    -- | CR 607.5: the acquisition the ability came with on its source, frozen
+    -- as it triggered (Parun.Engine.Event.Limit.acquisitionOfPending), and what a
+    -- per-turn or per-game memory of the ability is keyed by beside `printed`.
+    acquisition :: !Acquisition.Acquisition
   }
   deriving (Eq, Ord, Show)

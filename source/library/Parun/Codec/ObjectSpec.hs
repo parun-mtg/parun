@@ -256,8 +256,8 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           Object.doesNotUntapFor = 2,
           Object.exertedBy = Set.singleton (PlayerId.MkPlayerId 23),
           Object.returnsDuringUntap = Set.singleton (PlayerId.MkPlayerId 24),
-          Object.activatedOnce = Map.singleton ActivatedAbilitySourceSpec.ability 1,
-          Object.chosenModes = Map.fromList [(StackedAbility.Activated ActivatedAbilitySourceSpec.ability, Map.singleton (ModeIndex.MkModeIndex 0) 1), (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability, Map.singleton (ModeIndex.MkModeIndex 2) 3)]
+          Object.activatedOnce = Map.singleton (Acquisition.Own, ActivatedAbilitySourceSpec.ability) 1,
+          Object.chosenModes = Map.fromList [((Acquisition.Own, StackedAbility.Activated ActivatedAbilitySourceSpec.ability), Map.singleton (ModeIndex.MkModeIndex 0) 1), ((Acquisition.Copied (Timestamp.MkTimestamp 9), StackedAbility.Triggered TriggeredAbilitySourceSpec.ability), Map.singleton (ModeIndex.MkModeIndex 2) 3)]
         }
       ( " {\"owner\":1,\"identity\":{\"serial\":9,\"startingOwner\":7},\"enteredUnder\":2,\"source\":{\"type\":\"OfToken\",\"value\":3}"
           <> ",\"zone\":\"Battlefield\",\"tapped\":\"Tapped\""
@@ -313,10 +313,10 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",\"exposed\":true"
           <> ",\"detainedUntil\":[21],\"goadedBy\":[22]"
           <> ",\"doesNotUntapFor\":2,\"exertedBy\":[23],\"returnsDuringUntap\":[24]"
-          <> ",\"activatedOnce\":[{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}"
-          <> ",\"modal\":{\"modes\":[{}]}}]"
-          <> ",\"chosenModes\":[{\"key\":{\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}},\"value\":{\"0\":1}}"
-          <> ",{\"key\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},\"value\":{\"2\":3}}]} "
+          <> ",\"activatedOnce\":[[{\"type\":\"Own\"},{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}"
+          <> ",\"modal\":{\"modes\":[{}]}}]]"
+          <> ",\"chosenModes\":[{\"key\":[{\"type\":\"Own\"},{\"type\":\"Activated\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]},\"modal\":{\"modes\":[{}]}}}],\"value\":{\"0\":1}}"
+          <> ",{\"key\":[{\"type\":\"Copied\",\"value\":9},{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}],\"value\":{\"2\":3}}]} "
       )
   Spec.it s "has a schema" $
     CommonSpec.assertHasSchema s Object.codec

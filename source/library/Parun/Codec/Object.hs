@@ -175,8 +175,8 @@ codec =
       <*> Fields.defaulted "returnsDuringUntap" (Object.returnsDuringUntap defaults) (Common.set PlayerId.codec) Object.returnsDuringUntap
       -- Common.repeats rather than multiset: a spend count never falls to zero,
       -- and one entry per spend is the array this field was before it counted.
-      <*> Fields.defaulted "activatedOnce" (Object.activatedOnce defaults) (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))) Object.activatedOnce
-      <*> Fields.defaulted "chosenModes" (Object.chosenModes defaults) (Common.keyedList (Common.keyValue StackedAbility.codec (Common.naturalMap ModeIndex.codec Common.natural))) Object.chosenModes
+      <*> Fields.defaulted "activatedOnce" (Object.activatedOnce defaults) (Common.repeats (Common.tuple Acquisition.codec (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)))) Object.activatedOnce
+      <*> Fields.defaulted "chosenModes" (Object.chosenModes defaults) (Common.keyedList (Common.keyValue (Common.tuple Acquisition.codec StackedAbility.codec) (Common.naturalMap ModeIndex.codec Common.natural))) Object.chosenModes
       <*> Fields.defaulted "paired" (Object.paired defaults) (Common.maybe Pairing.codec) Object.paired
       <*> Fields.defaulted "duplicate" (Object.duplicate defaults) (Common.maybe ProjectedCharacteristics.codec) Object.duplicate
       <*> Fields.defaulted "stickers" (Object.stickers defaults) (Common.seq StickerPlacement.codec) Object.stickers

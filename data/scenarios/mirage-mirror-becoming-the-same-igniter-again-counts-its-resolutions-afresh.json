@@ -115,8 +115,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2i: a Mirage Mirror copying Inner-Flame Igniter, made a copy of it again by Cytoshape, has the same ability, whose third resolution gives first strike",
-  "note": "docs/decisions/an-ability-copied-again-is-the-same-ability-for-counting-its-resolutions.md.",
+  "description": "CR 113.2c / 608.2i: a Mirage Mirror copying Inner-Flame Igniter, made a copy of it again by Cytoshape, has a new ability, whose first resolution gives no first strike",
+  "note": "docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md.",
   "timeline": [
     {
       "do": {
@@ -264,11 +264,23 @@
     {
       "check": {
         "Keywords": {
-          "count": 1,
+          "count": 0,
           "keyword": {
             "type": "FirstStrike"
           },
           "object": "$bears"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$bears",
+          "power": 5,
+          "toughness": 2
         }
       },
       "player": "alice",

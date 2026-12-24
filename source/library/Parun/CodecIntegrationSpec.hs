@@ -41,6 +41,7 @@ import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
@@ -362,7 +363,8 @@ gameStateRoundTripSpec s registry corpus = do
                   AbilityTriggered.ability = ability,
                   AbilityTriggered.stackObject = Nothing,
                   AbilityTriggered.causers = Map.empty,
-                  AbilityTriggered.printed = Nothing
+                  AbilityTriggered.printed = Nothing,
+                  AbilityTriggered.acquisition = Acquisition.Own
                 }
          in roundTrips "a spent per-game rider" gs {GameState.history = (GameState.history gs) {History.triggeredThisGame = Seq.singleton spent}}
 
@@ -382,7 +384,8 @@ gameStateRoundTripSpec s registry corpus = do
                   AbilityTriggered.ability = ability,
                   AbilityTriggered.stackObject = Nothing,
                   AbilityTriggered.causers = Map.empty,
-                  AbilityTriggered.printed = Nothing
+                  AbilityTriggered.printed = Nothing,
+                  AbilityTriggered.acquisition = Acquisition.Own
                 }
          in roundTrips
               "a taken instruction"

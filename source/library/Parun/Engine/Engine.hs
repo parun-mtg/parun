@@ -101,7 +101,6 @@ import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
-import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
@@ -981,7 +980,8 @@ triggeredEvent samples boards gs pending =
                   ]
               (TriggerSource.Sourceless, Just fired) -> Map.singleton TriggeringMove.Entering (foldMap entrantOf fired)
               _ -> Map.empty,
-            AbilityTriggered.printed = Event.unrewrittenPending gs pending
+            AbilityTriggered.printed = Event.unrewrittenPending gs pending,
+            AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending
           }
 
 -- CR 603.3: reserve the id one triggered ability takes on the stack.
@@ -1010,7 +1010,8 @@ perGameRecord gs pending = case TriggeredAbility.limit (PendingTrigger.ability p
           AbilityTriggered.ability = PendingTrigger.ability pending,
           AbilityTriggered.stackObject = Nothing,
           AbilityTriggered.causers = Map.empty,
-          AbilityTriggered.printed = Event.unrewrittenPending gs pending
+          AbilityTriggered.printed = Event.unrewrittenPending gs pending,
+          AbilityTriggered.acquisition = Event.acquisitionOfPending gs pending
         }
 
 -- CR 807.5b: put `pending` on the stack its controller chooses, asked only
@@ -1203,8 +1204,10 @@ placeBorne srcId pending = do
       -- monument-to-endurance-offers-each-mode-once-a-turn-and-again-next-turn
       -- proves.
       remembered = Target.rememberedModes memoryKey modal srcId gs
-      -- CR 612.1: a text change rewrites the ability, not which ability it is.
-      memoryKey = StackedAbility.Triggered (Projection.printedTriggeredAbility srcId gs ability)
+      -- CR 612.1 / 607.5: a text change rewrites the ability, not which ability
+      -- it is, and an ability copied again is a new one, which data/scenarios/copy's
+      -- cr-607-5-a-silent-hallcreeper-copying-another-has-every-mode-again proves.
+      memoryKey = fmap StackedAbility.Triggered (Projection.triggeredAbilityKey srcId gs ability)
       -- Unprinted: an enters trigger's target filter reading CR 107.3m's X
       -- through Operand.AmountInSlot, which this gate, judging `bound` without
       -- the inherited X, would refuse; Parun.CardSpec's "CR 107.3m no card
@@ -1238,7 +1241,7 @@ placeBorne srcId pending = do
                   TriggeredAbilitySource.delayed = PendingTrigger.delayed pending,
                   -- CR 607.5: the pair the ability belongs to, as it goes on the
                   -- stack. A delayed one belongs to none of the source's.
-                  TriggeredAbilitySource.acquisition = maybe (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) (const Acquisition.Own) (PendingTrigger.createdAt pending),
+                  TriggeredAbilitySource.acquisition = Event.acquisitionOfPending gs pending,
                   TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility srcId gs ability
                 }
           )

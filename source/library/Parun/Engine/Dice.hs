@@ -149,7 +149,7 @@ withinLimit :: GameState.GameState -> PlayerId.PlayerId -> Maybe ObjectId.Object
 withinLimit gs payer stated modifier =
   let unspent = case stated of
         Nothing -> False
-        Just oid -> Set.notMember modifier (Map.findWithDefault Set.empty oid (Turn.keyedThisTurn Set.union TurnRegisters.rollModifiersUsedThisTurn gs))
+        Just oid -> Set.notMember (Game.acquisitionOf oid gs, modifier) (Map.findWithDefault Set.empty oid (Turn.keyedThisTurn Set.union TurnRegisters.rollModifiersUsedThisTurn gs))
    in case ModifiedRoll.limit modifier of
         PermissionLimit.Unlimited -> True
         PermissionLimit.OnceEachTurn -> unspent
@@ -210,7 +210,7 @@ spendLimit stated modifier gs = case stated of
         gs
           { GameState.turn =
               (GameState.turn gs)
-                { TurnRegisters.rollModifiersUsedThisTurn = Map.insertWith Set.union oid (Set.singleton modifier) (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
+                { TurnRegisters.rollModifiersUsedThisTurn = Map.insertWith Set.union oid (Set.singleton (Game.acquisitionOf oid gs, modifier)) (TurnRegisters.rollModifiersUsedThisTurn (GameState.turn gs))
                 }
           }
   _ -> gs

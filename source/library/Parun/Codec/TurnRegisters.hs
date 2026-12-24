@@ -103,11 +103,11 @@ codec =
       <*> Fields.defaulted "couldAttackThisTurn" Set.empty (Common.set ObjectId.codec) TurnRegisters.couldAttackThisTurn
       <*> Fields.defaulted "wouldCreateTokens" Set.empty (Common.set PlayerId.codec) TurnRegisters.wouldCreateTokens
       <*> Fields.defaulted "wouldDraw" Set.empty (Common.set (Common.tuple PlayerId.codec DrawKind.codec)) TurnRegisters.wouldDraw
-      <*> Fields.defaulted "activatedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.repeats (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec)))) TurnRegisters.activatedThisTurn
+      <*> Fields.defaulted "activatedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.repeats (Common.tuple Acquisition.codec (ActivatedAbility.codec Card.codec (GrantedAbility.codec Card.codec))))) TurnRegisters.activatedThisTurn
       <*> Fields.defaulted "activationsThisTurn" Seq.empty (Common.seq PastActivation.codec) TurnRegisters.activationsThisTurn
-      <*> Fields.defaulted "castPermissionsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set CastFromZone.codec)) TurnRegisters.castPermissionsUsedThisTurn
-      <*> Fields.defaulted "rollModifiersUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set ModifiedRoll.codec)) TurnRegisters.rollModifiersUsedThisTurn
-      <*> Fields.defaulted "freeCastsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set FreeCast.codec)) TurnRegisters.freeCastsUsedThisTurn
+      <*> Fields.defaulted "castPermissionsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set (Common.tuple Acquisition.codec CastFromZone.codec))) TurnRegisters.castPermissionsUsedThisTurn
+      <*> Fields.defaulted "rollModifiersUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set (Common.tuple Acquisition.codec ModifiedRoll.codec))) TurnRegisters.rollModifiersUsedThisTurn
+      <*> Fields.defaulted "freeCastsUsedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set (Common.tuple Acquisition.codec FreeCast.codec))) TurnRegisters.freeCastsUsedThisTurn
       <*> Fields.defaulted "instructionsTakenThisTurn" Seq.empty (Common.seq AbilityTriggered.codec) TurnRegisters.instructionsTakenThisTurn
       <*> Fields.defaulted "rollsThisTurn" Seq.empty (Common.seq PastRoll.codec) TurnRegisters.rollsThisTurn
       <*> Fields.defaulted "notedThisTurn" Map.empty (Common.naturalMap ObjectId.codec (Common.set (Common.tuple Acquisition.codec Common.integer))) TurnRegisters.notedThisTurn

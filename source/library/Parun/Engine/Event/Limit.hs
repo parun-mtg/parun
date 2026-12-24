@@ -13,11 +13,13 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Trigger as Trigger
+import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.InstructionLimit as InstructionLimit
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.Game as Game.Type
@@ -171,11 +173,19 @@ unrewrittenPending gs pending = case PendingTrigger.source pending of
   TriggerSource.Sourceless -> Nothing
   TriggerSource.OfObject oid -> Projection.unrewrittenTriggeredAbility oid gs (PendingTrigger.ability pending)
 
+-- CR 607.5: the acquisition a pending trigger's ability came with: Own for a
+-- sourceless one, and for a delayed one, which is none of its source's (CR
+-- 603.7a).
+acquisitionOfPending :: GameState.GameState -> PendingTrigger.PendingTrigger -> Acquisition.Acquisition
+acquisitionOfPending gs pending = case PendingTrigger.source pending of
+  TriggerSource.OfObject oid | Maybe.isNothing (PendingTrigger.createdAt pending) -> Game.acquisitionFor (TriggeredAbility.name (PendingTrigger.ability pending)) oid gs
+  _ -> Acquisition.Own
+
 -- The key one pending trigger spends, or Nothing when its ability prints no
 -- rider.
 limitedKey :: GameState.GameState -> PendingTrigger.PendingTrigger -> Maybe InstructionLimit.LimitKey
 limitedKey gs pending =
-  let key = InstructionLimit.limitKey (PendingTrigger.source pending) (PendingTrigger.controller pending) (Maybe.fromMaybe (PendingTrigger.ability pending) (unrewrittenPending gs pending))
+  let key = InstructionLimit.limitKey (PendingTrigger.source pending) (acquisitionOfPending gs pending) (PendingTrigger.controller pending) (Maybe.fromMaybe (PendingTrigger.ability pending) (unrewrittenPending gs pending))
    in case TriggeredAbility.limit (PendingTrigger.ability pending) of
         TriggerLimit.Unlimited -> Nothing
         TriggerLimit.PerTurn _ -> Just key

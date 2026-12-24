@@ -981,8 +981,8 @@ namedByRelation oid gs =
               GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events (GameState.turn gs)))
               pure record
           )
-        || Foldable.any (Foldable.any (spentActivationNames oid) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
-        || Foldable.any (Foldable.any (spentActivationNames oid) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
+        || Foldable.any (Foldable.any (spentActivationNames oid . snd) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
+        || Foldable.any (Foldable.any (spentActivationNames oid . snd) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
         || Foldable.any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
         || Foldable.any (castTargetNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
         || Foldable.any (rollNames oid) (TurnRegisters.rollsThisTurn (GameState.turn gs))
@@ -1001,7 +1001,7 @@ namedByRelation oid gs =
               GameEvent.AbilityTriggered record <- fmap LoggedEvent.event (Foldable.toList (TurnRegisters.events r))
               pure record
           )
-        || Foldable.any (Foldable.any (Foldable.any (spentActivationNames oid) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
+        || Foldable.any (Foldable.any (Foldable.any (spentActivationNames oid . snd) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
         || Foldable.any (Foldable.any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
         || Foldable.any (Foldable.any (castTargetNames oid . LoggedEvent.event) . TurnRegisters.events) parked
         || Foldable.any (Foldable.any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
@@ -1065,7 +1065,7 @@ pileNames stamp = case stamp of
 -- data/cards/ is itself a mana source, the one kind of candidate asked.
 triggeredNames :: ObjectId.ObjectId -> AbilityTriggered.AbilityTriggered -> Bool
 triggeredNames oid entry = case entry of
-  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed ->
+  AbilityTriggered.MkAbilityTriggered source _controller ability stackObject causers _printed _acquisition ->
     Foldable.any (Binding.isAcquiredFrom oid) (TriggeredAbility.name ability) || stackObject == Just oid || Foldable.or (Map.mapWithKey (\move causer -> causerNames move && Set.member oid causer) causers) || case source of
       TriggerSource.OfObject object -> object == oid
       TriggerSource.Sourceless -> False

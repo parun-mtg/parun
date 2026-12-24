@@ -77,7 +77,7 @@ codec =
       <*> Fields.defaulted "announcedX" Nothing (Common.maybe Common.natural) LastKnown.announcedX
       <*> Fields.defaulted "manaSpent" (Mana.MkMana []) Mana.codec LastKnown.manaSpent
       <*> Fields.defaulted "manaSpentOnX" Nothing (Common.maybe Mana.codec) LastKnown.manaSpentOnX
-      <*> Fields.defaulted "chosenModes" Map.empty (Common.keyedList (Common.keyValue StackedAbility.codec (Common.naturalMap ModeIndex.codec Common.natural))) LastKnown.chosenModes
+      <*> Fields.defaulted "chosenModes" Map.empty (Common.keyedList (Common.keyValue (Common.tuple Acquisition.codec StackedAbility.codec) (Common.naturalMap ModeIndex.codec Common.natural))) LastKnown.chosenModes
       <*> Fields.defaulted "controlClock" Map.empty (Common.keyedList ControlClock.entry) LastKnown.controlClock
       <*> Fields.required "zone" Zone.codec LastKnown.zone
       <*> Fields.defaulted "home" Zone.Battlefield Zone.codec LastKnown.home

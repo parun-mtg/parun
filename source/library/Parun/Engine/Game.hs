@@ -41,6 +41,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Asked as Asked
@@ -67,6 +68,7 @@ import qualified Parun.Types.CombatPart as CombatPart
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.CommittedCrime as CommittedCrime
 import qualified Parun.Types.ComponentCard as ComponentCard
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.Cost as Cost
@@ -117,6 +119,7 @@ import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Noted as Noted
@@ -3052,13 +3055,58 @@ copyRowTimestamp gs row = case ActiveCopy.covers row of
 -- through CR 608.2h's last known information. Own for an id naming no object
 -- and no last known information.
 --
--- Not implemented: an acquisition for the text box Exchange of Words moved
--- onto it (CR 612.5), whose linked abilities read this object's own (#15729).
+-- Another object's text box on it (CR 612.5) came with the exchange, by its
+-- timestamp. The scenario
+-- data/scenarios/projection/cr-607-5-a-kicked-ardent-soldier-with-skizzik-s-text-is-sacrificed.json
+-- proves it. An object that has left keeps the one it left with.
 acquisitionOf :: ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
-acquisitionOf oid gs =
-  case latestStoredCopy oid gs of
+acquisitionOf oid gs = case lookupObject oid gs *> textBoxMovedAt oid gs of
+  Just moved -> Acquisition.Copied moved
+  Nothing -> case latestStoredCopy oid gs of
     Just row -> Acquisition.Copied (copyRowTimestamp gs row)
     Nothing -> Maybe.fromMaybe Acquisition.Own (liveOrLastKnown Object.acquisition LastKnown.acquisition oid gs)
+
+-- CR 612.5: the object whose copiable rules text `oid` carries -- `oid` itself
+-- unless a stored ExchangeTextBoxes effect moved another's text box onto it.
+-- Parun.Engine.Projection.View's ability-list readers ask it first, which is
+-- what moves a static ability, a player static ability, a special action and a
+-- rule-affecting ability with the text box they are printed in: those lists are
+-- gathered from the copiable characteristics rather than read off the layer-3
+-- fold that moves the rest (Parun.Engine.Projection.exchangeTextBoxFrom).
+--
+-- CR 613.7 orders two exchanges by timestamp, and the later one moves what the
+-- earlier one left, so the swaps compose latest-first. Stored effects alone,
+-- which keeps this PROJECTION-FREE: a static ability's affected set is never a
+-- TheseObjects pair, so none can exchange.
+--
+-- The word changes a moved ability is rewritten by are the ones its text box
+-- took, wherever it was when each applied: Parun.Engine.Projection.textChangesAffecting
+-- reads them off layer 3, which orders them against the exchange by CR 613.7
+-- and 613.8.
+textBoxHolderOf :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
+textBoxHolderOf oid gs =
+  let step x (_, a, b)
+        | x == a = b
+        | x == b = a
+        | otherwise = x
+   in Foldable.foldl' step oid (List.sortOn (\(ts, _, _) -> Ord.Down ts) (textBoxExchanges gs))
+
+-- CR 612.5: the timestamp of the latest exchange that put another object's text
+-- box on `oid`, and Nothing where it carries its own.
+textBoxMovedAt :: ObjectId.ObjectId -> GameState.GameState -> Maybe Timestamp.Timestamp
+textBoxMovedAt oid gs = case fmap (\(ts, _, _) -> ts) (filter (\(_, a, b) -> oid == a || oid == b) (textBoxExchanges gs)) of
+  first : rest | textBoxHolderOf oid gs /= oid -> Just (Foldable.foldl' max first rest)
+  _ -> Nothing
+
+-- CR 612.5: each stored exchange of two text boxes, with its timestamp.
+textBoxExchanges :: GameState.GameState -> [(Timestamp.Timestamp, ObjectId.ObjectId, ObjectId.ObjectId)]
+textBoxExchanges gs =
+  let swapOf eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
+        (Modification.ExchangeTextBoxes, Affected.TheseObjects pair) -> case Set.toList pair of
+          [a, b] -> Just (ContinuousEffect.timestamp eff, a, b)
+          _ -> Nothing
+        _ -> Nothing
+   in Maybe.mapMaybe swapOf (StoredEffects.continuousEffects (GameState.stored gs))
 
 -- | CR 607.5: the acquisition the ability named `reader` of `oid` comes with:
 -- Own for one a copy effect's exception let it keep (Binding.isKeptOn), which
@@ -3070,6 +3118,14 @@ acquisitionFor reader oid gs
   | maybe False (Binding.isKeptOn oid) reader = Acquisition.Own
   | Just lenders <- NonEmpty.nonEmpty (foldMap Binding.acquiredSources reader), NonEmpty.head lenders /= oid = Acquisition.Lent lenders
   | otherwise = acquisitionOf oid gs
+
+-- | CR 113.2c: the acquisition a memory of the ability named `reader` is kept
+-- under -- how often it was used, and which modes it chose -- given the one it
+-- came with. One a granter gave is that granter's whatever its bearer has since
+-- become, a self-granted one among them
+-- (docs/decisions/a-rider-ability-regained-from-one-granter-stays-spent.md).
+rememberedUnder :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> Acquisition.Acquisition
+rememberedUnder reader acquired = maybe acquired Acquisition.Lent (NonEmpty.nonEmpty (foldMap Binding.acquiredSources reader))
 
 -- | CR 607.5: the acquisition whose choices, stored results and entrants the
 -- object resolving as `resolving`, a spell or an ability of `source`, reads off
@@ -4320,9 +4376,11 @@ damageBeforeThisTurn gs = foldMap (damageInLog . PastTurn.events) (History.pastT
 -- CR 608.2i / 707.10b: do two Sources name the same ability on the stack, for an
 -- effect counting what it did earlier? The source object, the ability as printed
 -- (CR 612.1, TriggeredAbilitySource.printed) and a delayed ability's creation
--- (CR 603.7a). Not the frozen `delayed` declarations, which another object's text
--- can change on an object lent abilities, nor `acquisition`
--- (docs/decisions/an-ability-copied-again-is-the-same-ability-for-counting-its-resolutions.md).
+-- (CR 603.7a), and the acquisition it came with, an ability copied again being a
+-- new one
+-- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md).
+-- Not the frozen `delayed` declarations, which another object's text can change
+-- on an object lent abilities.
 -- The ability's name keeps two granters' grants apart (Binding.acquiredFrom, CR
 -- 113.2c). False where either is no ability. data/scenarios'
 -- necrotic-ooze-counts-ashling-s-third-resolution-after-an-unrelated-creature-dies
@@ -4336,9 +4394,9 @@ sameAbility :: Source.Source -> Source.Source -> Bool
 sameAbility x y =
   let key source = case source of
         Source.OfAbility activated ->
-          Just (ActivatedAbilitySource.source activated, StackedAbility.Activated (ActivatedAbilitySource.ability activated), Nothing)
+          Just (ActivatedAbilitySource.source activated, rememberedUnder (ActivatedAbility.name (ActivatedAbilitySource.ability activated)) (ActivatedAbilitySource.acquisition activated), StackedAbility.Activated (ActivatedAbilitySource.ability activated), Nothing)
         Source.OfTrigger triggered ->
-          Just (TriggeredAbilitySource.source triggered, StackedAbility.Triggered (Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered)), TriggeredAbilitySource.createdAt triggered)
+          Just (TriggeredAbilitySource.source triggered, rememberedUnder (TriggeredAbility.name (TriggeredAbilitySource.ability triggered)) (TriggeredAbilitySource.acquisition triggered), StackedAbility.Triggered (Maybe.fromMaybe (TriggeredAbilitySource.ability triggered) (TriggeredAbilitySource.printed triggered)), TriggeredAbilitySource.createdAt triggered)
         _ -> Nothing
    in Maybe.isJust (key x) && key x == key y
 

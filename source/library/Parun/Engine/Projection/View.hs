@@ -1964,39 +1964,8 @@ abilityFaceOf oid obj gs
 abilityFaceOfId :: ObjectId.ObjectId -> GameState.GameState -> Maybe (Face.Face Card.Type.Card)
 abilityFaceOfId oid gs = Game.lookupObject oid gs >>= \obj -> abilityFaceOf oid obj gs
 
--- CR 612.5: the object whose copiable rules text `oid` carries -- `oid` itself
--- unless a stored ExchangeTextBoxes effect moved another's text box onto it.
--- The ability-list readers below ask it first, which is what moves a static
--- ability, a player static ability, a special action and a rule-affecting
--- ability with the text box they are printed in: those lists are gathered from
--- the copiable characteristics rather than read off the layer-3 fold that
--- moves the rest (Parun.Engine.Projection.exchangeTextBoxFrom).
---
--- CR 613.7 orders two exchanges by timestamp, and the later one moves what the
--- earlier one left, so the swaps compose latest-first. Stored effects alone,
--- which keeps this PROJECTION-FREE for staticAbilitiesOf's reason: a static
--- ability's affected set is never a TheseObjects pair, so none can exchange.
---
--- The word changes a moved ability is rewritten by are the ones its text box
--- took, wherever it was when each applied: Parun.Engine.Projection.textChangesAffecting
--- reads them off layer 3, which orders them against the exchange by CR 613.7
--- and 613.8.
-textBoxHolderOf :: ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
-textBoxHolderOf oid gs =
-  let swapOf eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
-        (Modification.ExchangeTextBoxes, Affected.TheseObjects pair) -> case Set.toList pair of
-          [a, b] -> Just (ContinuousEffect.timestamp eff, a, b)
-          _ -> Nothing
-        _ -> Nothing
-      swaps = List.sortOn (\(ts, _, _) -> Ord.Down ts) (Maybe.mapMaybe swapOf (StoredEffects.continuousEffects (GameState.stored gs)))
-      step x (_, a, b)
-        | x == a = b
-        | x == b = a
-        | otherwise = x
-   in Foldable.foldl' step oid swaps
-
 -- CR 612.5 / 608.2h: the copy snapshot `carrier`'s rules text is read from,
--- `holder` being textBoxHolderOf's answer. copiableSnapshotOf's, except for a
+-- `holder` being Game.textBoxHolderOf's answer. copiableSnapshotOf's, except for a
 -- holder an exchange moved onto `carrier` that has since LEFT: Exchange of
 -- Words' ruling keeps the survivor's text box, so it is read off the copiable
 -- values the holder left with. The scenario
@@ -2016,13 +1985,7 @@ carriedOrFaceOf carrier holder gs
 -- abilities. Parun.ProjectionSpec's "CR 613.7a a levelled Student's text box
 -- applies after the Wings on its new host" proves it.
 staticTimestampOf :: ObjectId.ObjectId -> Object.Object -> GameState.GameState -> Timestamp.Timestamp
-staticTimestampOf carrier obj gs
-  | textBoxHolderOf carrier gs == carrier = Object.timestamp obj
-  | otherwise =
-      let touching eff = case (ContinuousEffect.modification eff, ContinuousEffect.affected eff) of
-            (Modification.ExchangeTextBoxes, Affected.TheseObjects pair) | Set.member carrier pair -> Just (ContinuousEffect.timestamp eff)
-            _ -> Nothing
-       in Foldable.foldl' max (Object.timestamp obj) (Maybe.mapMaybe touching (StoredEffects.continuousEffects (GameState.stored gs)))
+staticTimestampOf carrier obj gs = Foldable.foldl' max (Object.timestamp obj) (Game.textBoxMovedAt carrier gs)
 
 -- CR 707.2a: the static abilities this object's copiable rules text gives it --
 -- its copy snapshot's when it has one, its printed face's otherwise. Equal to
@@ -2050,13 +2013,13 @@ staticTimestampOf carrier obj gs
 -- grantedDefiningParts emits their defining half as a second PART of whatever
 -- grants the keyword, so neither needs an ability minted here.
 --
--- CR 612.5 reads the list off textBoxHolderOf above, so a text box an exchange
+-- CR 612.5 reads the list off Game.textBoxHolderOf above, so a text box an exchange
 -- moved brings its static abilities with it. The scenario
 -- data/scenarios/projection/cr-612-5-akiri-s-pump-moves-with-her-text-box.json
 -- proves it.
 staticAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card)]
 staticAbilitiesOf carrier gs =
-  let oid = textBoxHolderOf carrier gs
+  let oid = Game.textBoxHolderOf carrier gs
       isOwn which = case which of
         KeywordInstance.Own _ -> True
         KeywordInstance.Granted {} -> False
@@ -2094,7 +2057,7 @@ mintsPaidStatics isPaid keyword oid gs = case Game.lookupObject oid gs of
 -- grant's. Parun.StickerSpec's "CR 123.7 Trained Blessed Mind's threshold
 -- sticker" proves it.
 --
--- Read off `oid` itself and never off textBoxHolderOf: a granted ability is not
+-- Read off `oid` itself and never off Game.textBoxHolderOf: a granted ability is not
 -- rules text (CR 612.3), so an exchange of text boxes leaves it where it is.
 --
 -- A stored grant of a KEYWORD whose meaning rule 702 states as a static ability
@@ -2163,7 +2126,7 @@ grantedStaticAbilitiesOf oid gs =
 -- unless something made the object a copy.
 copiableSpecialActionsOf :: ObjectId.ObjectId -> GameState.GameState -> [SpecialAction.SpecialAction (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))]
 copiableSpecialActionsOf carrier gs =
-  let oid = textBoxHolderOf carrier gs
+  let oid = Game.textBoxHolderOf carrier gs
    in case carriedOrFaceOf carrier oid gs of
         Right snapshot -> PC.specialActions snapshot
         -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.
@@ -2193,7 +2156,7 @@ copiableSpecialActionsOf carrier gs =
 -- this.
 copiableRuleAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> RuleAbilities.RuleAbilities
 copiableRuleAbilitiesOf carrier gs =
-  let oid = textBoxHolderOf carrier gs
+  let oid = Game.textBoxHolderOf carrier gs
    in case carriedOrFaceOf carrier oid gs of
         Right snapshot -> PC.ruleAbilities snapshot
         -- The printed read reaches a copied Room too, for staticAbilitiesOf's reason.

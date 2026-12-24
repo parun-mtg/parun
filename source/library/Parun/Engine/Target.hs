@@ -3267,7 +3267,7 @@ subsetsOfSize n xs
 -- choosing again, which "can't be chosen" exactly as an unfillable mode can't.
 -- A source gone answers from its last known information (CR 113.7a), and
 -- ThisTurn bars only a mode stamped with this turn's number.
-rememberedModes :: StackedAbility.StackedAbility -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
+rememberedModes :: (Acquisition.Acquisition, StackedAbility.StackedAbility) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
 rememberedModes ability modal source gs =
   let chosenBefore = maybe Map.empty (Map.findWithDefault Map.empty ability) (Game.liveOrLastKnown Object.chosenModes LastKnown.chosenModes source gs)
    in case Modal.memory modal of
@@ -3280,7 +3280,7 @@ rememberedModes ability modal source gs =
 -- 113.7a), which data/scenarios'
 -- genku-future-shaper-dying-with-four-others-still-makes-each-token-once proves.
 -- Nothing for a modal that remembers nothing.
-rememberModes :: StackedAbility.StackedAbility -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> Seq.Seq ModeIndex.ModeIndex -> GameState.GameState -> GameState.GameState
+rememberModes :: (Acquisition.Acquisition, StackedAbility.StackedAbility) -> Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ObjectId.ObjectId -> Seq.Seq ModeIndex.ModeIndex -> GameState.GameState -> GameState.GameState
 rememberModes ability modal source chosen gs
   | Modal.memory modal == ModeMemory.NoMemory = gs
   | otherwise =

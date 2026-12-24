@@ -54,7 +54,7 @@ exist and on an entry the index misses.
 - [Whether Stumpsquall Hydra must take a counter itself](whether-stumpsquall-hydra-must-take-a-counter-itself.md)
 - [A rider ability regained from one granter stays spent](a-rider-ability-regained-from-one-granter-stays-spent.md)
 - [One verb of a cost is one event](one-verb-of-a-cost-is-one-event.md)
-- [An ability copied again is the same ability for counting its resolutions](an-ability-copied-again-is-the-same-ability-for-counting-its-resolutions.md)
+- [An ability copied again is a new ability for what is remembered of it](an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md)
 - [Who orders Zevlor's copies](who-orders-zevlors-copies.md)
 - [Whether Chorus of the Conclave's counters need Chorus as the creature enters](whether-chorus-of-the-conclaves-counters-need-chorus-as-the-creature-enters.md)
 - [Whether Flesh Duplicate judges vanishing on the copied creature](whether-flesh-duplicate-judges-vanishing-on-the-copied-creature.md)
