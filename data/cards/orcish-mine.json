@@ -156,12 +156,12 @@
                         "type": "BindObjects",
                         "value": {
                           "objects": {
-                            "type": "EachMatching",
+                            "type": "HostOfBound",
                             "value": {
-                              "type": "IsHostOfSource"
+                              "slot": "self"
                             }
                           },
-                          "slot": "victims"
+                          "slot": "host"
                         }
                       },
                       {
@@ -169,47 +169,35 @@
                         "value": {
                           "ref": {
                             "type": "InSlot",
-                            "value": "victims"
+                            "value": "host"
                           },
                           "regenerability": "Regenerable"
                         }
                       },
                       {
-                        "type": "ForEach",
+                        "type": "DealDamage",
                         "value": {
-                          "body": [
+                          "parts": [
                             {
-                              "type": "DealDamage",
-                              "value": {
-                                "parts": [
-                                  {
-                                    "quantity": {
-                                      "type": "Literal",
-                                      "value": 2
-                                    },
-                                    "ref": {
-                                      "type": "Players",
-                                      "value": {
-                                        "players": {
-                                          "type": "HolderOfBound",
-                                          "value": {
-                                            "holder": "Controller",
-                                            "hop": "Itself",
-                                            "slot": "victim"
-                                          }
-                                        }
-                                      }
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 2
+                              },
+                              "ref": {
+                                "type": "Players",
+                                "value": {
+                                  "players": {
+                                    "type": "HolderOfBound",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "hop": "Itself",
+                                      "slot": "host"
                                     }
                                   }
-                                ]
+                                }
                               }
                             }
-                          ],
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "victims"
-                          },
-                          "slot": "victim"
+                          ]
                         }
                       }
                     ]

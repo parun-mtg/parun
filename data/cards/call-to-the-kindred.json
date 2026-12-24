@@ -65,6 +65,18 @@
                           },
                           "slot": "looked"
                         }
+                      },
+                      {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "HostOfBound",
+                            "value": {
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "host"
+                        }
                       }
                     ],
                     "optionality": {
@@ -72,6 +84,32 @@
                     }
                   },
                   {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": []
+                            },
+                            "scope": {
+                              "type": "OverBound",
+                              "value": "host"
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
                     "effects": [
                       {
                         "type": "MoveToZone",
@@ -90,9 +128,9 @@
                                     "type": "Shares",
                                     "value": {
                                       "anchor": {
-                                        "type": "AnyPermanent",
+                                        "type": "Bound",
                                         "value": {
-                                          "type": "IsHostOfSource"
+                                          "slot": "host"
                                         }
                                       },
                                       "trait": {

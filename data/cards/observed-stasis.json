@@ -123,14 +123,26 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "HostOfBound",
+                            "value": {
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      },
+                      {
                         "type": "BindPlayers",
                         "value": {
                           "players": {
                             "type": "HolderOfBound",
                             "value": {
                               "holder": "Controller",
-                              "hop": "Host",
-                              "slot": "self"
+                              "hop": "Itself",
+                              "slot": "host"
                             }
                           },
                           "slot": "controller"

@@ -178,20 +178,15 @@
                         }
                       },
                       {
+                        "type": "HasSupertype",
+                        "value": "Legendary"
+                      },
+                      {
                         "type": "Or",
                         "value": [
                           {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasCardType",
-                                "value": "Creature"
-                              },
-                              {
-                                "type": "HasSupertype",
-                                "value": "Legendary"
-                              }
-                            ]
+                            "type": "HasCardType",
+                            "value": "Creature"
                           },
                           {
                             "type": "HasCardType",

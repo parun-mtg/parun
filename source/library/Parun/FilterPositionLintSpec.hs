@@ -3697,7 +3697,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Tibalt's Trickery", 2), -- its exile-until filter and its cast offer's filter, against its countered target
         ("Mondassian Colony Ship", 2), -- its pump's power and toughness Count filters, Controller at AnyPermanent
         ("Reflector Mage", 1), -- its stored cast prohibition's filter, against its bounced target
-        ("Call to the Kindred", 1), -- its put's filter, CreatureType at AnyPermanent of the host
         ("Twinning Glass", 1), -- its cast offer's restriction, Name at AnySpellCastThisTurn
         ("Mana Maze", 1), -- its static cast prohibition's filter, Color at LatestSpellCastThisTurn
         ("Cornered Market", 2), -- its static cast and land play prohibitions' filters, Name at AnyPermanent
@@ -4784,7 +4783,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Coils of the Medusa", 1), -- the host in an IsBlocking nest of its sacrifice ability, read off its last-known host
         ("Betrothed of Fire", 1), -- the ObjectRef of its host's pump
         ("Biting Tether", 1), -- a counter put on each upkeep, Narcolepsy's shape
-        ("Consuming Ferocity", 4), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
+        ("Consuming Ferocity", 2), -- Biting Tether's counter put and a destroy of its host, in one upkeep trigger
         ("Predatory Hunger", 1), -- a counter put on its host, Biting Tether's shape in a cast trigger
         ("Stark's Ingenuity", 1), -- Predatory Hunger's shape, in a draw trigger
         ("Sadistic Glee", 1), -- Predatory Hunger's counter, in a dies trigger
@@ -4800,7 +4799,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Aura of Dominion", 1), -- Instill Energy's activated untap, its cost a tap of a creature
         ("Burden of Guilt", 1), -- an activated tap
         ("Pooling Venom", 1), -- an activated destroy of its host
-        ("Call to the Kindred", 1), -- its upkeep put's filter, a Shares anchor
         ("Infinite Reflection", 1), -- a CR 707.5 copy entry, read as Pariah's is
         ("Mirrormind Crown", 1), -- a CR 614.1a token row's copied permanent, read as Pariah's is
         ("Moonlit Meditation", 1), -- Mirrormind Crown's token row, through an Aura
@@ -4981,7 +4979,6 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Nature's Chosen", 1),
         ("Nettling Curse", 1),
         ("Ocular Halo", 1),
-        ("Orcish Mine", 1),
         ("Pemmin's Aura", 5),
         ("Plasma Caster", 1),
         ("Primal Cocoon", 1),

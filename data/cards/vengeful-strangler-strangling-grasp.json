@@ -185,6 +185,18 @@
                   {
                     "effects": [
                       {
+                        "type": "BindObjects",
+                        "value": {
+                          "objects": {
+                            "type": "HostOfBound",
+                            "value": {
+                              "slot": "self"
+                            }
+                          },
+                          "slot": "host"
+                        }
+                      },
+                      {
                         "type": "PlayerSacrifices",
                         "value": {
                           "filter": {
@@ -198,8 +210,8 @@
                             "type": "HolderOfBound",
                             "value": {
                               "holder": "Controller",
-                              "hop": "Host",
-                              "slot": "self"
+                              "hop": "Itself",
+                              "slot": "host"
                             }
                           },
                           "quantity": {
@@ -215,8 +227,8 @@
                             "type": "HolderOfBound",
                             "value": {
                               "holder": "Controller",
-                              "hop": "Host",
-                              "slot": "self"
+                              "hop": "Itself",
+                              "slot": "host"
                             }
                           },
                           "quantity": {
