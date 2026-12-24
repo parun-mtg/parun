@@ -226,6 +226,7 @@ import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaPayment as ManaPayment
+import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaSegment as ManaSegment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -6253,8 +6254,10 @@ payLifeForMana perform pid life manaType = do
 -- sweep on `gs` as it is? A cast's gate takes that sweep on a board one step
 -- ahead of the move (Game.beingCast), and the move reaches the sweep only
 -- through a rider read after it (ActivationRestriction.readsCastMove), a
--- cost drawing on the card being cast (drawsOnCards) or a yield priced on
--- cards revealed from the hand (Mana.pricedEffectSlot). True where no route of
+-- cost drawing on the card being cast (drawsOnCards), a yield priced on
+-- cards revealed from the hand (Mana.pricedEffectSlot), or what a land could
+-- produce, where some permanent's turns on a hand's size
+-- (Production.producesByHand). True where no route of
 -- any of Mana.candidatesGiven's carries any, the components effects add
 -- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
 -- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
@@ -6267,7 +6270,12 @@ castMoveQuiet effects grants pcs off pid gs =
               ( Foldable.any ActivationRestriction.readsCastMove restrictions
                   || Foldable.any drawsOnCards (Cost.components (plusComponents adjustments cost))
                   || Maybe.isJust (Mana.pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) steps))
+                  || (Foldable.any (Foldable.any (asksOthers . ManaAddition.production) . snd) steps && byHand)
               )
+      asksOthers production = case production of
+        ManaProduction.CouldProduce _ -> True
+        _ -> False
+      byHand = Foldable.any (\oid -> Production.producesByHand (Production.sourceProjection routesBoard oid gs) oid gs) (GameState.battlefield gs)
    in Foldable.all (\oid -> Foldable.all (quiet oid) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
 
 -- CR 601.2a: does this component choose among, or name, cards off the

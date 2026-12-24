@@ -15,9 +15,12 @@ module Parun.Engine.QuantitySlot where
 
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
+import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.AttackingPlayers as AttackingPlayers
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.InZone as InZone
@@ -49,6 +52,21 @@ slots =
       (Children.descendingQuantities (Const.Const . slots))
         { Children.slot = \_arity -> Const.Const . Set.singleton
         }
+
+-- The quantity with each read of a slot in `amounts` answered by its amount:
+-- the number it holds, how many it names, or a number read off what it names.
+-- Production.settledCount asks CR 106.7's question of a slot not yet bound.
+assuming :: Map.Map SlotName.SlotName Natural.Natural -> Quantity.Quantity -> Quantity.Quantity
+assuming amounts quantity =
+  let answered = case quantity of
+        Quantity.InSlot slot -> Map.lookup slot amounts
+        Quantity.BoundCount slot -> Map.lookup slot amounts
+        Quantity.AgainstSlot against -> Map.lookup (AgainstSlot.slot against) amounts
+        Quantity.Count count | Scope.OverBound _ slot <- Count.Type.scope count -> Map.lookup slot amounts
+        _ -> Nothing
+   in case answered of
+        Just n -> Quantity.Literal (toInteger n)
+        Nothing -> Identity.runIdentity (Children.quantityChildren (Children.descendingQuantities (Identity.Identity . assuming amounts)) quantity)
 
 -- Every slot NAME a quantity carries, rewritten -- `slots`' half above
 -- and the target slots its nested references name, which nestedRefs below is the

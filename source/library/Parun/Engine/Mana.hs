@@ -899,10 +899,10 @@ additionReads slot addition = Map.member slot (Slots.quantitySlots (ManaAddition
 -- effect binds and a yield reads.
 pricedEffectSlot :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Maybe (SlotName.SlotName, Filter.Type.Filter Keyword.Keyword)
 pricedEffectSlot effects =
-  let earlier = Maybe.mapMaybe ManaAbility.slotFromRef (takeWhile (Maybe.isNothing . ManaAbility.manaProduced) effects)
+  let earlier = Maybe.mapMaybe ManaAbility.slotSettled (takeWhile (Maybe.isNothing . ManaAbility.manaProduced) effects)
       yieldReads slot = Foldable.any (additionReads slot) (Maybe.mapMaybe ManaAbility.manaProduced effects)
-   in case filter (\(slot, _, _) -> yieldReads slot) earlier of
-        [(slot, ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) filter_ (HowMany.UpTo Nothing) Nothing), True)] -> Just (slot, filter_)
+   in case filter (yieldReads . fst) earlier of
+        [(slot, Right (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand (PlayerRef.Relative PlayerRelation.You) filter_ (HowMany.UpTo Nothing) Nothing), True))] -> Just (slot, filter_)
         _ -> Nothing
 
 -- The payment slots of a cost a mana ability's yield may read and still be
