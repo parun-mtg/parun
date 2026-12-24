@@ -70,8 +70,11 @@ import qualified Parun.Types.Zone as Zone
 abilities :: Text.Text -> Map.Map Keyword.Keyword Natural.Natural -> [[Text.Text]]
 abilities self keywords =
   let instances = Foldable.concatMap (\(k, n) -> List.genericReplicate n k) (Map.toAscList keywords)
-      (protections, others) = List.partition isProtection instances
-   in fmap (printed self) others <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
+      (protections, unprotected) = List.partition isProtection instances
+      -- CR 105.2.
+      hues = fmap (Keyword.Hexproof . Just . Filter.Type.HasColor) [minBound .. maxBound]
+      (hexproofs, others) = if Foldable.all (\k -> Foldable.elem k unprotected) hues then (hues, unprotected List.\\ hues) else ([], unprotected)
+   in fmap (printed self) others <> (Monad.guard (not (Foldable.null hexproofs)) *> [[Text.pack "Hexproof from each color"]]) <> (Monad.guard (not (Foldable.null protections)) *> [protectionLine self protections])
 
 -- | Whether the keyword is a protection (CR 702.16).
 isProtection :: Keyword.Keyword -> Bool

@@ -96,12 +96,16 @@ phrase kind number =
           }
    in Grammar.choice [plain, union kind number]
 
--- | "Tapped artifact, creature, and land you control", as only a count of each
--- puts it.
-together :: Grammar.Grammar Scope.Scope [Conjunct]
-together =
-  let make ((as, ns), qs) = Monad.guard (Foldable.length ns > 1 && coherent Permanent as [Filter.Or ns] qs) *> Just (as <> [Filter.Or ns] <> qs)
-   in Grammar.partial make (const Nothing) (Grammar.both (Grammar.both adjectives (Grammar.listed "and" singularWord)) (qualifiers Permanent Oracle.Filter.Singular))
+-- | "Tapped artifact, creature, and land you control", "instant and sorcery card",
+-- as only a count of each puts it.
+together :: Kind -> Grammar.Grammar Scope.Scope [Conjunct]
+together kind =
+  let make ((as, ns), qs) = Monad.guard (Foldable.length ns > 1 && coherent kind as [Filter.Or ns] qs) *> Just (as <> [Filter.Or ns] <> qs)
+      match fs = case fs of
+        [Filter.Or ns] | Foldable.length ns > 1 -> Just (([], ns), [])
+        _ -> Nothing
+      noun = if kind == Permanent then "" else " " <> Text.unpack (kindWord kind Oracle.Filter.Singular)
+   in Grammar.partial make match (Grammar.both (Grammar.both adjectives (Grammar.after (Grammar.listed "and" singularWord) noun)) (qualifiers kind Oracle.Filter.Singular))
 
 -- | Descriptions any of which will do: "land or nonblack creature", "basic land
 -- card or Gate card", with whose they are said once.
@@ -192,15 +196,23 @@ adjectiveWords =
         (Text.pack "attacking", Filter.IsAttacking Nothing),
         (Text.pack "blocking", Filter.IsBlocking Nothing),
         (Text.pack "untapped", Filter.Not Filter.IsTapped),
-        (Text.pack "tapped", Filter.IsTapped)
+        (Text.pack "tapped", Filter.IsTapped),
+        -- CR 708.2.
+        (Text.pack "face-down", Filter.IsFaceDown)
       ]
         <> fmap (\s -> (Oracle.Filter.supertype s, Filter.HasSupertype s)) [minBound .. maxBound]
         <> fmap (\s -> (non (Oracle.Filter.supertype s), Filter.Not (Filter.HasSupertype s))) [minBound .. maxBound]
         <> fmap (\c -> (Oracle.Filter.color c, Filter.HasColor c)) [minBound .. maxBound]
+        -- CR 105.2.
+        <> [(Text.pack "colorless", colorCount Comparison.Exactly 0), (Text.pack "multicolored", colorCount Comparison.AtLeast 2)]
         <> fmap (\t -> (non (Oracle.Filter.cardType Oracle.Filter.Singular t), Filter.Not (Filter.HasCardType t))) [minBound .. maxBound]
         <> [(Text.pack "nontoken", Filter.Not Filter.IsToken)]
         <> fmap (\s -> (Text.pack "non-" <> Subtype.subtypeWord s, Filter.Not (Filter.HasSubtype s))) [minBound .. maxBound]
         <> fmap (\c -> (non (Oracle.Filter.color c), Filter.Not (Filter.HasColor c))) [minBound .. maxBound]
+
+-- | So many colors (CR 105.2).
+colorCount :: Comparison.Comparison -> Integer -> Conjunct
+colorCount comparison = Filter.Measures . Measures.MkMeasures Measure.ColorCount comparison . Operand.Literal
 
 adjective :: Grammar.Grammar s Conjunct
 adjective = Grammar.spelled adjectiveWords
@@ -320,11 +332,11 @@ nouns kind number =
         Permanent ->
           Grammar.choice
             ( [ run (nounWord number),
-                -- "Elf or Soldier creature".
+                -- "Elf or Soldier creature", "Ninja and Rogue creatures".
                 Grammar.partial
                   (\(fs, n) -> Monad.guard (Foldable.length fs > 1) *> Just [Filter.Or fs, n])
                   (\ns -> case ns of [Filter.Or fs, n] | Foldable.length fs > 1 -> Just (fs, n); _ -> Nothing)
-                  (Grammar.both (Grammar.after (Grammar.listed "or" (subtyped Oracle.Filter.Singular)) " ") (nounWord number))
+                  (Grammar.both (Grammar.after (Grammar.listedBy (case number of Oracle.Filter.Singular -> ["or"]; Oracle.Filter.Plural -> ["or", "and"]) (subtyped Oracle.Filter.Singular)) " ") (nounWord number))
               ]
                 <> fmap disjunction joined
                 <> [Grammar.partial (const (Just [])) (\ns -> if Foldable.null ns then Just () else Nothing) (Grammar.word plain)]

@@ -20,6 +20,7 @@ import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
@@ -31,6 +32,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
@@ -64,6 +66,10 @@ face (printed, power, toughness) = do
   p <- traverse number power
   t <- traverse number toughness
   whole <- Foldable.foldlM add printed {Face.power = fmap Power.MkPower p, Face.toughness = fmap Toughness.MkToughness t} abilities
+  -- "Each target beyond the first" counts the spell's only targets.
+  let chosen = foldMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell whole))
+      beyond = Maybe.mapMaybe Pricing.counted (CastingCosts.costReductions (Face.castingCosts whole))
+  Monad.unless (Foldable.all (\slot -> chosen == [slot]) beyond) (Left (Text.pack "text: a cost for targets the spell does not choose"))
   -- A star is what an ability says it is, and nothing else is (CR 208.2a).
   let starred = (p == Just Quantity.Star, t == Just Quantity.Star)
       defined = Foldable.foldr (\a (x, y) -> case a of Ability.Defining q r -> (x || Maybe.isJust q, y || Maybe.isJust r); _ -> (x, y)) (False, False) abilities
@@ -124,6 +130,8 @@ add f ability =
         Ability.Additional (Cost.Paid cs) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCosts = CastingCosts.additionalCosts (Face.castingCosts f) <> cs}}
         Ability.Additional (Cost.OneOf c) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.additionalCostChoices = CastingCosts.additionalCostChoices (Face.castingCosts f) <> [c]}}
         Ability.Additional (Cost.Optional c) -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.optionalCosts = CastingCosts.optionalCosts (Face.castingCosts f) <> [c]}}
+        -- It functions on the stack, whatever the spell is (CR 113.6d).
+        Ability.Costing r -> Right f {Face.castingCosts = (Face.castingCosts f) {CastingCosts.costReductions = CastingCosts.costReductions (Face.castingCosts f) <> [r]}}
         Ability.Defining p t -> do
           -- One ability defining one box is written into both, as
           -- Parun.Codec.Face writes it; the number printed in the other wins.

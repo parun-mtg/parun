@@ -14,8 +14,17 @@
             "value": 1
           },
           "whichTargets": {
-            "type": "HasColor",
-            "value": "Blue"
+            "type": "And",
+            "value": [
+              {
+                "type": "HasColor",
+                "value": "Blue"
+              },
+              {
+                "type": "IsInZone",
+                "value": "Stack"
+              }
+            ]
           }
         }
       ],

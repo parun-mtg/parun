@@ -15,6 +15,7 @@ import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Effect as Effect
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -29,6 +30,7 @@ import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost.Type
+import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.InterveningCheck as InterveningCheck
 import qualified Parun.Types.Keyword as Keyword
@@ -73,6 +75,8 @@ data Ability
     Uncounterable (Maybe Condition.Type.Condition)
   | -- | What casting it costs besides its mana cost (CR 118.8).
     Additional Cost.Additional
+  | -- | What changes its own cost (CR 601.2f).
+    Costing CostReduction.CostReduction
   deriving (Eq, Ord, Show)
 
 -- | An activated ability (CR 602.1a) and the sentence restricting it.
@@ -171,6 +175,7 @@ ability =
       own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
+      Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
       Grammar.embed Spell (\a -> case a of Spell m -> Just m; _ -> Nothing) Effect.modal
     ]
 

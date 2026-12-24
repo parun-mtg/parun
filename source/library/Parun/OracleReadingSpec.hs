@@ -31,6 +31,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -146,9 +147,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- Ring; and an extra turn and a won game; and what a permanent chose as it
   -- entered: a color, a subtype, a card type, a card name or a player, and an
   -- Aura that stops activated abilities; and an ability a payment triggers, one
-  -- exerting does, and damage dealt in the amount of an event.
+  -- exerting does, and damage dealt in the amount of an event; and costs that
+  -- change: a spell's own for what it targets, by a total, a party and what was
+  -- cast, other spells' in colored mana alone or the first of a turn, and
+  -- abilities'.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -393,6 +397,92 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "mana" (costs True "pay {2}{r}") [Just (Just 1)]
     Spec.assertEqWith s "any number of times" (costs True "pay {1}{g} any number of times") [Just Nothing]
 
+  -- CR 601.2f, CR 602.2b: each read one way and worded the same.
+  Spec.it s "reads what a cost comes to" $ do
+    Foldable.for_
+      [ "~ costs {1}{W} more to cast for each target beyond the first.",
+        "~ costs {3} less to cast if it targets a tapped creature.",
+        "~ costs {2} less to cast if it targets a blue spell.",
+        "~ costs {2} more to cast if it targets a Dragon.",
+        "~ costs {1} less to cast for each creature in your party.",
+        "~ costs {1} less to cast for each instant and sorcery card in your graveyard.",
+        "~ costs {1} less to cast for each basic land type among lands you control.",
+        "~ costs {1} less to cast for each color among permanents you control.",
+        "~ costs {1} less to cast for each creature that died this turn.",
+        "~ costs {1} less to cast for each card you've drawn this turn.",
+        "~ costs {X} less to cast, where X is the greatest power among creatures you control.",
+        "~ costs {X} less to cast, where X is the total mana value of Dragons you control.",
+        "~ costs {X} less to cast, where X is the number of differently named lands you control.",
+        "~ costs {X} less to cast, where X is your devotion to black.",
+        "~ costs {2} less to cast if you control a Wizard.",
+        "~ costs {2} less to cast if a creature died this turn.",
+        "~ costs {2} less to cast if you've cast another spell this turn.",
+        "~ costs {2} less to cast if you've cast another instant or sorcery spell this turn.",
+        "~ costs {2} less to cast if it's bargained.",
+        "~ costs {4} less to cast if a creature is attacking you.",
+        "~ costs {2} less to cast if you've gained 3 or more life this turn.",
+        "~ costs {2} less to cast if you attacked this turn.",
+        "~ costs {2} less to cast if you've committed a crime this turn.",
+        "~ costs {2} less to cast if you've sacrificed an artifact this turn.",
+        "~ costs {2} less to cast if it's night.",
+        "~ costs {2} less to cast during your turn.",
+        "During turns other than yours, ~ costs {2} more to cast.",
+        "If you have 3 or less life, ~ costs {6} less to cast."
+      ]
+      (inWording Scope.empty)
+    Foldable.for_
+      [ "Spells your opponents cast that target ~ cost {2} more to cast.",
+        "Spells you cast that target a creature cost {2} less to cast.",
+        "The first creature spell you cast each turn costs {2} less to cast.",
+        "The second spell you cast each turn costs {1} less to cast.",
+        "The first spell you cast during each of your turns that targets a creature costs {1} less to cast.",
+        "The first noncreature spell each opponent casts each turn costs {1} more to cast.",
+        "Kithkin spells and Soldier spells you cast cost {1} less to cast.",
+        "Red creature spells and green creature spells cost {1} more to cast.",
+        "Aura and Equipment spells you cast cost {X} less to cast, where X is ~'s power.",
+        "Creature spells you cast with power 4 or greater cost {2} less to cast.",
+        "Creature spells with flying you cast cost {1} less to cast.",
+        "Colorless spells you cast with mana value 7 or greater cost {1} less to cast.",
+        "Face-down creature spells you cast cost {1} less to cast.",
+        "Spells you cast from your graveyard cost {1} less to cast.",
+        "Spells you cast from anywhere other than your hand cost {2} less to cast.",
+        "Creature spells you cast cost {1} less to cast for each +1/+1 counter on ~.",
+        "Cleric spells you cast cost {W}{B} less to cast. This effect reduces only the amount of colored mana you pay.",
+        "During your turn, spells you cast cost {1} less to cast for each creature you control with power 4 or greater.",
+        "Spells your opponents cast during your turn cost {1} more to cast.",
+        "Noncreature spells you cast cost {1} less to cast as long as there are three or more Lesson cards in your graveyard.",
+        "As long as ~ is tapped, creature spells you cast cost {2} less to cast.",
+        "Equip abilities you activate that target ~ cost {3} less to activate.",
+        "Activated abilities of creatures you control cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana.",
+        "Activated abilities cost {2} more to activate unless they're mana abilities.",
+        "Abilities you activate that aren't mana abilities cost {2} less to activate. This effect can't reduce the mana in that cost to less than one mana."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+
+  Spec.it s "reads no cost change that says too little" $
+    Foldable.for_
+      [ -- The mana cost would say it.
+        "~ costs {2} less to cast.",
+        "~ costs {X} less to cast.",
+        "~ costs {2} less to cast if it's kicked.",
+        "Spells you cast cost {X} less to cast.",
+        "Spells you cast cost {2} more to cast. This effect can't reduce the mana in that cost to less than one mana.",
+        -- A permanent has an "another", and a spell not yet cast has none.
+        "~ costs {2} less to cast if you control another Wizard.",
+        "~ gets +1/+1 as long as you've cast another spell this turn."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+
+  -- "Target beyond the first" counts the targets the spell's instructions
+  -- choose, by whatever name card data gives them (CR 601.2c).
+  Spec.it s "reads a cost for targets as of those the spell chooses" $ do
+    let sorcery text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
+        costs text = fmap (Foldable.concatMap (\f -> fmap Pricing.counted (CastingCosts.costReductions (Face.castingCosts f)) <> fmap Just (Foldable.concatMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell f)))) . Card.faces) (Reading.card [(sorcery text, Nothing, Nothing)])
+        refused = Left (Text.pack "text: a cost for targets the spell does not choose")
+        slot = Just (SlotName.MkSlotName (Text.pack "target"))
+    Spec.assertEqWith s "one slot" (costs "This spell costs {1} more to cast for each target beyond the first.\nDestroy any number of target creatures.") (Right [slot, slot])
+    Spec.assertEqWith s "none" (costs "This spell costs {1} more to cast for each target beyond the first.\nDraw a card.") refused
+
   -- CR 702.165a: what is printed above a backup line it does not grant.
   Spec.it s "reads a backup ability with the keywords above it" $ do
     let above text = Scope.above (Oracle.scopeOf (Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty))
@@ -515,7 +605,7 @@ unsaid face passages =
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
-      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = []}, Face.characteristicPT = Nothing}
+      rest = Face.withRuleAbilities mempty face {Face.power = Nothing, Face.toughness = Nothing, Face.loyalty = Nothing, Face.defense = Nothing, Face.keywords = Map.empty, Face.spell = Face.defaultSpell, Face.enchant = [], Face.activatedAbilities = [], Face.triggeredAbilities = [], Face.replacementEffects = [], Face.playerAbilities = [], Face.staticAbilities = [], Face.counterability = Counterability.Counterable, Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [], CastingCosts.additionalCostChoices = [], CastingCosts.optionalCosts = [], CastingCosts.costReductions = []}, Face.characteristicPT = Nothing}
    in Monad.guard whole
         *> ( fmap (Text.pack . show) (filter silent (held face))
                <> fmap Text.pack (Set.toList (Set.difference (Set.map Meaning.keyword (Map.keysSet (Face.keywords face))) keywords))
@@ -556,6 +646,7 @@ held face =
     <> fmap Ability.Rule (Face.playerAbilities face)
     <> (case Face.counterability face of Counterability.CantBeCountered c -> [Ability.Uncounterable c]; Counterability.Counterable -> [])
     <> fmap Ability.Additional (Oracle.additionalCosts face)
+    <> fmap Ability.Costing (CastingCosts.costReductions (Face.castingCosts face))
     <> foldMap (defined face) (Face.characteristicPT face)
 
 -- | What a face says of permanents and lays down for them.
@@ -587,3 +678,4 @@ slotNames a =
         Ability.Rule _ -> []
         Ability.Uncounterable _ -> []
         Ability.Additional _ -> []
+        Ability.Costing r -> foldMap pure (Pricing.counted r)
