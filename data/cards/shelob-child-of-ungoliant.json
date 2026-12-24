@@ -177,7 +177,7 @@
                               }
                             },
                             {
-                              "type": "AddSubtypes",
+                              "type": "SetSubtypes",
                               "value": [
                                 "Food"
                               ]

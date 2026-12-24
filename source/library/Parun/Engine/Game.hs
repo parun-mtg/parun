@@ -2504,10 +2504,9 @@ mergeComponentsOf source = case source of
 -- `componentsOf` NARROWED to CR 202.3c's own subject, which is a melded
 -- permanent and nothing else: rule 202.3c is an exception to CR 202.3, and CR
 -- 731.2a states no such exception -- a merged permanent's mana value is its
--- topmost component's like its every other characteristic. So the two readers of
--- rule 202.3c -- `manaCostFacesOf` above and Parun.Engine.Event.Copy.copiedSnapshot's
--- zeroing -- take this one, where CR 713.8's and CR 731.3's shared departure
--- takes `componentsOf`.
+-- topmost component's like its every other characteristic. So rule 202.3c's
+-- reader, `manaCostFacesOf` above, takes this one, where CR 713.8's and CR
+-- 731.3's shared departure takes `componentsOf`.
 --
 -- A SECOND classifier over Source rather than a Bool beside the first, so that
 -- neither reader has to case on OfMeld itself; both quantify over printings.

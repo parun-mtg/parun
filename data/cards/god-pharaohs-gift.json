@@ -82,7 +82,7 @@
                               }
                             },
                             {
-                              "type": "SetCreatureSubtypes",
+                              "type": "SetSubtypes",
                               "value": [
                                 "Zombie"
                               ]

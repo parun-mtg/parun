@@ -4665,7 +4665,7 @@ copyExceptionChildren c exception = case exception of
   CopyException.CardTypes {} -> pure exception
   CopyException.AddSubtypes subtypes -> CopyException.AddSubtypes <$> traverseSet (copySubtype c) subtypes
   CopyException.AddSupertypes _ -> pure exception
-  CopyException.SetCreatureSubtypes subtypes -> CopyException.SetCreatureSubtypes <$> traverseSet (copySubtype c) subtypes
+  CopyException.SetSubtypes subtypes -> CopyException.SetSubtypes <$> traverseSet (copySubtype c) subtypes
   CopyException.RemoveSupertypes _ -> pure exception
   CopyException.SetName _ -> pure exception
   CopyException.SetLoyalty _ -> pure exception

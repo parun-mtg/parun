@@ -4051,7 +4051,7 @@ apply settle batch applied batchPrevented candidate event =
                 -- nothing. The swap drops a replaced copy effect's exceptions:
                 -- docs/decisions/whether-a-replaced-copy-effects-exceptions-reach-mirrormind-crowns-copies.md.
                 Just (TokenPlus.InsteadCopies _) -> case picked >>= \src -> (,) src <$> Copy.copiedTokenCard src gs of
-                  Just (src, card) -> fmap (swapFor card (Just ((Copy.copiedToken src gs) {TokenCopy.values = Copy.copiedSnapshot src gs}))) scaled
+                  Just (src, card) -> fmap (swapFor card (Just (Copy.copiedToken src gs))) scaled
                   Nothing -> scaled
               took lot = lot {TokenLot.byEffect = True}
               event' =
@@ -5903,7 +5903,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                               -- not this unmodified object.
                               Snapshots.stackArchive =
                                 if fromZone == Zone.Stack
-                                  then Map.insertWith (\_ old -> old) oid (obj {Object.bindings = Binding.setTurnedCopy (TokenCopy.turned (Copy.liveCopiedToken oid gs)) (Binding.setCopy (Copy.copiedSnapshot oid gs) (Object.bindings obj))}) (Snapshots.stackArchive (GameState.snapshots g1))
+                                  then let copied = Copy.liveCopiedToken oid gs in Map.insertWith (\_ old -> old) oid (obj {Object.bindings = Binding.setTurnedCopy (TokenCopy.turned copied) (Binding.setCopy (TokenCopy.values copied) (Object.bindings obj))}) (Snapshots.stackArchive (GameState.snapshots g1))
                                   else Snapshots.stackArchive (GameState.snapshots g1)
                             }
                       }

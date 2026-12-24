@@ -51,8 +51,8 @@ codec abilityCodec =
           Arm.payload "AddSupertypes" (Common.set Supertype.codec) CopyException.AddSupertypes $ \x -> case x of
             CopyException.AddSupertypes y -> Just y
             _ -> Nothing,
-          Arm.payload "SetCreatureSubtypes" (Common.set Subtype.codec) CopyException.SetCreatureSubtypes $ \x -> case x of
-            CopyException.SetCreatureSubtypes y -> Just y
+          Arm.payload "SetSubtypes" (Common.set Subtype.codec) CopyException.SetSubtypes $ \x -> case x of
+            CopyException.SetSubtypes y -> Just y
             _ -> Nothing,
           Arm.payload "RemoveSupertypes" (Common.set Supertype.codec) CopyException.RemoveSupertypes $ \x -> case x of
             CopyException.RemoveSupertypes y -> Just y
@@ -83,7 +83,7 @@ tagOf x = case x of
   CopyException.CardTypes {} -> "CardTypes"
   CopyException.AddSubtypes {} -> "AddSubtypes"
   CopyException.AddSupertypes {} -> "AddSupertypes"
-  CopyException.SetCreatureSubtypes {} -> "SetCreatureSubtypes"
+  CopyException.SetSubtypes {} -> "SetSubtypes"
   CopyException.RemoveSupertypes {} -> "RemoveSupertypes"
   CopyException.SetName {} -> "SetName"
   CopyException.SetLoyalty {} -> "SetLoyalty"

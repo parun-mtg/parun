@@ -5260,7 +5260,7 @@ copyExceptionFilters exception = case exception of
   CopyException.GainKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
   CopyException.CardTypes {} -> []
   CopyException.AddSubtypes _ -> []
-  CopyException.SetCreatureSubtypes _ -> []
+  CopyException.SetSubtypes _ -> []
   CopyException.AddSupertypes _ -> []
   CopyException.RemoveSupertypes _ -> []
   CopyException.SetName _ -> []

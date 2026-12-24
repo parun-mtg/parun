@@ -114,7 +114,8 @@ data LastKnown = MkLastKnown
     -- counter or a live pump is exactly what CR 707.2 does not copy. Nor is it
     -- recoverable from `source`, which knows the card but not which face was up
     -- and not whether the object was ITSELF a copy (CR 707.2's "as modified by
-    -- other copy effects").
+    -- other copy effects"). A back face's keeps its front's mana value, for a
+    -- double-faced token copy (Parun.Engine.Event.Copy.copiedToken).
     copiable :: !ProjectedCharacteristics.ProjectedCharacteristics,
     -- | CR 707.8a: its other face's copiable values, which a token copying it
     -- after it has left shows once it turns. Nothing where

@@ -129,7 +129,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     --
     -- Beside manaValue below rather than replacing it: every other reader wants
     -- the derived number, and CR 202.3b/c's back-face and melded overrides
-    -- (Parun.Engine.Event.Copy.copiedSnapshot) rewrite the VALUE while leaving the cost
+    -- (Parun.Engine.Event.Copy.copiedAlone) rewrite the VALUE while leaving the cost
     -- the face gives.
     --
     -- Carried, not folded: no Modification writes a mana cost, so no layer
@@ -145,7 +145,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- Not redundant beside manaCost, and CR 202.3b/c is why: a copy of a
     -- back-face-up nonmodal double-faced permanent or of a melded one has mana
     -- value 0 whatever cost the snapshot carries, which
-    -- Parun.Engine.Event.Copy.copiedSnapshot writes here and nowhere else.
+    -- Parun.Engine.Event.Copy.copiedAlone writes here and nowhere else.
     --
     -- Copiable (CR 707.2 names mana cost in its list), which is what earns it a
     -- place here rather than a read of the printed card: a Clone entering as a

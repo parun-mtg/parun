@@ -98,6 +98,7 @@ import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyCoverage as CopyCoverage
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
@@ -144,6 +145,7 @@ import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
 import qualified Parun.Types.MonarchTarget as MonarchTarget
@@ -991,7 +993,13 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                     --
                     -- A raised intensity is not among them:
                     -- docs/decisions/what-intensity-a-copy-of-a-spell-has.md.
-                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
+                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (fmap settled exceptions)
+                    -- CR 707.9b: a starting loyalty of X is the copied spell's X, a
+                    -- number that copies of the copy take too:
+                    -- docs/decisions/what-loyalty-a-copy-of-ob-nixilis-the-adversarys-token-enters-with.md.
+                    settled exception = case exception of
+                      CopyException.SetLoyalty Loyalty.Variable -> CopyException.SetLoyalty (Loyalty.Literal (Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX (Object.bindings obj))))
+                      _ -> exception
                     stampCopiable = case kind of
                       StackObjectKind.Spell | Maybe.isJust (Game.lookupObject original gs) -> let copied = Event.liveCopiedToken original gs in Binding.setTurnedCopy (fmap except (TokenCopy.turned copied)) . Binding.setOwnCopy (except (TokenCopy.values copied))
                       -- An ARCHIVED spell's exceptions are re-folded over the snapshot

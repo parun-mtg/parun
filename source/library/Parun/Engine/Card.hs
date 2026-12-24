@@ -1441,8 +1441,8 @@ enteringFace card shown = case Card.layout card of
 --
 -- Only CR 202.3b's FIRST sentence, which is about the object itself. Its second
 -- -- a copy of that back face has mana value 0 -- is a question about copying
--- that this function has no way to ask, so `showsBackFace` below answers the
--- classification and Parun.Engine.Event.Copy.becomeCopyAs spends it on the snapshot.
+-- that this function has no way to ask, which Parun.Engine.Event.Copy.copiedAlone
+-- answers.
 manaCostFace :: Card.Card -> Face.Face Card.Card -> Face.Face Card.Card
 manaCostFace card live = case Card.layout card of
   Layout.Normal -> live
@@ -1480,51 +1480,6 @@ manaCostFace card live = case Card.layout card of
   -- this arm is a meld CARD that is not part of a melded permanent, whose own
   -- front face is all there is (CR 713.1b, CR 713.5a).
   Layout.Meld {} -> live
-
--- CR 202.3b, second sentence: is this card, showing this face, "the back face of
--- a nonmodal double-faced object"? "If a permanent or spell is a copy of the
--- back face of a nonmodal double-faced object (even if the card representing
--- that copy is itself a double-faced card), the mana value of the copy is 0."
---
--- The classification only. WHOSE mana value that makes 0 is a question about
--- copying, which is Parun.Engine.Event.Copy.becomeCopyAs -- the one place a copiable
--- snapshot is stamped -- and this answers about one card and the face it shows,
--- the way every other function in this module does.
---
--- NONMODAL is CR 712.2's kind, which in this pool is Layout.Transforming alone.
--- The modal layout is excluded by the rule's own word and not by an oversight:
--- CR 712.6e gives a modal double-faced permanent only "the characteristics of
--- the face that's up", its back face prints a mana cost of its own, and CR
--- 202.3b's first sentence never reached it either.
---
--- CR 202.3c states the identical rule for a copy of a MELDED permanent, and that
--- one is NOT answered here: a melded permanent shows the interned combined face
--- (CR 713.5c), whose layout carries nothing about the pair, so the question is
--- about the object's SOURCE rather than about a card and a face.
--- Parun.Engine.Event's copiedSnapshot asks it there, beside the answer this gives.
---
--- The face is matched by NAME against the card's printed order, the way nextFace
--- above does it, so a name that resolves to no face falls back to the front
--- face -- Parun.Engine.Game.resolveFace's own fallback, which is what keeps the
--- two from disagreeing about which face is up.
-showsBackFace :: Card.Card -> Maybe CardName.CardName -> Bool
-showsBackFace card mName = case Card.layout card of
-  Layout.Normal -> False
-  Layout.Split -> False
-  Layout.Room -> False
-  Layout.Flip -> False
-  Layout.Adventure -> False
-  Layout.Omen -> False
-  Layout.Preparation -> False
-  Layout.Transforming ->
-    case mName >>= \name -> List.findIndex ((== name) . Face.name) (NonEmpty.toList (Card.faces card)) of
-      Nothing -> False
-      Just index -> index /= 0
-  Layout.ModalDoubleFaced -> False
-  -- CR 202.3b names the NONMODAL kind, and CR 202.3c states the copy rule for a
-  -- melded permanent separately. A meld CARD is neither: it shows the one face it
-  -- prints (CR 713.1b), so it is never the back face of anything.
-  Layout.Meld {} -> False
 
 -- CR 709.5: does this card have a SHARED TYPE LINE -- is it a Room? "Some split
 -- cards are permanent cards with a single shared type line", and everything the
