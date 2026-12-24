@@ -65,6 +65,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -155,7 +156,7 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
           Seq.EmptyR -> Spec.assertFailure s "no event logged"
     uncontrolledVote <- lastLogged plain
     controlledVote <- lastLogged controlled
-    let revealed = controlledVote {LoggedEvent.event = GameEvent.VotesRevealed (Seq.fromList [ballot])}
+    let revealed = controlledVote {LoggedEvent.event = GameEvent.VoteFinished (VoteFinished.MkVoteFinished (Set.singleton S.bob) (Seq.singleton ballot) True)}
     Spec.assertEqWith s "the control: uncontrolled, alice does not witness bob's ballot" (Visibility.witnessed S.alice uncontrolledVote) Visibility.Type.Obscured
     Spec.assertEqWith s "controlling bob, alice witnesses his ballot" (Visibility.witnessed S.alice controlledVote) Visibility.Type.Visible
     Spec.assertEqWith s "bob witnesses his own ballot" (Visibility.witnessed S.bob controlledVote) Visibility.Type.Visible

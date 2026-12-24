@@ -1,0 +1,209 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Model of Unity",
+            "label": "model",
+            "tapped": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "alice-plains"
+          },
+          {
+            "card": "Island",
+            "label": "alice-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "alice-swamp"
+          },
+          {
+            "card": "Mountain",
+            "label": "alice-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-forest"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice-wastes"
+          }
+        ],
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [
+          {
+            "card": "Plea for Power",
+            "label": "plea"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "bob-plains"
+          },
+          {
+            "card": "Island",
+            "label": "bob-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "bob-swamp"
+          }
+        ],
+        "manaPool": "UUUU",
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Mountain",
+            "label": "carol-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "carol-forest"
+          },
+          {
+            "card": "Swamp",
+            "label": "carol-swamp"
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Swamp",
+            "label": "dave-swamp"
+          },
+          {
+            "card": "Forest",
+            "label": "dave-forest"
+          },
+          {
+            "card": "Plains",
+            "label": "dave-plains"
+          }
+        ],
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 801.7 Model of Unity does not trigger on a vote one of whose voters is outside its controller's range",
+  "note": "carol, two seats from alice, votes. The same vote cast by alice is the control.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$plea"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "time"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "time"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "time"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plea for Power",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$alice-plains",
+            "$alice-island",
+            "$alice-swamp",
+            "$alice-mountain",
+            "$alice-forest",
+            "$alice-wastes"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -16,7 +16,6 @@ import qualified Parun.Codec.Announced as Announced
 import qualified Parun.Codec.AttackerBlocked as AttackerBlocked
 import qualified Parun.Codec.AttackerDeclared as AttackerDeclared
 import qualified Parun.Codec.AttackerUnblocked as AttackerUnblocked
-import qualified Parun.Codec.Ballot as Ballot
 import qualified Parun.Codec.BecameAttached as BecameAttached
 import qualified Parun.Codec.BecameAttacked as BecameAttacked
 import qualified Parun.Codec.BecameBlocking as BecameBlocking
@@ -85,6 +84,7 @@ import qualified Parun.Codec.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Codec.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Codec.TurnedUpOffDeck as TurnedUpOffDeck
 import qualified Parun.Codec.VentureMarkerEntered as VentureMarkerEntered
+import qualified Parun.Codec.VoteFinished as VoteFinished
 import qualified Parun.Codec.Voted as Voted
 import qualified Parun.Codec.ZoneChange as ZoneChange
 import qualified Parun.JsonCodec.Arm as Arm
@@ -127,7 +127,7 @@ codec =
       Arm.payload "KeptDrawUnrevealed" KeptDrawUnrevealed.codec GameEvent.KeptDrawUnrevealed (\x -> case x of GameEvent.KeptDrawUnrevealed y -> Just y; _ -> Nothing),
       Arm.payload "Looked" Looked.codec GameEvent.Looked (\x -> case x of GameEvent.Looked y -> Just y; _ -> Nothing),
       Arm.payload "Voted" Voted.codec GameEvent.Voted (\x -> case x of GameEvent.Voted y -> Just y; _ -> Nothing),
-      Arm.payload "VotesRevealed" (Common.seq Ballot.codec) GameEvent.VotesRevealed (\x -> case x of GameEvent.VotesRevealed y -> Just y; _ -> Nothing),
+      Arm.payload "VoteFinished" VoteFinished.codec GameEvent.VoteFinished (\x -> case x of GameEvent.VoteFinished y -> Just y; _ -> Nothing),
       Arm.payload "ChoseSecretly" ChoseSecretly.codec GameEvent.ChoseSecretly (\x -> case x of GameEvent.ChoseSecretly y -> Just y; _ -> Nothing),
       Arm.payload "ChoiceRevealed" SecretChoice.codec GameEvent.ChoiceRevealed (\x -> case x of GameEvent.ChoiceRevealed y -> Just y; _ -> Nothing),
       Arm.payload "Announced" Announced.codec GameEvent.Announced (\x -> case x of GameEvent.Announced y -> Just y; _ -> Nothing),
@@ -227,7 +227,7 @@ tagOf x = case x of
   GameEvent.ChoseSecretly {} -> "ChoseSecretly"
   GameEvent.ChoiceRevealed {} -> "ChoiceRevealed"
   GameEvent.Announced {} -> "Announced"
-  GameEvent.VotesRevealed {} -> "VotesRevealed"
+  GameEvent.VoteFinished {} -> "VoteFinished"
   GameEvent.SpellCountered {} -> "SpellCountered"
   GameEvent.AbilityCountered {} -> "AbilityCountered"
   GameEvent.LifeLost {} -> "LifeLost"

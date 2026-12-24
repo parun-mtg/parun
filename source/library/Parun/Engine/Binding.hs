@@ -1827,6 +1827,17 @@ combatDamagers = SlotName.MkSlotName (Text.pack "thoseDamagers")
 damagedPlayers :: SlotName.SlotName
 damagedPlayers = SlotName.MkSlotName (Text.pack "thoseDamagedPlayers")
 
+-- CR 603.2 / 701.38a: the reserved slot under which a finished vote's trigger
+-- binds the opponents who voted for a choice its controller voted for -- Model
+-- of Unity's. SEVERAL players or none, `damagedPlayers`' reason and readers.
+votedWithYou :: SlotName.SlotName
+votedWithYou = SlotName.MkSlotName (Text.pack "thoseWhoVotedWithYou")
+
+-- CR 603.2 / 701.38a: votedWithYou's counterpart, the opponents who voted for a
+-- choice its controller didn't vote for -- Erestor of the Council's X.
+votedOtherwise :: SlotName.SlotName
+votedOtherwise = SlotName.MkSlotName (Text.pack "thoseWhoVotedOtherwise")
+
 -- CR 702.134c: the reserved slot under which the creature that WAS MENTORED is
 -- bound -- Aegis of the Legion's "put a shield counter on that creature". Stamped
 -- by Parun.Engine.Event.Binding.eventBindings off GameEvent.Mentored, alongside
@@ -2124,6 +2135,14 @@ setCombatDamagers oids = Map.insert combatDamagers (toObjects oids)
 -- Bind players under the reserved damagedPlayers slot (CR 603.2c).
 setDamagedPlayers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagedPlayers pids = Map.insert damagedPlayers (toPlayers pids)
+
+-- Bind players under the reserved votedWithYou slot (CR 701.38a).
+setVotedWithYou :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setVotedWithYou pids = Map.insert votedWithYou (toPlayers pids)
+
+-- Bind players under the reserved votedOtherwise slot (CR 701.38a).
+setVotedOtherwise :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setVotedOtherwise pids = Map.insert votedOtherwise (toPlayers pids)
 
 -- Bind an object under the reserved mentoredCreature slot (CR 702.134c).
 setMentoredCreature :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

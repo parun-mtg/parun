@@ -2340,6 +2340,8 @@ library
     Parun.Codec.VoteChoices
     Parun.Codec.Voted
     Parun.Codec.VotedSpec
+    Parun.Codec.VoteFinished
+    Parun.Codec.VoteFinishedSpec
     Parun.Codec.VoteObjects
     Parun.Codec.VotePlayers
     Parun.Codec.VoteSpec
@@ -4252,6 +4254,7 @@ library
     Parun.Types.Vote
     Parun.Types.VoteChoices
     Parun.Types.Voted
+    Parun.Types.VoteFinished
     Parun.Types.VoteObjects
     Parun.Types.VotePlayers
     Parun.Types.VotesReceived

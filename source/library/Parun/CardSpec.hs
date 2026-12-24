@@ -2932,6 +2932,8 @@ reservedSlots =
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.damagedPlayers,
+        Binding.votedWithYou,
+        Binding.votedOtherwise,
         Binding.mentoredCreature,
         Binding.exploitedCreature,
         Binding.attachedHost,
@@ -4926,6 +4928,7 @@ triggerConditionFilters triggerCondition =
         TriggerCondition.Visit -> []
         TriggerCondition.ChaosEnsues -> []
         TriggerCondition.DaytimeChanges -> []
+        TriggerCondition.PlayersFinishVoting -> []
         TriggerCondition.GameBegins -> []
         TriggerCondition.PlayerRollsPlanarDie _ -> []
         TriggerCondition.TurnedUpOffDeck subject -> actingFilters subject
