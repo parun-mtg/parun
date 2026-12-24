@@ -38,9 +38,12 @@ import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Ante as Ante
+import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
+import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
+import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -49,6 +52,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Designate as Designate
+import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.EachCardInHiddenZone as EachCardInHiddenZone
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
@@ -58,6 +62,7 @@ import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.ManaAdded as ManaAdded
@@ -70,7 +75,9 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
+import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.Repeat as Repeat
 import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Reveal as Reveal
@@ -887,19 +894,19 @@ playerChoice effect = case effect of
   Effect.ChooseNewTargets _ -> Nothing
   Effect.ChangeTargets _ -> Nothing
 
--- CR 608.2c / 608.2d: does this effect bind a slot to exactly the objects an
--- ObjectRef names, which ref, and does it reveal them (CR 701.20a)? Read by
+-- CR 608.2c / 608.2d: what does this effect settle a slot to? Right is exactly
+-- the objects an ObjectRef names, and whether it reveals them (CR 701.20a); Left
+-- is a number, at most what a quantity measures. Read by
 -- Mana.manaSuppliesGiven, which prices a mana ability's yield reading that slot
--- before the ability is activated: Sacellum Godspeaker's "Add {G} for each card
--- revealed this way".
+-- before the ability is activated (Sacellum Godspeaker's "Add {G} for each card
+-- revealed this way"), and by Production.settledCaps, for CR 106.7.
 --
 -- `playerChoice`'s posture, over objects rather than players. Nothing where
--- the effect binds no slot, or binds something other than what its ref names,
--- so a yield reading such a slot is supplied as offered, which only ever
--- refuses a payment.
+-- the effect binds no slot, or settles it another way, so a yield reading such
+-- a slot is supplied as offered, which only ever refuses a payment.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
-slotFromRef :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (SlotName.SlotName, ObjectRef.ObjectRef, Bool)
-slotFromRef effect = case effect of
+slotSettled :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (SlotName.SlotName, Either Quantity.Quantity (ObjectRef.ObjectRef, Bool))
+slotSettled effect = case effect of
   Effect.AddMana _ -> Nothing
   Effect.Firebend _ -> Nothing
   Effect.ActivateManaAbilities {} -> Nothing
@@ -964,8 +971,8 @@ slotFromRef effect = case effect of
   Effect.MoveToZone {} -> Nothing
   Effect.Draw {} -> Nothing
   Effect.Mill {} -> Nothing
-  Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> (named, ref, True)) slot
-  Effect.LookAt (LookAt.MkLookAt ref slot _) -> Just (slot, ref, False)
+  Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> (named, Right (ref, True))) slot
+  Effect.LookAt (LookAt.MkLookAt ref slot _) -> Just (slot, Right (ref, False))
   Effect.Arrange {} -> Nothing
   Effect.Scry {} -> Nothing
   Effect.Surveil {} -> Nothing
@@ -977,7 +984,12 @@ slotFromRef effect = case effect of
   Effect.Reassemble {} -> Nothing
   Effect.Crank -> Nothing
   Effect.Connive {} -> Nothing
-  Effect.Discard {} -> Nothing
+  Effect.Discard subject -> case subject of
+    Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard player (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) discarded) ->
+      fmap (\named -> (named, Right (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ (HowMany.UpTo atMost) Nothing), False))) discarded
+    -- No mana addition in the pool reads a slot either of these binds.
+    Discard.Counted {} -> Nothing
+    Discard.These {} -> Nothing
   Effect.LoseLife {} -> Nothing
   Effect.GainLife {} -> Nothing
   Effect.ExchangeLifeTotals _ -> Nothing
@@ -1010,7 +1022,7 @@ slotFromRef effect = case effect of
   Effect.Divide {} -> Nothing
   Effect.PutCountersFrom {} -> Nothing
   Effect.PutCounterOfEachKind {} -> Nothing
-  Effect.RemoveCounters {} -> Nothing
+  Effect.RemoveCounters removal -> fmap (\named -> (named, Left (RemoveCounters.quantity removal))) (RemoveCounters.tally removal)
   Effect.RemoveCountersAmong {} -> Nothing
   Effect.MoveCounters {} -> Nothing
   Effect.GainPlayerCounters {} -> Nothing
@@ -1019,7 +1031,7 @@ slotFromRef effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
-  Effect.BindObjects payload -> Just (BindObjects.slot payload, BindObjects.objects payload, False)
+  Effect.BindObjects payload -> Just (BindObjects.slot payload, Right (BindObjects.objects payload, False))
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing

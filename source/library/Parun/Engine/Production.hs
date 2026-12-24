@@ -26,6 +26,7 @@ import qualified Parun.Engine.BoundSlots as BoundSlots
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword.Engine
@@ -56,11 +57,14 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostSymbols as CostSymbols
 import qualified Parun.Types.CouldProduce as CouldProduce
@@ -87,13 +91,18 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
+import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PayBranch as PayBranch
+import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -498,7 +507,11 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
               TriggeredAbilitySource.acquisition = Game.acquisitionFor (TriggeredAbility.name ability) oid gs,
               TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility oid gs ability
             }
-      offered source clause = (clause, if holdsResolving source (Clause.condition clause) then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else [])
+      -- CR 106.7 ignores what activating costs, not what CR 118.12 has the
+      -- resolution pay: with no other creature Fire Lord Ozai adds nothing.
+      -- docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md
+      gateOpens clause = not everyAbility || Foldable.all (gatePayable context oid gs) (Clause.payGate clause)
+      offered source clause = (clause, if holdsResolving source (Clause.condition clause) && gateOpens clause then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else [])
       selectionRoutes ability =
         fmap
           (\clauses -> (ActivatedAbility.cost ability, Keyword.Engine.restrictionsOf ability, Just ability, fmap (offered (activatedSource ability)) clauses))
@@ -512,6 +525,64 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
           then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
           else []
    in fromSubtypes <> fromAbilities <> fromTriggers
+
+-- CR 118.12: could a payment on resolution open this gate? Only a sacrifice is
+-- judged, by the permanents on the battlefield; any other cost is taken as
+-- payable, as is one whose payer nothing yet names.
+gatePayable :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> PayGate.PayGate -> Bool
+gatePayable context oid gs gate =
+  let payers = Count.playersFor (Projection.fullView gs) context gs (PayGate.payer gate)
+      met pid component = case component of
+        CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed n)) which _) ->
+          Foldable.length (Replacement.sacrificeCandidates (Just pid) Map.empty pid (Just oid) which gs) >= Natural.toIntSaturating n
+        _ -> True
+      payable pid = Foldable.any (Foldable.all (met pid) . Cost.components) (CostChoice.unwrap (PayGate.cost gate))
+   in case PayGate.branch gate of
+        PayBranch.IfPaid _ -> maybe True (Foldable.any payable) payers
+        PayBranch.IfNotPaid -> True
+        PayBranch.IfNonePaid -> True
+
+-- CR 106.7: the most each slot these clauses bind as they resolve could come
+-- to, asked before they do: a hand's choice by how many cards the hand holds
+-- and never which, less a card being cast (CR 601.2a), a removal by the number
+-- it measures, and what a CR 118.12 sacrifice names by no limit but
+-- `assumedAmounts`'.
+-- docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md
+settledCaps :: Filter.Context -> ObjectId.ObjectId -> GameState.GameState -> [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Map.Map SlotName.SlotName Natural.Type.Natural
+settledCaps context oid gs clauses =
+  let viewOf = Projection.fullView gs
+      held pid = List.genericLength (filter (not . Game.beingCast gs) (Game.cardsIn Zone.Hand pid gs))
+      fromHand player = Foldable.sum (fmap held (Maybe.fromMaybe [] (Count.playersFor viewOf context gs player)))
+      fromEffect effect = do
+        (slot, settled) <- ManaAbility.slotSettled effect
+        cap <- case settled of
+          Left quantity -> fmap Integer.toNaturalSaturating (Quantity.evaluate viewOf context gs oid quantity)
+          Right (ObjectRef.ChosenCardInHand choice, _) -> Just (fromHand (ChosenCardInHand.player choice))
+          Right _ -> Nothing
+        pure (slot, cap)
+      fromGate gate = do
+        CostComponent.Sacrifice _ <- Foldable.concatMap Cost.components (CostChoice.unwrap (PayGate.cost gate))
+        pure (Binding.sacrificedPermanent, Foldable.maximum assumedAmounts)
+   in Map.fromList (Foldable.concatMap (\clause -> Foldable.concatMap fromGate (Clause.payGate clause) <> Maybe.mapMaybe fromEffect (Foldable.toList (Clause.effects clause))) clauses)
+
+-- CR 106.7: does what this permanent could produce turn on how many cards a
+-- hand holds (settledCaps)? Parun.Engine.Cost.castMoveQuiet asks it of a board
+-- a card is about to leave the hand on.
+producesByHand :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
+producesByHand pc oid gs =
+  let fromHand effect = case ManaAbility.slotSettled effect of
+        Just (_, Right (ObjectRef.ChosenCardInHand _, _)) -> True
+        _ -> False
+      reads_ modal =
+        let effects = Modal.allEffects modal
+         in Foldable.any fromHand effects && Foldable.any (Maybe.isJust . ManaAbility.manaProduced) effects
+   in Foldable.any (reads_ . TriggeredAbility.modal) (PC.triggeredAbilities pc) || Foldable.any (reads_ . ActivatedAbility.modal) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs)
+
+-- The amounts CR 106.7's question reads a count at where nothing on the board
+-- settles it: none leaves Red Mana Battery's own {R} alone, and a ManaR row can
+-- ask for two (Damping Sphere).
+assumedAmounts :: NonEmpty.NonEmpty Natural.Type.Natural
+assumedAmounts = 0 :| [1, 2]
 
 -- CR 106.7: `gs` as an ability from `source` that `controller` controls begins
 -- to resolve, and the ability's id there: on the stack, its resolution filed as
@@ -709,6 +780,7 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
       pooled = Foldable.foldl' (\acc (ref, units) -> Map.insertWith (\new old -> Mana.MkMana (unitsOf old <> unitsOf new)) ref (Mana.MkMana units) acc) Map.empty
       expand (cost, restrictions, ability, clauses) =
         let indexed = zip [0 :: Int ..] clauses
+            caps = if hypothetical then settledCaps hypotheticalContext oid gs (fmap fst clauses) else Map.empty
             indexedAdditions = do
               (i, (_, additions)) <- indexed
               addition <- additions
@@ -734,8 +806,8 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
          in Foldable.concatMap
               (\picks -> retyped (tapsForMana cost ability) (build fst picks, build snd picks))
               ( Foldable.concatMap
-                  (\settled -> traverse (\(i, addition) -> fmap ((,) i . (,) addition) (additionRuns settled ability addition)) indexedAdditions)
-                  (settlements ability (fmap snd indexedAdditions))
+                  (\settled -> traverse (\(i, addition) -> fmap ((,) i . (,) addition) (additionRuns caps settled ability addition)) indexedAdditions)
+                  (settlements caps ability (fmap snd indexedAdditions))
               )
       -- CR 106.12b / 614.1a: a route produces what each outcome of the ManaR
       -- rows applying to it makes of it: retyped, resized and then multiplied,
@@ -797,17 +869,20 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
       -- on Vivid Crag, 2009-02-01). An object the cost would choose measures the
       -- same amounts (Priest of Yawgmoth), and so does what a triggered
       -- ability's event was (Raphael, Ninja Destroyer), which has happened if
-      -- the ability resolves. None, one and two: none leaves Red Mana Battery's
-      -- own {R} alone, and a ManaR row can ask for two (Damping Sphere). One
-      -- amount answers for every addition of a route, which one payment settles.
-      -- Any other count of 0 stays 0 (Gaea's Cradle).
+      -- the ability resolves. One of `assumedAmounts` answers for every addition
+      -- of a route, which one payment settles. Any other count of 0 stays 0
+      -- (Gaea's Cradle).
+      --
+      -- What the ability's own instructions settle first reads the same amounts,
+      -- up to what public information allows (settledCaps): Fire Lord Ozai's
+      -- sacrificed creature, Metalworker's revealed cards.
       --
       -- A count naming a triggered ability's event player is asked of each
       -- player, for the same reason: Blinkmoth Urn's "that player".
       --
-      -- Not implemented: what the ability's own earlier instructions would
-      -- settle as it resolves, Fire Lord Ozai's sacrificed creature or
-      -- Metalworker's revealed cards, reads as nothing (#14533).
+      -- Not implemented: what an earlier instruction changes but binds to no
+      -- slot counted here, Radiant Lotus's chosen color or the counter Cheering
+      -- Crowd puts on itself, is not foreseen (#15352).
       --
       -- Not implemented: what the ability's target or its triggering spell
       -- would settle, Carpet of Flowers' target opponent or the mana spent on
@@ -816,23 +891,24 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
       -- Unprinted: a ManaR row asking for more than two mana.
       -- Parun.CardSpec's "CR 106.12b no card's mana replacement asks for more
       -- than two mana" keeps one out of card data.
-      unsettledIn ability = (if Maybe.isJust ability then id else Set.intersection (Set.singleton Binding.eventAmount)) . QuantitySlot.slots . ManaAddition.count
-      settlements ability additions
+      unsettledIn ability = (if Maybe.isJust ability then id else Set.intersection (Set.singleton Binding.eventAmount)) . QuantitySlot.slots
+      settlements caps ability additions
         | not hypothetical = [(0, Nothing)]
         | otherwise = do
-            n <- if Foldable.all (Set.null . unsettledIn ability) additions then [0] else [0, 1, 2]
+            let settledIn count = Set.null (unsettledIn ability count) && QuantitySlot.assuming caps count == count
+            n <- if Foldable.all (settledIn . ManaAddition.count) additions then [0] else Foldable.toList assumedAmounts
             player <-
               if Foldable.any (Set.member Binding.triggerPlayer . QuantitySlot.allSlots . ManaAddition.count) additions
                 then fmap Just (Turn.turnOrder gs)
                 else [Nothing]
             pure (n, player)
-      settledCount (n, player) ability addition =
-        let count = ManaAddition.count addition
-            unsettled = unsettledIn ability addition
+      settledCount caps (n, player) ability addition =
+        let count = QuantitySlot.assuming (fmap (min n) caps) (ManaAddition.count addition)
+            unsettled = unsettledIn ability count
             context = maybe hypotheticalContext (\x -> Projection.framedBySlots gs (Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer x)) ownSlot) countContext) player
             assumed = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (context {Filter.boundAmounts = Map.fromSet (const n) unsettled}) gs oid count)
-         in if Set.null unsettled then howManyIn gs context addition else Natural.toIntSaturating assumed
-      additionRuns settled ability addition =
+         in if Set.null unsettled then howManyIn gs context addition {ManaAddition.count = count} else Natural.toIntSaturating assumed
+      additionRuns caps settled ability addition =
         let reader = ActivatedAbility.name =<< ability
             offeredCount = howManyIn gs countContext addition
             pricedCount = howManyIn resolving pricedContext addition
@@ -846,7 +922,7 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
             offered = runsOf offeredProduced offeredCount
             priced = runsOf pricedProduced pricedCount
          in case offeredProduced of
-              _ | hypothetical -> fmap (\run -> (run, run)) (runsOf offeredProduced (settledCount settled ability addition))
+              _ | hypothetical -> fmap (\run -> (run, run)) (runsOf offeredProduced (settledCount caps settled ability addition))
               Offers spread _ | spread /= ColorSpread.OneColor && offeredCount /= pricedCount -> do
                 o <- offered
                 p <- priced
