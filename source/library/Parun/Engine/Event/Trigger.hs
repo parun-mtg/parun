@@ -224,9 +224,14 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- Projected ONCE for the whole board rather than per permanent, Projection.project
 -- rerunning the whole-board gather fold on every call. Twice where the event
 -- earned a player a designation, which CR 702.131d and CR 702.195c apply first.
+--
+-- CR 611.2b: a duration the event itself ended is over by then, though the
+-- settle has yet to sweep it. data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json
+-- proves it.
 battlefieldCandidates :: GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics)
-battlefieldCandidates gs =
-  let pcs = Projection.projectAll gs
+battlefieldCandidates unswept =
+  let gs = Expiry.sweep Expiry.Settle unswept
+      pcs = Projection.projectAll gs
       sampled board = battlefieldCandidatesGiven board (Projection.controlGrants gs)
    in case PlayerDesignation.owing pcs gs of
         Nothing -> sampled pcs gs
@@ -1923,7 +1928,7 @@ eventTriggersGiven scope standing events gs =
       -- CR 603.10: the permanents standing after a group's events, each with the
       -- abilities it had before them where it looks back (`acrossEvent`), off
       -- the two samples. One the earlier sample lacks keeps what it has:
-      -- `witnessed` narrows an arrival. data/scenarios/leaves-trigger's Relic
+      -- `newlyThere` narrows an arrival. data/scenarios/leaves-trigger's Relic
       -- Vial, Vampiric Sliver, Humility and Decaying Soil scenarios prove it.
       standingThrough prior board =
         let earlier = onBattlefieldOf prior
@@ -2744,25 +2749,26 @@ eventTriggersGiven scope standing events gs =
             -- Zidane, Tantalus Thief's ruling refutes the after board on a bearer
             -- that stays and changes hands. data/scenarios's "Funeral March stays
             -- while its stealer leaves" and "Angelic Sleuth stolen by a conceding
-            -- player" scenarios prove it.
-            controllerFor cond = case boardBefore (LoggedEvent.group logged) of
+            -- player" scenarios prove it. `back` is whether the half of the
+            -- condition the event answers looks back (`answering`).
+            controllerFor back = case boardBefore (LoggedEvent.group logged) of
               Just before
-                | looksBack cond,
+                | back,
                   Map.member oid board,
                   Set.member oid (GameState.battlefield before) ->
                     Maybe.fromMaybe sampled (Projection.controllerOf oid before)
               _ -> sampled
             -- CR 603.10: the board before the event for a look-back condition,
             -- the one after it for any other.
-            readAgainst cond =
+            readAgainst back =
               Maybe.fromMaybe
                 (Match.gameAfter (LoggedEvent.group logged) gs)
-                (Monad.guard (looksBack cond) *> boardBefore (LoggedEvent.group logged))
+                (Monad.guard back *> boardBefore (LoggedEvent.group logged))
             -- CR 113.7a: frozen off the sample the ability itself came from
             -- (`standingThrough`). A regression fence: no card is granted a
             -- look-back ability declaring a delayed one by what leaves with the
             -- event.
-            declared cond = delayedAsTriggered (if looksBack cond && Map.member oid board && Map.member oid prior then prior else board) oid gs
+            declared back = delayedAsTriggered (if back && Map.member oid board && Map.member oid prior then prior else board) oid gs
             -- The bearer's own slot environment, so a condition naming a slot
             -- (a Bound TriggerCondition.ControlChanges) is read the same way here as it
             -- is for a CR 603.7 delayed entry. Empty for a bearer that has since
@@ -2781,24 +2787,39 @@ eventTriggersGiven scope standing events gs =
             -- triggers once, controlled by the planar controller (CR 311.7,
             -- 901.6; Plane.planarYous).
             --
-            -- `matched` asks it of `cond` or of one branch of it, for the
-            -- controller `cond` answers to.
-            matched cond branch = Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you branch event) (Plane.planarYous oid (controllerFor cond) gs)
-            -- CR 603.10a: a permanent the event's own group put onto the
-            -- battlefield was not there immediately before it, so its look-back
-            -- conditions see nothing of that group, `notYetThere`'s reading one
-            -- zone over. Asked of the match alone, so the pending trigger keeps
+            -- `matched` asks it of one half of a condition (`halves`) or of one
+            -- branch, for the controller that half answers to.
+            matched branch = Foldable.any (\you -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid you branch event) (Plane.planarYous oid (controllerFor (looksBack branch)) gs)
+            -- CR 603.10a, 603.10b: a permanent that was not on the battlefield
+            -- immediately before the event, because the event's own group put it
+            -- there or phased it in (CR 702.26b), sees nothing of that group
+            -- with its look-back conditions, `notYetThere`'s reading one zone
+            -- over. Asked of the match alone, so the pending trigger keeps
             -- the printed condition its bindings are read by. The Goblin Welder
-            -- scenarios with Magnetic Mine and Ichor Wellspring prove it.
-            witnessed cond = if Set.member oid arrived && Map.member oid board then withoutLookBack cond else Just cond
-            fires (cond, ab) =
-              Foldable.any (matched cond) (witnessed cond)
-                && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor cond) gs) event
-                && Match.bearerTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
+            -- scenarios with Magnetic Mine and Ichor Wellspring, and
+            -- data/scenarios/phasing/cr-603-10b-the-war-doctor-phasing-in-does-not-see-breezekeeper-phase-out.json,
+            -- prove it.
+            newlyThere = Map.member oid board && (Set.member oid arrived || maybe False (Set.notMember oid . GameState.battlefield) (boardBefore (LoggedEvent.group logged)))
+            -- CR 603.10: the look-back conditions and the others, judged at
+            -- different moments, so each half apart, paired with whether it
+            -- looks back.
+            halves cond =
+              fmap ((,) True) (Maybe.maybeToList (Monad.guard (not newlyThere) *> onlyLookBack cond))
+                <> fmap ((,) False) (Maybe.maybeToList (withoutLookBack cond))
+            -- The half of the condition the event answers, as whether it looks
+            -- back; Nothing where the ability does not trigger.
+            -- data/scenarios/leaves-trigger/cr-603-10-a-sludge-strider-handed-back-sees-the-artifact-that-left-not-the-one-that-entered.json
+            -- proves the halves have controllers of their own.
+            answering (cond, ab) =
+              let fires (back, half) =
+                    matched half
+                      && eventWithinRange board gs (Plane.rangePerspective oid (controllerFor back) gs) event
+                      && Match.bearerTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
+               in fmap fst (Foldable.find fires (halves cond))
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (declared cond) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfReferredTo (declared cond) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared cond) Nothing
+            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -2830,24 +2851,24 @@ eventTriggersGiven scope standing events gs =
             -- and a crime or an expend the cast makes being that cast. So may
             -- any player drawing a card (Krang, the All-Powerful), the draw
             -- being the event, a drawn card's move into a hand included.
-            additional (cond, ab) =
-              Match.additionalTriggers gs (controllerFor cond) oid ab (LoggedEvent.group logged) (looksBack cond)
-                + Match.additionalAttackTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor cond) cond event)
-                + Match.additionalPlayerTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) event
+            additional back (cond, ab) =
+              Match.additionalTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
+                + Match.additionalAttackTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor back) cond event)
+                + Match.additionalPlayerTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back event
                 + case Game.enteredBattlefieldChange event of
-                  Just zc -> Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) zc
+                  Just zc -> Match.additionalMoveTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back zc
                   _ -> case event of
                     GameEvent.LeftTheGame left
                       | LeftTheGame.from left == Zone.Battlefield ->
-                          Match.additionalLeavingTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond) (LeftTheGame.object left) False
-                    _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor cond) oid (LoggedEvent.group logged) (looksBack cond)) (Monad.mfilter ((== Zone.Battlefield) . ZoneChange.from) (movedOf event))
+                          Match.additionalLeavingTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (LeftTheGame.object left) False
+                    _ -> maybe 0 (Match.additionalMoveTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back) (Monad.mfilter ((== Zone.Battlefield) . ZoneChange.from) (movedOf event))
             -- CR 805.4d: one trigger per player whose step this is (stepCopies).
             -- Each paired with which of CR 603.2d's instances it is.
-            pends (cond, ab) =
-              let perPlayer = stepCopies gs oid (controllerFor cond) cond event ab (pend (cond, ab))
-                  occurrences = maybe perPlayer (\n -> Foldable.concat (List.genericReplicate n perPlayer)) (eventOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor cond) c event) (\t -> Natural.length . Event.Binding.admittedMilled gs oid (controllerFor cond) t) cond event)
+            pends back (cond, ab) =
+              let perPlayer = stepCopies gs oid (controllerFor back) cond event ab (pend back (cond, ab))
+                  occurrences = maybe perPlayer (\n -> Foldable.concat (List.genericReplicate n perPlayer)) (eventOccurrences (\c -> Match.matchesTriggerGiven bindings Nothing board (LoggedEvent.group logged) gs oid (controllerFor (looksBack c)) c event) (\t -> Natural.length . Event.Binding.admittedMilled gs oid (controllerFor back) t) cond event)
                in do
-                    extra <- [0 .. additional (cond, ab)]
+                    extra <- [0 .. additional back (cond, ab)]
                     trigger <- occurrences
                     pure (extra, trigger)
             -- CR 603.2c's key, for `oncePerBatch` below: which ability of which
@@ -2867,7 +2888,7 @@ eventTriggersGiven scope standing events gs =
             -- instances survive as triggers of their own; `oncePerBatch` joins
             -- the batch's bindings without it.
             key (index, (cond, _)) (extra, trigger) =
-              if batchScoped (matched cond) cond
+              if batchScoped matched cond
                 then Just ((oid, index :: (Bool, Natural.Type.Natural), Event.Binding.batchPartition cond (PendingTrigger.bindings trigger)), extra :: Natural.Type.Natural)
                 else Nothing
             -- Counted among the abilities that look back and those that do not
@@ -2883,8 +2904,8 @@ eventTriggersGiven scope standing events gs =
                     let back = looksBack (fst ability)
                      in (Map.insertWith (+) back 1 seen, ((back, Map.findWithDefault 0 back seen), ability))
                in snd (Traversable.mapAccumL number Map.empty listed)
-            keyed indexed = fmap (\pair -> (key indexed pair, snd pair)) (pends (snd indexed))
-         in Foldable.concatMap keyed (filter (fires . snd) (positioned abilities))
+            keyed indexed = foldMap (\back -> fmap (\pair -> (key indexed pair, snd pair)) (pends back (snd indexed))) (answering (snd indexed))
+         in Foldable.concatMap keyed (positioned abilities)
       -- Map.unions is left-biased, so the battlefield reading wins over a
       -- last-known one, a cycled card and a graveyard reading. That rules out a
       -- double fire: one entry per id means one pass of `forOne` per id.
