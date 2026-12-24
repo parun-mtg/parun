@@ -1474,6 +1474,65 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       [request] -> Spec.assertBool s (not (Text.isInfixOf (Text.pack "must block") (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank)))) "no blocks picked warns of neither Screen"
       _ -> Spec.assertFailure s "the declaration should be asked once"
 
+  Spec.it s "CR 508.1d / 509.1c no creature is warned of that a legal declaration leaves home beside a taxed one" $ do
+    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
+    flunkies <- S.printingOf s registry "Mogg Flunkies"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    brainwash <- S.printingOf s registry "Brainwash"
+    unicorn <- S.printingOf s registry "Prized Unicorn"
+    rays <- S.printingOf s registry "Oppressive Rays"
+    forest <- S.printingOf s registry "Forest"
+    let forestsOf pid gs = Foldable.foldl' (\g _ -> snd (S.addPermanent forest pid g)) gs [1 :: Int .. 3]
+    case (S.combatBoardOf [flunkies, bears] [], S.combatBoardOf [unicorn] [flunkies, bears]) of
+      ((home, [flunkiesId, bearsId], _), (away, _, [theirFlunkies, theirBears])) -> do
+        let (curseId, cursed) = S.addPermanent curse S.alice (forestsOf S.alice home)
+            required = S.attachTo curseId (Recipient.ToPlayer S.alice) cursed
+            (washId, washed) = S.addPermanent brainwash S.bob required
+            attacking = snd (Engine.runGamePure S.aggressiveAnswer (forestsOf S.bob away) (Engine.Combat.declareAttackers S.manaPerformer S.alice))
+            (raysId, rayed) = S.addPermanent rays S.alice attacking
+        Spec.assertEqWith s "neither attacker, declining being legal" (Engine.Combat.attackersRequired S.alice (S.attach washId bearsId washed)) Set.empty
+        Spec.assertEqWith s "both attack where neither is taxed" (Engine.Combat.attackersRequired S.alice required) (Set.fromList [flunkiesId, bearsId])
+        Spec.assertEqWith s "neither blocker" (Engine.Combat.blockersRequired S.bob (S.attach raysId theirBears rayed)) Set.empty
+        Spec.assertEqWith s "both block where neither is taxed" (Engine.Combat.blockersRequired S.bob attacking) (Set.fromList [theirFlunkies, theirBears])
+      _ -> Spec.assertFailure s "fixture should give alice two creatures and bob two"
+
+  Spec.it s "CR 508.1d / 118.3 a creature whose mana pays for another is not warned of, and one paying for none is" $ do
+    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
+    piker <- S.printingOf s registry "Goblin Piker"
+    warrior <- S.printingOf s registry "Hollow Warrior"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    brainwash <- S.printingOf s registry "Brainwash"
+    marauder <- S.printingOf s registry "Phyrexian Marauder"
+    elves <- S.printingOf s registry "Llanowar Elves"
+    forest <- S.printingOf s registry "Forest"
+    let cursing gs = let (oid, g) = S.addPermanent curse S.alice gs in S.attachTo oid (Recipient.ToPlayer S.alice) g
+        forestsOf gs = Foldable.foldl' (\g _ -> snd (S.addPermanent forest S.alice g)) gs [1 :: Int .. 3]
+    case (S.combatBoardOf [warrior, bears] [], S.combatBoardOf [marauder, elves] [], S.combatBoardOf [bears, piker] []) of
+      ((tapped, _, _), (fed, [marauderId, _], _), (taxed, [bearsId, pikerId], _)) -> do
+        let (washId, washed) = S.addPermanent brainwash S.bob (cursing (forestsOf taxed))
+        Spec.assertEqWith s "the Hollow Warrior may tap the Bears" (Engine.Combat.attackersRequired S.alice (cursing tapped)) Set.empty
+        Spec.assertEqWith s "the Elves may pay for the Marauder" (Engine.Combat.attackersRequired S.alice (cursing (S.addCounter CounterKind.PlusOnePlusOne 1 marauderId fed))) Set.empty
+        Spec.assertEqWith s "the Piker attacks whether or not Brainwash is paid" (Engine.Combat.attackersRequired S.alice (S.attach washId bearsId washed)) (Set.singleton pikerId)
+      _ -> Spec.assertFailure s "fixture should give alice two creatures"
+
+  Spec.it s "CR 508.1d / 509.1c the warning names the untaxed creatures of ten without a search of every way to pay for the rest" $ do
+    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    brainwash <- S.printingOf s registry "Brainwash"
+    unicorn <- S.printingOf s registry "Prized Unicorn"
+    rays <- S.printingOf s registry "Oppressive Rays"
+    forest <- S.printingOf s registry "Forest"
+    let (home, mine, _) = S.combatBoardOf (replicate 10 bears) []
+        (away, _, theirs) = S.combatBoardOf [unicorn] (replicate 10 bears)
+        forestsOf pid gs = Foldable.foldl' (\g _ -> snd (S.addPermanent forest pid g)) gs [1 :: Int .. 9]
+        taxing aura pid gs oid = let (auraId, g) = S.addPermanent aura pid gs in S.attach auraId oid g
+        (curseId, cursed) = S.addPermanent curse S.alice (forestsOf S.alice home)
+        attacking = Foldable.foldl' (taxing brainwash S.bob) (S.attachTo curseId (Recipient.ToPlayer S.alice) cursed) (take 6 mine)
+        declared = snd (Engine.runGamePure S.aggressiveAnswer (forestsOf S.bob away) (Engine.Combat.declareAttackers S.manaPerformer S.alice))
+        blocking = Foldable.foldl' (taxing rays S.alice) declared (take 6 theirs)
+    Spec.assertEqWith s "the four attackers without a Brainwash" (Engine.Combat.attackersRequired S.alice attacking) (Set.fromList (drop 6 mine))
+    Spec.assertEqWith s "the four blockers without an Oppressive Rays" (Engine.Combat.blockersRequired S.bob blocking) (Set.fromList (drop 6 theirs))
+
   Spec.it s "a tile a tap picks is read by a long press, which leaves it unpicked" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (one, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)

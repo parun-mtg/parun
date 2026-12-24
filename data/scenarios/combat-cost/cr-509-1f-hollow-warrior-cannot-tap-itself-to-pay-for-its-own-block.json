@@ -25,7 +25,7 @@
     ],
     "step": "BeginningOfCombat"
   },
-  "description": "CR 509.1f Hollow Warrior cannot tap itself to pay for its own block: with no other creature to tap it cannot block, and bob takes the Piker's two",
+  "description": "CR 509.1f Hollow Warrior cannot tap itself to pay for its own block: with no other creature to tap bob is not asked for a block, and takes the Piker's two",
   "timeline": [
     {
       "do": {
@@ -35,26 +35,6 @@
       },
       "player": "alice",
       "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "player": "bob",
-      "refuse": {
-        "Block": {
-          "$warrior": [
-            "$piker"
-          ]
-        }
-      },
-      "step": "DeclareBlockers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Block": {}
-      },
-      "player": "bob",
-      "step": "DeclareBlockers",
       "turn": 1
     },
     {
