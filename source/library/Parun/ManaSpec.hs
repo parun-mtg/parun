@@ -1524,11 +1524,10 @@ plainSourcesSpec s registry = Spec.describe s "plain sources" $ do
     Spec.assertEqWith s "CR 107.14 no energy pays none" (ask 0 1 [] [red]) (False, False)
 
 -- Mana.canPayCommittingGiven asks Mana.ceilingAdmits before the walk: Hall's
--- condition against the pool and every group at its ceiling, what each eats,
--- pays and claims dropped. Each case pins it beside the walk's answer: where
--- the ceiling says no the walk must too. Transmogrant Altar eats a {B} for its
--- {C}{C}{C}, Treasonous Ogre pays life and Springleaf Drum taps a creature, all
--- of which the ceiling overlooks.
+-- condition against the pool and every group at its ceiling, the life each pays
+-- and the type of what it eats dropped. Each case pins it beside the walk's
+-- answer: where the ceiling says no the walk must too. Transmogrant Altar eats a
+-- {B} for its {C}{C}{C}, which the ceiling counts as any one mana.
 manaCeilingSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
   Spec.it s "#6552 CR 118.3 a cost the ceiling refuses the walk refuses too" $ do
@@ -1561,7 +1560,7 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
       )
       []
     Spec.assertBool s (Foldable.any (\(_, answer) -> answer == (False, False)) generics) "the ceiling refuses some generic cost"
-    Spec.assertBool s (Foldable.any (\(_, answer) -> answer == (True, False)) generics) "and leaves to the walk one only what it drops refuses"
+    Spec.assertEqWith s "and it leaves to the walk two blue beside the Altar's three colorless, whose {B} one of them was" (ask [blue, blue, colorless, colorless, colorless]) (True, False)
     Spec.assertBool s (Maybe.isJust (Mana.sourceCeiling (sweep (board [cube])))) "Doubling Cube leaves the board a ceiling"
   -- Seven Mountains make seven red, or four doubled to eight under Doubling
   -- Cube's {3}: the doubling exceeds every group's ceiling, and still makes
@@ -1605,6 +1604,26 @@ manaCeilingSpec s registry = Spec.describe s "mana ceiling" $ do
     Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" (filter (\n -> ask [ManaSymbol.Generic n] == (False, True)) [0 .. 6]) []
     Spec.assertEqWith s "a third generic is refused" (ask [ManaSymbol.Generic 3]) (False, False)
 
+  -- Nykthos, both altars and three creatures: each altar could take all three,
+  -- and Nykthos's {2} is all Black Knight's {B}{B} makes back.
+  Spec.it s "#15295 CR 118.3 a creature feeds one altar, and a cost pays for what makes its mana" $ do
+    nykthos <- S.printingOf s registry "Nykthos, Shrine to Nyx"
+    ashnods <- S.printingOf s registry "Ashnod's Altar"
+    phyrexian <- S.printingOf s registry "Phyrexian Altar"
+    knight <- S.printingOf s registry "Black Knight"
+    memnite <- S.printingOf s registry "Memnite"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) (Setup.emptyGame S.bothPlayers) [nykthos, ashnods, phyrexian, knight, memnite, piker]
+        ask = askCeiling gs
+        blue = ManaSymbol.OfType (ManaType.Colored Color.Blue)
+    Spec.assertEqWith s "seven generic, two a creature and Nykthos's {C}" (ask [ManaSymbol.Generic 7]) (True, True)
+    Spec.assertEqWith s "but not eight" (ask [ManaSymbol.Generic 8]) (False, False)
+    Spec.assertEqWith s "three blue, a creature each" (ask (replicate 3 blue)) (True, True)
+    Spec.assertEqWith s "but not four" (ask (replicate 4 blue)) (False, False)
+    Spec.assertEqWith s "two blue and three generic" (ask [blue, blue, ManaSymbol.Generic 3]) (True, True)
+    Spec.assertEqWith s "a fourth generic only the walk refuses" (ask [blue, blue, ManaSymbol.Generic 4]) (True, False)
+    Spec.assertEqWith s "no generic cost the ceiling refuses is one the walk pays" (filter (\n -> ask [ManaSymbol.Generic n] == (False, True)) [0 .. 12]) []
+
 -- Mana.ceilingAdmits beside the walk it stands in front of, for alice paying
 -- a cost of these symbols on this board.
 askCeiling :: GameState.GameState -> [ManaSymbol.ManaSymbol] -> (Bool, Bool)
@@ -1613,7 +1632,7 @@ askCeiling gs symbols =
       sources = Mana.supplySourcesGiven Cost.manaActivations (Projection.controlGrants gs) pcs (Projection.projectOffBoard gs) S.alice gs
       clauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) S.alice (PaymentSubject.ForNeither Nothing ManaNarrowing.none) gs
       cost = ManaCost.MkManaCost symbols
-   in ( Mana.ceilingAdmits ManaSpending.AsProduced clauses sources S.alice cost gs,
+   in ( Mana.ceilingAdmits True ManaSpending.AsProduced clauses sources S.alice cost gs,
         not (Foldable.null (Mana.payableResolutionsGiven (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced clauses sources pcs S.alice 0 0 [] [] cost gs))
       )
 

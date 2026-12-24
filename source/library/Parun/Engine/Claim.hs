@@ -124,6 +124,20 @@ fillable capacity entries =
               pure (index, count)
           )
 
+-- The most these entries could be worth together, each a worth, the resources
+-- one taking of it needs one of, and how many times it may be taken, no
+-- resource serving two. The sets of takings a matching serves are a matroid's
+-- independent sets, so taking the worthiest first is exact.
+heaviest :: (Ord r) => [(Natural.Type.Natural, Set.Set r, Natural.Type.Natural)] -> Natural.Type.Natural
+heaviest entries =
+  let go kept pending = case pending of
+        [] -> 0
+        (worth, pool, times) : rest ->
+          let fits n = fillable (const 1) ((pool, n) : kept)
+              taken = Maybe.fromMaybe 0 (Foldable.find fits (reverse [0 .. min times (Natural.length pool)]))
+           in taken * worth + go (if taken > 0 then (pool, taken) : kept else kept) rest
+   in go [] (List.sortOn (\(worth, _, _) -> negate (toInteger worth)) (filter (\(worth, _, _) -> worth > 0) entries))
+
 -- `satisfiable` for counters (CR 118.3, 122.1): can every one of these claims
 -- take its count, no counter going to two? Proved by data/scenarios/cost's
 -- cr-118-3-doubling-cube-does-not-offer-ooze-flux-the-one-counter-workhorse-would-spend.
