@@ -1032,7 +1032,10 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         -- CR 700.2e: the slots as castProposed reads them, baked to the mode
         -- chooser it stamped before pricing anything. A REGRESSION FENCE:
         -- Fatal Lore's cost reads no target, so nothing it prices reaches here.
-        face = maybe printedFace (\y -> chosenBy y printedFace) (Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings)
+        --
+        -- CR 612.1: and as the text changes reaching the spell leave them,
+        -- `targetable`'s reading.
+        face = textChangedSpell oid (asOnStack pid oid gs) . maybe printedFace (\y -> chosenBy y printedFace) $ Game.lookupObject oid gs >>= Map.lookup Binding.modeChooser . Binding.playerSlots . Object.bindings
         -- CR 601.2c's alternative targets: the slots the cost being priced
         -- chooses. The board carries every announcement the price includes, the
         -- candidate (stampCastUsing) and the optional costs (Cost.stampPaidCosts,
@@ -1045,9 +1048,13 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
         trimmed = trimModal pid oid gs (Face.spell face)
         -- CR 601.2c's per-player copies, as castProposed offers them. A REGRESSION
         -- FENCE: no card pairs a per-player slot with a target-reading cost.
-        slotsOf modal chosen = Target.announcedSlots pid oid gs (Card.modesTargetSlotsGiven enchants mutating chosen face {Face.spell = modal})
+        --
+        -- CR 702.47d: the spliced text's targets beside them, on a board a
+        -- splice is stamped on (splicedUnder).
+        slotsOf modal chosen = Target.announcedSlots pid oid gs (Map.union (Card.modesTargetSlotsGiven enchants mutating chosen face {Face.spell = modal}) spliced)
+        spliced = splicedSlots oid gs
         -- CR 115.1: what the spell can target, whatever this cast trims away.
-        requirements = Target.requirementsOf enchant (Face.spell face)
+        requirements = Target.requirementsOf enchant (Face.spell face) <> Map.elems spliced
         setsOf slots = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) True Map.empty oid slots gs
         -- CR 601.2c's joint check, asked as `setsOf` asks: ahead of the X, so a
         -- bound reading it states none. The sets are measured slot by slot and
@@ -1519,6 +1526,21 @@ stampSpliced cards sid gs =
   let printings = Seq.fromList (Maybe.mapMaybe (\cid -> Game.printingIdOfSource . Object.source =<< Game.lookupObject cid gs) cards)
    in gs {GameState.objects = Map.adjust (\o -> o {Object.spliced = printings}) sid (GameState.objects gs)}
 
+-- CR 702.47d: the target slots the text spliced onto the spell adds, under the
+-- text changes reaching it: CR 702.47c makes that text the spell's own.
+splicedSlots :: ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName TargetSlot.TargetSlot
+splicedSlots sid gs = case Game.lookupObject sid gs of
+  Just obj | not (Seq.null (Object.spliced obj)) -> fmap (Projection.rewriteTargetSlot (Projection.textChangesAffecting sid gs)) (Game.splicedTargetSlots obj gs)
+  _ -> Map.empty
+
+-- CR 702.47c: the priced board with these cards spliced onto the spell, so CR
+-- 601.2f's per-target changes count the targets they bring. The board's reads
+-- stand: spliced text is no characteristic any of them asks for.
+splicedUnder :: [ObjectId.ObjectId] -> ObjectId.ObjectId -> PricedBoard -> PricedBoard
+splicedUnder cards sid priced@(MkPricedBoard board boardReads snapshot sources pools)
+  | Foldable.null cards = priced
+  | otherwise = MkPricedBoard (stampSpliced cards sid board) boardReads snapshot sources pools
+
 -- CR 702.47a/b: the splice ability a card in the caster's hand offers the spell
 -- being cast, with the cost it adds -- the first one whose [quality] the spell
 -- has, and only if every target the card's text asks for can be chosen.
@@ -1530,9 +1552,11 @@ spliceOffer :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> GameSta
 spliceOffer pid sid pools gs cid = do
   face <- Game.faceOf cid gs
   splicing <- Foldable.find (\splicing -> PlayerEffect.matchesObjectFrom (PlayerEffect.liveSource (Just cid)) (Splice.onto splicing) sid gs) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid gs)))
-  let modal = Face.spell face
+  let -- CR 612.1: the text as the spell will have it, the text changes reaching
+      -- the spell applied (splicedSlots).
+      modal = Face.spell (textChangedSpell sid gs face)
       -- CR 702.47c: the spell it is spliced onto keeps its own targets beside these.
-      requirements = foldMap (\host -> Target.requirementsOf (Card.enchantSlotMap host) (Face.spell host)) (Game.faceOf sid gs) <> Target.requirementsOf Map.empty modal
+      requirements = foldMap (\host -> Target.requirementsOf (Card.enchantSlotMap host) (Face.spell (textChangedSpell sid gs host))) (Game.faceOf sid gs) <> Target.requirementsOf Map.empty modal
       fillable = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid Map.empty modal gs
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
   Monad.guard (Foldable.all (\x -> Set.member x fillable) every)
@@ -5049,7 +5073,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       requirements = Target.requirementsOf (Card.enchantSlotMap face) modal
       -- `gs`'s reads, shared by the entwine offer, the mode and splice
       -- fillability below and every candidate asked of them.
-      here@(MkPricedBoard _ _ _ _ pools) = pricedBoard pid sid gs
+      here@(MkPricedBoard _ (MkProposalReads _ hereSpell _) _ _ pools) = pricedBoard pid sid gs
       fillable m = Target.fillableModesGiven StackObjectKind.Spell Nothing requirements pools (Just pid) Map.empty sid (Card.enchantSlotMap face) m gs
       -- CR 700.2a asked one step before CR 601.2b's cost is announced, which is
       -- the order rule 601.2b fixes -- modes, then the cost. CR 702.96b's spell
@@ -5412,10 +5436,21 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- splice ability names this spell, whose text can have its targets chosen
       -- (CR 702.47b) and whose cost is payable beside what is already announced
       -- is offered, and where one is, the player answers.
+      --
+      -- Payable alone or beside others offered with it: where a cost change
+      -- reads the targets (CR 601.2f), a second card's targets may earn what
+      -- this one lacks. The scenario
+      -- cr-601-2f-under-hinata-evermind-is-offered-for-the-target-torrent-of-stone-adds
+      -- proves it.
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
-          spliceAffordable extra =
-            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) payingCandidates
-          spliceOffers = filter (\(_, extra) -> offers extra && spliceAffordable extra) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
+          spliceAffordable cards =
+            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (splicedUnder (fmap fst cards) sid (pricedUnder key)) (Just chosenModes) Nothing reduced spending narrowing pid sid (Foldable.foldl' Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) (fmap snd cards))) payingCandidates
+          spliceable = filter (offers . snd) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
+          -- The cards whose targets could lower the total another is paid in.
+          lowering
+            | Cost.readsTargets hereSpell pid sid gs = filter (\(cid, _) -> not (Map.null (splicedSlots sid (stampSpliced [cid] sid gs)))) spliceable
+            | otherwise = []
+          spliceOffers = filter (\offer -> Foldable.any (spliceAffordable . (offer :)) (List.subsequences (filter ((/= fst offer) . fst) lowering))) spliceable
       spliced <- if Foldable.null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
       -- once". An answer naming a card twice, or one not offered, rejects the
@@ -5471,7 +5506,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   [] -> each
                   named -> named
           withFolded = fmap (\candidate -> (candidate {CandidateCost.cost = folded (CandidateCost.cost candidate)}, candidate)) instancedCosts
-          payableUnder = payableAs pricedUnder paid folded chosenModes
+          payableUnder = payableAs (splicedUnder spliced sid . pricedUnder) paid folded chosenModes
           -- CR 601.2b: a `bare` cast's costs are the ones adding no mana, where
           -- one is payable.
           payableCandidates = case filter (offers . CandidateCost.cost) payableOnes of
@@ -5672,7 +5707,10 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                         Target.announcedSlots pid sid bestowedGs $
                           Map.union
                             (Card.modesTargetSlotsGiven (Projection.enchantOf sid bestowedGs) (maybe False Object.mutating (Game.lookupObject sid bestowedGs)) chosenModes faceForTargets)
-                            (maybe Map.empty (\y -> Game.splicedTargetSlots y bestowedGs) (Game.lookupObject sid bestowedGs))
+                            splicedHere
+                  splicedHere = splicedSlots sid bestowedGs
+                  -- CR 115.1: with the spliced text's (CR 702.47c).
+                  aimRequirements = requirements <> Map.elems splicedHere
                   -- CR 101.1: the ceiling this card's own words put on the value
                   -- about to be announced -- "X can't be greater than the
                   -- greatest toughness among creatures you control". Read HERE
@@ -5837,7 +5875,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- route the payer is entitled to. Parun.ManaSymbolSpec's "CR
                   -- 601.2f Dismember under Hinata offers both mana routes" proves
                   -- it.
-                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False announcedX sid slots announcedBoard
+                  let aimedSets = Target.legalSets StackObjectKind.Spell Nothing aimRequirements (Just pid) False announcedX sid slots announcedBoard
                       gatheredFor targets = CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments announcedSpell announcedAtX targets pid sid announcedBoard)
                       gathered = gatheredFor Map.empty
                       -- Merged by value: aimings counting alike total alike. The
@@ -5908,12 +5946,12 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       -- proves it.
                       -- The joint check below reads the same board: a FENCE,
                       -- since a lone slot is judged against `sets`.
-                      sets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False seed sid slots announcedBoard
+                      sets = Target.legalSets StackObjectKind.Spell Nothing aimRequirements (Just pid) False seed sid slots announcedBoard
                   (chosen, drawn, seats) <- Target.chooseTargets Nothing pid sid sid seed (Maybe.fromMaybe 0 mAmount) slots sets
                   -- CR 601.2e: a cast only its own flash permission let begin
                   -- is illegal at targets that do not meet its condition.
                   let missed = maybe False (not . holdsAimedAt chosen) (windowAt chosenCandidate)
-                  if missed || not (Target.selectionLegal StackObjectKind.Spell Nothing requirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen announcedBoard)
+                  if missed || not (Target.selectionLegal StackObjectKind.Spell Nothing aimRequirements (Just pid) seed sid (Maybe.fromMaybe 0 mAmount) slots sets chosen announcedBoard)
                     then reject
                     else do
                       Target.announceChosenSubtype pid sid slots chosen
