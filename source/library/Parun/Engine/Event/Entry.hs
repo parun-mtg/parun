@@ -122,8 +122,12 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
 -- aura/cr-303-4g-a-copy-of-animate-dead-returned-before-the-only-creature-card-stays-in-the-graveyard.
 -- Parun.CopySpec's Curse of Death's Hold case proves
 -- the player half (CR 702.5d).
-seatEnteringAura :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
-seatEnteringAura batch oid = do
+--
+-- CR 303.4f / 303.4i: `seat` is the choice the effect putting it there specified
+-- (EntryRiders.attachedTo), given the entrant, the board and the legal hosts;
+-- Nothing leaves it to the player it enters under.
+seatEnteringAura :: Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game Bool
+seatEnteringAura seat batch oid = do
   gs <- State.get
   let unattached = Maybe.isNothing (Game.lookupObject oid gs >>= Object.attachedTo)
   case Projection.controllerOf oid gs of
@@ -134,7 +138,9 @@ seatEnteringAura batch oid = do
           unarrived = Foldable.foldr (Map.adjust (\o -> o {Object.attachedTo = Nothing})) (GameState.objects gs) batch
           board = gs {GameState.battlefield = Set.difference (GameState.battlefield gs) batch, GameState.objects = unarrived}
           hosts = filter (Attach.hostStands batch gs) (Attach.entryHostsFor controller oid board)
-      chosen <- Attach.chooseEntryHost controller oid hosts
+      chosen <- case seat of
+        Nothing -> Attach.chooseEntryHost controller oid hosts
+        Just choose -> choose oid board hosts
       -- THE TAG the enchant slot produced, for changeZoneAttaching's reason:
       -- Sba.stillLegalEnchant compares the (pool, tag) pair.
       case chosen >>= \h -> Attach.entryAttachmentFor controller oid h board of

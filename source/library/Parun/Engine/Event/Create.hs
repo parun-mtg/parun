@@ -121,7 +121,7 @@ conjureOntoBattlefield settle controller card copied count tapped = do
       ids <- Monad.replicateM (Natural.toIntSaturating count) (State.state (Mint.mintCard controller (Just controller) printingId Zone.Battlefield LibraryPosition.defaultValue tapped))
       Foldable.for_ copied (\snapshot -> Foldable.traverse_ (\x -> Mint.markDuplicate x snapshot) ids)
       let siblingsOf oid = Set.delete oid (Set.fromList ids)
-      refusals <- traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid) ids
+      refusals <- traverse (\oid -> (,) oid <$> Core.runEntry settle Nothing (Just Zone.Battlefield) Nothing (siblingsOf oid) oid) ids
       let entered = do
             (oid, Nothing) <- refusals
             pure oid
@@ -153,7 +153,7 @@ playFromOutside settle pid oid shown = do
           kept o = o {Object.landPlayedBy = Just pid, Object.face = shown, Object.identity = Foldable.asum [Object.identity obj, Object.identity o], Object.duplicate = Foldable.asum [Object.duplicate obj, Object.duplicate o]}
       land <- State.state (Mint.mintCard owner (Just pid) printingId Zone.Battlefield LibraryPosition.defaultValue TapState.Untapped)
       State.modify' (\g -> g {GameState.objects = Map.adjust kept land (GameState.objects g)})
-      refusal <- Core.runEntry settle (Just Zone.Battlefield) Nothing Set.empty land
+      refusal <- Core.runEntry settle Nothing (Just Zone.Battlefield) Nothing Set.empty land
       case refusal of
         Nothing -> do
           State.modify' spend
@@ -458,7 +458,7 @@ enterLots settle start lots = do
   -- instruction to end, as a lone lot's do, so a caller's CR 508.4 attack is
   -- made first.
   let enterLot :: [ObjectId.ObjectId] -> Game.Type.Game [(ObjectId.ObjectId, Maybe EntryRefusal.EntryRefusal)]
-      enterLot = traverse (\oid -> (,) oid <$> Core.runEntry settle (Just Zone.Battlefield) Nothing (siblingsOf oid) oid)
+      enterLot = traverse (\oid -> (,) oid <$> Core.runEntry settle Nothing (Just Zone.Battlefield) Nothing (siblingsOf oid) oid)
       inOrder = Maybe.mapMaybe (\x -> List.lookup x firsts) orderedFirsts
   refusals <- Foldable.concat <$> traverse (\(i, lot) -> enterLot lot <* Monad.when (i < Foldable.length inOrder) (Settle.entryEffects settle (== EntryRun.AsEnters))) (zip [1 :: Int ..] inOrder)
   let entered = filter (\oid -> Just Nothing == List.lookup oid refusals) kept

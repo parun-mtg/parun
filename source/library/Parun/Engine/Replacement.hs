@@ -4414,13 +4414,19 @@ applyCopyExceptions this own exceptions snapshot =
 -- judged by the controller and protector it last had (CR 608.2h, 801.11),
 -- with the seats as this turn began (CR 801.2c). Proved by the
 -- mystic-reflection-range-* scenarios.
+--
+-- CR 614.12a: `batch`, what enters beside the object, is excluded from the
+-- battlefield alone. A graveyard or exile is read off copyBoard, where such a
+-- member is still a card, under the id it had there and not the one in `batch`:
+-- docs/decisions/whether-an-entering-copy-can-copy-a-card-returning-beside-it.md.
 legalCopyTargets :: Filter.Context -> Set.Set ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> CopyDomain.CopyDomain -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 legalCopyTargets context batch filter_ among self gs =
-  let viewOf = Projection.viewsOf gs
-      grants = Projection.controlGrants gs
-      inRangeOf you oid = case Game.lastKnownOf oid gs of
+  let board = copyBoard among gs
+      viewOf = Projection.viewsOf board
+      grants = Projection.controlGrants board
+      inRangeOf you oid = case Game.lastKnownOf oid board of
         Just lk -> Foldable.any (\pid -> Game.wasInRangeOf you pid gs) (LastKnown.controller lk : Maybe.maybeToList (LastKnown.protector lk))
-        Nothing -> Projection.objectInRangeGiven grants you oid gs
+        Nothing -> Projection.objectInRangeGiven grants you oid board
       judge = case among of
         CopyDomain.InSlot _ -> Filter.perspective context
         CopyDomain.InZone _ -> Projection.controllerOf self gs
@@ -4430,7 +4436,7 @@ legalCopyTargets context batch filter_ among self gs =
           && not (Set.member oid batch)
           && Filter.matches context (viewOf oid) filter_
           && Foldable.all (\you -> inRangeOf you oid) judge
-      everyonesCards zone = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) (GameState.seating gs)
+      everyonesCards zone = Foldable.concatMap (\pid -> Game.cardsIn zone pid board) (GameState.seating gs)
       domain = case among of
         CopyDomain.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
         CopyDomain.InZone Zone.Graveyard -> everyonesCards Zone.Graveyard
@@ -4441,6 +4447,16 @@ legalCopyTargets context batch filter_ among self gs =
            in Game.linkedPile (Filter.perspective context) Nothing (Count.readerAcquisition context src gs) pile src gs
         CopyDomain.InSlot slot -> Set.toAscList (Map.findWithDefault Set.empty slot (Filter.slotObjects context))
    in filter eligible domain
+
+-- CR 614.12a: the board an entry's copy choice finds its original on: the live
+-- one, but for the cards of a zone the members entering beside it may have left
+-- (Projection.cardsAsEntering).
+copyBoard :: CopyDomain.CopyDomain -> GameState.GameState -> GameState.GameState
+copyBoard among gs = case among of
+  CopyDomain.InZone Zone.Battlefield -> gs
+  CopyDomain.InZone _ -> Projection.cardsAsEntering gs
+  CopyDomain.InPile _ -> gs
+  CopyDomain.InSlot _ -> gs
 
 -- CR 603.11 / 707.9g: the triggered ability linked to a replacement ("When
 -- you do, ..."): a CR 707.5 entry replacement's, armed by

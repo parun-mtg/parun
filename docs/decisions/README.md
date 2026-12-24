@@ -138,6 +138,7 @@ exist and on an entry the index misses.
 - [Whether Thieves' Auction offers an Aura with nothing to enchant](whether-thieves-auction-offers-an-aura-with-nothing-to-enchant.md)
 - [Whether an Aura spell enters attached to a permanent that can't be enchanted](whether-an-aura-spell-enters-attached-to-a-permanent-that-cant-be-enchanted.md)
 - [Whether Animate Dead can enchant a creature card returning beside it](whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md)
+- [Whether an entering copy can copy a card returning beside it](whether-an-entering-copy-can-copy-a-card-returning-beside-it.md)
 - [Whether a land-subtype setter strips a characteristic-defining ability that applied first](whether-a-land-subtype-setter-strips-a-characteristic-defining-ability-that-applied-first.md)
 - [When a land-type setter's reach is judged for a dependency](when-a-land-type-setters-reach-is-judged-for-a-dependency.md)
 - [What a toughness that is loyalty does](what-a-toughness-that-is-loyalty-does.md)

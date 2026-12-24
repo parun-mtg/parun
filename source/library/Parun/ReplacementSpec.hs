@@ -301,8 +301,8 @@ spec s registry = Spec.describe s "Parun.Engine.Replacement" $ do
               ActiveReplacement.choices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing Nothing Acquisition.Own Nothing
             }
         g3 = S.addReplacement active g2
-        asked = PreventionSpec.answersFor S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Set.empty piker)
-        after = S.runPure S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Set.empty piker)
+        asked = PreventionSpec.answersFor S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Nothing Set.empty piker)
+        after = S.runPure S.identityAnswer g3 (Event.runEntry Settle.none Nothing Nothing Nothing Set.empty piker)
     Spec.assertBool s (not (PreventionSpec.wasAskedForEntryOption asked)) "no ChooseEntryOption was raised"
     Spec.assertEqWith s "the sole option applied anyway" (Projection.powerOf piker after) (Just 3)
   -- #79: resolveDestruction answers with the SETTLED object, not a Bool. The
