@@ -83,45 +83,9 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "BindObjects",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Search",
-                              "value": {
-                                "destination": "Exile",
-                                "filter": {
-                                  "type": "Shares",
-                                  "value": {
-                                    "anchor": {
-                                      "type": "Bound",
-                                      "value": {
-                                        "slot": "chosen"
-                                      }
-                                    },
-                                    "trait": {
-                                      "type": "Name"
-                                    }
-                                  }
-                                },
-                                "owner": {
-                                  "type": "InSlot",
-                                  "value": "thatPlayer"
-                                },
-                                "quantity": null,
-                                "searcher": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zones": [
-                                  "Library",
-                                  "Hand",
-                                  "Graveyard"
-                                ]
-                              }
-                            }
-                          ],
-                          "ref": {
+                          "objects": {
                             "type": "ChosenCardFromAmong",
                             "value": {
                               "filter": {
@@ -135,6 +99,44 @@
                             }
                           },
                           "slot": "chosen"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "Search",
+                        "value": {
+                          "destination": "Exile",
+                          "filter": {
+                            "type": "Shares",
+                            "value": {
+                              "anchor": {
+                                "type": "Bound",
+                                "value": {
+                                  "slot": "chosen"
+                                }
+                              },
+                              "trait": {
+                                "type": "Name"
+                              }
+                            }
+                          },
+                          "owner": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
+                          },
+                          "quantity": null,
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "zones": [
+                            "Library",
+                            "Hand",
+                            "Graveyard"
+                          ]
                         }
                       }
                     ]

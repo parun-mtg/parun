@@ -2210,7 +2210,7 @@ effectObjectRefs effect =
         -- chosen in exile, and Mysterious Stranger's "choose one of them at random".
         Effect.OfferCast offer -> fmap (\ref -> ([CardFromAmong, OffBattlefield, RandomAmong], ref)) (Maybe.maybeToList (OfferCast.ref offer))
         Effect.GrantPlayFromExile grant -> read_ [GrantPlayFromExile.ref grant]
-        -- Shimian Specter's "You choose a nonland card from it" and Sylvan Library's
+        -- Chandra, Pyromaster's "an instant or sorcery card exiled this way" and Sylvan Library's
         -- "choose two cards in your hand", asked by
         -- Resolve.Common.loopMembers.
         Effect.ForEach (ForEach.MkForEach ref _ _ _ _ _ _ _) -> [([CardFromAmong, CardInHand], ref)]

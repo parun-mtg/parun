@@ -70,6 +70,48 @@
               {
                 "effects": [
                   {
+                    "type": "DealDamage",
+                    "value": {
+                      "parts": [
+                        {
+                          "quantity": {
+                            "type": "Times",
+                            "value": {
+                              "factor": {
+                                "type": "Literal",
+                                "value": 3
+                              },
+                              "quantity": {
+                                "type": "Count",
+                                "value": {
+                                  "aggregation": {
+                                    "type": "Members"
+                                  },
+                                  "filter": {
+                                    "type": "HasChosenName",
+                                    "value": "AnyChooser"
+                                  },
+                                  "scope": {
+                                    "type": "OverBound",
+                                    "value": "revealed"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "player"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
                     "type": "Search",
                     "value": {
                       "destination": "Exile",
@@ -77,7 +119,6 @@
                         "type": "HasChosenName",
                         "value": "AnyChooser"
                       },
-                      "handSlot": "fromHand",
                       "owner": {
                         "type": "InSlot",
                         "value": "player"
@@ -91,36 +132,6 @@
                         "Library",
                         "Hand",
                         "Graveyard"
-                      ]
-                    }
-                  }
-                ]
-              },
-              {
-                "effects": [
-                  {
-                    "type": "DealDamage",
-                    "value": {
-                      "parts": [
-                        {
-                          "quantity": {
-                            "type": "Times",
-                            "value": {
-                              "factor": {
-                                "type": "Literal",
-                                "value": 3
-                              },
-                              "quantity": {
-                                "type": "BoundCount",
-                                "value": "fromHand"
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "player"
-                          }
-                        }
                       ]
                     }
                   }

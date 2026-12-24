@@ -1439,9 +1439,9 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         ObjectRef.FromAnywhere _ -> swept
 
 -- CR 608.2f: the members Effect.ForEach runs its body over, swept once. A card
--- the controller chooses from among revealed ones is asked here (Shimian
--- Specter's "You choose a nonland card from it", proved by the scenario
--- shimian-specter-exiles-every-card-named-like-the-one-it-picks), and so is one
+-- the controller chooses from among a bound group is asked here (Chandra,
+-- Pyromaster's "Choose an instant or sorcery card exiled this way", proved by
+-- the scenario chandra-pyromaster-casts-three-copies-of-an-exiled-spell), and so is one
 -- chosen from a hand (Sylvan Library's scenarios); every other ref is objectRefRecipients' read, and Parun.EffectLintSpec's inertChoosers
 -- keeps a card from writing any other chooser here.
 loopMembers :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectRef.ObjectRef -> Game.Type.Game [Recipient.Recipient]

@@ -71,7 +71,6 @@
                         "type": "Relative",
                         "value": "You"
                       },
-                      "upTo": true,
                       "zones": [
                         "Library",
                         "Hand",

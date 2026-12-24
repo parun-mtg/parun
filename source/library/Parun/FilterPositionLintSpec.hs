@@ -3414,7 +3414,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Memoricide", 1), -- its own search
         ("Infinite Obliteration", 1), -- its own search
         ("Slaughter Games", 1), -- its own search
-        ("Thought Hemorrhage", 1), -- its own search
+        ("Thought Hemorrhage", 2), -- its damage's count and its own search
         ("Dispossess", 1), -- its own search
         ("Necromentia", 1), -- its own search
         ("Unmoored Ego", 1), -- its own search
@@ -3567,7 +3567,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Summoner's Bond", 1), -- its search's filter, against its trigger's spell
         ("Doubling Chant", 1), -- its search's filter, against its loop's member
         ("Clarion Ultimatum", 1), -- its search's filter, against its loop's member
-        ("Shimian Specter", 1), -- its search's filter, against its loop's member
+        ("Shimian Specter", 1), -- its search's filter, against its chosen card
         ("Reap Intellect", 1), -- its search's filter, against its loop's member
         ("Kotose, the Silent Spider", 1), -- its search's filter, against its exiled target
         ("Counterbore", 1), -- its search's filter, against its countered target
