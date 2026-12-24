@@ -1,6 +1,6 @@
 {
   "description": "Covercast (CR 113.6b): Summitfest Closing Ceremony intensifies from a hand when its owner casts another instant or sorcery with five mana spent, not for its own cast, and adds its intensity in {U} and {R}",
-  "note": "Blaze with X 4 spends five mana. summitfest-closing-ceremony-covercast-under-five.json is the same board with X 3. Casting the Ceremony itself spends five too, so its absence from the stack after that cast is the 'another'.",
+  "note": "Blaze with X 4 spends five mana. summitfest-closing-ceremony-covercast-under-five.json is the same board with X 3. Casting the Ceremony itself spends six, so its absence from the stack after that cast is the 'another'.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -47,6 +47,10 @@
           {
             "card": "Mountain",
             "label": "m6"
+          },
+          {
+            "card": "Island",
+            "label": "i5"
           }
         ],
         "hand": [
@@ -153,7 +157,8 @@
             "$m6",
             "$i2",
             "$i3",
-            "$i4"
+            "$i4",
+            "$i5"
           ]
         }
       }

@@ -47,6 +47,14 @@
           {
             "card": "Mountain",
             "label": "m5"
+          },
+          {
+            "card": "Island",
+            "label": "i6"
+          },
+          {
+            "card": "Mountain",
+            "label": "m6"
           }
         ],
         "hand": [
@@ -95,6 +103,7 @@
             "$i2",
             "$i3",
             "$i4",
+            "$i5",
             null
           ]
         }
@@ -108,11 +117,12 @@
         "Cast": {
           "object": "$second",
           "mana": [
-            "$i5",
+            "$i6",
             "$m2",
             "$m3",
             "$m4",
-            "$m5"
+            "$m5",
+            "$m6"
           ]
         }
       }

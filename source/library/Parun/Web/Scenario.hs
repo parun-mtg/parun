@@ -26,6 +26,7 @@ import qualified Parun.Types.ScenarioFailure as ScenarioFailure
 import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Timed as Timed
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.When as When
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Ending as Ending
@@ -72,10 +73,10 @@ frameOf lookUp names name scenario seats count playing at stop seen reading =
    in case stop of
         Left failure -> base {Web.Replay.failure = Just (Scenario.render failure)}
         Right reached@(Stop.MkBefore _ timed asked) ->
-          let board = PlayerView.Engine.viewFor seen (Stop.state reached)
+          let board = PlayerView.Engine.viewFor (Viewpoint.Seat seen) (Stop.state reached)
            in (shown board)
                 { Web.Replay.depth = Protocol.depthOf asked,
                   Web.Replay.entryLine = Just (Web.Replay.lineOf names (PlayerView.begun board) (Protocol.requestFor asked) timed),
                   Web.Replay.question = Protocol.requestFor asked
                 }
-        Right reached@(Stop.MkEnded _) -> shown (PlayerView.Engine.viewFor seen (Stop.state reached))
+        Right reached@(Stop.MkEnded _) -> shown (PlayerView.Engine.viewFor (Viewpoint.Seat seen) (Stop.state reached))

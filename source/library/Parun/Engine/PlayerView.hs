@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 
--- One seat's view of a game: built field by field from the state, never as a
--- redacted copy of it, so a field the state gains reaches no seat, in process
+-- A viewpoint's view of a game: built field by field from the state, never as a
+-- redacted copy of it, so a field the state gains reaches no view, in process
 -- or over the line, until it is added here on purpose.
 module Parun.Engine.PlayerView where
 
@@ -24,6 +24,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
 import qualified Parun.Engine.Mana as Engine.Mana
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
@@ -93,18 +94,20 @@ import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- | CR 400.2 / 724.4: everything `pid` may see of the game.
-viewFor :: PlayerId.PlayerId -> GameState.GameState -> PlayerView.PlayerView
-viewFor pid gs =
+-- | CR 400.2 / 724.4: everything `viewpoint` may see of the game.
+viewFor :: Viewpoint.Viewpoint -> GameState.GameState -> PlayerView.PlayerView
+viewFor viewpoint gs =
   let witnessedIn :: Seq.Seq LoggedEvent.LoggedEvent -> [LoggedEvent.LoggedEvent]
-      witnessedIn = filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) . Foldable.toList
+      witnessedIn = filter (\logged -> Visibility.witnessed viewpoint logged == Visibility.Type.Visible) . Foldable.toList
+      viewer = viewerOf viewpoint
    in PlayerView.MkPlayerView
-        { PlayerView.viewer = pid,
+        { PlayerView.viewer = viewer,
           PlayerView.game = MatchScope.gameNumber (GameState.match gs),
           PlayerView.turn = TurnRegisters.turnNumber (GameState.turn gs),
           PlayerView.begun = not (Turn.pregame gs),
@@ -113,22 +116,30 @@ viewFor pid gs =
           PlayerView.extra = extraStep gs,
           PlayerView.active = TurnRegisters.activePlayer (GameState.turn gs),
           PlayerView.priority = TurnRegisters.priority (GameState.turn gs),
-          PlayerView.seats = Maybe.mapMaybe (seatView pid gs) (Turn.turnOrder gs),
-          PlayerView.battlefield = Maybe.mapMaybe (objectView pid gs) (Foldable.toList (GameState.battlefield gs)),
-          PlayerView.phasedOut = Maybe.mapMaybe (objectView pid gs) (Map.keys (GameState.phasedOut gs)),
-          PlayerView.command = Maybe.mapMaybe (objectView pid gs) (Foldable.toList (GameState.command gs)),
-          PlayerView.stack = Maybe.mapMaybe (objectView pid gs) (TurnRegisters.stack (GameState.turn gs)),
+          PlayerView.seats = Maybe.mapMaybe (seatView viewpoint gs) (Turn.turnOrder gs),
+          PlayerView.battlefield = Maybe.mapMaybe (objectView viewpoint gs) (Foldable.toList (GameState.battlefield gs)),
+          PlayerView.phasedOut = Maybe.mapMaybe (objectView viewpoint gs) (Map.keys (GameState.phasedOut gs)),
+          PlayerView.command = Maybe.mapMaybe (objectView viewpoint gs) (Foldable.toList (GameState.command gs)),
+          PlayerView.stack = Maybe.mapMaybe (objectView viewpoint gs) (TurnRegisters.stack (GameState.turn gs)),
           PlayerView.attackers = Combat.attackers (TurnRegisters.combat (GameState.turn gs)),
           PlayerView.blockers = Combat.blockers (TurnRegisters.combat (GameState.turn gs)),
-          PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView pid gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
+          PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView viewpoint gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
           PlayerView.witnessed = witnessedIn (Turn.eventsThisTurn gs),
           PlayerView.witnessedLastTurn = witnessedIn (lastTurnLog gs),
           PlayerView.crowns = GameState.crowns gs,
           PlayerView.initiative = GameState.initiative gs,
           PlayerView.daytime = GameState.daytime gs,
           PlayerView.result = GameState.result gs,
-          PlayerView.undone = Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping gs))
+          PlayerView.undone = viewer >>= \pid -> Map.lookup pid (Bookkeeping.undone (GameState.bookkeeping gs))
         }
+
+-- | The player who is "you" in a view, if one is.
+viewerOf :: Viewpoint.Viewpoint -> Maybe PlayerId.PlayerId
+viewerOf viewpoint = case viewpoint of
+  Viewpoint.Seat pid -> Just pid
+  Viewpoint.Public -> Nothing
+  Viewpoint.EverySeat -> Nothing
+  Viewpoint.Everything -> Nothing
 
 -- | The log of the turn before this one: this game's last (Game.turnLog), or
 -- before this game has finished one, the final turn of the game it restarted
@@ -154,17 +165,23 @@ extraStep gs =
       earlier = foldMap (\(before, latest) -> if latest == current then before else begun) (List.unsnoc begun)
    in Foldable.any (\step -> rank step >= rank current) earlier
 
--- | CR 400.2: a hidden zone by its size and the members `pid` may see; a public
--- one in full. A library card whose id reached a seat is re-minted when
--- shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat follows it through.
+-- | CR 400.2: a hidden zone by its size and the members `viewpoint` may see; a
+-- public one in full. Viewpoint.Everything lists the library cards some seat
+-- sees and names them all (SeatView.libraryNames), a view of each being too
+-- much to build at every decision. A library card whose id reached a seat is
+-- re-minted when shuffled (Parun.Engine.Event.Reveal.forgetShown), so no seat
+-- follows it through.
 -- The draft notes, the commander damage and who is an archenemy go to every
 -- seat (CR 905.2b, 903.10a, 904.2a).
-seatView :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView
-seatView pid gs seat = do
+seatView :: Viewpoint.Viewpoint -> GameState.GameState -> PlayerId.PlayerId -> Maybe SeatView.SeatView
+seatView viewpoint gs seat = do
   player <- Map.lookup seat (GameState.players gs)
   let members zone = Game.zoneMembers zone seat gs
-      public zone = Maybe.mapMaybe (objectView pid gs) (members zone)
-      hidden zone = Maybe.mapMaybe (objectView pid gs) (filter (\oid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (members zone))
+      printed = PlayerEffect.printedRows gs
+      public zone = Maybe.mapMaybe (objectView viewpoint gs) (members zone)
+      hidden shownTo zone = Maybe.mapMaybe (objectView viewpoint gs) (filter (\oid -> Visibility.seesGiven printed shownTo oid gs == Visibility.Type.Visible) (members zone))
+      everything = viewpoint == Viewpoint.Everything
+      named = Maybe.mapMaybe (\oid -> Game.lookupObject oid gs >>= nameOf gs)
   pure
     SeatView.MkSeatView
       { SeatView.player = seat,
@@ -174,10 +191,12 @@ seatView pid gs seat = do
         SeatView.life = Player.life player,
         SeatView.counters = Player.counters player,
         SeatView.handSize = Natural.length (members Zone.Hand),
-        SeatView.hand = hidden Zone.Hand,
-        SeatView.knownHand = knownHand pid gs seat,
+        SeatView.hand = hidden viewpoint Zone.Hand,
+        SeatView.knownHand = foldMap (\pid -> knownHand pid gs seat) (viewerOf viewpoint),
         SeatView.librarySize = Natural.length (members Zone.Library),
-        SeatView.library = hidden Zone.Library,
+        SeatView.library = hidden (if everything then Viewpoint.EverySeat else viewpoint) Zone.Library,
+        SeatView.libraryNames = if everything then named (members Zone.Library) else [],
+        SeatView.sideDeckNames = if everything then Map.mapMaybe (fmap (named . Foldable.toList) . Map.lookup seat) (GameState.sideDecks gs) else Map.empty,
         SeatView.graveyard = public Zone.Graveyard,
         SeatView.exile = public Zone.Exile,
         SeatView.ante = public Zone.Ante,
@@ -206,9 +225,9 @@ seatView pid gs seat = do
 knownHand :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectView.ObjectView]
 knownHand pid gs seat =
   let held = Game.zoneMembers Zone.Hand seat gs
-      hidden = Set.fromList (filter (\oid -> Visibility.sees pid oid gs /= Visibility.Type.Visible) held)
+      hidden = Set.fromList (filter (\oid -> Visibility.sees (Viewpoint.Seat pid) oid gs /= Visibility.Type.Visible) held)
       newestFirst = foldMap (Foldable.toList . Seq.reverse) (Turn.eventsThisTurn gs : fmap PastTurn.events (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs)))))
-      witnessed logged = Visibility.witnessed pid logged == Visibility.Type.Visible
+      witnessed logged = Visibility.witnessed (Viewpoint.Seat pid) logged == Visibility.Type.Visible
       -- An owner no record gives may be this seat.
       ofSeat oid = maybe True (== seat) (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)
       leaving logged = case LoggedEvent.event logged of
@@ -356,15 +375,15 @@ asLastSeen owner oid c =
 -- (awaitedEvent) and what it was exiled with before the game (CR 607.2n), for
 -- every seat; and, for every seat, a commander's tax (CR 903.8) and a face-down
 -- exiled card's pile (CR 406.4).
-objectView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
-objectView pid gs oid = do
+objectView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
+objectView viewpoint gs oid = do
   object <- Game.lookupObject oid gs
-  let seen = Visibility.sees pid oid gs == Visibility.Type.Visible
+  let seen = Visibility.sees viewpoint oid gs == Visibility.Type.Visible
       public = Facing.isFaceDown (Object.facing object) && (Game.zoneOf oid gs == Just Zone.Battlefield || Game.zoneOf oid gs == Just Zone.Stack)
       faceDown = Facing.isFaceDown (Object.facing object) || Object.exiledFaceDown object
       -- A Killer Among Us's ruling: the acquisitions whose choice was made in
-      -- secret by a player this seat is not privy to.
-      unprivy players = maybe False (\chooser -> Set.notMember pid (Decide.privyTo chooser gs)) (Map.lookup PlayerChoice.SecretChooser players)
+      -- secret by a player this viewpoint is not privy to.
+      unprivy players = maybe False (\chooser -> not (Visibility.within viewpoint (Decide.privyTo chooser gs))) (Map.lookup PlayerChoice.SecretChooser players)
       secrets = Map.keysSet (Map.filter unprivy (ObjectChoices.players (Object.chosen object)))
       chosen :: Chosen.Chosen a -> Map.Map Acquisition.Acquisition a
       chosen field = if public || seen then Map.withoutKeys (Game.choicesIn field (Object.chosen object)) secrets else Map.empty
@@ -397,7 +416,7 @@ objectView pid gs oid = do
       -- whoever could look at the permanent were it face down (CR 708.5).
       mayLookAt component =
         not (Facing.isFaceDown (ShownComponent.facing component))
-          || Visibility.sees pid oid gs {GameState.objects = Map.insert oid object {Object.facing = ShownComponent.facing component} (GameState.objects gs)} == Visibility.Type.Visible
+          || Visibility.sees viewpoint oid gs {GameState.objects = Map.insert oid object {Object.facing = ShownComponent.facing component} (GameState.objects gs)} == Visibility.Type.Visible
       named component = if mayLookAt component then fmap Just (componentName gs component) else Just Nothing
       -- CR 707.2 / 613.2a: under a copy effect's stamp (a stored row's laid
       -- in), the object's own values -- a token's or a copy's as created, a
@@ -406,9 +425,7 @@ objectView pid gs oid = do
         layerOne <- Game.lookupLayerOne oid gs
         _ <- Binding.copyEffectOf (Object.bindings layerOne)
         let uncopied = layerOne {Object.bindings = Binding.withoutCopyEffect (Object.bindings layerOne)}
-        case Game.copyStampOf uncopied of
-          Just values -> Set.lookupMin (ProjectedCharacteristics.names values)
-          Nothing -> fmap Face.name (Game.faceOfObject gs uncopied)
+        nameOf gs uncopied
   pure
     ObjectView.MkObjectView
       { ObjectView.object = oid,
@@ -442,7 +459,7 @@ objectView pid gs oid = do
           if seen
             then Object.foretellCostReduction object
             else Nothing,
-        ObjectView.ability = abilityView pid gs oid,
+        ObjectView.ability = abilityView viewpoint gs oid,
         ObjectView.targets = Set.toList (Projection.View.targetsOfStackObject gs oid),
         ObjectView.modes = Projection.View.modesOfStackObject gs oid,
         ObjectView.summoningSick =
@@ -475,6 +492,13 @@ objectView pid gs oid = do
         ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
         ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
+
+-- | An object's name by its own values, a copy's or a conjured duplicate's
+-- (Game.copyStampOf), or else its card's face.
+nameOf :: GameState.GameState -> Object.Object -> Maybe CardName.CardName
+nameOf gs object = case Game.copyStampOf object of
+  Just values -> Set.lookupMin (ProjectedCharacteristics.names values)
+  Nothing -> fmap Face.name (Game.faceOfObject gs object)
 
 -- | Every relation of `oid` to another object (Parun.Types.ObjectLink), for
 -- every seat, each only while its other end is still the object it named (CR
@@ -575,14 +599,14 @@ printedAs gs card = maybe Seq.empty Seq.singleton $ do
   identity <- Printing.identity printing
   pure (PrintedCard.MkPrintedCard (Face.name (NonEmpty.head (Card.faces (Printing.card printing)))) identity)
 
--- | CR 113.7a / 602.2a: an ability on the stack by its source, where `pid` may
--- know that object: one in a public zone, one `pid` sees in a hidden zone, or
--- one that has left, which the seat can name only by what it witnessed; and
+-- | CR 113.7a / 602.2a: an ability on the stack by its source, where `viewpoint`
+-- may know that object: one in a public zone, one it sees in a hidden zone, or
+-- one that has left, which a seat can name only by what it witnessed; and
 -- which ability it is, which the stack shows every seat (CR 400.2).
-abilityView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe AbilityView.AbilityView
-abilityView pid gs oid =
+abilityView :: Viewpoint.Viewpoint -> GameState.GameState -> ObjectId.ObjectId -> Maybe AbilityView.AbilityView
+abilityView viewpoint gs oid =
   let known source = case Game.zoneOf source gs of
-        Just zone | Game.isHiddenZone zone && Visibility.sees pid source gs /= Visibility.Type.Visible -> Nothing
+        Just zone | Game.isHiddenZone zone && Visibility.sees viewpoint source gs /= Visibility.Type.Visible -> Nothing
         _ -> Just source
    in do
         object <- Game.lookupObject oid gs

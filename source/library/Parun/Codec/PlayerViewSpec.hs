@@ -64,12 +64,18 @@ spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
       PlayerView.codec
       testView {PlayerView.begun = False}
       (Text.unpack (Text.Extra.replace ('"' :| "turn\":3,") (Text.pack "\"turn\":3,\"begun\":false,") (Text.pack testViewJson)))
+  Spec.it s "a view of no seat's" $
+    CommonSpec.assertCodec
+      s
+      PlayerView.codec
+      testView {PlayerView.viewer = Nothing}
+      (Text.unpack (Text.Extra.replace ('"' :| "viewer\":0,") (Text.pack "\"viewer\":null,") (Text.pack testViewJson)))
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerView.codec
 
 testView :: PlayerView.PlayerView
 testView =
   PlayerView.MkPlayerView
-    { PlayerView.viewer = PlayerId.MkPlayerId 0,
+    { PlayerView.viewer = Just (PlayerId.MkPlayerId 0),
       PlayerView.game = 2,
       PlayerView.turn = 3,
       PlayerView.begun = True,

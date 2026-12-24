@@ -2014,6 +2014,9 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
 -- naming none binds nothing (CR 101.3). At random nobody chooses: the
 -- number is Prompt.RandomNumber's, from zero to the bound, asked once.
 --
+-- CR 608.2d: a chosen number is announced, so Choice of Damnations's caster
+-- knows it before deciding (its 2005-06-01 ruling).
+--
 -- Unprinted: an unbounded random number, which binds nothing here;
 -- Parun.Types.ChooseNumber's selection names the lint keeping it out.
 chooseNumber :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChooseNumber.ChooseNumber -> Game.Type.Game ()
@@ -2035,11 +2038,14 @@ chooseNumber resolving source controller legal (ChooseNumber.MkChooseNumber slot
       asked <- Common.askedChooser resolving source controller legal chooser
       Foldable.for_ asked $ \pid -> do
         gs <- State.get
-        let ask most = do
+        let settle n = do
+              bind n
+              Event.announce pid source [AnnouncedChoice.MkNumber n]
+            ask most = do
               answer <- Game.choose (Prompt.ChooseNumber (Decide.deciderFor pid gs) pid resolving least NumberFloor.Least most Set.empty)
-              bind (maybe id min most (max least answer))
+              settle (maybe id min most (max least answer))
         Foldable.for_ (bound gs) $ \most -> case most of
-          Just only | only <= least -> Monad.when (only == least) (bind only)
+          Just only | only <= least -> Monad.when (only == least) (settle only)
           _ -> ask most
 
 -- CR 608.2h: the quantity is read once, here, against the source -- its last

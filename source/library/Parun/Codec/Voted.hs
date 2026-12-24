@@ -17,3 +17,4 @@ codec =
     Voted.MkVoted
       <$> Fields.required "ballot" Ballot.codec Voted.ballot
       <*> Fields.required "audience" (Common.set PlayerId.codec) Voted.audience
+      <*> Fields.defaulted "secret" False Common.boolean Voted.secret

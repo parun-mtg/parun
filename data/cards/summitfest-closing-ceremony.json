@@ -4,7 +4,7 @@
       "manaCost": [
         {
           "type": "Generic",
-          "value": 3
+          "value": 4
         },
         {
           "type": "OfType",

@@ -360,13 +360,11 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
               CardSelection.AtRandom -> fmap (fmap Recipient.ToObject) (Game.drawAmong Prompt.RandomObject (Maybe.mapMaybe Recipient.objectOf hosts))
             isAura = Set.member Subtype.Aura (Projection.subtypesOf target now)
             isEquipment = Set.member Subtype.Equipment (Projection.subtypesOf target now)
-            narrowed selection chooser admits
+            narrowed selection chooser
               | zone == Zone.Battlefield,
                 Maybe.isNothing (EntryRiders.faceDown riders),
                 isAura || isEquipment = do
-                  let offered = Attach.entryHostsFor mover target now
-                  admitted <- admits (filter (Attach.hostStands sofar live) offered)
-                  let hosts = filter (\x -> Set.member x admitted) offered
+                  let hosts = Common.hostsNamed resolving source controller legal riders live now (filter (Attach.hostStands sofar live) (Attach.entryHostsFor mover target now))
                   chosenOne <- pick selection chooser hosts
                   pure $ case chosenOne >>= \h -> Attach.entryAttachmentFor mover target h now of
                     Just attachment -> Just (Just attachment)
@@ -377,11 +375,8 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                       | otherwise -> Just Nothing
               | otherwise = pure (Just Nothing)
         case EntryRiders.attachedTo riders of
-          Just (EntryHost.Chosen selection chooser filter_) -> narrowed selection chooser (pure . Set.fromList . fmap Recipient.ToObject . Slots.matchingFromAmong legal resolving controller source now filter_ . Maybe.mapMaybe Recipient.objectOf)
-          Just (EntryHost.Specified slot) -> narrowed CardSelection.ByChoice Nothing $ \candidates -> do
-            objects <- Common.fromAmongMembers legal resolving chosen slot
-            let players = filter (Maybe.isJust . Recipient.playerOf) (Slots.legalMany slot legal)
-            pure (Set.intersection (Set.fromList candidates) (Set.fromList (fmap Recipient.ToObject objects <> players)))
+          Just (EntryHost.Chosen selection chooser _) -> narrowed selection chooser
+          Just (EntryHost.Specified _) -> narrowed CardSelection.ByChoice Nothing
           Nothing -> pure (Just Nothing)
       -- The context a CHOICE's candidates are filtered in, off the board the
       -- choice is being made on: the resolution's own slots ride along, so a

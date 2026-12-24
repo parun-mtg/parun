@@ -45,7 +45,7 @@ spec s = Spec.describe s "Parun.Web.Home" $ do
       let board = PlayerViewSpec.testView {PlayerView.seats = [SeatViewSpec.testSeat, SeatViewSpec.testSeat {SeatView.player = PlayerId.MkPlayerId 1, SeatView.life = 14}]}
           decks = [Text.pack "Elves (Decks)", Text.pack "Goblins (Decks)"]
       Spec.assertEqWith s "by seat" (Home.pausedOn Wording.unnamed decks (Just board)) (Home.MkPaused (Just 3) [(Text.pack "You", Just (Text.pack "Elves (Decks)"), 20), (Text.pack "Player 2", Just (Text.pack "Goblins (Decks)"), 14)])
-      Spec.assertEqWith s "a guest's" (Home.pausedOn Wording.unnamed decks (Just board {PlayerView.viewer = PlayerId.MkPlayerId 1})) (Home.MkPaused (Just 3) [(Text.pack "Player 1", Just (Text.pack "Elves (Decks)"), 20), (Text.pack "You", Just (Text.pack "Goblins (Decks)"), 14)])
+      Spec.assertEqWith s "a guest's" (Home.pausedOn Wording.unnamed decks (Just board {PlayerView.viewer = Just (PlayerId.MkPlayerId 1)})) (Home.MkPaused (Just 3) [(Text.pack "Player 1", Just (Text.pack "Elves (Decks)"), 20), (Text.pack "You", Just (Text.pack "Goblins (Decks)"), 14)])
       Spec.assertEqWith s "decks unknown" (Home.pausedOn Wording.unnamed [] (Just board)) (Home.MkPaused (Just 3) [(Text.pack "You", Nothing, 20), (Text.pack "Player 2", Nothing, 14)])
 
     Spec.it s "leads from its tiles to a game, the builder and the replays" $ do

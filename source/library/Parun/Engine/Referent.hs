@@ -41,6 +41,22 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 hostReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Either (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Bool
 hostReferredTo delayed = Monoid.getAny . either (activatedAnswer Mentions.refersToHost delayed) (triggeredAnswer Mentions.refersToHost delayed)
 
+-- | CR 603.3 / 609.7a: does this triggered ability, its condition included, or
+-- a delayed ability it arms, refer to what the spell it triggered on targets?
+-- Guttersnipe never mentions a target and Akroan Skyguard names itself alone;
+-- Forum Necroscribe says "that targets a creature", Spinerock Tyrant "a single
+-- target" and Orvar, the All-Form "one of those permanents". `delayed` is the
+-- declarations its arms name. The scenarios
+-- cr-609-7a-a-cast-trigger-refers-to-the-spells-targets-only-if-its-text-does
+-- prove it; a condition alone is enough by
+-- docs/decisions/whether-a-cast-trigger-refers-to-the-targets-its-condition-names.md.
+--
+-- Not implemented: telling the targets a condition describes from the spell's
+-- others, so a trigger on "a spell that targets a creature" refers to them all
+-- (#15687).
+spellTargetsReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Bool
+spellTargetsReferredTo delayed = Monoid.getAny . triggeredAnswer Mentions.refersToSpellTargets delayed
+
 -- | CR 201.5a: the object that granted this activated or triggered ability,
 -- where the ability or a delayed ability it arms refers to it. Compulsory
 -- Rest's "{2}, Sacrifice this creature: You gain 2 life" names no Aura;

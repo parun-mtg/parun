@@ -31,7 +31,7 @@
                                       "direction": "DealtTo"
                                     }
                                   },
-                                  "slot": "self"
+                                  "slot": "target"
                                 }
                               },
                               "ref": {

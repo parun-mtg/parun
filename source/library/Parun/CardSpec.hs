@@ -1525,6 +1525,13 @@ spellCostsOf face =
     -- A madness cost too (CR 702.35b), cast from exile: From Under the
     -- Floorboards' {X}{B}{B}.
     <> Maybe.mapMaybe (KeywordEngine.keywordCostFor (Face.manaCost face)) (KeywordEngine.madnessCosts (Face.keywordSet face))
+    -- The gated alternative costs too, offered outside plainAlternativeCosts:
+    -- freerunning (CR 702.173a), Monastery Raid's {X}{R}, and its siblings
+    -- surge (CR 702.117a), spectacle (CR 702.137a) and prowl (CR 702.76a).
+    <> KeywordEngine.freerunningCosts (Face.keywordSet face)
+    <> KeywordEngine.surgeCosts (Face.keywordSet face)
+    <> KeywordEngine.spectacleCosts (Face.keywordSet face)
+    <> KeywordEngine.prowlCosts (Face.keywordSet face)
     -- A warp cost (CR 702.185a) and a harmonize cost (CR 702.180a), each
     -- offered outside plainAlternativeCosts: Broodguard Elite's {X}{G} and
     -- Nature's Rhythm's {X}{G}{G}{G}{G}.
@@ -2694,11 +2701,16 @@ spendOnlyOnXWithoutX face =
    in Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
         && Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap (foldMap ManaCost.unwrap . Cost.Type.mana) kickers)
 
--- A land face whose mana cost is {0}, by Filter.manaCostKey.
-landCostsZero :: Face.Face Card.Type.Card -> Bool
-landCostsZero face =
-  Set.member CardType.Land (TypeLine.types (Face.typeLine face))
-    && maybe False ((== Filter.manaCostKey (ManaCost.MkManaCost [])) . Filter.manaCostKey) (Face.manaCost face)
+-- A land, Attraction or Contraption face whose mana cost is {0}, by
+-- Filter.manaCostKey.
+costlessCostsZero :: Face.Face Card.Type.Card -> Bool
+costlessCostsZero face =
+  let typeLine = Face.typeLine face
+      costless =
+        Set.member CardType.Land (TypeLine.types typeLine)
+          || Foldable.any (\subtype -> Foldable.elem subtype (TypeLine.subtypes typeLine)) [Subtype.Attraction, Subtype.Contraption]
+   in costless
+        && maybe False ((== Filter.manaCostKey (ManaCost.MkManaCost [])) . Filter.manaCostKey) (Face.manaCost face)
 
 -- A clause's mana additions, in printed order.
 clauseAdditions :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [ManaAddition.ManaAddition]
@@ -8738,19 +8750,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (ordinalTriggerAlternative triggering face)) "Thick-Skinned Goblin's echo alternative is accepted"
     Spec.assertBool s (ordinalTriggerAlternative triggering doctored) "the same with an ordinal is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (ordinalTriggerAlternative triggering) . Printing.card) ps)) []
-  -- A land face writing {0} for CR 202.1b's absent mana cost: no printed land
-  -- costs {0} (MTGJSON, 2026-11-26), and Filter.HasManaCost would match it.
-  Spec.it s "CR 202.1b no land face writes the mana cost {0}" $ do
+  -- A land, Attraction or Contraption face writing {0} for CR 202.1b's absent
+  -- mana cost: no printed one costs {0} (MTGJSON, 2026-12-23), and
+  -- Filter.HasManaCost would match it.
+  Spec.it s "CR 202.1b no land, Attraction or Contraption face writes the mana cost {0}" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no land costing {0}" (fmap (S.nameOf . Printing.card) (filter (anyFace landCostsZero . Printing.card) ps)) []
-  -- And the rejecting direction, against Forgotten Cave misauthored on purpose.
-  Spec.it s "the lint itself catches a land face costing {0}" $ do
+    Spec.assertEqWith s "none costing {0}" (fmap (S.nameOf . Printing.card) (filter (anyFace costlessCostsZero . Printing.card) ps)) []
+  -- And the rejecting direction, against one card of each misauthored on purpose.
+  Spec.it s "the lint itself catches a land, Attraction or Contraption face costing {0}" $ do
     cave <- S.printingOf s registry "Forgotten Cave"
     ornithopter <- S.printingOf s registry "Ornithopter"
     let face = S.combinedFace cave
-    Spec.assertBool s (not (landCostsZero face)) "Forgotten Cave, with no mana cost, is accepted"
-    Spec.assertBool s (not (landCostsZero (S.combinedFace ornithopter))) "Ornithopter's {0}, not a land's, is accepted"
-    Spec.assertBool s (landCostsZero face {Face.manaCost = Just (ManaCost.MkManaCost [])}) "Forgotten Cave costing {0} is rejected"
+    Spec.assertBool s (not (costlessCostsZero face)) "Forgotten Cave, with no mana cost, is accepted"
+    Spec.assertBool s (not (costlessCostsZero (S.combinedFace ornithopter))) "Ornithopter's {0}, not a land's, is accepted"
+    Spec.assertBool s (costlessCostsZero face {Face.manaCost = Just (ManaCost.MkManaCost [])}) "Forgotten Cave costing {0} is rejected"
+    Foldable.for_ ["Bumper Cars", "Arms Depot"] $ \name -> do
+      card <- fmap S.combinedFace (S.printingOf s registry name)
+      Spec.assertBool s (not (costlessCostsZero card)) (name <> ", with no mana cost, is accepted")
+      Spec.assertBool s (costlessCostsZero card {Face.manaCost = Just (ManaCost.MkManaCost [])}) (name <> " costing {0} is rejected")
   -- Zenith Flare once carried SpendOnlyOnX on a spell with no {X} (#12369).
   Spec.it s "CR 107.3 no face spends only on X without an {X} in its cost" $ do
     ps <- S.allPrintings s corpus

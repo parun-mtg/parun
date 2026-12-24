@@ -57,7 +57,7 @@ data Weight
 -- entries) moved past them: the rest of last turn's, where the seat last read during it,
 -- then a heading for this turn and its entries, those the turn's log holds
 -- from before the first turn (CR 103) under a heading of their own.
-unseen :: Naming.Naming -> Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
+unseen :: Naming.Naming -> Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
 unseen naming seen view =
   let less a b = if a > b then a - b else 0
    in let mark = (PlayerView.viewer view, PlayerView.game view)
@@ -115,7 +115,7 @@ appended logged later = case (Seq.viewr logged, later) of
 -- ones told together so draws still group.
 told :: Naming.Naming -> PlayerView.PlayerView -> [LoggedEvent.LoggedEvent] -> [Entry]
 told naming view logged =
-  let reader = Just (PlayerView.viewer view)
+  let reader = PlayerView.viewer view
       tell run = case run of
         first : _ -> Foldable.concatMap (entries (minor first)) (Wording.runs naming reader view run)
         [] -> []
@@ -133,12 +133,12 @@ minor logged = case LoggedEvent.event logged of
 
 -- | The entries' sentences, for the end of the game and the newest-first
 -- summary; headings as "Turn 5: Player 2".
-sentence :: Naming.Naming -> PlayerId.PlayerId -> Entry -> Text.Text
+sentence :: Naming.Naming -> Maybe PlayerId.PlayerId -> Entry -> Text.Text
 sentence naming viewer entry = case entry of
   MkPregame -> Text.pack "Before the first turn"
-  MkTurn n active -> Text.pack ("Turn " <> show n <> ": ") <> (if active == viewer then Text.pack "your turn" else Wording.player naming active <> Text.pack "'s turn")
+  MkTurn n active -> Text.pack ("Turn " <> show n <> ": ") <> (if Just active == viewer then Text.pack "your turn" else Wording.player naming active <> Text.pack "'s turn")
   MkEvent _ t -> t
-  MkMana pid sources -> Wording.gotMana naming (Just viewer) pid sources
+  MkMana pid sources -> Wording.gotMana naming viewer pid sources
   MkChanged change -> Change.sentence naming change
 
 -- | The entries less each heading with no event under it: a turn nothing
@@ -166,7 +166,7 @@ latest entries =
 -- | An entry as a list item; where `linked` names the objects the seat can
 -- read and what tapping one sends, each name in the entry becomes a link
 -- to that object's sheet.
-item :: Naming.Naming -> PlayerId.PlayerId -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Bool -> Entry -> Html.Html msg
+item :: Naming.Naming -> Maybe PlayerId.PlayerId -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg) -> Bool -> Entry -> Html.Html msg
 item naming viewer linked fresh entry =
   let said isMinor t =
         Element.el
@@ -191,14 +191,14 @@ item naming viewer linked fresh entry =
 -- entries left out (headed); `linked` says by an
 -- entry's position here what its names link to (item), `lit` by its place
 -- whether it is fresh.
-grouped :: Naming.Naming -> PlayerId.PlayerId -> (Int -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg)) -> (Int -> Bool) -> Seq.Seq (Int, Entry) -> Html.Html msg
+grouped :: Naming.Naming -> Maybe PlayerId.PlayerId -> (Int -> Maybe (Map.Map Text.Text ObjectId.ObjectId, ObjectId.ObjectId -> msg)) -> (Int -> Bool) -> Seq.Seq (Int, Entry) -> Html.Html msg
 grouped naming viewer linked lit entries =
   let numbered = headed (\(_, _, e) -> e) (Foldable.toList (Seq.mapWithIndex (\j (i, e) -> (j, i, e)) entries))
       -- Runs each starting at a heading, the first perhaps without one.
       runs = List.groupBy (\_ (_, _, e) -> not (isTurn e)) numbered
       heading e = case e of
         MkPregame -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (sentence naming viewer e)]]
-        MkTurn n active -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (Text.pack ("Turn " <> show n <> " \x00b7 ") <> (if active == viewer then Text.pack "You" else Wording.player naming active))]]
+        MkTurn n active -> [Element.el "h3" ["log-turn-heading"] [] [Element.text (Text.pack ("Turn " <> show n <> " \x00b7 ") <> (if Just active == viewer then Text.pack "You" else Wording.player naming active))]]
         MkEvent _ _ -> []
         MkMana _ _ -> []
         MkChanged _ -> []
@@ -268,5 +268,5 @@ newestFirst entries =
    in Foldable.fold (fmap ordered turns)
 
 -- | The events among the entries, oldest first, to the viewer.
-events :: Naming.Naming -> PlayerId.PlayerId -> Seq.Seq Entry -> [Text.Text]
+events :: Naming.Naming -> Maybe PlayerId.PlayerId -> Seq.Seq Entry -> [Text.Text]
 events naming viewer = fmap (sentence naming viewer) . filter (not . isTurn) . Foldable.toList

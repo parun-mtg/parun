@@ -70,6 +70,7 @@ import qualified Parun.Types.Start as Start
 import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Replay as Replay
@@ -118,7 +119,7 @@ spec s known = Spec.describe s "Record" $ do
           _ -> False
     (_, stop) <- Scenario.replay registry Scenario.unkept (Just 0) scenario
     case stop of
-      Right reached -> Spec.assertEqWith s "logged" (filter picking (fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor S.alice (Stop.state reached))))) [GameEvent.PickedToChooseStarter S.bob]
+      Right reached -> Spec.assertEqWith s "logged" (filter picking (fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat S.alice) (Stop.state reached))))) [GameEvent.PickedToChooseStarter S.bob]
       Left failure -> Spec.assertFailure s (Text.unpack (Scenario.render failure))
     replayed <- Scenario.run registry scenario
     case (outcome, replayed) of
@@ -241,7 +242,7 @@ spec s known = Spec.describe s "Record" $ do
         scenario = saved matchup timeline
         visit (before, views) at = do
           (kept, stop) <- Scenario.replay registry before (Just at) scenario
-          pure (kept, views <> either (const []) (\reached -> [PlayerView.viewFor S.alice (Stop.state reached)]) stop)
+          pure (kept, views <> either (const []) (\reached -> [PlayerView.viewFor (Viewpoint.Seat S.alice) (Stop.state reached)]) stop)
     (_, views) <- Foldable.foldlM visit (Scenario.keeping, []) (Replay.turnStarts (Foldable.toList timeline) <> [Natural.length timeline])
     let whole = Replay.logOf Wording.unnamed views
     Spec.assertEqWith s "the log" (snd (Foldable.foldl' (\logged v -> Replay.readOn Wording.unnamed logged [v]) Replay.unread views)) whole

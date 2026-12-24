@@ -1,7 +1,6 @@
 {
   "faces": [
     {
-      "manaCost": [],
       "name": "Head Banger",
       "oracleText": "Whenever you crank this Contraption, target creature must be blocked this turn if able.",
       "triggeredAbilities": [

@@ -45,6 +45,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
@@ -450,8 +451,8 @@ spec s registry =
           named oid = fmap S.nameOf (Game.cardOf oid afterWindow) == Just (CardName.MkCardName (Text.pack "Chancellor of the Forge"))
       case filter named (Game.zoneMembers Zone.Hand S.alice afterWindow) of
         [card] -> do
-          Spec.assertEqWith s "CR 103.6b: the opponent sees it before the first turn" (Visibility.sees S.bob card afterWindow) Visibility.Type.Visible
-          Spec.assertEqWith s "CR 103.6b: and not once the first turn's first step has begun" (Visibility.sees S.bob card begun) Visibility.Type.Obscured
+          Spec.assertEqWith s "CR 103.6b: the opponent sees it before the first turn" (Visibility.sees (Viewpoint.Seat S.bob) card afterWindow) Visibility.Type.Visible
+          Spec.assertEqWith s "CR 103.6b: and not once the first turn's first step has begun" (Visibility.sees (Viewpoint.Seat S.bob) card begun) Visibility.Type.Obscured
         cards -> Spec.assertEqWith s "one Chancellor in alice's hand" (Foldable.length cards) 1
     Spec.it s "CR 103.6: a card revealed first may still begin the game on the battlefield" $ do
       -- The discriminating case for CR 103.6's "any such actions in any order":
@@ -720,7 +721,7 @@ spec s registry =
           declarations = do
             logged <- Foldable.foldr (:) [] (TurnRegisters.events (GameState.turn after))
             GameEvent.MulliganDeclared d <- [LoggedEvent.event logged]
-            pure (d, Visibility.witnessed S.bob logged)
+            pure (d, Visibility.witnessed (Viewpoint.Seat S.bob) logged)
           declaredBy pid decision n = (MulliganDeclared.MkMulliganDeclared pid decision n, Visibility.Type.Visible)
       Spec.assertEqWith
         s

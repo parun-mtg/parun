@@ -72,13 +72,16 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostSymbols as CostSymbols
 import qualified Parun.Types.CouldProduce as CouldProduce
+import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.ExiledPile as ExiledPile
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -110,6 +113,7 @@ import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
@@ -695,6 +699,40 @@ producesByCards pc oid gs =
             drawn = Foldable.any fromHidden effects || Foldable.any ManaAbility.costMovesLibraryCard (Cost.components cost) || Foldable.any (Foldable.any fromGraveyard . Mode.targetSlots) (Modal.Type.modes modal)
          in drawn && Foldable.any (Maybe.isJust . ManaAbility.manaProduced) effects
    in Foldable.any (reads_ (Cost.MkCost Nothing []) . TriggeredAbility.modal) (PC.triggeredAbilities pc) || Foldable.any (\ability -> reads_ (ActivatedAbility.cost ability) (ActivatedAbility.modal ability)) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs)
+
+-- CR 601.2a: can what this addition of `clause` adds turn on which cards lie in a
+-- zone off the battlefield, which a cast is about to take one of?
+-- Parun.Engine.Cost.castMoveQuiet asks it of every route a cast's supply sweep
+-- could reach, so a filter naming no zone counts as reading one.
+yieldsByCards :: Clause.Clause card ability -> [ManaAddition.ManaAddition] -> Bool
+yieldsByCards clause additions =
+  let elsewhere zone = zone /= Zone.Battlefield
+      overCards scope = case scope of
+        Scope.InZone inZone -> elsewhere (InZone.zone inZone)
+        Scope.InPosition _ inZone -> elsewhere (InZone.zone inZone)
+        Scope.Anywhere -> True
+        Scope.InHistory _ -> False
+        Scope.OverPlayers _ -> False
+        Scope.OverBound _ _ -> False
+        Scope.AsTurnBegan _ -> False
+      counted = Foldable.any (overCards . Count.Type.scope) . QuantitySlot.nestedCounts
+      asks =
+        Const.getConst
+          . Children.conditionChildren
+            Children.conditionLeaves
+              { Children.conditionQuantity = Const.Const . Monoid.Any . counted,
+                Children.conditionNested = Const.Const . asks
+              }
+      onBattlefield criterion = case criterion of
+        Filter.Type.IsInZone Zone.Battlefield -> True
+        Filter.Type.And conjuncts -> Foldable.any onBattlefield conjuncts
+        _ -> False
+      among production = case production of
+        ManaProduction.ColorAmong payload -> not (onBattlefield (ColorAmong.among payload))
+        ManaProduction.ManaCostOf payload -> not (onBattlefield (ManaCostOf.among payload))
+        _ -> False
+   in Foldable.any (Monoid.getAny . asks) (Clause.condition clause)
+        || Foldable.any (\addition -> counted (ManaAddition.count addition) || among (ManaAddition.production addition)) additions
 
 -- The amounts CR 106.7's question reads a count at where nothing on the board
 -- settles it: none leaves Red Mana Battery's own {R} alone, and a ManaR row can

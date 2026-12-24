@@ -1025,10 +1025,11 @@ participants event =
 -- the way rule 702 enumerates keywords, so asking which family a condition falls
 -- in is reading the rulebook rather than reading a card.
 --
--- What the answer decides is narrow: whether a bearer that left the battlefield
--- in the event's OWN group is offered for this ability. A bearer that left at a
--- later group is offered either way (CR 603.10's first sentence), and a
--- condition's own matcher still has the last word.
+-- The answer decides whether a bearer that left the battlefield in the event's
+-- OWN group is offered for this ability, and at which moment one still standing
+-- must have it (`acrossEvent`). A bearer that left at a later group is offered
+-- either way (CR 603.10's first sentence), and a condition's own matcher still
+-- has the last word.
 looksBack :: TriggerCondition.TriggerCondition -> Bool
 looksBack condition = case condition of
   -- CR 603.10a is about a bearer that left the battlefield, and CR 309.2c keeps a
@@ -1111,9 +1112,9 @@ looksBack condition = case condition of
   -- anywhere" outside it, and CR 603.10's normal reading applies.
   --
   -- The answer decides a bearer that left for another zone while a visible card
-  -- entered a library in the same group, `leftBattlefield` already offering a
-  -- bearer its own move. Parun.LeavesTriggerSpec's "CR 603.10a an exiled Seeker
-  -- looks back at" cases are the proof.
+  -- entered a library in the same group, and a bearer that is that card.
+  -- Parun.LeavesTriggerSpec's "CR 603.10a an exiled Seeker looks back at" cases
+  -- are the proof.
   TriggerCondition.PutIntoZone t -> Match.putIntoZoneLooksBack t
   -- Not on CR 603.10a's list at all: that rule names leaves-the-battlefield
   -- abilities, sacrifices, cards leaving a graveyard and objects put into a hand
@@ -1252,11 +1253,41 @@ looksBack condition = case condition of
 -- The condition less its look-back ones (looksBack), an AnyOf keeping its other
 -- disjuncts (CR 603.1b); Nothing where none is left.
 withoutLookBack :: TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
-withoutLookBack condition = case condition of
-  TriggerCondition.AnyOf conditions -> case Maybe.mapMaybe withoutLookBack conditions of
+withoutLookBack = disjunctsWhere (not . looksBack)
+
+-- `withoutLookBack`'s converse: the look-back conditions alone.
+onlyLookBack :: TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+onlyLookBack = disjunctsWhere looksBack
+
+-- The condition if `keep` admits it, an AnyOf keeping the disjuncts it admits
+-- (CR 603.1b); Nothing where none is left.
+disjunctsWhere :: (TriggerCondition.TriggerCondition -> Bool) -> TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition
+disjunctsWhere keep condition = case condition of
+  TriggerCondition.AnyOf conditions -> case Maybe.mapMaybe (disjunctsWhere keep) conditions of
     [] -> Nothing
     kept -> Just (TriggerCondition.AnyOf kept)
-  _ -> if looksBack condition then Nothing else Just condition
+  _ -> if keep condition then Just condition else Nothing
+
+-- Each ability with its condition cut down by `narrow`, less those with none left.
+narrowedBy :: (TriggerCondition.TriggerCondition -> Maybe TriggerCondition.TriggerCondition) -> [(TriggerCondition.TriggerCondition, ability)] -> [(TriggerCondition.TriggerCondition, ability)]
+narrowedBy narrow = Maybe.mapMaybe (\(condition, ability) -> fmap (flip (,) ability) (narrow condition))
+
+-- CR 603.10: the abilities one object is offered for an event, given those it
+-- had immediately before it and those it has immediately after: what looks back
+-- (looksBack) from the first, everything else from the second. An AnyOf whose
+-- disjuncts divide between the two stays whole where the object had it at both
+-- moments, and otherwise keeps the disjuncts its one moment answers for:
+-- data/scenarios/leaves-trigger's Daxos freed of Lignify scenario proves it.
+acrossEvent :: (Eq ability) => [(TriggerCondition.TriggerCondition, ability)] -> [(TriggerCondition.TriggerCondition, ability)] -> [(TriggerCondition.TriggerCondition, ability)]
+acrossEvent before after =
+  let step unmatched entry
+        | not (looksBack (fst entry)) = (unmatched, [entry])
+        | Foldable.elem entry unmatched = (List.delete entry unmatched, [entry])
+        | otherwise = (unmatched, narrowedBy withoutLookBack [entry])
+      -- Narrowing `gone` is a regression fence: no board in the suite strips such
+      -- an AnyOf with the event its other disjunct names.
+      (gone, kept) = Traversable.mapAccumL step (filter (looksBack . fst) before) after
+   in Foldable.concat kept <> narrowedBy onlyLookBack gone
 
 -- CR 603.2c: does this condition's trigger event CONTAIN the occurrences, or IS
 -- each occurrence its trigger event? "Whenever one or more
@@ -1578,49 +1609,69 @@ slotsRead delayed ability =
       deferred = fmap Set.unions (traverse (Slots.deferredSlots declared) (Modal.allEffects (TriggeredAbility.modal ability)))
    in fmap (Set.union (Map.keysSet (Slots.triggeredAbilitySlots ability))) deferred
 
--- CR 609.7a: a Leaves trigger's CR 400.7e new objects, Binding.became and the
--- Attached form's Binding.departedCard, kept only where the ability reads them.
--- Rancor's and Journey to Eternity's "return it" refer to that card; Doomed
--- Traveler's and Screams from Within's text never names it, so bound unread it
--- would be a source the ability refers to (Resolve.Common.referredToSources).
--- An ability this one arms reads `became` off the environment the arm captures
+-- CR 609.7a: the event's objects that a condition's own words never name, kept
+-- only where the ability refers to them, since one bound unread would be a source
+-- it refers to (Resolve.Common.referredToSources). Which those are is
+-- `unnamed`'s:
+--
+--   - a Leaves condition's CR 400.7e new objects, Binding.became and the
+--     Attached form's Binding.departedCard. Rancor's and Journey to Eternity's
+--     "return it" refer to that card; Doomed Traveler's and Screams from
+--     Within's text never does.
+--   - a PermanentSacrificed one's `became`, the same new object: Prowling
+--     Geistcatcher exiles it, Mortician Beetle never mentions it. The permanent
+--     sacrificed is Binding.departedPermanent, which the condition names.
+--   - an AbilityActivated one's `became`, the source of the ability its event
+--     names: Haunting Wind's "that artifact", not Burning-Tree Shaman.
+--   - an Enters one's Binding.attachedHost: Claustrophobia taps the enchanted
+--     creature, Angelic Gift never mentions it.
+--   - a SpellCast one's Binding.castSpellTargets
+--     (Referent.spellTargetsReferredTo).
+--
+-- Another condition's slot is the object it watched (a damaged permanent, CR
+-- 603.2c's batch key), the arrival its event IS (CR 603.6) or the permanent an
+-- attachment came to, so an AnyOf asks only the branches that can bind the slot:
+-- Kai Winn, Faithless Leader's spell-cast branch binds no `became`, so its
+-- activation branch's source goes unread too
+-- (cr-609-7a-an-activation-trigger-also-watching-casts-refers-to-the-source-only-if-it-names-it).
+--
+-- An ability this one arms reads a slot off the environment the arm captures
 -- (CR 603.7c), so its reads count: Ivory Gargoyle's delayed return keeps the
 -- card, Blood Spatter Analysis's "when you do" does not
 -- (cr-609-7a-a-dies-trigger-that-arms-another-refers-to-the-card-only-if-either-names-it).
 -- `delayed` is the declarations its arms name. Kept too wherever the slot walk
--- cannot tell the whole of the reads (Slots.deferredSlots). Only a Leaves
--- condition's `became` is a card the event did not name: another condition's is the object
--- it watched (a damaged permanent, CR 603.2c's batch key), or the arrival its
--- event IS (CR 603.6). An AbilityActivated condition's is the source of the
--- ability its event names, which Burning-Tree Shaman's text never mentions, so
--- it is kept only where read too (Haunting Wind's "that artifact"). An AnyOf
--- asks only the branches that can bind either slot: Kai Winn, Faithless
--- Leader's spell-cast branch binds neither, so its activation branch's source
--- goes unread too
--- (cr-609-7a-an-activation-trigger-also-watching-casts-refers-to-the-source-only-if-it-names-it).
--- The scenarios
+-- cannot tell the whole of the reads (Slots.deferredSlots). The scenarios
 -- cr-609-7a-a-creature-s-dies-trigger-refers-to-its-graveyard-card-only-if-it-returns-it,
--- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it
+-- cr-609-7a-an-aura-s-dies-trigger-refers-to-the-host-s-card-only-if-it-returns-it,
+-- cr-609-7a-a-sacrifice-trigger-refers-to-the-sacrificed-creature-and-not-its-graveyard-card,
+-- cr-609-7a-an-aura-s-enters-trigger-refers-to-its-host-only-if-it-names-it
 -- and, for a delayed trigger,
 -- cr-609-7a-a-delayed-dies-trigger-refers-to-the-graveyard-card-only-if-it-returns-it
 -- prove it.
 arrivalsIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
-arrivalsIfRead delayed ability =
-  let unnamed condition = case condition of
-        TriggerCondition.Leaves {} -> True
-        TriggerCondition.AbilityActivated {} -> True
-        TriggerCondition.AnyOf conditions -> Foldable.all unnamed (filter bindsArrival conditions)
-        TriggerCondition.CausedBy narrowed -> unnamed (CausedBy.condition narrowed)
+arrivalsIfRead delayed ability bindings =
+  let unnamed slot condition = case condition of
+        TriggerCondition.Leaves {} -> slot == Binding.became || slot == Binding.departedCard
+        TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
+        TriggerCondition.AbilityActivated {} -> slot == Binding.became
+        TriggerCondition.Enters {} -> slot == Binding.attachedHost
+        TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets
+        TriggerCondition.AnyOf conditions -> Foldable.all (unnamed slot) (filter (binds slot) conditions)
+        TriggerCondition.CausedBy narrowed -> unnamed slot (CausedBy.condition narrowed)
         _ -> False
-      arrivals = [Binding.became, Binding.departedCard]
-      bindsArrival condition =
-        let slots = Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition)
-         in Foldable.any (\slot -> Set.member slot slots) arrivals
-   in case slotsRead delayed ability of
-        Just named
-          | unnamed (TriggeredAbility.condition ability) ->
-              \bindings -> Foldable.foldr Map.delete bindings (filter (\x -> Set.notMember x named) arrivals)
-        _ -> id
+      binds slot condition = Set.member slot (Set.union (Event.Binding.eventBindingSlots condition) (Event.Binding.eventBindingSlotsSometimes condition))
+      named = slotsRead delayed ability
+      ifNamed slot = Foldable.all (Set.member slot) named
+      unread = do
+        (slot, referredTo) <-
+          [ (Binding.became, ifNamed Binding.became),
+            (Binding.departedCard, ifNamed Binding.departedCard),
+            (Binding.attachedHost, Referent.hostReferredTo delayed (Right ability)),
+            (Binding.castSpellTargets, Referent.spellTargetsReferredTo delayed ability)
+          ]
+        Monad.guard (Map.member slot bindings && unnamed slot (TriggeredAbility.condition ability) && not referredTo)
+        pure slot
+   in Map.withoutKeys bindings (Set.fromList unread)
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
 -- or Nothing where it triggers once. An ability that reads CR 603.2b's "that
@@ -1716,12 +1767,12 @@ eventOccurrences matches admitted cond event = case cond of
 --     traversed ascending, so extras sort in rather than being appended.
 --
 -- CR 603.10a is the other half of that rule, the exception rather than the normal
--- case, and it contributes twice. A DEPARTURE event contributes the permanent it
--- took off the battlefield (`leftBattlefield`), and every event contributes the
--- permanents that left at its OWN group (`sameGroup`) -- for a look-back
--- condition alone, since only those read "the appearance of objects immediately
--- prior to the event". For both, the last-known reading is what the rule asks for
--- rather than a repair for a late boundary.
+-- case. Every event contributes the permanents that left at its OWN group, its
+-- own departure among them (`sameGroup`) -- for a look-back condition alone,
+-- since only those read "the appearance of objects immediately prior to the
+-- event" -- and a permanent still standing is offered its look-back abilities as
+-- it had them then (`standingThrough`). The last-known reading is what the rule
+-- asks for rather than a repair for a late boundary.
 --
 -- Which conditions those are is `looksBack`, a total case over TriggerCondition
 -- and never a wildcard: CR 603.10a states a closed list, so a condition the rule
@@ -1835,17 +1886,14 @@ eventTriggersGiven scope standing events gs =
       -- 113.6m's final sentence reads the CR 603.7 declarations, which the
       -- characteristics carry (PC.delayedAbilities).
       -- CR 603.10d: the permanent this event took out of a player's control,
-      -- offered for its look-back abilities as they stood on the board before
-      -- the change (Snapshots.boardBeforeEvent), or on the board after it for a
-      -- change none is filed for. Wins the union below over `onBattlefield`'s
-      -- offer of the same id, so it carries that offer's other abilities too.
-      -- Where a board before is filed, the entry names the new controller and
-      -- `forOne`'s controllerFor answers each look-back condition from the
+      -- offered for its look-back abilities under the player who lost it. Where a
+      -- board before the change is filed and the permanent still stands,
+      -- `standingThrough` offers it instead: that entry names the new controller
+      -- and `forOne`'s controllerFor answers each look-back condition from the
       -- board before, so a Gains condition (CR 603.10, Risky Move) beside a
       -- granted undying is read under the player who gained it:
       -- data/scenarios/risky-move-holding-a-granted-undying-triggers-when-you-gain-control-of-it.json
-      -- proves it. Unfiled, the entry names the player who lost it, its
-      -- look-back abilities alone.
+      -- proves it.
       --
       -- CR 603.10b: likewise the permanent this event phased out, which no board
       -- after it holds, offered under its controller on the board before, the
@@ -1855,21 +1903,31 @@ eventTriggersGiven scope standing events gs =
       -- data/scenarios/the-war-doctor-phasing-out-with-its-aura-gets-no-time-counter.json
       -- proves.
       lookedBackAt onBattlefield logged =
-        let filed oid = case Map.lookup (LoggedEvent.group logged) (Snapshots.boardBeforeEvent (GameState.snapshots gs)) of
+        let filed oid = case boardBefore (LoggedEvent.group logged) of
               Just board | Set.member oid (GameState.battlefield board) -> Just board
               _ -> Nothing
             lookingBack = filter (looksBack . fst)
          in case LoggedEvent.event logged of
-              GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before _) ->
-                let abilities = maybe (foldMap snd (Map.lookup oid onBattlefield)) (battlefieldAbilitiesOf . Projection.project oid) (filed oid)
-                 in case (lookingBack abilities, Map.lookup oid onBattlefield) of
-                      ([], _) -> Map.empty
-                      (kept, Just (gainer, held)) | Maybe.isJust (filed oid) -> Map.singleton oid (gainer, kept <> filter (not . looksBack . fst) held)
-                      (kept, _) -> Map.singleton oid (before, kept)
+              GameEvent.ControlChanged (ControlChanged.MkControlChanged oid before _)
+                | Maybe.isJust (filed oid), Map.member oid onBattlefield -> Map.empty
+                | otherwise -> case lookingBack (maybe (foldMap snd (Map.lookup oid onBattlefield)) (battlefieldAbilitiesOf . Projection.project oid) (filed oid)) of
+                    [] -> Map.empty
+                    kept -> Map.singleton oid (before, kept)
               GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _ _ _ _) -> case filed oid of
                 Just board | Just controller <- Projection.controllerOf oid board -> Map.singleton oid (controller, lookingBack (battlefieldAbilitiesOf (Projection.project oid board)))
                 _ -> Map.empty
               _ -> Map.empty
+      -- The board filed immediately before the events of a group
+      -- (Snapshots.boardBeforeEvent), where one is.
+      boardBefore group = Map.lookup group (Snapshots.boardBeforeEvent (GameState.snapshots gs))
+      -- CR 603.10: the permanents standing after a group's events, each with the
+      -- abilities it had before them where it looks back (`acrossEvent`), off
+      -- the two samples. One the earlier sample lacks keeps what it has:
+      -- `witnessed` narrows an arrival. data/scenarios/leaves-trigger's Relic
+      -- Vial, Vampiric Sliver, Humility and Decaying Soil scenarios prove it.
+      standingThrough prior board =
+        let earlier = onBattlefieldOf prior
+         in Map.mapWithKey (\oid (controller, abilities) -> (controller, maybe abilities (\(_, before) -> acrossEvent before abilities) (Map.lookup oid earlier))) (onBattlefieldOf board)
       leftBattlefield event = case event of
         GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _)
           | ZoneChange.from zc == Zone.Battlefield && ZoneChange.to zc /= Zone.Battlefield ->
@@ -2214,17 +2272,30 @@ eventTriggersGiven scope standing events gs =
       -- The graveyards, or exile, each group's events are checked against: the
       -- live read, plus what departed later, looks back at its own departure or
       -- ceased to exist, less what arrived later, and less the look-back
-      -- conditions of what arrived in this very group.
-      zoneAt zone live =
-        List.zipWith5
-          (\same later gone arrived here -> notYetThere here (Map.withoutKeys (Map.unions [restrict live, later, same, gone]) arrived))
-          (leftSame zone)
-          (leftLater zone)
-          (ceasedAt zone)
-          (arrivedLater zone)
-          (arrivedSame zone)
-      graveyardAt = zoneAt Zone.Graveyard (standingGraveyards standing)
-      exileAt = zoneAt Zone.Exile (standingExile standing)
+      -- conditions of what arrived in this very group. What looks back is read
+      -- off the board before the group where one is filed (`acrossEvent`): a
+      -- Nether Traitor does not see the Yixlid Jailer silencing it die.
+      zoneAt zone standingIn =
+        let throughGroup block current = case boardBefore (LoggedEvent.group (NonEmpty.head block)) of
+              Nothing -> current
+              Just board ->
+                Map.filter (not . Foldable.null . snd) $
+                  Map.mergeWithKey
+                    (\_ (_, before) (controller, after) -> Just (controller, acrossEvent before after))
+                    (fmap (fmap (\before -> acrossEvent before [])))
+                    (fmap (fmap (acrossEvent [])))
+                    (restrict (standingIn (standingOf board)))
+                    current
+         in List.zipWith6
+              (\block same later gone arrived here -> notYetThere here (Map.withoutKeys (throughGroup block (Map.unions [restrict (standingIn standing), later, same, gone])) arrived))
+              groups
+              (leftSame zone)
+              (leftLater zone)
+              (ceasedAt zone)
+              (arrivedLater zone)
+              (arrivedSame zone)
+      graveyardAt = zoneAt Zone.Graveyard standingGraveyards
+      exileAt = zoneAt Zone.Exile standingExile
       -- CR 603.10a, the other half of that rule: for a LOOK-BACK condition the
       -- board that matters is "the appearance of objects immediately prior to the
       -- event", on which every permanent this same event removed was still
@@ -2247,9 +2318,10 @@ eventTriggersGiven scope standing events gs =
       -- which is a different group and so absent from this entry.
       --
       -- Not deduplicated against the entry above: an id departs at exactly one
-      -- group, so the two maps are disjoint, and `leftBattlefield`'s own offer of
-      -- the event's own departure wins over this one by Map.unions' left bias.
-      sameGroup = fmap (Map.map (fmap (filter (looksBack . fst)))) perGroup
+      -- group, so the two maps are disjoint. The event's own departure is here
+      -- too. An AnyOf keeps its look-back disjuncts alone (CR 603.1b): Sludge
+      -- Strider does not see an artifact enter as it leaves.
+      sameGroup = fmap (Map.map (fmap (narrowedBy onlyLookBack))) perGroup
       -- CR 113.6k / 702.29c: the discarded card, cycled or not, where no standing
       -- scan finds it: in a library a redirect revealed it into (Wheel of Sun and
       -- Moon), in the command zone its owner put it into instead of that library
@@ -2664,7 +2736,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.TriggeredAbilityResolved _ -> Map.empty
         GameEvent.TriggeredAbilityFinished _ -> Map.empty
         GameEvent.CardArrived _ -> Map.empty
-      forOne board arrived logged (oid, (sampled, abilities)) =
+      forOne prior board arrived logged (oid, (sampled, abilities)) =
         let event = LoggedEvent.event logged
             -- CR 603.3a's "at the time it triggered" is, for a look-back ability
             -- (CR 603.10), immediately before the event, so a bearer standing
@@ -2673,7 +2745,7 @@ eventTriggersGiven scope standing events gs =
             -- that stays and changes hands. data/scenarios's "Funeral March stays
             -- while its stealer leaves" and "Angelic Sleuth stolen by a conceding
             -- player" scenarios prove it.
-            controllerFor cond = case Map.lookup (LoggedEvent.group logged) (Snapshots.boardBeforeEvent (GameState.snapshots gs)) of
+            controllerFor cond = case boardBefore (LoggedEvent.group logged) of
               Just before
                 | looksBack cond,
                   Map.member oid board,
@@ -2685,7 +2757,12 @@ eventTriggersGiven scope standing events gs =
             readAgainst cond =
               Maybe.fromMaybe
                 (Match.gameAfter (LoggedEvent.group logged) gs)
-                (Monad.guard (looksBack cond) *> Map.lookup (LoggedEvent.group logged) (Snapshots.boardBeforeEvent (GameState.snapshots gs)))
+                (Monad.guard (looksBack cond) *> boardBefore (LoggedEvent.group logged))
+            -- CR 113.7a: frozen off the sample the ability itself came from
+            -- (`standingThrough`). A regression fence: no card is granted a
+            -- look-back ability declaring a delayed one by what leaves with the
+            -- event.
+            declared cond = delayedAsTriggered (if looksBack cond && Map.member oid board && Map.member oid prior then prior else board) oid gs
             -- The bearer's own slot environment, so a condition naming a slot
             -- (a Bound TriggerCondition.ControlChanges) is read the same way here as it
             -- is for a CR 603.7 delayed entry. Empty for a bearer that has since
@@ -2721,7 +2798,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (delayedAsTriggered board oid gs) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfReferredTo (delayedAsTriggered board oid gs) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (delayedAsTriggered board oid gs) Nothing
+            pend (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor cond) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (declared cond) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor cond) cond event), hostIfReferredTo (declared cond) (readAgainst cond) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared cond) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -2811,16 +2888,15 @@ eventTriggersGiven scope standing events gs =
       -- Map.unions is left-biased, so the battlefield reading wins over a
       -- last-known one, a cycled card and a graveyard reading. That rules out a
       -- double fire: one entry per id means one pass of `forOne` per id.
-      -- `lookedBackAt` overlaps `onBattlefield` on purpose and wins, for the
-      -- reason its own comment gives.
+      -- `lookedBackAt` overlaps `onBattlefield` for a control change no board
+      -- before is filed for, and wins.
       --
-      -- Two of the next four genuinely overlap, and there the bias is load-bearing
-      -- rather than belt and braces: a permanent that departs at a LATER group was
+      -- `onBattlefield` and `later` genuinely overlap, and there the bias is
+      -- load-bearing rather than belt and braces: a permanent that departs at a LATER group was
       -- still standing when this group's sample was taken, so it is in both
       -- `onBattlefield` and `later`, and the sample's at-the-event reading is the
-      -- one CR 603.10 asks for. `leftBattlefield` and `same` cannot collide with
-      -- the sample -- both name a permanent that had already gone when the sample
-      -- was taken -- nor with each other, an id departing at exactly one group.
+      -- one CR 603.10 asks for. `same` cannot collide with the sample: it names a
+      -- permanent that had already gone when the sample was taken.
       -- `graveyard` overlaps `discardedCard` for a card that has left the
       -- graveyard since, and the winner's read adds only keyword-minted
       -- abilities, none of which a discard can match.
@@ -2835,8 +2911,8 @@ eventTriggersGiven scope standing events gs =
       -- no other. `revealedInHand` and `spellCast` overlap `inStatedZones`, which
       -- comes last so the bias hands them the id: each offers the stated
       -- abilities the scan would, plus its keyword-minted ones.
-      candidates onBattlefield inCommand logged later same graveyard inExile = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, leftBattlefield event, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), discardedCard event, inStatedZones]))
-      scanOne board arrived inCommand later same graveyard inExile logged = Foldable.concatMap (forOne board arrived logged) (candidates (onBattlefieldOf (restrict board)) inCommand logged later same graveyard inExile)
+      candidates onBattlefield inCommand logged later same graveyard inExile = let event = LoggedEvent.event logged in Map.toAscList (restrict (Map.unions [lookedBackAt onBattlefield logged, onBattlefield, later, same, walkedAwayFrom logged, chaosEnsuedOn logged, spellCast event, revealedInHand event, graveyard, inCommand, Map.unionWith (\(c, a) (_, b) -> (c, a <> b)) inExile (exiledForMadness event), discardedCard event, inStatedZones]))
+      scanOne prior board onBattlefield arrived inCommand later same graveyard inExile logged = Foldable.concatMap (forOne prior board arrived logged) (candidates onBattlefield inCommand logged later same graveyard inExile)
       -- The battlefield reading is per GROUP and so is hoisted out of the block:
       -- every event in one group happened at the same time, so they share it. A
       -- group with no events cannot occur, which `eventGroups` states in the type.
@@ -2845,7 +2921,11 @@ eventTriggersGiven scope standing events gs =
       -- the candidates force its whole-board sample; see #11568.
       scanBlock block later same graveyard inExile =
         if Foldable.any (Match.anyTriggerReads . LoggedEvent.event) block
-          then let group = LoggedEvent.group (NonEmpty.head block) in oncePerBatch fst (Foldable.concatMap (scanOne (battlefieldAt group gs) (arrivalsOnBattlefieldIn block) (commandAt group) later same graveyard inExile) block)
+          then
+            let group = LoggedEvent.group (NonEmpty.head block)
+                board = battlefieldAt group gs
+                prior = foldMap battlefieldCandidates (boardBefore group)
+             in oncePerBatch fst (Foldable.concatMap (scanOne prior board (standingThrough (restrict prior) (restrict board)) (arrivalsOnBattlefieldIn block) (commandAt group) later same graveyard inExile) block)
           else []
    in Foldable.concat (List.zipWith5 scanBlock groups laterGroups sameGroup graveyardAt exileAt)
 

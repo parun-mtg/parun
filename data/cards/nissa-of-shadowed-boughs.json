@@ -219,7 +219,11 @@
                           },
                           "slot": "lands"
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "Search",
                         "value": {

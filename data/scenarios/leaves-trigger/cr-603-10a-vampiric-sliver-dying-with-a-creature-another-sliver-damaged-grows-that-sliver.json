@@ -1,0 +1,132 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Vampiric Sliver",
+            "label": "vampiric",
+            "ready": true
+          },
+          {
+            "card": "Horned Sliver",
+            "label": "horned",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.10a Vampiric Sliver dying with a creature another Sliver damaged grows that Sliver",
+  "final": [
+    {
+      "Counters": {
+        "count": 1,
+        "kind": {
+          "type": "PlusOnePlusOne"
+        },
+        "object": "$horned"
+      }
+    },
+    {
+      "Count": {
+        "card": "Vampiric Sliver",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Llanowar Elves",
+        "count": 1,
+        "player": "bob",
+        "zone": "Graveyard"
+      }
+    }
+  ],
+  "note": "The surviving Horned Sliver had the granted ability immediately before the deaths (Vampiric Sliver's ruling, 2006-09-25). The Wurm survives, so Vampiric Sliver has no trigger of its own.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$vampiric",
+          "$horned"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$elves": [
+            "$horned"
+          ],
+          "$wurm": [
+            "$vampiric"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$elves": 2
+        }
+      },
+      "player": "alice",
+      "source": "$horned",
+      "step": "CombatDamage",
+      "turn": 1
+    }
+  ]
+}

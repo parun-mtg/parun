@@ -65,7 +65,6 @@
         "View": {
           "is": [
             "Pass",
-            "Cast $guide",
             "Foretell $guide",
             "ActivateManaAbility $m1",
             "ActivateManaAbility $m2",
