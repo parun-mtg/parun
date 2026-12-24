@@ -2556,6 +2556,7 @@ library
     Parun.Engine.Ignore
     Parun.Engine.IgnoredAbility
     Parun.Engine.Initiative
+    Parun.Engine.InstructionLimit
     Parun.Engine.Interchangeable
     Parun.Engine.Interchangeable.Mentions
     Parun.Engine.Interchangeable.OwnSource

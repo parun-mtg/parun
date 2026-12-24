@@ -29,6 +29,7 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.InstructionLimit as InstructionLimit
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaCount as ManaCount
@@ -89,6 +90,8 @@ import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
+import qualified Parun.Types.Modal as Modal.Type
+import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Noted as Noted
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
@@ -99,6 +102,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Recipient as Recipient
@@ -110,6 +114,7 @@ import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TappedForMana as TappedForMana
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
@@ -451,15 +456,18 @@ colorRuns perColor howMany
 -- carries it onward for the same reason. Nothing for CR 305.6's intrinsic route,
 -- which is printed on no card and whose one clause is minted here.
 manaRoutesOfGiven :: Maybe PlayerId.PlayerId -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
-manaRoutesOfGiven activator = producingRoutesOfGiven activator False
+manaRoutesOfGiven activator pc oid = fmap fst . producingRoutesOfGiven activator False pc oid
 
 -- The same routes, or, for CR 106.7's "an ability of that permanent"
 -- (`everyAbility`), those of every ability that would add mana as it resolves:
 -- an activated ability that is no mana ability and a triggered one beside them
 -- (Obsidian Charmaw's ruling, 2021-06-18: "if one of that land's abilities
 -- resolved"). A triggered ability's route costs nothing and names no activated
--- ability, and one whose intervening "if" fails now would do nothing (CR 603.4).
-producingRoutesOfGiven :: Maybe PlayerId.PlayerId -> Bool -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [(Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])])]
+-- ability, and one whose intervening "if" fails now would do nothing (CR 603.4),
+-- as would one whose "only once each turn" is spent (CR 603.2h).
+--
+-- Each beside its ability's target slots, none for a mana ability (CR 605.1a).
+producingRoutesOfGiven :: Maybe PlayerId.PlayerId -> Bool -> PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [((Cost.Cost Keyword.Keyword, [ActivationRestriction.ActivationRestriction], Maybe (ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)), [(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [ManaAddition.ManaAddition])]), Map.Map SlotName.SlotName TargetSlot.TargetSlot)]
 producingRoutesOfGiven activator everyAbility pc oid gs =
   let -- CR 113.6 / 113.6m: only the routes functioning in the object's zone,
       -- as Parun.Engine.Activatable.abilitiesForGiven reads it: Jack-o'-Lantern
@@ -473,20 +481,22 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
       zoneNow = fmap Object.zone (Game.lookupObject oid gs)
       fromSubtypes =
         fmap
-          (\manaType -> (Mint.intrinsicManaCost, [], Nothing, [(Mint.intrinsicManaClause manaType, [Mint.intrinsicManaAddition manaType])]))
+          (\manaType -> ((Mint.intrinsicManaCost, [], Nothing, [(Mint.intrinsicManaClause manaType, [Mint.intrinsicManaAddition manaType])]), Map.empty))
           (if maybe True (== home) zoneNow then Subtype.Engine.intrinsicManaOf pc else [])
       you = youOf activator oid gs
       context = Projection.sourceContext gs you oid
       holds = maybe True (Condition.holds (Projection.fullView gs) context gs oid)
       -- CR 106.7's "if the ability were to resolve at that time": a clause's "if"
       -- is asked as the ability resolves, so a count of its resolutions this turn
-      -- counts this one (Omnath, Locus of Creation, Soulbright Flamekin).
+      -- counts this one (Omnath, Locus of Creation, Soulbright Flamekin). A test
+      -- of the spell that triggered it is taken as met (Molten-Core Maestro).
+      -- docs/decisions/what-a-land-could-produce-by-a-spell-nobody-cast.md
       holdsResolving source
         | everyAbility = case you of
             Just controller ->
               let (abilityId, board) = resolvingNow controller source gs
                   slots = Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject oid)), (Binding.thisAbility, Set.singleton (Recipient.ToObject abilityId))]
-               in maybe True (Condition.holds (Projection.fullView gs) (Projection.framedBySlots board slots context) board oid)
+               in maybe True (Condition.holds (Projection.fullView gs) (Projection.framedBySlots board slots context) board oid . Condition.assumingMet (Set.singleton Binding.castSpell))
             Nothing -> holds
         | otherwise = holds
       activatedSource ability =
@@ -498,31 +508,32 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
               ActivatedAbilitySource.acquisition = Game.acquisitionFor (ActivatedAbility.name ability) oid gs
             }
       triggeredSource ability =
-        Source.OfTrigger
-          TriggeredAbilitySource.MkTriggeredAbilitySource
-            { TriggeredAbilitySource.source = oid,
-              TriggeredAbilitySource.ability = ability,
-              TriggeredAbilitySource.createdAt = Nothing,
-              TriggeredAbilitySource.delayed = Projection.delayedSnapshotOf oid gs,
-              TriggeredAbilitySource.acquisition = Game.acquisitionFor (TriggeredAbility.name ability) oid gs,
-              TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility oid gs ability
-            }
+        TriggeredAbilitySource.MkTriggeredAbilitySource
+          { TriggeredAbilitySource.source = oid,
+            TriggeredAbilitySource.ability = ability,
+            TriggeredAbilitySource.createdAt = Nothing,
+            TriggeredAbilitySource.delayed = Projection.delayedSnapshotOf oid gs,
+            TriggeredAbilitySource.acquisition = Game.acquisitionFor (TriggeredAbility.name ability) oid gs,
+            TriggeredAbilitySource.printed = Projection.unrewrittenTriggeredAbility oid gs ability
+          }
+      spent ability = Foldable.any (InstructionLimit.instructionSpent gs . snd) (you >>= \x -> InstructionLimit.instructionRecord x (triggeredSource ability))
       -- CR 106.7 ignores what activating costs, not what CR 118.12 has the
       -- resolution pay: with no other creature Fire Lord Ozai adds nothing.
       -- docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md
       gateOpens clause = not everyAbility || Foldable.all (gatePayable context oid gs) (Clause.payGate clause)
       offered source clause = (clause, if holdsResolving source (Clause.condition clause) && gateOpens clause then Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause)) else [])
+      slotsOf = foldMap Mode.targetSlots . Modal.Type.modes
       selectionRoutes ability =
         fmap
-          (\clauses -> (ActivatedAbility.cost ability, Keyword.Engine.restrictionsOf ability, Just ability, fmap (offered (activatedSource ability)) clauses))
+          (\clauses -> ((ActivatedAbility.cost ability, Keyword.Engine.restrictionsOf ability, Just ability, fmap (offered (activatedSource ability)) clauses), slotsOf (ActivatedAbility.modal ability)))
           (Modal.selectionClauses (ActivatedAbility.modal ability))
       addsMana = Foldable.any (Maybe.isJust . ManaAbility.manaProduced) . Modal.allEffects
       asked ability = if everyAbility then addsMana (ActivatedAbility.modal ability) else ManaAbility.isManaAbility ability
       fromAbilities = Foldable.concatMap selectionRoutes (filter (\ability -> asked ability && functionsHere ability) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs))
-      triggerRoutes ability = fmap (\clauses -> (Cost.MkCost Nothing [], [], Nothing, fmap (offered (triggeredSource ability)) clauses)) (Modal.selectionClauses (TriggeredAbility.modal ability))
+      triggerRoutes ability = fmap (\clauses -> ((Cost.MkCost Nothing [], [], Nothing, fmap (offered (Source.OfTrigger (triggeredSource ability))) clauses), slotsOf (TriggeredAbility.modal ability))) (Modal.selectionClauses (TriggeredAbility.modal ability))
       fromTriggers =
         if everyAbility
-          then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
+          then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability) && not (spent ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
           else []
    in fromSubtypes <> fromAbilities <> fromTriggers
 
@@ -778,7 +789,7 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
       -- clause its own share (ManaOption.steps) beside the whole yield.
       pooled :: [(PlayerRef.PlayerRef, [ManaUnit.ManaUnit])] -> Map.Map PlayerRef.PlayerRef Mana.Mana
       pooled = Foldable.foldl' (\acc (ref, units) -> Map.insertWith (\new old -> Mana.MkMana (unitsOf old <> unitsOf new)) ref (Mana.MkMana units) acc) Map.empty
-      expand (cost, restrictions, ability, clauses) =
+      expand ((cost, restrictions, ability, clauses), targets) =
         let indexed = zip [0 :: Int ..] clauses
             caps = if hypothetical then settledCaps hypotheticalContext oid gs (fmap fst clauses) else Map.empty
             indexedAdditions = do
@@ -807,7 +818,7 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
               (\picks -> retyped (tapsForMana cost ability) (build fst picks, build snd picks))
               ( Foldable.concatMap
                   (\settled -> traverse (\(i, addition) -> fmap ((,) i . (,) addition) (additionRuns caps settled ability addition)) indexedAdditions)
-                  (settlements caps ability (fmap snd indexedAdditions))
+                  (settlements caps targets ability (fmap snd indexedAdditions))
               )
       -- CR 106.12b / 614.1a: a route produces what each outcome of the ManaR
       -- rows applying to it makes of it: retyped, resized and then multiplied,
@@ -884,28 +895,33 @@ pricedOptionsVisiting activator visited rewritesOf pricedRewritesOf paid resolvi
       -- slot counted here, Radiant Lotus's chosen color or the counter Cheering
       -- Crowd puts on itself, is not foreseen (#15352).
       --
-      -- Not implemented: what the ability's target or its triggering spell
-      -- would settle, Carpet of Flowers' target opponent or the mana spent on
-      -- Molten-Core Maestro's spell, reads as nothing (#14717).
+      -- One naming a target player is asked of each player the slot admits,
+      -- Carpet of Flowers' "target opponent", whether or not the ability could
+      -- target them: Reflecting Pool's ruling (2025-07-25) checks no ability's
+      -- legality.
+      --
+      -- Unprinted: a count naming a target object, on a permanent.
       --
       -- Unprinted: a ManaR row asking for more than two mana.
       -- Parun.CardSpec's "CR 106.12b no card's mana replacement asks for more
       -- than two mana" keeps one out of card data.
       unsettledIn ability = (if Maybe.isJust ability then id else Set.intersection (Set.singleton Binding.eventAmount)) . QuantitySlot.slots
-      settlements caps ability additions
-        | not hypothetical = [(0, Nothing)]
+      settlements caps targets ability additions
+        | not hypothetical = [(0, Map.empty)]
         | otherwise = do
             let settledIn count = Set.null (unsettledIn ability count) && QuantitySlot.assuming caps count == count
+                readBy = foldMap (QuantitySlot.allSlots . ManaAddition.count) additions
+                candidates = Map.insert Binding.triggerPlayer (Turn.turnOrder gs) (Map.mapMaybe targetPlayers targets)
             n <- if Foldable.all (settledIn . ManaAddition.count) additions then [0] else Foldable.toList assumedAmounts
-            player <-
-              if Foldable.any (Set.member Binding.triggerPlayer . QuantitySlot.allSlots . ManaAddition.count) additions
-                then fmap Just (Turn.turnOrder gs)
-                else [Nothing]
-            pure (n, player)
-      settledCount caps (n, player) ability addition =
+            players <- sequenceA (Map.restrictKeys candidates readBy)
+            pure (n, players)
+      targetPlayers slot = case TargetSlot.pool slot of
+        Pool.Players -> Just (filter (\pid -> Foldable.all (\f -> Count.playerMatches (Projection.fullView gs) countContext gs f pid) (TargetSlot.filter slot)) (Game.stillPlaying gs))
+        _ -> Nothing
+      settledCount caps (n, players) ability addition =
         let count = QuantitySlot.assuming (fmap (min n) caps) (ManaAddition.count addition)
             unsettled = unsettledIn ability count
-            context = maybe hypotheticalContext (\x -> Projection.framedBySlots gs (Map.insert Binding.triggerPlayer (Set.singleton (Recipient.ToPlayer x)) ownSlot) countContext) player
+            context = if Map.null players then hypotheticalContext else Projection.framedBySlots gs (Map.union (fmap (Set.singleton . Recipient.ToPlayer) players) ownSlot) countContext
             assumed = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView gs) (context {Filter.boundAmounts = Map.fromSet (const n) unsettled}) gs oid count)
          in if Set.null unsettled then howManyIn gs context addition {ManaAddition.count = count} else Natural.toIntSaturating assumed
       additionRuns caps settled ability addition =
