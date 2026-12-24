@@ -1185,15 +1185,11 @@ withinTotal weighs amount (TotalCap.MkTotalCap weight most) taken oid =
   Foldable.sum (fmap (\pick -> Maybe.fromMaybe 0 (weighs pick weight)) (oid : taken)) <= toInteger (amount most)
 
 -- Game.pickCounted with the seat a chooser ref names, for chosenPermanents and
--- chooseCardFromAmong. CR 801.5a under a limited range: the chooser names only
--- what is in their own range, so the seat is settled FIRST and a permanent is
--- offered only where it is within the chooser's range (CR 801.2d), or anywhere
--- for a planar source (CR 801.18, Plane.rangePerspective).
--- A card nobody controls stays offered, CR 801.5c's own Fact or Fiction
--- example. Under an unlimited range the seat is asked only where a real choice
--- remains. The scenario
+-- chooseCardFromAmong. CR 801.5a under a limited range: the seat is settled
+-- FIRST and offered only what is `choosable` by it. Under an unlimited range the
+-- seat is asked only where a real choice remains. The scenario
 -- range-of-influence/cr-801-5a-a-chooser-handed-the-choice-names-only-permanents-in-their-own-range
--- proves the cut, and
+-- proves the cut on permanents, blight-herder's beside it the one on cards, and
 -- planechase/cr-801-18-a-phenomenon-s-chooser-names-a-creature-outside-their-range
 -- the exemption.
 --
@@ -1225,8 +1221,7 @@ pickByChooser resolving source controller legal chooser one_ several amount coun
       else do
         seat <- if named then asked else pure Nothing
         now <- State.get
-        let grants = Projection.controlGrants now
-            reachable who oid = unlimited || not (Set.member oid (GameState.battlefield now)) || Foldable.all (\you -> Projection.objectInRangeGiven grants you oid now) (Plane.rangePerspective source who now)
+        let reachable = choosable source controller now
             offered who oid = reachable who oid && not (Set.member oid (Map.findWithDefault Set.empty who refusals))
         case seat of
           Nothing -> pure (Nothing, [])
@@ -1236,6 +1231,22 @@ pickByChooser resolving source controller legal chooser one_ several amount coun
     Monad.unless (Foldable.null picked) $
       State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.repeatPicks = fmap (\picks -> picks {RepeatPicks.picked = Map.insertWith Set.union who (Set.fromList picked) (RepeatPicks.picked picks)}) (Bookkeeping.repeatPicks (GameState.bookkeeping g))}})
   pure (seat, picked)
+
+-- | CR 801.5a: may `who` be offered this object by an instruction of `controller`'s
+-- `source`? A permanent within the chooser's range (CR 801.2d). A card nobody
+-- controls where its owner is in the CONTROLLER's range instead (CR 801.10,
+-- 108.4a), whatever the chooser's: CR 801.5c's own Fact or Fiction example hands
+-- a chooser cards outside theirs
+-- (range-of-influence/cr-801-5c-an-opponent-out-of-range-of-fact-or-fiction-s-*). Anything for a planar source (CR 801.18), and
+-- an object that is gone, which has no zone or controller left to ask of (CR
+-- 608.2h).
+choosable :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+choosable source controller gs =
+  let grants = Projection.controlGrants gs
+      ranger who oid = if Set.member oid (GameState.battlefield gs) then who else controller
+   in \who oid ->
+        not (Map.member oid (GameState.objects gs))
+          || Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source (ranger who oid) gs)
 
 -- Whether a chooser ref names a seat to ask, askedChooser's test without its ask.
 namesChooser :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Bool
@@ -1395,6 +1406,8 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
         -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
         -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
+        -- That pick is offered only what is `choosable`:
+        -- range-of-influence/cr-801-5a-ruin-processor-is-not-offered-an-exiled-card-owned-outside-the-range.
         --
         -- `offered` narrows the pool for a draw too: one instruction both picks and
         -- acts (Haphazard Bombardment's 2018-04-27 and Chaos Defiler's 2022-10-07
@@ -1406,7 +1419,9 @@ askingObjects offered forKind resolving source controller legal chosen ref =
           pool <- fmap (\gs -> possibleAmong offered gs named) (boardOf offered)
           Maybe.maybeToList <$> case selection of
             CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
-            CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
+            CardSelection.ByChoice -> do
+              reachable <- State.gets (\gs -> choosable source controller gs controller)
+              Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller (filter reachable pool)
         -- Tovolar's "any number of Human Werewolves you control", read off a board CR
         -- 702.145c has already turned him over on.
         ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents offered AnyNumberOf.Permanents legal resolving controller source choice

@@ -234,7 +234,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 spell <- fmap SpellWasCast.spell (Game.castOf event)
                 let entering = Map.lookup evaluatedId (Scratch.enteringSpells (GameState.scratch gs))
                 pure (spell == evaluatedId || entering == Just spell || Foldable.elem evaluatedId (becamePermanents spell thisTurn))
-              views = Maybe.mapMaybe (snapshotView viewOf context gs shape) logged
+              views = historyViews viewOf context gs shape logged
               matched = Maybe.mapMaybe (keep predicate context . Just) views
               kept = fmap ((,) Nothing) (if oncePerObject shape then ListUtils.nubOrdOn Filter.identity matched else matched)
            in pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
@@ -1117,20 +1117,40 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- prototyped spell has its prototype's
 -- (data/scenarios/mana-maze-reads-a-prototyped-spells-colours-from-its-prototype-cost.json).
 --
--- CR 801.11: only casts by a player within the ability's reach (reachOf); a
--- caster who left this turn is judged by their seat (Game.wasInRangeOf).
+-- CR 801.11: only casts by a player within the ability's reach (historyViews).
 -- data/scenarios/cr-801-11-mana-maze-sees-only-spells-cast-within-range-of-influence*
 -- prove it for a cast ban, and range-of-influence/cr-801-11-a-stolen-twinning-glass-*
 -- for an ability whose source changed controllers (CR 113.8).
 castViewsThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Seq.Seq Filter.View
 castViewsThisTurn viewOf context gs =
+  let castView event = case event of
+        GameEvent.SpellCast cast -> (\view -> view {Filter.colors = SpellWasCast.announcedColors cast}) <$> historyViews viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) [event]
+        _ -> []
+   in Seq.fromList (Foldable.concatMap (castView . LoggedEvent.event) (Turn.eventsThisTurn gs))
+
+-- | CR 608.2i: the views of these past events the shape admits, less those CR
+-- 801.11 hides from an ability read in `context` (reachOf), a player who left
+-- this turn judged by their seat (Game.wasInRangeOf).
+--
+-- An event is seen where the object it happened to is in range, by its
+-- controller as it happened, or its owner where it had none (CR 108.4a, 801.2d).
+-- Damage counted by its recipient is seen by the recipient's seat, whoever dealt it:
+-- docs/decisions/which-range-a-tally-of-what-happened-reads-through.md.
+--
+-- The scenarios range-of-influence/cr-801-11-brimstone-volley-*,
+-- cr-801-11-702-40a-storm-* and cr-801-11-inferno-trap-* prove it.
+historyViews :: ViewOf -> Filter.Context -> GameState.GameState -> EventShape.EventShape Keyword.Type.Keyword -> [GameEvent.GameEvent] -> [Filter.View]
+historyViews viewOf context gs shape =
   let reach = reachOf context gs
-      castView event = case event of
-        GameEvent.SpellCast cast
-          | Foldable.all (\you -> Game.wasInRangeOf you (SpellWasCast.player cast) gs) reach ->
-              (\view -> view {Filter.colors = SpellWasCast.announcedColors cast}) <$> snapshotView viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) event
-        _ -> Nothing
-   in Seq.fromList (Maybe.mapMaybe (castView . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
+      holders event view = case (shape, event) of
+        (EventShape.SourceDealtDamage dealt, GameEvent.DamageDealt damage)
+          | not (Set.null (SourceDealtDamage.recipients dealt)) -> [Game.damagedPlayer event, DamageEvent.recipientController damage]
+        _ -> [Filter.controller view Applicative.<|> Filter.owner view, Filter.protector view]
+      seen event = do
+        view <- snapshotView viewOf context gs shape event
+        Monad.guard (Foldable.all (\you -> Game.anyInRangeBy Game.wasInRangeOf (holders event view) you gs) reach)
+        Just view
+   in Maybe.mapMaybe seen
 
 -- CR 608.2i: the view of a past event, built from the snapshot the event
 -- recorded rather than from any object that may no longer exist.

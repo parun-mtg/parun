@@ -43,6 +43,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
@@ -95,6 +96,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Moved as Moved
+import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.NoteReading as NoteReading
@@ -1317,7 +1319,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Always a number, never Nothing: the fold answers for an evaluation aimed
         -- at no object at all, nothing here being read off one.
         Quantity.PermanentsDiedThisTurn ->
-          Just (toInteger (Foldable.length (Maybe.mapMaybe (Game.diedChange . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+          Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)) (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))))))
         -- CR 615.5: off the game-long tally, the log being cleared before a next
         -- end step on a later turn can read it. Nothing aimed at no source.
         Quantity.DamagePreventedThisWay ->
@@ -1333,8 +1335,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         --
         -- Always a number, never Nothing, for the arm above's reason.
         Quantity.SpellsCastUsingThisTurn family ->
-          let casts = Maybe.mapMaybe (Game.castOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))
-           in Just (toInteger (Foldable.length (filter (\c -> (Keyword.familyOf =<< SpellWasCast.castUsing c) == Just family) casts)))
+          let paidWith event = (Keyword.familyOf =<< SpellWasCast.castUsing =<< Game.castOf event) == Just family
+              casts = filter paidWith (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))
+           in Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) casts)))
         -- CR 500.1: how many times that step or phase has begun this turn, off
         -- the turn's log (Turn.phasesBegun). Always a number, never Nothing, for
         -- PermanentsDiedThisTurn's reason.
