@@ -16,6 +16,10 @@
           {
             "card": "Forest",
             "label": "f2"
+          },
+          {
+            "card": "Tormod's Crypt",
+            "label": "crypt"
           }
         ],
         "hand": [
@@ -89,7 +93,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 607.2a: once Bear Cub, the last card Ice Cauldron exiled, has been cast with other mana, the Cauldron's {G}{G} casts nothing, the Balduvian Bears exiled before it included",
-  "note": "Ruling (2004-10-04): the mana reaches only the card exiled when the most recent charge counter was put there. The Forests are tapped for the Cub, so the Bears could be paid for by the Cauldron alone; cr-607-2a-ice-cauldron-s-mana-casts-only-the-last-card-it-exiled shows that mana reaching the last card.",
+  "note": "Ruling (2004-10-04): the mana reaches only the card exiled when the most recent charge counter was put there. The Forests are tapped for the Cub, so the Bears could be paid for by the Cauldron alone; cr-607-2a-ice-cauldron-s-mana-casts-only-the-last-card-it-exiled shows that mana reaching the last card. Tormod's Crypt's ability resolves in between, an effect after which the engine forgets the exile links nothing reads.",
   "timeline": [
     {
       "do": {
@@ -202,6 +206,25 @@
             null
           ],
           "object": "Bear Cub"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 7
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 7
+    },
+    {
+      "do": {
+        "Activate": {
+          "object": "$crypt",
+          "targets": [
+            "$bob"
+          ]
         }
       },
       "player": "alice",

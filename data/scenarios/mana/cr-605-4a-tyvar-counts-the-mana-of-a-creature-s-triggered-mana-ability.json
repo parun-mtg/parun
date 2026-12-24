@@ -92,25 +92,6 @@
     },
     {
       "check": {
-        "View": {
-          "is": [
-            "trigger of $revenant"
-          ],
-          "of": "Stack"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
         "Counters": {
           "count": 1,
           "kind": {
@@ -120,7 +101,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -134,7 +115,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]
