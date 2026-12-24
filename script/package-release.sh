@@ -3,7 +3,8 @@
 # into ARTIFACTS one directory each, into its assets in OUT: an archive per
 # platform holding the binary and the data directory it reads (`--data`, by
 # default `data` in the working directory), the sdist, the Wasm build with the web client, the
-# Manabrew engine as an npm package, and the schemas. GitHub publishes each asset's digest, so no checksum file.
+# Manabrew engine as an npm package, and the schemas. All JSON but the sdist's,
+# which is the source as written, is minified. GitHub publishes each asset's digest, so no checksum file.
 #   script/package-release.sh VERSION ARTIFACTS OUT
 set -euo pipefail
 version=$1
@@ -24,6 +25,7 @@ cp "$linux/parun-$version.tar.gz" "$linux/schema.json" "$out/"
 mkdir "$work/sdist"
 tar --extract --gzip --file "$linux/parun-$version.tar.gz" --directory "$work/sdist"
 data=$work/sdist/parun-$version/data
+node "$(dirname "$0")/minify-json.js" "$out/schema.json" "$data"
 mkdir "$work/stage"
 for dir in "$work/parun-$version"-*/; do
   platform=$(basename "$dir")

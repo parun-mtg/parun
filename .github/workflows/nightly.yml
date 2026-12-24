@@ -20,8 +20,8 @@ jobs:
             extra-trusted-public-keys = tfausak.cachix.org-1:De2UA/+hOi8kIAUC/6Byb33XQj5lTVY2JzERcNf+k/I=
       # No --semaphore: the musl GHC cannot open the glibc cabal's (flake.nix).
       - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
-      - run: $STATIC cabal build exe:parun
-      - run: '"$($STATIC cabal list-bin -v0 parun)" bench --json=bench.json +RTS -T'
+      - run: $STATIC cabal build parun-benchmark
+      - run: '"$($STATIC cabal list-bin -v0 parun-benchmark)" --json=bench.json +RTS -T'
       - uses: actions/upload-artifact@v7
         with:
           name: parun-${{ github.sha }}-bench

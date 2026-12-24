@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- | `parun test`'s command line, loosely parsed: each flag with its argument
+-- | `parun-test-suite`'s command line, loosely parsed: each flag with its argument
 -- as given, checked only as 'Parun.Test.Config.fromFlags' reads it.
 module Parun.Test.Flag where
 
@@ -38,7 +38,7 @@ flags =
   ]
 
 usage :: String
-usage = GetOpt.usageInfo "usage: parun test [OPTION...]" flags
+usage = GetOpt.usageInfo "usage: parun-test-suite [OPTION...]" flags
 
 -- | The flags on a command line; throws at its first argument, unknown option
 -- or option missing its argument.

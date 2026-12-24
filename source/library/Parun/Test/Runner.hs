@@ -272,7 +272,7 @@ rerunLine ran =
    in case List.sort
         (fmap title (filter (Maybe.isJust . failure) ran)) of
         [] -> Nothing
-        failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun -- test" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
+        failing -> Just . Text.unwords $ Text.pack "Rerun the failures with: cabal run parun-test-suite --" : foldMap (\t -> [Text.pack "-p", quoted t]) failing
 
 succeeded :: Summary -> Bool
 succeeded summary = total summary > 0 && failures summary == 0

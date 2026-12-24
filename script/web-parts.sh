@@ -26,10 +26,15 @@ pack() {
   tar --format=ustar --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 -cf - "$@" | gzip -9n > "$out/$name.tar.gz"
 }
 
+# Copies of files under data/, minified, into $staging/data, named from data/.
+minified() {
+  mkdir -p "$staging/data"
+  tar -C data -cf - "$@" | tar -C "$staging/data" -xf -
+  node script/minify-json.js "$staging/data"
+}
+
 # The cards as four bundles (Parun.Registry.bundlePaths) of equal count, in
-# path order, into $staging. Whitespace outside strings is dropped: gzip's
-# window is too short to squeeze the indentation out. Only that, not a parse
-# and a print, so every token stays as written.
+# path order, into $staging, minified (script/minify-json.js).
 bundle_cards() {
   find data/cards -name '*.json' | LC_ALL=C sort > "$staging/cards"
   local slice k
@@ -39,10 +44,10 @@ bundle_cards() {
     touch "$staging/slice-$k"
     node -e '
 const fs = require("fs");
+const { minify } = require("./script/minify-json.js");
 const [list, bundle] = process.argv.slice(1);
 const cards = fs.readFileSync(list, "utf8").split("\n").filter((card) => card !== "");
-const compact = (json) => json.replace(/("(?:[^"\\]|\\.)*")|[ \t\r\n]+/g, "$1");
-fs.writeFileSync(bundle, cards.map((card) => `${card.split("/").pop()}\0${compact(fs.readFileSync(card, "utf8"))}\0`).join(""));
+fs.writeFileSync(bundle, cards.map((card) => `${card.split("/").pop()}\0${minify(fs.readFileSync(card, "utf8"))}\0`).join(""));
 ' "$staging/slice-$k" "$staging/cards-$k.bundle"
   done
 }

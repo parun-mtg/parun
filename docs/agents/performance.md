@@ -20,8 +20,8 @@ the incidents behind them are in git history.
 
 - CI fails a test case that runs past 60 seconds, in an optimized build. For a
   case that walks the whole pool, time it as CI does before the push: `cabal
-  run --enable-optimization --builddir=DIR parun -- test --timeout=60s -p
-  PATTERN`, DIR outside the checkout.
+  run --enable-optimization --builddir=DIR parun-test-suite --
+  --timeout=60s -p PATTERN`, DIR outside the checkout.
 
 - GHC keeps only the last `-with-rtsopts`, so one flag carries every option;
   `parun +RTS --info` prints what the binary was linked with, and `+RTS -s`

@@ -58,7 +58,7 @@ to agents as written. What it doesn't say:
   (`script/cloud-setup.sh`), turns on `pedantic` and `-Werror`; a
   checkout without it builds without them.
 
-- Run tests through `cabal run -v0 parun -- test -p PATTERN`, never the built
+- Run tests through `cabal run -v0 parun-test-suite -- -p PATTERN`, never the built
   test binary. While `script/mutate.sh` runs, run no other build in that
   checkout and edit no source: both read the mutated tree. A `-p` pattern is a
   case-sensitive substring of the test's dotted path (`--list` prints what it

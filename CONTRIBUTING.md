@@ -18,12 +18,13 @@ builds optimized and runs the whole suite, so locally run the tests a change
 touches. Pass `--enable-optimization` when timing something, a benchmark above
 all.
 
-`cabal build exe:parun` links one executable instead of three, and it reaches the
-other two: `cabal run parun -- test -p Engine.Trigger` (`-p SUBSTRING` selects
+`cabal build all` links three executables; name one to link it alone. The other
+two stay out of `parun`, so a release ships neither: `cabal run
+parun-test-suite -- -p Engine.Trigger` (`-p SUBSTRING` selects
 tests and repeats, `--list` prints what it selects without running it, `--seed
 KEY` replays the order a run's summary names, `--fail-fast` stops at the first
 failure, `--json FILE` writes each case's name, failure and nanoseconds,
-and `--help` lists the rest) and `cabal run parun -- bench` (`-p SUBSTRING`
+and `--help` lists the rest) and `cabal run parun-benchmark --` (`-p SUBSTRING`
 selects benchmarks and repeats, `--json FILE` writes the results).
 
 `parun completion SHELL` prints tab completion for `bash`, `zsh` or `fish`,

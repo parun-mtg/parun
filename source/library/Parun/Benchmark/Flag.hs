@@ -1,6 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | `parun bench`'s command line, loosely parsed: each flag with its argument
+-- | `parun-benchmark`'s command line, loosely parsed: each flag with its argument
 -- as given, checked only as 'Parun.Benchmark.Config.fromFlags' reads it.
 module Parun.Benchmark.Flag where
 
@@ -27,7 +27,7 @@ flags =
   ]
 
 usage :: String
-usage = GetOpt.usageInfo "usage: parun bench [OPTION...]" flags
+usage = GetOpt.usageInfo "usage: parun-benchmark [OPTION...]" flags
 
 -- | The flags on a command line; throws at its first argument, unknown option
 -- or option missing its argument.

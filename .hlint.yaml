@@ -131,7 +131,7 @@
 # its list. "Parun.*Spec" is the test layer's, so the other layers' top-level
 # specs and Parun.Spec match it as importers too.
 - modules:
-  # benchmark: The benchmark suite, run by `parun bench`.
+  # benchmark: The benchmark suite, run by `parun-benchmark`.
   - {name: &benchmark [Parun.Benchmark.**], within: *benchmark}
   # browser: The web client's browser half: the JavaScript FFI that runs a web app on
   #   the page. Only the wasm backend has that FFI.
@@ -151,7 +151,7 @@
   - {name: &entropy [Parun.Entropy.**, Parun.EntropySpec], within: *entropy}
   # exceptions: The catalog of every exception Parun can throw, and nothing else.
   - {name: &exceptions [Parun.Exceptions.**], within: *exceptions}
-  # executable: Every entry point the package has, behind one dispatch. The `parun` target is
+  # executable: Every entry point a release ships, behind one dispatch. The `parun` target is
   #   a thin wrapper around it.
   - {name: &executable [Parun.Executable.**], within: *executable}
   # extra: Quality of life improvements for packages Parun doesn't own, in the spirit of
@@ -188,7 +188,7 @@
   # spec: An abstract testing interface, similar to the heck package. Only depends on
   #   base which lets every other layer to afford to expose their specs.
   - {name: &spec [Parun.Spec.**], within: *spec}
-  # test: The test suite, run by `parun test`.
+  # test: The test suite, run by `parun-test-suite`.
   - {name: &test [Parun.Cards, Parun.Support, Parun.Test.**, "Parun.*Spec"], within: *test}
   # trustworthy: Trustworthy wrappers, one per external module its package does not mark Safe
   #   or Trustworthy, re-exporting only what Parun uses.
@@ -242,7 +242,6 @@
   - {name: *exceptions, within: *entropy}
   - {name: *extra, within: *entropy}
   # What executable imports.
-  - {name: *benchmark, within: *executable}
   - {name: *codec, within: *executable}
   - {name: *command_line, within: *executable}
   - {name: *exceptions, within: *executable}
@@ -255,7 +254,6 @@
   - {name: *registry, within: *executable}
   - {name: *scenario, within: *executable}
   - {name: *slug, within: *executable}
-  - {name: *test, within: *executable}
   - {name: *trustworthy, within: *executable}
   - {name: *types, within: *executable}
   # What interpreter imports.
@@ -366,5 +364,7 @@
   #   test suite, never the code under test.
   - {name: *spec, within: ["**.*Spec", Parun.CodecSpec.**, Parun.Support, Parun.Test.**]}
   # The executables' Main modules.
+  - {name: *benchmark, within: [Main]}
   - {name: *executable, within: [Main]}
+  - {name: *test, within: [Main]}
   - {name: *browser, within: [Exports]}
