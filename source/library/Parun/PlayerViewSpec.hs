@@ -38,6 +38,8 @@ import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Mint as Mint
 import qualified Parun.Engine.Event.Reveal as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Monarch as Monarch
+import qualified Parun.Engine.Phasing as Phasing
 import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replay as Replay
@@ -62,6 +64,7 @@ import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
+import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
 import qualified Parun.Types.Card as Card
@@ -115,6 +118,7 @@ import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
+import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
@@ -132,6 +136,7 @@ import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackedAbility as StackedAbility
@@ -523,6 +528,87 @@ spec s registry = Spec.describe s "PlayerView" $ do
         let destroyed = S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [ringOid])
         Spec.assertEqWith s "while the Ring lives, the Giant links to it" (fmap ObjectView.links (held exiled)) [Seq.singleton (ObjectLink.ExiledWith ringOid)]
         Spec.assertEqWith s "once it has left, the Giant, still in exile, links to nothing" (fmap ObjectView.links (held destroyed)) [Seq.empty]
+  -- Palace Jailer's exile names no object, so it is an event on the card's
+  -- sheet and not a link.
+  Spec.it s "CR 610.3 a creature Palace Jailer exiled says an opponent's crowning returns it" $ do
+    plains <- S.printingOf s registry "Plains"
+    jailer <- S.printingOf s registry "Palace Jailer"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (victim, withGiant) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (spell, staged) = S.addHandCard jailer S.alice (S.landsFor plains S.alice 4 withGiant)
+        aimed = (== Just victim) . Recipient.objectOf
+        jailed = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
+        freed = S.runPure S.identityAnswer (Monarch.crown Crown.Monarch S.bob jailed) Engine.settleForPriority
+    case fmap ObjectView.object (foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor S.bob jailed))) of
+      [prisoner] -> do
+        Foldable.for_ [S.alice, S.bob] $ \pid -> do
+          Spec.assertEqWith s (seatWords pid <> "what returns it") (awaitingOf pid jailed prisoner) (Just (AwaitedEvent.OpponentCrowned S.alice))
+          Spec.assertEqWith s (seatWords pid <> "its sheet") (comebacks pid jailed) [Text.pack "Returns when an opponent of Player 1 becomes the monarch"]
+          Spec.assertEqWith s (seatWords pid <> "CR 726 once bob is the monarch, no sheet says so") (comebacks pid freed) []
+        Spec.assertEqWith s "the Giant is back" (Foldable.length (permanentsNamed "Hill Giant" freed)) 1
+      held -> Spec.assertFailure s ("one card should be exiled: " <> show held)
+  -- Oubliette's phase-out is the link Banisher Priest's exile is, worded for
+  -- a phase-in on both ends.
+  Spec.it s "CR 610.4 a creature Oubliette phased out links to it until Oubliette leaves" $ do
+    swamp <- S.printingOf s registry "Swamp"
+    oubliette <- S.printingOf s registry "Oubliette"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (victim, withGiant) = S.addPermanent giant S.bob (Setup.emptyGame S.bothPlayers)
+        (spell, staged) = S.addHandCard oubliette S.alice (S.landsFor swamp S.alice 3 withGiant)
+        aimed = (== Just victim) . Recipient.objectOf
+        phased = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
+    case permanentsNamed "Oubliette" phased of
+      [holder] -> do
+        linkedBoth s phased victim (ObjectLink.ReturnsWhenLeaves holder) "Phases in when Oubliette leaves the battlefield" "Phases in when it leaves the battlefield: Hill Giant"
+        let away = Phasing.phaseOut (PhasedOut.Directly S.alice) holder phased
+            left = destroying holder phased
+            back = S.runPure S.identityAnswer left Engine.settleForPriority
+        Foldable.for_ [S.alice, S.bob] $ \pid -> do
+          Spec.assertEqWith s (seatWords pid <> "CR 702.26d Oubliette phased out has not left") (linksOf pid away victim) [ObjectLink.ReturnsWhenLeaves holder]
+          Spec.assertEqWith s (seatWords pid <> "CR 400.7 Oubliette gone and the Giant not yet back, it links to nothing") (linksOf pid left victim) []
+          Spec.assertEqWith s (seatWords pid <> "once it phases in, no sheet says so") (comebacks pid back) []
+        Spec.assertBool s (Set.member victim (GameState.battlefield back)) "the Giant is back"
+      held -> Spec.assertFailure s ("one Oubliette should be on the battlefield: " <> show held)
+  Spec.it s "CR 610.4 a creature Unyaro phased out says a planeswalk phases it in" $ do
+    let stocked pid plane = (S.playerSetup pid) {Seat.library = Seq.fromList (replicate 3 (S.cardSetup "Forest")), Seat.sideDecks = Map.singleton SideDeck.Planar (Seq.singleton (S.cardSetup plane))}
+        setup =
+          S.board
+            ( (stocked S.alice "Unyaro") {Seat.battlefield = Seq.singleton (S.aliased "bears" (S.cardSetup "Grizzly Bears")), Seat.command = Seq.singleton (S.cardSetup "Tazeem")}
+                :| [(stocked S.bob "Panopticon") {Seat.battlefield = Seq.fromList [S.settled "lions" "Savannah Lions", (S.settled "pacifism" "Pacifism") {Placement.attached = Just (Label.MkLabel (Text.pack "lions")), Placement.controller = Just (Label.MkLabel (Text.pack "alice"))}]}]
+            )
+            S.alice
+            S.precombatMain
+        walking pid =
+          [ S.on S.precombatMain pid (Move.Take (Taking.MkTaking (Text.pack "RollPlanarDie") Choices.none)),
+            S.on S.precombatMain pid (Move.Answer (Answer.MkAnswer (Text.pack "RollDie") (Reply.Number 6) False))
+          ]
+        throughTurn number = do
+          now <- State.gets (TurnRegisters.turnNumber . GameState.turn)
+          Monad.when (now <= number) (Engine.runStep *> throughTurn number)
+        line = Text.pack "Phases in when a player planeswalks"
+    away <- S.play s registry setup (S.turn 1 (walking S.alice)) (throughTurn 1)
+    back <- S.play s registry setup (S.turn 1 (walking S.alice) <> S.turn 2 (walking S.bob)) (throughTurn 2)
+    -- The row The City on the Edge of Forever's token leaves by holding the
+    -- phase-in (CR 101.2).
+    let held = away {GameState.phasedOut = fmap (\row -> case row of PhasedOut.Until pid _ status -> PhasedOut.Until pid Nothing status; _ -> row) (GameState.phasedOut away)}
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      Spec.assertEqWith
+        s
+        (seatWords pid <> "each creature waits for a planeswalk, and the Aura riding on one (CR 702.26g) for nothing of its own")
+        (List.sort (fmap (\o -> (Wording.cardName o, ObjectView.awaiting o)) (PlayerView.Type.phasedOut (PlayerView.viewFor pid away))))
+        [(Text.pack "Grizzly Bears", Just AwaitedEvent.Planeswalked), (Text.pack "Pacifism", Nothing), (Text.pack "Savannah Lions", Just AwaitedEvent.Planeswalked)]
+      Spec.assertEqWith s (seatWords pid <> "their sheets") (comebacks pid away) [line, line]
+      Spec.assertEqWith s (seatWords pid <> "a phase-in that was held waits for nothing") (comebacks pid held) []
+      Spec.assertEqWith s (seatWords pid <> "once bob planeswalks, no sheet says so") (comebacks pid back) []
+    Spec.assertEqWith s "the Bears are back" (Foldable.length (permanentsNamed "Grizzly Bears" back)) 1
+  Spec.it s "CR 607.2n a card exiled before the game says which cards it was exiled with" $ do
+    let exiled = [(S.aliased "bolt" (S.cardSetup "Lightning Bolt")) {Placement.exiledWith = Just (CardName.MkCardName (Text.pack "Arcane Savant"))}, S.aliased "growth" (S.cardSetup "Giant Growth")]
+    built <- S.buildBoardOrFail s registry (S.board ((S.playerSetup S.alice) {Seat.exile = Seq.fromList exiled} :| [S.playerSetup S.bob]) S.alice S.precombatMain)
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      let view = PlayerView.viewFor pid (Staged.state built)
+          held = foldMap SeatView.exile (seatOf S.alice view)
+      Spec.assertEqWith s (seatWords pid <> "the Bolt by name, and the Growth by none") (fmap (\o -> (Wording.cardName o, ObjectView.exiledBeforeGame o)) held) [(Text.pack "Lightning Bolt", Just (CardName.MkCardName (Text.pack "Arcane Savant"))), (Text.pack "Giant Growth", Nothing)]
+      Spec.assertEqWith s (seatWords pid <> "their sheets") (filter (Text.isPrefixOf (Text.pack "Exiled")) (foldMap (Web.Card.status Wording.unnamed Map.empty view) held)) [Text.pack "Exiled before the game with cards named Arcane Savant"]
   -- CR 702.75a / 406.3: hideaway's face-down card keeps its link, and the
   -- land names it only as a face-down card to a seat that may not look at it.
   Spec.it s "CR 702.75a a card hidden by Windbrisk Heights links to it, and bob's view of the land names it only as face down" $ do
@@ -1710,6 +1796,25 @@ linkedBoth s gs dependent link mine theirs =
 -- The links `pid`'s view shows on `oid`.
 linksOf :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [ObjectLink.ObjectLink]
 linksOf pid gs oid = foldMap (Foldable.toList . ObjectView.links) (Map.lookup oid (Wording.objects (PlayerView.viewFor pid gs)))
+
+-- The event `pid`'s view says `oid` waits for.
+awaitingOf :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe AwaitedEvent.AwaitedEvent
+awaitingOf pid gs oid = Map.lookup oid (Wording.objects (PlayerView.viewFor pid gs)) >>= ObjectView.awaiting
+
+-- Every sheet line in `pid`'s view saying what brings an object back.
+comebacks :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
+comebacks pid gs =
+  let view = PlayerView.viewFor pid gs
+      isComeback line = Foldable.any (\start -> Text.isPrefixOf (Text.pack start) line) ["Returns when", "Phases in when"]
+   in filter isComeback (foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.elems (Wording.objects view)))
+
+-- The permanents of that name, none phased out.
+permanentsNamed :: String -> GameState.GameState -> [ObjectId.ObjectId]
+permanentsNamed name gs = filter (\oid -> Set.member (CardName.MkCardName (Text.pack name)) (Projection.namesOf oid gs)) (Set.toList (GameState.battlefield gs))
+
+-- A seat, as a failing assertion names it.
+seatWords :: PlayerId.PlayerId -> String
+seatWords pid = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
 
 -- `oid` destroyed, nothing after it resolved.
 destroying :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

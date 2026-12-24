@@ -7,6 +7,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
+import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cost as Cost
@@ -81,6 +82,10 @@ data ObjectView = MkObjectView
     chosen :: ObjectChoices.ObjectChoices,
     -- | Its relations to other objects (Parun.Engine.PlayerView.objectLinks), carried on this end only, a pairing on both; a seat inverts the rest for the other.
     links :: Seq.Seq ObjectLink.ObjectLink,
+    -- | CR 610.3 / 610.4: the event naming no object that returns it or phases it in.
+    awaiting :: Maybe AwaitedEvent.AwaitedEvent,
+    -- | CR 607.2n: the name of the cards it was exiled with before the game.
+    exiledBeforeGame :: Maybe CardName.CardName,
     -- | CR 903.8: what a commander in the command zone costs its owner beyond its mana cost, Nothing for anything untaxed.
     commanderTax :: Maybe (Cost.Cost Keyword.Keyword)
   }
