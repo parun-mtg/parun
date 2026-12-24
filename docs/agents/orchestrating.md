@@ -106,8 +106,8 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    behind an open issue elsewhere.
 
    Every issue it files is a sub-issue of the tracker, written per "Writing
-   an issue". Classify cheaply: start from `parun read --set SET --out
-   DIR`'s rejections, judge whether the DSL expresses the blocking passage (a
+   an issue". Classify cheaply: start from `parun read --set SET
+   --no-sharing --out DIR`'s rejections, judge whether the DSL expresses the blocking passage (a
    pool card using it is the evidence), and Scryfall-verify only the
    capability cards. Batch 1 takes every card using a shape no pool card
    has yet (an ability word, a token, a keyword's wording) that another of

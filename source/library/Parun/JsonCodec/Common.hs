@@ -97,6 +97,12 @@ parseKeeping under kept =
       member key = Just (if key == under then Value.Array <$> Array.decode (blanks element) else Value.decode)
    in parseAs (blanks (keyed member))
 
+-- | 'parse', an object keeping only the members these keys name, the rest
+-- passed over as 'parseKeeping' does.
+parseMembers :: Set.Set Text.Text -> Text.Text -> Either Text.Text Value.Value
+parseMembers kept =
+  parseAs (Array.decodeBlanks *> fmap Value.Object (Object.decodeKeyed Value.skip (\key -> if Set.member key kept then Just Value.decode else Nothing)) <* Array.decodeBlanks)
+
 -- Extraction -----------------------------------------------------------------
 
 asObject :: Value.Value -> Either Text.Text [Pair.Pair Value.Value]

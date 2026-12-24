@@ -4,7 +4,6 @@
 -- sequential test over deals played twice, the change in each seat in turn.
 module Parun.Play.Ab where
 
-import qualified Control.Concurrent as Concurrent
 import qualified Control.Exception as Exception
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
@@ -24,6 +23,7 @@ import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.CommandLine as CommandLine
 import qualified Parun.DeckList as DeckList
+import qualified Parun.Extra.Concurrent as Concurrent
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
@@ -204,8 +204,5 @@ kept path settings expected play = do
 -- done; the first to throw throws here.
 atOnce :: [IO a] -> IO [a]
 atOnce actions = do
-  running <- Traversable.for actions $ \action -> do
-    done <- Concurrent.newEmptyMVar
-    done <$ Monad.void (Concurrent.forkIO (Exception.try action >>= Concurrent.putMVar done))
-  results <- traverse Concurrent.takeMVar running
+  results <- Concurrent.started (Foldable.length actions) (fmap Exception.try actions) >>= sequenceA
   traverse (either (\problem -> Exception.throwIO (problem :: Exception.SomeException)) pure) results

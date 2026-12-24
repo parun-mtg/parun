@@ -11,6 +11,7 @@ import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -40,6 +41,7 @@ import qualified Parun.CommandLine.Scenario.Config as Scenario.Config
 import qualified Parun.CommandLine.Scenario.Flag as Scenario.Flag
 import qualified Parun.DeckList as DeckList
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
+import qualified Parun.Extra.Concurrent as Concurrent
 import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Ingest as Ingest
@@ -328,7 +330,7 @@ readCommand :: (Stack.HasCallStack) => [String] -> IO ()
 readCommand arguments = do
   config <- CommandLine.configured Read.Flag.usage Read.Config.help (Read.Flag.fromArguments arguments >>= uncurry Read.Config.fromFlags >>= CommandLine.withData Read.Config.help Read.Config.dataRoot)
   Foldable.for_ (Read.Config.candidates config) $ \candidates ->
-    readCards (Read.Config.dataRoot config) candidates (Read.Config.out config) (Read.Config.set config) (Read.Config.names config)
+    readCards (Read.Config.dataRoot config) candidates (Read.Config.out config) (Read.Config.set config) (Read.Config.sharing config) (Read.Config.names config)
 
 -- | Reads the named cards, or a set's, from their Oracle text (#14021), which
 -- CANDIDATES (script/ingest/candidates.jq's output) supplies with their printed
@@ -339,9 +341,11 @@ readCommand arguments = do
 -- stands for the names FILE lists, one a line. Each card rejected is named on
 -- stderr with why: the passage not read, or read two ways. Each card accepted is
 -- listed with its abilities, each marked new or named with a pool card that
--- shares its wording.
-readCards :: DataRoot.DataRoot -> FilePath -> Maybe FilePath -> Maybe Text.Text -> [Text.Text] -> IO ()
-readCards dataRoot candidatesPath out set requested =
+-- shares its wording; with --no-sharing, by name alone. As many threads as the
+-- runtime has capabilities read the cards, which are reported and written in the
+-- order of their names.
+readCards :: DataRoot.DataRoot -> FilePath -> Maybe FilePath -> Maybe Text.Text -> Bool -> [Text.Text] -> IO ()
+readCards dataRoot candidatesPath out set shares requested =
   let inSet code value = do
         fields <- Common.asObject value
         name <- Common.field "name" fields >>= Common.asText
@@ -351,14 +355,15 @@ readCards dataRoot candidatesPath out set requested =
    in do
         contents <- readUtf8 candidatesPath
         let parsed = do
-              fields <- Common.parse contents >>= Common.asObject
+              fields <- Common.parseMembers (Set.fromList (fmap Text.pack ["cards", "texts"])) contents >>= Common.asObject
               known <- Common.field "texts" fields >>= Ingest.texts
               records <- Common.field "cards" fields >>= Common.asArray
               printed <- case set of
                 Nothing -> Right []
                 Just code -> fmap Foldable.concat (traverse (inSet code) records)
               named <- traverse (\record -> fmap (\name -> (name, Ingest.printedFaces record)) (Common.asObject record >>= Common.field "name" >>= Common.asText)) records
-              pure (known, Map.fromList named, printed)
+              -- Lazy, so that only the cards asked for are read.
+              pure (known, Map.Lazy.fromList named, printed)
         case parsed of
           Left problem -> do
             TextIO.hPutStrLn IO.stderr (Text.pack (candidatesPath <> ": ") <> problem)
@@ -366,13 +371,19 @@ readCards dataRoot candidatesPath out set requested =
           Right (known, records, printed) -> do
             listed <- traverse (\name -> maybe (pure [name]) (fmap (filter (not . Text.null) . Text.lines) . readUtf8 . Text.unpack) (Text.stripPrefix (Text.pack "@") name)) requested
             let root = Registry.rootIn dataRoot
-            outcomes <- traverse (readOne root out known records) (Set.toList (Set.fromList (Foldable.concat listed <> printed)))
+            threads <- Concurrent.capabilities
+            let names = Set.toList (Set.fromList (Foldable.concat listed <> printed))
+            waits <- Concurrent.started threads (fmap (readOne known records) names)
+            outcomes <- Monad.zipWithM (\name wait -> wait >>= settleOne root out name) names waits
             let (rejected, accepted) = Either.partitionEithers outcomes
                 tally f xs = List.sortOn (negate . snd) (Map.toList (Map.fromListWith (+) (fmap (\x -> (f x, 1 :: Int)) xs)))
-            pool <- if Foldable.null accepted then pure [] else fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
             putStrLn $ "read: " <> show (Foldable.length accepted)
             Foldable.traverse_ (\(kind, n) -> putStrLn ("  " <> kind <> ": " <> show n)) (tally fst accepted)
-            Foldable.traverse_ (TextIO.putStrLn . sharing (worded pool) . snd) accepted
+            if shares && not (Foldable.null accepted)
+              then do
+                pool <- fmap (Maybe.mapMaybe (either (const Nothing) Just . snd)) (Registry.loadRoot root)
+                Foldable.traverse_ (TextIO.putStrLn . sharing (worded pool) . snd) accepted
+              else Foldable.traverse_ (TextIO.putStrLn . wholeName . snd) accepted
             putStrLn $ "rejected: " <> show (Foldable.length rejected)
             -- The words before a reason's colon.
             Foldable.traverse_ (\(reason, n) -> TextIO.putStrLn (Text.pack "  " <> reason <> Text.pack (": " <> show n))) (tally (Text.takeWhile (/= ':')) rejected)
@@ -422,16 +433,23 @@ sharing byWording card =
         others -> Text.pack "  shared with " <> Text.intercalate (Text.pack ", ") (take 3 others) <> Text.pack ": " <> wording
    in Text.unlines (name : fmap line (abilitiesOf card))
 
--- What became of one card: Right with what was done and the card, or Left
--- with why not.
-readOne :: FilePath -> Maybe FilePath -> (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Text.Text -> IO (Either Text.Text (String, Card.Type.Card))
-readOne root out known records name =
+-- One card read in full, with its file's bytes, or why not.
+readOne :: (Map.Map (Text.Text, Text.Text) (Set.Set Text.Text), Map.Map Text.Text Text.Text) -> Map.Map Text.Text (Either Text.Text [(Face.Face Card.Type.Card, Maybe Text.Text, Maybe Text.Text)]) -> Text.Text -> IO (Either Text.Text (Card.Type.Card, ByteString.ByteString))
+readOne known records name =
   case Maybe.fromMaybe (Left (Text.pack "not in CANDIDATES")) (Map.lookup name records) >>= Reading.card >>= Ingest.stamp known of
+    Left reason -> fmap Left (Exception.evaluate reason)
+    Right card -> fmap (\bytes -> Right (card, bytes)) (Exception.evaluate (cardBytes card))
+
+-- What became of one card read, or not: Right with what was done and the card,
+-- or Left with why not.
+settleOne :: FilePath -> Maybe FilePath -> Text.Text -> Either Text.Text (Card.Type.Card, ByteString.ByteString) -> IO (Either Text.Text (String, Card.Type.Card))
+settleOne root out name outcome =
+  case outcome of
     Left reason -> do
       TextIO.hPutStrLn IO.stderr (name <> Text.pack ": " <> reason)
       pure (Left reason)
-    Right card -> fmap (fmap (\done -> (done, card))) $ case out of
-      Just dir -> Right "written" <$ writeCard (Registry.cardPath dir (Registry.filedAs card)) card
+    Right (card, bytes) -> fmap (fmap (\done -> (done, card))) $ case out of
+      Just dir -> Right "written" <$ ByteString.writeFile (Registry.cardPath dir (Registry.filedAs card)) bytes
       Nothing -> do
         let file = Registry.cardPath root (Registry.filedAs card)
         exists <- Directory.doesFileExist file
@@ -441,7 +459,7 @@ readOne root out known records name =
             if existing == Right card
               then pure (Right "already in the pool, agreeing")
               else Right "already in the pool, differing" <$ IO.hPutStrLn IO.stderr (file <> ": differs from what its text says; the pool's file is kept")
-          else Right "written" <$ writeCard file card
+          else Right "written" <$ ByteString.writeFile file bytes
 
 -- Right True for a card written, Right False for one the pool already holds.
 ingestOne :: FilePath -> Value.Value -> IO (Either Text.Text Bool)
@@ -499,7 +517,11 @@ reportMarkers (added, removed) = do
   Foldable.traverse_ (putStrLn . ("  - " <>)) removed
 
 writeCard :: FilePath -> Card.Type.Card -> IO ()
-writeCard file = ByteString.writeFile file . Encoding.encodeUtf8 . Common.render . Codec.encode Card.codec
+writeCard file = ByteString.writeFile file . cardBytes
+
+-- A card's file, whole.
+cardBytes :: Card.Type.Card -> ByteString.ByteString
+cardBytes = Encoding.encodeUtf8 . Common.render . Codec.encode Card.codec
 
 -- | `parun schema`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'schema'.

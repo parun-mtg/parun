@@ -15,7 +15,7 @@ spec s =
    in Spec.describe s "Parun.CommandLine.Read.Flag" $ do
         Spec.describe s "fromArguments" $ do
           Spec.it s "reads each flag, in order, its argument as given, anywhere among the positionals" $
-            Spec.assertEq s (parsed ["c.json", "--set", "LEA", "Shock", "--out=dir", "--data", "d", "-h", "--no-help", "@names.txt"]) (Right ([Flag.Set "LEA", Flag.Out "dir", Flag.Data "d", Flag.Help True, Flag.Help False], ["c.json", "Shock", "@names.txt"]))
+            Spec.assertEq s (parsed ["c.json", "--set", "LEA", "Shock", "--out=dir", "--data", "d", "-h", "--no-help", "--no-sharing", "--sharing", "@names.txt"]) (Right ([Flag.Set "LEA", Flag.Out "dir", Flag.Data "d", Flag.Help True, Flag.Help False, Flag.Sharing False, Flag.Sharing True], ["c.json", "Shock", "@names.txt"]))
           Spec.it s "reads a name beginning with - after a --" $
             Spec.assertEq s (parsed ["c.json", "--", "-Odd Name"]) (Right ([], ["c.json", "-Odd Name"]))
           Spec.it s "reads nothing from nothing" $

@@ -81,9 +81,9 @@ printed value = do
     Nothing -> Right []
     Just (Value.Null _) -> Right []
     Just v -> Common.asArray v >>= traverse Common.asText >>= traverse colour
-  supertypes <- words' "supertypes" >>= traverse (enumWord "supertype")
-  types <- words' "types" >>= traverse (enumWord "type")
-  subtypes <- words' "subtypes" >>= traverse (enumWord "subtype")
+  supertypes <- words' "supertypes" >>= traverse (enumWord supertypeWords "supertype")
+  types <- words' "types" >>= traverse (enumWord typeWords "type")
+  subtypes <- words' "subtypes" >>= traverse (enumWord subtypeWords "subtype")
   power <- nullable "power"
   toughness <- nullable "toughness"
   text <- fmap (Maybe.fromMaybe Text.empty) (nullable "text")
@@ -225,15 +225,27 @@ payloaded line =
 -- | A type-line word as the enumerated constructor it spells: words joined and
 -- everything but letters dropped, so "Assembly-Worker" is AssemblyWorker and
 -- "Urza's" is Urzas.
-enumWord :: (Bounded a, Enum a, Show a) => String -> Text.Text -> Either Text.Text a
-enumWord kind word =
+enumWord :: Map.Map String a -> String -> Text.Text -> Either Text.Text a
+enumWord known kind word =
   let spelled = Foldable.concatMap (filter Char.isAlpha . capitalise . Text.unpack) (Text.split (\y -> Foldable.elem y (" -" :: String)) word)
       capitalise s = case s of
         c : rest -> Char.toUpper c : rest
         [] -> []
-   in case filter ((== spelled) . show) [minBound .. maxBound] of
-        [x] -> Right x
-        _ -> Left (Text.pack (kind <> ": ") <> word)
+   in maybe (Left (Text.pack (kind <> ": ") <> word)) Right (Map.lookup spelled known)
+
+-- | Every constructor by its spelling, for 'enumWord'.
+spellings :: (Bounded a, Enum a, Show a) => Map.Map String a
+spellings = Map.fromList (fmap (\x -> (show x, x)) [minBound .. maxBound])
+
+-- Each table is built once.
+supertypeWords :: Map.Map String Supertype.Supertype
+supertypeWords = spellings
+
+typeWords :: Map.Map String CardType.CardType
+typeWords = spellings
+
+subtypeWords :: Map.Map String Subtype.Subtype
+subtypeWords = spellings
 
 -- | A color indicator's letter (CR 204, CR 105.1).
 colour :: Text.Text -> Either Text.Text Color.Color

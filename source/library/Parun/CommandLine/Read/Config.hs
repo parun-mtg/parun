@@ -15,12 +15,14 @@ import qualified Parun.CommandLine.Read.Flag as Flag
 import qualified Parun.Types.DataRoot as DataRoot
 
 -- | The candidates file (absent only when the usage is asked for), where to
--- write the cards accepted, the set whose cards to read, the names and @FILEs naming the others, the data directory, and
--- whether to print the usage instead.
+-- write the cards accepted, the set whose cards to read, whether to say which
+-- pool cards share an accepted ability's wording, the names and @FILEs naming
+-- the other cards, the data directory, and whether to print the usage instead.
 data Config = MkConfig
   { candidates :: Maybe FilePath,
     out :: Maybe FilePath,
     set :: Maybe Text.Text,
+    sharing :: Bool,
     names :: [Text.Text],
     dataRoot :: DataRoot.DataRoot,
     help :: Bool
@@ -29,7 +31,7 @@ data Config = MkConfig
 
 -- | The config of a command line with no flags and no argument.
 initial :: Config
-initial = MkConfig {candidates = Nothing, out = Nothing, set = Nothing, names = [], dataRoot = CommandLine.defaultData, help = False}
+initial = MkConfig {candidates = Nothing, out = Nothing, set = Nothing, sharing = True, names = [], dataRoot = CommandLine.defaultData, help = False}
 
 -- | The config the flags ask for, each in turn over 'initial', reading the
 -- file and then the names from the positional arguments; throws when the file
@@ -48,6 +50,7 @@ applyFlag config flag = case flag of
   Flag.Help b -> pure config {help = b}
   Flag.Out d -> pure config {out = Just d}
   Flag.Set c -> pure config {set = Just $ Text.pack c}
+  Flag.Sharing b -> pure config {sharing = b}
 
 -- | `parun read` as tab completion sees it.
 command :: Command.Command
