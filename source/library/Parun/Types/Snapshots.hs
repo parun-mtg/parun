@@ -122,11 +122,11 @@ data Snapshots state = MkSnapshots
     -- condition, its slots baked. Written by Parun.Engine.WaitingPeriod.sample
     -- and read by Parun.Engine.Expiry.arm.
     waitingPeriods :: !(Map.Map ObjectId.ObjectId (Map.Map Condition.Condition WaitingPeriod.WaitingPeriod)),
-    -- | CR 400.2: by each card in a hand, the latest sight of it there of each
+    -- | CR 400.2: by each card that is or was in a hand, the latest sight of it there of each
     -- other player a standing effect, control of its owner (CR 724.4) or a team
     -- (CR 810.5) has shown it to. Written by
-    -- Parun.Engine.Event.Reveal.settleShown, dropped as the card leaves, and
-    -- read by Parun.Engine.PlayerView.knownHand.
+    -- Parun.Engine.Event.Reveal.settleShown and read by
+    -- Parun.Engine.PlayerView.knownHand.
     handSights :: !(Map.Map ObjectId.ObjectId (Map.Map PlayerId.PlayerId HandSight.HandSight))
   }
   deriving (Eq, Ord, Show)

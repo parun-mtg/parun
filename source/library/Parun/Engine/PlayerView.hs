@@ -76,6 +76,7 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnWatch as ReturnWatch
+import qualified Parun.Types.RevealCause as RevealCause
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
@@ -184,57 +185,97 @@ seatView pid gs seat = do
         SeatView.commanderDamage = Commander.commanderDamageTo seat gs
       }
 
--- | CR 400.2: the cards in `seat`'s hand that `pid` cannot see now but saw
--- there earlier in this game: revealed (CR 701.20a), looked at (CR 701.20e),
--- put there in the open or shown by what logs no event (Snapshots.handSights),
--- as what they are now (CR 400.7). Read newest event first, up to the latest
--- card to leave that hand unseen, which may be any card known before it: only
--- what `pid` witnessed or saw and that a hidden card left reach the answer,
--- never which one it was.
+-- | CR 400.2: the cards in `seat`'s hand that `pid` cannot see now but is sure
+-- are there, having seen them in this game: revealed (CR 701.20a), looked at (CR
+-- 701.20e), put there in the open or shown by what logs no event
+-- (Snapshots.handSights), as what they are now (CR 400.7). Read oldest event
+-- first, from the latest card to leave that hand unseen, which may be any card
+-- known before it.
+--
+-- `pid` can't tell two copies apart, of one printing and last seen alike, unless
+-- shown them together, so a copy leaving in the open is one fewer known,
+-- whichever it was
+-- (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
+--
+-- A copy that leaves changed by an effect begun since the sighting is not
+-- matched to it: not implemented (#15363).
 knownHand :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectView.ObjectView]
 knownHand pid gs seat =
   let held = Game.zoneMembers Zone.Hand seat gs
-      unseen = Set.fromList (filter (\oid -> Visibility.sees pid oid gs /= Visibility.Type.Visible) held)
+      hidden = Set.fromList (filter (\oid -> Visibility.sees pid oid gs /= Visibility.Type.Visible) held)
       newestFirst = foldMap (Foldable.toList . Seq.reverse) (Turn.eventsThisTurn gs : fmap PastTurn.events (Foldable.toList (Seq.reverse (History.pastTurns (GameState.history gs)))))
+      witnessed logged = Visibility.witnessed pid logged == Visibility.Type.Visible
       -- An owner no record gives may be this seat.
       ofSeat oid = maybe True (== seat) (Game.liveOrLastKnown Object.owner LastKnown.owner oid gs)
-      sights = Map.mapMaybe (Map.lookup pid) (Map.restrictKeys (Snapshots.handSights (GameState.snapshots gs)) unseen)
-      sighted = fmap HandSight.characteristics . Map.restrictKeys sights
-      -- `sought` are the cards nothing newer has settled.
-      go known sought events = case events of
-        logged : older
-          | later <- Map.keysSet (Map.filter ((> LoggedEvent.group logged) . HandSight.before) (Map.restrictKeys sights sought)),
-            not (Set.null later) ->
-              go (Map.union known (sighted later)) (Set.difference sought later) events
-          | not (Set.null sought) ->
-              let saw = Visibility.witnessed pid logged == Visibility.Type.Visible
-                  showing oid characteristics
-                    | saw && Set.member oid sought = go (Map.insert oid characteristics known) (Set.delete oid sought) older
-                    | otherwise = go known sought older
-               in case LoggedEvent.event logged of
-                    GameEvent.Revealed revealed -> showing (Revealed.card revealed) (Revealed.characteristics revealed)
-                    GameEvent.Looked looked -> showing (Looked.card looked) (Looked.characteristics looked)
-                    GameEvent.Moved moved
-                      | not saw && ZoneChange.from (Moved.change moved) == Zone.Hand && Foldable.any ofSeat (Moved.departures moved) -> known
-                      | otherwise ->
-                          -- Nothing before a card's arrival names it.
-                          let arrived = Set.intersection sought (Set.fromList (Foldable.toList (Moved.arrivals moved)))
-                              learned = if saw then Map.fromSet (arrivedAs moved) arrived else Map.empty
-                           in go (Map.union known learned) (Set.difference sought arrived) older
-                    GameEvent.LeftTheGame left
-                      | not saw && LeftTheGame.from left == Zone.Hand && ofSeat (LeftTheGame.object left) -> known
-                    _ -> go known sought older
+      leaving logged = case LoggedEvent.event logged of
+        GameEvent.Moved moved | ZoneChange.from (Moved.change moved) == Zone.Hand -> filter ofSeat (Foldable.toList (Moved.departures moved))
+        GameEvent.LeftTheGame left | LeftTheGame.from left == Zone.Hand -> filter ofSeat [LeftTheGame.object left]
+        _ -> []
+      (since, cleared) = break (\logged -> not (witnessed logged) && not (Foldable.null (leaving logged))) newestFirst
+      -- Every card in the hand at some time since.
+      members = Set.fromList (held <> foldMap leaving since)
+      sights =
+        Map.fromListWith Map.union $ do
+          (oid, sight) <- Map.toList (Map.mapMaybe (Map.lookup pid) (Map.restrictKeys (Snapshots.handSights (GameState.snapshots gs)) members))
+          Monad.guard (Foldable.all ((< HandSight.before sight) . LoggedEvent.group) (Maybe.listToMaybe cleared))
+          pure (HandSight.before sight, Map.singleton oid (False, seenAs oid (HandSight.characteristics sight)))
+      -- What a player tells a card by: its printing and its characteristics.
+      seenAs oid characteristics = (Game.liveOrLastKnown Object.source LastKnown.source oid gs, characteristics)
+      -- The cards an event showed in the hand, and whether each had just been
+      -- drawn, so is none seen before.
+      showing logged = case LoggedEvent.event logged of
+        _ | not (witnessed logged) -> Map.empty
+        GameEvent.Revealed revealed -> shownAs (Revealed.card revealed) (asDrawn (Revealed.cause revealed)) (Revealed.characteristics revealed)
+        GameEvent.Looked looked -> shownAs (Looked.card looked) False (Looked.characteristics looked)
+        _ -> Map.empty
+      shownAs oid drawn characteristics = if Set.member oid members then Map.singleton oid (drawn, seenAs oid characteristics) else Map.empty
+      asDrawn cause = case cause of
+        RevealCause.ForMiracle _ -> True
+        RevealCause.AsDrawnUnder _ -> True
+        RevealCause.Ordinary -> False
+        RevealCause.LeavingFaceDown -> False
+        RevealCause.LeavingFaceDownComponent -> False
+        RevealCause.FaceDownSpell -> False
+      -- Of several copies, the last to reach the hand.
+      twinIn known seen = fmap fst (Map.lookupMax (Map.filter (== seen) known))
+      -- Cards shown together. One not known by its id may be a known copy that
+      -- is not among them.
+      look known shown =
+        let place acc (oid, (drawn, seen)) =
+              let twin = if drawn || Map.member oid acc then Nothing else twinIn (Map.withoutKeys acc (Map.keysSet shown)) seen
+               in Map.insert oid seen (maybe acc (\gone -> Map.delete gone acc) twin)
+         in Foldable.foldl' place known (Map.toList shown)
+      leave known oid
+        | Map.member oid known = Map.delete oid known
+        | otherwise = Maybe.fromMaybe known $ do
+            characteristics <- fmap LastKnown.characteristics (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
+            twin <- twinIn known (seenAs oid characteristics)
+            pure (Map.delete twin known)
+      arrive logged known = case LoggedEvent.event logged of
+        GameEvent.Moved moved
+          | witnessed logged ->
+              Map.union (Map.fromSet (\oid -> seenAs oid (arrivedAs moved oid)) (Set.intersection members (Set.fromList (Foldable.toList (Moved.arrivals moved))))) known
         _ -> known
       -- As it arrived, so a hidden change to it since is not shown; a melded
       -- permanent's later cards (CR 713.8), which the move does not snapshot,
       -- by their copiable values.
       arrivedAs moved oid = case Moved.arrived moved of
         Just snapshot | ObjectSnapshot.object snapshot == oid -> ObjectSnapshot.characteristics snapshot
-        _ -> Projection.View.copiableCharacteristics oid gs
-      remembered = go Map.empty unseen newestFirst
-   in if pid == seat || Set.null unseen
+        _ -> Maybe.fromMaybe (Projection.View.copiableCharacteristics oid gs) (Game.liveOrLastKnown (const (Projection.View.copiableCharacteristics oid gs)) LastKnown.copiable oid gs)
+      go known unlogged events = case events of
+        [] -> Foldable.foldl' look known unlogged
+        logged : newer
+          | (due, later) <- Map.spanAntitone (<= LoggedEvent.group logged) unlogged,
+            not (Map.null due) ->
+              go (Foldable.foldl' look known due) later events
+          | not (Map.null (showing logged)) ->
+              let (together, others) = break (Map.null . showing) events
+               in go (look known (foldMap showing together)) unlogged others
+          | otherwise -> go (Foldable.foldl' leave (arrive logged known) (leaving logged)) unlogged newer
+      remembered = go Map.empty sights (reverse since)
+   in if pid == seat || Set.null hidden
         then []
-        else Maybe.mapMaybe (\oid -> fmap (asLastSeen seat oid) (Map.lookup oid remembered)) held
+        else Maybe.mapMaybe (\oid -> fmap (asLastSeen seat oid . snd) (Map.lookup oid remembered)) (filter (\oid -> Set.member oid hidden) held)
 
 -- | An object the viewer cannot see now by the characteristics it was last
 -- seen with, and nothing else of it: which printing it was is theirs to
