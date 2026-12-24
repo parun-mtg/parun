@@ -4905,7 +4905,7 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
   -- Lich's Mirror's ruling, asked of the whole batch before any of it moves.
   kept <- Entry.contestedKept (fmap fst batch)
   before <- State.get
-  let moves = filter ((\x -> Set.notMember x kept) . fst) batch
+  let moves = Record.inAskingOrder before (filter ((\x -> Set.notMember x kept) . fst) batch)
       entering = do
         (oid, Zone.Battlefield) <- moves
         pure oid
@@ -4921,7 +4921,7 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
         pure (Foldable.foldr Set.insert sofar new, (oid, new) : acc)
   ordered <- Record.orderEntries (const Nothing) (Set.fromList entering) entering
   -- The battlefield-bound members take the order orderEntries answered, in
-  -- the slots they held; every other member keeps its place.
+  -- the slots they held; every other member keeps its place among `moves`.
   let reorder rest move@(_, dest) = case (dest, rest) of
         (Zone.Battlefield, oid : later) -> (later, (oid, dest))
         _ -> (rest, move)
@@ -5985,7 +5985,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                   -- printing the others were interned under: CR 903.9c splits off
                   -- "the card that represents it and is a commander", and a token
                   -- (CR 111.6) is none. Game.componentIsToken is that read, and
-                  -- Commander.commanderCardOf takes it on the way in, so the two
+                  -- Commander.commanderCardsOf takes it on the way in, so the two
                   -- agree about which component the designation can sit on. CR
                   -- 731.3e's split moves cards only, by the same read.
                   (splitComponents, destComponents) = Seq.partition (\component -> not (Game.componentIsToken component) && Map.member (Game.printingOfComponent component) splitOff) components

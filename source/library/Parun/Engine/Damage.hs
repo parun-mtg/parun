@@ -1347,15 +1347,14 @@ processDamage settle events = do
       tallyOne g ev = case DamageEvent.target ev of
         Recipient.ToPlayer pid
           | DamageEvent.kind ev == DamageKind.Combat ->
-              case Commander.commanderCardOf (DamageEvent.source ev) board of
-                Nothing -> g
-                Just (_, identity) ->
-                  let count player =
-                        player
-                          { Player.commanderDamage =
-                              Map.insertWith (+) identity (DamageEvent.amount ev) (Player.commanderDamage player)
-                          }
-                   in g {GameState.players = Map.adjust count pid (GameState.players g)}
+              -- Each of the commanders the source is: Brisela is both (CR 903.3b).
+              let count player (_, identity) =
+                    player
+                      { Player.commanderDamage =
+                          Map.insertWith (+) identity (DamageEvent.amount ev) (Player.commanderDamage player)
+                      }
+                  counted player = Foldable.foldl' count player (Commander.commanderCardsOf (DamageEvent.source ev) board)
+               in g {GameState.players = Map.adjust counted pid (GameState.players g)}
         _ -> g
       -- CR 119.2: damage dealt to a player CAUSES that player to lose that much
       -- life, so the loss is recorded here and never by Parun.Engine.Resolve's

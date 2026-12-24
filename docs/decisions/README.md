@@ -105,6 +105,7 @@ exist and on an entry the index misses.
 - [Whether a reversed cast turns a face-down card back down](whether-a-reversed-cast-turns-a-face-down-card-back-down.md)
 - [Whether a mana ability that would remove Karn's Sylex reopens the life route](whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md)
 - [Whether a card outside a narrowed search can be cast while searching](whether-a-card-outside-a-narrowed-search-can-be-cast-while-searching.md)
+- [How many commanders Brisela puts into the command zone](how-many-commanders-brisela-puts-into-the-command-zone.md)
 - [How many copies Discord, Lord of Disharmony's permission casts](how-many-copies-discord-lord-of-disharmonys-permission-casts.md)
 - [Whether a once-each-turn permission is fresh for a new controller](whether-a-once-each-turn-permission-is-fresh-for-a-new-controller.md)
 - [What Hotel of Fears' "another creature" excludes](what-hotel-of-fears-another-creature-excludes.md)

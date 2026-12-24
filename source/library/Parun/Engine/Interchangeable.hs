@@ -187,7 +187,7 @@ data Lone = MkLone
     loneProjected :: Maybe PC.ProjectedCharacteristics,
     -- | Less its serials (withoutSerials).
     loneObject :: Maybe Object.Object,
-    loneCommander :: Maybe CardIdentity.CardIdentity,
+    loneCommander :: [CardIdentity.CardIdentity],
     loneView :: Filter.Engine.View,
     loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
     loneDealtAmounts :: [Natural.Natural],
@@ -236,7 +236,7 @@ lone :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [Projection.Vie
 lone pcs grants parents targeted gs oid =
   let -- An identity's serial is bookkeeping, on the object and on each card a
       -- merged or melded one is made of, save for the one rule that reads it:
-      -- CR 903.3's designation names one card (Commander.commanderCardOf), so
+      -- CR 903.3's designation names one card (Commander.commanderCardsOf), so
       -- a commander is never alike with another copy of its printing, and two
       -- commanders are never alike either. The starting owner is compared,
       -- since Ante.ownershipChanges tells two cards apart by it.
@@ -278,7 +278,7 @@ lone pcs grants parents targeted gs oid =
         { loneId = oid,
           loneProjected = Map.lookup oid pcs,
           loneObject = fmap withoutSerials (Map.lookup oid (GameState.objects gs)),
-          loneCommander = fmap snd (Commander.commanderCardOf oid gs),
+          loneCommander = fmap snd (Commander.commanderCardsOf oid gs),
           loneView = Projection.viewOfObjectGiven pcs grants oid gs,
           loneBlockPartners = Count.blockPartnersThisTurn oid gs,
           -- Quantity.DamageDealtThisTurn's totals, which no View field carries: two
