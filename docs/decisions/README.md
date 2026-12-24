@@ -150,6 +150,7 @@ exist and on an entry the index misses.
 - [Whether a commander redirected from the hand was put there](whether-a-commander-redirected-from-the-hand-was-put-there.md)
 - [Transmute Artifact's shuffle follows its sacrifice](transmute-artifacts-shuffle-follows-its-sacrifice.md)
 - [Whether a shuffle in its own sentence follows a declined search](whether-a-shuffle-in-its-own-sentence-follows-a-declined-search.md)
+- [Whether "if you do" follows a shuffle with nothing to shuffle in](whether-if-you-do-follows-a-shuffle-with-nothing-to-shuffle-in.md)
 - [Whether Tempt with Discovery's repeated lands enter together](whether-tempt-with-discoverys-repeated-lands-enter-together.md)
 - [Whether Shared Fate offers an opponent whose library is empty](whether-shared-fate-offers-an-opponent-whose-library-is-empty.md)
 - [One creature per opponent for Nihiloor](one-creature-per-opponent-for-nihiloor.md)

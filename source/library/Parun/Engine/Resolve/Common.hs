@@ -983,17 +983,25 @@ happenedBetween before after =
 -- CR 734.1 lets its player keep are a difference. The scenarios
 -- cr-601-2-helmut-zemo-gets-no-counter-for-a-cast-taken-back and
 -- cr-601-2-chandra-torch-of-defiance-deals-two-when-the-cast-is-taken-back
--- prove it.
+-- prove it. And where every one shuffles objects in (Children.shufflesIn),
+-- whether one moved, wherever a replacement sent it (CR 118.11): CR 701.24c's
+-- shuffle of the library alone is not the cost
+-- (docs/decisions/whether-if-you-do-follows-a-shuffle-with-nothing-to-shuffle-in.md).
 carriedOut :: (Foldable t) => t (Effect.Effect card ability) -> GameState.GameState -> GameState.GameState -> Bool
 carriedOut effects before after =
   let logged = TurnRegisters.events . GameState.turn
+      recorded p = Foldable.any (p . LoggedEvent.event) (Seq.drop (Seq.length (logged before)) (logged after))
+      every p = not (Foldable.null effects) && Foldable.all p effects
+      isShuffle event = case event of
+        GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle _) -> True
+        _ -> False
       isPlay event = case event of
         GameEvent.SpellCast {} -> True
         GameEvent.LandPlayed {} -> True
         _ -> False
-   in if not (Foldable.null effects) && Foldable.all Children.offersPlay effects
-        then Foldable.any (isPlay . LoggedEvent.event) (Seq.drop (Seq.length (logged before)) (logged after))
-        else happenedBetween before after
+   in if every Children.offersPlay
+        then recorded isPlay
+        else if every Children.shufflesIn then recorded (not . isShuffle) else happenedBetween before after
 
 -- CR 603.12: does this instruction create a REFLEXIVE triggered ability? The arm
 -- is resolved exactly as the arm itself resolves it (Projection.armedDelayedAbility,

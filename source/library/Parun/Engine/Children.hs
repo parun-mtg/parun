@@ -4997,6 +4997,13 @@ offersPlay effect = case effect of
   Effect.OfferNotedCopy {} -> True
   _ -> False
 
+-- CR 701.24c: an instruction that shuffles objects into a library, which is
+-- shuffled whether or not any of them was there to move.
+shufflesIn :: Effect.Effect card ability -> Bool
+shufflesIn effect = case effect of
+  Effect.ShuffleIntoLibrary {} -> True
+  _ -> False
+
 -- CR 608.2d: an instruction that makes a choice and takes no action: a choice
 -- bound for a later instruction (`choiceAhead`), or a loop of them. Tariff's
 -- inner loop is the second, its offer and its pick of what goes unpaid.

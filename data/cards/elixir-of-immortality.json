@@ -38,6 +38,10 @@
                       {
                         "type": "ShuffleIntoLibrary",
                         "value": {
+                          "library": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
                           "ref": {
                             "type": "AllOf",
                             "value": [
