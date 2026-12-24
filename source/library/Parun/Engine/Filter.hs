@@ -2504,6 +2504,15 @@ comparesCandidates predicate = case predicate of
   Filter.HasCounters _ (Operand.OfEachOtherCandidate _) _ -> True
   _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . comparesCandidates)) predicate))
 
+-- Does the Filter ask anywhere whether its candidate is tapped (CR 110.5) or
+-- what counters it has (CR 122.1), either of which a mana ability can change?
+readsStatus :: Filter.Filter keyword -> Bool
+readsStatus predicate = case predicate of
+  Filter.IsTapped -> True
+  Filter.HasCountersOfAnyKind -> True
+  Filter.HasCounters {} -> True
+  _ -> Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . readsStatus)) predicate))
+
 -- Does the Filter carry `atom` anywhere? What decides whether mana names its
 -- producer (Parun.Engine.Production.producerOf) and the card last exiled with
 -- its source (Parun.Engine.Production.lastExiledWith).

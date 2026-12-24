@@ -5030,9 +5030,9 @@ asItStands gs = const (Snapshot.onDemand gs, gs)
 -- the rest of a cost on: every card one could put into their graveyard there,
 -- for a component reading it; as many permanents tapped as they could tap of
 -- those it takes, for one untapping some (Halo Fountain's 2022-04-29 ruling);
--- every counter they put, for one removing some (`withCounters`); and, for the
--- rest, the board at hand, then the one without what keeps a permanent from being
--- sacrificed. `board` is `gs`'s own, and `slots` and `payee`, the object
+-- every counter they put, for one removing some (`withCounters`); both of those,
+-- for one taking permanents by either (`metBy`); and, for the rest, the board at
+-- hand, then the one without what keeps a permanent from being sacrificed. `board` is `gs`'s own, and `slots` and `payee`, the object
 -- the cost is of, are the cost's.
 --
 -- Each takes every activation at once, so it over-admits where they compete
@@ -5051,7 +5051,8 @@ afterMana slots payee sources board pid gs =
       over base =
         let filled = seen (Foldable.foldl' (movedToGraveyard pid) (snd base) (arriving sources pid gs))
             marked = seen (withCounters sources pid gs (snd base))
-            tapping turned = seen (snd base) {GameState.objects = Foldable.foldr (Map.adjust (\object -> object {Object.tapped = TapState.Tapped})) (GameState.objects (snd base)) turned}
+            tapping turned = seen (tappedOn (snd base) turned)
+            changed = seen (tappedOn (snd marked) (Set.unions (fmap fst tappings)))
             tappings = Map.fromDistinctAscList (zip [0 :: Int ..] (Mana.tappings sources))
             untapped = Set.filter (\candidate -> fmap Object.tapped (Game.lookupObject candidate (snd base)) == Just TapState.Untapped)
             -- Of the untapped permanents the component would take tapped, as many
@@ -5066,8 +5067,29 @@ afterMana slots payee sources board pid gs =
          in \component ->
               if costReadsGraveyard component
                 then filled
-                else if costRemovesCounters component then marked else if costUntaps component then turnedFor component else base
+                else if costRemovesCounters component then marked else if costUntaps component then turnedFor component else metBy slots pid payee component base changed
    in over (board, gs) : (if Set.null holding then [] else [over (seen (without holding gs))])
+
+-- This board with these permanents tapped.
+tappedOn :: (Foldable.Foldable t) => GameState.GameState -> t ObjectId.ObjectId -> GameState.GameState
+tappedOn state turned = state {GameState.objects = Foldable.foldr (Map.adjust (\object -> object {Object.tapped = TapState.Tapped})) (GameState.objects state) turned}
+
+-- The board a part taking permanents by whether they are tapped, or by their
+-- counters, is judged on: `after`, where an earlier step of the payment has
+-- changed those, if more permanents meet it there, else `before`.
+--
+-- Unprinted: a part taking more than one permanent so, of which `after` may
+-- hold more tapped than were; and one taking a permanent by a power or a
+-- toughness that a counter or a tap would change.
+metBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type.Keyword -> (Snapshot.Snapshot, GameState.GameState) -> (Snapshot.Snapshot, GameState.GameState) -> (Snapshot.Snapshot, GameState.GameState)
+metBy slots pid oid component before after =
+  let pool (on, state) = foldMap Claim.Type.pool (claimOfGiven on slots pid oid component state)
+   in if takesByStatus component && not (Set.isSubsetOf (pool after) (pool before)) then after else before
+
+-- Does this part take permanents by whether they are tapped or what counters
+-- they have? One that only taps its own does not.
+takesByStatus :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
+takesByStatus component = not (leavesTaps component) && Foldable.any Filter.readsStatus (criteriaOf component)
 
 -- `state` with the counters the mana abilities among `sources`, measured on
 -- `gs`, would put on their own permanents, as a cost (Wall of Roots) or as they
@@ -5112,7 +5134,7 @@ costRemovesCounters component = case component of
 
 -- Could a mana ability activated for the payment give this part more to take?
 costFedByMana :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
-costFedByMana component = costReadsGraveyard component || costRemovesCounters component
+costFedByMana component = costReadsGraveyard component || costRemovesCounters component || takesByStatus component
 
 -- The mana sources of a payment made on this board (CR 605.3a).
 midPaymentSources :: PlayerId.PlayerId -> GameState.GameState -> Mana.Sources
@@ -5121,16 +5143,27 @@ midPaymentSources pid gs =
    in Mana.supplySourcesGiven (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) (Projection.controlGrants gs) pcs off pid gs
 
 -- The claims (`paymentClaimsOf`) of components that can all be paid together on
--- the boards `supposed` has them paid on, beside these others, or Nothing.
--- `board` is `gs`'s own.
+-- the boards `reached` has them paid on, those the cost's own taps leave among
+-- them (`ownTaps`), beside these others, or Nothing. `board` is `gs`'s own.
 payableUnder :: [Claim.Type.Claim] -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Supposition -> Maybe [Claim.Type.Claim]
-payableUnder beside board slots pid oid components gs supposed =
-  let under (judged, unfed) =
+payableUnder beside board slots pid oid components gs reached =
+  let supposed = ownTaps slots pid oid components reached
+      under (judged, unfed) =
         let paid component = let (on, state) = judged component in canPayComponentGiven on slots pid oid component state
          in if Foldable.all paid components && jointlyPayable (beside <> unfed) judged slots pid oid components gs
-              then Just (claimsUnder judged slots pid oid components <> beside <> unfed <> stayingOf board slots pid oid components gs)
+              then Just (claimsUnder judged slots pid oid components <> beside <> unfed <> stayingUnder judged board slots pid oid components gs)
               else Nothing
    in Foldable.asum (fmap under ((supposed, []) : selfFed slots pid oid components supposed))
+
+-- CR 601.2h: the boards `supposed` has a cost paid on, once the permanents its
+-- own parts may tap, a convoked spell's creatures (CR 702.51a) among them, are
+-- tapped, for a part taking a tapped one.
+ownTaps :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> Supposition -> Supposition
+ownTaps slots pid oid components supposed =
+  let turned = foldMap Claim.Type.pool (filter ((== ClaimAxis.Tapping) . Claim.Type.axis) (claimsUnder supposed slots pid oid components))
+   in if Foldable.any takesByStatus components
+        then \component -> let (on, state) = supposed component; after = tappedOn state turned in metBy slots pid oid component (on, state) (Snapshot.onDemand after, after)
+        else supposed
 
 -- CR 601.2h: the boards the cost's own parts leave its readers of a graveyard,
 -- of the payer's hand, and of a graveyard fed out of that hand, for a payer who
@@ -5146,7 +5179,9 @@ selfFed slots pid oid components supposed =
 -- CR 601.2h: the board the cost's own parts leave its readers of this zone, for a
 -- payer who sacrifices or discards first and then exiles those cards
 -- (Underworld Breach's ruling of 2020-01-24), or who returns a permanent and
--- then discards it. Every card a part could put there is on it, and claims take back all but as many as those parts do put there.
+-- then discards or reveals it. Every card a part could put there is on it, and
+-- claims take back all but as many as those parts do put there, which a reveal,
+-- taking nothing, is not held to: one of two cards over-admits (CR 734.1).
 -- Nothing where the cost's parts feed no reader. The board of a hand's readers
 -- is a graveyard's readers' too, a card returned being there to discard, but not
 -- that of a part taking the card out of the graveyard into the hand.
@@ -5805,19 +5840,24 @@ paymentClaimsOfGiven board slots pid oid components gs = claimsOfGiven board slo
 -- in the graveyard they also draw on, and a token is not (CR 111.7). None is
 -- milled for mana (CR 605.1a).
 stayingOf :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
-stayingOf board slots pid oid components gs =
+stayingOf board slots pid oid components gs = stayingUnder (const (board, gs)) board slots pid oid components gs
+
+-- The same claims, what a part reveals or beholds read off the board `supposed`
+-- has it paid on, where the cost may have returned the card first (`fedInto`).
+stayingUnder :: Supposition -> Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> [Claim.Type.Claim]
+stayingUnder supposed board slots pid oid components gs =
   let staying candidates n = Claim.Type.MkClaim {Claim.Type.axis = ClaimAxis.Staying, Claim.Type.pool = Set.fromList candidates, Claim.Type.count = n, Claim.Type.selection = Nothing}
       candidatesOf component = case component of
-        CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> Just (staying (revealFromHandCandidates slots pid oid criterion gs) n)
+        CostComponent.RevealCardsFromHand (CardsFromHand.MkCardsFromHand (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _) -> Just (staying (revealFromHandCandidates slots pid oid criterion (on component)) n)
         CostComponent.Behold behold ->
-          let candidatesAt supposed = beholdCandidates supposed (Behold.cardZone behold) slots pid oid (Behold.whichObjects behold) gs
-              typed family = Map.fromListWith (<>) (Foldable.concatMap (\subtype -> fmap (\candidate -> (candidate, Set.singleton (DifferingValue.MkSubtype subtype))) (candidatesAt (Just subtype))) (beholdableTypes slots pid oid behold family gs))
+          let candidatesAt chosen = beholdCandidates chosen (Behold.cardZone behold) slots pid oid (Behold.whichObjects behold) (on component)
+              typed family = Map.fromListWith (<>) (Foldable.concatMap (\subtype -> fmap (\candidate -> (candidate, Set.singleton (DifferingValue.MkSubtype subtype))) (candidatesAt (Just subtype))) (beholdableTypes slots pid oid behold family (on component)))
            in Just $ case Behold.chosenType behold of
                 Nothing -> staying (candidatesAt Nothing) (Behold.count behold)
                 -- The type is chosen as the cost is paid, so any one the
                 -- objects left still share serves.
                 Just family -> (staying (Map.keys (typed family)) 1) {Claim.Type.selection = Just (Selection.SharingOne (Behold.count behold) (typed family))}
-        CostComponent.BeholdAndExile criterion -> Just (staying (beholdCandidates Nothing Zone.Hand slots pid oid criterion gs) 1)
+        CostComponent.BeholdAndExile criterion -> Just (staying (beholdCandidates Nothing Zone.Hand slots pid oid criterion (on component)) 1)
         CostComponent.Blight blight -> Just (staying (maybe (Blight.payable pid gs) (\chosen -> plainCounterPool board slots oid chosen pid gs) (BlightCost.plain blight)) 1)
         CostComponent.ExileMaterials materials ->
           let criterion = ExileMaterials.whichObjects materials
@@ -5828,6 +5868,7 @@ stayingOf board slots pid oid components gs =
           | Natural.length (Forage.exileCandidates pid filled) >= 3 -> Nothing
           | otherwise -> Just (staying (filter (admitsFood pid oid foods gs) (Forage.foodCandidates pid gs)) 1)
         _ -> Nothing
+      on component = snd (supposed component)
       arrivals = arriving (midPaymentSources pid gs) pid gs
       filled = Foldable.foldl' (movedToGraveyard pid) gs arrivals
    in (if rootedIn components then (staying [oid] 1 :) else id) (Maybe.mapMaybe candidatesOf components)
@@ -6896,6 +6937,15 @@ costReads component = case component of
   CostComponent.DiscardCards {} -> Just Zone.Hand
   CostComponent.MoveCardsFromHand _ -> Just Zone.Hand
   CostComponent.PutCardFromHandOntoBattlefield _ -> Just Zone.Hand
+  -- Goldmeadow Stalwart reveals the card its sneak cost returned. A card beheld
+  -- may be on the battlefield instead (CR 701.4a), but not where only the card
+  -- has the quality, as with a face-down permanent (CR 708.2).
+  --
+  -- Unprinted: a cost listing one of these ahead of the part returning the card,
+  -- which `payInOrder` would then pay first.
+  CostComponent.RevealCardsFromHand _ -> Just Zone.Hand
+  CostComponent.Behold _ -> Just Zone.Hand
+  CostComponent.BeholdAndExile _ -> Just Zone.Hand
   -- These choose a card out of neither.
   CostComponent.SacrificeThis -> Nothing
   CostComponent.Sacrifice {} -> Nothing
@@ -6906,15 +6956,11 @@ costReads component = case component of
   CostComponent.ReturnThis -> Nothing
   CostComponent.ReturnPermanents {} -> Nothing
   CostComponent.ExilePermanents {} -> Nothing
-  CostComponent.BeholdAndExile _ -> Nothing
   CostComponent.Unattach _ -> Nothing
   CostComponent.RevealTopOfLibrary _ -> Nothing
   CostComponent.DrawCard -> Nothing
   CostComponent.RevealSecretChoice -> Nothing
   CostComponent.RevealThis -> Nothing
-  -- Unprinted: a cost returning a permanent and then revealing or beholding it.
-  CostComponent.RevealCardsFromHand _ -> Nothing
-  CostComponent.Behold _ -> Nothing
   CostComponent.TapThis -> Nothing
   CostComponent.UntapThis -> Nothing
   CostComponent.ExertThis -> Nothing
@@ -10166,9 +10212,9 @@ recordPayment sid spent gs =
    in ManaRider.granted sid spent recorded
 
 -- CR 106.6 / 603.7a: each delayed ability on the mana spent to cast `sid`
--- (Object.manaSpent, an assisting player's included) triggers where its filter
--- matches the spell -- one per unit (CR 106.6a), with "that spell" bound as
--- Binding.castSpell. Armed as a reflexive entry, whose existence is the trigger
+-- (Object.manaSpent, an assisting player's included) triggers where its filter,
+-- "you" its controller (CR 603.7e), matches the spell -- one per unit (CR
+-- 106.6a), with "that spell" bound as Binding.castSpell. Armed as a reflexive entry, whose existence is the trigger
 -- (Parun.Engine.Event.Trigger.isReflexive), so it goes on the stack the next
 -- time a player would receive priority (CR 603.3).
 --
@@ -10182,7 +10228,7 @@ recordPayment sid spent gs =
 armSpendTriggers :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 armSpendTriggers sid gs =
   let spent = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
-      fires trigger = ManaRider.spentOnMatches sid gs (SpendTrigger.casts trigger)
+      fires trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
       arm g trigger =
         Event.armDelayed
           DelayedKind.Ordinary
