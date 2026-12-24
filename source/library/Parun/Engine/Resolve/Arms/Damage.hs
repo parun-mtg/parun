@@ -1742,7 +1742,7 @@ chooseCastSpell resolving source controller legal (ChooseCastSpell.MkChooseCastS
 -- Zenos yae Galvus scenarios prove it.
 choosePermanents :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChoosePermanents.ChoosePermanents -> Game.Type.Game ()
 choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePermanents choice slot pileChooser rest linked act secret) = do
-  let offered = maybe Common.Present (\x -> Common.Possible State.get (Common.mayBePickedFor x legal resolving source controller)) act
+  let offered = Common.offeredFor act legal resolving source controller
   candidates <- State.gets (\gs -> Slots.chosenCandidates legal resolving controller source gs choice)
   picked <- case pileChooser of
     Nothing -> do

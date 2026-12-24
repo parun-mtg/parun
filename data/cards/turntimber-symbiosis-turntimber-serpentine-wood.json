@@ -62,6 +62,7 @@
                   {
                     "type": "BindObjects",
                     "value": {
+                      "act": "PutOntoBattlefield",
                       "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {

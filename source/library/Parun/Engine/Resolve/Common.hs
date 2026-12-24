@@ -49,6 +49,7 @@ import qualified Parun.Engine.Event.Counters as Event
 import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Mint as Event
+import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Outside as Event
 import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
@@ -1289,10 +1290,12 @@ possibleAmong offered gs = case offered of
 
 -- CR 608.2d: could a move with these riders put the object onto the battlefield?
 -- Not where an entry prohibition bars it (the funnel's EntryRestriction.prohibited
--- gate, and its entry loop's first ask, prohibitedArrival), nor where it is an
--- Aura with nothing to enchant among the hosts CR 303.4f gives it, or those the
--- riders name (CR 303.4g, 303.4i; hostsNamed). Shared by the MoveToZone arm and
--- effectIsImpossible, so the offer and the pick cannot disagree. The scenarios
+-- gate, and its entry loop's first ask, prohibitedArrival), nor where the card
+-- itself does (the move's Event.cardStaysPut), nor where it is a token off the
+-- battlefield (CR 111.8), nor where it is an Aura with nothing to enchant among
+-- the hosts CR 303.4f gives it, or those the riders name (CR 303.4g, 303.4i;
+-- hostsNamed). Shared by the MoveToZone arm and effectIsImpossible, so the offer
+-- and the pick cannot disagree. The scenarios
 -- cr-303-4i-evershrike-offers-no-aura-that-cant-enchant-it and
 -- cr-303-4i-dragon-breath-isn-t-offered-for-a-creature-with-protection-from-red
 -- prove the riders' half.
@@ -1309,13 +1312,14 @@ canEnter resolving source controller legal entry target g =
   let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
       shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
+      staysPut = Foldable.any (Event.cardStaysPut entry) (Game.cardOf target g) || Foldable.any Game.tokenHasLeftTheBattlefield (Game.lookupObject target g)
       owner = fmap Object.owner (Game.lookupObject target g)
       chooser = entryHandover legal resolving source controller g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
         Just who -> asItself && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (hostsNamed resolving source controller legal entry g shown (Attach.entryHostsFor who target shown))
         Nothing -> False
       refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
-   in not barred && not refused && not hostless
+   in not barred && not staysPut && not refused && not hostless
 
 -- CR 303.4f, 303.4i: those of `hosts` the riders let the entering permanent be
 -- attached to: every one where they name none, else those the effect's filter
@@ -3274,16 +3278,25 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Destroy -> Event.destructible oid gs
         CausedAct.Designate designation -> mayGainDesignation designation oid gs
 
--- CR 608.2d: can what a later instruction does with a chosen permanent be done
+-- CR 608.2d: can what a later instruction does with a chosen object be done
 -- to `oid`? An attach is judged by Event.attach's Attach.moveFor (CR 701.3b),
 -- over the executing arms' own destinations. A counter nothing can take is put on
 -- nothing: docs/decisions/whether-promise-of-loyalty-spares-a-creature-that-cant-take-its-counter.md.
+-- A put onto the battlefield is judged as one with no entry riders.
 mayBePickedFor :: PickedAct.PickedAct -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBePickedFor act legal resolving source controller oid gs = case act of
   PickedAct.Caused caused -> mayBeActedOn caused resolving source controller oid gs
   PickedAct.AttachTo slot -> anyMoves Attach.attachmentFor [oid] (Slots.attachDestinations slot resolving legal gs) gs
   PickedAct.AttachSource -> anyMoves Attach.attachmentFor [source] [Recipient.ToObject oid] gs
   PickedAct.PutCounter kind -> takesAnyOf gs [kind] oid
+  PickedAct.PutOntoBattlefield -> canEnter resolving source controller legal EntryRiders.defaultValue oid gs
+
+-- CR 608.2d: the candidates a pick for the act may offer, every one where none is
+-- stated.
+offeredFor :: Maybe PickedAct.PickedAct -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Members
+offeredFor picked legal resolving source controller = case picked of
+  Nothing -> Present
+  Just act -> Possible State.get (mayBePickedFor act legal resolving source controller)
 
 -- CR 701.3b: would attaching some mover to some destination do anything?
 anyMoves :: (ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient) -> [ObjectId.ObjectId] -> [Recipient.Recipient] -> GameState.GameState -> Bool
@@ -4818,8 +4831,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.BindPlayers {} -> False
         -- CR 608.2d: Effect.MoveToZone's reading, what is bound being what the
         -- option's later instructions act on. The scenario
-        -- turntimber-symbiosis-is-not-offered-without-a-creature-card proves it.
-        Effect.BindObjects (BindObjects.MkBindObjects ref _) -> choosesFromNothing ref
+        -- turntimber-symbiosis-is-not-offered-without-a-creature-card proves it,
+        -- and turntimber-symbiosis-is-not-offered-under-grafdiggers-cage the act.
+        Effect.BindObjects (BindObjects.MkBindObjects ref _ act) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBePickedFor x legal resolving source controller oid gs) act) ref
         Effect.BindLeaders {} -> False
         -- CR 701.26a: "only untapped permanents can be tapped", and CR 101.2's
         -- can't-become-tapped (Event.tapPermitted), both of which Parun.Engine.Event.Core.tap

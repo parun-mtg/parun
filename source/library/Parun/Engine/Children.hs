@@ -1497,7 +1497,7 @@ effectChildren c effect = case effect of
     fmap Effect.ChooseNumber (ChooseNumber.MkChooseNumber <$> onSlot c named <*> pure least <*> traverse (onQuantity c) upTo <*> onPlayer c chooser <*> pure selection)
   Effect.BindAmount (BindAmount.MkBindAmount quantity named) -> fmap Effect.BindAmount (BindAmount.MkBindAmount <$> onQuantity c quantity <*> onSlot c named)
   Effect.BindPlayers (BindPlayers.MkBindPlayers who named) -> fmap Effect.BindPlayers (BindPlayers.MkBindPlayers <$> onPlayer c who <*> onSlot c named)
-  Effect.BindObjects (BindObjects.MkBindObjects ref named) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named)
+  Effect.BindObjects (BindObjects.MkBindObjects ref named act) -> fmap Effect.BindObjects (BindObjects.MkBindObjects <$> onObjectRef c ref <*> onSlot c named <*> traverse (pickedActChildren c) act)
   Effect.BindLeaders (BindLeaders.MkBindLeaders among measure named) -> fmap Effect.BindLeaders (BindLeaders.MkBindLeaders <$> onSlot c among <*> pure measure <*> onSlot c named)
   Effect.Tap (Tap.MkTap ref tapped tapper) -> fmap Effect.Tap (Tap.MkTap <$> onObjectRef c ref <*> traverse (onSlot c) tapped <*> traverse (onPlayer c) tapper)
   Effect.Untap ref -> fmap Effect.Untap (onObjectRef c ref)
@@ -4033,6 +4033,7 @@ pickedActChildren c act = case act of
   PickedAct.AttachTo named -> PickedAct.AttachTo <$> onSlot c named
   PickedAct.AttachSource -> pure act
   PickedAct.PutCounter kind -> PickedAct.PutCounter <$> onCounterKind c kind
+  PickedAct.PutOntoBattlefield -> pure act
 
 -- | A battlefield choice's children (CR 608.2d): what it picks among, who
 -- picks, how many and within what total.

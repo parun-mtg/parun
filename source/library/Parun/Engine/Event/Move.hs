@@ -41,6 +41,36 @@ import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
+-- CR 712.11b: would an instruction with these riders to put the card onto the
+-- battlefield put it there face up with an instant or sorcery face up?
+staysAsDoubleFaced :: EntryRiders.EntryRiders count ability -> Card.Type.Card -> Bool
+staysAsDoubleFaced riders card = Maybe.isNothing (EntryRiders.faceDown riders) && Card.staysWhenPutOntoBattlefield card
+
+-- CR 400.4a, 712.11a, 712.11b, 713.1: does the card itself bar an instruction
+-- with these riders from putting it onto the battlefield? The move below refuses
+-- it, and Parun.Engine.Resolve.Common.canEnter offers no pick of it (CR 608.2d).
+--
+-- CR 708.3 turns a face-down entry over BEFORE it enters, so neither the
+-- front face (CR 712.11b, 712.12) nor the card type (CR 400.4a) is asked
+-- of it: a face-down instant enters with only its listed characteristics
+-- -- manifest's 2/2 (CR 701.40a), cloak's 2/2 with ward {2} (CR 701.58a),
+-- Magar's 3/3.
+--
+-- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up
+-- stays where it was -- Flicker of Fate returning the card under Magar's
+-- 3/3 (rulings, 2022-10-07) -- unless the instruction overrides the rule
+-- (CR 101.1, EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
+-- data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json.
+cardStaysPut :: EntryRiders.EntryRiders count ability -> Card.Type.Card -> Bool
+cardStaysPut riders card =
+  let transformed = EntryRiders.transformed riders
+      turned = transformed && Maybe.isJust (Card.backFace card)
+      faceUpEntry = Maybe.isNothing (EntryRiders.faceDown riders)
+      instantOrSorcery = Foldable.any (\x -> Set.member x (TypeLine.types (Face.typeLine (Card.combined card)))) [CardType.Instant, CardType.Sorcery]
+   in staysAsDoubleFaced riders card
+        || (faceUpEntry && not (EntryRiders.admitsInstantOrSorcery riders) && instantOrSorcery && not turned) -- CR 400.4a
+        || (transformed && not turned && not (Card.isDoubleFaced card)) -- CR 712.11a, 713.1
+
 -- changeZoneReturning for a move whose effect says how the object ENTERS -- CR
 -- 110.5b's tap and flip states, CR 712.11a's transformed face, CR 708.3's
 -- face-down entry and CR 110.2a's controller -- rather than taking the rules' defaults.
@@ -112,25 +142,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
       -- double-faced, a meld card (CR 713.1c ignores the instruction, so it
       -- enters front face up), or no instruction to turn at all.
       mBack = if EntryRiders.transformed riders then mCard >>= Card.backFace else Nothing
-      -- CR 708.3 turns a face-down entry over BEFORE it enters, so neither the
-      -- front face (CR 712.11b, 712.12) nor the card type (CR 400.4a) is asked
-      -- of it: a face-down instant enters with only its listed characteristics
-      -- -- manifest's 2/2 (CR 701.40a), cloak's 2/2 with ward {2} (CR 701.58a),
-      -- Magar's 3/3.
-      faceUpEntry = Maybe.isNothing (EntryRiders.faceDown riders)
-      -- CR 400.4a / 304.4 / 307.4: an instant or sorcery card entering face up
-      -- stays where it was -- Flicker of Fate returning the card under Magar's
-      -- 3/3 (rulings, 2022-10-07) -- unless the instruction overrides the rule
-      -- (CR 101.1, EntryRiders.admitsInstantOrSorcery): Animate Spell, proved by
-      -- data/scenarios/animate-spell-leaving-lets-the-owner-cast-the-animated-card.json.
-      instantOrSorcery face = Foldable.any (\x -> Set.member x (TypeLine.types (Face.typeLine face))) [CardType.Instant, CardType.Sorcery]
-      staysAsDoubleFaced = onto && faceUpEntry && maybe False Card.staysWhenPutOntoBattlefield mCard -- CR 712.11b
-      refused =
-        onto
-          && ( staysAsDoubleFaced
-                 || (faceUpEntry && not (EntryRiders.admitsInstantOrSorcery riders) && maybe False (instantOrSorcery . Card.combined) mCard && Maybe.isNothing mBack) -- CR 400.4a
-                 || (EntryRiders.transformed riders && Maybe.isNothing mBack && not (maybe False Card.isDoubleFaced mCard)) -- CR 712.11a, 713.1
-             )
+      refused = onto && Foldable.any (cardStaysPut riders) mCard
       -- CR 712.11: "A double-faced card put onto the battlefield from a zone
       -- other than the stack enters the battlefield with its front face up by
       -- default", which Object.face records as Nothing (CR 712.6c).
@@ -173,7 +185,7 @@ changeZoneEnteringIn settle asOf batch seed source oid requestedDest position ri
   if refused
     then do
       -- CR 712.11b's last sentence: a double-faced card refused from the stack goes to its owner's graveyard instead. Proved by the scenario data/scenarios/modal-double-faced/cr-712-11b-animate-spell-sends-a-sorcery-faced-double-faced-card-to-the-graveyard.json (Animate Spell on Zof Consumption).
-      Monad.when (staysAsDoubleFaced && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
+      Monad.when (Foldable.any (staysAsDoubleFaced riders) mCard && fmap Object.zone (Game.lookupObject oid gs) == Just Zone.Stack) (Core.changeZone settle oid Zone.Graveyard)
       pure Seq.empty
     else do
       entered <- Core.puttingBy putter (Core.changeZoneWithCause settle Nothing (EntryRiders.tappedIf riders) asOf batch oid requestedDest position seed (EntryRiders.tapped riders) (EntryRiders.counters riders) under shown facing flipped (EntryRiders.exiledFaceDown riders) CarryOver.NotCarried False (fmap ((,) source) (EntryRiders.characteristics riders)))

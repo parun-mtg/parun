@@ -2079,8 +2079,8 @@ bindPlayers resolving source controller legal (BindPlayers.MkBindPlayers who slo
 -- answer bound; nothing named binds nothing. Proved by the Truth or Tale
 -- scenarios.
 bindObjects :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> BindObjects.BindObjects -> Game.Type.Game ()
-bindObjects resolving source controller legal chosen (BindObjects.MkBindObjects ref slot) =
-  Common.bindObjects resolving (Just slot) =<< Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+bindObjects resolving source controller legal chosen (BindObjects.MkBindObjects ref slot act) =
+  Common.bindObjects resolving (Just slot) =<< Common.askingObjects (Common.offeredFor act legal resolving source controller) Nothing resolving source controller legal chosen ref
 
 -- CR 608.2c: each player's measure is the greatest among the objects the slot
 -- holds that they own (CR 108.3), read off the projection, and the players

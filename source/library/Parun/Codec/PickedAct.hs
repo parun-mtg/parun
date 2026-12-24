@@ -19,7 +19,8 @@ codec =
     ( fmap (\act -> Arm.nullary (CausedAct.tagOf act) (PickedAct.Caused act)) CausedAct.values
         <> [ Arm.payload "AttachTo" SlotName.codec PickedAct.AttachTo (\x -> case x of PickedAct.AttachTo slot -> Just slot; _ -> Nothing),
              Arm.nullary "AttachSource" PickedAct.AttachSource,
-             Arm.payload "PutCounter" (CounterKind.codec Keyword.codec) PickedAct.PutCounter (\x -> case x of PickedAct.PutCounter kind -> Just kind; _ -> Nothing)
+             Arm.payload "PutCounter" (CounterKind.codec Keyword.codec) PickedAct.PutCounter (\x -> case x of PickedAct.PutCounter kind -> Just kind; _ -> Nothing),
+             Arm.nullary "PutOntoBattlefield" PickedAct.PutOntoBattlefield
            ]
     )
 
@@ -29,3 +30,4 @@ tagOf act = case act of
   PickedAct.AttachTo _ -> "AttachTo"
   PickedAct.AttachSource -> "AttachSource"
   PickedAct.PutCounter _ -> "PutCounter"
+  PickedAct.PutOntoBattlefield -> "PutOntoBattlefield"

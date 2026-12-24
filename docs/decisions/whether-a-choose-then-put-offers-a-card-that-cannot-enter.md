@@ -19,4 +19,8 @@
   `animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top`,
   `hew-the-entwood-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top` and
   `boneyard-parley-leaves-a-creature-worms-of-the-earth-bars-from-the-taken-pile-in-exile`.
-- **Issue**: #12663, #15498, #15557.
+  A put's own pick made in a `BindObjects` says `"act": "PutOntoBattlefield"`:
+  `data/cards/turntimber-symbiosis-turntimber-serpentine-wood.json` and
+  `data/cards/rootweaver-druid.json`, proved by
+  `turntimber-symbiosis-offers-no-creature-card-worms-of-the-earth-bars`.
+- **Issue**: #12663, #15498, #15557, #15681.
