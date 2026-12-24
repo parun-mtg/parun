@@ -310,8 +310,10 @@ passPriorityFrom gs pid =
 -- victim, and this is where each both applies and
 -- ENDS, CR 701.43b putting the expiry in the untap step it bites in. They are two
 -- fields because they name different seats: Object.doesNotUntapFor says "its
--- controller's next untap step[s]", so it is applied and counted down against
--- the active player's own permanents, one step apiece,
+-- controller's next untap step[s]", so it is applied against the active
+-- player's own permanents and counted down one step apiece, on those `begun`
+-- names, theirs as the step began, too: phasing out in the step spends it
+-- (docs/decisions/whether-an-untap-step-its-permanent-phases-out-in-is-its-controllers-next.md),
 -- while Object.exertedBy says "YOUR next untap step" (CR 701.43a), so each active
 -- player is dropped from EVERY permanent -- one that changed hands is neither held back at
 -- its new controller's step nor left carrying a rider past the step that ends it.
@@ -348,8 +350,8 @@ passPriorityFrom gs pid =
 -- marked Object.returnsDuringUntap return to their owners' hands, whoever
 -- controls them (Undiscovered Paradise: "your" is its activator, CR 109.5, and
 -- its ruling of 2004-10-04 returns it even if it is held back).
-untapAll :: Settle.Settle -> [PlayerId.PlayerId] -> Game.Type.Game ()
-untapAll settle actives = do
+untapAll :: Settle.Settle -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game ()
+untapAll settle begun actives = do
   determined <- traverse determineUntap actives
   gs <- State.get
   let others = do
@@ -364,7 +366,9 @@ untapAll settle actives = do
           )
       heldBack = UntapRestriction.heldWholeStep others gs
       untapping = Foldable.concatMap fst determined <> filter (\x -> Set.member x extended && not (Set.member x heldBack)) others
-      held = Foldable.concatMap snd determined
+      -- One step each, whether held as the step began, now (phased in since), or
+      -- both.
+      spent = Set.fromList (begun <> Foldable.concatMap snd determined)
       countDown obj = obj {Object.doesNotUntapFor = Object.doesNotUntapFor obj - 1}
       returning = do
         oid <- Foldable.concatMap (\pid -> Projection.controls pid gs) (GameState.seating gs)
@@ -393,7 +397,7 @@ untapAll settle actives = do
   survivors <- Monad.filterM Event.proposeUntap untapping
   Event.simultaneously $ do
     State.modify' $ \live ->
-      let untapped = Foldable.foldr (Map.adjust countDown) (Foldable.foldr Event.writeUntappedIn (GameState.objects live) survivors) held
+      let untapped = Foldable.foldr (Map.adjust countDown) (Foldable.foldr Event.writeUntappedIn (GameState.objects live) survivors) spent
        in live
             { GameState.objects =
                 if Foldable.any (\obj -> Foldable.any (\x -> Set.member x (Object.exertedBy obj)) actives) untapped
@@ -414,8 +418,12 @@ untapAll settle actives = do
   -- step off it (The Ninth Doctor).
   State.modify' Trigger.fileBoards
 
+-- CR 502.3: the permanents `pid` controls that an Object.doesNotUntapFor holds.
+heldOneShot :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
+heldOneShot pid gs = filter (\oid -> maybe False ((> 0) . Object.doesNotUntapFor) (Game.lookupObject oid gs)) (Projection.controls pid gs)
+
 -- One active player's half of `untapAll`: the permanents `pid` determines will
--- untap, and the ones whose Object.doesNotUntapFor this step spends.
+-- untap, and the ones an Object.doesNotUntapFor holds.
 determineUntap :: PlayerId.PlayerId -> Game.Type.Game ([ObjectId.ObjectId], [ObjectId.ObjectId])
 determineUntap pid = do
   gs <- State.get
@@ -431,11 +439,10 @@ determineUntap pid = do
         (UntapHold.AtMost n, counted) <- restrictions
         pure (n, counted)
       asks f oid = maybe False f (Game.lookupObject oid gs)
-      oneShot = asks ((> 0) . Object.doesNotUntapFor)
       exerted = asks (Set.member pid . Object.exertedBy)
       tapped = asks ((== TapState.Tapped) . Object.tapped)
-      unheld = filter (\oid -> not (Set.member oid prohibited) && not (oneShot oid) && not (exerted oid)) ids
-      held = filter oneShot ids
+      unheld = filter (\oid -> not (Set.member oid prohibited) && not (Foldable.elem oid held) && not (exerted oid)) ids
+      held = heldOneShot pid gs
   -- CR 101.2 / 205.2a: each card-type choice (UntapHold.OfChosenType, Storage
   -- Matrix) is made first and holds back what it names that lacks the chosen
   -- type, before any cap counts, a cap combining with it (its ruling of
@@ -615,7 +622,14 @@ runTurnBasedActions phase = do
       -- CR 800.4j guard, rule 502.1 ranging over what THE ACTIVE PLAYER controls;
       -- a row keyed to a player who left EARLIER never reaches it, CR 800.4k
       -- giving that seat no turn, so CR 702.26n's reschedule is at the walk.
+      --
+      -- What Object.doesNotUntapFor holds is read before it, a permanent phased
+      -- out in this step having reached it.
+      begun <- State.gets (\gs -> Foldable.concatMap (\pid -> heldOneShot pid gs) live)
       Foldable.for_ live (State.modify' . Phasing.phasingEvent)
+      -- CR 702.145c / 702.26f: what the phasing turns over or ends, before the
+      -- day/night check and the untap read the board.
+      Settle.observed (Resolve.settleWith playSubgame)
       -- CR 603.8: each of rule 502's turn-based actions leaves a board.
       State.modify' Trigger.fileBoards
       -- CR 502.2 / 703.4b: the day/night check, second in the step and BEFORE the
@@ -627,7 +641,7 @@ runTurnBasedActions phase = do
       -- upkeep's triggers and CR 704.5m look.
       Resolve.runReplacementEffects playSubgame
       State.modify' Trigger.fileBoards
-      untapAll (Resolve.settleWith playSubgame) live
+      untapAll (Resolve.settleWith playSubgame) begun live
       -- CR 614.6: what a run-effects untap rewrite queued is the modified event,
       -- so it happens in this step, before the upkeep's first CR 704.3 check
       -- (Edge of Malacol's counters on a phased-in 0/0).

@@ -232,18 +232,16 @@ becomes designation = do
 -- CR 702.145d to read, Moonmist turns it, and when Humility leaves it has
 -- nightbound alone.
 --
--- Run in the CR 117.5 settle rather than at each event, on Parun.Engine.Engine's
--- standing terms: CR 704.3 makes "whenever a player would get priority" the
--- coarsest moment at which a continuously-checked condition can be observed, so a
--- check there is indistinguishable from a check at every moment. The sweep half
--- is also reachable from `becomes` directly, which is what covers the one case
--- the settle is too coarse for -- a permanent turned over mid-resolution.
+-- Run after every action of a resolution and after the untap step's phasing
+-- (Resolve.Common.observeAction), and in Engine.performSettle for everything
+-- else: "any time" reaches a permanent gone before the next priority. The
+-- data/scenarios/daytime scenarios cr-702-145d-flash-* and cr-702-145c-* prove
+-- the two.
 --
--- ONE board projection per settle pass, never two: `pcs`, the current state's,
--- which the settle shares with the passes after this one. The designation is
+-- `pcs` is the current state's whole-board projection. The designation is
 -- asked FIRST, and the two branches are exclusive.
 --
--- That projection is read on every settle pass of every game, werewolves or not,
+-- That projection is read on every pass of every game, werewolves or not,
 -- which is the price of reading the keyword off the LAYER FOLD rather than off
 -- the printed card. The alternative -- scanning printed keywords first and
 -- projecting only if one is found -- would be exact today only because nothing
