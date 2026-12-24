@@ -46,7 +46,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -72,7 +73,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -98,7 +100,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Exile\",\"to\":\"Battlefield\"},\"characteristics\":"
@@ -124,7 +127,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Stack\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -150,7 +154,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Hand\",\"to\":\"Library\"},\"characteristics\":"
@@ -176,7 +181,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Library\",\"to\":\"Battlefield\"},\"characteristics\":"
@@ -202,7 +208,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
             Moved.arrived = Nothing,
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Battlefield\",\"to\":\"Graveyard\"},\"characteristics\":"
@@ -238,7 +245,8 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
                   },
             Moved.whileActivating = [],
             Moved.putBy = Nothing,
-            Moved.enteredTransformed = False
+            Moved.enteredTransformed = False,
+            Moved.fromNothing = False
           }
       )
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Hand\",\"to\":\"Battlefield\"},\"characteristics\":"
@@ -277,6 +285,16 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
       ( "{\"change\":{\"departed\":1,\"object\":2,\"from\":\"Exile\",\"to\":\"Battlefield\"},\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"otherArrivals\":[],\"enteredTransformed\":true}"
+      )
+  -- A card conjured into exile, the defaulted key's one shape.
+  Spec.it s "MkMoved, a card created in the zone" $
+    CommonSpec.assertCodec
+      s
+      Moved.codec
+      ((Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 1) (ObjectId.MkObjectId 1) Zone.Exile Zone.Exile) ProjectedCharacteristicsSpec.testCharacteristics) {Moved.fromNothing = True})
+      ( "{\"change\":{\"departed\":1,\"object\":1,\"from\":\"Exile\",\"to\":\"Exile\"},\"characteristics\":"
+          <> ProjectedCharacteristicsSpec.testCharacteristicsJson
+          <> ",\"otherArrivals\":[],\"fromNothing\":true}"
       )
   -- CR 602.2's activation under way, the one shape the defaulted key appears
   -- in: Market Gnome exiled to pay a craft cost.

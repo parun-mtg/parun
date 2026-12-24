@@ -274,7 +274,7 @@ spec s registry = Spec.describe s "Play" $ do
       (take 2 (drop 6 (Wording.events named Nothing view (PlayerView.Type.witnessed view))))
       [Text.pack "Zoe puts 1 poison counter on Zoe.", Text.pack "Maya puts 2 poison counters on Zoe."]
 
-  Spec.it s "CR 701.3a / 702.51a / 122.1 each logged entry is told with its subject, a token as created and a move to the stack as nothing" $ do
+  Spec.it s "CR 701.3a / 702.51a / 122.1 each logged entry is told with its subject, a token as created, a card created in exile as put there and a move to the stack as nothing" $ do
     gs <- started s registry
     ensoul <- S.printingOf s registry "Ensoul Artifact"
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -292,6 +292,7 @@ spec s registry = Spec.describe s "Play" $ do
             GameEvent.Convoked (Convoking.MkConvoking wurmId (Set.fromList [bear, totemId])),
             GameEvent.CountersPut (CountersPlaced.MkCountersPlaced S.alice wurmId CounterKind.PlusOnePlusOne 0 1 (S.permanentSnapshot wurmId S.alice 0)),
             moved Zone.Battlefield Zone.Battlefield,
+            GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange (ObjectId.MkObjectId 92) (ObjectId.MkObjectId 92) Zone.Exile Zone.Exile) soldier) {Moved.seenArriving = True},
             moved Zone.Hand Zone.Stack
           ]
     Spec.assertEqWith
@@ -302,7 +303,8 @@ spec s registry = Spec.describe s "Play" $ do
         Text.pack "Ensoul Artifact becomes unattached from Grizzly Bears.",
         Text.pack "Grizzly Bears and Living Totem convoke Siege Wurm.",
         Text.pack "Player 1 puts 1 +1/+1 counter on Siege Wurm.",
-        Text.pack "Soldier Token is created."
+        Text.pack "Soldier Token is created.",
+        Text.pack "Soldier Token is put into exile."
       ]
 
   Spec.it s "CR 701.23a / 701.24a another seat is told a search of a library and its shuffle" $ do

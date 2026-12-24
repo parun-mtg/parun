@@ -187,8 +187,8 @@ conjure pid card copied dest position = do
       oid <- State.state (mintCard pid Nothing printingId dest position TapState.Untapped)
       Foldable.for_ copied (markDuplicate oid)
       -- Toralf's Disciple's ruling (2024-11-08): a conjured card is "put" into
-      -- its zone, so one conjured into exile is noted (CR 607.2e).
-      State.modify' (Record.noteMinted dest [oid])
+      -- its zone.
+      Record.recordExiled True dest [oid]
       pure (Just oid)
 
 -- Write a duplicate's CR 707.2 snapshot onto an object already minted, the one
@@ -301,10 +301,10 @@ isDiverted refusal = case refusal of
 -- A minted object a redirect took is put straight into the redirect's zone. CR
 -- 614.6: the modified event occurs, so the arrival is logged as
 -- recordMintedArrival's pseudo-move, which a trigger naming an origin does not
--- see (Ketramose, the New Dawn) and one naming none does (Stonebinder's
--- Familiar). Proved by the scenario
--- hallowed-moonlight-exiles-a-card-conjured-onto-the-battlefield. A token there
--- ceases to exist by CR 111.7.
+-- see (Ketramose, the New Dawn), nor one printing "from anywhere" (The War
+-- Doctor), and one asking no origin does (Stonebinder's Familiar). Proved by
+-- the scenario hallowed-moonlight-exiles-a-card-conjured-onto-the-battlefield. A
+-- token there ceases to exist by CR 111.7.
 placeDiverted :: ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Game.Type.Game ()
 placeDiverted oid zone position = do
   placed <- State.gets (Game.lookupObject oid)
@@ -313,7 +313,9 @@ placeDiverted oid zone position = do
       let g1 = Game.removeFromZones oid g
           arrived = (Object.newIncarnation obj) {Object.zone = zone}
        in Game.insertIntoZone zone position (Object.owner obj) oid g1 {GameState.objects = Map.insert oid arrived (GameState.objects g1)}
-    Record.recordMintedArrival zone oid
+    -- A land played from outside the game (Create.playFromOutside) is the one
+    -- object placed here that was not created.
+    Record.recordMintedArrival (Maybe.isNothing (Object.landPlayedBy obj)) zone oid
 
 -- CR 614.1a on the two roads that MINT onto the battlefield: an object whose
 -- EntryRewrite.PayToEnter went unpaid, or whose ExileFromGraveyard with

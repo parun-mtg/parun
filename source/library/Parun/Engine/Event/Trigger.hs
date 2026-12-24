@@ -724,7 +724,7 @@ withoutFiledBoards gs = gs {GameState.snapshots = (GameState.snapshots gs) {Snap
 -- The zone change an event describes, if it is one.
 movedOf :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedOf event = case event of
-  GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _ _) -> Just zc
+  GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _ _ _) -> Just zc
   -- CR 713.8 / CR 731.3: each component card after the leading one DID change
   -- zones, so the event that announces it answers with its zone change like any
   -- other. That is what puts it in front of the two graveyard candidate sources
@@ -1933,7 +1933,7 @@ eventTriggersGiven scope standing events gs =
         let earlier = onBattlefieldOf prior
          in Map.mapWithKey (\oid (controller, abilities) -> (controller, maybe abilities (\(_, before) -> acrossEvent before abilities) (Map.lookup oid earlier))) (onBattlefieldOf board)
       leftBattlefield event = case event of
-        GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _ _)
+        GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _ _ _)
           | ZoneChange.from zc == Zone.Battlefield && ZoneChange.to zc /= Zone.Battlefield ->
               case Map.lookup (ZoneChange.departed zc) (Snapshots.lastKnown (GameState.snapshots gs)) of
                 Nothing -> Map.empty
@@ -3301,7 +3301,7 @@ conditionPutsSelfInto condition zone = case condition of
   TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way _ _)
     | way /= DiscardWay.ExiledForMadness -> zone == Zone.Graveyard
   -- CR 603.6's arrival forms, whatever the origin or CR 608.2n's cause.
-  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ to _ _ _ _) -> zone == to
+  TriggerCondition.PutIntoZone (PutIntoZoneTrigger.MkPutIntoZoneTrigger ActingPermanent.Self _ _ to _ _ _ _) -> zone == to
   TriggerCondition.AnyOf conditions -> Foldable.any (\x -> conditionPutsSelfInto x zone) conditions
   TriggerCondition.CausedBy narrowed -> conditionPutsSelfInto (CausedBy.condition narrowed) zone
   _ -> False

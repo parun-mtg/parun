@@ -106,14 +106,20 @@ data Moved = MkMoved
     putBy :: Maybe PlayerId.PlayerId,
     -- | CR 712.11a: the object entered the battlefield transformed
     -- (Game.entersTransformed).
-    enteredTransformed :: Bool
+    enteredTransformed :: Bool,
+    -- | The object was created in this zone, which is not the battlefield: a
+    -- conjured card, or an entry onto the battlefield created there that a CR
+    -- 614.6 redirect took. A card from outside the game (CR 400.11b) was
+    -- somewhere.
+    -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
+    fromNothing :: Bool
   }
   deriving (Eq, Ord, Show)
 
 -- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
 -- construction site but Parun.Engine.Event's zone-change funnel uses this.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
-moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, sightLeaving = Sight.Unseen, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing, enteredTransformed = False}
+moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, sightLeaving = Sight.Unseen, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing, enteredTransformed = False, fromNothing = False}
 
 -- | CR 603.10a: could all players see the object as it left?
 seenLeaving :: Moved -> Bool

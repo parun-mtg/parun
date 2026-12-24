@@ -4917,8 +4917,9 @@ leftItsZone l = case LeftTheGame.cause l of
 -- first logged GameEvent.Moved naming it among Moved.departures, or CR
 -- 800.4a's GameEvent.LeftTheGame; Nothing while it has not left. A move naming
 -- it among its own arrivals is Event.Record.recordMintedArrival's pseudo-move
--- minting it -- a token created (CR 111.2), a conjured card, or either one a
--- redirect diverted (CR 614.6, Event.Mint.placeDiverted) -- not a departure.
+-- minting it -- a token created (CR 111.2), a conjured card, a card exiled from
+-- outside the game (CR 400.11b), or one a redirect diverted (CR 614.6,
+-- Event.Mint.placeDiverted) -- not a departure.
 -- The scenario
 -- banisher-priest-token-copy-and-its-card-return-their-prisoners-together
 -- proves Parun.Engine.MoveDuration.dueIn's reading of a token's.
@@ -4956,7 +4957,7 @@ hostAsLastExisted bearer gs = do
 -- new GameEvent constructor is classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
-  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _ _) -> Just change
+  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _ _ _) -> Just change
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing

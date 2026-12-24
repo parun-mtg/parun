@@ -40,17 +40,19 @@ spec s = Spec.describe s "Parun.Codec.PutIntoZoneTrigger" $ do
       PutIntoZoneTrigger.codec
       (PutIntoZoneTrigger.self Zone.Graveyard) {PutIntoZoneTrigger.duringResolution = True}
       " {\"to\":\"Graveyard\",\"duringResolution\":true} "
-  -- Stonebinder's Familiar: cards, into exile, during your turn, once per batch.
-  Spec.it s "round-trips a Matching card, a turn and a batch" $
+  -- Stonebinder's Familiar: cards, into exile, conjured ones included, during
+  -- your turn, once per batch.
+  Spec.it s "round-trips a Matching card, a created one, a turn and a batch" $
     CommonSpec.assertCodec
       s
       PutIntoZoneTrigger.codec
       (PutIntoZoneTrigger.self Zone.Exile)
         { PutIntoZoneTrigger.card = ActingPermanent.Matching Filter.IsCard,
+          PutIntoZoneTrigger.orFromNothing = True,
           PutIntoZoneTrigger.scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.You),
           PutIntoZoneTrigger.batching = Batching.OneOrMore
         }
-      " {\"card\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsCard\"}},\"to\":\"Exile\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"batching\":\"OneOrMore\"} "
+      " {\"card\":{\"type\":\"Matching\",\"value\":{\"type\":\"IsCard\"}},\"orFromNothing\":true,\"to\":\"Exile\",\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"batching\":\"OneOrMore\"} "
   -- Crawling Sensation: for the first time each turn.
   Spec.it s "round-trips FirstTimeEachTurn" $
     CommonSpec.assertCodec
