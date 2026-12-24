@@ -1626,7 +1626,7 @@ applyCopyException this own snapshot exception = case exception of
   -- card type, supertype and subtype "in addition to its other types". The
   -- result is copiable (CR 707.9b), so it is a later strip's starting point
   -- (the eternalized-token scenario beside the ones below proves it).
-  -- Devoid (CR 702.114a) is the one such ability
+  -- Devoid (CR 702.114a) and PC.characteristicColors are what
   -- Projection.applyColorDefining would read off the snapshot at layer 5.
   -- data/scenarios/the-jolly-balloon-man-copy-of-a-devoid-creature-is-red-and-black.json
   -- proves the devoid strip, and the scenarios beside it the indicator's
@@ -1637,9 +1637,10 @@ applyCopyException this own snapshot exception = case exception of
           ChangeMode.InAddition -> Set.union (PC.strippedColors snapshot) colors
      in snapshot
           { PC.colors = set,
+            PC.underlyingColors = set,
             PC.strippedColors = set,
             PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (Set.singleton keyword))) (PC.keywords snapshot),
-            PC.definesChosenColor = False
+            PC.characteristicColors = Nothing
           }
   -- CR 707.9b over CR 202.1: no mana cost, so CR 202.3a's mana value 0. The
   -- colours stay as copied, since the snapshot carries them apart from the cost;
@@ -1659,7 +1660,7 @@ applyCopyException this own snapshot exception = case exception of
   -- The keyword strip is CR 707.9d's first two sentences, SetColors' reason: an
   -- effect that "doesn't copy a certain characteristic" does not copy the
   -- characteristic-defining ability defining it, and for colour the colour
-  -- indicator too. Devoid (CR 702.114a) is the one such ability
+  -- indicator too. Devoid (CR 702.114a) and PC.characteristicColors are what
   -- Projection.applyColorDefining would read out of the snapshot at layer 5.
   -- The retained colours are copiable (CR 707.9b), so a later strip starts
   -- from them:
@@ -1690,9 +1691,10 @@ applyCopyException this own snapshot exception = case exception of
       RetainedCharacteristic.Colors ->
         snapshot
           { PC.colors = PC.colors mine,
+            PC.underlyingColors = PC.colors mine,
             PC.strippedColors = PC.colors mine,
             PC.keywords = Map.filterWithKey (\keyword _ -> not (definesColorless (Set.singleton keyword))) (PC.keywords snapshot),
-            PC.definesChosenColor = False
+            PC.characteristicColors = Nothing
           }
 
 -- CR 613.2a / 613.2b: an object's LAYER 1a value -- `copiableCharacteristics`
@@ -2227,6 +2229,7 @@ noCharacteristics =
       PC.supertypes = Set.empty,
       PC.keywords = Map.empty,
       PC.colors = Set.empty,
+      PC.underlyingColors = Set.empty,
       PC.strippedColors = Set.empty,
       PC.damageColors = Nothing,
       -- CR 202.1 reads a mana cost off a card, and there is none to read.
@@ -2311,7 +2314,7 @@ noCharacteristics =
       -- CR 207.5: no card, so nothing circled.
       PC.circled = Set.empty,
       -- CR 604.3: no card, so no colour-defining ability.
-      PC.definesChosenColor = False,
+      PC.characteristicColors = Nothing,
       -- CR 113.6b: no card, so no rules text.
       PC.countsAsNamedFor = Set.empty,
       -- CR 710.1b, for the same reason again.
@@ -2418,6 +2421,7 @@ baseCharacteristics printed oid gs = case printed of
               -- adds to it (Parun.KeywordTriggerSpec's Cascade group).
               PC.keywords = Face.keywords face,
               PC.colors = printedColorsOf face,
+              PC.underlyingColors = underlyingColorsWithCost face (Face.manaCost face),
               PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Face.manaCost face),
               PC.damageColors = Nothing,
               -- CR 202.1: the printed cost of the face the object is showing, so CR
@@ -2560,7 +2564,7 @@ baseCharacteristics printed oid gs = case printed of
               -- taps for the original's colours.
               PC.circled = Game.circledOf oid gs,
               -- CR 607.2p: rules text, so copiable for enchant's reason.
-              PC.definesChosenColor = Foldable.any CharacteristicColors.chosen (Face.characteristicColors face),
+              PC.characteristicColors = Face.characteristicColors face,
               -- CR 707.2: rules text, so copiable.
               PC.countsAsNamedFor = Face.countsAsNamedFor face,
               -- CR 707.3: a copy stamp's alternative reading, which
@@ -2613,6 +2617,7 @@ withPrototype oid gs face pc = case (maybe False Object.prototyped (Game.lookupO
     -- not name, so it survives.
     (inPrototypeFrame frame pc)
       { PC.colors = colorsWithCost face (Just (Prototype.cost frame)),
+        PC.underlyingColors = underlyingColorsWithCost face (Just (Prototype.cost frame)),
         PC.strippedColors = strippedColorsWithCost (Game.isToken oid gs) face (Just (Prototype.cost frame))
       }
   _ -> pc
@@ -2632,6 +2637,7 @@ inPrototypeFrame frame pc =
           PC.basePower = Just (Prototype.power frame),
           PC.baseToughness = Just (Prototype.toughness frame),
           PC.colors = recolored (PC.colors pc),
+          PC.underlyingColors = recolored (PC.underlyingColors pc),
           PC.strippedColors = recolored (PC.strippedColors pc),
           PC.prototyped = True
         }
@@ -2703,48 +2709,53 @@ stampPrototyped oid gs =
 -- flipped records; this function is the same fold either way.
 withMergedAbilities :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withMergedAbilities donor base =
-  base
-    { -- Recorded, so a rebuild of the base's halves re-grafts it
-      -- (copiableCharacteristics).
-      PC.mergedDonors = PC.mergedDonors base <> [donor],
-      -- CR 702.1: a keyword IS an ability, and the map counts instances, so a
-      -- component carrying a keyword the topmost one also has contributes a
-      -- second instance (each keyword rule's own redundancy clause, such as CR
-      -- 702.2f, is then the layer fold's).
-      PC.keywords = Map.unionWith (+) (PC.keywords base) (PC.keywords donor),
-      -- The scenario
-      -- cubwarden-mutated-over-the-book-of-vile-darkness-s-vecna-has-its-lent-prowess
-      -- proves it.
-      PC.lentKeywords = PC.lentKeywords base <> PC.lentKeywords donor,
-      PC.staticAbilities = PC.staticAbilities base <> PC.staticAbilities donor,
-      PC.playerAbilities = PC.playerAbilities base <> PC.playerAbilities donor,
-      PC.specialActions = PC.specialActions base <> PC.specialActions donor,
-      PC.activatedAbilities = PC.activatedAbilities base <> PC.activatedAbilities donor,
-      PC.replacementEffects = PC.replacementEffects base <> PC.replacementEffects donor,
-      PC.triggeredAbilities = PC.triggeredAbilities base <> PC.triggeredAbilities donor,
-      -- Left-biased: CR 731.2a's tie-break between two components naming one.
-      PC.delayedAbilities = Map.union (PC.delayedAbilities base) (PC.delayedAbilities donor),
-      PC.enchant = PC.enchant base <> PC.enchant donor,
-      PC.castingPermissions = PC.castingPermissions base <> PC.castingPermissions donor,
-      -- CR 613.11's sixteen families, whose Semigroup is the same concatenation
-      -- the eight fields above are written out with; Parun.Types.RuleAbilities
-      -- carries it so a new family cannot be added and left out here.
-      PC.ruleAbilities = PC.ruleAbilities base <> PC.ruleAbilities donor,
-      -- One box, so at most one side may carry one: the mutating spell's
-      -- never does (MTGJSON of 2026-08-23, cards with mutate and a * in
-      -- either box, no hit). Base first is arbitrary.
-      PC.characteristicPT = Foldable.asum [PC.characteristicPT base, PC.characteristicPT donor],
-      -- CR 604.3 / 607.2p: a component's colour-defining ability, its choice
-      -- read off the commander card among them (Commander.chosenColorOf).
-      PC.definesChosenColor = PC.definesChosenColor base || PC.definesChosenColor donor,
-      PC.countsAsNamedFor = Set.union (PC.countsAsNamedFor base) (PC.countsAsNamedFor donor),
-      -- CR 702.140e / 118.8 / 118.9: a cost line in a component's rules text is
-      -- one of its abilities too, so a duplicate of the merged permanent owes
-      -- every component's. data/scenarios/conjure's "CR 702.140e a duplicate
-      -- of a mutated Headless Skaab" proves it.
-      PC.castingCosts = PC.castingCosts base <> PC.castingCosts donor,
-      PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor
-    }
+  let characteristicColors = PC.characteristicColors base <> PC.characteristicColors donor
+   in base
+        { -- Recorded, so a rebuild of the base's halves re-grafts it
+          -- (copiableCharacteristics).
+          PC.mergedDonors = PC.mergedDonors base <> [donor],
+          -- CR 702.1: a keyword IS an ability, and the map counts instances, so a
+          -- component carrying a keyword the topmost one also has contributes a
+          -- second instance (each keyword rule's own redundancy clause, such as CR
+          -- 702.2f, is then the layer fold's).
+          PC.keywords = Map.unionWith (+) (PC.keywords base) (PC.keywords donor),
+          -- The scenario
+          -- cubwarden-mutated-over-the-book-of-vile-darkness-s-vecna-has-its-lent-prowess
+          -- proves it.
+          PC.lentKeywords = PC.lentKeywords base <> PC.lentKeywords donor,
+          PC.staticAbilities = PC.staticAbilities base <> PC.staticAbilities donor,
+          PC.playerAbilities = PC.playerAbilities base <> PC.playerAbilities donor,
+          PC.specialActions = PC.specialActions base <> PC.specialActions donor,
+          PC.activatedAbilities = PC.activatedAbilities base <> PC.activatedAbilities donor,
+          PC.replacementEffects = PC.replacementEffects base <> PC.replacementEffects donor,
+          PC.triggeredAbilities = PC.triggeredAbilities base <> PC.triggeredAbilities donor,
+          -- Left-biased: CR 731.2a's tie-break between two components naming one.
+          PC.delayedAbilities = Map.union (PC.delayedAbilities base) (PC.delayedAbilities donor),
+          PC.enchant = PC.enchant base <> PC.enchant donor,
+          PC.castingPermissions = PC.castingPermissions base <> PC.castingPermissions donor,
+          -- CR 613.11's sixteen families, whose Semigroup is the same concatenation
+          -- the eight fields above are written out with; Parun.Types.RuleAbilities
+          -- carries it so a new family cannot be added and left out here.
+          PC.ruleAbilities = PC.ruleAbilities base <> PC.ruleAbilities donor,
+          -- One box, so at most one side may carry one: the mutating spell's
+          -- never does (MTGJSON of 2026-08-23, cards with mutate and a * in
+          -- either box, no hit). Base first is arbitrary.
+          PC.characteristicPT = Foldable.asum [PC.characteristicPT base, PC.characteristicPT donor],
+          -- CR 604.3 / 607.2p: a component's colour-defining ability, its choice
+          -- read off the commander card among them (Commander.chosenColorOf). The
+          -- scenario
+          -- cr-702-140e-a-gemrazer-over-a-transguild-courier-is-all-colors proves
+          -- it.
+          PC.characteristicColors = characteristicColors,
+          PC.colors = definedColorsOr Nothing (PC.underlyingColors base) characteristicColors,
+          PC.countsAsNamedFor = Set.union (PC.countsAsNamedFor base) (PC.countsAsNamedFor donor),
+          -- CR 702.140e / 118.8 / 118.9: a cost line in a component's rules text is
+          -- one of its abilities too, so a duplicate of the merged permanent owes
+          -- every component's. data/scenarios/conjure's "CR 702.140e a duplicate
+          -- of a mutated Headless Skaab" proves it.
+          PC.castingCosts = PC.castingCosts base <> PC.castingCosts donor,
+          PC.castingRestrictions = PC.castingRestrictions base <> PC.castingRestrictions donor
+        }
 
 -- CR 202.2 / 204.2 / 202.2b: an object's printed colours, from its mana cost's
 -- coloured symbols and its colour indicator. No devoid here: CR 702.114a makes it
@@ -2753,20 +2764,28 @@ printedColorsOf :: Face.Face Card.Type.Card -> Set.Set Color.Color
 printedColorsOf face = colorsWithCost face (Face.manaCost face)
 
 -- printedColorsOf with `cost` in place of the printed mana cost. A
--- colour-defining ability overrides both (CR 604.3), read here rather than at
--- the start of layer 5 (CR 613.3): a copy exception replaces these colours in
--- the snapshot, and every printed such ability says "all colors" or
--- "colorless", which hold no colour word for layer 3 to change (CR 612.2).
+-- colour-defining ability overrides both (CR 604.3), read here for the readers
+-- of the copiable colours; Projection.applyColorDefining reads it again at the
+-- start of layer 5 (CR 613.3), off whichever object has it by then.
 --
 -- The chosen colour (CR 607.2p) is not here: it is the object's and not its
 -- card's, so Projection.applyColorDefining adds it, and a CDA naming only it
 -- leaves an object no choice reached colorless (CR 607.5a).
 colorsWithCost :: Face.Face Card.Type.Card -> Maybe ManaCost.ManaCost -> Set.Set Color.Color
-colorsWithCost face cost =
-  maybe
-    (Set.union (Face.colorIndicator face) (manaCostColors cost))
-    CharacteristicColors.colors
-    (Face.characteristicColors face)
+colorsWithCost face cost = maybe (underlyingColorsWithCost face cost) CharacteristicColors.colors (Face.characteristicColors face)
+
+-- CR 202.2 / 204.2: colorsWithCost before any colour-defining ability, which is
+-- what an object that loses one before layer 5 is left with.
+underlyingColorsWithCost :: Face.Face Card.Type.Card -> Maybe ManaCost.ManaCost -> Set.Set Color.Color
+underlyingColorsWithCost face cost = Set.union (Face.colorIndicator face) (manaCostColors cost)
+
+-- | CR 604.3: the colours a colour-defining ability, if any, gives an object
+-- whose others are `underlying`, given the colour chosen for it before the game.
+-- One naming only a colour nobody chose does nothing (CR 607.5a).
+definedColorsOr :: Maybe Color.Color -> Set.Set Color.Color -> Maybe CharacteristicColors.CharacteristicColors -> Set.Set Color.Color
+definedColorsOr chosen underlying defined = case defined of
+  Just ability | not (CharacteristicColors.chosen ability && Set.null (CharacteristicColors.colors ability) && Maybe.isNothing chosen) -> Commander.definedColors chosen ability
+  _ -> underlying
 
 -- CR 707.9d: colorsWithCost less the colour indicator and the colour-defining
 -- ability, which a copy exception setting colours does not copy. A token's

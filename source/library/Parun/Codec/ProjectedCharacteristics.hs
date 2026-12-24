@@ -14,6 +14,7 @@ import qualified Parun.Codec.CastingCosts as CastingCosts
 import qualified Parun.Codec.CastingPermission as CastingPermission
 import qualified Parun.Codec.CastingRestriction as CastingRestriction
 import qualified Parun.Codec.ChangeWord as ChangeWord
+import qualified Parun.Codec.CharacteristicColors as CharacteristicColors
 import qualified Parun.Codec.CharacteristicPT as CharacteristicPT
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.CombatDamageAmount as CombatDamageAmount
@@ -70,6 +71,7 @@ codec =
       <*> Fields.defaulted "supertypes" Set.empty (Common.set Supertype.codec) PC.supertypes
       <*> Fields.defaulted "keywords" Map.empty (Common.multiset Keyword.codec) PC.keywords
       <*> Fields.defaulted "colors" Set.empty (Common.set Color.codec) PC.colors
+      <*> Fields.defaulted "underlyingColors" Set.empty (Common.set Color.codec) PC.underlyingColors
       <*> Fields.defaulted "strippedColors" Set.empty (Common.set Color.codec) PC.strippedColors
       <*> Fields.defaulted "damageColors" Nothing (Common.maybe (Common.set Color.codec)) PC.damageColors
       <*> Fields.defaulted "manaCost" Nothing (Common.maybe ManaCost.codec) PC.manaCost
@@ -131,6 +133,6 @@ codec =
       <*> Fields.defaulted "counterability" Counterability.Type.Counterable Counterability.codec PC.counterability
       <*> Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec PC.copyability
       <*> Fields.defaulted "circled" Set.empty (Common.set Color.codec) PC.circled
-      <*> Fields.defaulted "definesChosenColor" False Common.boolean PC.definesChosenColor
+      <*> Fields.defaulted "characteristicColors" Nothing (Common.maybe CharacteristicColors.codec) PC.characteristicColors
       <*> Fields.defaulted "countsAsNamedFor" Set.empty (Common.set CardName.codec) PC.countsAsNamedFor
       <*> Fields.defaulted "flipped" Nothing (Common.maybe codec) PC.flipped

@@ -28,6 +28,7 @@ import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityAct as AbilityAct
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationsThisTurn as ActivationsThisTurn
 import qualified Parun.Types.AgainstExiledPile as AgainstExiledPile
@@ -79,6 +80,7 @@ import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LetterCount as LetterCount
@@ -198,6 +200,20 @@ evaluateFor viewOf context gs announcedOn oid = evaluateAgainst viewOf context g
 evaluateAgainst :: Count.ViewOf -> Filter.Context -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Maybe Filter.View -> Quantity.Quantity -> Maybe Integer
 evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
   let recur = evaluateAgainst viewOf context gs announcedOn mOid mView
+      -- CR 607.5: the acquisition whose payments the reader is linked to, asking
+      -- about its own source; of any other object it asks whether a cost was
+      -- paid at all (CR 702.33d).
+      payer = case mOid of
+        Just oid | Filter.source context == Just oid -> Count.readerAcquisition context oid gs
+        _ -> Acquisition.Own
+      -- CR 707.2: a granted instance is no part of the copy. A regression
+      -- fence: no granted keyword's payment is asked about after a later copy.
+      castLinked keyword =
+        payer == Acquisition.Own
+          || not (Keyword.linksCastPayment keyword)
+          || case mOid >>= (\oid -> Game.lookupObject oid gs) >>= Object.castInstance of
+            Just (KeywordInstance.Granted {}) -> True
+            _ -> False
       -- Was this player dealt damage during that turn? Game.damagedPlayer is
       -- the reader under both this fold and the Filter.DealtDamageThisTurn atom
       -- a player candidate answers, so they cannot come apart; see it for CR
@@ -830,11 +846,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- kicker", CR 702.33c's count and CR 702.157a's "for each time", which are
         -- one read: how many times the designated costs were declared, zero for one
         -- the spell's controller declined and for one the card does not print.
-        Quantity.TimesPaid designator -> fmap (toInteger . Keyword.timesPaid designator . Filter.paidCosts) mView
+        Quantity.TimesPaid designator -> fmap (toInteger . Keyword.timesPaid payer designator . Filter.paidCosts) mView
         -- CR 601.2b / 400.7d: was the candidate this object was cast for
         -- offered by a keyword the designator names -- a family, or one
-        -- instance (CR 702.152b)? Off the view, WasForetold's read.
-        Quantity.CastUsing designator -> fmap (\view -> if Foldable.any (Keyword.designatesCast designator) (Filter.castUsing view) then 1 else 0) mView
+        -- instance (CR 702.152b)? Off the view, WasForetold's read. An ability
+        -- a copy effect brought is linked to no payment for its object's own
+        -- instance (CR 607.5), TimesPaid's reason above; the scenario
+        -- cr-607-5-a-turncoat-kunoichi-sneaked-then-made-a-copy-of-karai-returns-the-card-to-hand
+        -- proves it.
+        Quantity.CastUsing designator -> fmap (\view -> if Foldable.any (\keyword -> Keyword.designatesCast designator keyword && castLinked keyword) (Filter.castUsing view) then 1 else 0) mView
         -- CR 107.4h's third sentence as a 0/1, WasForetold's arm in every respect --
         -- including the object it reads, which for Berg Strider is the PERMANENT the
         -- spell became (CR 400.7d) and for Forsworn Paladin is the CR 602.2a ability

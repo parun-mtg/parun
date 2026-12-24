@@ -40,7 +40,6 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
-import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
@@ -986,17 +985,13 @@ current c face =
   let lost = Set.member AbilityKind.NonManaAbility (ProjectedCharacteristics.lostAbilities c)
       kept :: (Monoid a) => a -> a
       kept xs = if lost then mempty else xs
-      colours = do
-        defined <- Face.characteristicColors face
-        Monad.guard (not lost && (ProjectedCharacteristics.definesChosenColor c || not (CharacteristicColors.chosen defined)))
-        pure defined
    in Face.withRuleAbilities
         (kept (ProjectedCharacteristics.ruleAbilities c) <> ProjectedCharacteristics.grantedRuleAbilities c <> ProjectedCharacteristics.storedRuleAbilities c)
         face
           { Face.keywords = ProjectedCharacteristics.keywords c,
             -- Any other characteristic-defining P/T is unworded (wording).
             Face.characteristicPT = if ProjectedCharacteristics.characteristicPT c == Projection.View.seedCharacteristicPT face then Face.characteristicPT face else Nothing,
-            Face.characteristicColors = colours,
+            Face.characteristicColors = ProjectedCharacteristics.characteristicColors c,
             Face.staticAbilities = kept (ProjectedCharacteristics.staticAbilities c) <> fmap snd (ProjectedCharacteristics.grantedStaticAbilities c) <> ProjectedCharacteristics.storedStaticAbilities c,
             Face.playerAbilities = kept (ProjectedCharacteristics.playerAbilities c) <> fmap snd (ProjectedCharacteristics.grantedPlayerAbilities c),
             Face.specialActions = kept (ProjectedCharacteristics.specialActions c),
