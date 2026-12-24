@@ -2204,6 +2204,16 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
     Spec.assertEqWith s "the emblem is still in the command zone" (Set.size (GameState.command wiped)) 1
     Spec.assertEqWith s "and buffs the new creature" (Projection.powerOf fresh afterFresh, Projection.toughnessOf fresh afterFresh) (Just 4, Just 3)
 
+  -- CR 614.12: the walk projects no permanent for a row on how that permanent
+  -- enters once it has entered; see #15416. The scenarios under
+  -- data/scenarios/entry-replacement prove the rows an entry does meet.
+  Spec.it s "CR 614.12 a check land's entry row is gathered only while the land enters" $ do
+    grove <- S.printingOf s registry "Sunpetal Grove"
+    let (groveId, gs) = S.addPermanent grove S.alice (Setup.emptyGame S.bothPlayers)
+        rowSources board = fmap (\(_, (source, _, _)) -> source) (Projection.replacementsAffecting board)
+    Spec.assertEqWith s "none once it has entered" (rowSources gs) []
+    Spec.assertEqWith s "its own while it enters" (rowSources (Game.amidEntry Nothing Set.empty groveId gs)) [groveId]
+
   -- CR 114.4 against the two BATTLEFIELD-WIDE SHORT-CIRCUITS --
   -- Projection.replacementsAffecting's gate and CombatRestriction.inForce's
   -- `anyMinted`. Both ask their "could anything here mint one?" question of each
