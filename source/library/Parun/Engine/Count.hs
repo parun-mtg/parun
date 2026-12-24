@@ -2639,7 +2639,7 @@ characteristicsHaveAnyAbility activated pc =
     || not (Map.null (PC.keywords pc))
     || not (Foldable.null (PC.lentKeywords pc))
     || Maybe.isJust (PC.characteristicPT pc)
-    || PC.definesChosenColor pc
+    || Maybe.isJust (PC.characteristicColors pc)
     || not (Foldable.null (PC.triggeredAbilities pc))
     || not (Foldable.null (PC.replacementEffects pc))
     || not (Foldable.null (PC.grantedPlayerAbilities pc))

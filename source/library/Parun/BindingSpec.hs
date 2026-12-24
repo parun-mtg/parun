@@ -33,6 +33,7 @@ sampleSnapshot =
       PC.supertypes = Set.empty,
       PC.keywords = Map.empty,
       PC.colors = Set.empty,
+      PC.underlyingColors = Set.empty,
       PC.strippedColors = Set.empty,
       PC.damageColors = Nothing,
       PC.manaCost = Nothing,
@@ -94,7 +95,7 @@ sampleSnapshot =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
-      PC.definesChosenColor = False,
+      PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
     }

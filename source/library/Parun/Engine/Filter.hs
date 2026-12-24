@@ -4063,7 +4063,7 @@ matches context view predicate = case predicate of
   -- CR 601.2b either way: an optional additional cost declared, or the
   -- alternative cost the candidate was cast for (Unblinking Observer's "to pay a
   -- disturb cost").
-  Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || Foldable.any (Keyword.designatesCast designator) (castUsing view)
+  Filter.Paid designator -> Keyword.timesPaid Acquisition.Own designator (paidCosts view) > 0 || Foldable.any (Keyword.designatesCast designator) (castUsing view)
   -- CR 400.7: a stamp written as the object arrived, so it answers the same way
   -- for as long as the object lasts, and off LastKnown once it has left.
   Filter.EnteredUsing designator -> Foldable.any (Keyword.designates designator) (enteredUsing view)

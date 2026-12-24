@@ -22,6 +22,7 @@ import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
@@ -5696,9 +5697,18 @@ withPrintedPayments reworded counts
 -- 607.2i, 607.5): Synthetic Generous Host's granted gift paid on Scrapshooter
 -- is not "the gift" Scrapshooter's trigger asks about, which the scenario
 -- cr-607-2i-scrapshooter-promised-only-the-host-s-gift-destroys-nothing proves.
-timesPaid :: KeywordDesignator.KeywordDesignator Keyword.Keyword -> Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Natural.Type.Natural
-timesPaid designator paid =
-  let named = Map.filterWithKey (\keyword _ -> designates designator keyword)
+--
+-- `acquisition` is the one the asking ability came with where it asks about its
+-- own object. The object's own instances were paid for as its Acquisition.Own
+-- abilities, so an ability a copy effect brought finds none of them (CR 607.5),
+-- each counted 0 to keep its ordinal; granted instances are no part of the copy
+-- (CR 707.2). The scenarios data/scenarios/copy/cr-702-33e-607-5-* prove it.
+timesPaid :: Acquisition.Acquisition -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> Map.Map Keyword.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Natural.Type.Natural
+timesPaid acquisition designator payments =
+  let paid = case acquisition of
+        Acquisition.Own -> payments
+        _ -> fmap (Map.mapWithKey (\which n -> if isOwn which then 0 else n)) payments
+      named = Map.filterWithKey (\keyword _ -> designates designator keyword)
       isOwn which = case which of
         KeywordInstance.Own _ -> True
         KeywordInstance.Granted {} -> False

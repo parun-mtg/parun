@@ -3051,6 +3051,9 @@ copyRowTimestamp gs row = case ActiveCopy.covers row of
 -- timestamp, and otherwise the one its copy binding records (Object.acquisition),
 -- through CR 608.2h's last known information. Own for an id naming no object
 -- and no last known information.
+--
+-- Not implemented: an acquisition for the text box Exchange of Words moved
+-- onto it (CR 612.5), whose linked abilities read this object's own (#15729).
 acquisitionOf :: ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
 acquisitionOf oid gs =
   case latestStoredCopy oid gs of

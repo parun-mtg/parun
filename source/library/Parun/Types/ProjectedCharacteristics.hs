@@ -16,6 +16,7 @@ import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
@@ -106,6 +107,9 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- A Set, not a sum with a Colorless arm: CR 105.2c says a colourless object
     -- has NO colour, and CR 105.4 denies that colourless is a colour at all.
     colors :: Set.Set Color.Color,
+    -- | CR 202.2 / 204.2: the copiable colours a colour-defining ability
+    -- overrides, which an object that lost one before layer 5 is left with.
+    underlyingColors :: Set.Set Color.Color,
     -- | CR 707.9d: the copiable colours left once the colour indicator and
     -- colour-defining ability go, which a copy exception setting colours
     -- starts from. Read only at layer 1.
@@ -510,12 +514,12 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- | CR 207.5: the colours circled on Cryptic Spires, printed rules text
     -- (CR 613.1), so copiable (CR 707.2). ManaProduction.Circled reads it.
     circled :: Set.Set Color.Color,
-    -- | CR 604.3 / 607.2p: it has a colour-defining ability saying it is the
-    -- colour chosen before the game (The Prismatic Piper). Copiable rules text,
-    -- applied at the start of layer 5 (CR 613.3) with the choice read off the
-    -- object itself (Parun.Engine.Commander.chosenColorOf), so a copy takes the
-    -- ability but not the choice (CR 607.5a).
-    definesChosenColor :: Bool,
+    -- | CR 604.3: its colour-defining ability, devoid apart (`keywords`).
+    -- Copiable rules text, applied at the start of layer 5 (CR 613.3), with the
+    -- colour chosen before the game (The Prismatic Piper) read off the object
+    -- itself (Parun.Engine.Commander.chosenColorOf), so a copy takes the ability
+    -- but not the choice (CR 607.5a).
+    characteristicColors :: Maybe CharacteristicColors.CharacteristicColors,
     -- | CR 113.6b: Parun.Types.Face.countsAsNamedFor, copiable rules
     -- text (CR 707.2) that a layer-6 wipe empties (CR 613.1f; Yixlid Jailer).
     countsAsNamedFor :: Set.Set CardName.CardName,

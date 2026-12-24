@@ -63,6 +63,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveCopyCast as ActiveCopyCast
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
@@ -4779,7 +4780,7 @@ holdsForCandidate castFor paid condition = case condition of
 candidateQuantity :: Maybe Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Quantity.Quantity -> Maybe Integer
 candidateQuantity castFor paid q = case q of
   Quantity.Literal n -> Just n
-  Quantity.TimesPaid designator -> Just (toInteger (Keyword.timesPaid designator paid))
+  Quantity.TimesPaid designator -> Just (toInteger (Keyword.timesPaid Acquisition.Own designator paid))
   Quantity.CastUsing designator -> Just (if Foldable.any (Keyword.designatesCast designator) castFor then 1 else 0)
   _ -> Nothing
 

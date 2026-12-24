@@ -783,7 +783,7 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
                   -- proves it.
                   PC.lentKeywords = wiped (PC.lentKeywords pc),
                   PC.characteristicPT = if nonMana then Nothing else PC.characteristicPT pc,
-                  PC.definesChosenColor = not nonMana && PC.definesChosenColor pc,
+                  PC.characteristicColors = if nonMana then Nothing else PC.characteristicColors pc,
                   PC.countsAsNamedFor = wiped (PC.countsAsNamedFor pc),
                   PC.activatedAbilities = filter (not . loses . ManaAbility.activatedKind) (PC.activatedAbilities pc),
                   PC.replacementEffects = wiped (PC.replacementEffects pc),
@@ -1474,7 +1474,7 @@ exchangeTextBoxFrom from pc =
       -- CR 207.5: the circled symbols are rules text, so they move with the
       -- box. A regression fence: no test exchanges a Cryptic Spires' text.
       PC.circled = PC.circled from,
-      PC.definesChosenColor = PC.definesChosenColor from,
+      PC.characteristicColors = PC.characteristicColors from,
       PC.countsAsNamedFor = PC.countsAsNamedFor from
     }
 
@@ -1494,6 +1494,7 @@ fullTextFrom from pc =
       PC.manaCost = Foldable.asum [PC.manaCost from, PC.manaCost pc],
       PC.manaValue = maybe (PC.manaValue pc) (const (PC.manaValue from)) (PC.manaCost from),
       PC.colors = PC.colors from,
+      PC.underlyingColors = PC.underlyingColors from,
       PC.supertypes = PC.supertypes from,
       PC.cardTypes = PC.cardTypes from,
       PC.subtypes = PC.subtypes from,
@@ -1577,7 +1578,7 @@ setLandSubtypeTo types s pc
           -- Unproven: no board in the pool makes Vecna a land.
           PC.lentKeywords = [],
           PC.characteristicPT = Nothing,
-          PC.definesChosenColor = False,
+          PC.characteristicColors = Nothing,
           PC.countsAsNamedFor = Set.empty,
           PC.activatedAbilities = [],
           PC.replacementEffects = [],
@@ -2553,6 +2554,10 @@ copiableMintsType oid gs =
 -- projection's keywords, which at layer 5 hold exactly CR 604.3a(2)'s sources. A
 -- GRANTED devoid never reaches here -- CR 604.3a denies it CDA status, so
 -- grantedDefiningParts routes it into layer 5 as a timestamped colour effect.
+-- An object that lost its ability in layer 3 or 4 (CR 612.5, 305.7) is left its
+-- underlying colours. The scenarios
+-- cr-612-5-transguild-courier-s-all-colors-moves-to-the-bears and
+-- blood-moon-takes-all-colors-from-an-ashaya-made-transguild-courier prove it.
 --
 -- CR 607.2p's chosen colour is added here rather than in the copiable
 -- values: the ability is copiable, the choice is the commander's alone
@@ -2560,8 +2565,7 @@ copiableMintsType oid gs =
 applyColorDefining :: GameState.GameState -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyColorDefining gs oid pc
   | View.definesColorless (Map.keysSet (PC.keywords pc)) = pc {PC.colors = Set.empty}
-  | PC.definesChosenColor pc, Just chosen <- Commander.chosenColorOf oid gs = pc {PC.colors = Set.insert chosen (PC.colors pc)}
-  | otherwise = pc
+  | otherwise = pc {PC.colors = View.definedColorsOr (Commander.chosenColorOf oid gs) (PC.underlyingColors pc) (PC.characteristicColors pc)}
 
 -- CR 613.3 / 613.1d: the object's own subtype-defining ability, CR 702.73a's
 -- changeling, at the start of layer 4 -- applyColorDefining one layer down, and

@@ -26,6 +26,7 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.ChangeWord as ChangeWord
+import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatDamageAmount as CombatDamageAmount
 import qualified Parun.Types.CombatDamageObligation as CombatDamageObligation
@@ -93,6 +94,7 @@ testCharacteristics =
       PC.supertypes = Set.singleton Supertype.Legendary,
       PC.keywords = Map.singleton Keyword.Flying 1,
       PC.colors = Set.singleton Color.Blue,
+      PC.underlyingColors = Set.singleton Color.Green,
       PC.strippedColors = Set.singleton Color.Red,
       PC.damageColors = Just Set.empty,
       PC.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2, ManaSymbol.OfType (ManaType.Colored Color.Blue)]),
@@ -184,7 +186,7 @@ testCharacteristics =
       PC.circled = Set.fromList [Color.Blue, Color.Black],
       -- Synthetic for prepare's reason: a Mountain has no colour-defining
       -- ability (CR 604.3).
-      PC.definesChosenColor = True,
+      PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True},
       PC.countsAsNamedFor = Set.singleton (CardName.MkCardName (Text.pack "Muscle Burst")),
       -- The recursive field, carrying the all-default record so the nested
       -- object's own defaults are exercised too (CR 707.3).
@@ -194,7 +196,7 @@ testCharacteristics =
 testCharacteristicsJson :: String
 testCharacteristicsJson =
   "{\"names\":[\"Test Creature\"],\"supertypes\":[\"Legendary\"],\"keywords\":[{\"key\":{\"type\":\"Flying\"},\"value\":1}],"
-    <> "\"colors\":[\"Blue\"],\"strippedColors\":[\"Red\"],\"damageColors\":[],"
+    <> "\"colors\":[\"Blue\"],\"underlyingColors\":[\"Green\"],\"strippedColors\":[\"Red\"],\"damageColors\":[],"
     <> "\"manaCost\":[{\"type\":\"Generic\",\"value\":2},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Blue\"}}],"
     <> "\"manaValue\":3,\"power\":1,\"toughness\":2,\"basePower\":1,\"baseToughness\":2,"
     <> "\"cardTypes\":[\"Creature\"],\"subtypes\":[\"Human\"],\"printedSubtypes\":[\"Human\"],"
@@ -253,7 +255,7 @@ testCharacteristicsJson =
     <> "\"counterability\":{\"type\":\"CantBeCountered\"},"
     <> "\"copyability\":\"CantBeCopied\","
     <> "\"circled\":[\"Blue\",\"Black\"],"
-    <> "\"definesChosenColor\":true,"
+    <> "\"characteristicColors\":{\"colors\":[\"White\"],\"chosen\":true},"
     <> "\"countsAsNamedFor\":[\"Muscle Burst\"],"
     <> "\"flipped\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}}"
 
@@ -265,6 +267,7 @@ minimalCharacteristics =
       PC.supertypes = Set.empty,
       PC.keywords = Map.empty,
       PC.colors = Set.empty,
+      PC.underlyingColors = Set.empty,
       PC.strippedColors = Set.empty,
       PC.damageColors = Nothing,
       PC.manaCost = Nothing,
@@ -326,7 +329,7 @@ minimalCharacteristics =
       PC.counterability = Counterability.Counterable,
       PC.copyability = Copyability.Copyable,
       PC.circled = Set.empty,
-      PC.definesChosenColor = False,
+      PC.characteristicColors = Nothing,
       PC.countsAsNamedFor = Set.empty,
       PC.flipped = Nothing
     }
