@@ -1684,19 +1684,18 @@ m2cPropertySpec s =
       Spec.assertBool s True "see TrampleDeathtouch and Deathtouch groups"
 
 -- CR 120.1a: "Damage can't be dealt to an object that's not a battle, a
--- creature, or a planeswalker." Damage.damageRecipient is where a Recipient that
--- names a permanent GENERICALLY -- Parun.Engine.Binding.became's entrant, which
--- Parun.Engine.Event.Binding.eventBindings tags Recipient.ToObject because the trigger condition
--- says nothing about the entrant's card types -- gets classified before an
--- effect can build a damage event out of it.
+-- creature, or a planeswalker." Damage.damageRecipient is where a Recipient gets
+-- classified before an effect can build a damage event out of it, one that names
+-- a permanent GENERICALLY above all -- Parun.Engine.Binding.became's entrant,
+-- which Parun.Engine.Event.Binding.eventBindings tags Recipient.ToObject because
+-- the trigger condition says nothing about the entrant's card types.
 --
 -- All three clauses of that rule are live: the creature one has been since M3a, CR
 -- 306.8's loyalty removal made the planeswalker one so (#494), and CR 120.3h's
 -- defense-counter removal made the battle one so.
 --
--- So the function has four answers for a generically named permanent --
--- ToCreature, ToPlaneswalker, ToBattle, or Nothing -- plus the pass-through for a
--- recipient that arrives already classified.
+-- So the function has four answers for a permanent -- ToCreature,
+-- ToPlaneswalker, ToBattle, or Nothing -- whatever tag it arrives under.
 --
 -- Two of them happen in real games. Aether Flash reaches both (TriggerSpec's
 -- aetherFlashSpec): a creature entrant becomes ToCreature, and an entrant
@@ -1705,8 +1704,8 @@ m2cPropertySpec s =
 -- CorrosiveGale group), since every member of an ObjectRef.EachMatching sweep
 -- arrives here tagged ToObject.
 --
--- The PLANESWALKER answer is pinned here and nowhere else, because no card in
--- the pool can produce it. A DealDamage takes its recipient from an AnyTarget,
+-- The PLANESWALKER answer to a ToObject is pinned here and nowhere else, because
+-- no card in the pool can produce it. A DealDamage takes its recipient from an AnyTarget,
 -- Creatures, Players or PlayersAndPlaneswalkers pool -- none of which tags a
 -- candidate ToObject, a planeswalker among them being tagged ToPlaneswalker
 -- outright -- or
@@ -1786,10 +1785,9 @@ damageRecipientSpec s registry =
         (Damage.damageRecipient (Setup.emptyGame S.bothPlayers) (Recipient.ToObject (ObjectId.MkObjectId 99)))
         Nothing
 
-    -- The pass-through half. A combat recipient (CR 510.1b-d) and a chosen
-    -- target out of a typed Pool were classified when they were built, so this
-    -- function is not a second, later reading of the same question.
-    Spec.it s "a creature, planeswalker, battle or player recipient is unchanged" $ do
+    -- A target chosen out of a typed Pool keeps its tag while it is still what it
+    -- was chosen as.
+    Spec.it s "a creature, planeswalker, battle or player recipient is unchanged while it still is one" $ do
       piker <- S.printingOf s registry "Goblin Piker"
       jace <- S.printingOf s registry "Jace Beleren"
       invasion <- S.printingOf s registry "Invasion of Dominaria"

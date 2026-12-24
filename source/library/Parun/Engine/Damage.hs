@@ -981,41 +981,39 @@ settledAnnouncements announced =
         else settledAnnouncements kept
 
 -- CR 120.1a: damage can't be dealt to an object that's not a battle, a creature,
--- or a planeswalker. Which of those a Recipient names is a question only a
--- slot-bound one raises: Recipient.ToObject is a permanent named GENERICALLY
--- (Parun.Engine.Binding.became's entrant, Aether Flash's "it"), so what it names
--- has to be classified before an effect can deal damage to it, and it may name
--- nothing at all by the time the ability resolves (CR 608.2h). Nothing is CR
--- 120.1a's "can't": no damage event is proposed, so nothing downstream -- CR
--- 616's replacement loop, CR 704.5h's deathtouch scan, CR 608.2i's turn log --
--- sees an event that never happened.
+-- or a planeswalker. Nothing is that "can't": no damage event is proposed, so
+-- nothing downstream -- CR 616's replacement loop, CR 704.5h's deathtouch scan,
+-- CR 608.2i's turn log -- sees an event that never happened.
 --
--- ToCreature, ToPlaneswalker, ToBattle and ToPlayer pass through untouched. Each
--- is produced either by combat (CR 510.1b-d) or by a CR 601.2c target chosen out
--- of a typed Pool, so CR 120.1a's gate has already been passed; re-asking it here
--- would be a second, later reading of that question, which is what CR 608.2b's
--- target re-validation is for and this is not.
+-- Asked of every object as the damage is dealt, whatever tag it was chosen
+-- under: a prevention's additional effect (CR 615.5) and a delayed ability (CR
+-- 603.7c) deal theirs to an object remembered from earlier, which may since have
+-- changed its card types, left, or phased out (CR 702.26b). The scenarios
+-- divine-deflection-marks-damage-on-a-planeswalker-that-became-a-creature,
+-- divine-deflection-deals-nothing-to-a-target-that-died,
+-- divine-deflection-deals-nothing-to-a-phased-out-target and
+-- quenchable-fire-marks-its-later-damage-on-a-planeswalker-that-became-a-creature
+-- prove it.
 --
--- Rule 120.1a's three object kinds are now all three classifiable, so a ToObject
--- naming none of them is CR 120.1a's "can't" and nothing else.
---
--- The order of the three tests settles only WHICH tag a permanent with more than
+-- Replacement.liveDestination settles only WHICH tag a permanent with more than
 -- one of those card types is given, never what damage to it does:
--- Projection.damagedCardTypes reads the recipient's projected card types as the damage is applied, so a
--- permanent that is both a creature and a planeswalker gets CR 120.3c and CR
--- 120.3e whichever arm classified it.
+-- Projection.damagedCardTypes reads the recipient's projected card types as the
+-- damage is applied, so a permanent that is both a creature and a planeswalker
+-- gets CR 120.3c and CR 120.3e whichever tag it has.
 damageRecipient :: GameState.GameState -> Recipient.Recipient -> Maybe Recipient.Recipient
-damageRecipient gs recipient = case recipient of
-  Recipient.ToPlayer _ -> Just recipient
-  Recipient.ToCreature _ -> Just recipient
-  Recipient.ToPlaneswalker _ -> Just recipient
-  Recipient.ToBattle _ -> Just recipient
-  Recipient.ToObject oid
-    | Projection.isCreatureOf oid gs -> Just (Recipient.ToCreature oid)
-    | Projection.isPlaneswalkerOf oid gs -> Just (Recipient.ToPlaneswalker oid)
-    | Projection.isBattleOf oid gs -> Just (Recipient.ToBattle oid)
-    | otherwise -> Nothing
-  Recipient.ToPile _ -> Nothing
+damageRecipient gs recipient = case Recipient.objectOf recipient of
+  Nothing -> recipient <$ Recipient.playerOf recipient
+  Just oid -> Replacement.liveDestination gs oid
+
+-- CR 615.1 / 611.2a: the recipient a prevention or redirection effect bakes as it
+-- is created: the player, or the permanent whatever it is then, since only the
+-- damage event asks whether it can be dealt damage (CR 120.1a). The scenario
+-- kiora-the-crashing-wave-shields-a-land-that-becomes-a-creature-later proves it.
+-- Nothing for an object no longer on the battlefield (CR 400.7, 702.26b).
+watchedRecipient :: GameState.GameState -> Recipient.Recipient -> Maybe Recipient.Recipient
+watchedRecipient gs recipient = case Recipient.objectOf recipient of
+  Nothing -> recipient <$ Recipient.playerOf recipient
+  Just oid -> Recipient.referent recipient <$ Monad.guard (Set.member oid (GameState.battlefield gs))
 
 -- CR 120.4a: the bar a permanent's own characteristics set, below which none of
 -- an effect's damage to it is EXCESS. One number per recipient, so redirectExcess

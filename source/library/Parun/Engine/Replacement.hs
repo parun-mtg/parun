@@ -4980,17 +4980,16 @@ recipientInRange gs you recipient = case (Recipient.objectOf recipient, Recipien
 -- longer a battle, creature, or planeswalker ... the effect does nothing" --
 -- and Event.apply then hands the event back UNCHANGED rather than dropping it.
 --
--- BOTH of the rule's conditions, though only the card-type one has an observer
--- today: a destination that LEFT is caught by that one already, because CR
--- 400.7 mints a new object on a zone change and the dead id then projects no
--- card types at all. The membership test is what covers the route CR 400.7 does
--- not -- CR 702.26b's phased-out permanent, which keeps its id and its zone and
--- is nonetheless treated as not existing. Deleting it leaves the suite green;
--- it is a fence, not a proven line.
+-- BOTH of the rule's conditions. A destination that LEFT is caught by the
+-- card-type one already, because CR 400.7 mints a new object on a zone change
+-- and the dead id then projects no card types at all. The membership test covers
+-- what CR 400.7 does not, CR 702.26b's phased-out permanent, which keeps its id
+-- and its zone. No redirection observes it; the scenario
+-- divine-deflection-deals-nothing-to-a-phased-out-target proves it for dealt
+-- damage.
 --
--- Damage.damageRecipient asks the card-type half alone, of an object that is on
--- the battlefield by construction. Not shared with it because Parun.Engine.Damage
--- sits ABOVE this module.
+-- Damage.damageRecipient asks the same of an object an effect deals damage to,
+-- through liveDestination.
 --
 -- Re-TAGGED off the live projection rather than merely tested, so a destination
 -- that stopped being a creature and became a planeswalker is redirected to as
