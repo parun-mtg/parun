@@ -51,3 +51,6 @@ codec =
       <*> Fields.defaulted "whileActivating" [] (Common.list AbilityWasActivated.codec) Moved.whileActivating
       -- Defaulted for the same reason: only a move onto the battlefield sets it.
       <*> Fields.defaulted "putBy" Nothing (Common.maybe PlayerId.codec) Moved.putBy
+      -- Defaulted for the same reason: only a permanent entering transformed
+      -- sets it.
+      <*> Fields.defaulted "enteredTransformed" False Common.boolean Moved.enteredTransformed

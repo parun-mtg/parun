@@ -1178,7 +1178,7 @@ placeBorne srcId pending = do
       -- Parun.Engine.Event.Binding.eventBindings binds off the discard.
       -- data/scenarios/rampaging-war-mammoth-* are the proof.
       inheritedX = case TriggeredAbility.condition ability of
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) -> Game.announcedXOf srcId gs
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) -> Game.announcedXOf srcId gs
         TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger ActingPermanent.Self _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ _ _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Maybe.fromMaybe 0 (Game.lookupObject srcId gs >>= Binding.amountOf Binding.variableX . Object.bindings)
@@ -1191,7 +1191,7 @@ placeBorne srcId pending = do
       -- not overwritten. data/scenarios' Genesis Hydra case proves the cast
       -- trigger's.
       enteredX = case TriggeredAbility.condition ability of
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) -> Just inheritedX
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) -> Just inheritedX
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Just inheritedX
         _ -> Nothing
       -- CR 700.2b: a mode an earlier choice bars "can't be chosen", like an

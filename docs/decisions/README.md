@@ -186,6 +186,7 @@ exist and on an entry the index misses.
 - [Whose draws count as cards drawn this way](whose-draws-count-as-cards-drawn-this-way.md)
 - [How many times a prevention's additional effect runs](how-many-times-a-preventions-additional-effect-runs.md)
 - [Whether an ability's own "prevent" is a self-replacement](whether-an-abilitys-own-prevent-is-a-self-replacement.md)
+- [Which permanents enter transformed](which-permanents-enter-transformed.md)
 - [Whether a phased-out permanent exiled with its departed controller leaves visibly](whether-a-phased-out-permanent-exiled-with-its-departed-controller-leaves-visibly.md)
 - [Whether a phased-out creature connives or explores](whether-a-phased-out-creature-connives-or-explores.md)
 - [When a permanent phasing in under another player came under their control](when-a-permanent-phasing-in-under-another-player-came-under-their-control.md)

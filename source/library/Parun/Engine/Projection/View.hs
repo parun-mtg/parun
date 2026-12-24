@@ -994,9 +994,7 @@ viewOfCharacteristics peers oid pc controller counters gs =
       -- an id naming nothing; Count.lastKnownView answers over it.
       Filter.doubleFaced = Game.isDoubleFacedCard oid gs,
       Filter.transformed =
-        Set.member oid (GameState.battlefield gs)
-          && not (Game.isFrontFaceUp oid gs)
-          && maybe True (Seq.null . Game.componentsOf . Object.source) (Game.lookupObject oid gs),
+        Game.isTransformedPermanent oid gs,
       Filter.counters = counters,
       -- CR 123.1: off the object, live, `designations`' posture; a departed
       -- object's are Count.lastKnownView's (CR 608.2h).

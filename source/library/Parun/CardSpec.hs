@@ -2039,7 +2039,7 @@ entersTargetFilterReadsX face =
   Foldable.or
     ( do
         ability <- Face.triggeredAbilities face
-        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) <- [TriggeredAbility.condition ability]
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) <- [TriggeredAbility.condition ability]
         slot <- Map.elems (Modal.allTargetSlots (TriggeredAbility.modal ability))
         f <- Maybe.maybeToList (TargetSlot.filter slot)
         pure (Set.member Binding.variableX (BoundSlots.boundSlots f))

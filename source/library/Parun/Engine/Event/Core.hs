@@ -6423,6 +6423,10 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                   underWay <- State.gets (Scratch.activating . GameState.scratch)
                   -- CR 608.2i: the arrival as it stands, after runEntry above.
                   arrivedAs <- State.gets (Projection.objectSnapshot newId)
+                  -- CR 712.9 / 712.10: a land play and a resolving spell carry
+                  -- the face their player chose; any other door's `shown` is
+                  -- CR 712.11a's rider.
+                  turnedOver <- State.gets (Game.entersTransformed (if carrying == CarryOver.NotCarried then Nothing else shown) newId)
                   Monad.when (fromZone == Zone.Battlefield) (State.modify' (Record.fileBoardBefore lki))
                   -- CR 731.3 / 713.8: one permanent leaves, so the Moved and
                   -- every CardArrived below are ONE event (CR 603.2c). The
@@ -6456,7 +6460,8 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         -- and Nothing for each owner (Myr Servitor's "each
                         -- player returns"). Proved by
                         -- data/scenarios/arboria/cr-110-2a-arboria-credits-each-owner-a-myr-servitor-returns.json.
-                        Moved.putBy = if dest == Zone.Battlefield then Just (entryPutter putting under pid) else Nothing
+                        Moved.putBy = if dest == Zone.Battlefield then Just (entryPutter putting under pid) else Nothing,
+                        Moved.enteredTransformed = turnedOver
                       }
                   -- CR 713.8's second clause: "two cards are put into the
                   -- appropriate zone". One event per card AFTER the leading one,

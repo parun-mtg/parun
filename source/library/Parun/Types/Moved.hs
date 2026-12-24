@@ -103,14 +103,17 @@ data Moved = MkMoved
     -- controller of the permanent spell resolving (Arboria's ruling of
     -- 2022-12-08: who put it, not under whose control it entered). Nothing for
     -- any other destination.
-    putBy :: Maybe PlayerId.PlayerId
+    putBy :: Maybe PlayerId.PlayerId,
+    -- | CR 712.11a: the object entered the battlefield transformed
+    -- (Game.entersTransformed).
+    enteredTransformed :: Bool
   }
   deriving (Eq, Ord, Show)
 
 -- | The ordinary move: one departure, one arrival, no CR 713.8 split. Every
 -- construction site but Parun.Engine.Event's zone-change funnel uses this.
 moved :: ZoneChange.ZoneChange -> ProjectedCharacteristics.ProjectedCharacteristics -> Moved
-moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, sightLeaving = Sight.Unseen, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing}
+moved zc pc = MkMoved {change = zc, characteristics = pc, otherArrivals = Seq.empty, otherDepartures = Seq.empty, duringResolution = False, sightLeaving = Sight.Unseen, seenArriving = False, causedBy = Nothing, removal = Nothing, arrived = Nothing, whileActivating = [], putBy = Nothing, enteredTransformed = False}
 
 -- | CR 603.10a: could all players see the object as it left?
 seenLeaving :: Moved -> Bool

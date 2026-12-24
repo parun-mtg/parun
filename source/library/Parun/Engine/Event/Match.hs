@@ -784,9 +784,14 @@ enters context board atEvent gs bearer you t event =
   let watched entrant = case EntersTrigger.permanent t of
         ActingPermanent.Self -> entrant == bearer
         ActingPermanent.Matching f -> maybe False (\view -> Filter.matches context view f) (Event.Binding.postEventView board atEvent gs entrant)
-   in case Game.enteredBattlefieldChange event of
-        Nothing -> False
-        Just zc -> watched (ZoneChange.object zc) && entryTriggers gs you bearer zc
+      admitted moved =
+        not (Set.member (ZoneChange.from (Moved.change moved)) (EntersTrigger.excluding t))
+          && (Moved.enteredTransformed moved || not (EntersTrigger.transformed t))
+   in case event of
+        GameEvent.Moved moved
+          | Just zc <- Game.enteredBattlefieldChange event ->
+              admitted moved && watched (ZoneChange.object zc) && entryTriggers gs you bearer zc
+        _ -> False
 
 -- CR 603.6c: a permanent left the battlefield for a destination the trigger
 -- admits, and it is the permanent the trigger watches. An empty destination set
