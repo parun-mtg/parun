@@ -1991,7 +1991,8 @@ blockCeilingGiven board paid pid gs =
       -- never one the defending player must make, while the same creature's
       -- free blocks stay required (Hipparion).
       -- What `paid` pays for each blocker is a budget over all it blocks (CR
-      -- 509.1d), so the whole block is asked again at the leaf.
+      -- 509.1d), so the whole block is asked again at the leaf. The
+      -- Palace Guard scenario with two Awesome Presences proves it.
       tolls = Map.filter (not . Foldable.null) (Map.mapWithKey (\blocker blocked -> BlockCost.costsOn blocker blocked gs) paid)
       within blocker blocked =
         let toll = BlockCost.costsOn blocker blocked gs
