@@ -2513,17 +2513,11 @@ attach :: ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (S
 attach resolving source legal = attachToSlot resolving legal [source]
 
 -- CR 701.3a: each mover to what the slot names -- to the one of SEVERAL that the
--- mover's own controller picks (CR 301.5c / 303.4d), every pick made before
--- anything moves.
+-- mover's own controller picks (Common.attachTogether).
 attachToSlot :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [ObjectId.ObjectId] -> SlotName.SlotName -> Game.Type.Game ()
 attachToSlot resolving legal movers slot = do
   gs <- State.get
-  case Slots.attachDestinations slot resolving legal gs of
-    [only] -> Common.attachTogether (fmap (\mover -> (mover, only)) movers)
-    several -> do
-      picks <- Traversable.for movers $ \mover ->
-        fmap (fmap ((,) mover . Recipient.ToObject)) (Attach.arbitrate mover (Maybe.mapMaybe Recipient.objectOf several))
-      Common.attachTogether (Maybe.catMaybes picks)
+  Common.attachTogether ((,) <$> movers <*> Slots.attachDestinations slot resolving legal gs)
 
 -- CR 702.6e: the same move with the slot's planeswalker treated as a creature
 -- by CR 301.5's legality test. Rule 702.6e's minted ability is the writer, and
@@ -2558,8 +2552,11 @@ attachTarget resolving source controller legal (AttachTarget.MkAttachTarget slot
         destination <- Attach.chooseHost controller subject (Attach.movable subject (Attach.hostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) subject filter_ gs) gs)
         -- Proposed as a bare ToObject; Event.attach re-tags it the way the
         -- subject's own enchant slot references it. Always a different object
-        -- than the current host, so CR 701.3c's restamp is always earned.
-        Foldable.traverse_ (Event.attach subject . Recipient.ToObject) destination
+        -- than the current host, so CR 701.3c's restamp is always earned. In a
+        -- loop it waits for the pass to end (Common.poolFor), which
+        -- inventory-management-chooses-every-creature-before-any-attachment-moves
+        -- proves.
+        Foldable.for_ destination (\host -> Common.attachTogether [(subject, Recipient.ToObject host)])
     _ -> pure ()
 
 -- CR 303.4d / CR 301.5c: the same move, with the destination filter read as

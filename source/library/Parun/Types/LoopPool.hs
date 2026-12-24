@@ -13,6 +13,7 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.Recipient as Recipient
 
 -- | CR 608.2f: what a loop's members have so far put toward its one action,
 -- which happens for all of them together as the pass ends
@@ -28,4 +29,6 @@ data LoopPool
     Counters (Seq.Seq (ObjectId.ObjectId, Map.Map CounterCause.CounterCause (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural)))
   | -- | The players who are to lose the game (CR 104.3e).
     Losers (Set.Set PlayerId.PlayerId)
+  | -- | The attachments to be moved, and where to (CR 701.3a).
+    Attachments (Seq.Seq (ObjectId.ObjectId, Recipient.Recipient))
   deriving (Eq, Ord, Show)

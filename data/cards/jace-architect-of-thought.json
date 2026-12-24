@@ -148,46 +148,29 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "Search",
                         "value": {
-                          "body": [
-                            {
-                              "type": "Search",
-                              "value": {
-                                "destination": "Exile",
-                                "filter": {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "HasCardType",
-                                    "value": "Land"
-                                  }
-                                },
-                                "owner": {
-                                  "type": "InSlot",
-                                  "value": "player"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "searcher": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "slot": "exiled"
-                              }
-                            }
-                          ],
-                          "ref": {
-                            "type": "Players",
+                          "destination": "Exile",
+                          "filter": {
+                            "type": "Not",
                             "value": {
-                              "players": {
-                                "type": "Relative",
-                                "value": "AnyPlayer"
-                              }
+                              "type": "HasCardType",
+                              "value": "Land"
                             }
                           },
-                          "slot": "player"
+                          "owner": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "searcher": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "slot": "exiled"
                         }
                       }
                     ]
