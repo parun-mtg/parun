@@ -325,8 +325,8 @@ spec s = Spec.describe s "Parun.Codec.GrantPlayFromExile" $ do
           }
       )
       " {\"duration\":{\"type\":\"UntilEndOfTurn\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"verb\":\"Cast\",\"zone\":\"Graveyard\"} "
-  -- CR 601.3e's quality of the spell, Idol of Endurance's.
-  Spec.it s "MkGrantPlayFromExile, Idol of Endurance's creature spells" $
+  -- CR 601.3e's quality of the spell, Vivien, Champion of the Wilds'.
+  Spec.it s "MkGrantPlayFromExile, Vivien, Champion of the Wilds' creature spells" $
     CommonSpec.assertCodec
       s
       GrantPlayFromExile.codec

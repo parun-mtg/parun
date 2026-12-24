@@ -2184,11 +2184,10 @@ permitsCastPrepared pid oid gs = case Game.lookupObject oid gs of
 --
 -- Nor any face but the Adventure one under a permission to cast the card as an
 -- Adventure (verbAdmits). Nor, CR 601.3e, a spell without the quality the
--- permission states: Idol of Endurance's "a creature spell" admits an exiled
--- Bonecrusher Giant and not Stomp. Judged on `board`, as
--- PlayerEffect.mayCastFrom's is. The scenarios
--- idol-of-endurance-casts-bonecrusher-giant-free-and-not-stomp and
--- chandra-hopes-beacon-casts-stomp-and-not-bonecrusher-giant prove it.
+-- permission states: Chandra, Hope's Beacon's "an instant or sorcery spell"
+-- admits an exiled Bonecrusher Giant's Stomp and not the Giant. Judged on
+-- `board`, as PlayerEffect.mayCastFrom's is. The scenario
+-- chandra-hopes-beacon-casts-stomp-and-not-bonecrusher-giant proves it.
 --
 -- A classification of the PERMISSION, never of the effect that wrote one --
 -- ExilePlayPermission.origin has two arms and neither names a card.
@@ -3612,8 +3611,7 @@ castSpellWith perform timed offered bare obligation offerAdmits applied widened 
   -- it holds several that differ; an offered cast is made under the offer (CR
   -- 608.2g). Every read of the permission below is of `held`, the board
   -- narrowed to it, while a rejection still rewinds to `before`. The
-  -- scenario cr-601-3-a-card-holding-two-soul-jar-grants-asks-which-it-is-cast-under
-  -- proves the choice.
+  -- scenarios squee-the-immortal-cast-from-exile-under-* prove the choice.
   let playable board = not timed || castableUnderHeld Nothing Nothing pid oid name facing board
       -- Asked of the card as it lay, since CR 406.3a gives one exiled face
       -- down no permission of its own (faceDownGateOk). The scenario
@@ -4086,9 +4084,10 @@ playLandAs settle offered asCopy pid oid mName = do
 -- CR 601.3: the permissions `oid` holds that a play of it by `pid` could be
 -- made under, one per distinguishable outcome, oldest first. Two differing only
 -- in WHICH grant's budget they spend are one where the two budgets have the
--- same plays left over the same cards: Idol of Endurance activated twice.
--- Likewise two differing only in which resolution granted them: one ability
--- of one source armed the same delayed entries beside each (Havengul Lich
+-- same plays left over the same cards. A regression fence: every budgeted
+-- grant in data/cards/ covers cards its own resolution moved, so no two share
+-- one (2026-12-24). Likewise two differing only in which resolution granted
+-- them: one ability of one source armed the same delayed entries beside each (Havengul Lich
 -- activated twice). A regression fence: every card in data/cards/ granting a
 -- play beside arming a delayed ability does both in one ability (2026-12-07).
 heldOptions :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ExilePlayPermission.ExilePlayPermission]
@@ -4178,7 +4177,7 @@ followsPlay oid gs permission =
 -- shares with the other cards its grant covered (Parun.Types.PlayBudget), and
 -- every one of their permissions closed once none is left. Only a permission
 -- holding that same grant's budget is touched, so another grant's permission
--- on the same cards stands: Idol of Endurance activated twice casts twice.
+-- on the same card stands.
 -- Nothing for a permission with no budget.
 --
 -- A per-type budget spends the card type `played` (the object played, by
