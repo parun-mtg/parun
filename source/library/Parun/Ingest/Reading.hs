@@ -26,12 +26,14 @@ import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
@@ -137,7 +139,17 @@ add f ability =
         Ability.Activated a
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
           | otherwise -> arming (ActivatedAbility.modal a) (\g x -> g {Face.activatedAbilities = Face.activatedAbilities g <> [a {ActivatedAbility.modal = x}]})
-        Ability.Triggered t -> arming (TriggeredAbility.modal t) (\g x -> g {Face.triggeredAbilities = Face.triggeredAbilities g <> [t {TriggeredAbility.modal = x}]})
+        Ability.Triggered t
+          -- "When you do" is linked to the exert printed before it (CR 607.2h).
+          | TriggeredAbility.condition t == Trigger.exerted ->
+              let plain = Keyword.Exert Exert.plain
+                  taken = Set.fromList (Maybe.mapMaybe (\k -> case k of Keyword.Exert e -> Exert.linked e; _ -> Nothing) (Map.keys (Face.keywords f)))
+                  name = Reflexive.fresh taken
+                  linking = Map.insert (Keyword.Exert Exert.plain {Exert.linked = Just name}) 1 (Map.update (\n -> if n > 1 then Just (n - 1) else Nothing) plain (Face.keywords f))
+               in if Map.member plain (Face.keywords f)
+                    then arming (TriggeredAbility.modal t) (\g x -> g {Face.keywords = linking, Face.triggeredAbilities = Face.triggeredAbilities g <> [t {TriggeredAbility.modal = x, TriggeredAbility.condition = Reflexive.relinked (const name) (TriggeredAbility.condition t)}]})
+                    else misplaced
+          | otherwise -> arming (TriggeredAbility.modal t) (\g x -> g {Face.triggeredAbilities = Face.triggeredAbilities g <> [t {TriggeredAbility.modal = x}]})
         Ability.Static s -> lasting (Face.withRuleAbilities (Face.ruleAbilities f <> Static.rules s) f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s})
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}

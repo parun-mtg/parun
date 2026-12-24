@@ -1866,7 +1866,7 @@ eventTriggersGiven scope standing events gs =
                       ([], _) -> Map.empty
                       (kept, Just (gainer, held)) | Maybe.isJust (filed oid) -> Map.singleton oid (gainer, kept <> filter (not . looksBack . fst) held)
                       (kept, _) -> Map.singleton oid (before, kept)
-              GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _ _ _) -> case filed oid of
+              GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseOut oid _ _ _ _) -> case filed oid of
                 Just board | Just controller <- Projection.controllerOf oid board -> Map.singleton oid (controller, lookingBack (battlefieldAbilitiesOf (Projection.project oid board)))
                 _ -> Map.empty
               _ -> Map.empty

@@ -2700,7 +2700,7 @@ payOffers runSubgame resolving source controller offer legal consequence gate of
               _ -> Nothing
         State.modify' (Common.foldPaid resolving paid)
         Foldable.for_ (Map.toAscList (PayGate.marks gate)) $ \(branch, action) ->
-          Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch)))))
+          Monad.unless (Foldable.null (selected branch)) (State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed action source Nothing (spentOn branch) (selected branch) Nothing))))
       -- The choices are what the consequence asks first, in the order given.
       perform made act = Replay.replaying (Foldable.concatMap (ChosenAhead.answers . snd . snd) made) (Consequence.perform act (outcomesOf made))
       inside = Monad.mfilter (\act -> several && Consequence.joins act) consequence

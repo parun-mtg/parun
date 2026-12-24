@@ -5,6 +5,7 @@ module Parun.Codec.PermanentActsTrigger where
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
+import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.ActingPermanent as ActingPermanent
 import qualified Parun.Codec.Batching as Batching
 import qualified Parun.Codec.Filter as Filter
@@ -19,18 +20,18 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction.Type
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 
--- | A bare object holding the action, the permanent, the revealed card's Filter
--- and the payer's relation beside the batching; no Filter, no payer and
--- EachOccurrence write no key.
+-- | A bare object holding the action, the permanent, the revealed card's Filter,
+-- the payer's relation and the exert paragraph's name beside the batching; no
+-- Filter, no payer, no name and EachOccurrence write no key.
 --
 -- Unprinted: a payer beside an action nobody pays for, which no event would
 -- match.
 codec :: Codec.Codec PermanentActsTrigger.PermanentActsTrigger
 codec =
   Fields.objectWith payerOnPayment $
-    ( \action actor revealed payer batching ->
+    ( \action actor revealed payer linked batching ->
         PermanentActsTrigger.MkPermanentActsTrigger
-          { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = action, PermanentActed.permanent = actor, PermanentActed.revealed = revealed, PermanentActed.spent = (), PermanentActed.payer = payer},
+          { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = action, PermanentActed.permanent = actor, PermanentActed.revealed = revealed, PermanentActed.spent = (), PermanentActed.payer = payer, PermanentActed.linked = linked},
             PermanentActsTrigger.batching = batching
           }
     )
@@ -38,6 +39,7 @@ codec =
       <*> Fields.required "permanent" ActingPermanent.codec (PermanentActed.permanent . PermanentActsTrigger.acted)
       <*> Fields.defaulted "revealed" Nothing (Common.maybe (Filter.codec Keyword.codec)) (PermanentActed.revealed . PermanentActsTrigger.acted)
       <*> Fields.defaulted "payer" Nothing (Common.maybe PlayerRelation.codec) (PermanentActed.payer . PermanentActsTrigger.acted)
+      <*> Fields.defaulted "linked" Nothing (Common.maybe AbilityName.codec) (PermanentActed.linked . PermanentActsTrigger.acted)
       <*> Fields.defaulted "batching" Batching.Type.EachOccurrence Batching.codec PermanentActsTrigger.batching
 
 payerOnPayment :: PermanentActsTrigger.PermanentActsTrigger -> Either Text.Text PermanentActsTrigger.PermanentActsTrigger

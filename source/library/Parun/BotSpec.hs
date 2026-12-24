@@ -512,7 +512,7 @@ spec s registry = Spec.describe s "Bot" $ do
           [ ("substitutes", Prompt.ChooseSubstitute decider S.alice oid),
             ("command zone offers", Prompt.ChooseCommandZoneOfferFirst decider S.alice oid),
             ("dredges", Prompt.ChooseDredge decider S.alice oid 2),
-            ("exerts", Prompt.ChooseExert decider S.alice oid),
+            ("exerts", Prompt.ChooseExert decider S.alice oid Nothing),
             ("explores", Prompt.ChooseExplore decider S.alice oid other),
             ("life on entry", Prompt.ChoosePayLifeOnEntry decider S.alice oid 2),
             ("exiled cards on entry", Prompt.ChoosePutExiledOnEntry decider S.alice oid 2),

@@ -9,6 +9,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -524,9 +525,10 @@ data Prompt r where
   -- each set one band, each attacker beside what CR 508.1b announced it
   -- attacks. Raised only where a legal band exists.
   DeclareBands :: Decider.Decider -> PlayerId.PlayerId -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> Prompt [Set.Set ObjectId.ObjectId]
-  -- | CR 508.1g / 701.43d: whether one chosen attacker with exert is exerted;
-  -- never elided, CR 701.43b making an exerted creature exertable again.
-  ChooseExert :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
+  -- | CR 508.1g / 701.43d: whether one chosen attacker is exerted through one of
+  -- its exert paragraphs, by Parun.Types.Exert's `linked`; never elided, CR
+  -- 701.43b making an exerted creature exertable again.
+  ChooseExert :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe AbilityName.AbilityName -> Prompt OptionalDecision.OptionalDecision
   -- | CR 508.1g / 702.154a: which creature, if any, one chosen attacker with
   -- enlist taps -- "up to one", so declining is always an answer and the prompt
   -- is never elided, one candidate included. The candidates are filtered to rule

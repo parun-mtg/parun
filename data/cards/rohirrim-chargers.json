@@ -3,7 +3,8 @@
     {
       "keywords": [
         {
-          "type": "Exert"
+          "type": "Exert",
+          "value": {}
         }
       ],
       "manaCost": [

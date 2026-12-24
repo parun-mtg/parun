@@ -66,6 +66,7 @@ import qualified Parun.Oracle.Replacement as Oracle.Replacement
 import qualified Parun.Oracle.Target as Oracle.Target
 import qualified Parun.Scenario.Offer as Offer
 import qualified Parun.Scenario.Reply as Reply
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.BallotChoice as BallotChoice
@@ -120,6 +121,8 @@ import qualified Parun.Types.OutsideObject as OutsideObject
 import qualified Parun.Types.Parity as Parity
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
@@ -139,6 +142,7 @@ import qualified Parun.Types.TallyShare as TallyShare
 import qualified Parun.Types.TargetCount as TargetCount
 import qualified Parun.Types.ThrowResult as ThrowResult
 import qualified Parun.Types.ThrownBeside as ThrownBeside
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -489,7 +493,7 @@ offerOf namer gs prompt = case prompt of
   -- Each a yes or no, with what the seat decides about.
   Prompt.ChooseCommandZoneOfferFirst _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
   Prompt.ChooseDredge _ _ source count -> choosing namer prompt "options" (Just source) [("count", natural count)] yesOrNo
-  Prompt.ChooseExert _ _ source -> choosing namer prompt "options" (Just source) [] yesOrNo
+  Prompt.ChooseExert _ _ source linked -> choosing namer prompt "options" (Just source) (exertText gs source =<< Maybe.maybeToList linked) yesOrNo
   Prompt.ChooseExplore _ _ source card -> choosing namer prompt "options" (Just source) [("card", object namer card)] yesOrNo
   Prompt.ChoosePayLifeOnEntry _ _ source life -> choosing namer prompt "options" (Just source) [("life", natural life)] yesOrNo
   Prompt.ChoosePutExiledOnEntry _ _ source count -> choosing namer prompt "options" (Just source) [("count", natural count)] yesOrNo
@@ -989,6 +993,19 @@ triggerEntry namer gs entry =
           | otherwise -> (object namer oid, [])
         TriggerSource.Sourceless -> (R.Null, Oracle.triggered (Oracle.contextOf Text.empty []) False ability)
    in fields (("source", source) : fmap (\text -> ("text", R.Text text)) (take 1 texts))
+
+-- | CR 607.2h: the Oracle text of what exerting through the paragraph of that
+-- name triggers, where it renders, which tells apart two paragraphs of one
+-- creature.
+exertText :: GameState.GameState -> ObjectId.ObjectId -> AbilityName.AbilityName -> [(String, R.Reply)]
+exertText gs source name =
+  let c = Projection.project source gs
+      watches ability = case TriggeredAbility.condition ability of
+        TriggerCondition.PermanentActs watched -> PermanentActed.linked (PermanentActsTrigger.acted watched) == Just name
+        _ -> False
+      worded = Oracle.triggered (Oracle.contextOf (snapshotName c) []) (Set.member CardType.Creature (ProjectedCharacteristics.cardTypes c))
+      texts = Foldable.concatMap (take 1 . worded) (filter watches (ProjectedCharacteristics.triggeredAbilities c))
+   in Monad.guard (not (Foldable.null texts)) *> [("text", R.Text (Text.unwords texts))]
 
 -- | CR 702.51a / 702.66a / 702.126a: the keywords of the spell `payer` is
 -- casting that let part of this cost be paid other than with mana, which

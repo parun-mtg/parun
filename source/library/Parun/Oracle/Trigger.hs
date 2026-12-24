@@ -135,6 +135,8 @@ event context creature c =
           later <- event context creature begins
           rest <- Maybe.maybeToList (Text.stripPrefix (Text.pack "At ") (opening later))
           [later {opening = Text.pack ("When you planeswalk to " <> self <> " and at ") <> rest, named = True}]
+        -- CR 701.43d, after the option it is printed beside.
+        TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Exert ActingPermanent.Self Nothing () Nothing (Just _)) Batching.EachOccurrence) -> [MkEvent (Text.pack "When you do") True Map.empty []]
         TriggerCondition.AnyOf cs@(_ : _ : _) -> do
           parts <- traverse (selfEvent context creature) cs
           let -- Free for events that each open "When": "When this creature
@@ -439,7 +441,7 @@ selfEvent context creature c = case c of
         (whom, that) <- player relation
         [(recurring, "deals damage to " <> whom, [(thatPlayer, that)])]
   -- CR 702.26b, CR 702.26c: "Whenever this creature phases in" (Warping Wurm).
-  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action ActingPermanent.Self Nothing () Nothing) Batching.EachOccurrence)
+  TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action ActingPermanent.Self Nothing () Nothing Nothing) Batching.EachOccurrence)
     | action == PermanentAction.PhaseIn -> [(recurring, "phases in", [])]
     | action == PermanentAction.PhaseOut -> [(recurring, "phases out", [])]
   _ -> []

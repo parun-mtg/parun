@@ -11,6 +11,7 @@ import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
@@ -344,7 +345,8 @@ suffering =
    in amounting (Grammar.choice (Foldable.concatMap each [("damage", Nothing), ("combat damage", Just DamageKind.Combat)]))
 
 -- | "When you do", after "you may exert ~ as it attacks" (CR 701.43d), which
--- 'Parun.Oracle.passages' leaves a passage of its own.
+-- 'Parun.Oracle.passages' leaves a passage of its own. Its paragraph's name means
+-- nothing here, as 'Reflexive.held' says.
 exerting :: Grammar TriggerCondition.TriggerCondition
 exerting = about [Target.selfSlot] (Grammar.exactly "When you do" exerted)
 
@@ -352,7 +354,7 @@ exerted :: TriggerCondition.TriggerCondition
 exerted =
   TriggerCondition.PermanentActs
     PermanentActsTrigger.MkPermanentActsTrigger
-      { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = PermanentAction.Exert, PermanentActed.permanent = ActingPermanent.Self, PermanentActed.revealed = Nothing, PermanentActed.spent = (), PermanentActed.payer = Nothing},
+      { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = PermanentAction.Exert, PermanentActed.permanent = ActingPermanent.Self, PermanentActed.revealed = Nothing, PermanentActed.spent = (), PermanentActed.payer = Nothing, PermanentActed.linked = Just Reflexive.held},
         PermanentActsTrigger.batching = Batching.EachOccurrence
       }
 
