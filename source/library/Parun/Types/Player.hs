@@ -199,7 +199,7 @@ data Player = MkPlayer
     -- CR 103.2d's draw with no Deck in hand.
     stickerSheets :: Seq.Seq StickerSheet.StickerSheet,
     -- | CR 103.2d: the positions in `stickerSheets` drawn for this game. Only
-    -- their stickers are available (Parun.Engine.Sticker.available).
+    -- their stickers are available (Parun.Engine.StickerSupply.available).
     chosenStickerSheets :: Set.Set Natural.Natural,
     -- | CR 309.7: how many dungeons this player has completed. "A player
     -- completes a dungeon as that dungeon card is removed from the game", so

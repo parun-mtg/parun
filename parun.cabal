@@ -2554,11 +2554,13 @@ library
     Parun.Engine.FaceDown
     Parun.Engine.Filter
     Parun.Engine.Forage
+    Parun.Engine.Foresight
     Parun.Engine.Foretell
     Parun.Engine.Fragmented
     Parun.Engine.Game
     Parun.Engine.Goad
     Parun.Engine.GrandMelee
+    Parun.Engine.IfTaken
     Parun.Engine.Ignore
     Parun.Engine.IgnoredAbility
     Parun.Engine.Initiative
@@ -2644,6 +2646,7 @@ library
     Parun.Engine.Stack
     Parun.Engine.Star
     Parun.Engine.Sticker
+    Parun.Engine.StickerSupply
     Parun.Engine.Stored
     Parun.Engine.Subtype
     Parun.Engine.Summoning
@@ -4076,6 +4079,7 @@ library
     Parun.Types.SetOwner
     Parun.Types.SetPowerToughness
     Parun.Types.Settle
+    Parun.Types.Settled
     Parun.Types.SetX
     Parun.Types.ShownCards
     Parun.Types.ShownComponent

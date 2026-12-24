@@ -1,0 +1,116 @@
+{
+  "description": "CR 106.7: Reflecting Pool can't pay {G} beside a counterless Jadzia Dax made a Forest under an opponent's Vorinclex, Monstrous Raider",
+  "note": "Vorinclex halves the one counter to none (CR 614.1a), so Jadzia would add nothing. Naked Singularity turns the Forests' {G} into {B}.",
+  "board": {
+    "active": "alice",
+    "step": "PostcombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Reflecting Pool",
+            "label": "pool"
+          },
+          {
+            "card": "Ashaya, Soul of the Wild"
+          },
+          {
+            "card": "Naked Singularity"
+          },
+          {
+            "card": "Jadzia Dax, Living Legacy",
+            "label": "jadzia"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Giant Growth",
+            "label": "growth"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Vorinclex, Monstrous Raider"
+          }
+        ],
+        "hand": []
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PostcombatMain",
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "object": "$growth",
+          "targets": [
+            "$jadzia"
+          ],
+          "mana": [
+            "$pool"
+          ],
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Green"
+                },
+                "tags": [
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PostcombatMain",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "zone": "Hand",
+          "card": "Giant Growth",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

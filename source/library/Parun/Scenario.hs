@@ -69,6 +69,7 @@ import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Seating as Seating
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Sticker as Sticker
+import qualified Parun.Engine.StickerSupply as StickerSupply
 import qualified Parun.Engine.Subtype as Engine.Subtype
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.TextWord as Engine.TextWord
@@ -986,7 +987,7 @@ stickerAll placements board =
               printed = do
                 player <- Map.lookup pid (GameState.players gs)
                 sheet <- Seq.lookup (Natural.toIntSaturating (PlacedSticker.sheet placed)) (Player.stickerSheets player)
-                pure (Foldable.elem ref (Sticker.refsOn pid (PlacedSticker.sheet placed) sheet))
+                pure (Foldable.elem ref (StickerSupply.refsOn pid (PlacedSticker.sheet placed) sheet))
            in if printed == Just True
                 then Right sofar {Staged.state = Sticker.stage oid ref (PlacedSticker.position placed) gs}
                 else Left (Failure.MkUnknownPlacedSticker placed)
