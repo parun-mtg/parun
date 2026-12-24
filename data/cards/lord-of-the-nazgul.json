@@ -40,24 +40,15 @@
               "type": "And",
               "value": [
                 {
-                  "type": "HasCardType",
-                  "value": "Creature"
+                  "type": "HasSubtype",
+                  "value": "Wraith"
                 },
                 {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasSubtype",
-                      "value": "Wraith"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    }
-                  ]
+                  "type": "HeldBy",
+                  "value": {
+                    "holder": "Controller",
+                    "relation": "You"
+                  }
                 }
               ]
             }
@@ -252,24 +243,15 @@
                               "type": "And",
                               "value": [
                                 {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
+                                  "type": "HasSubtype",
+                                  "value": "Wraith"
                                 },
                                 {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Wraith"
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "You"
-                                      }
-                                    }
-                                  ]
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
                                 }
                               ]
                             }

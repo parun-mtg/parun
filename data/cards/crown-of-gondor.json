@@ -67,9 +67,23 @@
                 "type": "Activations",
                 "value": {
                   "grantedBy": {
-                    "type": "OfFamily",
-                    "value": "Equip"
-                  }
+                    "type": "OfKeyword",
+                    "value": {
+                      "type": "Equip",
+                      "value": {
+                        "cost": {
+                          "mana": [
+                            {
+                              "type": "Generic",
+                              "value": 4
+                            }
+                          ]
+                        },
+                        "quality": null
+                      }
+                    }
+                  },
+                  "thisAbility": true
                 }
               }
             }

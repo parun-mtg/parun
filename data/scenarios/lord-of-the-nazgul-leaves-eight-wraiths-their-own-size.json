@@ -74,7 +74,12 @@
         "name": "alice"
       },
       {
-        "battlefield": [],
+        "battlefield": [
+          {
+            "card": "Nazgûl",
+            "label": "theirs"
+          }
+        ],
         "hand": [],
         "library": [
           {
@@ -107,7 +112,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Eight Wraiths is one short",
+  "description": "Eight Wraiths is one short, an opponent's Nazgûl being no Wraith of yours",
   "timeline": [
     {
       "do": {
@@ -143,6 +148,18 @@
           "object": "Wraith Token",
           "power": 3,
           "toughness": 3
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$w0",
+          "power": 1,
+          "toughness": 2
         }
       },
       "player": "alice",
