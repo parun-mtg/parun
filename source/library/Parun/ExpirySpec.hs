@@ -60,6 +60,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventExpiry as EventExpiry
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
@@ -1078,9 +1079,9 @@ blueOfferTo pid = PaidExpiry.MkPaidExpiry pid blueCost S.noSource
 perpetualSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 perpetualSpec s = Spec.describe s "Perpetual" $ do
   Spec.it s "a perpetual duration arms to an expiry no sweep of the turn's structure ends" $ do
-    let armed = effectWith Expiry.Type.Perpetual (Setup.emptyGame S.bothPlayers)
+    let armed = effectWith (Expiry.Type.Perpetual EventGroup.first) (Setup.emptyGame S.bothPlayers)
         conditional = S.runPure S.identityAnswer armed (Expiry.sweepConditional Nothing)
-    Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.Perpetual armGs) (Just Expiry.Type.Perpetual)
+    Spec.assertEqWith s "armed" (Expiry.arm Nothing Map.empty S.alice S.noSource Duration.Perpetual armGs) (Just (Expiry.Type.Perpetual EventGroup.first))
     Spec.assertEqWith s "cleanup leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtCleanup armed))) 1
     Spec.assertEqWith s "a turn handoff leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtTurnOf S.alice armed))) 1
     Spec.assertEqWith s "the end of a phase leaves it" (Foldable.length ((StoredEffects.continuousEffects . GameState.stored) (Expiry.dropAtEndOf PhaseSelector.CombatPhase armed))) 1
@@ -1088,6 +1089,6 @@ perpetualSpec s = Spec.describe s "Perpetual" $ do
   -- The IDENTITY the arm exists for, and the reason Expiry.Never is not it: a
   -- zone change has to be able to tell the two apart.
   Spec.it s "CR 400.7 only a perpetual duration follows its objects across a zone change" $ do
-    Spec.assertBool s (Expiry.follows Expiry.Type.Perpetual) "a perpetual effect follows its objects"
+    Spec.assertBool s (Expiry.follows (Expiry.Type.Perpetual EventGroup.first)) "a perpetual effect follows its objects"
     Spec.assertBool s (not (Expiry.follows Expiry.Type.Never)) "a rest-of-the-game one does not"
     Spec.assertBool s (not (Foldable.any Expiry.follows [Expiry.Type.AtCleanup, Expiry.Type.AtTurnOf S.alice, Expiry.Type.AtEndOf PhaseSelector.CombatPhase, Expiry.Type.WhenPaid (blueOfferTo S.alice)])) "and neither does any duration the turn's structure ends"

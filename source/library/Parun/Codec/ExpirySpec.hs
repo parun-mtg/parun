@@ -20,6 +20,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EventExpiry as EventExpiry
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -60,11 +61,11 @@ spec s = Spec.describe s "Parun.Codec.Expiry" $ do
     CommonSpec.assertCodec
       s
       Expiry.codec
-      Expiry.Perpetual
-      " {\"type\":\"Perpetual\"} "
+      (Expiry.Perpetual (EventGroup.MkEventGroup 7))
+      " {\"type\":\"Perpetual\",\"value\":7} "
     Spec.assertBool
       s
-      (Codec.encode Expiry.codec Expiry.Perpetual /= Codec.encode Expiry.codec Expiry.Never)
+      (Codec.encode Expiry.codec (Expiry.Perpetual (EventGroup.MkEventGroup 7)) /= Codec.encode Expiry.codec Expiry.Never)
       "perpetual and never encode differently"
   -- CR 611.2b, baked with the concrete PlayerId CR 109.5's "you" resolves to.
   Spec.it s "While carries its player and condition" $

@@ -27,6 +27,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import qualified Data.Functor.Identity as Identity
+import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -54,10 +55,12 @@ import qualified Parun.Types.ActiveObjectProhibition as ActiveObjectProhibition
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
 import qualified Parun.Types.ActiveRuleWaiver as ActiveRuleWaiver
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
@@ -69,6 +72,7 @@ import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventExpiry as EventExpiry
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ExtraTurn as ExtraTurn
@@ -137,7 +141,7 @@ arm resolution targets controller source duration gs =
         Duration.Indefinite -> Just Expiry.Never
         -- Alchemy's "perpetually": Never's lifetime under an arm a zone change can
         -- find (Parun.Engine.Event.Carry.perpetuate).
-        Duration.Perpetual -> Just Expiry.Perpetual
+        Duration.Perpetual -> Just (Expiry.Perpetual (Bookkeeping.nextEventGroup (GameState.bookkeeping gs)))
         -- CR 611.2a: ends as the seat's next turn begins, the seat sampled once
         -- through seatOf; a reference naming nobody stores nothing, as below.
         Duration.UntilNextTurnOf ref -> Expiry.AtTurnOf <$> seatOf reading source targets controller gs ref
@@ -404,14 +408,35 @@ perSeat duration = case duration of
 -- Does a stored effect under this duration FOLLOW its objects across a zone
 -- change? CR 400.7's default is no -- the object that arrives is a new object
 -- with no memory of the old one -- and Alchemy's "perpetually" is the one
--- duration that says otherwise. The only reader is
--- Parun.Engine.Event.Carry.perpetuate, which cannot ask the question itself: this
--- module is the only one that may case on Parun.Types.Expiry.
+-- duration that says otherwise. Parun.Engine.Event.Carry.perpetuate cannot ask
+-- the question itself: this module is the only one that may case on
+-- Parun.Types.Expiry.
 --
 -- Never answers False, which is the whole reason Perpetual is a separate arm:
 -- the two share a lifetime and differ here.
 follows :: Expiry.Expiry -> Bool
-follows = (== Expiry.Perpetual)
+follows = Maybe.isJust . followsSince
+
+-- | When an effect that `follows` its objects began, as an event group: an
+-- event of that group or a later one came after it.
+followsSince :: Expiry.Expiry -> Maybe EventGroup.EventGroup
+followsSince expiry = case expiry of
+  Expiry.Perpetual began -> Just began
+  _ -> Nothing
+
+-- | `row` less when it began, which two effects alike otherwise may not share.
+undated :: ContinuousEffect.ContinuousEffect card -> ContinuousEffect.ContinuousEffect card
+undated row = case ContinuousEffect.expiry row of
+  Expiry.Perpetual _ -> row {ContinuousEffect.expiry = Expiry.Perpetual EventGroup.first}
+  _ -> row
+
+-- | The stored effects that follow this object by name, oldest first.
+following :: ObjectId.ObjectId -> GameState.GameState -> [ContinuousEffect.ContinuousEffect Card.Card]
+following oid gs =
+  let names row = case ContinuousEffect.affected row of
+        Affected.TheseObjects oids -> Set.member oid oids
+        _ -> False
+   in List.sortOn ContinuousEffect.timestamp (filter (\row -> follows (ContinuousEffect.expiry row) && names row) (StoredEffects.continuousEffects (GameState.stored gs)))
 
 -- CR 611.2a: has this duration's window BEGUN? Every arm but DuringTurnOf,
 -- DuringUntapStepOf, DuringExtraTurn and the two combat-phase windows states
@@ -448,7 +473,7 @@ begun gs expiry = case expiry of
   Expiry.DuringCombatPhaseOfControllerOf _ -> False
   Expiry.AtCleanup -> True
   Expiry.Never -> True
-  Expiry.Perpetual -> True
+  Expiry.Perpetual _ -> True
   Expiry.While {} -> True
   Expiry.AtTurnOf _ -> True
   Expiry.AtStepOf _ -> True
@@ -558,7 +583,7 @@ endsAt gs moment source expiry =
         -- CR 611.2a: lasts until the end of the game, and so does Alchemy's
         -- "perpetually".
         Expiry.Never -> False
-        Expiry.Perpetual -> False
+        Expiry.Perpetual _ -> False
         -- CR 514.2: a stated "until end of turn" ends it at cleanup as well,
         -- AtCleanup's moment.
         Expiry.While (While.MkWhile you cond Nothing limit) ->

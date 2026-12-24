@@ -6,6 +6,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Types.AfterTurn as AfterTurn
 import qualified Parun.Types.EventExpiry as EventExpiry
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PaidExpiry as PaidExpiry
 import qualified Parun.Types.PhaseSelector as PhaseSelector
@@ -33,7 +34,9 @@ data Expiry
     Never
   | -- | Alchemy's "perpetually", stored: Never's lifetime, plus the identity
     -- Parun.Engine.Event.Carry.perpetuate keys on to re-anchor across CR 400.7.
-    Perpetual
+    -- Carries Bookkeeping.nextEventGroup as the effect began, which orders it
+    -- against a sight of the card (Parun.Engine.PlayerView.knownHand).
+    Perpetual EventGroup.EventGroup
   | -- | CR 611.2b: "for as long as ...". The PlayerId is CR 109.5's "you", baked
     -- in by Parun.Engine.Expiry.arm at the moment the effect is stored -- derived from
     -- the effect's controller, never chosen. The duration is ONE continuous

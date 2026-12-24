@@ -9,8 +9,10 @@ import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.AloneAmong as AloneAmong
 import qualified Parun.Codec.AttackTarget as AttackTarget
 import qualified Parun.Codec.Binding as Binding
+import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.Condition as Condition
+import qualified Parun.Codec.ContinuousEffect as ContinuousEffect
 import qualified Parun.Codec.ControlClock as ControlClock
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Designation as Designation
@@ -89,3 +91,4 @@ codec =
       <*> Fields.defaulted "commander" False Common.boolean LastKnown.commander
       <*> Fields.defaulted "record" Map.empty Binding.codecMap LastKnown.record
       <*> Fields.defaulted "couldProduce" Set.empty (Common.set ManaType.codec) LastKnown.couldProduce
+      <*> Fields.defaulted "perpetual" [] (Common.list (ContinuousEffect.codec Card.codec)) LastKnown.perpetual

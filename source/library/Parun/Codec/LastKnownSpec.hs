@@ -15,6 +15,7 @@ import qualified Parun.Codec.TriggeredAbilitySourceSpec as TriggeredAbilitySourc
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding
@@ -24,10 +25,13 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.EventGroup as EventGroup
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -39,6 +43,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
@@ -157,7 +162,16 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.goadedBy = Set.singleton (PlayerId.MkPlayerId 2),
           LastKnown.commander = True,
           LastKnown.record = Map.singleton (SlotName.MkSlotName (Text.pack "thatDevoured")) Binding.empty {Binding.objects = Just (Seq.fromList [ObjectId.MkObjectId 14, ObjectId.MkObjectId 15])},
-          LastKnown.couldProduce = Set.singleton ManaType.Colorless
+          LastKnown.couldProduce = Set.singleton ManaType.Colorless,
+          LastKnown.perpetual =
+            [ ContinuousEffect.MkContinuousEffect
+                { ContinuousEffect.source = ObjectId.MkObjectId 19,
+                  ContinuousEffect.timestamp = Timestamp.MkTimestamp 20,
+                  ContinuousEffect.expiry = Expiry.Perpetual (EventGroup.MkEventGroup 21),
+                  ContinuousEffect.modification = Modification.GainKeyword Keyword.Lifelink,
+                  ContinuousEffect.affected = Affected.TheseObjects (Set.singleton (ObjectId.MkObjectId 22))
+                }
+            ]
         }
       ( " {\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
@@ -187,7 +201,8 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"chosenModes\":[{\"key\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},\"value\":{\"2\":3}}]"
           <> ",\"controlClock\":[{\"player\":1,\"clock\":\"SinceLastUpkeep\"}]"
           <> ",\"zone\":\"Battlefield\",\"home\":\"Command\",\"pile\":6"
-          <> ",\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"tapped\":true,\"faceDown\":true,\"designations\":[\"Monstrous\",\"Suspected\"],\"designationValues\":[{\"designation\":\"Monstrous\",\"value\":3}],\"goadedBy\":[2],\"commander\":true,\"record\":{\"thatDevoured\":{\"objects\":[14,15]}},\"couldProduce\":[{\"type\":\"Colorless\"}]} "
+          <> ",\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"tapped\":true,\"faceDown\":true,\"designations\":[\"Monstrous\",\"Suspected\"],\"designationValues\":[{\"designation\":\"Monstrous\",\"value\":3}],\"goadedBy\":[2],\"commander\":true,\"record\":{\"thatDevoured\":{\"objects\":[14,15]}},\"couldProduce\":[{\"type\":\"Colorless\"}]"
+          <> ",\"perpetual\":[{\"source\":19,\"timestamp\":20,\"expiry\":{\"type\":\"Perpetual\",\"value\":21},\"modification\":{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Lifelink\"}},\"affected\":{\"type\":\"TheseObjects\",\"value\":[22]}}]} "
       )
   -- CR 109.3: neither an attachment nor a chosen name is a characteristic, and
   -- most objects have neither, so the absent case is written out rather than left
@@ -239,7 +254,8 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.goadedBy = Set.empty,
           LastKnown.commander = False,
           LastKnown.record = Map.empty,
-          LastKnown.couldProduce = Set.empty
+          LastKnown.couldProduce = Set.empty,
+          LastKnown.perpetual = []
         }
       ( " {\"characteristics\":"
           <> minimalJson

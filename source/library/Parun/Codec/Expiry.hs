@@ -5,6 +5,7 @@ module Parun.Codec.Expiry where
 import qualified Parun.Codec.AfterObjectTurn as AfterObjectTurn
 import qualified Parun.Codec.AfterTurn as AfterTurn
 import qualified Parun.Codec.EventExpiry as EventExpiry
+import qualified Parun.Codec.EventGroup as EventGroup
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PaidExpiry as PaidExpiry
 import qualified Parun.Codec.PhaseSelector as PhaseSelector
@@ -29,7 +30,7 @@ codec =
     tagOf
     [ Arm.nullary "AtCleanup" Expiry.AtCleanup,
       Arm.nullary "Never" Expiry.Never,
-      Arm.nullary "Perpetual" Expiry.Perpetual,
+      Arm.payload "Perpetual" EventGroup.codec Expiry.Perpetual (\x -> case x of Expiry.Perpetual y -> Just y; _ -> Nothing),
       Arm.payload "While" While.codec Expiry.While (\x -> case x of Expiry.While y -> Just y; _ -> Nothing),
       Arm.payload "AtTurnOf" PlayerId.codec Expiry.AtTurnOf (\x -> case x of Expiry.AtTurnOf y -> Just y; _ -> Nothing),
       Arm.payload "AtStepOf" StepOfSeats.codec Expiry.AtStepOf (\x -> case x of Expiry.AtStepOf y -> Just y; _ -> Nothing),

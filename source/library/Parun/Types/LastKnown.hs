@@ -10,8 +10,10 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Condition as Condition
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlClock as ControlClock
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Designation as Designation
@@ -348,6 +350,11 @@ data LastKnown = MkLastKnown
     -- Not recoverable from the fields above: an ability's "if" and its count ask
     -- the board it was on
     -- (docs/decisions/when-a-departed-lands-could-produce-is-measured.md).
-    couldProduce :: !(Set.Set ManaType.ManaType)
+    couldProduce :: !(Set.Set ManaType.ManaType),
+    -- | Alchemy's "perpetually": the stored effects that followed it
+    -- (Parun.Engine.Expiry.following), oldest first, which have since moved on
+    -- to what it became. Parun.Engine.PlayerView.knownHand tells two copies of a
+    -- card apart by them.
+    perpetual :: ![ContinuousEffect.ContinuousEffect Card.Card]
   }
   deriving (Eq, Ord, Show)
