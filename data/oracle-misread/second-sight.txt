@@ -1,0 +1,1 @@
+Names the cards of each mode apart, since a look at an empty library leaves the slot as the other mode's look bound it when both are chosen.

@@ -99,6 +99,7 @@ import qualified Parun.Codec.AttackerUnblockedSpec
 import qualified Parun.Codec.AttackersAreSpec
 import qualified Parun.Codec.AttackingPlayersSpec
 import qualified Parun.Codec.AudienceSpec
+import qualified Parun.Codec.AwaitedEventSpec
 import qualified Parun.Codec.BackupSpec
 import qualified Parun.Codec.BatchingSpec
 import qualified Parun.Codec.BattlefieldCandidateSpec
@@ -264,3 +265,4 @@ spec s = do
   Parun.Codec.BecomesTargetedTriggerSpec.spec s
   Parun.Codec.AbilityWasActivatedSpec.spec s
   Parun.Codec.AbilityWatchSpec.spec s
+  Parun.Codec.AwaitedEventSpec.spec s

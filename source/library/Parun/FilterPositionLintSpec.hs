@@ -558,7 +558,7 @@ valuesUnder key value = case value of
 -- Every "loses all abilities" a face's encoding carries that takes only the
 -- mana abilities.
 manaOnlyLosses :: CardSpec.Surveyed -> Int
-manaOnlyLosses = occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))) . CardSpec.surveyedEncoding
+manaOnlyLosses = CardSpec.surveyedWalk (Text.pack "LoseAllAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))))
 
 -- Every PlayerRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
@@ -1002,10 +1002,12 @@ yoursTag = Text.pack "Yours"
 -- How many Yours operands a card writes where Filter.contextIn frames the
 -- match (a trigger condition, a mode's target slot), and how many elsewhere.
 yoursCounts :: CardSpec.Surveyed -> (Int, Int)
-yoursCounts card =
-  let admitted framing = Foldable.elem framing [CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.InTargetSlot]
-      total keep = Foldable.sum (fmap (filterAtoms yoursTag . snd) (filter (keep . fst) (CardSpec.surveyedFilters card)))
-   in (total admitted, total (not . admitted))
+yoursCounts card
+  | CardSpec.surveyedAtoms yoursTag card == 0 = (0, 0)
+  | otherwise =
+      let admitted framing = Foldable.elem framing [CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.InTargetSlot]
+          total keep = Foldable.sum (fmap (filterAtoms yoursTag . snd) (filter (keep . fst) (CardSpec.surveyedFilters card)))
+       in (total admitted, total (not . admitted))
 
 -- An operand outside an admitted position, one in a target slot's total
 -- weight (Parun.Engine.Target.weighing reads it under no perspective), one
@@ -1019,8 +1021,9 @@ yoursOffends card =
   let (framed, elsewhere) = yoursCounts card
       encoded = CardSpec.surveyedEncoding card
       unread = fmap (Codec.encode Operand.Codec.codec . Operand.Yours) [PlayerMeasure.PermanentsControlled, PlayerMeasure.CardsInHand, PlayerMeasure.ChosenNumber]
-      topCard = Foldable.sum (fmap (filterAtoms (Text.pack "TopCardOfLibrary") . snd) (CardSpec.surveyedFilters card))
-   in elsewhere /= 0 || Foldable.any (\x -> occurrences x encoded /= 0) unread || topCard /= 0 || Foldable.sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= jsonAtoms yoursTag encoded
+      yours = CardSpec.surveyedAtoms yoursTag card
+      topCard = if CardSpec.surveyedAtoms (Text.pack "TopCardOfLibrary") card == 0 then 0 else Foldable.sum (fmap (filterAtoms (Text.pack "TopCardOfLibrary") . snd) (CardSpec.surveyedFilters card))
+   in topCard /= 0 || (yours /= 0 && (elsewhere /= 0 || Foldable.any (\x -> occurrences x encoded /= 0) unread || Foldable.sum (fmap (jsonAtoms yoursTag) (slotWeights encoded)) /= 0 || framed + elsewhere /= yours))
 
 -- Every encoded target slot's total weight (Parun.Types.TotalCap.weight).
 slotWeights :: Value.Value -> [Value.Value]
@@ -1129,7 +1132,7 @@ isTargetStrays value = case value of
 
 -- Does this face ask IsTarget where no announcement stamps the targets?
 isTargetOffends :: CardSpec.Surveyed -> Bool
-isTargetOffends = (/= 0) . isTargetStrays . CardSpec.surveyedEncoding
+isTargetOffends = (/= 0) . CardSpec.surveyedWalk isTargetTag isTargetStrays
 
 -- The CR 202.3 computed-bound operand's tag, spelled once.
 enclosingAmountTag :: Text.Text
@@ -1478,9 +1481,11 @@ canAttachToSubjectTag = Text.pack "CanAttachToSubject"
 -- is what Auratouched Mage and Sovereigns of Lost Alara legitimately have one of
 -- each.
 canAttachToSubjectCounts :: CardSpec.Surveyed -> (Int, Int)
-canAttachToSubjectCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms canAttachToSubjectTag f) (filter (\(framing, _) -> (framing == CardSpec.SearchFramed) == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+canAttachToSubjectCounts card
+  | CardSpec.surveyedAtoms canAttachToSubjectTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms canAttachToSubjectTag f) (filter (\(framing, _) -> (framing == CardSpec.SearchFramed) == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- Filter.CanAttachToSubject is answerable only where the evaluator supplies the
 -- fixed host, and Parun.Engine.Resolve's Effect.Search arm is the only one that
@@ -1505,9 +1510,11 @@ hasEntryHostTag = Text.pack "HasEntryHost"
 -- How many CR 303.4f entry-host atoms this card carries in a RepeatIf's
 -- condition, and how many anywhere else. The second number is the offence.
 hasEntryHostCounts :: CardSpec.Surveyed -> (Int, Int)
-hasEntryHostCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasEntryHostTag f) (filter (\(framing, _) -> (framing == CardSpec.RepeatGateFramed) == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+hasEntryHostCounts card
+  | CardSpec.surveyedAtoms hasEntryHostTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasEntryHostTag f) (filter (\(framing, _) -> (framing == CardSpec.RepeatGateFramed) == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- Filter.HasEntryHost is answerable only where the view fills it, which is
 -- Parun.Engine.Resolve.Arms.Zones.repeatIf's condition; anywhere else it is a
@@ -1525,9 +1532,11 @@ couldBeTargetedByTag = Text.pack "CouldBeTargetedBy"
 -- intervening "if" or an effect's ref, and how many anywhere else. The second
 -- number is the offence.
 couldBeTargetedByCounts :: CardSpec.Surveyed -> (Int, Int)
-couldBeTargetedByCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms couldBeTargetedByTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InterveningFramed, CardSpec.SourceHostFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+couldBeTargetedByCounts card
+  | CardSpec.surveyedAtoms couldBeTargetedByTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms couldBeTargetedByTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InterveningFramed, CardSpec.SourceHostFramed] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- Filter.CouldBeTargetedBy is answerable only where
 -- Parun.Engine.Resolve.Slots.framedByRetargets fills Filter.Context's
@@ -1547,9 +1556,11 @@ couldProduceTypeOfTag = Text.pack "CouldProduceTypeOf"
 -- ref or the count or condition of a spell's reduction of its own cost, and how many anywhere else. The
 -- second number is the offence.
 couldProduceTypeOfCounts :: CardSpec.Surveyed -> (Int, Int)
-couldProduceTypeOfCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms couldProduceTypeOfTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.SourceHostFramed, CardSpec.SelfReductionFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+couldProduceTypeOfCounts card
+  | CardSpec.surveyedAtoms couldProduceTypeOfTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms couldProduceTypeOfTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.SourceHostFramed, CardSpec.SelfReductionFramed] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- Filter.CouldProduceTypeOf is answerable only where Filter.Context's
 -- couldProduce is filled: Parun.Engine.Target.slotContext,
@@ -1579,9 +1590,11 @@ hostOfSubjectCardTypeTag = Text.pack "HostOfSubjectHasCardType"
 -- to nothing yet, so the set is empty and the atom is False at both. Only a
 -- resolving attach has a subject with a host.
 hostOfSubjectCardTypeCounts :: CardSpec.Surveyed -> (Int, Int)
-hostOfSubjectCardTypeCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hostOfSubjectCardTypeTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.AttachDestination, CardSpec.EntryAttachDestination] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+hostOfSubjectCardTypeCounts card
+  | CardSpec.surveyedAtoms hostOfSubjectCardTypeTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hostOfSubjectCardTypeTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.AttachDestination, CardSpec.EntryAttachDestination] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- Filter.HostOfSubjectHasCardType is answerable only where an attach frames the
 -- match, and is a silent False everywhere else -- canAttachToSubjectOffends'
@@ -1627,9 +1640,11 @@ hasChosenNameTag = Text.pack "HasChosenName"
 -- RESOLUTION reaches has it, and this rejects the atom in positions that would in
 -- fact answer. Widen it when a card wants one of them.
 hasChosenNameCounts :: CardSpec.Surveyed -> (Int, Int)
-hasChosenNameCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+hasChosenNameCounts card
+  | CardSpec.surveyedAtoms hasChosenNameTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasChosenNameTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.SourceHostFramed, CardSpec.InTargetSlot, CardSpec.PlayerEffectFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.AffectedSetFramed, CardSpec.ClauseGateFramed, CardSpec.TriggerConditionFramed, CardSpec.DepartedPermanentFramed, CardSpec.ReplacementRowFramed] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- CR 201.4's chosen name is answerable only where Filter.Context.sourceChosenNames
 -- is filled: every source-framed position (`sourceFramed`). Read
@@ -2210,7 +2225,7 @@ discardCostCriteria card =
 framedNameOffends :: CardSpec.Surveyed -> Bool
 framedNameOffends card =
   let (slotted, elsewhere) = framedNameCounts card
-   in elsewhere /= 0 || slotted + elsewhere /= framedNameAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || slotted + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") framedNameAtoms card
 
 -- The CR 205.3m, CR 205.2a and CR 105.2 atoms anchored at a SLOT in an
 -- encoding: Filter.Shares CreatureType, CardType or Color at a Bound anchor,
@@ -2228,16 +2243,18 @@ yourCommanderAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Sh
 -- types (SpentOnFramed), and how many anywhere else, where the atom is a silent
 -- False. The second number is the offence.
 yourCommanderCounts :: CardSpec.Surveyed -> (Int, Int)
-yourCommanderCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> yourCommanderAtoms (atomJson f)) (filter (\(framing, _) -> (framing == CardSpec.SpentOnFramed) == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+yourCommanderCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> yourCommanderAtoms (atomJson f)) (filter (\(framing, _) -> (framing == CardSpec.SpentOnFramed) == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- The atom outside that position, or the traversal and the codec disagreeing
 -- about how many the card holds -- boundCreatureTypeOffends' two offences.
 yourCommanderOffends :: CardSpec.Surveyed -> Bool
 yourCommanderOffends card =
   let (framed, elsewhere) = yourCommanderCounts card
-   in elsewhere /= 0 || framed + elsewhere /= yourCommanderAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") yourCommanderAtoms card
 
 -- How many CR 205.3m atoms this card carries in a resolution's own positions --
 -- an effect's ObjectRef (Heirloom Blade), a clause's "if" (Mudbutton Clanger), a
@@ -2251,10 +2268,12 @@ yourCommanderOffends card =
 -- Filter.Context.slotCreatureTypes, slotCardTypes and slotColors. And how many anywhere else, where the atom
 -- is a silent True. The second number is the offence.
 boundCreatureTypeCounts :: CardSpec.Surveyed -> (Int, Int)
-boundCreatureTypeCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
-      granted = grantedBoundColor (CardSpec.surveyedFace card)
-   in (total True + granted, total False - granted)
+boundCreatureTypeCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> boundCreatureTypeAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.ResolutionAmountFramed, CardSpec.InTargetSlot, CardSpec.SlotPoolFramed, CardSpec.ChosenEntryHostFramed] == wanted) (CardSpec.surveyedFilters card)))
+          granted = grantedBoundColor (CardSpec.surveyedFace card)
+       in (total True + granted, total False - granted)
 
 -- CR 702.16a's "protection from each of that spell's colors" granted by a
 -- resolution's ModifyTarget, a bare Shares Color quality at a slot: the one
@@ -2275,7 +2294,7 @@ grantedBoundColor card = Foldable.length $ do
 boundCreatureTypeOffends :: CardSpec.Surveyed -> Bool
 boundCreatureTypeOffends card =
   let (framed, elsewhere) = boundCreatureTypeCounts card
-   in elsewhere /= 0 || framed + elsewhere /= boundCreatureTypeAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") boundCreatureTypeAtoms card
 
 -- The CR 608.2c bound-object operand's tag, spelled once.
 ofBoundTag :: Text.Text
@@ -2290,9 +2309,11 @@ ofBoundTag = Text.pack "OfBound"
 -- StoredPlayerEffectFramed one, so the operand is a silent False elsewhere. The
 -- second number is the offence.
 ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
-ofBoundCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+ofBoundCounts card
+  | CardSpec.surveyedAtoms ofBoundTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
 -- about how many the card holds -- boundCreatureTypeOffends' two offences.
@@ -2315,16 +2336,18 @@ relatesToBoundAtoms hop = decodedAtoms "ControllerRelatesToBound" (\atom -> case
 -- Context from the caller, and it is the only one of these six a card writes
 -- this atom in (Simic Guildmage). The second number is the offence.
 hostRelatesToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
-hostRelatesToBoundCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Host (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.AttachDestination, CardSpec.EntryAttachDestination, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+hostRelatesToBoundCounts card
+  | CardSpec.surveyedAtoms (Text.pack "ControllerRelatesToBound") card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Host (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.AttachDestination, CardSpec.EntryAttachDestination, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
 -- about how many the card holds -- boundCreatureTypeOffends' two offences.
 hostRelatesToBoundOffends :: CardSpec.Surveyed -> Bool
 hostRelatesToBoundOffends card =
   let (framed, elsewhere) = hostRelatesToBoundCounts card
-   in elsewhere /= 0 || framed + elsewhere /= relatesToBoundAtoms Hop.Host (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "ControllerRelatesToBound") (relatesToBoundAtoms Hop.Host) card
 
 -- How many CR 301.5a "attached to that creature" atoms this card carries in a
 -- mode's target slot, the position a joint check stands behind, or in an
@@ -2338,9 +2361,11 @@ hostRelatesToBoundOffends card =
 -- silent True (Parun.Engine.Filter.attachedAnchored). An effect's object
 -- attached to an OBJECT a slot holds says it with ObjectRef.AttachedToBound.
 attachedToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
-attachedToBoundCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> attachedToBoundAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.ResolutionAmountFramed, CardSpec.SearchFramed, CardSpec.SourceHostFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+attachedToBoundCounts card
+  | CardSpec.surveyedAtoms (Text.pack "IsAttachedTo") card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> attachedToBoundAtoms (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.ResolutionAmountFramed, CardSpec.SearchFramed, CardSpec.SourceHostFramed] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 attachedToBoundAtoms :: Value.Value -> Int
 attachedToBoundAtoms = decodedAtoms "IsAttachedTo" (\atom -> case atom of Filter.Type.IsAttachedTo (Anchor.Bound _ _) -> True; _ -> False)
@@ -2349,7 +2374,7 @@ attachedToBoundAtoms = decodedAtoms "IsAttachedTo" (\atom -> case atom of Filter
 attachedToBoundOffends :: CardSpec.Surveyed -> Bool
 attachedToBoundOffends card =
   let (admitted, elsewhere) = attachedToBoundCounts card
-   in elsewhere /= 0 || admitted + elsewhere /= attachedToBoundAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || admitted + elsewhere /= CardSpec.surveyedWalk (Text.pack "IsAttachedTo") attachedToBoundAtoms card
 
 -- How many unhopped CR 110.2 shared-controller atoms (Hop.Itself) this card carries inside a MODE's
 -- target slot filter, an attach effect's destination, a stored combat
@@ -2358,9 +2383,11 @@ attachedToBoundOffends card =
 -- second number is the offence; the first is what Bioshift and Glamer Spinners
 -- legitimately have one of.
 controllerRelatesToBoundCounts :: CardSpec.Surveyed -> (Int, Int)
-controllerRelatesToBoundCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Itself (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.AttachDestination, CardSpec.StoredClassFramed, CardSpec.StoredBlockersFramed, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.ResolutionAmountFramed] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+controllerRelatesToBoundCounts card
+  | CardSpec.surveyedAtoms (Text.pack "ControllerRelatesToBound") card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> relatesToBoundAtoms Hop.Itself (atomJson f)) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.InTargetSlot, CardSpec.AttachDestination, CardSpec.StoredClassFramed, CardSpec.StoredBlockersFramed, CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.ResolutionAmountFramed] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- CR 110.2's shared-controller comparison is answerable only where
 -- Filter.Context.slotControllers is filled: Parun.Engine.Target.slotContext, the
@@ -2382,16 +2409,18 @@ controllerRelatesToBoundCounts card =
 controllerRelatesToBoundOffends :: CardSpec.Surveyed -> Bool
 controllerRelatesToBoundOffends card =
   let (slotted, elsewhere) = controllerRelatesToBoundCounts card
-   in elsewhere /= 0 || slotted + elsewhere /= relatesToBoundAtoms Hop.Itself (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || slotted + elsewhere /= CardSpec.surveyedWalk (Text.pack "ControllerRelatesToBound") (relatesToBoundAtoms Hop.Itself) card
 
 -- How many CR 701.8a WouldDestroy atoms this card carries in a clause's if, and
 -- how many anywhere else. Only Parun.Engine.Resolve.gateHolds fills
 -- Filter.Context.wouldDestroy, so the atom elsewhere is a silent False that
 -- would refuse what the card counters. Two offences, controllerRelatesToBoundOffends' two.
 wouldDestroyCounts :: CardSpec.Surveyed -> (Int, Int)
-wouldDestroyCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms wouldDestroyTag f) (filter (\(framing, _) -> (framing == CardSpec.ClauseGateFramed) == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+wouldDestroyCounts card
+  | CardSpec.surveyedAtoms wouldDestroyTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms wouldDestroyTag f) (filter (\(framing, _) -> (framing == CardSpec.ClauseGateFramed) == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 wouldDestroyOffends :: CardSpec.Surveyed -> Bool
 wouldDestroyOffends card =
@@ -2590,35 +2619,39 @@ sourceFramedPool pool = case pool of
 -- them, a static grant's protection quality grantedShared admits among them,
 -- and how many elsewhere.
 sourcePoolAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
-sourcePoolAnchorCounts card =
-  let atoms framing =
-        Foldable.sum
-          (fmap (\(_, f) -> sourcePoolAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-      granted = Foldable.sum (fmap (sourcePoolAnchorAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
-   in (atoms sourceFramed + granted, atoms (not . sourceFramed) - granted)
+sourcePoolAnchorCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
+  | otherwise =
+      let atoms framing =
+            Foldable.sum
+              (fmap (\(_, f) -> sourcePoolAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+          granted = Foldable.sum (fmap (sourcePoolAnchorAtoms . atomJson) (grantedShared (CardSpec.surveyedFace card)))
+       in (atoms sourceFramed + granted, atoms (not . sourceFramed) - granted)
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
 -- disagreeing about how many the card holds (hostOfSourceOffends' fence).
 sourcePoolAnchorOffends :: CardSpec.Surveyed -> Bool
 sourcePoolAnchorOffends card =
   let (framed, elsewhere) = sourcePoolAnchorCounts card
-   in elsewhere /= 0 || framed + elsewhere /= sourcePoolAnchorAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") sourcePoolAnchorAtoms card
 
 -- How many Filter.Shares atoms anchored at the mana spent this card asks on a
 -- CR 609.7a chosen source, and how many elsewhere: the one position that reads
 -- Filter.Context.spentColors through Parun.Engine.Resolve.Slots.effectContext
 -- and that a damage row bakes for CR 615.9's recheck (Filter.bakeSpentColors).
 spentManaAnchorCounts :: CardSpec.Surveyed -> (Int, Int)
-spentManaAnchorCounts card =
-  let atoms framing = Foldable.sum (fmap (\(_, f) -> spentManaAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-   in (atoms (== CardSpec.ChosenSourceFramed), atoms (/= CardSpec.ChosenSourceFramed))
+spentManaAnchorCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
+  | otherwise =
+      let atoms framing = Foldable.sum (fmap (\(_, f) -> spentManaAnchorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+       in (atoms (== CardSpec.ChosenSourceFramed), atoms (/= CardSpec.ChosenSourceFramed))
 
 -- The anchor asked off a chosen source, or the traversal and the codec
 -- disagreeing about how many the card holds (hostOfSourceOffends' fence).
 spentManaAnchorOffends :: CardSpec.Surveyed -> Bool
 spentManaAnchorOffends card =
   let (framed, elsewhere) = spentManaAnchorCounts card
-   in elsewhere /= 0 || framed + elsewhere /= spentManaAnchorAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") spentManaAnchorAtoms card
 
 spentManaAnchorAtoms :: Value.Value -> Int
 spentManaAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares _ Anchor.SpentMana -> True; _ -> False)
@@ -2628,16 +2661,18 @@ spentManaAnchorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.
 -- card is known to ask it in, read through
 -- Parun.Engine.Resolve.Slots.framedByMana.
 boundManaColorCounts :: CardSpec.Surveyed -> (Int, Int)
-boundManaColorCounts card =
-  let atoms framing = Foldable.sum (fmap (\(_, f) -> boundManaColorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-   in (atoms (== CardSpec.ClauseGateFramed), atoms (/= CardSpec.ClauseGateFramed))
+boundManaColorCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Shares") card == 0 = (0, 0)
+  | otherwise =
+      let atoms framing = Foldable.sum (fmap (\(_, f) -> boundManaColorAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+       in (atoms (== CardSpec.ClauseGateFramed), atoms (/= CardSpec.ClauseGateFramed))
 
 -- The atom asked elsewhere, or the traversal and the codec disagreeing about
 -- how many the card holds (hostOfSourceOffends' fence).
 boundManaColorOffends :: CardSpec.Surveyed -> Bool
 boundManaColorOffends card =
   let (framed, elsewhere) = boundManaColorCounts card
-   in elsewhere /= 0 || framed + elsewhere /= boundManaColorAtoms (CardSpec.surveyedEncoding card)
+   in elsewhere /= 0 || framed + elsewhere /= CardSpec.surveyedWalk (Text.pack "Shares") boundManaColorAtoms card
 
 boundManaColorAtoms :: Value.Value -> Int
 boundManaColorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.Shares Trait.Color (Anchor.Bound _ slot) -> Foldable.elem slot [Binding.producedMana, Binding.paidMana]; _ -> False)
@@ -2646,11 +2681,13 @@ boundManaColorAtoms = decodedAtoms "Shares" (\atom -> case atom of Filter.Type.S
 -- admits them, and how many elsewhere: the positions
 -- Parun.Engine.SourceContext.framedWith fills Filter.Context's holderMatches in.
 heldByMatchingCounts :: CardSpec.Surveyed -> (Int, Int)
-heldByMatchingCounts card =
-  let atoms framing =
-        Foldable.sum
-          (fmap (\(_, f) -> jsonAtoms (Text.pack "HeldByMatching") (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-   in (atoms sourceFramed, atoms (not . sourceFramed))
+heldByMatchingCounts card
+  | CardSpec.surveyedAtoms (Text.pack "HeldByMatching") card == 0 = (0, 0)
+  | otherwise =
+      let atoms framing =
+            Foldable.sum
+              (fmap (\(_, f) -> jsonAtoms (Text.pack "HeldByMatching") (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+       in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- The atom asked outside `sourceFramed`, or the traversal and the codec
 -- disagreeing about how many the card holds (hostOfSourceOffends' fence).
@@ -2663,11 +2700,13 @@ heldByMatchingOffends card =
 -- them, and how many elsewhere: the positions
 -- Parun.Engine.SourceContext.framedWith fills Filter.Context's stackViews in.
 targetedByCounts :: CardSpec.Surveyed -> (Int, Int)
-targetedByCounts card =
-  let atoms framing =
-        Foldable.sum
-          (fmap (\(_, f) -> jsonAtoms (Text.pack "TargetedBy") (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-   in (atoms sourceFramed, atoms (not . sourceFramed))
+targetedByCounts card
+  | CardSpec.surveyedAtoms (Text.pack "TargetedBy") card == 0 = (0, 0)
+  | otherwise =
+      let atoms framing =
+            Foldable.sum
+              (fmap (\(_, f) -> jsonAtoms (Text.pack "TargetedBy") (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
+       in (atoms sourceFramed, atoms (not . sourceFramed))
 
 -- heldByMatchingOffends for TargetedBy.
 targetedByOffends :: CardSpec.Surveyed -> Bool
@@ -2680,13 +2719,15 @@ targetedByOffends card =
 -- CR 614.1c entry loop records a putter (Scratch.enteringPutters), so the atom
 -- anywhere else answers False.
 putterCounts :: CardSpec.Surveyed -> (Int, Int)
-putterCounts card =
-  let atoms = putterAtoms . atomJson
-      matchingOf replacement = case replacement of
-        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> atoms matching
-        _ -> 0
-      matched = Foldable.sum (fmap matchingOf (CardSpec.surveyedReplacementEffects card))
-   in (matched, putterAtoms (CardSpec.surveyedEncoding card) - matched)
+putterCounts card
+  | CardSpec.surveyedAtoms (Text.pack "Putter") card == 0 = (0, 0)
+  | otherwise =
+      let atoms = putterAtoms . atomJson
+          matchingOf replacement = case replacement of
+            ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> atoms matching
+            _ -> 0
+          matched = Foldable.sum (fmap matchingOf (CardSpec.surveyedReplacementEffects card))
+       in (matched, putterAtoms (CardSpec.surveyedEncoding card) - matched)
 
 putterAtoms :: Value.Value -> Int
 putterAtoms value =
@@ -2728,11 +2769,13 @@ unreadAnchorCounts value =
 -- tally's, a damage pattern's recipient or a static protection grant's quality
 -- grantedEvaluated admits, and how many its encoding carries in all.
 evaluatedCounts :: CardSpec.Surveyed -> (Int, Int)
-evaluatedCounts card =
-  let encoded = CardSpec.surveyedEncoding card
-   in ( Foldable.sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded + damageRecipientAtoms encoded + grantedEvaluated card,
-        evaluatedAtoms encoded
-      )
+evaluatedCounts card
+  | Foldable.all (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card == 0) ["IsEvaluated", "Evaluated"] = (0, 0)
+  | otherwise =
+      let encoded = CardSpec.surveyedEncoding card
+       in ( Foldable.sum (fmap (evaluatedAtoms . atomJson . Count.Type.filter) (CardSpec.cardCounts (CardSpec.surveyedFace card))) + damageSourceAtoms encoded + damageRecipientAtoms encoded + grantedEvaluated card,
+            evaluatedAtoms encoded
+          )
 
 -- How many evaluated-object atoms sit in a Quantity.DamageDealtThisTurn's
 -- source filter (Parun.Types.ObjectDamage.by), counted off the encoding as
@@ -2808,7 +2851,14 @@ grantedReceiverShared = filter (\quality -> case quality of Filter.Type.Shares T
 
 -- Any anchored atom Parun.Engine.Filter has no reading for.
 unreadAnchorOffends :: CardSpec.Surveyed -> Bool
-unreadAnchorOffends card = fst (unreadAnchorCounts (CardSpec.surveyedEncoding card)) /= 0
+unreadAnchorOffends card = fst (surveyedUnreadAnchors card) /= 0
+
+-- unreadAnchorCounts over a face's encoding, skipped where it writes none of
+-- the atoms counted.
+surveyedUnreadAnchors :: CardSpec.Surveyed -> (Int, Int)
+surveyedUnreadAnchors card
+  | Foldable.all (\tag -> CardSpec.surveyedAtoms (Text.pack tag) card == 0) ["Shares", "IsAttachedTo", "IsPairedWith", "IsBlockPartnerOf", "HasChosenColor"] = (0, 0)
+  | otherwise = unreadAnchorCounts (CardSpec.surveyedEncoding card)
 
 -- Earnest Fellowship granting Empty-Shrine Kannushi's quality instead, its
 -- group the filter given.
@@ -2841,9 +2891,11 @@ isBoundTag = Text.pack "IsBound"
 -- the atom is answerable in every position whose evaluator supplies the
 -- resolution's slots, and unanswerable in the four that supply none.
 isBoundCounts :: CardSpec.Surveyed -> (Int, Int)
-isBoundCounts card =
-  let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms isBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.OutsideTheGameFramed, CardSpec.KeywordFramed, CardSpec.SlotlessCostFramed, CardSpec.MintedTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
-   in (total True, total False)
+isBoundCounts card
+  | CardSpec.surveyedAtoms isBoundTag card == 0 = (0, 0)
+  | otherwise =
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms isBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.OutsideTheGameFramed, CardSpec.KeywordFramed, CardSpec.SlotlessCostFramed, CardSpec.MintedTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
+       in (total True, total False)
 
 -- CR 400.11c's candidates are cards outside the game, which no spell or ability
 -- affects, so no slot of the resolution names one -- and
@@ -2937,7 +2989,8 @@ timesPaidOffends surveyed =
         Monad.guard (Keyword.Engine.designates (KeywordDesignator.Printed family) keyword)
         pure (designator (KeywordDesignator.Printed family))
       isPrinted = not . Foldable.null . taggedValues (Text.pack "Printed")
-   in Foldable.any (\x -> Foldable.notElem x printed) (timesPaidKeywords encoded) || Foldable.any (\x -> Foldable.notElem x linked) (filter isPrinted (timesPaidDesignators encoded))
+   in CardSpec.surveyedAtoms timesPaidTag surveyed /= 0
+        && (Foldable.any (\x -> Foldable.notElem x printed) (timesPaidKeywords encoded) || Foldable.any (\x -> Foldable.notElem x linked) (filter isPrinted (timesPaidDesignators encoded)))
 
 -- Three things a TriggerCondition.AnyOf may not contain, checked at every depth so
 -- that a nested one cannot smuggle any in.
@@ -4957,7 +5010,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any unreadAnchorOffends . snd) pool)
     Spec.assertEqWith s "every anchored atom has a reading" (fmap (S.nameOf . Printing.card) offenders) []
     -- NOT vacuous: the pool writes the atoms the sweep is about.
-    Spec.assertBool s (Foldable.sum (fmap (snd . unreadAnchorCounts . CardSpec.surveyedEncoding) (Foldable.concatMap snd pool)) > 10) "the pool writes anchored atoms"
+    Spec.assertBool s (Foldable.sum (fmap (snd . surveyedUnreadAnchors) (Foldable.concatMap snd pool)) > 10) "the pool writes anchored atoms"
     -- Shares Color Evaluated has a reading (a damage pattern's recipient), so
     -- Earnest Fellowship's quality printed as a keyword is fenced by position
     -- instead, in the CR 613.4c evaluated-object lint.

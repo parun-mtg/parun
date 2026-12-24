@@ -131,8 +131,7 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "looked"
-                          },
-                          "slot": "revealed"
+                          }
                         }
                       }
                     ],
@@ -147,7 +146,6 @@
                         "value": {
                           "type": "Counted",
                           "value": {
-                            "discarded": "discarded",
                             "player": {
                               "type": "Relative",
                               "value": "Opponent"

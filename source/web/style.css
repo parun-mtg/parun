@@ -2113,6 +2113,12 @@ main.lobby.new-game.play-on {
   text-transform: uppercase;
 }
 
+.rejoin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+
 .join-status {
   display: flex;
   flex-direction: column;
@@ -2977,6 +2983,16 @@ details.pile[open] {
   flex-wrap: wrap;
   gap: var(--gap);
   padding: 6px 0 4px;
+}
+
+/* A face-down exiled pile's heading (Parun.Web.Board's piledTiles), on a row
+   of its own above its cards. */
+.pile-title {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
 }
 
 /* An unseen card's back (Parun.Web.Card's unseen), in the pile's own gaps. */
@@ -4156,7 +4172,8 @@ details.log[open] .closed {
 }
 
 /* On a phone the sheet is the prompt: the log is its heading alone, a
-   button at the foot opening the whole of it. The newest entries stay as a
+   button at the foot opening the whole of it and saying the latest entry
+   on what is left of its one line. The newest entries stay as a
    screen reader's live region, unseen. */
 .log-recent {
   position: absolute;
@@ -4177,6 +4194,23 @@ details.log .unread {
   box-shadow: inset 0 0 0 1px var(--act-line);
   font-size: 12px;
   font-weight: 700;
+}
+
+details.log > summary > :not(.latest) {
+  flex: none;
+}
+
+details.log .latest {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+
+details.log[open] .latest {
+  display: none;
 }
 
 /* The whole log, over the table but below the turn bar, whose foot
@@ -4353,6 +4387,11 @@ details.log[open] + .log-recent {
     flex: 1 1 140px;
     padding: 8px 20px 12px;
     border-top: 0;
+  }
+
+  /* The newest few show below it. */
+  details.log .latest {
+    display: none;
   }
 
   .log-recent {

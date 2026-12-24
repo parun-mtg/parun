@@ -3,7 +3,8 @@
 -- | The screen a game with a guest shows once their connection drops
 -- (#9187), on either page: two codes swapped by hand again, as when the
 -- guest first joined (Parun.Web.Join), connect the pages anew, and the game
--- goes on from the request pending (Parun.Web.Link.remote).
+-- goes on from the request pending (Parun.Web.Link.remote); or the host has
+-- a bot play the guest's seat.
 module Parun.Web.Rejoin where
 
 import qualified Control.Monad as Monad
@@ -41,6 +42,18 @@ data Event
     MkConnect
   | -- | Gives the game up: the host's page stops it, the guest's goes home.
     MkGiveUp
+  | -- | Hands the seat to a bot, on the host's page.
+    MkHandOver
+  deriving (Eq, Show)
+
+-- | How the screen ends.
+data Outcome
+  = -- | The pages connected again.
+    MkBack
+  | -- | The game given up.
+    MkGivenUp
+  | -- | The guest's seat a bot's from now on.
+    MkHandedOver
   deriving (Eq, Show)
 
 -- | The screen as the connection to the guest playing this seat drops.
@@ -98,4 +111,7 @@ view screen =
           Element.keyed "section" ["join-status"] [Element.attr "aria-label" (Text.pack "Connection")] steps
         ]
           <> fmap (\p -> Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] [Element.text p]) (Maybe.maybeToList (problem screen))
-          <> [Element.button ["give-up"] MkGiveUp [Element.string (case side screen of MkHost _ -> "Give the game up"; MkGuest -> "Home")]]
+          <> [ Element.el "div" ["rejoin-actions"] [] $ case side screen of
+                 MkHost _ -> [Element.button ["hand-over"] MkHandOver [Element.string "Let a bot play this seat"], Element.button ["give-up"] MkGiveUp [Element.string "Give the game up"]]
+                 MkGuest -> [Element.button ["give-up"] MkGiveUp [Element.string "Home"]]
+             ]

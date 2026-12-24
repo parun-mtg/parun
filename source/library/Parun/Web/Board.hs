@@ -478,8 +478,8 @@ iconLabel glyph title = case glyph of
   Nothing -> [Element.string title]
 
 -- | A public pile, a chip by its name and count opening to its cards in
--- the order given, its summary carrying the attributes given (a zone's
--- traffic, Card.traffic); nothing while it is empty.
+-- the order given (piledTiles), its summary carrying the attributes given (a
+-- zone's traffic, Card.traffic); nothing while it is empty.
 pile :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [String] -> [Attribute.Attribute msg] -> Maybe Icon.Icon -> String -> [ObjectView.ObjectView] -> [Html.Html msg]
 pile naming marks board classes summaryAttributes glyph title objects = case objects of
   [] -> []
@@ -489,7 +489,7 @@ pile naming marks board classes summaryAttributes glyph title objects = case obj
         False
         (Element.attr "title" (Text.pack title) : summaryAttributes)
         [Element.el "span" ["k"] [] (iconLabel glyph title), Element.string (show (Foldable.length objects))]
-        (keyedTiles naming marks board objects)
+        (piledTiles naming marks board objects)
     ]
 
 -- | A chip opening to its cards, by its summary's attributes and contents;
@@ -504,6 +504,19 @@ opening classes held summaryAttributes summary cards =
     [ Element.el "summary" [] summaryAttributes summary,
       Element.keyed "div" ["pile-cards"] [] cards
     ]
+
+-- | CR 406.4: the cards in no face-down exiled pile, then each pile's under a
+-- heading, by its number and how many of its cards are here.
+piledTiles :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [ObjectView.ObjectView] -> [(Text.Text, Html.Html msg)]
+piledTiles naming marks board objects =
+  let within n = filter ((== n) . ObjectView.faceDownPile) objects
+      numbers = Set.toAscList (Set.fromList (Maybe.mapMaybe ObjectView.faceDownPile objects))
+      heading n =
+        let size = Foldable.length (within (Just n))
+            said = Text.unpack (Wording.faceDownPile n) <> " (" <> show size <> (if size == 1 then " card)" else " cards)")
+         in (Text.pack ("face-down-" <> show n), Element.el "h4" ["pile-title"] [] [Element.string (capitalized said)])
+   in keyedTiles naming marks board (within Nothing)
+        <> Foldable.concatMap (\n -> heading n : keyedTiles naming marks board (within (Just n))) numbers
 
 keyedTiles :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [ObjectView.ObjectView] -> [(Text.Text, Html.Html msg)]
 keyedTiles naming marks board = fmap (\o -> (key o, Card.tile naming board (object marks o) o))

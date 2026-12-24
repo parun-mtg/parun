@@ -15,6 +15,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
+import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cost as Cost
@@ -120,8 +121,14 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.beneathCopy = Just (CardName.MkCardName (Text.pack "Shore Leave Planet"))} (CommonSpec.withMembers hiddenJson "\"beneathCopy\":\"Shore Leave Planet\"")
   Spec.it s "CR 607.2a a card exiled with a permanent" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (CommonSpec.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
+  Spec.it s "CR 610.4 a permanent phased out until a player planeswalks" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.awaiting = Just AwaitedEvent.Planeswalked} (CommonSpec.withMembers hiddenJson "\"awaiting\":{\"type\":\"Planeswalked\"}")
+  Spec.it s "CR 607.2n a card exiled before the game" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.exiledBeforeGame = Just (CardName.MkCardName (Text.pack "Arcane Savant"))} (CommonSpec.withMembers hiddenJson "\"exiledBeforeGame\":\"Arcane Savant\"")
   Spec.it s "CR 903.8 a commander's tax" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])} (CommonSpec.withMembers hiddenJson "\"commanderTax\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}")
+  Spec.it s "CR 406.4 a face-down exiled card's pile" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.faceDownPile = Just 2} (CommonSpec.withMembers hiddenJson "\"faceDownPile\":2")
   Spec.it s "the physical cards, omitted when none" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.printed = Seq.singleton (PrintedCard.MkPrintedCard (CardName.MkCardName (Text.pack "Clone")) (PrintingIdentity.MkPrintingIdentity (Text.pack "10E") (Text.pack "73")))} (CommonSpec.withMembers hiddenJson "\"printed\":[{\"name\":\"Clone\",\"identity\":{\"set\":\"10E\",\"number\":\"73\"}}]")
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectView.codec
@@ -146,6 +153,8 @@ hidden =
       ObjectView.beneathCopy = Nothing,
       ObjectView.printed = Seq.empty,
       ObjectView.links = Seq.empty,
+      ObjectView.awaiting = Nothing,
+      ObjectView.exiledBeforeGame = Nothing,
       ObjectView.ability = Nothing,
       ObjectView.targets = [],
       ObjectView.modes = Seq.empty,
@@ -158,7 +167,8 @@ hidden =
       ObjectView.onAdventure = False,
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
-      ObjectView.commanderTax = Nothing
+      ObjectView.commanderTax = Nothing,
+      ObjectView.faceDownPile = Nothing
     }
 
 hiddenJson :: String

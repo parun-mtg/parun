@@ -49,13 +49,11 @@ data KeywordFamily
   | -- | CR 702.14a: "[type]walk".
     Landwalk
   | -- | CR 702.16a: protection from [quality]. The family a card writing "a
-    -- creature with protection" names, as against protection from black; no card
-    -- in the pool asks yet, and it is owed at the keyword rather than at the
-    -- first asker.
+    -- creature with protection" names, as against protection from black
+    -- (Akroma, Vision of Ixidor), and Shay Cormac's "lose protection".
     Protection
   | -- | CR 702.21a: ward [cost]. The family a card writing "a creature with
-    -- ward" names, as against ward {2}; no card in the pool asks yet, and it is
-    -- owed at the keyword rather than at the first asker.
+    -- ward" names, as against ward {2}; Shay Cormac's "lose ward".
     Ward
   | -- | CR 702.22b: "bands with other [quality]". Shelkin Brownie's "loses all
     -- 'bands with other' abilities" is the card asking.

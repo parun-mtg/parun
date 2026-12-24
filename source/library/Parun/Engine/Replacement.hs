@@ -3880,6 +3880,7 @@ zoneAccess over criterion =
           EventShape.Sacrificed -> moves Zone.Battlefield
           EventShape.SpellCast _ -> mempty
           EventShape.AttackerDeclared _ -> mempty
+          EventShape.TappedToPay -> mempty
           EventShape.TurnedFaceUp -> mempty
           EventShape.CountersMoved -> seeingEverything
           EventShape.SourceDealtDamage _ -> seeingEverything
@@ -4444,8 +4445,7 @@ legalCopyTargets context batch filter_ among self gs =
 -- CR 603.11 / 707.9g: the triggered ability linked to a replacement ("When
 -- you do, ..."): a CR 707.5 entry replacement's, armed by
 -- Parun.Engine.Event.Copy.becomeCopyAs where a copy was made.
--- TriggerCondition.Reflexive, enlist's posture for its own linked ability
--- (Parun.Engine.Keyword.enlistReflexive): the entry's existence is the "you
+-- TriggerCondition.Reflexive: the entry's existence is the "you
 -- do", and it fires at the next gather (CR 603.3). Nothing for a row that links
 -- none.
 linkedTrigger :: Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))

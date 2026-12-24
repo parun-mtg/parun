@@ -2461,7 +2461,10 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 609.7a an ability refers to its host and its granter wherever its data names one" $ do
     ps <- S.allPrintings s corpus
     let granter = ObjectId.MkObjectId 0
-        spells atoms ability = Foldable.any (\atom -> FilterPositionLintSpec.jsonAtoms atom (Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec) ability) > 0) atoms
+        -- Encoded once for every atom.
+        spells atoms ability =
+          let spelled = CardSpec.stringLeaves (Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec) ability)
+           in Foldable.any (\atom -> Map.member atom spelled) atoms
         hosted = SlotName.unwrap Binding.attachedHost : fmap Text.pack ["HostController", "HostOfBound", "IsHostOfSource"]
         overPool perFace = Foldable.concatMap (\p -> fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap perFace . CardSpec.withMinted) (Printing.card p))) ps
         activated = overPool (\face -> fmap ((,) (Face.delayedAbilities face)) (Face.activatedAbilities face <> CardSpec.grantedActivatedAbilities face))
@@ -2502,8 +2505,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let armedBy face = do
           (name, ability) <- Map.toList (Face.delayedAbilities face)
-          let atoms slot = FilterPositionLintSpec.jsonAtoms (SlotName.unwrap slot) (Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec) (GrantedAbility.Triggered ability))
-              spelled = Set.filter ((> 0) . atoms) CardSpec.reservedSlots
+          let -- Encoded once for every reserved slot.
+              strings = CardSpec.stringLeaves (Codec.encode (GrantedAbility.Codec.codec Card.Codec.codec) (GrantedAbility.Triggered ability))
+              spelled = Set.filter (\slot -> Map.member (SlotName.unwrap slot) strings) CardSpec.reservedSlots
               walked = Set.union (Map.keysSet (Resolve.triggeredAbilitySlots ability)) (Resolve.triggerConditionSlots (TriggeredAbility.condition ability))
               arm = ArmDelayedTrigger.MkArmDelayedTrigger {ArmDelayedTrigger.name = name, ArmDelayedTrigger.onset = Onset.Immediately, ArmDelayedTrigger.duration = Nothing, ArmDelayedTrigger.ability = Nothing, ArmDelayedTrigger.boon = Nothing}
           slot <- Set.toList (Set.union spelled walked)

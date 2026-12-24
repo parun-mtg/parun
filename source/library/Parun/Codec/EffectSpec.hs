@@ -3215,7 +3215,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Cloak (Cloak.MkCloak (PlayerRef.Relative PlayerRelation.You) Nothing False Nothing))
+      (Effect.Cloak (Cloak.MkCloak (PlayerRef.Relative PlayerRelation.You) Nothing False TapState.Untapped Nothing))
       " {\"type\":\"Cloak\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 701.62a: Manifest Dread's "manifest dread", the instructed player its
   -- payload (Unwanted Remake's "its controller manifests dread").

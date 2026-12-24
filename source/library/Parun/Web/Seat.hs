@@ -26,6 +26,7 @@ import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Web.Card as Web.Card
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Web.Clock
 import qualified Parun.Web.Ending as Ending
 import qualified Parun.Web.Log as Log
@@ -98,6 +99,10 @@ freshOf seat state = Int.toNaturalSaturating (Seq.length (loggedFor seat state) 
 -- logged for that seat.
 witness :: PlayerView.PlayerView -> Seat -> Seat
 witness view state = state {sighted = Ending.see (names state) view (sighted state)}
+
+-- | The page's state with this change of who plays a seat logged for `seat`.
+note :: Change.Change -> PlayerId.PlayerId -> Seat -> Seat
+note change seat state = state {sighted = Ending.note change seat (sighted state)}
 
 -- | The page's state with the request kept as the last its seat was asked,
 -- newer than the board it saw stand before.

@@ -43,6 +43,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Zone as Zone
 
 -- | CR 701.58a's second and third sentences as one rider: the 2\/2 with ward {2}
@@ -53,10 +54,14 @@ import qualified Parun.Types.Zone as Zone
 -- A settled count rather than a Quantity, Parun.Engine.Foretell.riders' reason:
 -- the rule states no counters, so there is no CR 608.2h moment to evaluate one
 -- at.
-riders :: EntryRiders.EntryRiders Natural.Natural ability
-riders =
+--
+-- The tap state is the effect's (CR 110.5b), Become Anonymous's "They enter
+-- tapped"; the rule states none.
+riders :: TapState.TapState -> EntryRiders.EntryRiders Natural.Natural ability
+riders tapped =
   EntryRiders.defaultValue
-    { EntryRiders.faceDown =
+    { EntryRiders.tapped = tapped,
+      EntryRiders.faceDown =
         Just
           FaceDownState.MkFaceDownState
             { FaceDownState.reason = FaceDownReason.Cloaked,
@@ -87,21 +92,21 @@ riders =
 --
 -- The result is the permanent the cloak put onto the battlefield, none when the
 -- move was cancelled or replaced elsewhere, for the arm's slot.
-cloak :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
-cloak settle cloaker card = do
-  entered <- Event.changeZoneEntering settle card Zone.Battlefield LibraryPosition.defaultValue riders (Just cloaker)
+cloak :: Settle.Settle -> TapState.TapState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game [ObjectId.ObjectId]
+cloak settle tapped cloaker card = do
+  entered <- Event.changeZoneEntering settle card Zone.Battlefield LibraryPosition.defaultValue (riders tapped) (Just cloaker)
   stillOnBattlefield entered
 
 -- | `cloak` over cards that enter together, as one event (CR 608.2f): several
 -- not cloaked "from a single library" (CR 701.58e), Expose the Culprit's exiled
 -- pile. One board, one order for what applies as they enter and one for their
 -- timestamps, Event.changeZonesTogether's posture.
-cloakTogether :: Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
-cloakTogether settle cloaker cards = (<* Settle.entryEffects settle (const True)) . Event.simultaneously . Event.together $ do
+cloakTogether :: Settle.Settle -> TapState.TapState -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game [ObjectId.ObjectId]
+cloakTogether settle tapped cloaker cards = (<* Settle.entryEffects settle (const True)) . Event.simultaneously . Event.together $ do
   before <- State.get
   ordered <- Event.orderEntries (const (Just cloaker)) (Set.fromList cards) cards
   let step (sofar, acc) card = do
-        entered <- Event.changeZoneEnteringIn settle (Just before) sofar Nothing card card Zone.Battlefield LibraryPosition.defaultValue riders (Just cloaker) Nothing
+        entered <- Event.changeZoneEnteringIn settle (Just before) sofar Nothing card card Zone.Battlefield LibraryPosition.defaultValue (riders tapped) (Just cloaker) Nothing
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar entered, acc <> entered)
   (_, arrived) <- Event.amongPending (const (Just cloaker)) cards (Foldable.foldlM step (Set.empty, Seq.empty) ordered)

@@ -3976,9 +3976,7 @@ hasLapsed entry = case DelayedTrigger.window entry of
 -- pay-gate branch that actually ran, and from
 -- Resolve.applyClauseEffects, which skips the arm when the preceding
 -- instruction neither recorded an event nor changed the state (CR 603.12,
--- 701.28f) -- and
--- Parun.Engine.Combat.declareAttackers appends one only where CR 702.154a's
--- enlist cost was actually paid, so the entry's
+-- 701.28f) -- so the entry's
 -- EXISTENCE is the affirmative answer and no event is needed. It
 -- therefore fires at the first gather after it was armed, which CR 603.3
 -- makes the next time a player would receive priority.
@@ -4706,11 +4704,12 @@ resnapshot gs without event =
         GameEvent.ClassLevelSet {} -> Just event
         GameEvent.Plotted {} -> Just event
         GameEvent.BecameTapped {} -> Just event
-        GameEvent.TappedToPay {} -> Just event
         GameEvent.BecameUntapped {} -> Just event
         -- Kept, snapshot and all, CountersPut's reason: no trigger's match reads
-        -- the snapshot, only Count.tappedForManaThisTurn's look-back.
+        -- the snapshot, only Count.tappedForManaThisTurn's look-back and
+        -- EventShape.TappedToPay's.
         GameEvent.TappedForMana {} -> Just event
+        GameEvent.TappedToPay {} -> Just event
         GameEvent.ManaAdded {} -> Just event
         GameEvent.ManaAbilityResolved {} -> Just event
         GameEvent.CoinFlipped {} -> Just event

@@ -5,6 +5,7 @@ module Parun.Types.Cloak where
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.TapState as TapState
 
 -- | CR 701.58a: who cloaks which cards.
 data Cloak = MkCloak
@@ -19,6 +20,9 @@ data Cloak = MkCloak
     -- | Whether those cards, cloaked one at a time (CR 701.58e), go in a
     -- random order: Expose the Culprit's "shuffle that pile, then cloak them".
     shuffled :: Bool,
+    -- | CR 110.5b: the status the permanents enter with, EntryRiders.tapped's
+    -- (Become Anonymous's "They enter tapped").
+    tapped :: TapState.TapState,
     -- | The permanents the cloaks put onto the battlefield, for a later effect
     -- of the same resolution to name (Cryptic Coat's "attach this Equipment to
     -- it"). Absent for every cloak nothing looks back at.

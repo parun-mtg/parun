@@ -5,6 +5,7 @@ module Parun.Codec.ObjectView where
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Parun.Codec.AbilityView as AbilityView
+import qualified Parun.Codec.AwaitedEvent as AwaitedEvent
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.ClassLevel as ClassLevel
 import qualified Parun.Codec.Cost as Cost
@@ -36,7 +37,8 @@ import qualified Parun.Types.ObjectView as ObjectView
 -- spell or ability on the stack with a target; `merged` lists a hidden
 -- component as null; `beneathCopy` is omitted for anything but a permanent a
 -- copy effect changed; `printedPowerToughness` for anything but a noncreature
--- permanent printing both; it, `printed`, `modes`, `links` and each chosen field are omitted when empty,
+-- permanent printing both; it, `printed`, `modes`, `links`, `awaiting`,
+-- `exiledBeforeGame` and each chosen field are omitted when empty,
 -- Parun.Codec.Object's keys and shapes otherwise.
 codec :: Codec.Codec ObjectView.ObjectView
 codec =
@@ -70,4 +72,7 @@ codec =
       <*> Fields.defaulted "ventureRoom" Nothing (Common.maybe RoomIndex.codec) ObjectView.ventureRoom
       <*> Fields.contramap ObjectView.chosen ObjectChoices.fields
       <*> Fields.defaulted "links" Seq.empty (Common.seq ObjectLink.codec) ObjectView.links
+      <*> Fields.defaulted "awaiting" Nothing (Common.maybe AwaitedEvent.codec) ObjectView.awaiting
+      <*> Fields.defaulted "exiledBeforeGame" Nothing (Common.maybe CardName.codec) ObjectView.exiledBeforeGame
       <*> Fields.defaulted "commanderTax" Nothing (Common.maybe (Cost.codec Keyword.codec)) ObjectView.commanderTax
+      <*> Fields.defaulted "faceDownPile" Nothing (Common.maybe Common.natural) ObjectView.faceDownPile

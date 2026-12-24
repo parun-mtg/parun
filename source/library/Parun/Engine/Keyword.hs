@@ -110,6 +110,7 @@ import qualified Parun.Types.Craft as Craft
 import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.Crew as Crew
+import qualified Parun.Types.CrewRole as CrewRole
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.DamageR as DamageR
@@ -1467,12 +1468,11 @@ expansionOf keyword = case keyword of
       }
   Keyword.Enlist ->
     mempty
-      { -- CR 702.154b's triggered ability is minted, but not here: it is linked to the
-        -- CR 508.1g cost, so it exists only where that cost was paid. Parun.Engine.Combat
-        -- arms `enlistReflexive` as a TriggerCondition.Reflexive entry at the moment
-        -- of the tap (CR 607.2h), which is also what keeps rule 702.154d's instances
-        -- independent.
-        KeywordExpansion.triggered = const [],
+      { -- CR 702.154d: ONE ability however many instances. Each payment is its own
+        -- GameEvent.Enlisted, so it triggers once per cost paid; the instances'
+        -- abilities are identical, so which one answers a payment is unobservable. A
+        -- mint per instance would answer every payment with every instance.
+        KeywordExpansion.triggered = const [enlist],
         -- CR 702.154a's optional cost to attack, for rule 508.1g's same reason.
         KeywordExpansion.combatRestrictions = []
       }
@@ -6821,23 +6821,19 @@ bushidoHalf condition n =
 -- do, this creature gets +X\/+0 until end of turn, where X is the tapped
 -- creature's power". Frenzy's pump shape with the bonus read off a slot.
 --
--- TriggerCondition.Reflexive, the carrier for rule 702.154a's linked "when you
--- do" (CR 607.2h; not CR 603.12, nothing resolving):
--- Parun.Engine.Combat.declareAttackers arms one entry per enlist instance whose
--- cost was actually paid, and the entry's EXISTENCE is the affirmative answer.
--- Arming per payment is also CR 702.154d -- two enlist instances each fire for
--- their own tap and no other.
---
--- Not implemented: CR 603.2d's additional times, which skip a reflexive entry
--- though the creature has this ability (Roaming Throne) (#15462).
+-- It watches the bearer's own GameEvent.Enlisted, which
+-- Parun.Engine.Combat.declareAttackers records only where the linked cost was
+-- paid (CR 607.2h). An ability the creature has and not CR 603.12's reflexive
+-- kind, so CR 603.2d's additional times reach it: the scenario
+-- cr-603-2d-roaming-throne-makes-enlist-s-linked-trigger-trigger-twice proves it.
 --
 -- THE BONUS reads Binding.tappedPermanent, station's slot for the same question
--- ("the tapped creature"), bound at the arming to the creature the cost tapped.
+-- ("the tapped creature"), which the event binds to the creature the cost tapped.
 -- CR 611.2d freezes it as the ability resolves, so a creature that has since
 -- changed power still pumps by what it is worth then rather than at declaration.
 -- A power below zero adds zero (CR 107.1b).
-enlistReflexive :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-enlistReflexive =
+enlist :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+enlist =
   let effect =
         Effect.ModifyTarget
           ( ModifyTarget.MkModifyTarget
@@ -6846,7 +6842,7 @@ enlistReflexive =
               (ObjectRef.EachMatching Filter.IsSource)
               Nothing
           )
-   in Mint.trigger TriggerCondition.Reflexive (Seq.singleton effect)
+   in Mint.trigger (TriggerCondition.Crews CrewRole.Enlister) (Seq.singleton effect)
 
 -- CR 702.68a: bushidoHalf with the toughness bonus zeroed.
 --

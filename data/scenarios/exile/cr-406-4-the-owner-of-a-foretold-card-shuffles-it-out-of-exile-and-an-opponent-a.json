@@ -36,7 +36,7 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Take": { "action": "Foretell $raven", "mana": ["$i1", "$i2", null] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$b-spell", "targets": ["$sentry"], "mana": ["$b1", "$b2"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$sentry"],["Object","$piker"],["Pile",{"pile":{"type":"OfForetold","value":11},"ordinal":1}]]]]]}} } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$sentry"],["Object","$piker"],["Pile",{"pile":{"type":"OfForetold","value":11},"ordinal":1}]]]]],"piles":[[{"type":"OfForetold","value":11},1]]}} } } },
     { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["Ogre Sentry"] } } },

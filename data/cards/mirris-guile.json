@@ -54,14 +54,7 @@
                           },
                           "slot": "looked"
                         }
-                      }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "Arrange",
                         "value": {
@@ -72,11 +65,8 @@
                         }
                       }
                     ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
+                    "optionality": {
+                      "type": "Optional"
                     }
                   }
                 ]

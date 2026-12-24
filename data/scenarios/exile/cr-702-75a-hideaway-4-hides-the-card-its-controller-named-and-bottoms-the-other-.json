@@ -46,7 +46,7 @@
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$rift"],["Object","Goblin Piker"]]]]]}} } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$b-spell", "targets": ["$rift"], "mana": ["$b1", "$b2"] } } },
-    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$rift"],["Pile",{"pile":{"type":"OfFaceDown","value":16},"ordinal":1}]]]]]}} } } },
+    { "turn": 1, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$rift"],["Pile",{"pile":{"type":"OfFaceDown","value":16},"ordinal":1}]]]]],"piles":[[{"type":"OfFaceDown","value":16},1]]}} } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass" },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["Riftsweeper"] } } },
     { "turn": 1, "step": "PrecombatMain", "player": "alice", "do": { "Answer": { "prompt": "Shuffle", "with": ["$think", "Ogre Sentry", "Lightning Bolt", "Cancel", "Goblin Piker"] } } },

@@ -1181,6 +1181,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
@@ -1227,6 +1228,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.Countered {} -> Nothing
     EventShape.Destroyed _ -> Nothing
@@ -1281,6 +1283,7 @@ snapshotView viewOf context gs shape event = case event of
           EventShape.AttackerDeclared _ -> Nothing
           EventShape.CountersMoved -> Nothing
           EventShape.Sacrificed -> Nothing
+          EventShape.TappedToPay -> Nothing
           EventShape.TurnedFaceUp -> Nothing
           EventShape.SourceDealtDamage {} -> Nothing
           EventShape.PermanentDealtDamage -> Nothing
@@ -1324,6 +1327,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SpellCast _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
@@ -1360,6 +1364,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
     EventShape.Countered {} -> Nothing
@@ -1386,6 +1391,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SpellCast _ -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
@@ -1422,6 +1428,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SpellCast _ -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
@@ -1450,6 +1457,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.SpellCast _ -> Nothing
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
@@ -1495,7 +1503,27 @@ snapshotView viewOf context gs shape event = case event of
   GameEvent.BecameAttacked _ -> Nothing
   GameEvent.AttackersDeclared _ -> Nothing
   GameEvent.BecameTapped _ -> Nothing
-  GameEvent.TappedToPay _ -> Nothing
+  -- CR 601.2h / 608.2i: the permanent as it was tapped, off the event's
+  -- snapshot, so an Assassin that has since died or stopped being one still
+  -- crewed the Vehicle (the adrestia-draws-* scenarios), with this one payment
+  -- as its turn's.
+  GameEvent.TappedToPay paid -> case shape of
+    EventShape.TappedToPay ->
+      fmap
+        (\view -> (maybe id (asSnapshotted gs) (TappedToPay.snapshot paid) view) {Filter.tappedToPayThisTurn = Set.singleton (TappedToPay.source paid, TappedToPay.keyword paid)})
+        (orLastKnown viewOf gs (TappedToPay.permanent paid))
+    EventShape.MovedBetween {} -> Nothing
+    EventShape.MovedFrom {} -> Nothing
+    EventShape.CardArrivedIn {} -> Nothing
+    EventShape.SpellCast _ -> Nothing
+    EventShape.AttackerDeclared _ -> Nothing
+    EventShape.CountersMoved -> Nothing
+    EventShape.Sacrificed -> Nothing
+    EventShape.TurnedFaceUp -> Nothing
+    EventShape.SourceDealtDamage {} -> Nothing
+    EventShape.PermanentDealtDamage -> Nothing
+    EventShape.Countered {} -> Nothing
+    EventShape.Destroyed _ -> Nothing
   GameEvent.BecameUntapped _ -> Nothing
   GameEvent.TappedForMana _ -> Nothing
   GameEvent.ManaAdded _ -> Nothing
@@ -1546,6 +1574,7 @@ snapshotView viewOf context gs shape event = case event of
     EventShape.AttackerDeclared _ -> Nothing
     EventShape.CountersMoved -> Nothing
     EventShape.Sacrificed -> Nothing
+    EventShape.TappedToPay -> Nothing
     EventShape.TurnedFaceUp -> Nothing
     EventShape.SourceDealtDamage {} -> Nothing
     EventShape.PermanentDealtDamage -> Nothing
@@ -1564,6 +1593,7 @@ counteredView viewOf context gs shape event = case shape of
   EventShape.AttackerDeclared _ -> Nothing
   EventShape.CountersMoved -> Nothing
   EventShape.Sacrificed -> Nothing
+  EventShape.TappedToPay -> Nothing
   EventShape.TurnedFaceUp -> Nothing
   EventShape.SourceDealtDamage {} -> Nothing
   EventShape.PermanentDealtDamage -> Nothing
@@ -1607,7 +1637,8 @@ damageableCardTypes = Set.fromList [CardType.Battle, CardType.Creature, CardType
 -- (Excess's "for each creature"), and one source dealing damage three times
 -- is one of Case of the Burning Masks' sources. A creature attacking in two of a
 -- turn's combats (CR 508.1a) is one creature attacked with, Windbrisk Heights's
--- ruling of 2007-10-01. Every other shape's unit is the event.
+-- ruling of 2007-10-01, and one tapped to pay twice is one permanent, which no
+-- card observes. Every other shape's unit is the event.
 oncePerObject :: EventShape.EventShape keyword -> Bool
 oncePerObject shape = case shape of
   EventShape.SourceDealtDamage {} -> True
@@ -1619,6 +1650,7 @@ oncePerObject shape = case shape of
   EventShape.AttackerDeclared _ -> True
   EventShape.CountersMoved -> False
   EventShape.Sacrificed -> False
+  EventShape.TappedToPay -> True
   EventShape.TurnedFaceUp -> False
   EventShape.Countered {} -> False
   EventShape.Destroyed _ -> False
