@@ -585,7 +585,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     -- CR 700.7: the source named beside the others, whatever its own types.
     Foldable.for_ [CardType.Creature, CardType.Artifact] $ \kind ->
       Spec.assertEq s [[Text.pack "Whenever Spark or another creature you control dies, you gain 1 life.", Text.pack "Whenever Spark or another creature you control is put into a graveyard from the battlefield, you gain 1 life.", Text.pack "When Spark or another creature you control dies, you gain 1 life.", Text.pack "When Spark or another creature you control is put into a graveyard from the battlefield, you gain 1 life."]] (Oracle.abilities (on [kind] (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Or [Filter.IsSource, mine])))) [gainLife 1]))
-    -- CR 700.4 spelled out, Oracle text having no land "die", for a
+    -- CR 700.4 spelled out, one kind being no creature, for a
     -- disjunction that names each kind in full (Long Feng, Grand Secretariat).
     Spec.assertEq s (Just (Text.pack "Whenever another creature you control or a land you control is put into a graveyard from the battlefield, you gain 1 life.")) (Oracle.render (on [CardType.Creature] (TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.And [Filter.Or [others, Filter.HasCardType CardType.Land], Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)])))) [gainLife 1]))
     -- CR 509.3c read by a bystander (Somberwald Alpha).

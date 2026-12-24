@@ -108,7 +108,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "origin": "Graveyard",
                           "ref": {
                             "type": "InSlot",
                             "value": "became"

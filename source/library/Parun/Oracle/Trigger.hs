@@ -182,7 +182,7 @@ event context creature c =
                 Nothing -> (subject, "enters")
           [other (opening' <> " " <> noun <> " " <> verb) [(becameSlot, word)]]
         -- A disjunction with a kind described further names each kind in full and
-        -- spells CR 700.4's event out, Oracle text having no land "die": "another
+        -- spells CR 700.4's event out where one is no creature: "another
         -- creature you control or a land you control is put into a graveyard from
         -- the battlefield" (Long Feng, Grand Secretariat).
         TriggerCondition.Leaves t@(LeavesTrigger.MkLeavesTrigger (LeavingPermanent.Matching f@(Filter.Type.And (Filter.Type.Or gs : common))) _ _ _ _ _)
@@ -200,8 +200,8 @@ event context creature c =
                 Monad.guard (Foldable.elem (Filter.Type.Not Filter.Type.IsSource) (topConjuncts f))
                 pure (Text.unpack (Prose.article (Text.pack rest)) <> " " <> rest <> " other than ~")
           subject <- one : exceptSource
-          -- CR 700.4: only a creature "dies"; a kind naming another card type and not
-          -- creature keeps the long form (Knight of Doves). A creature takes either:
+          -- Any permanent "dies" (CR 700.4); by template, a kind naming another
+          -- card type and not creature keeps the long form (Knight of Doves). A creature takes either:
           -- "creature or artifact ... dies" (Judge Magister Gabranth), "artifact or
           -- creature ... is put into a graveyard from the battlefield" (Vat of
           -- Rebirth), "a Goblin you control is put into a graveyard from the
@@ -364,7 +364,7 @@ noncreature f =
         pure t
       -- A filter naming no card type and no subtype ("a legendary permanent
       -- other than ~", Yomiji, Who Bars the Way) may be any permanent, which
-      -- only a creature "dies".
+      -- Oracle text words in the long form.
       isSubtypeFilter g = case g of
         Filter.Type.HasSubtype _ -> True
         Filter.Type.Or _ -> True
