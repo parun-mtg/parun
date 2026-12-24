@@ -54,10 +54,8 @@ for dir in "$work/parun-$version"-*/; do
     if test -e "$dir/artifact/$binary"; then cp "$dir/artifact/$binary" "$work/stage/$asset/"; fi
   done
   cp -R "$data" "$work/stage/$asset/data"
-  if test "$os" = Windows; then
-    (cd "$work/stage" && zip -9 --quiet --recurse-paths "$out/$asset.zip" "$asset")
-  else
-    tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
-  fi
+  # Windows too: a zip compresses each of the data's files alone, which
+  # triples the data's size.
+  tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
 done
 ls -l "$out"
