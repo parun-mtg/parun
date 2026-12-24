@@ -1168,18 +1168,19 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
         resolved = resolveWish (extrapolating (fmap OutsideCard.InPool named) S.carol) spellId gs
     Spec.assertEqWith s "CR 201.2b the second card revealed was Psychic Miasma, which carol chose" (printingsIn Zone.Hand S.alice resolved) [miasma]
     Spec.assertEqWith s "and both copies of Sign in Blood stay outside the game" (Map.elems (poolOf S.alice resolved)) [2, 1]
-  -- CR 609.3, Search.exactly's reading: a pool with one name reveals that card,
-  -- and the opponent's choice of one of one is no choice.
-  Spec.it s "CR 609.3 Extrapolate the Impossible with one name outside the game brings that card in" $ do
-    (gs, spellId, (signInBlood, _, _)) <- extrapolateBoard s registry [(0, 2)]
+  -- docs/decisions/whether-a-player-may-choose-to-reveal-more-cards-than-they-have-outside-the-game.md:
+  -- two copies of one card are one name, so two can't be revealed, and the
+  -- offer above needs its second name.
+  Spec.it s "CR 608.2d Extrapolate the Impossible with one name outside the game is not offered, and brings in nothing" $ do
+    (gs, spellId, _) <- extrapolateBoard s registry [(0, 2)]
     let resolved = resolveWish (extrapolating [] S.carol) spellId gs
-    Spec.assertEqWith s "CR 609.3 one Sign in Blood reached her hand" (printingsIn Zone.Hand S.alice resolved) [signInBlood]
-    Spec.assertEqWith s "and the other copy stays outside the game" (Map.elems (poolOf S.alice resolved)) [1]
-    let choseOutside r = case r of
-          Response.ChoseFromOutsideTheGame _ -> True
+    Spec.assertEqWith s "CR 608.2d no card reached her hand" (printingsIn Zone.Hand S.alice resolved) []
+    Spec.assertEqWith s "and both copies stay outside the game" (Map.elems (poolOf S.alice resolved)) [2]
+    let choseOptional r = case r of
+          Response.ChoseOptional _ -> True
           _ -> False
         asked = PreventionSpec.answersFor (extrapolating [] S.carol) gs (S.cast S.alice spellId >> Stack.resolveTop)
-    Spec.assertEqWith s "and one name is no choice: nobody was asked which cards" (Foldable.length (filter choseOutside asked)) 0
+    Spec.assertEqWith s "and she was not asked whether to reveal" (Foldable.length (filter choseOptional asked)) 0
   -- CR 701.23j with a reveal for later clauses: Turtles Forever ({3}{W}
   -- instant, "Search your library and/or outside the game for exactly four
   -- legendary creature cards you own with different names, then reveal those

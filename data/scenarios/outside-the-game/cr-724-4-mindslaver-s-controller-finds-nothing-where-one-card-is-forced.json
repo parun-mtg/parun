@@ -118,9 +118,7 @@
       "turn": 2,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": {
-        "ChooseOptional": "Exercises"
-      }
+      "do": "Pass"
     },
     {
       "turn": 2,
@@ -150,6 +148,21 @@
               "Sign in Blood",
               1
             ]
+          ]
+        }
+      }
+    },
+    {
+      "turn": 2,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Exile",
+          "is": [
+            "Burning Wish"
           ]
         }
       }

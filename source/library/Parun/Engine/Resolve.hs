@@ -1201,6 +1201,8 @@ gateHolds controller resolving source chosen bindings clause = case Clause.condi
 -- clause with no "may", "or", payment or "if you do" counts, its printed "if"
 -- asked now; and only a top-level destroy (Slots.destroyedRef) whose reference
 -- needs no choice (Slots.namesWithoutChoice), against the targets still legal.
+-- An indestructible permanent it names is not destroyed (CR 702.12b); one with a
+-- regeneration shield would be (CR 701.19a).
 --
 -- Unprinted: an activated or triggered ability as the candidate answers
 -- nothing. Scryfall o:"would destroy", 2026-12-20, finds Equinox alone, whose
@@ -1226,7 +1228,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
                in if unconditional clause && gated
                     then Foldable.concatMap (Slots.objectRefObjects legalHere oid controller oid gs) (filter Slots.namesWithoutChoice (Maybe.mapMaybe Slots.destroyedRef (Foldable.toList (Clause.effects clause))))
                     else []
-         in filter (\x -> Set.member x (GameState.battlefield gs)) (ListUtils.nubOrd (Foldable.concatMap (\m -> Foldable.concatMap (destroys m) (Mode.clauses (snd m))) (Slots.modesOf oid gs)))
+         in Event.doomedAmong gs gs . filter (\x -> Set.member x (GameState.battlefield gs)) $ ListUtils.nubOrd (Foldable.concatMap (\m -> Foldable.concatMap (destroys m) (Mode.clauses (snd m))) (Slots.modesOf oid gs))
   _ -> []
 
 -- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you

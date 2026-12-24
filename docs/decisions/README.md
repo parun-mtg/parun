@@ -73,6 +73,7 @@ exist and on an entry the index misses.
 - [Whether a cost paid on resolution is an effect](whether-a-cost-paid-on-resolution-is-an-effect.md)
 - [Whether "unless a player has it deal damage" asks every player](whether-unless-a-player-has-it-deal-damage-asks-every-player.md)
 - [Whether a player may choose a loss of life that cannot happen](whether-a-player-may-choose-a-loss-of-life-that-cannot-happen.md)
+- [Whether a player may choose to reveal more cards than they have outside the game](whether-a-player-may-choose-to-reveal-more-cards-than-they-have-outside-the-game.md)
 - [Whether a player may reveal an empty hand](whether-a-player-may-reveal-an-empty-hand.md)
 - [Whether a forced cast must pay an optional cost the spell can't be cast without](whether-a-forced-cast-must-pay-an-optional-cost.md)
 - ["If you do" after entering tapped asks what was chosen](if-you-do-after-entering-tapped-asks-what-was-chosen.md)
