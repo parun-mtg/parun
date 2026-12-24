@@ -87,31 +87,51 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "count": {
                             "type": "UpTo"
                           },
                           "filter": {
-                            "type": "And",
+                            "type": "Or",
                             "value": [
                               {
                                 "type": "HasCardType",
                                 "value": "Artifact"
                               },
                               {
-                                "type": "Not",
-                                "value": {
-                                  "type": "HasCardType",
-                                  "value": "Land"
-                                }
+                                "type": "HasCardType",
+                                "value": "Land"
                               }
                             ]
                           },
                           "slot": "revealed"
+                        }
+                      },
+                      "slot": "chosen"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          },
+                          "slot": "chosen"
                         }
                       },
                       "zone": "Battlefield"
@@ -125,16 +145,13 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "ChosenCardFromAmong",
+                        "type": "EachCardFromAmong",
                         "value": {
-                          "count": {
-                            "type": "UpTo"
-                          },
                           "filter": {
                             "type": "HasCardType",
                             "value": "Land"
                           },
-                          "slot": "revealed"
+                          "slot": "chosen"
                         }
                       },
                       "riders": {
@@ -155,8 +172,17 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "InSlot",
-                        "value": "revealed"
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "IsBound",
+                              "value": "chosen"
+                            }
+                          },
+                          "slot": "revealed"
+                        }
                       },
                       "zone": "Library"
                     }

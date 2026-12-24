@@ -12,8 +12,11 @@
 - **Rejected**: Reading "and put it" into the choice, so a barred card is not
   offered and every revealed card goes on to the graveyard.
 - **Site**: the pick, a `BindObjects` made before the put, in
-  `data/cards/dance-pathetic-marionette.json` and
-  `data/cards/animal-magnetism.json`, proved by the scenarios
-  `dance-pathetic-marionette-leaves-a-chosen-creature-grafdiggers-cage-bars-in-its-library`
-  and `animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top`.
-- **Issue**: #12663.
+  `data/cards/dance-pathetic-marionette.json`,
+  `data/cards/animal-magnetism.json`, `data/cards/hew-the-entwood.json` and
+  `data/cards/boneyard-parley.json` (a pile taken), proved by the scenarios
+  `dance-pathetic-marionette-leaves-a-chosen-creature-grafdiggers-cage-bars-in-its-library`,
+  `animal-magnetism-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top`,
+  `hew-the-entwood-leaves-a-chosen-creature-grafdiggers-cage-bars-on-top` and
+  `boneyard-parley-leaves-a-creature-worms-of-the-earth-bars-from-the-taken-pile-in-exile`.
+- **Issue**: #12663, #15498, #15557.

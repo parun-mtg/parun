@@ -136,32 +136,6 @@
         "Answer": {
           "prompt": "ChooseCardsFromAmong",
           "with": [
-            "$furnace"
-          ]
-        }
-      },
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardsFromAmong",
-          "with": [
-            "$stone"
-          ]
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "player": "alice",
-      "refuse": {
-        "Answer": {
-          "prompt": "ChooseCardsFromAmong",
-          "with": [
             "$bears"
           ]
         }
@@ -174,6 +148,7 @@
         "Answer": {
           "prompt": "ChooseCardsFromAmong",
           "with": [
+            "$stone",
             "$furnace"
           ]
         }

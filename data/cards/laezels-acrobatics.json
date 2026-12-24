@@ -209,8 +209,17 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "returned"
+                        "type": "AllOf",
+                        "value": [
+                          {
+                            "type": "InSlot",
+                            "value": "exiled"
+                          },
+                          {
+                            "type": "InSlot",
+                            "value": "returned"
+                          }
+                        ]
                       },
                       "slot": "exiled",
                       "zone": "Exile"
