@@ -89,6 +89,7 @@ import qualified Parun.Engine.StickerSupply as StickerSupply
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
+import qualified Parun.Engine.UntapRestriction as UntapRestriction
 import qualified Parun.Engine.WaitingPeriod as WaitingPeriod
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Integer as Integer
@@ -4395,10 +4396,10 @@ offersForbiddenAct resolving source controller legal gs effect =
 -- itself or a choice clauseIsImpossible sees it acts on: the scenario
 -- cr-608-2d-ajani-s-chosen-offers-no-attach-for-a-cat-hallowed-moonlight-exiled
 -- proves it. Drawing from an empty library is not impossible either (CR 121.3),
--- nor is a library search that would find nothing (CR 701.23b, 701.23g). Five arms ask
+-- nor is a library search that would find nothing (CR 701.23b, 701.23g). Six arms ask
 -- more than "nothing at all happens": Effect.Mill, because rule 701.17b states
 -- the whole comparison itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
--- discard, sacrifice or choice from a graveyard, where an instruction to give up N
+-- discard, sacrifice, or choice from a graveyard or outside the game, where an instruction to give up N
 -- things is not an option for a player holding fewer (The Mimeoplasm's
 -- 2011-09-22 ruling, "You can't choose to exile just one creature card").
 --
@@ -4667,7 +4668,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- A hand sweep over an empty hand may still be revealed:
         -- docs/decisions/whether-a-player-may-reveal-an-empty-hand.md.
         Effect.Reveal (Reveal.MkReveal ref _ _) -> choosesFromNothing ref
-        Effect.FromOutsideTheGame {} -> False
+        -- CR 608.2d: fewer cards out there than the count, The Mimeoplasm's reading:
+        -- docs/decisions/whether-a-player-may-choose-to-reveal-more-cards-than-they-have-outside-the-game.md.
+        Effect.FromOutsideTheGame payload -> Event.outsideFallsShort payload source controller gs
         Effect.ExileThisSpell {} -> False
         Effect.LookAt (LookAt.MkLookAt ref _ _) -> choosesFromNothing ref
         Effect.Arrange {} -> False
@@ -4767,21 +4770,25 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.NextDamageInstance {} -> False
         Effect.RedirectDamage {} -> False
         Effect.Counter {} -> False
-        -- CR 101.2 / 122.6: every permanent named refuses every kind offered it.
-        -- data/scenarios/counter-restriction's "CR 608.2d Sphinx-Bone Wand's
-        -- counter is not offered under Solemnity" proves it.
+        -- CR 101.2 / 122.6: every permanent named refuses every kind offered it,
+        -- or is gone. data/scenarios/counter-restriction's "CR 608.2d Sphinx-Bone
+        -- Wand's counter is not offered under Solemnity" proves the first, and
+        -- data/scenarios/sphinx-bone-wand-destroyed-in-response-is-offered-no-counter-and-deals-no-damage.json
+        -- the second.
         Effect.PutCounters put ->
           let nothingLands (PutCountersPart.MkPutCountersPart kind alternatives quantity ref) =
                 let can = takesAnyOf gs (kind : alternatives)
                  in positive quantity && (noneNamed can ref || choosesFromNone can ref)
            in Foldable.all nothingLands (PutCounters.parts put)
         Effect.Divide {} -> False
-        -- CR 122.1 / 608.2d: permanents bearing none of the kind have none of
-        -- them to lose. A ref naming nothing stays open, the arm's no-op.
+        -- CR 122.1 / 608.2d: permanents bearing none of the kind, or gone, have
+        -- none of them to lose. A ref naming nothing stays open, the arm's no-op.
+        -- data/scenarios/verazol-killed-in-response-offers-no-counters-to-remove-and-copies-nothing.json
+        -- proves the second.
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref _) -> case Slots.objectRefObjects legal resolving controller source gs ref of
           [] -> False
           targets -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
-            Just n | n > 0 -> Foldable.all (\target -> maybe False ((== 0) . Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)) targets
+            Just n | n > 0 -> Foldable.all (\target -> maybe True ((== 0) . Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)) targets
             _ -> False
         -- CR 608.2d: "remove three" is not an option where fewer are there. "Up to"
         -- and "any number" always are, none being an answer, and "all" takes what
@@ -4846,8 +4853,13 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- scenario ood-sphere-s-goaded-creature-is-not-offered-twiddle-s-impossible-tap
         -- proves the second.
         Effect.Tap (Tap.MkTap ref _ _) -> noneNamed (\oid -> isIn TapState.Untapped oid && Event.tapPermitted TapCause.OtherTap oid gs) ref
-        -- CR 701.26b, tap's mirror and Parun.Engine.Event.Propose.untap's own guard.
-        Effect.Untap ref -> noneNamed (isIn TapState.Tapped) ref
+        -- CR 701.26b and 101.2, tap's mirror and Parun.Engine.Event.Propose.proposeUntap's
+        -- own guard. A stun counter replaces the untap (CR 122.1d), so it stays an
+        -- option. The scenarios
+        -- soldevi-golem-is-not-offered-the-untap-of-a-creature-frozen-in-ice and
+        -- soldevi-golem-untaps-off-a-creature-whose-stun-counter-replaces-the-untap
+        -- prove both.
+        Effect.Untap ref -> noneNamed (\oid -> isIn TapState.Tapped oid && not (UntapRestriction.cantBecomeUntapped oid gs)) ref
         Effect.Detain {} -> False
         Effect.Goad {} -> False
         Effect.Pair {} -> False
@@ -5130,9 +5142,9 @@ movablePair :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> 
 movablePair gs from to = from /= to && Set.member from (GameState.battlefield gs) && Set.member to (GameState.battlefield gs)
 
 -- CR 101.2 / 122.6: can a counter of any of these kinds be put on this
--- permanent (Event.takes)?
+-- permanent (Event.takes)? Not on one that is gone (CR 400.7).
 takesAnyOf :: GameState.GameState -> [CounterKind.CounterKind Keyword.Type.Keyword] -> ObjectId.ObjectId -> Bool
-takesAnyOf gs kinds oid = Foldable.any (Event.takes gs oid) kinds
+takesAnyOf gs kinds oid = Maybe.isJust (Game.lookupObject oid gs) && Foldable.any (Event.takes gs oid) kinds
 
 -- CR 122.8: the counters the `from` object HAD, which Effect.PutCountersFrom
 -- puts on what it names. Shared by its arm and effectIsImpossible, so the offer

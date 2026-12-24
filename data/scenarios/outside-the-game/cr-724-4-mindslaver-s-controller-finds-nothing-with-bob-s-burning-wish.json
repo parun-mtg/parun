@@ -122,9 +122,7 @@
       "turn": 2,
       "step": "PrecombatMain",
       "player": "alice",
-      "do": {
-        "ChooseOptional": "Exercises"
-      }
+      "do": "Pass"
     },
     {
       "turn": 2,

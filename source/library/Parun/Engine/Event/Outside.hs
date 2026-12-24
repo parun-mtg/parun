@@ -268,12 +268,8 @@ bringInto payload source pid = do
   gs0 <- State.get
   let arrival = FromOutsideTheGame.destination payload
       axes = FromOutsideTheGame.differentIn payload
-      valuesOf card = outsideDiffering axes card gs0
-      -- A card no group admits (CR 201.2b's nameless one) is not offered.
-      available = Map.filterWithKey (\card _ -> Maybe.isJust (valuesOf card)) (outsideOffer (FromOutsideTheGame.filter payload) source pid gs0)
-      kept = differingKept valuesOf
-      -- CR 609.3: as many as the cards out there can make together.
-      most = if Set.null axes then Foldable.sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
+      (available, most) = outsideAvailable payload source pid gs0
+      kept = differingKept (\card -> outsideDiffering axes card gs0)
       atMost = min (FromOutsideTheGame.count payload) most
       atLeast = if FromOutsideTheGame.upTo payload then 0 else atMost
       -- With no axis, taking every copy or choosing among copies of one
@@ -293,6 +289,21 @@ bringInto payload source pid = do
   picked <- maybe (pure chosen) (pickOutside source pid chosen) (FromOutsideTheGame.pick payload)
   _ <- bringChosen (arrivalOf arrival) (FromOutsideTheGame.reveal payload) pid picked
   Monad.when (arrivalShuffles arrival) (Library.shuffleLibrary pid)
+
+-- The cards `bringInto` offers, and how many of them can come together (CR
+-- 609.3). A card no group admits (CR 201.2b's nameless one) is not offered.
+outsideAvailable :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> (Map.Map OutsideCard.OutsideCard Natural.Type.Natural, Natural.Type.Natural)
+outsideAvailable payload source pid gs =
+  let axes = FromOutsideTheGame.differentIn payload
+      valuesOf card = outsideDiffering axes card gs
+      available = Map.filterWithKey (\card _ -> Maybe.isJust (valuesOf card)) (outsideOffer (FromOutsideTheGame.filter payload) source pid gs)
+      most = if Set.null axes then Foldable.sum (Map.elems available) else mostDifferingOf (FromOutsideTheGame.count payload) (fmap valuesOf (Map.keys available))
+   in (available, most)
+
+-- CR 608.2d: can `bringInto` not reach the count the payload states? Never of an
+-- "up to", which zero satisfies.
+outsideFallsShort :: FromOutsideTheGame.FromOutsideTheGame -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Bool
+outsideFallsShort payload source pid gs = not (FromOutsideTheGame.upTo payload) && snd (outsideAvailable payload source pid gs) < FromOutsideTheGame.count payload
 
 -- CR 608.2d: the seat the pick's relation names, chosen by the player bringing
 -- the cards in where several stand in it (CR 801.5c's nearest where none is in

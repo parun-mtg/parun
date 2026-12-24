@@ -46,7 +46,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 400.11b the pool is spent: a second Burning Wish finds nothing",
-  "note": "alice owns one Sign in Blood outside the game. The first wish brings it in; the second, cast off the same board, resolves and exiles itself but finds nothing, so the one card in her hand is the first wish's.",
+  "note": "alice owns one Sign in Blood outside the game. The first wish brings it in; the second, cast off the same board, isn't offered its reveal (CR 608.2d) and exiles itself, so the one card in her hand is the first wish's.",
   "timeline": [
     {
       "do": {
@@ -109,14 +109,6 @@
     },
     {
       "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
       "player": "alice",
       "step": "PrecombatMain",
       "turn": 1

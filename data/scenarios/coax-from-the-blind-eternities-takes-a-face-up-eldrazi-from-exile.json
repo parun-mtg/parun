@@ -63,13 +63,11 @@
     "step": "PrecombatMain"
   },
   "description": "CR 406.3: Coax from the Blind Eternities puts a face-up Eldrazi card its controller owns from exile into its hand, leaving a non-Eldrazi card there",
+  "note": "Nothing is outside the game, so the reveal can't be chosen (CR 608.2d) and only the exiled card is offered.",
   "timeline": [
     {
       "do": {
-        "Answer": {
-          "prompt": "ChooseClause",
-          "with": 1
-        }
+        "ChooseOptional": "Exercises"
       },
       "player": "alice",
       "step": "PrecombatMain",
