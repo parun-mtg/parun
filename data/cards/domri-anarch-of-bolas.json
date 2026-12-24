@@ -48,15 +48,27 @@
                             "type": "CantBeCountered",
                             "value": {
                               "countered": {
-                                "type": "HasCardType",
-                                "value": "Creature"
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Caster",
+                                      "relation": "You"
+                                    }
+                                  },
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  }
+                                ]
                               }
                             }
                           },
                           "players": {
                             "type": "Scoped",
                             "value": {
-                              "type": "You"
+                              "type": "AnyPlayer"
                             }
                           }
                         }

@@ -98,6 +98,10 @@
               "measured": {
                 "type": "WasCastFrom",
                 "value": {
+                  "caster": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  },
                   "from": {
                     "player": {
                       "type": "Relative",

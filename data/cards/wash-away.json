@@ -114,8 +114,29 @@
                 "filter": {
                   "type": "Not",
                   "value": {
-                    "type": "WasCastFrom",
-                    "value": "Hand"
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "WasCastFrom",
+                        "value": "Hand"
+                      },
+                      {
+                        "type": "FromPerspective",
+                        "value": {
+                          "filter": {
+                            "type": "HeldBy",
+                            "value": {
+                              "holder": "Owner",
+                              "relation": "You"
+                            }
+                          },
+                          "perspective": {
+                            "type": "OfHolder",
+                            "value": "CastFromPile"
+                          }
+                        }
+                      }
+                    ]
                   }
                 },
                 "pool": {

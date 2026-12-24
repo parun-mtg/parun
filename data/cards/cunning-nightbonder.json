@@ -72,15 +72,27 @@
             "type": "CantBeCountered",
             "value": {
               "countered": {
-                "type": "HasKeyword",
-                "value": {
-                  "type": "Flash"
-                }
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Caster",
+                      "relation": "You"
+                    }
+                  },
+                  {
+                    "type": "HasKeyword",
+                    "value": {
+                      "type": "Flash"
+                    }
+                  }
+                ]
               }
             }
           },
           "scope": {
-            "type": "You"
+            "type": "AnyPlayer"
           }
         }
       ],
