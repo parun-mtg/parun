@@ -355,6 +355,7 @@ exist and on an entry the index misses.
 - [The controller of an until move puts the object back](the-controller-of-an-until-move-puts-the-object-back.md)
 - [Whether Barrin's Spite returns a creature when neither can be sacrificed](whether-barrins-spite-returns-a-creature-when-neither-can-be-sacrificed.md)
 - [Whether Breath of Fury moves when its host can't be sacrificed](whether-breath-of-fury-moves-when-its-host-cant-be-sacrificed.md)
+- [Whether a player who can't be made to discard may choose to discard an empty hand](whether-a-player-who-cant-be-made-to-discard-may-choose-to-discard-an-empty-hand.md)
 - [Whether a hidden discard is a nonland card](whether-a-hidden-discard-is-a-nonland-card.md)
 - [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)
 - [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)
@@ -365,3 +366,4 @@ exist and on an entry the index misses.
 - [Whether a milled card hidden in a library answers](whether-a-milled-card-hidden-in-a-library-answers.md)
 - [Whether Old Rutstein makes a token for each land Bruvac milled](whether-old-rutstein-makes-a-token-for-each-land-bruvac-milled.md)
 - [A special action that spends its own card is reversed](a-special-action-that-spends-its-own-card-is-reversed.md)
+- [Whether a player who can't draw may choose to draw zero cards](whether-a-player-who-cant-draw-may-choose-to-draw-zero-cards.md)

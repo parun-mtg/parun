@@ -4038,10 +4038,11 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           (name, slot) <- Map.toList (Mode.targetSlots mode)
           Monad.guard (maybe False (requires attachables) (TargetSlot.filter slot))
           pure name
-        -- Or for cards picked out of a group by such a subtype: Rohirrim
-        -- Chargers' revealed Equipment card.
+        -- Or for cards picked out of a group or a hand by such a subtype:
+        -- Rohirrim Chargers' revealed Equipment card, Evershrike's Aura card.
         attachableCards ref = case ref of
           ObjectRef.EachCardFromAmong among -> requires attachables (EachCardFromAmong.filter among)
+          ObjectRef.ChosenCardInHand chosen -> requires attachables (ChosenCardInHand.filter chosen)
           _ -> False
         attachables = [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Fortification]
         -- Or for a loop member drawn only from Auras that were attached to a

@@ -190,6 +190,7 @@ import qualified Parun.Types.EntryAttack as EntryAttack
 import qualified Parun.Types.EntryController as EntryController
 import qualified Parun.Types.EntryCounter as EntryCounter
 import qualified Parun.Types.EntryDivision as EntryDivision
+import qualified Parun.Types.EntryHost as EntryHost
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
@@ -1289,10 +1290,12 @@ possibleAmong offered gs = case offered of
 -- CR 608.2d: could a move with these riders put the object onto the battlefield?
 -- Not where an entry prohibition bars it (the funnel's EntryRestriction.prohibited
 -- gate, and its entry loop's first ask, prohibitedArrival), nor where it is an
--- Aura CR 303.4f would find nothing to enchant (CR 303.4g). The Aura test is the
--- funnel's, for a move whose riders leave the host to it. Shared by the
--- MoveToZone arm and effectIsImpossible, so the offer and the pick cannot
--- disagree.
+-- Aura with nothing to enchant among the hosts CR 303.4f gives it, or those the
+-- riders name (CR 303.4g, 303.4i; hostsNamed). Shared by the MoveToZone arm and
+-- effectIsImpossible, so the offer and the pick cannot disagree. The scenarios
+-- cr-303-4i-evershrike-offers-no-aura-that-cant-enchant-it and
+-- cr-303-4i-dragon-breath-isn-t-offered-for-a-creature-with-protection-from-red
+-- prove the riders' half.
 canEnter ::
   ObjectId.ObjectId ->
   ObjectId.ObjectId ->
@@ -1306,14 +1309,38 @@ canEnter resolving source controller legal entry target g =
   let barred = maybe False (\from -> EntryRestriction.prohibited target from g) (Game.zoneOf target g)
       shown = if EntryRiders.transformed entry then Attach.showingFace (fmap Face.name (Game.cardOf target g >>= Card.backFace)) target g else g
       asItself = Maybe.isNothing (EntryRiders.faceDown entry) && Seq.null (EntryRiders.characteristics entry)
-      plainEntry = Maybe.isNothing (EntryRiders.attachedTo entry) && asItself
       owner = fmap Object.owner (Game.lookupObject target g)
       chooser = entryHandover legal resolving source controller g (EntryRiders.under entry) >>= \seats -> fst (seats target) Applicative.<|> owner
       hostless = case chooser of
-        Just who -> plainEntry && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (Attach.entryHostsFor who target shown)
+        Just who -> asItself && Set.member Subtype.Aura (Projection.subtypesOf target shown) && Foldable.null (hostsNamed resolving source controller legal entry g shown (Attach.entryHostsFor who target shown))
         Nothing -> False
       refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
    in not barred && not refused && not hostless
+
+-- CR 303.4f, 303.4i: those of `hosts` the riders let the entering permanent be
+-- attached to: every one where they name none, else those the effect's filter
+-- describes (which describes objects, never players) or the slot names. Shared
+-- by the MoveToZone arm's choice of host and canEnter. The slot is read off
+-- `live`, the filter on `board`, which shows the permanent as it will enter.
+hostsNamed ::
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  PlayerId.PlayerId ->
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  EntryRiders.EntryRiders count ability ->
+  GameState.GameState ->
+  GameState.GameState ->
+  [Recipient.Recipient] ->
+  [Recipient.Recipient]
+hostsNamed resolving source controller legal entry live board hosts =
+  let among named = filter (\host -> Foldable.elem host named) hosts
+   in case EntryRiders.attachedTo entry of
+        Nothing -> hosts
+        Just (EntryHost.Chosen _ _ filter_) -> among (fmap Recipient.ToObject (Slots.matchingFromAmong legal resolving controller source board filter_ (Maybe.mapMaybe Recipient.objectOf hosts)))
+        Just (EntryHost.Specified slot) ->
+          let objects = filter (not . Count.lostToHiddenZone live) (Maybe.fromMaybe [] (boundMembers legal resolving slot live))
+              players = filter (Maybe.isJust . Recipient.playerOf) (Slots.legalMany slot legal)
+           in among (fmap Recipient.ToObject objects <> players)
 
 -- The objects an ObjectRef names, for every opcode whose ref may be a CR 608.2d
 -- question: the asking arms are answered here in the Game monad, and every other
@@ -2773,6 +2800,15 @@ fromAmongMembers legal resolving chosen slot = do
     Just objects -> objects
     Nothing -> Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal)
 
+-- fromAmongMembers' three reads, pure and with a fourth answer: a slot nothing
+-- has bound yet is Nothing, the naming-nobody case a sibling will define.
+boundMembers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> SlotName.SlotName -> GameState.GameState -> Maybe [ObjectId.ObjectId]
+boundMembers legal resolving slot gs = case Slots.slotGroup slot resolving gs of
+  Just objects -> Just (Foldable.toList objects)
+  Nothing
+    | Map.member slot legal -> Just (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal))
+    | otherwise -> fmap (: []) (slotOne slot resolving gs)
+
 -- | CR 108.1: up to @count@ distinct cards of the Oracle reference the pick
 -- admits, chosen at random (Game.drawDistinct) and interned. The interpreter
 -- answers which cards the filter admits, off the pre-effect board, and each
@@ -4189,10 +4225,10 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 -- still an option, so a clause is impossible only when every instruction in it
 -- is -- effectIsImpossible says what that means for one instruction.
 --
--- The exception is offersForbiddenAct's: an option holding a draw, a search or a
--- life exchange an effect forbids can't be chosen, whatever else it holds. A draw
--- that only FOLLOWS the choice ("then each player who does draws", Turtles in
--- Time) is no part of the option, and is written as a later clause.
+-- The exception is offersForbiddenAct's: an option holding a draw, a search, a
+-- discard or a life exchange an effect forbids can't be chosen, whatever else it
+-- holds. A draw that only FOLLOWS the choice ("then each player who does draws",
+-- Turtles in Time) is no part of the option, and is written as a later clause.
 --
 -- An instruction acting only on what an EARLIER instruction of the same clause
 -- binds is left out of that test, its fate being its definer's: Carth the
@@ -4295,6 +4331,11 @@ onlyChooses effect = case effect of
 -- possible. data/scenarios/corpse-connoisseur-under-leonin-arbiter-is-not-offered-its-search.json
 -- proves it.
 --
+-- A discard that can't be made: "you can't take that option" (Tamiyo, Collector
+-- of Tales' ruling of 2019-05-03), the draw beside it being possible.
+-- data/scenarios/cr-608-2d-tamiyo-collector-of-tales-is-not-offered-an-opponents-raphaels-technique.json
+-- proves it.
+--
 -- A loop offers what its body does, once per member: "for each of those
 -- permanents, you may search" (Clarion Ultimatum).
 -- data/scenarios/clarion-ultimatum-under-leonin-arbiter-is-not-offered-its-search.json
@@ -4309,6 +4350,7 @@ offersForbiddenAct resolving source controller legal gs effect =
    in case effect of
         Effect.Draw {} -> forbidden
         Effect.Search {} -> forbidden
+        Effect.Discard {} -> forbidden
         Effect.ExchangeLifeTotals {} -> forbidden
         Effect.ForEach loop -> Foldable.any (offersForbiddenAct resolving source controller legal gs) (Children.loopBodies loop)
         _ -> False
@@ -4329,7 +4371,7 @@ offersForbiddenAct resolving source controller legal gs effect =
 -- itself or a choice clauseIsImpossible sees it acts on: the scenario
 -- cr-608-2d-ajani-s-chosen-offers-no-attach-for-a-cat-hallowed-moonlight-exiled
 -- proves it. Drawing from an empty library is not impossible either (CR 121.3),
--- nor is a search that would find nothing (CR 701.23b, 701.23g). Five arms ask
+-- nor is a library search that would find nothing (CR 701.23b, 701.23g). Five arms ask
 -- more than "nothing at all happens": Effect.Mill, because rule 701.17b states
 -- the whole comparison itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
 -- discard, sacrifice or choice from a graveyard, where an instruction to give up N
@@ -4413,7 +4455,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
-          mustPick count && maybe False (not . Foldable.any can . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (fromAmongBound slot)
+          mustPick count && maybe False (not . Foldable.any can . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (boundMembers legal resolving slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates legal resolving controller source gs choice))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs
@@ -4438,13 +4480,6 @@ effectIsImpossible asked resolving source controller legal gs effect =
       fewerThan count pool = case count of
         HowMany.Exactly quantity -> maybe False (> List.genericLength pool) (Quantity.evaluateFor viewOf context gs resolving source quantity)
         HowMany.UpTo _ -> False
-      -- fromAmongMembers' three reads, pure, with a fourth answer: a slot nothing
-      -- has bound yet is Nothing, the naming-nobody case a sibling will define.
-      fromAmongBound slot = case Slots.slotGroup slot resolving gs of
-        Just objects -> Just (Foldable.toList objects)
-        Nothing
-          | Map.member slot legal -> Just (Maybe.mapMaybe Recipient.objectOf (Slots.legalMany slot legal))
-          | otherwise -> fmap (: []) (slotOne slot resolving gs)
    in case effect of
         -- Every clause names recipients, none of which can be dealt damage now:
         -- Channel Harm's optional rider, its target gone or no longer a
@@ -4480,6 +4515,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- through any other, as data/scenarios/
         -- goldmane-griffin-under-leonin-arbiter-still-finds-in-the-graveyard.json
         -- proves.
+        --
+        -- Naming no library, it is a card's "put" from a hand or graveyard
+        -- rather than a search (CR 701.23b), so one that must take a card is
+        -- impossible where none matches. Not judged where the filter reads a
+        -- slot a sibling instruction has yet to bind (Nissa of Shadowed Boughs'
+        -- number of lands). The scenario
+        -- cr-608-2d-nahiri-the-lithomancer-offers-no-equipment-from-an-empty-hand-and-graveyard
+        -- proves it.
         Effect.Search payload ->
           let named = Slots.playerRefPlayers legal resolving source controller gs
               pairs = do
@@ -4488,10 +4531,16 @@ effectIsImpossible asked resolving source controller legal gs effect =
                   PlayerRef.Candidate -> [searcher]
                   ref -> named ref
                 pure (searcher, owner)
-           in Search.zones payload == Set.singleton Zone.Library
-                && not (Search.outsideTheGame payload)
+              forbidden (searcher, owner) = PlayerEffect.prohibitsSearching searcher owner controller gs
+              matching owner zone = filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (Search.filter payload)) (Game.cardsIn zone owner gs)
+              nothingToPut (_, owner) = Foldable.all (Foldable.null . matching owner) (Search.zones payload)
+              mustPut = not (Search.upTo payload) && Foldable.any positive (Search.quantity payload)
+              judged = Foldable.all bound (Map.keys (Slots.filterSlotsOf (Search.filter payload)))
+           in not (Search.outsideTheGame payload)
                 && not (Foldable.null pairs)
-                && Foldable.all (\(searcher, owner) -> PlayerEffect.prohibitsSearching searcher owner controller gs) pairs
+                && if Set.member Zone.Library (Search.zones payload)
+                  then Search.zones payload == Set.singleton Zone.Library && Foldable.all forbidden pairs
+                  else mustPut && judged && Foldable.all nothingToPut pairs
         Effect.ExileAllGraveyards {} -> False
         Effect.RestartGame {} -> False
         Effect.ControlPlayerNext {} -> False
@@ -4573,11 +4622,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- CR 121.3's second sentence and CR 121.2b: a player an effect says can't
         -- draw can't choose an offered draw, nor one of more cards than a limit
         -- leaves. The drawers are the executing arm's own read.
-        -- data/scenarios/cant-draw's "is not offered" scenarios prove both.
+        -- data/scenarios/cant-draw's "is not offered" scenarios prove both. An
+        -- amount not yet known counts as one card, and one known to be zero is no
+        -- draw to forbid:
+        -- docs/decisions/whether-a-player-who-cant-draw-may-choose-to-draw-zero-cards.md.
         Effect.Draw (Draw.MkDraw ref quantity _ _ _) ->
           let drawers = Slots.playerRefPlayers legal resolving source controller gs ref
-              offered = maybe 1 (max 1 . Integer.toNaturalSaturating) (Quantity.evaluateFor viewOf context gs resolving source quantity)
-           in not (Foldable.null drawers) && Foldable.all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers
+              offered = maybe 1 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
+           in offered > 0 && not (Foldable.null drawers) && Foldable.all (\drawer -> PlayerEffect.prohibitsMore LimitedAct.Draw offered drawer gs) drawers
         -- CR 701.17b: "a player can't mill a number of cards greater than the number
         -- of cards in their library. If given the choice to do so, they can't choose
         -- to take that action." The rule states the whole comparison and not merely
@@ -4607,9 +4659,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.AsYouCascade {} -> False
         Effect.Explore {} -> False
         Effect.Connive {} -> False
-        -- "Discard THESE cards" names the cards themselves, so a sweep matching none
-        -- is the naming-nobody case; only a chosen card can be impossible.
-        Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard ref _)) -> choosesFromNothing ref
+        -- CR 101.2 / 608.2d: nothing this resolution can cause to be discarded,
+        -- named or to choose from (Tamiyo, Collector of Tales' ruling of
+        -- 2019-05-03, "you can't take that option"). A sweep matching none is the
+        -- naming-nobody case:
+        -- docs/decisions/whether-a-player-who-cant-be-made-to-discard-may-choose-to-discard-an-empty-hand.md.
+        Effect.Discard (Discard.These (TheseDiscard.MkTheseDiscard ref _)) ->
+          let can oid = mayBeActedOn CausedAct.Discard resolving source controller oid gs
+           in choosesFromNone can ref || noneNamed can ref
         -- CR 107.1c: zero is a legal answer, so no hand makes it impossible.
         Effect.Discard (Discard.AnyNumber {}) -> False
         Effect.Discard (Discard.Counted (CountedDiscard.MkCountedDiscard ref quantity _ _)) ->
@@ -4619,10 +4676,12 @@ effectIsImpossible asked resolving source controller legal gs effect =
           -- Short of the count is impossible, not merely an empty hand: Thrilling
           -- Discovery's "you may discard two cards" over a one-card hand is
           -- Parun.ResolveSpec's "CR 608.2d Thrilling Discovery's discard of two is not
-          -- offered over a one-card hand".
+          -- offered over a one-card hand". Only the cards this resolution can cause
+          -- to be discarded count (CR 101.2), the executing arm's read: the scenario
+          -- cr-608-2d-tamiyo-collector-of-tales-is-not-offered-an-opponents-curse-of-chaos.
           let victims = Slots.playerRefPlayers legal resolving source controller gs ref
               shortHanded victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
-                Just n | n > 0 -> n > List.genericLength (Game.cardsIn Zone.Hand victim gs)
+                Just n | n > 0 -> n > List.genericLength (causable CausedAct.Discard victim resolving source controller gs (Game.cardsIn Zone.Hand victim gs))
                 _ -> False
            in not (Foldable.null victims) && Foldable.all shortHanded victims
         -- CR 101.2 / 608.2d, and CR 119.7 for a gain. The prohibition is asked, not

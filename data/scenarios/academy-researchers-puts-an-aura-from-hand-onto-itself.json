@@ -87,10 +87,8 @@
       "player": "alice",
       "do": {
         "Answer": {
-          "prompt": "Search",
-          "with": [
-            "$strength"
-          ]
+          "prompt": "ChooseCardInHand",
+          "with": "$strength"
         }
       }
     },
