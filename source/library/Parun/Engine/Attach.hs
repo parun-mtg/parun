@@ -515,9 +515,14 @@ chooseHost controller subject =
 -- controller to hostsFor -- CR 109.5's "you" on the destination filter is still
 -- the asking ability's card text.
 --
+-- Only a destination the subject would move to is offered (moveFor): CR 701.3a
+-- keeps it off what it couldn't enchant or equip, so such a member of the group
+-- is no part of the choice. The scenario
+-- cr-301-5c-field-tested-frying-pan-under-peregrin-took-skips-the-food proves it.
+--
 -- Subtype-blind on purpose: the two rules agree, so nothing here asks whether the
 -- subject is an Aura or an Equipment. A permanent that is neither cannot be
--- attached at all (CR 701.3b), and attachmentFor refuses it downstream.
+-- attached at all (CR 701.3b), and attachmentFor refuses it.
 --
 -- A subject with no controller has nobody to make CR 303.4d's choice, so nothing
 -- moves. Unreachable: the subject is a battlefield permanent, and
@@ -525,4 +530,5 @@ chooseHost controller subject =
 arbitrate :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)
 arbitrate subject candidates = do
   gs <- State.get
-  Maybe.maybe (pure Nothing) (\chooser -> chooseHost chooser subject candidates) (Projection.controllerOf subject gs)
+  let movesTo oid = Maybe.isJust (moveFor attachmentFor subject (Recipient.ToObject oid) gs)
+  Maybe.maybe (pure Nothing) (\chooser -> chooseHost chooser subject (filter movesTo candidates)) (Projection.controllerOf subject gs)

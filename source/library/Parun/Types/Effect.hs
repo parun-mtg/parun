@@ -240,8 +240,8 @@ data Effect card ability
     -- Filter matches, which Parun.Engine.Attach.arbitrate reduces to the one the
     -- attachment's controller picks.
     AttachTargetToEach AttachTarget.AttachTarget
-  | -- | CR 701.3a, the third arrangement: a bound object moves, to a targeted
-    -- destination chosen at CR 603.3d (Sigarda's Aid).
+  | -- | CR 701.3a: the objects one slot binds move to what another names, a
+    -- target or a token just made (Sigarda's Aid, Nahiri, the Lithomancer).
     AttachBound AttachBound.AttachBound
   | -- | CR 701.3a: every object the ObjectRef names moves to one permanent
     -- chosen as this resolves (Glamer Spinners, Balan, Wandering Knight).

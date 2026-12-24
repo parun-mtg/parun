@@ -130,13 +130,10 @@
                     },
                     "effects": [
                       {
-                        "type": "AttachTarget",
+                        "type": "AttachBound",
                         "value": {
-                          "filter": {
-                            "type": "IsBound",
-                            "value": "token"
-                          },
-                          "slot": "became"
+                          "destination": "token",
+                          "subject": "became"
                         }
                       }
                     ],

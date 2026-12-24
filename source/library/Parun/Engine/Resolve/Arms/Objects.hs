@@ -2503,21 +2503,27 @@ itBecomes designation = do
 -- create that defined it, so living weapon's "it" stands for two Germs -- is a
 -- spell or ability causing the Equipment to become attached to more than one
 -- object, and the rule gives the choice to the Equipment's own controller.
--- Attach.arbitrate is that rule (CR 303.4d is its Aura twin). Ahead of the
--- target read for slotGroup's usual reason: a group binding is a definition,
--- never a target (CR 115.10a).
+-- Attach.arbitrate is that rule (CR 303.4d is its Aura twin), through
+-- attachToSlot.
 --
 -- A player an earlier ChoosePlayer bound arrives through `legal`, which
 -- runCarrying fills from it (Curse of Leeches); an `attaching` choice offers
 -- only players the Aura can enchant (CR 608.2d).
 attach :: ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game ()
-attach resolving source legal slot = do
+attach resolving source legal = attachToSlot resolving legal [source]
+
+-- CR 701.3a: each mover to what the slot names -- to the one of SEVERAL that the
+-- mover's own controller picks (CR 301.5c / 303.4d), every pick made before
+-- anything moves.
+attachToSlot :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> [ObjectId.ObjectId] -> SlotName.SlotName -> Game.Type.Game ()
+attachToSlot resolving legal movers slot = do
   gs <- State.get
-  case fmap Foldable.toList (Slots.slotGroup slot resolving gs) of
-    Just group@(_ : _) -> do
-      destination <- Attach.arbitrate source group
-      Foldable.for_ destination (Event.attach source . Recipient.ToObject)
-    _ -> Foldable.for_ (Slots.legalOne slot legal) (Event.attach source)
+  case Slots.attachDestinations slot resolving legal gs of
+    [only] -> Common.attachTogether (fmap (\mover -> (mover, only)) movers)
+    several -> do
+      picks <- Traversable.for movers $ \mover ->
+        fmap (fmap ((,) mover . Recipient.ToObject)) (Attach.arbitrate mover (Maybe.mapMaybe Recipient.objectOf several))
+      Common.attachTogether (Maybe.catMaybes picks)
 
 -- CR 702.6e: the same move with the slot's planeswalker treated as a creature
 -- by CR 301.5's legality test. Rule 702.6e's minted ability is the writer, and
@@ -2577,23 +2583,19 @@ attachTargetToEach resolving source controller legal (AttachTarget.MkAttachTarge
 -- CR 701.3a's third arrangement, and the one the other two cannot spell: the
 -- MOVER is whatever a binding names -- Sigarda's Aid's "it", CR 400.7e's
 -- entrant under Binding.became -- and the DESTINATION is targeted rather than
--- found now. Nothing is chosen here, which is the observable difference from
--- AttachTarget above: the destination was fixed at CR 603.3d, so shroud
--- refused it then (CR 702.18a) and CR 608.2b has already dropped it from
--- `legal` if it went illegal, leaving this a no-op.
+-- found now, so shroud refused it at CR 603.3d (CR 702.18a) and CR 608.2b has
+-- already dropped it from `legal` if it went illegal, leaving this a no-op. Or
+-- an earlier instruction bound it, Nahiri, the Lithomancer's "to it", and
+-- attachToSlot asks where that is several tokens.
 --
 -- The mover is read through objectRefObjects rather than legalOne so that a
 -- GROUP binding names every member (CR 713.8c's two cards, say); each is
 -- attached to the one destination, which CR 301.5c permits since the limit it
 -- states is on the Equipment and not on the creature.
 attachBound :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachBound.AttachBound -> Game.Type.Game ()
-attachBound resolving source controller legal (AttachBound.MkAttachBound subject destination) =
-  case Slots.legalOne destination legal of
-    Just recipient -> do
-      gs <- State.get
-      Common.attachTogether (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) recipient
-    -- An unfilled slot, or one CR 608.2b has since made illegal: no-op.
-    Nothing -> pure ()
+attachBound resolving source controller legal (AttachBound.MkAttachBound subject destination) = do
+  gs <- State.get
+  attachToSlot resolving legal (Slots.objectRefObjects legal resolving controller source gs (ObjectRef.InSlot subject)) destination
 
 -- CR 701.3a with the mover a GROUP and one destination chosen now: Glamer
 -- Spinners' "attach all Auras enchanting target permanent to another
@@ -2618,7 +2620,7 @@ attachAll resolving source controller legal chosen (AttachAll.MkAttachAll ref fi
   destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (filter inReach (Attach.groupHostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) movers filter_ gs))
   -- Proposed as a bare ToObject; Event.attach re-tags it per mover, as
   -- AttachTarget's arm says.
-  Foldable.for_ destination (Common.attachTogether movers . Recipient.ToObject)
+  Foldable.for_ destination (\host -> Common.attachTogether (fmap (\mover -> (mover, Recipient.ToObject host)) movers))
 
 -- CR 701.3d: move each named permanent off its host, leaving it on the
 -- battlefield, through Event.detach so each is a becomes-unattached event. The

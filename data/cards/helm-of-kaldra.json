@@ -203,13 +203,9 @@
                         }
                       },
                       {
-                        "type": "AttachAll",
+                        "type": "BindObjects",
                         "value": {
-                          "destination": {
-                            "type": "IsBound",
-                            "value": "token"
-                          },
-                          "subjects": {
+                          "objects": {
                             "type": "EachMatching",
                             "value": {
                               "type": "And",
@@ -244,7 +240,15 @@
                                 }
                               ]
                             }
-                          }
+                          },
+                          "slot": "equipment"
+                        }
+                      },
+                      {
+                        "type": "AttachBound",
+                        "value": {
+                          "destination": "token",
+                          "subject": "equipment"
                         }
                       }
                     ]
