@@ -72,6 +72,11 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": {
+                            "PutCounter": {
+                              "type": "PlusOnePlusOne"
+                            }
+                          },
                           "permanents": {
                             "chooser": {
                               "type": "InSlot",

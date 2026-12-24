@@ -171,6 +171,11 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": {
+                            "PutCounter": {
+                              "type": "Shield"
+                            }
+                          },
                           "permanents": {
                             "filter": {
                               "type": "And",

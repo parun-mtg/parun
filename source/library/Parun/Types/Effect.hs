@@ -232,7 +232,7 @@ data Effect card ability
   | -- | CR 702.6e: Attach, with the slot's planeswalker treated as though it were
     -- a creature for CR 301.5's legality test.
     AttachAsThoughCreature SlotName.SlotName
-  | -- | CR 701.3 / 303.4j: attach the slot's target -- an attachment already on
+  | -- | CR 701.3a / 608.2d: attach the slot's target -- an attachment already on
     -- the battlefield -- to an object the Filter admits, chosen as this resolves
     -- (Crown of the Ages).
     AttachTarget AttachTarget.AttachTarget

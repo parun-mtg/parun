@@ -33,10 +33,7 @@ data TurnUpRewrite ability effect
     -- it were face up ... and they must choose a legal object or player
     -- according to the Aura's enchant ability". Parun.Engine.Attach.turnUpHosts
     -- adds that enchant-ability conjunct, which is why Filter.CanHostSubject
-    -- does not appear in the card data and must not be written into it. That is
-    -- the difference from Effect.AttachTarget, where the narrowing happens only
-    -- when the card SAYS "it can enchant" and CR 303.4j is the backstop
-    -- otherwise: rule 303.4k leaves no such backstop open.
+    -- does not appear in the card data and must not be written into it.
     --
     -- A "MAY", spelled into the constructor's name rather than carried as a
     -- flag, because that is the only form CR 303.4k's producer takes. A

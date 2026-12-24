@@ -367,3 +367,4 @@ exist and on an entry the index misses.
 - [Whether a milled card hidden in a library answers](whether-a-milled-card-hidden-in-a-library-answers.md)
 - [Whether Old Rutstein makes a token for each land Bruvac milled](whether-old-rutstein-makes-a-token-for-each-land-bruvac-milled.md)
 - [A special action that spends its own card is reversed](a-special-action-that-spends-its-own-card-is-reversed.md)
+- [Whether Promise of Loyalty spares a creature that can't take its counter](whether-promise-of-loyalty-spares-a-creature-that-cant-take-its-counter.md)

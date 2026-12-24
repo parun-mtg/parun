@@ -93,60 +93,7 @@
     "turn": 1
   },
   "description": "Call the Spirit Dragons does not win when Solemnity stops every counter",
-  "final": [
-    {
-      "View": {
-        "is": null,
-        "of": "Result"
-      }
-    },
-    {
-      "Counters": {
-        "count": 0,
-        "kind": {
-          "type": "PlusOnePlusOne"
-        },
-        "object": "$white"
-      }
-    },
-    {
-      "Counters": {
-        "count": 0,
-        "kind": {
-          "type": "PlusOnePlusOne"
-        },
-        "object": "$blue"
-      }
-    },
-    {
-      "Counters": {
-        "count": 0,
-        "kind": {
-          "type": "PlusOnePlusOne"
-        },
-        "object": "$black"
-      }
-    },
-    {
-      "Counters": {
-        "count": 0,
-        "kind": {
-          "type": "PlusOnePlusOne"
-        },
-        "object": "$red"
-      }
-    },
-    {
-      "Counters": {
-        "count": 0,
-        "kind": {
-          "type": "PlusOnePlusOne"
-        },
-        "object": "$green"
-      }
-    }
-  ],
-  "note": "Solemnity says counters can't be put on creatures, so none of alice's five Dragons gets a counter and none counts toward the five.",
+  "note": "Solemnity says counters can't be put on creatures, so alice picks none of her five Dragons (CR 608.2d), none gets a counter and none counts toward the five.",
   "timeline": [
     {
       "do": "Pass",
@@ -155,20 +102,84 @@
       "turn": 2
     },
     {
-      "do": {
-        "Answer": {
-          "prompt": "OrderForEach",
-          "with": [
-            0,
-            1,
-            2,
-            3,
-            4
-          ]
+      "check": {
+        "View": {
+          "is": null,
+          "of": "Result"
         }
       },
       "player": "alice",
-      "step": "Upkeep",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$white"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$blue"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$black"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$red"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "Counters": {
+          "count": 0,
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "object": "$green"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
       "turn": 2
     }
   ]

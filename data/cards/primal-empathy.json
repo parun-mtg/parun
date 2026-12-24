@@ -255,6 +255,11 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": {
+                            "PutCounter": {
+                              "type": "PlusOnePlusOne"
+                            }
+                          },
                           "permanents": {
                             "filter": {
                               "type": "And",

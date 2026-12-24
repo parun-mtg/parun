@@ -800,6 +800,7 @@ pickedActSlots act = case act of
   PickedAct.Caused _ -> Map.empty
   PickedAct.AttachTo slot -> oneSlot slot
   PickedAct.AttachSource -> Map.empty
+  PickedAct.PutCounter _ -> Map.empty
 
 -- The Quantity a search's printed portion reads: its top count.
 searchPortionQuantities :: Maybe SearchPortion.SearchPortion -> [Quantity.Type.Quantity]

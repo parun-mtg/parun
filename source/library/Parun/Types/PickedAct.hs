@@ -3,6 +3,8 @@
 module Parun.Types.PickedAct where
 
 import qualified Parun.Types.CausedAct as CausedAct
+import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.SlotName as SlotName
 
 -- | CR 608.2d: what a later instruction does with a permanent
@@ -14,4 +16,6 @@ data PickedAct
     AttachTo SlotName.SlotName
   | -- | CR 701.3a: the source is attached to the pick (Kudzu).
     AttachSource
+  | -- | CR 122.6: a counter of the kind is put on the pick (Hunted Nightmare).
+    PutCounter (CounterKind.CounterKind Keyword.Keyword)
   deriving (Eq, Ord, Show)

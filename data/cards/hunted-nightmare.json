@@ -51,6 +51,14 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": {
+                            "PutCounter": {
+                              "type": "Keyword",
+                              "value": {
+                                "type": "Deathtouch"
+                              }
+                            }
+                          },
                           "permanents": {
                             "chooser": {
                               "type": "InSlot",
