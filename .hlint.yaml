@@ -177,7 +177,7 @@
   #   JSON lines out and answers back.
   - {name: &play [Parun.Play.**], within: *play}
   # registry: The registry provides a way to load and cache card data from disk.
-  - {name: &registry [Parun.DeckList.**, Parun.Decks.**, Parun.Ingest.**, Parun.Legality.**, Parun.Registry.**, Parun.StickerSheets.**, Parun.Weights.**], within: *registry}
+  - {name: &registry [Parun.DeckList.**, Parun.Decks.**, Parun.Ingest.**, Parun.Legality.**, Parun.PrintedTexts.**, Parun.Registry.**, Parun.StickerSheets.**, Parun.Weights.**], within: *registry}
   # scenario: Scenarios: a board, a timeline of decisions and checks, and the runner that
   #   plays one against the engine. The boundary through which anything other than
   #   the rules core drives a game.

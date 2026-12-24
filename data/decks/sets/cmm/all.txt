@@ -1,0 +1,737 @@
+1 Abrade
+1 Abstruse Archaic
+1 Abundance
+1 Abundant Harvest
+1 Acidic Slime
+1 Aether Gale
+1 Ainok Bond-Kin
+1 Ajani Steadfast
+1 Akiri, Fearless Voyager
+1 Alharu, Solemn Ritualist
+1 All Is Dust
+1 All That Glitters
+1 Alms Collector
+1 Aminatou's Augury
+1 Anafenza, Kin-Tree Spirit
+1 Anax, Hardened in the Forge
+1 Ancestral Blade
+1 Ancient Stone Idol
+1 Angelic Field Marshal
+1 Anikthea, Hand of Erebos
+1 Animal Magnetism
+1 Arachnogenesis
+1 Arasta of the Endless Web
+1 Arcane Lighthouse
+1 Arcane Signet
+1 Arch of Orazca
+1 Archfiend of Despair
+1 Archon of Sun's Grace
+1 Armorcraft Judge
+1 Artisan of Kozilek
+1 Aryel, Knight of Windgrace
+1 Ash Barrens
+1 Ashling the Pilgrim
+1 Ashnod's Altar
+1 Assault Suit
+1 Avacyn, Angel of Hope
+1 Avatar of Slaughter
+1 Azami, Lady of Scrolls
+1 Azorius Signet
+1 Azusa, Lost but Seeking
+1 Baird, Steward of Argive
+1 Balan, Wandering Knight
+1 Balefire Dragon
+1 Bane of Bala Ged
+1 Bastion of Remembrance
+1 Battle Screech
+1 Battle at the Helvault
+1 Battle for Bretagard
+1 Beanstalk Giant // Fertile Footsteps
+1 Binding the Old Gods
+1 Blade Sliver
+1 Blasphemous Act
+1 Blast Zone
+1 Blood Aspirant
+1 Bloodchief Ascension
+1 Bloodspore Thrinax
+1 Blur Sliver
+1 Body Double
+1 Bonder's Ornament
+1 Bonders' Enclave
+1 Bonescythe Sliver
+1 Bonesplitter Sliver
+1 Boompile
+1 Boon of the Spirit Realm
+1 Boros Signet
+1 Braids, Conjurer Adept
+1 Brass Knuckles
+1 Bribery
+1 Brinelin, the Moon Kraken
+1 Broken Wings
+1 Brood Sliver
+1 Burnished Hart
+1 Cabal Patriarch
+1 Cacophony Unleashed
+1 Cadaver Imp
+1 Calamity of the Titans
+1 Calix, Destiny's Hand
+1 Campfire
+1 Canopy Vista
+1 Capricious Sliver
+1 Captain Ripley Vance
+1 Capture of Jingzhou
+1 Carrier Thrall
+1 Carrion Grub
+1 Cartographer's Hawk
+1 Cascade Bluffs
+1 Cast Out
+1 Chainer, Dementia Master
+1 Champion of the Flame
+1 Champion's Helm
+1 Chandra, Awakened Inferno
+1 Chandra, Legacy of Fire
+1 Chandra, Torch of Defiance
+1 Chromatic Lantern
+1 Cinder Glade
+1 Cleansing Nova
+1 Cleaving Sliver
+1 Clot Sliver
+1 Cloudshredder Sliver
+1 Command Tower
+1 Commandeer
+1 Commander's Sphere
+1 Commodore Guff
+1 Composer of Spring
+1 Constricting Sliver
+1 Corpse Augur
+1 Counterspell
+1 Courage in Crisis
+1 Courser of Kruphix
+1 Coveted Peacock
+1 Crash of Rhino Beetles
+1 Crashing Drawbridge
+1 Craterhoof Behemoth
+1 Crawling Infestation
+1 Crimson Fleet Commodore
+1 Crippling Fear
+1 Crypt Sliver
+1 Cryptic Serpent
+1 Crystalline Sliver
+1 Culling Ritual
+1 Cultivate
+1 Cunning Rhetoric
+1 Curtains' Call
+1 Custodi Squire
+1 Cyclonic Rift
+1 Cyclops Electromancer
+1 Danitha Capashen, Paragon
+1 Daretti, Scrap Savant
+1 Darksteel Ingot
+1 Darksteel Monolith
+1 Darksteel Mutation
+1 Day's Undoing
+1 Deadly Recluse
+1 Deadly Rollick
+1 Decimate
+1 Decree of Pain
+1 Deep Analysis
+1 Deepglow Skate
+1 Deflecting Swat
+1 Demon of Fate's Design
+1 Demon's Disciple
+1 Demonic Tutor
+1 Demonlord Belzenlok
+1 Deploy the Gatewatch
+1 Deranged Assistant
+1 Descendants' Fury
+1 Desecrate Reality
+1 Destiny Spinner
+1 Diffusion Sliver
+1 Disrupt Decorum
+1 Distant Melody
+1 Divergent Transformations
+1 Doomwake Giant
+1 Doubling Season
+1 Dragon Fodder
+1 Drakuseth, Maw of Flames
+1 Dread Drone
+1 Dread Return
+1 Dreadhorde Invasion
+1 Dreamstone Hedron
+1 Drown in Sorrow
+1 Dryad of the Ilysian Grove
+1 Duplicant
+1 Dwarven Hammer
+1 Efficient Construction
+1 Eidolon of Blossoms
+1 Eldrazi Temple
+1 Elite Scaleguard
+1 Elspeth, Sun's Champion
+1 Elvish Mystic
+1 Emerald Medallion
+1 Enchantress's Presence
+1 Endbringer
+1 Endless Atlas
+1 Endless One
+1 Endrek Sahr, Master Breeder
+1 Entourage of Trest
+1 Erebos, Bleak-Hearted
+1 Eternal Witness
+1 Evacuation
+1 Everflowing Chalice
+1 Exclude
+1 Exotic Orchard
+1 Experiment Kraj
+1 Explorer's Scope
+1 Exsanguinate
+1 Extinguish All Hope
+1 Extraplanar Lens
+1 Ezuri's Predation
+1 Fact or Fiction
+1 Faerie Artisans
+1 Faithless Looting
+1 Fall from Favor
+1 Farseek
+1 Feast of Succession
+1 Feed the Swarm
+1 Felidar Retreat
+1 Fellwar Stone
+1 Fencing Ace
+1 Fiendlash
+1 Fierce Empath
+1 Fierce Guardianship
+1 Fiery Confluence
+1 Filigree Attendant
+1 Final Parting
+1 Finale of Devastation
+1 Firemind Vessel
+1 Fireshrieker
+1 Firewake Sliver
+1 Fists of Flame
+1 Flawless Maneuver
+1 Flayer of Loyalties
+1 Flood Plain
+1 Flux Channeler
+1 Fog Bank
+1 Font of Fertility
+1 For the Ancestors
+1 Forebear's Blade
+1 Forest
+1 Forge of Heroes
+1 Forsaken Monument
+1 Fortified Village
+1 Foundry Inspector
+1 Frantic Search
+1 Freyalise, Llanowar's Fury
+1 Frontier Bivouac
+1 Frontier Warmonger
+1 Frostboil Snarl
+1 Fungal Plots
+1 Furious Rise
+1 Furycalm Snarl
+1 Galerider Sliver
+1 Gargadon
+1 Gatewatch Beacon
+1 Gavony Silversmith
+1 Geier Reach Sanitarium
+1 Gemhide Sliver
+1 Generous Gift
+1 Geode Golem
+1 Ghalta, Primal Hunger
+1 Ghost of Ramirez DePietro
+1 Ghostly Flicker
+1 Ghoulcaller Gisa
+1 Ghoulish Impetus
+1 Gideon Jura
+1 Gilded Lotus
+1 Gisela, Blade of Goldnight
+1 Godo, Bandit Warlord
+1 Golgari Rot Farm
+1 Goliath Sphinx
+1 Gonti, Lord of Luxury
+1 Goreclaw, Terror of Qal Sisma
+1 Goremand
+1 Gorex, the Tombshell
+1 Grand Abolisher
+1 Grasp of Fate
+1 Grasslands
+1 Grateful Apparition
+1 Grave Pact
+1 Greater Tanuki
+1 Grenzo, Havoc Raiser
+1 Guff Rewrites History
+1 Guildless Commons
+1 Guttersnipe
+1 Hammer of Nazahn
+1 Hamza, Guardian of Arashin
+1 Hangarback Walker
+1 Hanna, Ship's Navigator
+1 Harmonic Sliver
+1 Harsh Mercy
+1 Hatchery Sliver
+1 Haunted Cloak
+1 Havoc Jester
+1 Heart-Piercer Bow
+1 Heartless Act
+1 Heartless Hidetsugu
+1 Heavenly Blademaster
+1 Hedron Archive
+1 Heliod, God of the Sun
+1 Heliod, Sun-Crowned
+1 Hellkite Charger
+1 Herald of the Host
+1 Herald of the Pantheon
+1 Herald's Horn
+1 Hero's Blade
+1 Heroic Intervention
+1 Hibernation Sliver
+1 Hoarding Dragon
+1 Hollowhead Sliver
+1 Honor-Worn Shaku
+1 Hunter's Insight
+1 Icon of Ancestry
+1 Idol of Oblivion
+1 Ilysian Caryatid
+1 Imp's Mischief
+1 Impulsive Pilferer
+1 Inferno Titan
+1 Inga Rune-Eyes
+1 Inspiring Statuary
+1 Insurrection
+1 Intangible Virtue
+1 Interplanar Beacon
+1 Investigator's Journal
+1 Irrigated Farmland
+1 Isareth the Awakener
+1 Island
+1 It That Betrays
+1 Izzet Signet
+1 Jace Beleren
+1 Jace, Architect of Thought
+1 Jace, Mirror Mage
+1 Jade Mage
+1 Jaya's Phoenix
+1 Jazal Goldmane
+1 Jet Medallion
+1 Jeweled Lotus
+1 Jolrael, Mwonvuli Recluse
+1 Judith, the Scourge Diva
+1 Jukai Naturalist
+1 Jungle Shrine
+1 Kaho, Minamo Historian
+1 Kaldra Compleat
+1 Karador, Ghost Chieftain
+1 Karn's Bastion
+1 Kazuul, Tyrant of the Cliffs
+1 Keleth, Sunmane Familiar
+1 Kemba, Kha Regent
+1 Khalni Heart Expedition
+1 Kindred Dominance
+1 Kirtar's Wrath
+1 Knighted Myr
+1 Kodama's Reach
+1 Kozilek's Predator
+1 Kozilek, the Great Distortion
+1 Krenko, Mob Boss
+1 Krosan Tusker
+1 Krosan Verge
+1 Kykar, Wind's Fury
+1 Land Tax
+1 Lavabelly Sliver
+1 Lazotep Sliver
+1 Legion Vanguard
+1 Leori, Sparktouched Hunter
+1 Letter of Acceptance
+1 Lifeblood Hydra
+1 Lightning Greaves
+1 Living Lightning
+1 Looter il-Kor
+1 Lorthos, the Tidemaker
+1 Losheel, Clockwork Scholar
+1 Lotleth Giant
+1 Love Song of Night and Day
+1 Loyal Apprentice
+1 Loyal Drake
+1 Loyal Guardian
+1 Loyal Retainers
+1 Loyal Subordinate
+1 Loyal Unicorn
+1 Mace of the Valiant
+1 Maelstrom Wanderer
+1 Mage-Ring Network
+1 Magus of the Wheel
+1 Makeshift Munitions
+1 Manaweft Sliver
+1 Mangara, the Diplomat
+1 Matter Reshaper
+1 Mazemind Tome
+1 Megantic Sliver
+1 Melek, Izzet Paragon
+1 Meren of Clan Nel Toth
+1 Mesa Enchantress
+1 Metalwork Colossus
+1 Meteor Golem
+1 Meteoric Mace
+1 Might Sliver
+1 Mikaeus, the Unhallowed
+1 Mind Stone
+1 Minds Aglow
+1 Mindwrack Harpy
+1 Ministrant of Obligation
+1 Mirage Mirror
+1 Mirari's Wake
+1 Mire Triton
+1 Mirri, Weatherlight Duelist
+1 Mirrorpool
+1 Mizzix of the Izmagnus
+1 Mobilized District
+1 Molimo, Maro-Sorcerer
+1 Morophon, the Boundless
+1 Mountain
+1 Mountain Valley
+1 Mowu, Loyal Companion
+1 Murder of Crows
+1 Murmuring Mystic
+1 Myr Sire
+1 Myriad Construct
+1 Myriad Landscape
+1 Myrsmith
+1 Mystic Confluence
+1 Mystic Forge
+1 Mystic Gate
+1 Mystic Monastery
+1 Nadier's Nightblade
+1 Nahiri, the Harbinger
+1 Nahiri, the Lithomancer
+1 Narci, Fable Singer
+1 Narset of the Ancient Way
+1 Narset, Enlightened Master
+1 Narset, Parter of Veils
+1 Nature's Lore
+1 Necroblossom Snarl
+1 Necrotic Sliver
+1 Neheb, the Eternal
+1 Nekusar, the Mindrazer
+1 Nemata, Grove Guardian
+1 Nessian Wanderer
+1 Nesting Dragon
+1 Nevinyrral's Disk
+1 Nomad Outpost
+1 Norn's Annex
+1 Not of This World
+1 Nyx Weaver
+1 Nyxborn Behemoth
+1 Oath of Gideon
+1 Oath of Jace
+1 Oath of Teferi
+1 Ob Nixilis of the Black Oath
+1 Oblivion Sower
+1 Obscuring Haze
+1 Odric, Master Tactician
+1 Ogre Slumlord
+1 Ohran Frostfang
+1 Omarthis, Ghostfire Initiate
+1 Omen of the Hunt
+1 Omen of the Sun
+1 Omnath, Locus of Mana
+1 Onakke Oathkeeper
+1 Ondu Spiritdancer
+1 Opal Palace
+1 Opulent Palace
+1 Oreskos Explorer
+1 Ornithopter of Paradise
+1 Orzhov Basilica
+1 Oviya Pashiri, Sage Lifecrafter
+1 Padeem, Consul of Innovation
+1 Palace Jailer
+1 Palace Sentinels
+1 Palladium Myr
+1 Path of Ancestry
+1 Path to Exile
+1 Pathrazer of Ulamog
+1 Pearl Medallion
+1 Perilous Vault
+1 Personal Tutor
+1 Phyrexian Gargantua
+1 Phyrexian Ingester
+1 Phyrexian Triniform
+1 Pianna, Nomad Captain
+1 Pilgrim's Eye
+1 Pillar of Origins
+1 Plains
+1 Pollenbright Druid
+1 Port Town
+1 Portal Mage
+1 Prairie Stream
+1 Predatory Rampage
+1 Priest of the Blood Rite
+1 Prismatic Lens
+1 Promise of Loyalty
+1 Prophetic Prism
+1 Puresteel Paladin
+1 Purphoros, God of the Forge
+1 Queen Marchesa
+1 Quick Sliver
+1 Raff Capashen, Ship's Mage
+1 Rafiq of the Many
+1 Rakka Mar
+1 Ram Through
+1 Rampaging Brontodon
+1 Rampant Growth
+1 Rankle, Master of Pranks
+1 Rapacious Dragon
+1 Rapacious One
+1 Ravaging Blaze
+1 Razaketh, the Foulblooded
+1 Read the Bones
+1 Reality Shift
+1 Realmwalker
+1 Reassembling Skeleton
+1 Regal Behemoth
+1 Regal Sliver
+1 Rejuvenating Springs
+1 Reliquary Tower
+1 Renowned Weaponsmith
+1 Repeated Reverberation
+1 Resculpt
+1 Return to Dust
+1 Reverse Engineer
+1 Righteous Confluence
+1 Rise from the Tides
+1 Rise of the Eldrazi
+1 Rishkar, Peema Renegade
+1 Rocky Tar Pit
+1 Rogue's Passage
+1 Rorix Bladewing
+1 Rot Shambler
+1 Ruby Medallion
+1 Rugged Prairie
+1 Ruins of Oran-Rief
+1 Rukarumel, Biologist
+1 Rune-Scarred Demon
+1 Saheeli, Sublime Artificer
+1 Sai, Master Thopterist
+1 Sakiko, Mother of Summer
+1 Sanctum Weaver
+1 Sandsteppe Citadel
+1 Sandstone Oracle
+1 Sandwurm Convergence
+1 Sapphire Medallion
+1 Sarkhan the Masterless
+1 Satyr Enchanter
+1 Savage Beating
+1 Savage Lands
+1 Scaretiller
+1 Scattered Groves
+1 Scavenger Grounds
+1 Scourge of the Throne
+1 Scytheclaw
+1 Sea Gate Wreckage
+1 Seaside Citadel
+1 Secluded Courtyard
+1 Sek'Kuar, Deathkeeper
+1 Selesnya Sanctuary
+1 Selvala, Heart of the Wilds
+1 Semester's End
+1 Sentinel Sliver
+1 Sephara, Sky's Blade
+1 Serrated Scorpion
+1 Setessan Champion
+1 Sevinne's Reclamation
+1 Shelter
+1 Sheltered Thicket
+1 Shifting Sliver
+1 Shimmer Myr
+1 Shineshadow Snarl
+1 Shipwreck Dowser
+1 Shirei, Shizo's Caretaker
+1 Shrine of the Forsaken Gods
+1 Sidisi, Brood Tyrant
+1 Sigil of the Empty Throne
+1 Silent Arbiter
+1 Sinew Sliver
+1 Skittering Cicada
+1 Skycloud Expanse
+1 Skyline Despot
+1 Skyshroud Claim
+1 Skysnare Spider
+1 Slice and Dice
+1 Slimefoot, the Stowaway
+1 Sliver Gravemother
+1 Sliver Hivelord
+1 Smoldering Marsh
+1 Smothering Tithe
+1 Snakeskin Veil
+1 Sol Ring
+1 Solemn Simulacrum
+1 Song of the Dryads
+1 Soul of New Phyrexia
+1 Sower of Discord
+1 Spark Double
+1 Sparkshaper Visionary
+1 Spatial Contortion
+1 Spectator Seating
+1 Spectral Grasp
+1 Spectral Searchlight
+1 Spellseeker
+1 Spikeshot Goblin
+1 Spirited Companion
+1 Spitebellows
+1 Spiteful Sliver
+1 Squee, Goblin Nabob
+1 Star of Extinction
+1 Starfield Mystic
+1 Starfield of Nyx
+1 Staunch Throneguard
+1 Steel Hellkite
+1 Steelshaper's Gift
+1 Stitcher Geralf
+1 Stonecoil Serpent
+1 Stonehoof Chieftain
+1 Storm-Kiln Artist
+1 Stormsurge Kraken
+1 Striking Sliver
+1 Subira, Tulzidi Caravanner
+1 Sublime Exhalation
+1 Sulfurous Blast
+1 Sun Quan, Lord of Wu
+1 Sunblade Angel
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Sunspear Shikari
+1 Supernatural Stamina
+1 Supply Runners
+1 Surrak, the Hunt Caller
+1 Suspicious Bookcase
+1 Swamp
+1 Swift Response
+1 Sword of the Animist
+1 Swords to Plowshares
+1 Synapse Sliver
+1 Syphon Sliver
+1 Sythis, Harvest's Hand
+1 Taborax, Hope's Demise
+1 Taigam, Sidisi's Hand
+1 Tainted Field
+1 Tainted Wood
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Progress
+1 Talrand, Sky Summoner
+1 Tatyova, Benthic Druid
+1 Taunting Sliver
+1 Teferi, Temporal Archmage
+1 Temple of Enlightenment
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Plenty
+1 Temple of Silence
+1 Temple of Triumph
+1 Temple of the False God
+1 Tempt with Vengeance
+1 Temur Battle Rage
+1 Terramorphic Expanse
+1 Teshar, Ancestor's Apostle
+1 Tetsuko Umezawa, Fugitive
+1 Teyo, Geometric Tactician
+1 Teysa Karlov
+1 The Binding of the Titans
+1 The Chain Veil
+1 The Eldest Reborn
+1 The Great Henge
+1 The Immortal Sun
+1 The Mending of Dominaria
+1 The Prismatic Piper
+1 The Scarab God
+1 The Ur-Dragon
+1 The Wanderer
+1 Thorn of the Black Rose
+1 Thought Vessel
+1 Thraben Inspector
+1 Thran Dynamo
+1 Three Visits
+1 Thriving Bluff
+1 Thriving Grove
+1 Thriving Heath
+1 Thriving Isle
+1 Thriving Moor
+1 Thrummingbird
+1 Thryx, the Sudden Storm
+1 Titan of Littjara
+1 Titan's Presence
+1 Tomb of the Spirit Dragon
+1 Tooth and Nail
+1 Torrential Gearhulk
+1 Toxic Deluge
+1 Tragic Slip
+1 Training Center
+1 Transmogrifying Wand
+1 Treasure Nabber
+1 Tromokratis
+1 Tuskguard Captain
+1 Tuya Bearclaw
+1 Twilight Prophet
+1 Twisted Abomination
+1 Two-Headed Sliver
+1 Tyrite Sanctum
+1 Ugin's Mastery
+1 Ugin, the Ineffable
+1 Ulamog's Crusher
+1 Ulamog, the Ceaseless Hunger
+1 Unbounded Potential
+1 Unclaimed Territory
+1 Undergrowth Stadium
+1 Unstable Obelisk
+1 Urza's Mine
+1 Urza's Power Plant
+1 Urza's Ruinous Blast
+1 Urza's Tower
+1 Urza, Lord High Artificer
+1 Valduk, Keeper of the Flame
+1 Vandalblast
+1 Vanquisher's Banner
+1 Vault of Champions
+1 Venom Sliver
+1 Verdant Confluence
+1 Verdeloth the Ancient
+1 Verduran Enchantress
+1 Vial of Dragonfire
+1 Victimize
+1 Vindictive Lich
+1 Vizier of Tumbling Sands
+1 Vronos, Masked Inquisitor
+1 Vulshok Battlegear
+1 Wake the Dead
+1 Wakening Sun's Avatar
+1 Wall of Denial
+1 Wanderer's Strike
+1 War Room
+1 Warping Wail
+1 Wastes
+1 Wayfarer's Bauble
+1 Wayward Swordtooth
+1 Whirler Rogue
+1 Whisper, Blood Liturgist
+1 Wildwood Scourge
+1 Windcaller Aven
+1 Windfall
+1 Windrider Wizard
+1 Winged Sliver
+1 Witch's Cauldron
+1 Witching Well
+1 Worn Powerstone
+1 Wrath of God
+1 Wretched Confluence
+1 Xantcha, Sleeper Agent
+1 Yahenni, Undying Partisan
+1 Yargle, Glutton of Urborg
+1 Yedora, Grave Gardener
+1 Yennett, Cryptic Sovereign
+1 Yisan, the Wanderer Bard
+1 Yuriko, the Tiger's Shadow
+1 Zacama, Primal Calamity
+1 Zada, Hedron Grinder
+1 Zahid, Djinn of the Lamp
+1 Zetalpa, Primal Dawn
+1 Zhulodok, Void Gorger
+1 Zilortha, Strength Incarnate

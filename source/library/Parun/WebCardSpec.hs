@@ -32,6 +32,7 @@ import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Html as Html
+import qualified Parun.Web.Printed as Printed
 import qualified Parun.Web.Side as Side
 
 -- | A card's sheet in its two views, and the control switching them.
@@ -49,7 +50,7 @@ spec s registry = Spec.describe s "WebCard" $ do
             view = Engine.PlayerView.viewFor S.alice (change oid gs)
             lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.faces card) then Just card else Nothing) :: Either () (Maybe Card.Card)
         o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
-        sides <- either (Spec.assertFailure s . show) pure (Web.Card.sidesOf lookUp o)
+        sides <- either (Spec.assertFailure s . show) pure (Web.Card.sidesOf Printed.MkComing lookUp o)
         let reading = Web.Card.MkReading oid sides pinned choice
         pure (reading, Web.Card.sheet Wording.unnamed Map.empty view o reading [] Just Nothing)
       still _ = id

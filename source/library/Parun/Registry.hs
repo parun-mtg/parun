@@ -57,6 +57,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.PrintingEntry as PrintingEntry
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.StickerSheet as StickerSheet
 
@@ -83,7 +84,7 @@ data Registry m = MkRegistry
     -- printing a deck list's bare name means, built once per registry rather
     -- than per list: seconds over the shipped decks in the browser (#12373).
     -- Set with `printings` by 'withPrintings'.
-    firstPrinted :: Map.Map Text.Text PrintingEntry.PrintingEntry,
+    firstPrinted :: Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry),
     -- | CR 123.2: the sticker sheets parun ships, by the slug of their name,
     -- which a deck list's Stickers section reads (#6667). Not cards, so not
     -- answered by `fetchCard`; data for `printings`' reason.
@@ -135,8 +136,11 @@ withPrintings table registry = registry {printings = table, firstPrinted = first
 -- | Each card's first printing in the table, by set code then collector
 -- number: the printing a bare name means
 -- (docs/decisions/which-printing-a-deck-lists-bare-name-brings.md).
-firstPrintings :: PrintingTable.PrintingTable -> Map.Map Text.Text PrintingEntry.PrintingEntry
-firstPrintings table = Map.fromListWith (\_ earlier -> earlier) (fmap (\entry -> (PrintingEntry.card entry, entry)) (foldMap Map.elems (Map.elems (PrintingTable.printings table))))
+firstPrintings :: PrintingTable.PrintingTable -> Map.Map Text.Text (PrintingIdentity.PrintingIdentity, PrintingEntry.PrintingEntry)
+firstPrintings table = Map.fromListWith (\_ earlier -> earlier) $ do
+  (set, byNumber) <- Map.toAscList (PrintingTable.printings table)
+  (number, entry) <- Map.toAscList byNumber
+  pure (PrintingEntry.card entry, (PrintingIdentity.MkPrintingIdentity set number, entry))
 
 -- Every sheet a root holds by the slug of its name, or the first file that
 -- will not parse.

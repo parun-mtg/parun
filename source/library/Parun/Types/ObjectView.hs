@@ -19,6 +19,7 @@ import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedCard as PrintedCard
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
@@ -48,6 +49,8 @@ data ObjectView = MkObjectView
     merged :: Seq.Seq (Maybe CardName.CardName),
     -- | CR 707.2 / 613.2a: the name of what a permanent a copy effect changed is beneath that effect, for a seat that sees it face up.
     beneathCopy :: Maybe CardName.CardName,
+    -- | The physical cards it is, whatever it copies, that the seat may see, topmost first, each merged or melded one apart (CR 731.2, 713.8): none for a token, a copy of a spell or card, or a card no printing was named for.
+    printed :: Seq.Seq PrintedCard.PrintedCard,
     -- | CR 702.143d / 702.143e: what a granted foretell cost takes off the card's mana cost, for a seat that may look at it.
     foretellCostReduction :: Maybe ManaCost.ManaCost,
     -- | CR 113.7a / 602.2a: what an ability on the stack came from, and Nothing for anything else.

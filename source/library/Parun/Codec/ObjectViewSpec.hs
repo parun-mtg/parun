@@ -28,6 +28,8 @@ import qualified Parun.Types.ObjectLink as ObjectLink
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedCard as PrintedCard
+import qualified Parun.Types.PrintingIdentity as PrintingIdentity
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.RoomIndex as RoomIndex
@@ -120,6 +122,8 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.links = Seq.singleton (ObjectLink.ExiledWith (ObjectId.MkObjectId 3))} (CommonSpec.withMembers hiddenJson "\"links\":[{\"type\":\"ExiledWith\",\"value\":3}]")
   Spec.it s "CR 903.8 a commander's tax" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.commanderTax = Just (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 4])) [])} (CommonSpec.withMembers hiddenJson "\"commanderTax\":{\"mana\":[{\"type\":\"Generic\",\"value\":4}]}")
+  Spec.it s "the physical cards, omitted when none" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.printed = Seq.singleton (PrintedCard.MkPrintedCard (CardName.MkCardName (Text.pack "Clone")) (PrintingIdentity.MkPrintingIdentity (Text.pack "10E") (Text.pack "73")))} (CommonSpec.withMembers hiddenJson "\"printed\":[{\"name\":\"Clone\",\"identity\":{\"set\":\"10E\",\"number\":\"73\"}}]")
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ObjectView.codec
 
 -- Tapped and damaged, so neither status key encodes a default.
@@ -140,6 +144,7 @@ hidden =
       ObjectView.printedPowerToughness = Nothing,
       ObjectView.merged = Seq.empty,
       ObjectView.beneathCopy = Nothing,
+      ObjectView.printed = Seq.empty,
       ObjectView.links = Seq.empty,
       ObjectView.ability = Nothing,
       ObjectView.targets = [],

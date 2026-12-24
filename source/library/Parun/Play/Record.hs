@@ -18,6 +18,7 @@ import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Registry as Registry
 import qualified Parun.Scenario as Scenario
 import qualified Parun.Scenario.Prompt as Scenario.Prompt
 import qualified Parun.Scenario.Reply as Reply
@@ -38,7 +39,6 @@ import qualified Parun.Types.Move as Move
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.PrintingTable as PrintingTable
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Scenario as Scenario.Type
@@ -113,19 +113,19 @@ labelOf seats pid = Maybe.fromMaybe (Label.MkLabel (Text.pack ("player " <> show
 
 -- | The scenario a game played from these decks under `settings` (CR 800.2,
 -- 100.2), each seat by its number, label and graveyard order, in turn order,
--- replays as, each printing named as `table` names it: the seats in their
+-- replays as, each printing named as `registry` names it: the seats in their
 -- numbers' order, so a replay numbers each as the game did, and the turn
 -- order's head its starting player (CR 103.1) where not the first of them,
 -- the seat `picked` at random to choose it named, if one was.
-scenario :: PrintingTable.PrintingTable -> Text.Text -> GameSettings.GameSettings -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Label.Label, GraveyardOrder.GraveyardOrder, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-scenario table description settings picked turnOrder timeline =
+scenario :: Registry.Registry m -> Text.Text -> GameSettings.GameSettings -> Maybe PlayerId.PlayerId -> NonEmpty.NonEmpty (PlayerId.PlayerId, Label.Label, GraveyardOrder.GraveyardOrder, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
+scenario registry description settings picked turnOrder timeline =
   let seats = NonEmpty.sortWith (\(pid, _, _, _) -> pid) turnOrder
       label (_, l, _, _) = l
       chooser = picked >>= \pid -> fmap label (Foldable.find (\(seat, _, _, _) -> seat == pid) turnOrder)
       starter = if label (NonEmpty.head turnOrder) == label (NonEmpty.head seats) then Nothing else Just (label (NonEmpty.head turnOrder))
    in Scenario.Type.MkScenario
         { Scenario.Type.description = description,
-          Scenario.Type.start = Start.FromDecks settings (fmap (\(_, l, order, deck) -> Entrant.MkEntrant l (Text.lines (DeckList.render table Nothing deck)) order) seats) starter chooser,
+          Scenario.Type.start = Start.FromDecks settings (fmap (\(_, l, order, deck) -> Entrant.MkEntrant l (Text.lines (DeckList.render registry Nothing deck)) order) seats) starter chooser,
           Scenario.Type.timeline = timeline,
           Scenario.Type.final = Seq.empty
         }

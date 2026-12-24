@@ -75,7 +75,9 @@ import qualified Parun.Web.History as History
 import qualified Parun.Web.Replay as Replay
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
-spec s registry = Spec.describe s "Record" $ do
+spec s known = Spec.describe s "Record" $ do
+  -- Its decks are cards made by name alone, so their replays' must be too.
+  let registry = Registry.withPrintings PrintingTable.empty known
   Spec.it s "a recorded bot game replays clean to the same result" $ do
     matchup <- BotSpec.sevens s registry
     let (outcome, timeline) = recorded bots matchup
@@ -110,7 +112,7 @@ spec s registry = Spec.describe s "Record" $ do
     matchup <- BotSpec.sevens s registry
     let played = Game.run Program.foldProgramM (S.fixtureRegistry []) GameSettings.plain Limits.standard [Record.recording labels sink] bots (S.seeded 1) Map.empty (Just S.bob) matchup
         (outcome, (timeline, _)) = State.runState played (Seq.empty, Nothing)
-        scenario = roundTrip (Record.scenario PrintingTable.empty Text.empty GameSettings.plain (Just S.bob) (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
+        scenario = roundTrip (Record.scenario noPrintings Text.empty GameSettings.plain (Just S.bob) (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
         picking e = case e of
           GameEvent.PickedToChooseStarter {} -> True
           _ -> False
@@ -136,7 +138,7 @@ spec s registry = Spec.describe s "Record" $ do
   Spec.it s "a game the web client keeps replays to the state it ended in" $ do
     matchup <- BotSpec.sevens s registry
     let (outcome, timeline) = recorded bots matchup
-        file = Command.rendered (Record.scenario PrintingTable.empty Text.empty GameSettings.plain Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
+        file = Command.rendered (Record.scenario noPrintings Text.empty GameSettings.plain Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, GraveyardOrder.Indifferent, deck)) matchup) timeline)
         kept = History.recordOf 0 0 (Text.pack "build") [] Nothing (Ending.MkFinished (Ending.MkEnding Ending.MkWon [] file Seq.empty S.alice False []))
     case (outcome, kept) of
       (Right (_, final), Just (game, stored)) -> do
@@ -417,7 +419,7 @@ savedWith = savedUnder GameSettings.plain
 
 -- savedWith's scenario of a game played under these options and format.
 savedUnder :: (Stack.HasCallStack) => GameSettings.GameSettings -> Map.Map PlayerId.PlayerId GraveyardOrder.GraveyardOrder -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> Seq.Seq Timed.Timed -> Scenario.Type.Scenario
-savedUnder settings orders matchup timeline = roundTrip (Record.scenario PrintingTable.empty Text.empty settings Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) timeline)
+savedUnder settings orders matchup timeline = roundTrip (Record.scenario noPrintings Text.empty settings Nothing (fmap (\(pid, deck) -> (pid, Record.labelOf labels pid, Map.findWithDefault GraveyardOrder.Indifferent pid orders, deck)) matchup) timeline)
 
 -- A scenario as its file reads back.
 roundTrip :: (Stack.HasCallStack) => Scenario.Type.Scenario -> Scenario.Type.Scenario
@@ -425,3 +427,7 @@ roundTrip scenario = Either.either (error . Text.unpack) id (Codec.decode Codec.
 
 labels :: Map.Map PlayerId.PlayerId Label.Label
 labels = Map.fromList [(S.alice, Label.MkLabel (Text.pack "alice")), (S.bob, Label.MkLabel (Text.pack "bob"))]
+
+-- A registry whose printing table is empty, for lists naming cards alone.
+noPrintings :: Registry.Registry Maybe
+noPrintings = S.fixtureRegistry []

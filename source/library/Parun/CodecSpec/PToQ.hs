@@ -100,7 +100,9 @@ import qualified Parun.Codec.PreventAllDamageSpec
 import qualified Parun.Codec.PreventNextDamageSpec
 import qualified Parun.Codec.PreventionRiderSpec
 import qualified Parun.Codec.PreventionSpec
+import qualified Parun.Codec.PrintedCardSpec
 import qualified Parun.Codec.PrintedReplacementSpec
+import qualified Parun.Codec.PrintedTextsSpec
 import qualified Parun.Codec.PrintingIdSpec
 import qualified Parun.Codec.PrintingSpec
 import qualified Parun.Codec.PrintingTableSpec
@@ -219,7 +221,9 @@ spec s = do
   Parun.Codec.PreventionRiderSpec.spec s
   Parun.Codec.PreventionSpec.spec s
   Parun.Codec.PreventNextDamageSpec.spec s
+  Parun.Codec.PrintedCardSpec.spec s
   Parun.Codec.PrintedReplacementSpec.spec s
+  Parun.Codec.PrintedTextsSpec.spec s
   Parun.Codec.PrintingIdSpec.spec s
   Parun.Codec.PrintingSpec.spec s
   Parun.Codec.ProducedTypeSpec.spec s
