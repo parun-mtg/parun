@@ -3548,6 +3548,7 @@ library
     Parun.Types.ForbiddenPayment
     Parun.Types.ForEach
     Parun.Types.ForEachNumber
+    Parun.Types.Foreseen
     Parun.Types.Format
     Parun.Types.FreeCast
     Parun.Types.FromAnywhere

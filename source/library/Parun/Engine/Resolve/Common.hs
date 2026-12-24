@@ -1381,6 +1381,33 @@ canEnter resolving source controller legal entry target g =
       refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
    in not barred && not staysPut && not refused && not hostless
 
+-- CR 608.2d: may an Effect.Search naming no library, which is a card's "put"
+-- rather than a search (CR 701.23b), offer the card? Not where it would put it
+-- onto the battlefield and it can't enter (canEnter), under the player the card
+-- names or else the searcher (CR 110.2a). A search of a library finds the card
+-- all the same (CR 701.23a), and so does a put attached to a fixed host:
+-- Danitha, Benalia's Hope's ruling (2022-09-09) lets a card that can't be
+-- attached to her be chosen. Shared by the Search arm and effectIsImpossible, so
+-- the offer and the pick cannot disagree. The scenario
+-- cr-608-2d-swift-warkite-under-grafdiggers-cage-offers-only-the-hand-s-creature
+-- proves it.
+mayBePut ::
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  PlayerId.PlayerId ->
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  Set.Set Zone.Zone ->
+  SearchDestination.SearchDestination ->
+  Maybe EntryController.EntryController ->
+  PlayerId.PlayerId ->
+  ObjectId.ObjectId ->
+  GameState.GameState ->
+  Bool
+mayBePut resolving source controller legal zones destination under searcher oid gs =
+  let riders = EntryRiders.defaultValue {EntryRiders.under = Maybe.fromMaybe (EntryController.Instructed (PlayerRef.Specific searcher)) under}
+      puts = Foldable.elem destination [SearchDestination.Battlefield, SearchDestination.BattlefieldTapped]
+   in Set.member Zone.Library zones || not puts || canEnter resolving source controller legal riders oid gs
+
 -- CR 608.2d: the view with Filter.View.canEnterBattlefield answered, canEnter
 -- asked with the default riders under each player still in the game.
 asEntrant ::
@@ -4636,9 +4663,11 @@ effectIsImpossible asked resolving source controller legal gs effect =
         --
         -- Naming no library, it is a card's "put" from a hand or graveyard
         -- rather than a search (CR 701.23b), so one that must take a card is
-        -- impossible where none matches. The scenario
+        -- impossible where none matches or none that does can enter (mayBePut). The
+        -- scenarios
         -- cr-608-2d-nahiri-the-lithomancer-offers-no-equipment-from-an-empty-hand-and-graveyard
-        -- proves it. Not judged where the filter reads a slot a sibling
+        -- and cr-608-2d-dread-tiller-under-worms-of-the-earth-offers-no-put
+        -- prove them. Not judged where the filter reads a slot a sibling
         -- instruction has yet to bind, a regression fence: Nissa of Shadowed
         -- Boughs binds her number of lands a clause ahead.
         Effect.Search payload ->
@@ -4650,8 +4679,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
                   ref -> named ref
                 pure (searcher, owner)
               forbidden (searcher, owner) = PlayerEffect.prohibitsSearching searcher owner controller gs
-              matching owner zone = filter (\oid -> Filter.matches context (Projection.viewOfObject oid gs) (Search.filter payload)) (Game.cardsIn zone owner gs)
-              nothingToPut (_, owner) = Foldable.all (Foldable.null . matching owner) (Search.zones payload)
+              puttable searcher oid = Filter.matches context (Projection.viewOfObject oid gs) (Search.filter payload) && mayBePut resolving source controller legal (Search.zones payload) (Search.destination payload) (Search.under payload) searcher oid gs
+              nothingToPut (searcher, owner) = Foldable.all (\zone -> not (Foldable.any (puttable searcher) (Game.cardsIn zone owner gs))) (Search.zones payload)
               mustPut = not (Search.upTo payload) && Foldable.any positive (Search.quantity payload)
               judged = Foldable.all bound (Map.keys (Slots.filterSlotsOf (Search.filter payload)))
            in not (Search.outsideTheGame payload)

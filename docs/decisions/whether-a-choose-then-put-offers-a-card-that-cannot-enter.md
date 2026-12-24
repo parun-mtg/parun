@@ -23,5 +23,8 @@
   A put's own pick made in a `BindObjects` says `"act": "PutOntoBattlefield"`:
   `data/cards/turntimber-symbiosis-turntimber-serpentine-wood.json` and
   `data/cards/rootweaver-druid.json`, proved by
-  `turntimber-symbiosis-offers-no-creature-card-worms-of-the-earth-bars`.
-- **Issue**: #12663, #15498, #15557, #15681.
+  `turntimber-symbiosis-offers-no-creature-card-worms-of-the-earth-bars`; one made in a
+  `Search` that names no library is held to it by
+  `Parun.Engine.Resolve.Common.mayBePut`, proved by
+  `cr-608-2d-swift-warkite-under-grafdiggers-cage-offers-only-the-hand-s-creature`.
+- **Issue**: #12663, #15498, #15557, #15681, #15777.
