@@ -339,6 +339,8 @@ lastKnownFrom gs oid obj =
         -- CR 400.7d's cost record.
         (Object.paidCosts obj)
         (Object.castUsing obj)
+        -- CR 601.2a's origin, for the same reason.
+        (Object.castFrom obj)
         -- CR 702.47a's record, for the same reason.
         (Object.spliced obj)
         -- CR 115.1's targets, read while the spell is still on the stack.

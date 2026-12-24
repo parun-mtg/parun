@@ -11,6 +11,7 @@ import qualified Parun.Codec.AttackTarget as AttackTarget
 import qualified Parun.Codec.Binding as Binding
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.CardName as CardName
+import qualified Parun.Codec.CastOrigin as CastOrigin
 import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.ContinuousEffect as ContinuousEffect
 import qualified Parun.Codec.ControlClock as ControlClock
@@ -70,6 +71,7 @@ codec =
       <*> Fields.required "protector" (Common.maybe PlayerId.codec) LastKnown.protector
       <*> Fields.defaulted "paidCosts" Map.empty (Common.keyedList (Common.keyValue Keyword.codec (Common.keyedList (Common.keyValue KeywordInstance.codec Common.natural)))) LastKnown.paidCosts
       <*> Fields.defaulted "castUsing" Nothing (Common.maybe Keyword.codec) LastKnown.castUsing
+      <*> Fields.defaulted "castFrom" Nothing (Common.maybe CastOrigin.codec) LastKnown.castFrom
       <*> Fields.defaulted "spliced" Seq.empty (Common.seq PrintingId.codec) LastKnown.spliced
       <*> Fields.defaulted "targets" Map.empty (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) LastKnown.targets
       <*> Fields.defaulted "enteredUsing" Nothing (Common.maybe Keyword.codec) LastKnown.enteredUsing

@@ -1872,6 +1872,9 @@ lastKnownView peers oid gs lastKnown =
           Filter.putter = Nothing,
           Filter.paidCosts = LastKnown.paidCosts lastKnown,
           Filter.castUsing = LastKnown.castUsing lastKnown,
+          -- CR 601.2a / 608.2h: `castFromPileOf` and `castBy` keep the snapshot's
+          -- Nothing, no card asking them of a departed object.
+          Filter.castFrom = LastKnown.castFrom lastKnown,
           Filter.enteredUsing = LastKnown.enteredUsing lastKnown,
           -- CR 601.2h / 608.2h: what was spent to cast it, as it left -- a
           -- countered spell's still counts (Muse Seeker's ruling).

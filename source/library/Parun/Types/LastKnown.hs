@@ -12,6 +12,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Binding as Binding
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlClock as ControlClock
@@ -248,6 +249,11 @@ data LastKnown = MkLastKnown
     -- data/scenarios/karai-future-of-the-foot-still-returns-the-card-to-the-
     -- battlefield-after-she-dies.json is the proof.
     castUsing :: !(Maybe Keyword.Keyword),
+    -- | CR 601.2a / 608.2h: the zone it, or the spell that became it (CR 400.7d),
+    -- was cast from -- Object.castFrom as it left.
+    -- data/scenarios/emrakul-the-world-anew-takes-no-damage-from-a-gone-permanent-cast-this-turn.json
+    -- is the proof.
+    castFrom :: !(Maybe CastOrigin.CastOrigin),
     -- | CR 702.47a / 608.2h: the cards spliced onto the spell it was --
     -- Object.spliced as it left, which CR 702.47e strips from what follows but
     -- not from what the spell was; Minamo's Meddling's scenario proves it.

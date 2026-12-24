@@ -571,6 +571,7 @@ lastKnownRiderSpec s registry =
                     LastKnown.protector = Nothing,
                     LastKnown.paidCosts = Map.empty,
                     LastKnown.castUsing = Nothing,
+                    LastKnown.castFrom = Nothing,
                     LastKnown.spliced = Seq.empty,
                     LastKnown.targets = Map.empty,
                     LastKnown.enteredUsing = Nothing,
