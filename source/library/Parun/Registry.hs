@@ -412,7 +412,7 @@ readRoot root = do
   traverse (\path -> fmap ((,) path) (ByteString.readFile path)) paths
 
 -- 'loadRoot''s answer from a bundle of the root's card files rather than the
--- directory: each file's name beneath the root and its bytes, each followed by
+-- directory: each file's name beneath the root and its JSON, each followed by
 -- a NUL, as script/build-web.sh packs data/cards. The web client reads one
 -- file where a directory would cost it a WASI round trip and a Handle per
 -- card. Files are parsed as lazily as 'loadRoot''s, and a trailing name with

@@ -27,18 +27,22 @@ pack() {
 }
 
 # The cards as four bundles (Parun.Registry.bundlePaths) of equal count, in
-# path order, into $staging.
+# path order, into $staging. Whitespace outside strings is dropped: gzip's
+# window is too short to squeeze the indentation out. Only that, not a parse
+# and a print, so every token stays as written.
 bundle_cards() {
   find data/cards -name '*.json' | LC_ALL=C sort > "$staging/cards"
-  local slice k card
+  local slice k
   slice=$(( ($(wc -l < "$staging/cards") + 3) / 4 ))
   split -l "$slice" -d -a 1 "$staging/cards" "$staging/slice-"
   for k in 0 1 2 3; do
     touch "$staging/slice-$k"
-    while read -r card; do
-      printf '%s\0' "${card##*/}"
-      cat "$card"
-      printf '\0'
-    done < "$staging/slice-$k" > "$staging/cards-$k.bundle"
+    node -e '
+const fs = require("fs");
+const [list, bundle] = process.argv.slice(1);
+const cards = fs.readFileSync(list, "utf8").split("\n").filter((card) => card !== "");
+const compact = (json) => json.replace(/("(?:[^"\\]|\\.)*")|[ \t\r\n]+/g, "$1");
+fs.writeFileSync(bundle, cards.map((card) => `${card.split("/").pop()}\0${compact(fs.readFileSync(card, "utf8"))}\0`).join(""));
+' "$staging/slice-$k" "$staging/cards-$k.bundle"
   done
 }
