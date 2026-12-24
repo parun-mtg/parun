@@ -1,0 +1,96 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Cursed Totem",
+            "label": "totem",
+            "ready": true
+          },
+          {
+            "card": "Cursed Totem",
+            "label": "totem2",
+            "ready": true
+          },
+          {
+            "card": "Krark-Clan Ironworks",
+            "label": "ironworks",
+            "ready": true
+          },
+          {
+            "card": "Tolarian Academy",
+            "label": "academy",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Kozilek, Butcher of Truth",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g Tolarian Academy and Krark-Clan Ironworks come to nine without Llanowar Elves",
+  "note": "The board beside this one without Llanowar Elves.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $ironworks",
+            "ActivateManaAbility $academy"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
