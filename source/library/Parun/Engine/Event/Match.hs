@@ -1478,9 +1478,10 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- 603.10's sample, so a recipient the damage killed still answers. Scenario
       -- acidic-dagger-triggers-for-a-non-wall-creature-the-damage-killed.
       -- The qualifier reads the damage dealt TO IT at Binding.eventAmount, so
-      -- Taii Wakeen's "equal to that creature's toughness" compares the two on
-      -- that same sample. Scenario
-      -- taii-wakeen-draws-for-damage-equal-to-toughness-not-less-or-more.
+      -- Taii Wakeen's "equal to that creature's toughness" compares the two,
+      -- the toughness being the one the damage met (Count.withDealtToughness).
+      -- Scenarios taii-wakeen-draws-for-damage-equal-to-toughness-not-less-or-more
+      -- and taii-wakeen-compares-wither-damage-with-the-toughness-before-its-counters.
       --
       -- IsTarget in the qualifier asks whether the SOURCE aimed at it as it dealt
       -- the damage (DamageEvent.dealtByTargets), Imodane, the Pyrohammer's "deals
@@ -1504,7 +1505,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
               DamageRecipient.Permanent cardType qualifier ->
                 let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount (toInteger amount) (Filter.boundAmounts bearerContext)}
                  in Set.member cardType (DamageEvent.recipientCardTypes ev)
-                      && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board atEvent gs oid)) (Recipient.objectOf target)
+                      && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.withDealtToughness ev (Count.lastZoned gs oid view)) qualifier) (Event.Binding.postEventView board atEvent gs oid)) (Recipient.objectOf target)
    in case cond of
         TriggerCondition.Enters t -> enters bearerContext board atEvent gs bearer you t event
         -- CR 603.2b: this step began, on a turn the scope admits, and -- for a card

@@ -21,6 +21,7 @@ import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
+import qualified Parun.Types.OwedDraw as OwedDraw
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Removal as Removal
@@ -42,6 +43,10 @@ data Scratch = MkScratch
     -- arrivals of the Event.arrivingTogether scope under way, arranged by their
     -- owners when it ends. Nothing outside one.
     arrivals :: !(Maybe (Seq.Seq Arrival.Arrival)),
+    -- | CR 121.7: the draws replacements put in place of parts of the event
+    -- under way (Event.holdingDraws), made once the rest of it has happened.
+    -- Nothing outside one.
+    owedDraws :: !(Maybe (Seq.Seq OwedDraw.OwedDraw)),
     -- | CR 118.12: the instructions running are the "[do something]" a later
     -- clause's "If [a player] does" reads, so a cost paid on resolution rather
     -- than an effect (Event.payingOnResolution). False outside one.

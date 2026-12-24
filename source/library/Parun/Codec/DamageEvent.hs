@@ -52,5 +52,6 @@ codec =
       <*> Fields.defaulted "causeTargets" Map.empty (Common.textMap SlotName.unwrap (Right . SlotName.MkSlotName) (Common.set Recipient.codec)) DamageEvent.causeTargets
       <*> Fields.defaulted "recipientCardTypes" Set.empty (Common.set CardType.codec) DamageEvent.recipientCardTypes
       <*> Fields.defaulted "recipientController" Nothing (Common.maybe PlayerId.codec) DamageEvent.recipientController
+      <*> Fields.defaulted "recipientToughness" Nothing (Common.maybe Common.integer) DamageEvent.recipientToughness
       <*> Fields.required "kind" DamageKind.codec DamageEvent.kind
       <*> Fields.defaulted "unpreventable" False Common.boolean DamageEvent.unpreventable

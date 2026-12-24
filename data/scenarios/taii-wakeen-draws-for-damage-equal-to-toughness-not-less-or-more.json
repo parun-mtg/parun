@@ -62,7 +62,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 603.2: Taii Wakeen, Perfect Shot draws once for Pyroclasm's 2 damage to a 2-toughness creature, not for a 1- or 3-toughness one",
-  "note": "One damage event hits four creatures; only Grizzly Bears' toughness equals the 2 it was dealt. Taii's own 3 toughness is the other non-match. The Bears die before the trigger is put on the stack, so the toughness is read as the damage left it (CR 603.10).",
+  "note": "One damage event hits four creatures; only Grizzly Bears' toughness equals the 2 it was dealt. Taii's own 3 toughness is the other non-match. The Bears die before the trigger is put on the stack, so the toughness is read as the damage was dealt (CR 120.4b).",
   "timeline": [
     {
       "do": {

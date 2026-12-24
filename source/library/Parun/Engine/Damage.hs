@@ -1207,7 +1207,7 @@ settleExcess board events =
 -- `settle` is Event.drawSeries', for the draws Lich makes in place of a gain
 -- the batch causes (CR 614.11a).
 applyDamage :: Settle.Settle -> [DamageEvent.DamageEvent] -> Game.Type.Game [DamageEvent.DamageEvent]
-applyDamage settle events = do
+applyDamage settle events = Event.holdingDraws settle $ do
   (dealt, gains) <- Event.simultaneously (processDamage settle events)
   recordLifelinkGains gains
   pure dealt
@@ -1233,7 +1233,13 @@ processDamage settle events = do
       -- CR 120.3's recipient card types and controller stamped too, read off
       -- the same board, so a later "dealt damage to another creature" or "an
       -- opponent controlled" reads what it was.
-      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board)}) (settleExcess board resolved)
+      survivors = fmap (\ev -> ev {DamageEvent.recipientCardTypes = Projection.damagedCardTypes board (DamageEvent.target ev), DamageEvent.recipientController = Recipient.objectOf (DamageEvent.target ev) >>= (\x -> Projection.controllerOf x board), DamageEvent.recipientToughness = toughnessOf ev}) (settleExcess board resolved)
+      -- CR 120.4b: read before `counterResults` lowers it:
+      -- docs/decisions/when-a-damage-trigger-reads-the-damaged-creatures-toughness.md.
+      toughnessOf ev = do
+        oid <- Recipient.objectOf (DamageEvent.target ev)
+        Monad.guard (Set.member CardType.Creature (Projection.damagedCardTypes board (DamageEvent.target ev)))
+        Projection.toughnessOf oid board
       -- CR 120.3e: mark the damage. CR 120.3d's alternative -- the -1/-1 counters
       -- a wither and/or infect source's damage causes instead -- is in
       -- `counterResults` below rather than here, since it goes through
@@ -1552,9 +1558,9 @@ processDamage settle events = do
   -- Through Event.resolveLifeGain, CR 614.1's funnel for the class, and the
   -- SETTLED amount is what moves the total and what the record names.
   --
-  -- `settle` runs between Lich's draws in a gain's place (CR 614.11a), and
-  -- drains the batch's own queued rewrites with the first: CR 120.4b's
-  -- replacements are done before CR 120.4c's gain. data/scenarios/replacement's
+  -- Lich's draws in a gain's place wait for the rest of the event (CR 121.7,
+  -- Event.holdingDraws). `settle` then runs between them (CR 614.11a), and
+  -- drains the batch's own queued rewrites with the first. data/scenarios/replacement's
   -- cr-614-11a-forbidden-crypt-s-loss-meets-lich-s-mirror-between-lifelink-draws
   -- and cr-120-4b-kill-suit-cultist-s-destruction-lands-before-lich-s-lifelink-draws
   -- prove both.
@@ -1887,5 +1893,4 @@ dealCombatDamage settle = do
 dealWave :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> Game.Type.Game ()
 dealWave settle assigns = do
   assignment <- gatherCombatDamage assigns
-  (_, gains) <- Event.simultaneously (processDamage settle (Replacement.oneEventPerRecipient assignment))
-  recordLifelinkGains gains
+  Monad.void (applyDamage settle (Replacement.oneEventPerRecipient assignment))

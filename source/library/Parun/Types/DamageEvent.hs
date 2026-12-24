@@ -136,6 +136,10 @@ data DamageEvent = MkDamageEvent
     -- with recipientCardTypes; Nothing for a player (Rith, Liberated
     -- Primeval's "an opponent controlled").
     recipientController :: Maybe PlayerId.PlayerId,
+    -- | CR 120.4b: a creature recipient's toughness as this damage was dealt,
+    -- before its results (CR 120.4c), stamped with recipientCardTypes; Nothing
+    -- for any other recipient (Taii Wakeen, Perfect Shot).
+    recipientToughness :: Maybe Integer,
     -- | CR 510 vs CR 608: combat damage or not. Set at deal time -- Damage tags
     -- Combat, Resolve's DealDamage tags Noncombat. Read by Replacement.applies's
     -- DamageR arm (CR 615.1's damage pattern).

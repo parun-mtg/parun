@@ -654,6 +654,7 @@ blankScratch =
   Scratch.MkScratch
     { Scratch.enteringTogether = Nothing,
       Scratch.arrivals = Nothing,
+      Scratch.owedDraws = Nothing,
       Scratch.payingOnResolution = False,
       Scratch.causing = Nothing,
       Scratch.removing = Nothing,

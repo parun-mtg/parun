@@ -199,6 +199,7 @@ import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OrTapped as OrTapped
+import qualified Parun.Types.OwedDraw as OwedDraw
 import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayToEnter as PayToEnter
 import qualified Parun.Types.PayToEnterBy as PayToEnterBy
@@ -3243,10 +3244,11 @@ apply settle batch applied batchPrevented candidate event =
       -- instruction, which Quantum Riddler and Alms Collector reach (CR 616.2),
       -- one card at a time (CR 121.2), each draw replaceable in its own right but
       -- never by this row again (CR 614.5): a Words of Worship gain stands.
-      -- Caused as substitutedCause says, of the gain's cause.
+      -- Caused as substitutedCause says, of the gain's cause. Held for the rest
+      -- of an event the gain is part of (CR 121.7, holdingDraws).
       LifeGainRewrite.DrawInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
-        Caused.causedBy (Caused.substitutedCause candidate cause) (drawInstruction settle DrawKind.Other (Step.spentWith candidate applied) pid n)
+        oweDraw settle (OwedDraw.MkOwedDraw pid n (Caused.substitutedCause candidate cause) (Step.spentWith candidate applied))
         pure Nothing
       -- CR 614.6 with CR 119.3: Tainted Remedy's "loses that much life
       -- instead", LifeLossRewrite.GainInstead's arm the other direction. The
@@ -6777,6 +6779,43 @@ drawInstructionReturning settle first spent pid n = do
   case outcome >>= Replacement.asPerformed PlayerInstruction.DrawCards of
     Nothing -> pure (False, [])
     Just (drawer, count) -> (,) (count == n) <$> drawSeries first settle applied drawer count
+
+-- CR 121.7: run `body`, one event, holding the draws a replacement puts in
+-- place of a part of it (oweDraw) until every other part has happened, then make
+-- them in turn order (CR 121.2c). The OUTERMOST scope wins, `arrivingTogether`'s
+-- posture. The board is filed first (Trigger.fileBoards), so an ability the
+-- event triggered is judged before the draws change it: a regression fence, kept
+-- because CR 603.4 states it.
+--
+-- To go OUTSIDE the event's `simultaneously`, or the draws join its group. The
+-- scenario cr-121-7-lich-s-lifelink-draws-wait-for-the-same-damage-s-life-loss
+-- proves both, and
+-- cr-121-7-lich-s-draws-wait-for-a-teammate-s-life-gain-from-the-same-instruction
+-- the hold for a gain.
+holdingDraws :: Settle.Settle -> Game.Type.Game a -> Game.Type.Game a
+holdingDraws settle body = do
+  let hold owed g = g {GameState.scratch = (GameState.scratch g) {Scratch.owedDraws = owed}}
+  open <- State.gets (Maybe.isJust . Scratch.owedDraws . GameState.scratch)
+  if open
+    then body
+    else do
+      State.modify' (hold (Just Seq.empty))
+      result <- body
+      owed <- State.gets (foldMap Foldable.toList . Scratch.owedDraws . GameState.scratch)
+      State.modify' (hold Nothing)
+      Monad.unless (Foldable.null owed) $ do
+        State.modify' Trigger.fileBoards
+        gs <- State.get
+        Foldable.for_ (Replacement.bySeat gs (Just . OwedDraw.player) owed) (oweDraw settle)
+      pure result
+
+-- CR 121.7: make this draw, or hold it for the event under way (holdingDraws).
+oweDraw :: Settle.Settle -> OwedDraw.OwedDraw -> Game.Type.Game ()
+oweDraw settle draw = do
+  held <- State.gets (Scratch.owedDraws . GameState.scratch)
+  case held of
+    Just owed -> State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.owedDraws = Just (owed |> draw)}})
+    Nothing -> Caused.causedBy (OwedDraw.cause draw) (drawInstruction settle DrawKind.Other (OwedDraw.spent draw) (OwedDraw.player draw) (OwedDraw.count draw))
 
 -- `spent` is for a draw of an instruction (CR 614.5): the rows that already had
 -- their opportunity at the instruction, or at the event it replaces.

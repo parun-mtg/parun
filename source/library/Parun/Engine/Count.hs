@@ -1243,7 +1243,7 @@ snapshotView viewOf context gs shape event = case event of
             DamageRecipient.Permanent cardType qualifier ->
               let dealtContext = Filter.dealtTargetsContext (DamageEvent.dealtByTargets dealt) context {Filter.boundAmounts = Map.insert Binding.eventAmount (toInteger (DamageEvent.amount dealt)) (Filter.boundAmounts context)}
                   admits view = Set.member cardType (Filter.cardTypes view) && Filter.matches dealtContext view qualifier
-               in Foldable.any (admits . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
+               in Foldable.any (admits . withDealtToughness dealt . dealtToView dealt) (Game.damagedObject event >>= orLastKnown viewOf gs)
        in if Foldable.all (== DamageEvent.kind dealt) kind && Foldable.any admitted (Game.damageRecipient event)
             then Just (Filter.dealtByView dealt)
             else Nothing
@@ -1656,6 +1656,12 @@ dealtToView ev view =
       Filter.dealtDamageThisTurn = [ev],
       Filter.dealtDamageBeforeThisTurn = []
     }
+
+-- CR 120.4b: a damaged creature with the toughness it had as it was dealt this
+-- damage, before wither's or infect's counters (CR 120.4c):
+-- docs/decisions/when-a-damage-trigger-reads-the-damaged-creatures-toughness.md.
+withDealtToughness :: DamageEvent.DamageEvent -> Filter.View -> Filter.View
+withDealtToughness ev view = view {Filter.toughness = Foldable.asum [DamageEvent.recipientToughness ev, Filter.toughness view]}
 
 -- CR 120.1a: the card types a permanent can be dealt damage as.
 damageableCardTypes :: Set.Set CardType.CardType

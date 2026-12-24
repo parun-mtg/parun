@@ -1616,6 +1616,8 @@ library
     Parun.Codec.OutsideObjectSpec
     Parun.Codec.OutsidePick
     Parun.Codec.OutsidePickSpec
+    Parun.Codec.OwedDraw
+    Parun.Codec.OwedDrawSpec
     Parun.Codec.OwnedZone
     Parun.Codec.OwnedZoneSpec
     Parun.Codec.OwnPrice
@@ -3829,6 +3831,7 @@ library
     Parun.Types.OutsideDestination
     Parun.Types.OutsideObject
     Parun.Types.OutsidePick
+    Parun.Types.OwedDraw
     Parun.Types.OwnedZone
     Parun.Types.OwnershipChange
     Parun.Types.OwnPrice

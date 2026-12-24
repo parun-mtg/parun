@@ -88,6 +88,7 @@ exist and on an entry the index misses.
 - [When a space sculptor's controller makes its other state-based choices](when-a-space-sculptors-controller-makes-its-other-state-based-choices.md)
 - [Whether "each creature and each planeswalker" reaches a permanent twice](whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md)
 - [How a life floor treats a loss in the same damage event](how-a-life-floor-treats-a-loss-in-the-same-damage-event.md)
+- [When a damage trigger reads the damaged creature's toughness](when-a-damage-trigger-reads-the-damaged-creatures-toughness.md)
 - [How teammates' life floors share one damage event](how-teammates-life-floors-share-one-damage-event.md)
 - [Whose counters a replacement of two putters' total changes](whose-counters-a-replacement-of-two-putters-total-changes.md)
 - [Whether a lifelink gain's replacement loss joins the damage's loss](whether-a-lifelink-gains-replacement-loss-joins-the-damages-loss.md)

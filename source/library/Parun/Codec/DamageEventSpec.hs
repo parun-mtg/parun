@@ -56,6 +56,7 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.causeTargets = Map.empty,
           DamageEvent.recipientCardTypes = Set.empty,
           DamageEvent.recipientController = Nothing,
+          DamageEvent.recipientToughness = Nothing,
           DamageEvent.kind = DamageKind.Combat,
           DamageEvent.unpreventable = False
         }
@@ -90,10 +91,11 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.causeTargets = Map.singleton (SlotName.MkSlotName (Text.pack "target")) (Set.singleton (Recipient.ToCreature (ObjectId.MkObjectId 6))),
           DamageEvent.recipientCardTypes = Set.singleton CardType.Planeswalker,
           DamageEvent.recipientController = Just (PlayerId.MkPlayerId 3),
+          DamageEvent.recipientToughness = Just 6,
           DamageEvent.kind = DamageKind.Noncombat,
           DamageEvent.unpreventable = True
         }
-      " {\"source\":1,\"target\":{\"type\":\"ToPlaneswalker\",\"value\":5},\"amount\":4,\"excess\":1,\"dealtByInfect\":true,\"dealtByLifelink\":2,\"dealtFromZone\":\"Stack\",\"dealtByTargets\":{\"target\":[{\"type\":\"ToPlaneswalker\",\"value\":5}]},\"causeTargets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":6}]},\"recipientCardTypes\":[\"Planeswalker\"],\"recipientController\":3,\"kind\":\"Noncombat\",\"unpreventable\":true} "
+      " {\"source\":1,\"target\":{\"type\":\"ToPlaneswalker\",\"value\":5},\"amount\":4,\"excess\":1,\"dealtByInfect\":true,\"dealtByLifelink\":2,\"dealtFromZone\":\"Stack\",\"dealtByTargets\":{\"target\":[{\"type\":\"ToPlaneswalker\",\"value\":5}]},\"causeTargets\":{\"target\":[{\"type\":\"ToCreature\",\"value\":6}]},\"recipientCardTypes\":[\"Planeswalker\"],\"recipientController\":3,\"recipientToughness\":6,\"kind\":\"Noncombat\",\"unpreventable\":true} "
   -- Every dealtBy* rider at its default, which is what an event carrying none
   -- of them means.
   Spec.it s "an all-default value omits every optional key" $
@@ -122,6 +124,7 @@ spec s = Spec.describe s "Parun.Codec.DamageEvent" $ do
           DamageEvent.causeTargets = Map.empty,
           DamageEvent.recipientCardTypes = Set.empty,
           DamageEvent.recipientController = Nothing,
+          DamageEvent.recipientToughness = Nothing,
           DamageEvent.kind = DamageKind.Combat,
           DamageEvent.unpreventable = False
         }
