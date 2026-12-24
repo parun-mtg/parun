@@ -4,8 +4,8 @@
   transformed". Does a modal double-faced card, played, cast or put onto the
   battlefield with its back face up, do so? Does a permanent whose spell was
   cast transformed, or a token copying a transformed permanent?
-- **Rules**: CR 701.27a, 701.27h, 701.27j, 702.145b, 702.146b, 712.1, 712.3,
-  712.9, 712.10, 712.11a (CR of 2026-11-06). No rule defines the phrase.
+- **Rules**: CR 701.27a, 701.27h, 701.27j, 702.145b, 702.146b, 707.8a, 712.1,
+  712.3, 712.9, 712.10, 712.11a (CR of 2026-11-06). No rule defines the phrase.
   Corruption of Towashi's rulings of 2023-04-14 let only a transforming
   double-faced permanent enter transformed, with its back face up, and say
   that a modal one can't "even if they enter with their back faces up".
@@ -22,6 +22,7 @@
   only for a transforming permanent with its back face up.
 - **Site**: `Parun.Engine.Game.entersTransformed`. Proved by the scenarios
   `corruption-of-towashi-ignores-a-modal-double-faced-permanent-played-or-cast-back-face-up`,
-  `corruption-of-towashi-draws-for-a-modal-double-faced-card-returned-transformed`
-  and `corruption-of-towashi-draws-for-a-spell-cast-transformed`.
+  `corruption-of-towashi-draws-for-a-modal-double-faced-card-returned-transformed`,
+  `corruption-of-towashi-draws-for-a-spell-cast-transformed` and
+  `corruption-of-towashi-draws-for-a-token-copying-a-transformed-permanent-but-not-a-modal-one`.
 - **Issue**: #15547.
