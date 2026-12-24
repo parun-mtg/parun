@@ -27,6 +27,7 @@ import qualified Data.Set as Set
 import qualified Data.Word as Word
 import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword
@@ -62,6 +63,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LoopTrail as LoopTrail
@@ -209,7 +211,7 @@ digest gs =
       -- moves anything is read, and one that moves nothing holds no earlier
       -- turn's departed id it did not hold before.
       told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid)
-      departed = show (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held, Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
+      departed = show (fmap (\known -> known {LastKnown.perpetual = []}) (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held), Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
       rendered = shown <> departed
       ids = ranked objectIdTag rendered
       logs registers = (TurnRegisters.events registers, TurnRegisters.activationsThisTurn registers)
@@ -392,7 +394,9 @@ choiceKey here = renumber (StateDigest.objectRanks here) Map.empty . show
 -- keyed by one (GameState.exiledWith, GameState.enteredWith).
 canonicalStamps :: GameState.GameState -> ([ContinuousEffect.ContinuousEffect Card.Card], Map.Map ObjectId.ObjectId Object.Object, Acquisition.Acquisition -> Acquisition.Acquisition)
 canonicalStamps gs =
-  let rows = StoredEffects.continuousEffects (GameState.stored gs)
+  let -- When a perpetual effect began is read only by what a client remembers
+      -- of a hand (Parun.Engine.PlayerView.knownHand), so no card reads it.
+      rows = fmap Expiry.undated (StoredEffects.continuousEffects (GameState.stored gs))
       live obj = obj {Object.counterTimestamps = Map.filterWithKey (\kind _ -> Map.findWithDefault 0 kind (Object.counters obj) > 0) (Object.counterTimestamps obj)}
       objects = fmap live (GameState.objects gs)
       erased row = Foldable.any (supersedes row) rows

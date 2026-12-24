@@ -1307,6 +1307,106 @@ spec s registry = Spec.describe s "PlayerView" $ do
                 ([acting S.alice Move.Pass, acting S.bob (S.castAction (S.aliasRef "demystify") unassisted), acting S.bob Move.Pass] <> drawing <> exiling label)
         after <- traverse shown ["$first", "$second", "Elvish Spirit Guide#3"]
         Spec.assertEqWith s "one known of two held" (fmap (\gs -> (namesKnown S.alice gs, Foldable.length (Game.zoneMembers Zone.Hand S.bob gs))) after) (replicate 3 (["Elvish Spirit Guide"], 2))
+      -- Alice's Painter's Servant, naming blue, enters between the look and
+      -- the departure, and bob's Guides leave blue.
+      let servant script =
+            played
+              ( (stock S.alice)
+                  { Seat.hand = Seq.fromList [S.aliased "peek" (S.cardSetup "Peek"), S.aliased "servant" (S.cardSetup "Painter's Servant"), S.aliased "unsummon" (S.cardSetup "Unsummon")],
+                    Seat.manaPool = [blue, blue, blue, blue]
+                  }
+                  :| [ (stock S.bob)
+                         { Seat.hand = Seq.fromList [labelledCard (guide "seen"), S.aliased "mists" (S.cardSetup "Reach Through Mists")],
+                           Seat.library = Seq.fromList [labelledCard (guide "drawn"), S.cardSetup "Island"],
+                           Seat.battlefield = Seq.singleton (S.settled "returned" "Elvish Spirit Guide"),
+                           Seat.manaPool = [blue]
+                         }
+                     ]
+              )
+              ( [acting S.alice (casting "peek" [S.seatRef S.bob]), acting S.alice Move.Pass, acting S.bob Move.Pass]
+                  <> [acting S.alice (S.castAction (S.aliasRef "servant") Choices.none), acting S.alice Move.Pass, acting S.bob Move.Pass, acting S.alice (choosing "ChooseColor" "Blue")]
+                  <> script
+              )
+          exiledColors gs = fmap (\oid -> Projection.colorsOf oid gs) (Game.zoneMembers Zone.Exile S.bob gs)
+          green = Color.Green
+      Spec.it s "a Guide seen and one drawn since, turned blue: none is known, whichever is exiled" $ do
+        before <- servant drawing
+        Spec.assertEqWith s "the control: one known" (namesKnown S.alice before) ["Elvish Spirit Guide"]
+        after <- traverse (\label -> servant (drawing <> exiling label)) ["$seen", "Elvish Spirit Guide#3"]
+        Spec.assertEqWith s "the one exiled is blue" (fmap exiledColors after) (replicate 2 [Set.fromList [Color.Blue, green]])
+        Spec.assertEqWith s "the seen one and the drawn one" (fmap (namesKnown S.alice) after) [[], []]
+      Spec.it s "a Guide seen before it turned blue and one after: the one left looks the same, whichever is exiled" $ do
+        let returning = [acting S.alice (casting "unsummon" [S.aliasRef "returned"]), acting S.alice Move.Pass, acting S.bob Move.Pass]
+            colorsKnown gs = do
+              known <- Maybe.mapMaybe ObjectView.characteristics (knownTo S.alice gs)
+              Monad.guard (ProjectedCharacteristics.names known == Set.singleton (cardNamed "Elvish Spirit Guide"))
+              pure (ProjectedCharacteristics.colors known)
+        before <- servant returning
+        Spec.assertEqWith s "the control: two known, seen apart" (Set.fromList (colorsKnown before)) (Set.fromList [Set.singleton green, Set.fromList [Color.Blue, green]])
+        after <- traverse (\label -> servant (returning <> [acting S.alice Move.Pass] <> exiling label)) ["$seen", "Elvish Spirit Guide#3"]
+        Spec.assertEqWith s "one left" (fmap (Foldable.length . colorsKnown) after) [1, 1]
+        Spec.assertEqWith s "last seen alike" (Foldable.length (Set.fromList (fmap colorsKnown after))) 1
+      -- Bob's Volatile Rift perpetually pumps each Guide he draws, unseen.
+      let rift script =
+            played
+              ( (stock S.alice) {Seat.hand = Seq.fromList [S.aliased "peek" (S.cardSetup "Peek"), S.aliased "unsummon" (S.cardSetup "Unsummon")], Seat.manaPool = [blue, blue]}
+                  :| [ (stock S.bob)
+                         { Seat.hand = Seq.fromList (fmap (\label -> S.aliased label (S.cardSetup "Reach Through Mists")) ["mists", "more"]),
+                           Seat.library = Seq.fromList (fmap S.cardSetup ["Elvish Spirit Guide", "Elvish Spirit Guide", "Island"]),
+                           Seat.battlefield = Seq.fromList [S.settled "rift" "Volatile Rift", S.settled "returned" "Elvish Spirit Guide"],
+                           Seat.manaPool = [blue, blue]
+                         }
+                     ]
+              )
+              ([acting S.alice Move.Pass] <> script)
+          -- The spell resolves, then the Rift's trigger.
+          pumped ref choices = [acting S.bob (S.castAction (S.aliasRef ref) choices), acting S.bob Move.Pass, acting S.alice Move.Pass, acting S.alice Move.Pass, acting S.bob Move.Pass]
+          powersExiled gs = fmap (\oid -> Projection.powerOf oid gs) (Game.zoneMembers Zone.Exile S.bob gs)
+      Spec.it s "a Guide seen pumped and one pumped alike since: none is known, whichever is exiled" $ do
+        after <- traverse (\label -> rift (pumped "mists" Choices.none <> [acting S.alice (casting "peek" [S.seatRef S.bob]), acting S.alice Move.Pass, acting S.bob Move.Pass, acting S.alice Move.Pass] <> pumped "more" unassisted <> [acting S.alice Move.Pass] <> exiling label)) ["Elvish Spirit Guide#2", "Elvish Spirit Guide#3"]
+        Spec.assertEqWith s "the one exiled is pumped" (fmap powersExiled after) [[Just 4], [Just 4]]
+        Spec.assertEqWith s "the seen one and the other" (fmap (filter (== "Elvish Spirit Guide") . namesKnown S.alice) after) [[], []]
+      Spec.it s "a Guide seen unchanged is known still as one pumped before leaves" $ do
+        after <- traverse (\label -> rift (pumped "mists" Choices.none <> [acting S.alice (S.castAction (S.aliasRef "unsummon") Choices.none), acting S.alice Move.Pass, acting S.bob Move.Pass, acting S.alice Move.Pass] <> exiling label)) ["Elvish Spirit Guide#2", "Elvish Spirit Guide#3"]
+        Spec.assertEqWith s "the pumped one, then the seen one" (fmap (namesKnown S.alice) after) [["Elvish Spirit Guide"], []]
+      -- Bob's Piker perpetually costs {1} more for alice's Lumbering Lightshield
+      -- before her Peek shows it; her Servant then turns it blue, and bob draws
+      -- its twin.
+      Spec.it s "a Piker seen perpetually changed is known still as its twin leaves, blue or not" $ do
+        let throughTurn number = do
+              now <- State.gets (TurnRegisters.turnNumber . GameState.turn)
+              Monad.when (now <= number) (Engine.runStep *> throughTurn number)
+            land = Just . S.aliasRef
+            paying choices sources = choices {Choices.manaSources = Seq.fromList sources}
+            resolving = [acting S.alice Move.Pass, acting S.bob Move.Pass]
+            entering = [acting S.alice (S.castAction (S.aliasRef "servant") (paying Choices.none (fmap land ["p3", "p4"])))] <> resolving <> [acting S.alice (choosing "ChooseColor" "Blue")]
+            lightshield servants ref mana =
+              S.play
+                s
+                registry
+                ( S.board
+                    ( (stock S.alice)
+                        { Seat.hand = Seq.fromList [S.aliased "shield" (S.cardSetup "Lumbering Lightshield"), S.aliased "peek" (S.cardSetup "Peek"), S.aliased "servant" (S.cardSetup "Painter's Servant")],
+                          Seat.battlefield = Seq.fromList (S.settled "island" "Island" : fmap (\label -> S.settled label "Plains") ["p1", "p2", "p3", "p4"])
+                        }
+                        :| [ (stock S.bob)
+                               { Seat.battlefield = Seq.fromList (fmap (\label -> S.settled label "Mountain") ["m1", "m2", "m3"]),
+                                 Seat.hand = Seq.singleton (S.aliased "taxed" (S.cardSetup "Goblin Piker")),
+                                 Seat.library = Seq.fromList (S.cardSetup "Goblin Piker" : replicate 3 (S.cardSetup "Island"))
+                               }
+                           ]
+                    )
+                    S.alice
+                    S.precombatMain
+                )
+                ( S.turn 1 ([acting S.alice (S.castAction (S.aliasRef "shield") (paying Choices.none [land "p1", land "p2", Nothing]))] <> resolving <> resolving <> [acting S.alice (S.castAction (S.aliasRef "peek") (paying Choices.none {Choices.targets = Just [S.seatRef S.bob]} [land "island", Nothing]))] <> resolving <> (if servants then entering else []))
+                    <> S.turn 2 [acting S.bob (S.castAction ref (paying Choices.none mana))]
+                )
+                (throughTurn 2)
+        Foldable.for_ [False, True] $ \servants -> do
+          twin <- lightshield servants (S.namedRef "Goblin Piker" 2) [land "m1", land "m2", Nothing]
+          taxed <- lightshield servants (S.aliasRef "taxed") (fmap land ["m1", "m2", "m3"])
+          Spec.assertEqWith s ("the twin cast, then the one shown; the Servant out: " <> show servants) (fmap (namesKnown S.alice) [twin, taxed]) [["Goblin Piker"], []]
       Spec.it s "another printing leaving takes nothing from it" $ do
         base <- S.printingOf s registry "Elvish Spirit Guide"
         let printedAt set number = base {Printing.identity = Just (PrintingIdentity.MkPrintingIdentity (Text.pack set) (Text.pack number))}

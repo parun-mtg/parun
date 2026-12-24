@@ -3885,7 +3885,7 @@ expiryChildren :: (Applicative f) => StoredChildren f -> Expiry.Expiry -> f Expi
 expiryChildren c expiry = case expiry of
   Expiry.AtCleanup -> pure expiry
   Expiry.Never -> pure expiry
-  Expiry.Perpetual -> pure expiry
+  Expiry.Perpetual _began -> pure expiry
   Expiry.While (While.MkWhile you condition unbegun limit) -> fmap Expiry.While (While.MkWhile you <$> storedCondition c condition <*> traverse (storedObject c) unbegun <*> pure limit)
   Expiry.AtTurnOf _whose -> pure expiry
   Expiry.AtStepOf _stepOfSeats -> pure expiry

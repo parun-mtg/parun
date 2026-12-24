@@ -381,6 +381,9 @@ lastKnownFrom gs oid obj =
         (Binding.permanentRecord (Object.bindings obj))
         -- CR 106.7, asked while there is still a board to run its abilities on.
         (if Object.zone obj == Zone.Battlefield then Production.couldProduce gs oid else Set.empty)
+        -- Before Carry.perpetuate hands them to the new object, each forced so
+        -- the record keeps no board.
+        (let followers = Expiry.following oid gs in Foldable.foldl' (flip seq) followers followers)
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,
