@@ -145,7 +145,8 @@
                           "cards": {
                             "type": "InSlot",
                             "value": "exiled"
-                          }
+                          },
+                          "followsExiler": true
                         }
                       }
                     ]

@@ -79,7 +79,11 @@
                                   "type": "InSlot",
                                   "value": "toTap"
                                 },
-                                "tapped": "tapped"
+                                "tapped": "tapped",
+                                "tapper": {
+                                  "type": "InSlot",
+                                  "value": "player"
+                                }
                               }
                             },
                             {

@@ -101,6 +101,10 @@
                           "ref": {
                             "type": "InSlot",
                             "value": "chosen"
+                          },
+                          "tapper": {
+                            "type": "InSlot",
+                            "value": "thatPlayer"
                           }
                         }
                       }

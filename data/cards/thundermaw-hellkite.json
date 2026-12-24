@@ -52,47 +52,9 @@
                   {
                     "effects": [
                       {
-                        "type": "DealDamage",
+                        "type": "BindObjects",
                         "value": {
-                          "parts": [
-                            {
-                              "quantity": {
-                                "type": "Literal",
-                                "value": 1
-                              },
-                              "ref": {
-                                "type": "EachMatching",
-                                "value": {
-                                  "type": "And",
-                                  "value": [
-                                    {
-                                      "type": "HasCardType",
-                                      "value": "Creature"
-                                    },
-                                    {
-                                      "type": "HasKeyword",
-                                      "value": {
-                                        "type": "Flying"
-                                      }
-                                    },
-                                    {
-                                      "type": "HeldBy",
-                                      "value": {
-                                        "holder": "Controller",
-                                        "relation": "Opponent"
-                                      }
-                                    }
-                                  ]
-                                }
-                              }
-                            }
-                          ]
-                        }
-                      },
-                      {
-                        "type": "Tap",
-                        "value": {
-                          "ref": {
+                          "objects": {
                             "type": "EachMatching",
                             "value": {
                               "type": "And",
@@ -116,6 +78,33 @@
                                 }
                               ]
                             }
+                          },
+                          "slot": "those"
+                        }
+                      },
+                      {
+                        "type": "DealDamage",
+                        "value": {
+                          "parts": [
+                            {
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              },
+                              "ref": {
+                                "type": "InSlot",
+                                "value": "those"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "type": "Tap",
+                        "value": {
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "those"
                           }
                         }
                       }

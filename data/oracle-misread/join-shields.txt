@@ -1,0 +1,1 @@
+Names the creatures in a slot first, where "they" are read as the same description again.

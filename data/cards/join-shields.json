@@ -30,40 +30,9 @@
               {
                 "effects": [
                   {
-                    "type": "Untap",
+                    "type": "BindObjects",
                     "value": {
-                      "type": "EachMatching",
-                      "value": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          {
-                            "type": "HeldBy",
-                            "value": {
-                              "holder": "Controller",
-                              "relation": "You"
-                            }
-                          }
-                        ]
-                      }
-                    }
-                  },
-                  {
-                    "type": "ModifyTarget",
-                    "value": {
-                      "duration": {
-                        "type": "UntilEndOfTurn"
-                      },
-                      "modification": {
-                        "type": "GainKeyword",
-                        "value": {
-                          "type": "Hexproof"
-                        }
-                      },
-                      "ref": {
+                      "objects": {
                         "type": "EachMatching",
                         "value": {
                           "type": "And",
@@ -81,6 +50,32 @@
                             }
                           ]
                         }
+                      },
+                      "slot": "those"
+                    }
+                  },
+                  {
+                    "type": "Untap",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "those"
+                    }
+                  },
+                  {
+                    "type": "ModifyTarget",
+                    "value": {
+                      "duration": {
+                        "type": "UntilEndOfTurn"
+                      },
+                      "modification": {
+                        "type": "GainKeyword",
+                        "value": {
+                          "type": "Hexproof"
+                        }
+                      },
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "those"
                       }
                     }
                   },
@@ -97,23 +92,8 @@
                         }
                       },
                       "ref": {
-                        "type": "EachMatching",
-                        "value": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            }
-                          ]
-                        }
+                        "type": "InSlot",
+                        "value": "those"
                       }
                     }
                   }

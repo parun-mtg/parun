@@ -114,8 +114,12 @@
                         "type": "AddMana",
                         "value": {
                           "player": {
-                            "type": "InSlot",
-                            "value": "thatPlayer"
+                            "type": "HolderOfBound",
+                            "value": {
+                              "holder": "Controller",
+                              "hop": "Itself",
+                              "slot": "thatManaSource"
+                            }
                           },
                           "production": {
                             "type": "ProducedByTapped"
