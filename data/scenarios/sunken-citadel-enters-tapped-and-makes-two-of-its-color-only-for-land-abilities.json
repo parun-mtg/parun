@@ -167,11 +167,7 @@
                 },
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Green"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               },
               {
@@ -187,11 +183,7 @@
                 },
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Green"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               }
             ]
@@ -249,11 +241,7 @@
                 },
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Green"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               },
               {
@@ -269,11 +257,7 @@
                 },
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Green"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               }
             ]
@@ -331,11 +315,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Green"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [{"Subtype": "Cave"}, {"CardType": "Land"}]
               }
             ]

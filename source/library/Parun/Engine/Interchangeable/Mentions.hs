@@ -244,7 +244,8 @@ data Asking r = MkAsking
     sourceLinks :: r,
     -- | A read of the cards in exile linked to the source (CR 607.2).
     exilePile :: r,
-    -- | A read of how many cards the source has ever exiled (CR 607.2a).
+    -- | A read of the cards the source has ever exiled, those that have left
+    -- exile included (CR 607.2a): how many, or which was last.
     exileTally :: r,
     -- | A Filter atom reading the defending player its context frames (CR
     -- 506.2 / 508.5 / 802.2a).
@@ -353,8 +354,8 @@ slotReads =
 readsExilePile :: Asking Monoid.Any
 readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any True}
 
--- | CR 607.2a: the question whose answer is whether a tree reads how many cards
--- its source has ever exiled (Parun.Engine.LinkReaders.countsOwnExiles).
+-- | CR 607.2a: the question whose answer is whether a tree reads the cards its
+-- source has ever exiled, their number or the last (Parun.Engine.LinkReaders.countsOwnExiles).
 readsExileTally :: Asking Monoid.Any
 readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
 
@@ -534,7 +535,7 @@ filterNames asking criterion = case criterion of
   Filter.EnteredWithSource -> keyed asking <> sourceLinks asking
   Filter.CounterLinkedToSource _moved -> keyed asking <> sourceLinks asking
   Filter.IsExiledWithSource _pile -> exilePile asking
-  Filter.IsLastExiledWithSource -> exilePile asking
+  Filter.IsLastExiledWithSource -> exilePile asking <> exileTally asking
   Filter.AttachedNoLaterThanSource -> contextNames asking
   Filter.CanHostSubject -> contextNames asking
   Filter.CanAttachToSubject -> contextNames asking

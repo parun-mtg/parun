@@ -599,8 +599,8 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
             ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
-            ManaUnit.sourceChoices = Production.sourceChoicesOf (Game.readingAcquisition resolving source gs0 source) source gs0,
-            ManaUnit.sourceLastExiled = Production.lastExiledWith (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
+            ManaUnit.sourceChoices = Production.sourceChoicesOf restriction (Game.readingAcquisition resolving source gs0 source) source gs0,
+            ManaUnit.sourceLastExiled = Production.lastExiledWith restriction (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.producer = Production.producerOf sourceHere source gs0,
             ManaUnit.undecided = False
           }

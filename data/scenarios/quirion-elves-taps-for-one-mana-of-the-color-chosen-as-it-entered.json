@@ -115,11 +115,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "colors": [
-                    "Red"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Creature"
@@ -153,11 +149,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "colors": [
-                  "Red"
-                ]
-              }
+              "sourceChoices": null
             }
           ]
         }

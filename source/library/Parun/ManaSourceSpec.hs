@@ -89,6 +89,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRetention as ManaRetention
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -516,12 +517,13 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
   Spec.it s "CR 106.6 the acquisition behind a choice does not split the mana baking it" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, board) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+        reading = Just (ManaRestriction.onlyCasts (Filter.HasChosenColor Nothing))
         chose acquisition = board {GameState.objects = Map.adjust (\o -> o {Object.acquisition = acquisition, Object.chosen = (Object.chosen o) {ObjectChoices.colors = Map.singleton acquisition (Set.singleton Color.Blue)}}) oid (GameState.objects board)}
     Spec.assertEqWith
       s
       "one unit either way"
-      (Production.sourceChoicesOf (Acquisition.Copied (Timestamp.MkTimestamp 3)) oid (chose (Acquisition.Copied (Timestamp.MkTimestamp 3))))
-      (Production.sourceChoicesOf Acquisition.Own oid (chose Acquisition.Own))
+      (Production.sourceChoicesOf reading (Acquisition.Copied (Timestamp.MkTimestamp 3)) oid (chose (Acquisition.Copied (Timestamp.MkTimestamp 3))))
+      (Production.sourceChoicesOf reading Acquisition.Own oid (chose Acquisition.Own))
 
   Spec.it s "CR 601.2g three indistinguishable Elves are offered as one candidate" $ do
     elf <- S.printingOf s registry "Llanowar Elves"

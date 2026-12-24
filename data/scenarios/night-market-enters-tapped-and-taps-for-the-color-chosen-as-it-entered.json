@@ -156,11 +156,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": {
-                "colors": [
-                  "Black"
-                ]
-              }
+              "sourceChoices": null
             }
           ]
         }

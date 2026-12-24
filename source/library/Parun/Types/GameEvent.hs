@@ -579,10 +579,11 @@ data GameEvent
     -- AddMana arm as a spell or ability resolves. Which of the two is the
     -- payload's Parun.Types.ManaAddedCause, CR 605.5a being the rule that asks.
     ManaAdded ManaAdded.ManaAdded
-  | -- | CR 605.3b: an activated mana ability RESOLVED -- which permanent's, and
-    -- how much mana the activation produced. Appended by
+  | -- | CR 605.3b / 605.4a: a mana ability RESOLVED -- which permanent's, and
+    -- how much mana it produced. Appended by
     -- Parun.Engine.Cost.tapForManaWith beside the two arms above, after CR
-    -- 405.6c's non-mana effects have run.
+    -- 405.6c's non-mana effects have run, and by
+    -- Parun.Engine.Resolve.Effect.performTriggeredManaAbility.
     --
     -- Distinct from TappedForMana above, which CR 106.12a narrows to an
     -- activation whose cost includes {T}: this arm is written whatever the cost

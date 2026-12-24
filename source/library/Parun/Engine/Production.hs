@@ -92,6 +92,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostOf as ManaCostOf
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaRewrite as ManaRewrite
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
@@ -295,15 +296,17 @@ data Asked = MkAsked
 -- those of the battlefield its filter matches, and the departed ones it names by
 -- slot (CR 608.2h), Squandered Resources' sacrificed land.
 --
--- `oid` itself is asked only when someone other than its controller activated
--- the ability (Piracy), its own answer being read from its controller's seat:
--- the scenario cr-109-5-exotic-orchard-under-piracy-reads-the-orchard-itself.
--- For its controller that is the answer being worked out, which adds nothing.
+-- `oid` itself is among them where the filter matches it
+-- (docs/decisions/whether-a-permanent-is-asked-what-it-could-itself-produce.md).
+-- Its own answer is read from its controller's seat, whoever activated the
+-- ability (Piracy): the scenario
+-- cr-109-5-exotic-orchard-under-piracy-reads-the-orchard-itself. For its
+-- controller, the asking ability's part of it is the answer being worked out,
+-- which adds nothing (askedOn), and its other mana abilities add theirs.
 askedBy :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Asked -> ObjectId.ObjectId -> GameState.GameState -> CouldProduce.CouldProduce -> Set.Set ObjectId.ObjectId
 askedBy you bound asked oid gs could =
   let seat = youOf you oid gs
       framed = Projection.framedBySlots gs bound (Projection.sourceContext gs seat oid)
-      asksItself = seat /= youOf Nothing oid gs
       departed =
         Set.fromList
           ( do
@@ -312,7 +315,7 @@ askedBy you bound asked oid gs could =
               Monad.guard (Maybe.isJust (Game.lastKnownOf other gs))
               pure other
           )
-      matches other = (other /= oid || asksItself) && maybe False (\seen -> Filter.matches framed seen (CouldProduce.among could)) (askedView asked other)
+      matches other = maybe False (\seen -> Filter.matches framed seen (CouldProduce.among could)) (askedView asked other)
    in Set.filter matches (Set.union (GameState.battlefield gs) departed)
 
 -- CR 106.7 over a whole board: what each permanent of `gs` could produce. The
@@ -876,8 +879,8 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
               controller <- you
               whenSpent <- ManaAddition.whenSpent addition
               spendTriggerOf reader controller oid gs whenSpent,
-            ManaUnit.sourceChoices = sourceChoicesOf (Game.acquisitionFor reader oid gs) oid gs,
-            ManaUnit.sourceLastExiled = lastExiledWith reader (Game.acquisitionFor reader oid gs) oid gs,
+            ManaUnit.sourceChoices = sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionFor reader oid gs) oid gs,
+            ManaUnit.sourceLastExiled = lastExiledWith (ManaAddition.restriction addition) reader (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.producer = producerOf here oid gs,
             ManaUnit.undecided = False
           }
@@ -1184,15 +1187,22 @@ multiplied k option =
 -- The choices are those of the abilities acquired as `acquisition` (CR 607.5),
 -- the adding one's.
 --
--- Nothing where the source chose nothing, which is almost every source, so a
--- plain unit stays equal to every other plain unit of its type; and Own in place
--- of the acquisition, which CR 106.6's restriction never reads, for that reason.
-sourceChoicesOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SourceChoices.SourceChoices
-sourceChoicesOf acquisition oid gs = case Game.lookupObject oid gs of
-  Nothing -> Nothing
-  Just _ ->
-    let choices = SourceContext.choicesOf acquisition oid gs
-     in if Map.null (SourceChoices.names choices) && Set.null (SourceChoices.colors choices) && Maybe.isNothing (SourceChoices.subtype choices) then Nothing else Just choices {SourceChoices.acquisition = Acquisition.Own}
+-- Nothing where the source chose nothing or where `restriction`, the adding
+-- instruction's, reads no choice, so mana no rule tells apart (CR 106.6) stays
+-- equal and spending it asks nothing: the scenario
+-- cr-106-6-two-thriving-groves-of-different-colors-make-green-mana-alike. Own in
+-- place of the acquisition, which the restriction never reads, for that reason.
+sourceChoicesOf :: Maybe ManaRestriction.ManaRestriction -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SourceChoices.SourceChoices
+sourceChoicesOf restriction acquisition oid gs = case Game.lookupObject oid gs of
+  Just _
+    | Foldable.any (restrictionReads Filter.readsChoice) restriction ->
+        let choices = SourceContext.choicesOf acquisition oid gs
+         in if Map.null (SourceChoices.names choices) && Set.null (SourceChoices.colors choices) && Maybe.isNothing (SourceChoices.subtype choices) then Nothing else Just choices {SourceChoices.acquisition = Acquisition.Own}
+  _ -> Nothing
+
+-- CR 106.6: does a filter of this restriction answer the question?
+restrictionReads :: (Filter.Type.Filter Keyword.Keyword -> Bool) -> ManaRestriction.ManaRestriction -> Bool
+restrictionReads asks = Monoid.getAny . Const.getConst . Children.manaRestrictionChildren Children.manaLeaves {Children.manaCriterion = Const.Const . Monoid.Any . asks}
 
 -- CR 106.3: what this object's mana names as its producer
 -- (Parun.Types.ManaUnit.producer) -- the object itself wherever any object
@@ -1224,28 +1234,39 @@ triggerReadsProducer =
     . Const.getConst
     . Children.triggerConditionChildren
       Children.triggerLeaves
-        { Children.triggerFilter = Const.Const . Monoid.Any . Filter.readsProducer,
+        { Children.triggerFilter = Const.Const . Monoid.Any . Filter.carries Filter.Type.PaidWithManaFromSource,
           Children.triggerNested = Const.Const . Monoid.Any . triggerReadsProducer
         }
 
 -- CR 607.2a's production-time capture, sourceChoicesOf's twin: the last
--- card exiled with this source that is still in exile, baked onto every unit it
--- adds (Parun.Types.ManaUnit.sourceLastExiled). Only a card the mana ability
+-- card exiled with this source, where `restriction` asks for it, baked onto
+-- every unit it adds (Parun.Types.ManaUnit.sourceLastExiled). Only a card the mana ability
 -- named `reader`, come with `acquisition`, is linked to counts
 -- (Game.linkedPile), so one the source acquired with its exiling twin reads
 -- that twin's pile alone (CR 607.5).
 -- data/scenarios/mana-source/cr-607-5-myr-welder-s-acquired-ice-cauldron-mana-casts-what-its-pair-exiled.json
 -- is the proof. "Last" is Game.lastExiled's, so a second card the source
--- exiles replaces the first, and a card that left exile is no longer one (CR
--- 400.7).
+-- exiles replaces the first.
+--
+-- Nothing once that card has left exile, rather than the one exiled before it:
+-- Ice Cauldron's ruling (2004-10-04) has the mana reach only the card exiled
+-- as the most recent charge counter was put there.
+-- data/scenarios/mana-source/cr-607-2a-ice-cauldron-s-mana-casts-nothing-once-the-last-card-it-exiled-is-cast.json
+-- is the proof. Its row is kept by LinkReaders.countsOwnExiles, and ids ascend
+-- in arrival order, so a departed card with a later id was exiled later.
 --
 -- Asked at PRODUCTION and never at payment, which is the only reading under
 -- which Ice Cauldron's mana can be spent at all: by CR 601.2a the card is on the
 -- stack before CR 601.2h pays for it, so a spend-time read would never find it in
 -- exile. Mana made while that card is already being cast (CR 601.2g) therefore
--- names whatever was exiled before it.
-lastExiledWith :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
-lastExiledWith reader acquisition oid gs = Game.lastExiled (Game.linkedPile Nothing reader acquisition ExiledPile.OwnAbilities oid gs) gs
+-- names nothing.
+lastExiledWith :: Maybe ManaRestriction.ManaRestriction -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
+lastExiledWith restriction reader acquisition oid gs = do
+  Monad.guard (Foldable.any (restrictionReads (Filter.carries Filter.Type.IsLastExiledWithSource)) restriction)
+  card <- Game.lastExiled (Game.linkedPile Nothing reader acquisition ExiledPile.OwnAbilities oid gs) gs
+  let departed = Set.difference (Game.everExiled reader acquisition oid gs) (GameState.exile gs)
+  Monad.guard (Foldable.all (< card) departed)
+  pure card
 
 -- The production-time tags (Parun.Types.ProductionTag) every mana this object
 -- adds will carry. THE one place they are decided; manaOptionsOfGiven just above

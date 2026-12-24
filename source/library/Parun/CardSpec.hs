@@ -8429,6 +8429,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offending modal) "the lint itself catches a two-mode one"
     Spec.assertBool s (offending hanging) "the lint itself catches an \"if you do\" clause"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 605.5a: ManaAbility.firedFromManaAbility tells no activated mana ability's
+  -- resolution from a triggered one's. Wild Growth doctored to Tyvar the
+  -- Bellicose's condition proves the lint is not vacuous.
+  Spec.it s "CR 605.5a no card adds mana whenever its own mana ability resolves" $ do
+    ps <- S.allPrintings s corpus
+    growth <- S.printingOf s registry "Wild Growth"
+    let face = S.combinedFace growth
+        offends ability = TriggeredAbility.condition ability == TriggerCondition.SelfManaAbilityResolves && ManaAbility.mayBeTriggeredManaAbility ability
+        offending f = Foldable.any offends (Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f)
+        doctored = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = TriggerCondition.SelfManaAbilityResolves}) (Face.triggeredAbilities face)}
+    Spec.assertBool s (not (offending face)) "Wild Growth is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches one"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offending . Printing.card) ps)) []
   -- CR 601.2c / 608.2b: a target slot whose Filter reads the seat announcing
   -- it (SlotChooser.slot) is stamped with that seat by the cast and activation
   -- roads only (Target.stampChoosers); Engine.placeBorne's "Unprinted:" says

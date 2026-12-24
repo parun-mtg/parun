@@ -225,8 +225,12 @@ firedFromManaAbility event = case event of
   -- CR 605.1b's second alternative, narrowed by CR 605.5a to the additions an
   -- activated mana ability made.
   Just (GameEvent.ManaAdded added) -> ManaAdded.cause added == ManaAddedCause.ManaAbility
-  -- CR 605.3b's own moment, recorded by the same funnel and so by definition an
-  -- activated mana ability's.
+  -- CR 605.3b's own moment, or CR 605.4a's.
+  --
+  -- Unprinted: an ability adding mana as a triggered mana ability resolves,
+  -- which CR 605.5a puts on the stack and this would not. Parun.CardSpec's "CR
+  -- 605.5a no card adds mana whenever its own mana ability resolves" keeps it out
+  -- of card data.
   Just (GameEvent.ManaAbilityResolved _) -> True
   _ -> False
 

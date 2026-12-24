@@ -174,8 +174,7 @@
                 "retention": "Ordinary",
                 "restriction": null,
                 "rider": null,
-                "sourceChoices": null,
-                "sourceLastExiled": 21
+                "sourceChoices": null
               }
             ]
           ]
@@ -200,8 +199,7 @@
               "retention": "Ordinary",
               "restriction": null,
               "rider": null,
-              "sourceChoices": null,
-              "sourceLastExiled": 21
+              "sourceChoices": null
             }
           ]
         }

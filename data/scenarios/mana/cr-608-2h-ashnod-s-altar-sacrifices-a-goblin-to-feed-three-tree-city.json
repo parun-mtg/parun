@@ -139,11 +139,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": [
-                    "Goblin"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Land"
@@ -158,11 +154,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": [
-                    "Goblin"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Land"
@@ -177,11 +169,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": [
-                    "Goblin"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Land"
@@ -196,11 +184,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": [
-                    "Goblin"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Land"
@@ -215,11 +199,7 @@
                 "restriction": null,
                 "retention": "Ordinary",
                 "rider": null,
-                "sourceChoices": {
-                  "subtype": [
-                    "Goblin"
-                  ]
-                },
+                "sourceChoices": null,
                 "tags": [
                   {
                     "CardType": "Land"
