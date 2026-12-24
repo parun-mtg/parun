@@ -253,11 +253,11 @@
                             "type": "Literal",
                             "value": 1
                           },
-                          "slot": "token"
+                          "slot": "tokens"
                         }
                       },
                       {
-                        "type": "ForEachNumber",
+                        "type": "ForEach",
                         "value": {
                           "body": [
                             {
@@ -267,23 +267,23 @@
                               }
                             }
                           ],
-                          "slot": "occurrence",
-                          "upTo": {
-                            "type": "Count",
+                          "ref": {
+                            "type": "EachMatching",
                             "value": {
-                              "aggregation": {
-                                "type": "Members"
-                              },
-                              "filter": {
-                                "type": "HasName",
-                                "value": "Assassin Token"
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "token"
-                              }
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "tokens"
+                                },
+                                {
+                                  "type": "HasName",
+                                  "value": "Assassin Token"
+                                }
+                              ]
                             }
-                          }
+                          },
+                          "slot": "token"
                         }
                       }
                     ]
