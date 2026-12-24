@@ -1,0 +1,194 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Model of Unity",
+            "label": "model",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Mob Verdict",
+            "label": "verdict"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "alice-plains"
+          },
+          {
+            "card": "Island",
+            "label": "alice-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "alice-swamp"
+          },
+          {
+            "card": "Mountain",
+            "label": "alice-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-forest"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice-wastes"
+          }
+        ],
+        "manaPool": "RRRR",
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "bob-plains"
+          },
+          {
+            "card": "Island",
+            "label": "bob-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "bob-swamp"
+          }
+        ],
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Mountain",
+            "label": "carol-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "carol-forest"
+          },
+          {
+            "card": "Swamp",
+            "label": "carol-swamp"
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Swamp",
+            "label": "dave-swamp"
+          },
+          {
+            "card": "Forest",
+            "label": "dave-forest"
+          },
+          {
+            "card": "Plains",
+            "label": "dave-plains"
+          }
+        ],
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 101.3 Model of Unity does not trigger on a vote for another player when nobody but the caster is within range",
+  "note": "bob and dave leave with Mob Verdict on the stack, and carol stays two seats away until the next turn (CR 801.2c), so alice has nobody to vote for.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$verdict"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Concede",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Concede",
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Mob Verdict",
+          "count": 1,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "$alice-plains",
+            "$alice-island",
+            "$alice-swamp",
+            "$alice-mountain",
+            "$alice-forest",
+            "$alice-wastes"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
