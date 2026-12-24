@@ -34,6 +34,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- | CR 106.6 through CR 101.2: does a rider on the mana that PAID for this
@@ -140,19 +141,20 @@ granted oid spent gs =
 -- Both roads' shared half: does this rider's printed "if that mana is spent on
 -- ..." clause hold of the object the mana paid for?
 matchesCondition :: ObjectId.ObjectId -> GameState.GameState -> ManaRider.ManaRider -> Bool
-matchesCondition oid gs rider = spentOnMatches oid gs (ManaRider.condition rider)
+matchesCondition oid gs rider = spentOnMatches (Projection.controllerOf oid gs) oid gs (ManaRider.condition rider)
 
 -- | Does a clause about the object mana was spent on hold of it -- a rider's
 -- condition, or the spells a Parun.Types.SpendTrigger watches?
 --
--- Matched against the object's own view under its CONTROLLER's perspective --
--- the context Parun.Engine.Mana.admitsUnder builds for a restriction's filter,
--- and honest here for the same reason: the clause names no source and binds no
--- slot. Framed by that player's commanders (Path of Ancestry), on the board
--- the caller hands over: a rider's as the payment is recorded (CR 601.2h), a
--- spend trigger's as the spell becomes cast (CR 601.2i).
-spentOnMatches :: ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Bool
-spentOnMatches oid gs =
+-- Matched against the object's own view under `you`'s perspective: a rider's is
+-- the object's CONTROLLER -- the context Parun.Engine.Mana.admitsUnder builds
+-- for a restriction's filter -- and a spend trigger's its controller (CR
+-- 603.7e). The clause names no source and binds no slot. Framed by that
+-- player's commanders (Path of Ancestry), on the board the caller hands over: a
+-- rider's as the payment is recorded (CR 601.2h), a spend trigger's as the
+-- spell becomes cast (CR 601.2i).
+spentOnMatches :: Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Keyword -> Bool
+spentOnMatches you oid gs =
   Filter.matches
-    (Projection.framedByCommanders gs (Filter.contextIn gs (Projection.controllerOf oid gs) Nothing))
+    (Projection.framedByCommanders gs (Filter.contextIn gs you Nothing))
     (Projection.viewOfObject oid gs)

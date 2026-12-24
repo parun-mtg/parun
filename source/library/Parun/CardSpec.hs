@@ -5821,7 +5821,7 @@ blockPermissionFilters permission =
 --     Eldraine).
 --   * SpentOnFramed -- a CR 106.6 rider's condition or a spend trigger's
 --     spells, matched by Parun.Engine.ManaRider.spentOnMatches, which fills the
---     payer's commanders' creature types (CR 903.3e, Path of Ancestry).
+--     "you"'s commanders' creature types (CR 903.3e, Path of Ancestry).
 --   * TriggerConditionFramed -- a triggered ability's own CR 603.2 trigger
 --     condition, matched by Parun.Engine.Event.Match against the bearer through
 --     Parun.Engine.SourceContext, which fills the bearer's CR 607.2d choices
