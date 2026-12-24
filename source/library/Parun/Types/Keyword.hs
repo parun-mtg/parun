@@ -844,8 +844,7 @@ data Keyword
     -- the tapped creature's power." Rule 508.1g's other optional cost to attack,
     -- offered by Parun.Engine.Combat.declareAttackers beside Exert's; rule
     -- 702.154b's linked triggered ability is
-    -- Parun.Engine.Keyword.enlistReflexive, armed as a
-    -- TriggerCondition.Reflexive entry only where the tap happened (CR 607.2h).
+    -- Parun.Engine.Keyword.enlist, watching GameEvent.Enlisted.
     Enlist
   | -- | 702.103a: "As you cast this spell, you may choose to cast it bestowed. If
     -- you do, you pay [cost] rather than its mana cost." CR 702.103b's rewrite

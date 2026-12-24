@@ -111,8 +111,8 @@
         "Answer": {
           "prompt": "OrderTriggers",
           "with": [
-            0,
-            1
+            1,
+            0
           ]
         }
       },

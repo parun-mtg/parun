@@ -19,7 +19,6 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.AttackCost as AttackCost
 import qualified Parun.Engine.AttackRequirement as AttackRequirement
 import qualified Parun.Engine.Battle as Battle
-import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.BlockCost as BlockCost
 import qualified Parun.Engine.BlockPermission as BlockPermission
 import qualified Parun.Engine.BlockRequirement as BlockRequirement
@@ -29,7 +28,6 @@ import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Defender as Defender
 import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Event.Core as Event
-import qualified Parun.Engine.Event.Delayed as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
 import qualified Parun.Engine.Filter as Filter
@@ -65,7 +63,6 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.Cost as Cost.Type
-import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Filter as Filter.Type
@@ -95,7 +92,6 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.TurnWindow as TurnWindow
 import qualified Parun.Types.Undoing as Undoing
 
 emptyCombat :: Combat.Combat
@@ -3285,11 +3281,9 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- Guardian of New Benalia's trigger reads; the scenario
         -- guardian-of-new-benalia-scries-2-when-it-enlists-a-creature proves it.
         --
-        -- CR 702.154b's linked triggered ability is armed HERE and only where the
-        -- tap happened (CR 607.2h): the entry's
-        -- existence is the affirmative answer, and it fires at the next
-        -- gather (CR 603.3). Binding.tappedPermanent carries "the tapped
-        -- creature" into it (CR 603.7c).
+        -- That event is also what CR 702.154b's linked triggered ability watches
+        -- (Parun.Engine.Keyword.enlist), so it triggers only where the tap
+        -- happened (CR 607.2h).
         enlisted <- fmap Foldable.concat . Traversable.for attacking $ \oid -> do
           gsEnlist <- State.get
           let instances = Map.findWithDefault 0 Keyword.Enlist (Projection.keywordsOf oid gsEnlist)
@@ -3307,12 +3301,11 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                     && isCreatureObjectGiven pcs cid g
                 enlistCandidates = filter enlistable (Projection.controlsGiven grants you g)
             -- Reject-not-repair, Parun.Engine.Cost's posture: an answer outside
-            -- the offer taps nobody and arms nothing.
+            -- the offer taps nobody and enlists nothing.
             answer <- Game.mayChooseAmong (\enlistDecider who -> Prompt.ChooseEnlist enlistDecider who oid) you enlistCandidates
             Foldable.for_ answer $ \tapped -> do
               Event.tap TapCause.OtherTap you tapped
               State.modify' (Event.recordEvent (GameEvent.Enlisted Enlisted.MkEnlisted {Enlisted.enlister = oid, Enlisted.enlisted = tapped}))
-              State.modify' (\armed -> Event.armDelayed DelayedKind.Ordinary Keyword.Engine.enlistReflexive (Projection.delayedSnapshotOf oid armed) oid (Game.acquisitionOf oid armed) Nothing you (Map.singleton Binding.tappedPermanent (Binding.toObject tapped)) (Just TurnWindow.AnyTurn) Nothing armed)
             pure (fmap ((,) you) answer)
         gs1 <- State.get
         -- CR 508.1h: the total cost to attack is determined once and then LOCKED
