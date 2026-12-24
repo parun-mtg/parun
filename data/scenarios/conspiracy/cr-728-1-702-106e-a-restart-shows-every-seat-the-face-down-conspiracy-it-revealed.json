@@ -195,7 +195,7 @@
           "is": [
             "Immediate Action"
           ],
-          "of": "WitnessedLastTurn",
+          "of": "WitnessedEndedGames",
           "player": "alice"
         }
       },

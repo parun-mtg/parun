@@ -527,9 +527,9 @@ representatives picked pcs gs candidates =
 --     Underworld): lone follows each candidate back through the same log
 --     (Game.departures) and asks whether another object or a stored row names
 --     any earlier id. Nothing else reads them yet; a reader owes a line here.
---   * History.restartedLastTurn, the final turn's log of the game a restart
---     ended (CR 728.1), is read by the per-seat view alone, so no choice can
---     turn on it.
+--   * History.endedGames, the final turns' logs of the games that ended into
+--     this one (CR 728.1, 730.1a), is read by the per-seat view alone, so no
+--     choice can turn on it.
 --   * TurnRegisters.asTurnBegan is keyed by every permanent and hand card, but no
 --     choice this turn can change it and its objects are read only by a Count
 --     over the whole record, so what two candidates' entries say cannot separate

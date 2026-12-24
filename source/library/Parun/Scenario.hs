@@ -126,6 +126,7 @@ import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.DefendersAre as DefendersAre
 import qualified Parun.Types.Discrepancy as Discrepancy
 import qualified Parun.Types.Emperors as Emperors
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.Entrant as Entrant
 import qualified Parun.Types.Entry as Entry
 import qualified Parun.Types.Existence as Existence
@@ -2878,7 +2879,7 @@ renderView gs asked viewIs =
           rows <- traverse shares (Maybe.mapMaybe prevented turnEvents)
           pure (ReplyType.Array (fmap ReplyType.Array rows))
         View.Witnessed -> witnessedIn turnEvents
-        View.WitnessedLastTurn -> witnessedIn (Foldable.toList (PlayerView.lastTurnLog gs))
+        View.WitnessedEndedGames -> witnessedIn (foldMap (Foldable.toList . EndedGame.events) (Turn.lately gs))
         View.ChosenNumbers -> do
           pid <- needPlayer
           oid <- needObject

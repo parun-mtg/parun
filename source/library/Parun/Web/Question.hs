@@ -510,6 +510,10 @@ changed naming screen = do
   Log.MkChanged change <- Foldable.toList (Seq.drop (Seq.length (logged screen) - Natural.toIntSaturating (fresh screen)) (logged screen))
   pure (Element.el "p" ["nudge", "changed"] [Element.attr "role" (Text.pack "status")] [Element.text (Change.sentence naming change)])
 
+-- | CR 702.22c: each attacking band, a line each.
+bandLines :: PlayerView.PlayerView -> [Html.Html msg]
+bandLines shown = fmap (\band -> nudge (Wording.listing (fmap (Wording.named shown) (Set.toList band)) <> Text.pack " attack as a band.")) (PlayerView.bands shown)
+
 -- | Once blocks are declared, each attacker and the creatures blocking it,
 -- or that it is unblocked (CR 509.1h), a line each.
 combatPairs :: Naming.Naming -> PlayerView.PlayerView -> [Html.Html msg]
@@ -1607,7 +1611,8 @@ form naming request texts picked focused typed =
                     (Monad.guard (not (Foldable.null lapsing) && not (Foldable.null group)) *> [Element.el "h3" ["subhead"] [] [Element.string title']])
                       <> (Monad.guard (not (Foldable.null group)) *> [Element.el "div" ["actions"] [] (fmap (\(i, option) -> pendingAs (pendingFor option) (actionButton [] naming shown option (MkAnswer $ R.Number i) (actionLabel naming texts shown option))) group)])
                in heading prompt
-                    : combatPairs naming shown
+                    : bandLines shown
+                      <> combatPairs naming shown
                       <> nudges
                       <> actionGroup "Gone once you pass or end the turn" lapsing
                       <> actionGroup "Still yours after you pass" kept
@@ -1922,7 +1927,8 @@ form naming request texts picked focused typed =
         "DeclareBlockers"
           | Just chooser <- picker naming request ->
               heading "Declare blockers: choose a creature of yours, then the attacker it blocks."
-                : leftOut naming request picked
+                : foldMap bandLines (Request.view request)
+                  <> leftOut naming request picked
                   <> Foldable.concat
                     ( do
                         (g, group) <- zip [0 ..] (groups chooser)

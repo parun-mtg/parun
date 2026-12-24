@@ -76,6 +76,7 @@ import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DieResult as DieResult
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.Drew as Drew
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Expended as Expended
@@ -188,8 +189,8 @@ ordered :: PlayerView.PlayerView -> [ObjectView.ObjectView] -> [ObjectView.Objec
 ordered view = List.sortOn (\o -> (Maybe.fromMaybe 0 (ObjectView.characteristics o >>= ProjectedCharacteristics.manaValue), Text.toLower (nameOf view o)))
 
 -- | An object's name, power and toughness, status, which ability it is (CR
--- 113.7a), the modes chosen for it (CR 700.2), and what it targets (CR 601.2c /
--- 602.2b / 603.3d).
+-- 113.7a), the modes (CR 700.2) and X (CR 601.2b) chosen for it, and what it
+-- targets, divided how (CR 601.2c-d / 602.2b / 603.3d).
 describe :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> Text.Text
 describe naming view o =
   let pt = do
@@ -204,16 +205,26 @@ describe naming view o =
                  [Text.pack (show (ObjectView.damage o) <> " damage")]
              )
           <> fmap (\(kind, n) -> counters n kind) (filter (\(_, n) -> n > 0) (Map.toList (ObjectView.counters o)))
-      targeting = case ObjectView.targets o of
+      targeting = case targetNames naming view o of
         [] -> Text.empty
-        targets -> Text.pack " targeting " <> listing (fmap (recipientName naming view) targets)
+        targets -> Text.pack " targeting " <> listing targets
       moded = case Foldable.toList (ObjectView.modes o) of
         [] -> Text.empty
         [idx] -> Text.pack " with mode " <> modeWords idx
         several -> Text.pack " with modes " <> listing (fmap modeWords several)
       modeWords idx = maybe (modeNumber idx) (\text -> Text.pack "\"" <> text <> Text.pack "\"") (modeText view o idx)
       which = foldMap (\text -> Text.pack " \"" <> text <> Text.pack "\"") (ObjectView.ability o >>= abilityText view)
-   in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if Foldable.null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> moded <> targeting
+   in nameOf view o <> Maybe.fromMaybe Text.empty pt <> (if Foldable.null status then Text.empty else Text.pack " (" <> Text.intercalate (Text.pack ", ") status <> Text.pack ")") <> which <> moded <> foldMap (\x -> Text.pack (" with X = " <> show x)) (ObjectView.announcedX o) <> targeting
+
+-- | CR 601.2c-d: what a spell or ability on the stack targets, each with what
+-- its division gives it: "Goblin Piker (3)".
+targetNames :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
+targetNames naming view o =
+  let shares r = Maybe.mapMaybe (Map.lookup r) (Foldable.toList (ObjectView.divisions o))
+      divided r = case shares r of
+        [] -> Text.empty
+        ns -> Text.pack (" (" <> List.intercalate ", " (fmap show ns) <> ")")
+   in fmap (\r -> recipientName naming view r <> divided r) (ObjectView.targets o)
 
 -- | CR 700.2: the modal a spell or ability on the stack carries out.
 modalOf :: ObjectView.ObjectView -> Maybe (Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card))
@@ -527,10 +538,10 @@ snapshots view =
           _ -> []
     )
 
--- | The entries the view says the seat witnessed, last turn's and this
--- turn's, oldest first.
+-- | The entries the view says the seat witnessed: the final turns' of the
+-- games that ended into this one, last turn's and this turn's.
 witnessed :: PlayerView.PlayerView -> [LoggedEvent.LoggedEvent]
-witnessed view = PlayerView.witnessedLastTurn view <> PlayerView.witnessed view
+witnessed view = foldMap (Foldable.toList . EndedGame.events) (PlayerView.endedGames view) <> PlayerView.witnessedLastTurn view <> PlayerView.witnessed view
 
 -- | Witnessed entries as sentences to a reader (objective), each of
 -- `runs` told as one.

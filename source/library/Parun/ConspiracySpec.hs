@@ -3,8 +3,8 @@
 {-# OPTIONS_GHC -O0 #-}
 
 -- What data/scenarios/conspiracy/ cannot reach of Parun.Engine.Conspiracy and
--- CR 702.106's hidden agenda: a restart's reveal as the player view and the web
--- log show it (no check kind reads either; `Witnessed` is this turn's only).
+-- CR 702.106's hidden agenda: a restart's and a subgame's reveal as the web log
+-- tells it, which no check kind reads.
 -- Everything else is a scenario there.
 --
 -- Immediate Action (Conspiracy, no mana cost; "Hidden agenda (Start the game
@@ -20,6 +20,7 @@ import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -96,7 +97,7 @@ started pick matchup =
   let ((_, gs), asked) = State.runState (Engine.runGame (recording pick) (Setup.emptyGame (fmap fst matchup)) (Setup.newGame S.performer matchup)) []
    in (gs, reverse asked)
 
-spec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Conspiracy" $ do
   Spec.describe s "Immediate Action" $ do
     -- CR 728.1: the web log tells the reveal that data/scenarios/conspiracy's
@@ -113,6 +114,30 @@ spec s registry = Spec.describe s "Conspiracy" $ do
                   Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed marks (PlayerView.viewFor (Viewpoint.Seat S.alice) (restart board)))
                   pure line
       Spec.assertBool s (Foldable.any (Text.isInfixOf (Text.pack "Immediate Action")) (told gs)) "her web log tells the reveal"
+
+    -- CR 730.1a: alice's three-card library loses her the subgame (CR 730.3)
+    -- that bob put Immediate Action into from his sideboard (CR 315.2).
+    Spec.it s "CR 730.1a a subgame's reveal of a face-down conspiracy is told once in the web log" $ do
+      mountain <- S.printingOf s registry "Mountain"
+      action <- S.printingOf s registry "Immediate Action"
+      let sideboarded = (deckOf mountain []) {Deck.sideboard = Map.singleton action 1}
+          (gs, _) = started 0 ((S.alice, deckOf mountain []) :| [(S.bob, sideboarded)])
+          main = gs {GameState.library = Map.adjust (Seq.take 3) S.alice (GameState.library gs)}
+          resumed = S.runPure taking main Engine.playSubgame
+          reading marks board = Log.unseen Wording.unnamed marks (PlayerView.viewFor (Viewpoint.Seat S.alice) board)
+          reveals entries = do
+            Log.MkEvent _ line <- entries
+            filter (Text.isInfixOf (Text.pack "Immediate Action")) [line]
+          (before, _) = reading Map.empty main
+          (after, told) = reading before resumed
+      Spec.assertEqWith s "her web log tells the reveal" (Foldable.length (reveals told)) 1
+      Spec.assertEqWith s "and not again" (reveals (snd (reading after resumed))) []
+
+-- renaming, bringing in every card offered from outside the game (CR 315.2).
+taking :: Prompt.Prompt r -> r
+taking p = case p of
+  Prompt.ChooseFromOutsideTheGame _ _ offered _ _ -> fmap fst (NonEmpty.toList offered)
+  _ -> renaming p
 
 runeclawName :: CardName.CardName
 runeclawName = CardName.MkCardName (Text.pack "Runeclaw Bear")

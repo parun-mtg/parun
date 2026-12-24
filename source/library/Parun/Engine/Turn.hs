@@ -19,6 +19,7 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Drew as Drew
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExtraPhase as ExtraPhase
@@ -26,6 +27,7 @@ import qualified Parun.Types.ExtraTurn as ExtraTurn
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.History as History
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.ObjectId as ObjectId
@@ -174,6 +176,23 @@ eventsThisTurn :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 eventsThisTurn gs
   | Map.null (GameState.parkedTurns gs) = TurnRegisters.events (GameState.turn gs)
   | otherwise = mergedOn LoggedEvent.group (fmap TurnRegisters.events (runningRegisters gs))
+
+-- | CR 728.1 / 730.1a: the games that ended into this one this turn or last
+-- (History.endedGames), oldest first; one it restarted, while on its first turn.
+lately :: GameState.GameState -> Seq.Seq EndedGame.EndedGame
+lately gs =
+  Foldable.fold (Map.filterWithKey (\ended _ -> ended + 1 >= TurnRegisters.turnNumber (GameState.turn gs)) (History.endedGames (GameState.history gs)))
+
+-- | The same as this game ends: those, which no seat may have been asked
+-- anything since, then this one. What the game it ends into keeps.
+endings :: GameState.GameState -> Seq.Seq EndedGame.EndedGame
+endings gs =
+  lately gs
+    Seq.|> EndedGame.MkEndedGame
+      { EndedGame.game = MatchScope.gameNumber (GameState.match gs),
+        EndedGame.turn = TurnRegisters.turnNumber (GameState.turn gs),
+        EndedGame.events = eventsThisTurn gs
+      }
 
 -- | CR 506.1 / 511.3: the suffix of eventsThisTurn since the latest beginning
 -- of combat step of GameState.turn's own began (CR 807.4b: another running Grand

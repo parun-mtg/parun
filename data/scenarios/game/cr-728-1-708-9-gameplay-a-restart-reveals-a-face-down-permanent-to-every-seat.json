@@ -292,7 +292,7 @@
     },
     {
       "View": {
-        "of": "WitnessedLastTurn",
+        "of": "WitnessedEndedGames",
         "player": "alice",
         "is": [
           "Echo Tracer"

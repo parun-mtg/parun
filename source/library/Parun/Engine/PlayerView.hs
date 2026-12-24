@@ -44,6 +44,7 @@ import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.ComponentCard as ComponentCard
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Facing as Facing
@@ -103,8 +104,8 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- | CR 400.2 / 724.4: everything `viewpoint` may see of the game.
 viewFor :: Viewpoint.Viewpoint -> GameState.GameState -> PlayerView.PlayerView
 viewFor viewpoint gs =
-  let witnessedIn :: Seq.Seq LoggedEvent.LoggedEvent -> [LoggedEvent.LoggedEvent]
-      witnessedIn = filter (\logged -> Visibility.witnessed viewpoint logged == Visibility.Type.Visible) . Foldable.toList
+  let witnessedIn :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq LoggedEvent.LoggedEvent
+      witnessedIn = Seq.filter (\logged -> Visibility.witnessed viewpoint logged == Visibility.Type.Visible)
       viewer = viewerOf viewpoint
    in PlayerView.MkPlayerView
         { PlayerView.viewer = viewer,
@@ -123,9 +124,11 @@ viewFor viewpoint gs =
           PlayerView.stack = Maybe.mapMaybe (objectView viewpoint gs) (TurnRegisters.stack (GameState.turn gs)),
           PlayerView.attackers = Combat.attackers (TurnRegisters.combat (GameState.turn gs)),
           PlayerView.blockers = Combat.blockers (TurnRegisters.combat (GameState.turn gs)),
+          PlayerView.bands = filter ((>= 2) . Set.size) (Game.standingBands (TurnRegisters.combat (GameState.turn gs))),
           PlayerView.parkedStacks = fmap (Maybe.mapMaybe (objectView viewpoint gs) . TurnRegisters.stack) (GameState.parkedTurns gs),
-          PlayerView.witnessed = witnessedIn (Turn.eventsThisTurn gs),
-          PlayerView.witnessedLastTurn = witnessedIn (lastTurnLog gs),
+          PlayerView.witnessed = Foldable.toList (witnessedIn (Turn.eventsThisTurn gs)),
+          PlayerView.witnessedLastTurn = Foldable.toList (witnessedIn (Game.turnLog WhichTurn.LastTurn Nothing gs)),
+          PlayerView.endedGames = fmap (\ended -> ended {EndedGame.events = witnessedIn (EndedGame.events ended)}) (Turn.lately gs),
           PlayerView.crowns = GameState.crowns gs,
           PlayerView.initiative = GameState.initiative gs,
           PlayerView.daytime = GameState.daytime gs,
@@ -140,16 +143,6 @@ viewerOf viewpoint = case viewpoint of
   Viewpoint.Public -> Nothing
   Viewpoint.EverySeat -> Nothing
   Viewpoint.Everything -> Nothing
-
--- | The log of the turn before this one: this game's last (Game.turnLog), or
--- before this game has finished one, the final turn of the game it restarted
--- (CR 728.1, History.restartedLastTurn), whose end-of-game reveals (CR 708.9)
--- no seat would otherwise be shown. Parun.ConspiracySpec's "CR 728.1 / 702.106e
--- a restart shows every seat the face-down conspiracy it revealed" proves it.
-lastTurnLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
-lastTurnLog gs
-  | Seq.null (History.pastTurns (GameState.history gs)) = History.restartedLastTurn (GameState.history gs)
-  | otherwise = Game.turnLog WhichTurn.LastTurn Nothing gs
 
 -- | CR 500.8 / 500.9: whether the step under way is an extra one: begun after
 -- a step no earlier in the turn's order (Turn.turnRank) began this turn, the
@@ -340,6 +333,8 @@ asLastSeen owner oid c =
       ObjectView.ability = Nothing,
       ObjectView.targets = [],
       ObjectView.modes = Seq.empty,
+      ObjectView.announcedX = Nothing,
+      ObjectView.divisions = Seq.empty,
       ObjectView.summoningSick = False,
       ObjectView.ringBearerFor = Nothing,
       ObjectView.protector = Nothing,
@@ -367,8 +362,8 @@ asLastSeen owner oid c =
 -- for a seat that sees it face up (CR 707.2); the physical cards it is, for
 -- a seat that may see them; the foretell cost it was given
 -- with it (CR 702.143e); what an ability came from; what a stack
--- object targets and the modes chosen for it, which CR 601.2b-c / 602.2b /
--- 603.3c-d announce to every seat;
+-- object targets, the modes and X chosen for it and its division, which CR
+-- 601.2b-d / 602.2b / 603.3c-d announce to every seat;
 -- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
 -- its links to other objects (objectLinks), the event it waits for
@@ -462,6 +457,8 @@ objectView viewpoint gs oid = do
         ObjectView.ability = abilityView viewpoint gs oid,
         ObjectView.targets = Set.toList (Projection.View.targetsOfStackObject gs oid),
         ObjectView.modes = Projection.View.modesOfStackObject gs oid,
+        ObjectView.announcedX = Projection.View.announcedXOfStackObject gs oid,
+        ObjectView.divisions = Projection.View.divisionsOfStackObject gs oid,
         ObjectView.summoningSick =
           Game.zoneOf oid gs == Just Zone.Battlefield
             && Set.member CardType.Creature (Projection.cardTypesOf oid gs)

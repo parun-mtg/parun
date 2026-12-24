@@ -8,6 +8,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.EndedGameSpec as EndedGameSpec
 import qualified Parun.Codec.ObjectViewSpec as ObjectViewSpec
 import qualified Parun.Codec.PlayerView as PlayerView
 import qualified Parun.Codec.SeatViewSpec as SeatViewSpec
@@ -42,6 +43,18 @@ spec s = Spec.describe s "Parun.Codec.PlayerView" $ do
       PlayerView.codec
       testView {PlayerView.attackers = Map.singleton (ObjectId.MkObjectId 5) (AttackTarget.OfPlayer (PlayerId.MkPlayerId 0)), PlayerView.blockers = Map.singleton (ObjectId.MkObjectId 5) (Set.singleton (ObjectId.MkObjectId 6))}
       (viewJsonWith ",\"attackers\":{\"5\":{\"type\":\"OfPlayer\",\"value\":0}},\"blockers\":{\"5\":[6]}")
+  Spec.it s "CR 508.1e a band" $
+    CommonSpec.assertCodec
+      s
+      PlayerView.codec
+      testView {PlayerView.bands = [Set.fromList [ObjectId.MkObjectId 5, ObjectId.MkObjectId 7]]}
+      (viewJsonWith ",\"bands\":[[5,7]]")
+  Spec.it s "CR 730.1a a subgame that ended" $
+    CommonSpec.assertCodec
+      s
+      PlayerView.codec
+      testView {PlayerView.endedGames = Seq.singleton EndedGameSpec.testEnded}
+      (viewJsonWith (",\"endedGames\":[" <> EndedGameSpec.testEndedJson <> "]"))
   -- CR 726.1 / 727.1 / 732.1: the game's designations; CR 702.26b / 408.1:
   -- the phased-out permanents and the command zone.
   Spec.it s "designations, phased-out permanents and the command zone" $
@@ -91,9 +104,11 @@ testView =
       PlayerView.stack = [],
       PlayerView.attackers = Map.empty,
       PlayerView.blockers = Map.empty,
+      PlayerView.bands = [],
       PlayerView.parkedStacks = Map.empty,
       PlayerView.witnessed = [],
       PlayerView.witnessedLastTurn = [],
+      PlayerView.endedGames = Seq.empty,
       PlayerView.crowns = Map.empty,
       PlayerView.initiative = Nothing,
       PlayerView.daytime = Nothing,
