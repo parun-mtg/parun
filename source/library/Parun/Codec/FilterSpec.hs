@@ -1239,7 +1239,7 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
         -- Synthetic Bulwark Snare's whole target filter, the composite this atom
         -- ships in.
         bulwarkSnare = Filter.Or [Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You), Filter.IsAttackingBattle Holder.Protector PlayerRelation.You]
-        relentlessAssault = Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing)
+        relentlessAssault = Filter.DeclaredThisTurn AttackWindow.ThisTurn (DeclaredRole.Attacked Nothing Nothing Nothing)
         -- Break Open's whole target filter, the composite the new atom actually
         -- ships in.
         breakOpen = Filter.And [Filter.IsFaceDown, Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)]

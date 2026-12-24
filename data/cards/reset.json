@@ -5,11 +5,75 @@
         {
           "type": "OnlyIf",
           "value": {
-            "type": "Any",
+            "type": "All",
             "value": [
               {
-                "type": "All",
+                "type": "Compares",
+                "value": {
+                  "comparison": "AtLeast",
+                  "measured": {
+                    "type": "PhasesBegunThisTurn",
+                    "value": {
+                      "type": "Step",
+                      "value": {
+                        "type": "Beginning",
+                        "value": "Upkeep"
+                      }
+                    }
+                  },
+                  "threshold": {
+                    "type": "Literal",
+                    "value": 1
+                  }
+                }
+              },
+              {
+                "type": "Any",
                 "value": [
+                  {
+                    "type": "All",
+                    "value": [
+                      {
+                        "type": "During",
+                        "value": {
+                          "scope": {
+                            "type": "PlayersTurn",
+                            "value": {
+                              "type": "Relative",
+                              "value": "Opponent"
+                            }
+                          },
+                          "window": {
+                            "type": "Step",
+                            "value": {
+                              "type": "Beginning",
+                              "value": "Upkeep"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Compares",
+                        "value": {
+                          "comparison": "AtLeast",
+                          "measured": {
+                            "type": "PhasesBegunThisTurn",
+                            "value": {
+                              "type": "Step",
+                              "value": {
+                                "type": "Beginning",
+                                "value": "Upkeep"
+                              }
+                            }
+                          },
+                          "threshold": {
+                            "type": "Literal",
+                            "value": 2
+                          }
+                        }
+                      }
+                    ]
+                  },
                   {
                     "type": "During",
                     "value": {
@@ -24,117 +88,78 @@
                         "type": "Step",
                         "value": {
                           "type": "Beginning",
-                          "value": "Upkeep"
+                          "value": "DrawStep"
                         }
                       }
                     }
                   },
                   {
-                    "type": "Compares",
+                    "type": "During",
                     "value": {
-                      "comparison": "AtLeast",
-                      "measured": {
-                        "type": "PhasesBegunThisTurn",
+                      "scope": {
+                        "type": "PlayersTurn",
                         "value": {
-                          "type": "Step",
-                          "value": {
-                            "type": "Beginning",
-                            "value": "Upkeep"
-                          }
+                          "type": "Relative",
+                          "value": "Opponent"
                         }
                       },
-                      "threshold": {
-                        "type": "Literal",
-                        "value": 2
+                      "window": {
+                        "type": "Step",
+                        "value": {
+                          "type": "PrecombatMain"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "During",
+                    "value": {
+                      "scope": {
+                        "type": "PlayersTurn",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      },
+                      "window": {
+                        "type": "CombatPhase"
+                      }
+                    }
+                  },
+                  {
+                    "type": "During",
+                    "value": {
+                      "scope": {
+                        "type": "PlayersTurn",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      },
+                      "window": {
+                        "type": "Step",
+                        "value": {
+                          "type": "PostcombatMain"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "During",
+                    "value": {
+                      "scope": {
+                        "type": "PlayersTurn",
+                        "value": {
+                          "type": "Relative",
+                          "value": "Opponent"
+                        }
+                      },
+                      "window": {
+                        "type": "EndingPhase"
                       }
                     }
                   }
                 ]
-              },
-              {
-                "type": "During",
-                "value": {
-                  "scope": {
-                    "type": "PlayersTurn",
-                    "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
-                    }
-                  },
-                  "window": {
-                    "type": "Step",
-                    "value": {
-                      "type": "Beginning",
-                      "value": "DrawStep"
-                    }
-                  }
-                }
-              },
-              {
-                "type": "During",
-                "value": {
-                  "scope": {
-                    "type": "PlayersTurn",
-                    "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
-                    }
-                  },
-                  "window": {
-                    "type": "Step",
-                    "value": {
-                      "type": "PrecombatMain"
-                    }
-                  }
-                }
-              },
-              {
-                "type": "During",
-                "value": {
-                  "scope": {
-                    "type": "PlayersTurn",
-                    "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
-                    }
-                  },
-                  "window": {
-                    "type": "CombatPhase"
-                  }
-                }
-              },
-              {
-                "type": "During",
-                "value": {
-                  "scope": {
-                    "type": "PlayersTurn",
-                    "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
-                    }
-                  },
-                  "window": {
-                    "type": "Step",
-                    "value": {
-                      "type": "PostcombatMain"
-                    }
-                  }
-                }
-              },
-              {
-                "type": "During",
-                "value": {
-                  "scope": {
-                    "type": "PlayersTurn",
-                    "value": {
-                      "type": "Relative",
-                      "value": "Opponent"
-                    }
-                  },
-                  "window": {
-                    "type": "EndingPhase"
-                  }
-                }
               }
             ]
           }

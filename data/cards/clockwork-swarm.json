@@ -179,7 +179,10 @@
                         "type": "DeclaredAttackerThisCombat"
                       },
                       {
-                        "type": "DeclaredBlockerThisCombat"
+                        "type": "DeclaredThisCombat",
+                        "value": {
+                          "type": "Blocked"
+                        }
                       }
                     ]
                   },

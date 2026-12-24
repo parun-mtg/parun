@@ -16,5 +16,8 @@
   cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-attacked-your-planeswalker-from-casting
   proves the planeswalker arm, and
   cr-508-5-sandswirl-wanderglyph-stops-an-opponent-who-took-the-planeswalker-they-attacked
-  the first board, Coveted Falcon taking the planeswalker back.
-- **Issue**: #8290, #12138.
+  the first board, Coveted Falcon taking the planeswalker back. Ever-Watching
+  Threshold's "if they attacked you and/or a planeswalker you control" reads
+  the same record, for this combat, as its trigger resolves (CR 603.4, 608.2i):
+  attacked-look-back/ever-watching-threshold-draws-though-the-attacked-planeswalker-died-in-response.
+- **Issue**: #8290, #12138, #15553.

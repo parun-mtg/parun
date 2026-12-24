@@ -1,22 +1,16 @@
 {
-  "description": "Pair: Reset is refused during its controller's own turn",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "UU",
         "battlefield": [
           {
-            "card": "Forest",
-            "label": "f1",
-            "tapped": true
+            "card": "Island",
+            "label": "i1"
           },
           {
-            "card": "Forest",
-            "label": "f2",
-            "tapped": true
+            "card": "Island",
+            "label": "i2"
           }
         ],
         "hand": [
@@ -24,10 +18,7 @@
             "card": "Reset",
             "label": "reset"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -44,20 +35,47 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "Untap"
   },
+  "description": "Pair: Reset is refused during its controller's own turn",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
       "player": "alice",
       "refuse": {
         "Cast": {
+          "mana": [
+            "$i1",
+            "$i2"
+          ],
           "object": "$reset"
         }
-      }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
