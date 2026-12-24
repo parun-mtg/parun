@@ -379,6 +379,7 @@ exist and on an entry the index misses.
 - [A "still a land" artifact creature keeps its creature types](a-still-a-land-artifact-creature-keeps-its-creature-types.md)
 - [Mana paid through assist is the helper's expend](mana-paid-through-assist-is-the-helpers-expend.md)
 - [Whether players choose how many to draw before any draws](whether-players-choose-how-many-to-draw-before-any-draws.md)
+- [Whether "you draw two cards and each opponent draws a card" is one instruction](whether-you-draw-two-cards-and-each-opponent-draws-a-card-is-one-instruction.md)
 - [Whether a milled card put into a library was milled](whether-a-milled-card-put-into-a-library-was-milled.md)
 - [Whether a milled card hidden in a library answers](whether-a-milled-card-hidden-in-a-library-answers.md)
 - [Whether Old Rutstein makes a token for each land Bruvac milled](whether-old-rutstein-makes-a-token-for-each-land-bruvac-milled.md)

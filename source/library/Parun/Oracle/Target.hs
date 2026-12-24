@@ -673,7 +673,8 @@ object context determiner ref = case ref of
 data Person
   = Second
   | Third
-  | -- | "They", which takes the plural verb: "they lose 2 life".
+  | -- | "They" or "you and that player each", which take the plural verb: "they
+    -- lose 2 life".
     ThirdPlural
   deriving (Eq, Show)
 
@@ -730,6 +731,12 @@ player context ref = case ref of
           Holder.Exiler -> "exiler"
           Holder.Putter -> "player"
      in (MkReference (possessor <> Text.pack (holderWord holder)) [] Filter.Singular [], Third) : thatNoun <> thatPlayer
+  -- "You and target opponent each" (Commander William Riker), one instruction
+  -- to both (CR 121.2c).
+  PlayerRef.Together (PlayerRef.Relative PlayerRelation.You :| [other]) -> do
+    (r, Third) <- player context other
+    Monad.guard (number r == Filter.Singular)
+    pure (r {wording = Text.pack "you and " <> wording r <> Text.pack " each", number = Filter.Plural}, ThirdPlural)
   _ -> []
 
 -- | A target slot as its announcement reads: "target creature", "any

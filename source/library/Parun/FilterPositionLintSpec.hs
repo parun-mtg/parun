@@ -484,11 +484,6 @@ strayTogethers face =
           )
         - Foldable.sum
           ( do
-              Effect.Draw drawing <- CardSpec.surveyedAuthoredEffects face
-              pure (count (Codec.encode PlayerRef.Codec.codec (Draw.player drawing)))
-          )
-        - Foldable.sum
-          ( do
               Effect.Discard (Discard.Counted counted) <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (CountedDiscard.player counted)))
           )
@@ -508,8 +503,29 @@ strayTogethers face =
               QualityChooser.EachPlayer players _ <- [ChooseQuality.chooser choice]
               pure (count (Codec.encode PlayerRef.Codec.codec players))
           )
+        - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . drawPlayers) face
         - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . payGatePayers) face
         - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . optionalities) face
+
+-- The "player" of every Effect.Draw an encoding carries, at any depth: a
+-- granted replacement's rider (Sokrates, Athenian Teacher) included, which the
+-- authored effects leave out.
+drawPlayers :: Value.Value -> [Value.Value]
+drawPlayers value = case value of
+  Value.Array a -> Foldable.concatMap drawPlayers (Array.unwrap a)
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        under k = fmap Pair.value . filter ((== Text.pack k) . String.unwrap . Pair.name)
+        players = do
+          Value.String tag <- under "type" pairs
+          Monad.guard (String.unwrap tag == Text.pack "Draw")
+          Value.Object inner <- under "value" pairs
+          under "player" (Object.unwrap inner)
+     in players <> Foldable.concatMap (drawPlayers . Pair.value) pairs
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
 
 -- Every "optionality" an encoding carries, at any depth: a CR 603.5 "may" and
 -- whom it asks.
@@ -6551,6 +6567,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     cait <- S.printingOf s registry "Cait, Cage Brawler"
     let brawling = CardSpec.survey (S.combinedFace cait)
     Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)
+    sokrates <- S.printingOf s registry "Sokrates, Athenian Teacher"
+    let teaching = CardSpec.survey (S.combinedFace sokrates)
+    Spec.assertEqWith s "Sokrates's drawers, in a rider it grants, are passed" (CardSpec.surveyedAtoms (Text.pack "Together") teaching, strayTogethers teaching) (1, 0)
     model <- S.printingOf s registry "Model of Unity"
     let uniting = CardSpec.survey (S.combinedFace model)
     Spec.assertEqWith s "Model of Unity's scryers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") uniting, strayTogethers uniting) (1, 0)
