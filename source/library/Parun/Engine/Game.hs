@@ -4317,7 +4317,8 @@ castsPerPlayer events =
 -- CR 608.2i: the log of the turn a tally names. This turn is every running
 -- turn's log (Turn.eventsThisTurn), Engine.closeTurn clearing each at its end;
 -- the newest of History.pastTurns is the one before, whoever's it was. None on
--- the game's first turn; the second turn's holds the pre-game entries too.
+-- the game's first turn. What came before that turn (CR 103.8) is part of no
+-- turn, so only a window reaching back over the whole game holds it.
 -- SinceOwnLastTurn's "your" is the perspective's: every turn after their own
 -- last one (ownLastTurn), then the live log; the whole game before their first
 -- turn has ended
@@ -4329,17 +4330,22 @@ castsPerPlayer events =
 turnLog :: WhichTurn.WhichTurn -> Maybe PlayerId.PlayerId -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
 turnLog which perspective gs =
   let past = History.pastTurns (GameState.history gs)
-      live = Turn.eventsThisTurn gs
+      live = Turn.runningLog gs
    in case which of
-        WhichTurn.ThisTurn -> live
-        WhichTurn.LastTurn -> case Seq.viewr past of
-          _ :> newest -> PastTurn.events newest
-          Seq.EmptyR -> Seq.empty
+        WhichTurn.ThisTurn -> Turn.eventsThisTurn gs
+        WhichTurn.LastTurn -> Turn.duringTurn (newestFinishedLog gs)
         WhichTurn.SinceOwnLastTurn -> case perspective of
           Just you -> foldMap PastTurn.events (Seq.drop (maybe 0 (+ 1) (ownLastTurn you gs)) past) <> live
           Nothing -> Seq.empty
-        WhichTurn.TheirLastTurn -> maybe Seq.empty PastTurn.events (perspective >>= \them -> lastTurnOf them gs)
+        WhichTurn.TheirLastTurn -> maybe Seq.empty (Turn.duringTurn . PastTurn.events) (perspective >>= \them -> lastTurnOf them gs)
         WhichTurn.ThisGame -> foldMap PastTurn.events past <> live
+
+-- | CR 608.2i: the newest of History.pastTurns' log whole, the first turn's
+-- with what came before it; empty on the game's first turn.
+newestFinishedLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+newestFinishedLog gs = case Seq.viewr (History.pastTurns (GameState.history gs)) of
+  _ :> newest -> PastTurn.events newest
+  Seq.EmptyR -> Seq.empty
 
 -- CR 500.1: this player's own most recent finished turn (ownLastTurn), none
 -- before it has ended or once a departed player's next turn would have begun
@@ -4353,8 +4359,7 @@ lastTurnOf pid gs =
 
 -- | CR 121.1: how many cards the player drew during the turn named, turnLog's
 -- turns: the live one off Turn.drawsThisTurn, a finished one off its
--- PastTurn.draws, since the log's GameEvent.Drew counts CR 103.5's opening
--- hands into the first turn's.
+-- PastTurn.draws.
 --
 -- Unprinted: a draw tally reading WhichTurn.SinceOwnLastTurn, TheirLastTurn or
 -- ThisGame; Parun.EffectLintSpec's "no card writes a tally window nothing
@@ -4801,7 +4806,7 @@ arrivalSinceOwnLastTurn oid gs =
       opens = Foldable.foldl' min (Seq.length past) (fmap (maybe 0 (+ 1)) (Map.elems lastTurns))
       -- Each turn the search may reach, by its index; the live turn's is
       -- one past the newest finished turn's.
-      turns = (Seq.length past, Turn.eventsThisTurn gs) : reverse (zip [opens ..] (fmap PastTurn.events (Foldable.toList (Seq.drop opens past))))
+      turns = (Seq.length past, Turn.runningLog gs) : reverse (zip [opens ..] (fmap PastTurn.events (Foldable.toList (Seq.drop opens past))))
       found = Maybe.listToMaybe (Maybe.mapMaybe (\(i, events) -> fmap ((,) i . movedBetween) (arrivalIn events oid)) turns)
       within i = maybe True (< i)
    in case found of
@@ -4844,7 +4849,7 @@ enteredBattlefieldChange event = do
 entryGroup :: ObjectId.ObjectId -> GameState.GameState -> Maybe EventGroup.EventGroup
 entryGroup oid gs =
   let entered logged = maybe False ((== oid) . ZoneChange.object) (enteredBattlefieldChange (LoggedEvent.event logged))
-   in fmap (LoggedEvent.group . Seq.index (Turn.eventsThisTurn gs)) (Seq.findIndexR entered (Turn.eventsThisTurn gs))
+   in fmap (LoggedEvent.group . Seq.index (Turn.runningLog gs)) (Seq.findIndexR entered (Turn.runningLog gs))
 
 -- CR 700.4's "is put into a graveyard from the battlefield", the reader
 -- `enteredBattlefieldChange` above is the other direction of: rule 702.69a's
@@ -5625,7 +5630,7 @@ declarationWindow gs during pid = case during of
 
 -- CR 503.1 / 608.2i: the game's log after the beginning of this player's most
 -- recent upkeep that has ended: the finished turns' logs (History.pastTurns),
--- then this turn's (Turn.eventsThisTurn, the suffix Interchangeable's
+-- then this turn's (Turn.runningLog, holding the suffix Interchangeable's
 -- declaredBeforeThisTurn drops). An upkeep is theirs when its turn is (CR 805.4,
 -- StepBegan.player), and has ended once a later step of that turn's player has
 -- begun: one in progress is not their "last", ControlClock.SinceLastUpkeep's
@@ -5652,7 +5657,7 @@ sinceLastUpkeep gs pid =
 
 -- CR 608.2i: every finished turn's log, then this turn's, oldest first.
 gameLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
-gameLog gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.eventsThisTurn gs
+gameLog gs = foldMap PastTurn.events (History.pastTurns (GameState.history gs)) <> Turn.runningLog gs
 
 -- CR 506.1 / 500.8 / 608.2i: the log of this player's most recent combat phase
 -- that has ended, none before their first. One in progress is not their "last",

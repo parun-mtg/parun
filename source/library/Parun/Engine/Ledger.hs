@@ -42,7 +42,6 @@ import qualified Parun.Types.Player as Player
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
-import qualified Parun.Types.WhichTurn as WhichTurn
 
 -- | Where the log between two states fails to account for the later one. Empty
 -- when the two are not one game carried forward (`logBetween`).
@@ -70,7 +69,7 @@ logBetween before after =
             then past (TurnRegisters.events (GameState.turn after))
             else
               if TurnRegisters.turnNumber (GameState.turn after) == TurnRegisters.turnNumber (GameState.turn before) + 1
-                then fmap (<> TurnRegisters.events (GameState.turn after)) (past (Game.turnLog WhichTurn.LastTurn Nothing after))
+                then fmap (<> TurnRegisters.events (GameState.turn after)) (past (Game.newestFinishedLog after))
                 else Nothing
 
 -- | CR 701.26a, 701.26b: tapped status, over the objects in both states. An

@@ -663,8 +663,12 @@ takeGameStartActions perform seated =
 -- timestamp then (CR 613.7i); recording the event here plays the same, since
 -- the trigger waits for the first priority, in the first turn's upkeep (CR
 -- 603.3). Shared by a new game, a restart and a subgame.
+--
+-- CR 103.8: no turn has begun, so none of it counts as done this turn: the
+-- event closes that part of the log (Turn.duringTurn), and the tallies kept
+-- beside the log begin again.
 beginGame :: Game.Type.Game ()
-beginGame = State.modify' (Event.recordEvent GameEvent.GameBegan)
+beginGame = State.modify' (Game.overTurn Turn.clearTallies . Event.recordEvent GameEvent.GameBegan)
 
 -- CR 713.8 / CR 108.2: a melded permanent is ONE object represented by TWO
 -- cards, so a funnel that carries cards over -- CR 728.2's restart and CR

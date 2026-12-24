@@ -171,11 +171,83 @@ runningRegisters :: GameState.GameState -> [TurnRegisters.TurnRegisters]
 runningRegisters gs = GameState.turn gs : Map.elems (GameState.parkedTurns gs)
 
 -- | CR 608.2i: what happened this turn, every running turn's log merged in
--- event order, EventGroup being game-wide (Bookkeeping.nextEventGroup).
+-- event order, EventGroup being game-wide (Bookkeeping.nextEventGroup). The
+-- first turn's log also holds what came before it, dropped here (duringTurn).
 eventsThisTurn :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
-eventsThisTurn gs
-  | Map.null (GameState.parkedTurns gs) = TurnRegisters.events (GameState.turn gs)
-  | otherwise = mergedOn LoggedEvent.group (fmap TurnRegisters.events (runningRegisters gs))
+eventsThisTurn =
+  let during registers
+        | TurnRegisters.turnNumber registers == 1 = duringTurn (TurnRegisters.events registers)
+        | otherwise = TurnRegisters.events registers
+   in mergedLogs during
+
+-- | The running turns' logs whole, the first turn's with what came before it:
+-- for a reader of the game's history rather than the turn's, or of one event
+-- group.
+runningLog :: GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+runningLog = mergedLogs TurnRegisters.events
+
+mergedLogs :: (TurnRegisters.TurnRegisters -> Seq.Seq LoggedEvent.LoggedEvent) -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+mergedLogs logOf gs
+  | Map.null (GameState.parkedTurns gs) = logOf (GameState.turn gs)
+  | otherwise = mergedOn LoggedEvent.group (fmap logOf (runningRegisters gs))
+
+-- | CR 103.8 / 728.4: a turn's log from the turn's beginning. The game's first
+-- turn's opens with rule 103's steps, up to GameEvent.GameBegan, and a restart's
+-- additional instructions, up to the first step's beginning; every other log is
+-- the turn's whole.
+duringTurn :: Seq.Seq LoggedEvent.LoggedEvent -> Seq.Seq LoggedEvent.LoggedEvent
+duringTurn logged =
+  let isStep entry = case LoggedEvent.event entry of
+        GameEvent.StepBegan _ -> True
+        _ -> False
+   in case Seq.findIndexL ((== GameEvent.GameBegan) . LoggedEvent.event) logged of
+        Nothing -> logged
+        Just began ->
+          let since = Seq.drop (began + 1) logged
+           in maybe since (\step -> Seq.drop step since) (Seq.findIndexL isStep since)
+
+-- | Per-turn tallies, the log and its watermarks aside, as a turn begins with
+-- them: at each handoff (Engine.closeTurn), and before the first turn (CR
+-- 103.8), which nothing done in rule 103's steps is part of (Setup.beginGame).
+clearTallies :: TurnRegisters.TurnRegisters -> TurnRegisters.TurnRegisters
+clearTallies registers =
+  registers
+    { -- CR 121.1's per-turn draw tally, cleared for EVERY player: a player
+      -- draws on turns that are not theirs, so "each turn" is the whole map.
+      TurnRegisters.drawsThisTurn = Map.empty,
+      -- CR 508.1: who could have attacked is asked of THIS turn's
+      -- declare attackers steps.
+      TurnRegisters.couldAttackThisTurn = Set.empty,
+      -- CR 614.1a's "the first time ... each turn", for every player.
+      TurnRegisters.wouldCreateTokens = Set.empty,
+      TurnRegisters.wouldDraw = Set.empty,
+      -- CR 602.5b's "Activate only once each turn", cleared for every
+      -- object rather than the active player's: the rider is about the
+      -- object, and a permanent whose controller is not the active player
+      -- gets its activation back here just the same.
+      TurnRegisters.activatedThisTurn = Map.empty,
+      -- CR 602.2's activation history, which "the first activated ability
+      -- you activate each turn" reads: a turn's, for every player.
+      TurnRegisters.activationsThisTurn = Seq.empty,
+      -- CR 601.3's "Once each turn, you may cast ..." (Johann, Apprentice
+      -- Sorcerer), cleared for every object beside the activation-side
+      -- rider above and for its reason: the budget is the permission's
+      -- rather than a player's, so a permanent whose controller is not the
+      -- active player gets its use back here just the same.
+      TurnRegisters.castPermissionsUsedThisTurn = Map.empty,
+      -- Night Shift of the Living Dead's "Do this only once each turn", the
+      -- budget on a CR 706.2 modifier, cleared for every object for its reason.
+      TurnRegisters.rollModifiersUsedThisTurn = Map.empty,
+      -- Warped Space's "Once each turn", the budget on a CR 118.9
+      -- grant, cleared for every object for its reason.
+      TurnRegisters.freeCastsUsedThisTurn = Map.empty,
+      -- CR 603.2h's "that turn": a taken instruction frees its ability at
+      -- the next turn, for every object.
+      TurnRegisters.instructionsTakenThisTurn = Seq.empty,
+      TurnRegisters.rollsThisTurn = Seq.empty,
+      -- CR 607.2e's "noted for it this turn", for every object.
+      TurnRegisters.notedThisTurn = Map.empty
+    }
 
 -- | CR 728.1 / 730.1a: the games that ended into this one this turn or last
 -- (History.endedGames), oldest first; one it restarted, while on its first turn.
@@ -191,7 +263,7 @@ endings gs =
     Seq.|> EndedGame.MkEndedGame
       { EndedGame.game = MatchScope.gameNumber (GameState.match gs),
         EndedGame.turn = TurnRegisters.turnNumber (GameState.turn gs),
-        EndedGame.events = eventsThisTurn gs
+        EndedGame.events = runningLog gs
       }
 
 -- | CR 506.1 / 511.3: the suffix of eventsThisTurn since the latest beginning
