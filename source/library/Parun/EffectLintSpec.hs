@@ -196,6 +196,7 @@ import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Duration as Duration
+import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAct as EntryAct
@@ -4028,6 +4029,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
                  in not
                       (Foldable.elem ref [ObjectRef.InSlot Binding.became, ObjectRef.InSlot Binding.triggerSource] && Foldable.elem Subtype.Type.Aura (TypeLine.subtypes (Face.typeLine entering)))
                       && Foldable.notElem ref (fmap ObjectRef.InSlot (auraLoopSlots face <> auraMoveSlots face <> attachableTargetSlots face))
+                      && not (attachableCards ref)
           _ -> False
         -- Or for a target slot only an Aura, Equipment or Fortification can
         -- fill: Forum Filibuster's "target Aura or Equipment card".
@@ -4035,8 +4037,14 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           modal <- CardSpec.faceModals face
           mode <- Foldable.toList (Modal.modes modal)
           (name, slot) <- Map.toList (Mode.targetSlots mode)
-          Monad.guard (maybe False (requires [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Fortification]) (TargetSlot.filter slot))
+          Monad.guard (maybe False (requires attachables) (TargetSlot.filter slot))
           pure name
+        -- Or for cards picked out of a group by such a subtype: Rohirrim
+        -- Chargers' revealed Equipment card.
+        attachableCards ref = case ref of
+          ObjectRef.EachCardFromAmong among -> requires attachables (EachCardFromAmong.filter among)
+          _ -> False
+        attachables = [Subtype.Type.Aura, Subtype.Type.Equipment, Subtype.Type.Fortification]
         -- Or for a loop member drawn only from Auras that were attached to a
         -- host: Cass, Hand of Vengeance's "Aura cards that were attached to
         -- it".
@@ -4130,6 +4138,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "a targeted move is refused unless only an Aura, Equipment or Fortification can be its target"
       (fmap (offendsOn filibuster . overFilter) [Filter.Type.Or [aura, Filter.Type.HasSubtype Subtype.Type.Equipment], Filter.Type.Or [aura, Filter.Type.HasCardType CardType.Creature]])
       [False, True]
+    -- The rejecting side for a revealed card: Rohirrim Chargers' "that card",
+    -- an Equipment card, passes, and the same move over the revealed artifact
+    -- cards does not.
+    chargers <- Printing.card <$> S.printingOf s registry "Rohirrim Chargers"
+    let chargersFace = NonEmpty.head (Card.Type.faces chargers)
+        chargersMoves = do
+          Effect.MoveToZone m <- CardSpec.cardResolutionEffects chargersFace
+          Monad.guard (specified (MoveToZone.riders m))
+          ObjectRef.EachCardFromAmong among <- pure (MoveToZone.ref m)
+          pure (\filter_ -> Effect.MoveToZone m {MoveToZone.ref = ObjectRef.EachCardFromAmong among {EachCardFromAmong.filter = filter_}})
+    Spec.assertEqWith
+      s
+      "a revealed card's move is refused unless only an Aura, Equipment or Fortification card can be it"
+      (fmap (\filter_ -> fmap (\overCards -> selfAuraMove chargers chargersFace (overCards filter_)) chargersMoves) [Filter.Type.HasSubtype Subtype.Type.Equipment, Filter.Type.HasCardType CardType.Artifact])
+      [[False], [True]]
   -- The sibling lint for the OTHER face-down rider, one field over and pointed
   -- at the opposite zone: CR 708.3 is a rule about entering the BATTLEFIELD, so
   -- on any other destination it is inert card data. Inert on a Create outright,
