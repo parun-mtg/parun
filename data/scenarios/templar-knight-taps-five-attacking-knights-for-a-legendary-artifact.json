@@ -54,10 +54,23 @@
         "name": "bob"
       }
     ],
-    "step": "DeclareAttackers"
+    "step": "BeginningOfCombat"
   },
-  "description": "Five attacking Templar Knights tap to search for a legendary artifact and put it onto the battlefield",
+  "description": "Five Templar Knights tap to search for a legendary artifact and put it onto the battlefield, once they are attacking",
   "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Activate": {
+          "mana": [
+            "$p1"
+          ],
+          "object": "$k1"
+        }
+      },
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
     {
       "do": {
         "Attack": [

@@ -69,7 +69,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 614.1a Caduceus at 30 life prevents damage to the equipped creature",
+  "description": "CR 614.1a Caduceus at 30 life prevents damage to the equipped creature and gives it +5/+5 and indestructible",
   "timeline": [
     {
       "do": "Pass",
@@ -132,6 +132,32 @@
           "count": 1,
           "keyword": {
             "type": "Lifelink"
+          },
+          "object": "$mem"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$mem",
+          "power": 6,
+          "toughness": 6
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Keywords": {
+          "count": 1,
+          "keyword": {
+            "type": "Indestructible"
           },
           "object": "$mem"
         }

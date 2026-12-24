@@ -75,7 +75,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2 / 406.3 Edward Kenway exiles the top card face down on a Vehicle's combat damage and makes one Treasure per tapped Assassin, Pirate or Vehicle",
+  "description": "CR 603.2 / 406.3 Edward Kenway exiles the top card face down for its controller alone to look at on a Vehicle's combat damage, playable on a later turn, and makes one Treasure per tapped Assassin, Pirate or Vehicle",
   "timeline": [
     {
       "do": {
@@ -131,24 +131,17 @@
       "turn": 1
     },
     {
-      "do": {
-        "PlayLand": "Island"
-      },
-      "player": "alice",
-      "step": "PostcombatMain",
-      "turn": 1
-    },
-    {
       "check": {
-        "Count": {
-          "card": "Island",
-          "count": 1,
-          "player": "alice",
-          "zone": "Battlefield"
+        "View": {
+          "is": [
+            "alice"
+          ],
+          "object": "Island",
+          "of": "Seers"
         }
       },
       "player": "alice",
-      "step": "PostcombatMain",
+      "step": "EndOfCombat",
       "turn": 1
     },
     {
@@ -169,6 +162,27 @@
       "player": "alice",
       "step": "EndStep",
       "turn": 1
+    },
+    {
+      "do": {
+        "PlayLand": "Island"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 3
     }
   ]
 }

@@ -6,6 +6,14 @@
         "battlefield": [
           {
             "card": "Palazzo Archers",
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ],
             "label": "archers"
           }
         ],
@@ -87,7 +95,7 @@
     {
       "check": {
         "Damage": {
-          "damage": 2,
+          "damage": 3,
           "object": "$angel"
         }
       },
