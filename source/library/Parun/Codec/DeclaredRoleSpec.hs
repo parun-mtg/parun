@@ -22,20 +22,26 @@ spec s = Spec.describe s "Parun.Codec.DeclaredRole" $ do
     CommonSpec.assertCodec
       s
       codec
-      (DeclaredRole.Attacked Nothing Nothing)
+      (DeclaredRole.Attacked Nothing Nothing Nothing)
       " {\"type\":\"Attacked\"} "
   Spec.it s "Attacked a battle" $
     CommonSpec.assertCodec
       s
       codec
-      (DeclaredRole.Attacked (Just AttackTargetKind.OfBattle) Nothing)
+      (DeclaredRole.Attacked (Just AttackTargetKind.OfBattle) Nothing Nothing)
       " {\"type\":\"Attacked\",\"value\":{\"kind\":\"OfBattle\"}} "
   Spec.it s "Attacked you" $
     CommonSpec.assertCodec
       s
       codec
-      (DeclaredRole.Attacked (Just AttackTargetKind.OfPlayer) (Just PlayerRelation.You))
+      (DeclaredRole.Attacked (Just AttackTargetKind.OfPlayer) (Just PlayerRelation.You) Nothing)
       " {\"type\":\"Attacked\",\"value\":{\"defender\":\"You\",\"kind\":\"OfPlayer\"}} "
+  Spec.it s "You attacked with it" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (DeclaredRole.Attacked Nothing Nothing (Just PlayerRelation.You))
+      " {\"type\":\"Attacked\",\"value\":{\"attackingPlayer\":\"You\"}} "
   Spec.it s "Blocked" $
     CommonSpec.assertCodec
       s

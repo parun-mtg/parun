@@ -1941,9 +1941,9 @@ lastKnownView peers oid gs lastKnown =
 -- creature put onto the battlefield blocking (CR 509.3a), so neither CR 508.4's
 -- arrival attacking nor its blocking twin counts. Becoming blocked is any road
 -- onto the status (Game.wasBlockedThisTurn). An attack answers its CR
--- 508.1b announcement's kind and CR 506.2 defending player as declared,
--- whatever became of the thing attacked (War Historian's ruling of
--- 2023-04-14). Each role rides beside its narrowest window
+-- 508.1b announcement's kind, its CR 506.2 defending player and its attacking
+-- player (CR 805.10a) as declared, whatever became of the thing attacked (War
+-- Historian's ruling of 2023-04-14). Each role rides beside its narrowest window
 -- (`windowedEventsThisTurn`).
 declaredThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set (AttackWindow.AttackWindow, DeclaredRole.DeclaredRole PlayerId.PlayerId Void.Void)
 declaredThisTurn oid = declaredWhere ((== oid) . AttackerDeclared.attacker) (== oid)
@@ -1955,7 +1955,7 @@ declaredWhere :: (AttackerDeclared.AttackerDeclared -> Bool) -> (ObjectId.Object
 declaredWhere attack creature gs =
   let rolesOf event = case event of
         GameEvent.AttackerDeclared declared
-          | attack declared -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind (AttackerDeclared.target declared))] <*> [Nothing, Just (AttackerDeclared.defender declared)]
+          | attack declared -> DeclaredRole.Attacked <$> [Nothing, Just (Game.attackTargetKind (AttackerDeclared.target declared))] <*> [Nothing, Just (AttackerDeclared.defender declared)] <*> [Nothing, Just (AttackerDeclared.attackingPlayer declared)]
         GameEvent.BlocksDeclared (BlocksDeclared.MkBlocksDeclared blocker _) | creature blocker -> [DeclaredRole.Blocked Nothing]
         GameEvent.Enlisted enlist | creature (Enlisted.enlister enlist) -> [DeclaredRole.Enlisted]
         _ | maybe False creature (Game.blockedAttacker event) -> [DeclaredRole.BlockedBy Nothing]

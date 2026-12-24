@@ -28,86 +28,54 @@
             }
           },
           "intervening": {
-            "type": "Any",
-            "value": [
-              {
-                "type": "Compares",
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
                 "value": {
-                  "comparison": "AtLeast",
-                  "measured": {
-                    "type": "Count",
-                    "value": {
-                      "aggregation": {
-                        "type": "Members"
-                      },
-                      "filter": {
-                        "type": "DeclaredAttackedThisCombat",
-                        "value": "thatAttackingPlayer"
-                      },
-                      "scope": {
-                        "type": "OverPlayers",
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "DeclaredThisCombat",
                         "value": {
-                          "type": "Relative",
-                          "value": "You"
+                          "type": "Attacked",
+                          "value": {
+                            "defender": "You",
+                            "kind": "OfPlayer"
+                          }
+                        }
+                      },
+                      {
+                        "type": "DeclaredThisCombat",
+                        "value": {
+                          "type": "Attacked",
+                          "value": {
+                            "defender": "You",
+                            "kind": "OfPlaneswalker"
+                          }
                         }
                       }
-                    }
+                    ]
                   },
-                  "threshold": {
-                    "type": "Literal",
-                    "value": 1
+                  "scope": {
+                    "type": "OverPlayers",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "thatAttackingPlayer"
+                    }
                   }
                 }
               },
-              {
-                "type": "Compares",
-                "value": {
-                  "comparison": "AtLeast",
-                  "measured": {
-                    "type": "Count",
-                    "value": {
-                      "aggregation": {
-                        "type": "Members"
-                      },
-                      "filter": {
-                        "type": "And",
-                        "value": [
-                          {
-                            "type": "HasCardType",
-                            "value": "Planeswalker"
-                          },
-                          {
-                            "type": "HeldBy",
-                            "value": {
-                              "holder": "Controller",
-                              "relation": "You"
-                            }
-                          },
-                          {
-                            "type": "DeclaredAttackedThisCombat",
-                            "value": "thatAttackingPlayer"
-                          }
-                        ]
-                      },
-                      "scope": {
-                        "type": "InZone",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "AnyPlayer"
-                          },
-                          "zone": "Battlefield"
-                        }
-                      }
-                    }
-                  },
-                  "threshold": {
-                    "type": "Literal",
-                    "value": 1
-                  }
-                }
+              "threshold": {
+                "type": "Literal",
+                "value": 1
               }
-            ]
+            }
           },
           "modal": {
             "modes": [

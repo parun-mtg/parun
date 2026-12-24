@@ -454,9 +454,10 @@ anafenzaAttackSpec s registry =
 -- planeswalker you control, draw a card."
 --
 -- The trigger is CR 508.3d's AttackTrigger.Declaration, once per declaration; the "if" is a
--- Parun.Types.Condition whose two disjuncts read Filter.DeclaredAttackedThisCombat
--- off the two subjects the printed sentence names -- alice herself, through
--- Scope.OverPlayers, and a planeswalker she controls, through the battlefield.
+-- Parun.Types.Condition asking the attacking player's own declarations this
+-- combat (Filter.DeclaredThisTurn) for the two subjects the printed sentence
+-- names, each by its kind and the defending player it recorded: alice herself,
+-- and a planeswalker she controlled.
 --
 -- "THEY" is the slot the trigger binds its attacking player under, which only
 -- the shared team turns option can tell from "a creature" (CR 805.10c); the

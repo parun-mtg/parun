@@ -105,7 +105,13 @@
                                   "value": "Creature"
                                 },
                                 {
-                                  "type": "DeclaredAttackerThisCombat"
+                                  "type": "DeclaredThisCombat",
+                                  "value": {
+                                    "type": "Attacked",
+                                    "value": {
+                                      "attackingPlayer": "You"
+                                    }
+                                  }
                                 },
                                 {
                                   "type": "Not",

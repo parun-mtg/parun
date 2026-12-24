@@ -3723,16 +3723,20 @@ matches context view predicate = case predicate of
     let declared r = Foldable.any (\(w, r') -> r' == r && windowReaches window w) (declaredThisTurn view)
         partnered side roads partner = Foldable.any (\(w, x, r, v) -> r == side && windowReaches window w && roadsReach roads x && matches context v partner) (blocksThisTurn view)
      in case role of
-          DeclaredRole.Attacked kind Nothing -> declared (DeclaredRole.Attacked kind Nothing)
-          -- CR 508.6: the defending player the declaration recorded, judged
-          -- against the perspective as IsAttackingPlaneswalker's controller is.
-          DeclaredRole.Attacked kind (Just relation) ->
-            Foldable.any
-              ( \(w, r') -> case r' of
-                  DeclaredRole.Attacked kind' (Just defender) -> kind' == kind && windowReaches window w && maybe False (\p -> relationHolds context relation p defender) (perspective context)
+          -- CR 508.6 / 805.10a: the defending and attacking players the
+          -- declaration recorded, each judged against the perspective as
+          -- IsAttackingPlaneswalker's controller is.
+          DeclaredRole.Attacked kind defender attacker ->
+            let related asked recorded = case (asked, recorded) of
+                  (Nothing, Nothing) -> True
+                  (Just relation, Just player) -> maybe False (\p -> relationHolds context relation p player) (perspective context)
                   _ -> False
-              )
-              (declaredThisTurn view)
+             in Foldable.any
+                  ( \(w, r') -> case r' of
+                      DeclaredRole.Attacked kind' defender' attacker' -> kind' == kind && windowReaches window w && related defender defender' && related attacker attacker'
+                      _ -> False
+                  )
+                  (declaredThisTurn view)
           DeclaredRole.Blocked Nothing -> declared (DeclaredRole.Blocked Nothing)
           -- The partner under the unchanged context, DealtDamageThisTurn's posture.
           DeclaredRole.Blocked (Just partner) -> partnered BlockRole.Blocker BlockRoads.ExceptEntering partner
@@ -5236,9 +5240,9 @@ roadsReach :: BlockRoads.BlockRoads -> BlockRoads.BlockRoads -> Bool
 roadsReach query entry = query == BlockRoads.AnyRoad || entry == BlockRoads.ExceptEntering
 
 -- CR 509.3f: the filter a DeclaredThisTurn role asks of a block partner, if any.
-blockPartner :: DeclaredRole.DeclaredRole defender partner -> Maybe partner
+blockPartner :: DeclaredRole.DeclaredRole player partner -> Maybe partner
 blockPartner role = case role of
-  DeclaredRole.Attacked _ _ -> Nothing
+  DeclaredRole.Attacked {} -> Nothing
   DeclaredRole.Blocked partner -> partner
   DeclaredRole.BlockedBy partner -> fmap snd partner
   DeclaredRole.Enlisted -> Nothing
