@@ -71,9 +71,6 @@
       "player": "alice",
       "refuse": {
         "Cast": {
-          "mana": [
-            "$pool"
-          ],
           "object": "$merfolk"
         }
       },

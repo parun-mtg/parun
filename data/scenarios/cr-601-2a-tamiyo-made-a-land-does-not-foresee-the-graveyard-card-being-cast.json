@@ -72,7 +72,7 @@
     "step": "PostcombatMain"
   },
   "description": "CR 601.2a / 106.7: Travel Preparations, cast by flashback, has left the graveyard by the time Reflecting Pool asks what Tamiyo, Seasoned Scholar, a land under Luxior and Ashaya, could produce",
-  "note": "Its flashback costs {1}{W}, and nothing else could add the {W}.",
+  "note": "Its flashback costs {1}{W}, and nothing else could add the {W}. A second green instant in the graveyard would have the cast offered.",
   "timeline": [
     {
       "do": {
@@ -102,17 +102,21 @@
     },
     {
       "player": "alice",
-      "refuse": {
-        "Cast": {
-          "mana": [
-            "$pool",
-            "$ashaya"
-          ],
-          "object": "$preparations"
-        }
-      },
       "step": "PostcombatMain",
-      "turn": 1
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $tamiyo 0",
+            "Activate $tamiyo 1",
+            "ActivateManaAbility $pool",
+            "ActivateManaAbility $ashaya"
+          ]
+        }
+      }
     }
   ]
 }
