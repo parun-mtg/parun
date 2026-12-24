@@ -5121,7 +5121,7 @@ logBallot secret ballot = do
         if secret
           then Decide.privyTo (Ballot.voter ballot) gs
           else Set.fromList (Game.stillPlaying gs)
-  State.modify' (Event.recordEvent (GameEvent.Voted (Voted.MkVoted ballot audience)))
+  State.modify' (Event.recordEvent (GameEvent.Voted (Voted.MkVoted ballot audience secret)))
 
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`. The
 -- Effect.Proliferate arm's body, once per proliferate its CR 614.1a

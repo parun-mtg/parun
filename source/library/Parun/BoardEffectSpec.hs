@@ -85,6 +85,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -1335,9 +1336,9 @@ hostileNegotiationsSpec s registry =
             prompt@(Prompt.ChoosePile decider _ _ piles _)
               | Decider.unwrap decider == S.bob -> do
                   let gs = Asked.game question
-                      seenBy pid pile = Foldable.length (filter (\oid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (Set.toList pile))
+                      seenBy pid pile = Foldable.length (filter (\oid -> Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible) (Set.toList pile))
                       options = Maybe.fromMaybe [] (Protocol.field "options" (PromptOffer.offerOf Protocol.namer gs prompt) >>= Protocol.arrayOf)
-                      described pile option = (fmap (nameIn gs) (Set.toList pile), seenBy S.bob pile, seenBy S.alice pile, Offer.optionName Wording.unnamed (PlayerView.viewFor S.bob gs) option)
+                      described pile option = (fmap (nameIn gs) (Set.toList pile), seenBy S.bob pile, seenBy S.alice pile, Offer.optionName Wording.unnamed (PlayerView.viewFor (Viewpoint.Seat S.bob) gs) option)
                   State.modify' (<> [(S.bob, zipWith described (NonEmpty.toList piles) options)])
                   pure (pileOf gs "Grizzly Bears" piles)
               | otherwise -> pure (pileOf (Asked.game question) "Hill Giant" piles)

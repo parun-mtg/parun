@@ -40,6 +40,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
@@ -97,7 +98,7 @@ spec s registry = Spec.describe s "Clash" $ do
           let g = Asked.game asked
               shown = filter (isRevealedName g) (foldMap (\pid -> Game.zoneMembers Zone.Library pid g) [S.alice, S.bob])
               note :: String -> State.State [(String, [ObjectId.ObjectId], [Visibility.Type.Visibility])] ()
-              note label = State.modify' (<> [(label, shown, fmap (\oid -> Visibility.sees S.carol oid g) shown)])
+              note label = State.modify' (<> [(label, shown, fmap (\oid -> Visibility.sees (Viewpoint.Seat S.carol) oid g) shown)])
           -- Pinned by seat: alice bottoms, bob keeps his on top.
           case Asked.prompt asked of
             Prompt.ChooseClash _ pid _ _ _ _

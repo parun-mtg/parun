@@ -43,7 +43,8 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
                           ObjectSnapshot.lapsedGrants = Set.empty
                         }
                 },
-            Voted.audience = Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 1]
+            Voted.audience = Set.fromList [PlayerId.MkPlayerId 0, PlayerId.MkPlayerId 1],
+            Voted.secret = False
           }
       )
       ( "{\"ballot\":{\"voter\":1,\"choice\":{\"type\":\"ForObject\",\"value\":{\"object\":7,\"characteristics\":"
@@ -57,10 +58,11 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
       Voted.codec
       ( Voted.MkVoted
           { Voted.ballot = Ballot.MkBallot {Ballot.voter = PlayerId.MkPlayerId 2, Ballot.choice = BallotChoice.ForWord (SlotName.MkSlotName (Text.pack "truth"))},
-            Voted.audience = Set.fromList [PlayerId.MkPlayerId 2]
+            Voted.audience = Set.fromList [PlayerId.MkPlayerId 2],
+            Voted.secret = True
           }
       )
-      "{\"ballot\":{\"voter\":2,\"choice\":{\"type\":\"ForWord\",\"value\":\"truth\"}},\"audience\":[2]}"
+      "{\"ballot\":{\"voter\":2,\"choice\":{\"type\":\"ForWord\",\"value\":\"truth\"}},\"audience\":[2],\"secret\":true}"
   -- CR 701.38b's player choice.
   Spec.it s "MkVoted, a player ballot" $
     CommonSpec.assertCodec
@@ -68,8 +70,9 @@ spec s = Spec.describe s "Parun.Codec.Voted" $ do
       Voted.codec
       ( Voted.MkVoted
           { Voted.ballot = Ballot.MkBallot {Ballot.voter = PlayerId.MkPlayerId 0, Ballot.choice = BallotChoice.ForPlayer (PlayerId.MkPlayerId 2)},
-            Voted.audience = Set.fromList [PlayerId.MkPlayerId 0]
+            Voted.audience = Set.fromList [PlayerId.MkPlayerId 0],
+            Voted.secret = True
           }
       )
-      "{\"ballot\":{\"voter\":0,\"choice\":{\"type\":\"ForPlayer\",\"value\":2}},\"audience\":[0]}"
+      "{\"ballot\":{\"voter\":0,\"choice\":{\"type\":\"ForPlayer\",\"value\":2}},\"audience\":[0],\"secret\":true}"
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Voted.codec

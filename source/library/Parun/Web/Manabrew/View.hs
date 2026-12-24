@@ -77,6 +77,7 @@ import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Manabrew.Wire as Wire
 
@@ -102,12 +103,13 @@ data Board = MkBoard
     cards :: Map.Map CardName.CardName Card.Card
   }
 
--- | CR 400.2: the game as a seat sees it, or with no seat as a spectator does,
--- through an id no player has.
+-- | CR 400.2: the game as a seat sees it, or with no seat as every player does.
 boardFor :: Table -> Maybe PlayerId.PlayerId -> GameState.GameState -> Board
-boardFor t viewer gs =
-  let nobody = PlayerId.MkPlayerId (Foldable.maximum (fmap PlayerId.unwrap (seats t)) + 1)
-   in boardOf t gs (PlayerView.Engine.viewFor (Maybe.fromMaybe nobody viewer) gs)
+boardFor t viewer gs = boardOf t gs (PlayerView.Engine.viewFor (viewpointOf viewer) gs)
+
+-- | The viewpoint of a seat, or with none the public one.
+viewpointOf :: Maybe PlayerId.PlayerId -> Viewpoint.Viewpoint
+viewpointOf = maybe Viewpoint.Public Viewpoint.Seat
 
 boardOf :: Table -> GameState.GameState -> PlayerView.PlayerView -> Board
 boardOf t gs view =
@@ -316,7 +318,7 @@ shownCard :: Board -> ObjectId.ObjectId -> Maybe Value.Value
 shownCard board oid =
   let gs = game board
       revealed = gs {GameState.objects = Map.adjust (\o -> o {Object.revealed = Set.singleton RevealWindow.UntilPriority}) oid (GameState.objects gs)}
-   in fmap (Wire.fields . card board {game = revealed}) (PlayerView.Engine.objectView (PlayerView.viewer (shown board)) revealed oid)
+   in fmap (Wire.fields . card board {game = revealed}) (PlayerView.Engine.objectView (viewpointOf (PlayerView.viewer (shown board))) revealed oid)
 
 -- | A CardDto's fields. A face-down object the viewer may not look at has no
 -- name, text or cost, its characteristics being CR 708.2a's.

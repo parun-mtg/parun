@@ -7,6 +7,7 @@
 -- hands open on a tap.
 module Parun.Web.Board where
 
+import qualified Control.Applicative as Applicative
 import qualified Control.Monad as Monad
 import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
@@ -124,7 +125,7 @@ extraTip = Text.pack "An extra phase or step this turn (CR 500.8, 500.9, 514.3a)
 -- | Whether the turn is the viewer's: no one's before the first turn begins
 -- (CR 103.8).
 yours :: PlayerView.PlayerView -> Bool
-yours board = PlayerView.begun board && PlayerView.active board == PlayerView.viewer board
+yours board = PlayerView.begun board && Just (PlayerView.active board) == PlayerView.viewer board
 
 -- | Whose turn it is and its step: "Your upkeep", "Player 2's end step";
 -- before the first turn, the mulligans and opening-hand actions (CR 103.5,
@@ -177,13 +178,19 @@ phaseIndex p = case p of
     EndingStep.EndStep -> 4
     EndingStep.Cleanup -> 4
 
--- | The table: the opponents, the stack, the seat's teammates (CR 808.1),
--- and the seat's own. The others go in turn order from the seat's, those
--- still in the game only (CR 800.4a), side by side where the screen allows;
--- each spell on the stack says its text as `texts` holds it (Card.written).
+-- | The seat whose side is at the foot of the table and whose hand is shown
+-- apart: the viewer's, or with none the first in turn order.
+foot :: PlayerView.PlayerView -> Maybe PlayerId.PlayerId
+foot board = PlayerView.viewer board Applicative.<|> fmap SeatView.player (Maybe.listToMaybe (PlayerView.seats board))
+
+-- | The table: the opponents, the stack, the teammates (CR 808.1) of the seat
+-- at the foot, and that seat's own. The others go in turn order from the
+-- seat's, those still in the game only (CR 800.4a), side by side where the
+-- screen allows; each spell on the stack says its text as `texts` holds it
+-- (Card.written).
 view :: Naming.Naming -> Marks msg -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> Html.Html msg
 view naming marks texts board =
-  let (mine, others) = List.partition ((== PlayerView.viewer board) . SeatView.player) (fromViewer board)
+  let (mine, others) = List.partition ((== foot board) . Just . SeatView.player) (fromFoot board)
       present = filter ((== Status.Playing) . SeatView.status) others
       (teammates, opponents) = List.partition (teammate board) present
       row cls seats =
@@ -202,20 +209,21 @@ view naming marks texts board =
           <> row "teammates" teammates
           <> fmap (seatArea naming marks board True) mine
 
--- | Whether this seat is on the viewer's team (CR 102.3), the viewer not.
+-- | Whether this seat is on the team of the seat at the foot (CR 102.3), that
+-- seat not.
 teammate :: PlayerView.PlayerView -> SeatView.SeatView -> Bool
 teammate board s =
-  let viewerTeam =
+  let footTeam =
         Monad.join
           ( Maybe.listToMaybe
-              (fmap SeatView.team (filter (\other -> SeatView.player other == PlayerView.viewer board) (PlayerView.seats board)))
+              (fmap SeatView.team (filter (\other -> Just (SeatView.player other) == foot board) (PlayerView.seats board)))
           )
-   in SeatView.player s /= PlayerView.viewer board && Maybe.isJust viewerTeam && SeatView.team s == viewerTeam
+   in Just (SeatView.player s) /= foot board && Maybe.isJust footTeam && SeatView.team s == footTeam
 
--- | The seats in turn order (CR 103.1), starting from the viewer's.
-fromViewer :: PlayerView.PlayerView -> [SeatView.SeatView]
-fromViewer board =
-  let (before, from) = break ((== PlayerView.viewer board) . SeatView.player) (PlayerView.seats board)
+-- | The seats in turn order (CR 103.1), starting from the one at the foot.
+fromFoot :: PlayerView.PlayerView -> [SeatView.SeatView]
+fromFoot board =
+  let (before, from) = break ((== foot board) . Just . SeatView.player) (PlayerView.seats board)
    in from <> before
 
 -- | The stack, a lane between the seats taking the room they leave; said
@@ -238,7 +246,7 @@ stackArea naming marks texts board =
 stackItem :: Naming.Naming -> Marks msg -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> Html.Html msg
 stackItem naming marks texts board o =
   let cue = object marks o
-      whose = foldMap (\p -> if p == PlayerView.viewer board then Text.pack "You" else name naming p) (ObjectView.controller o)
+      whose = foldMap (\p -> if Just p == PlayerView.viewer board then Text.pack "You" else name naming p) (ObjectView.controller o)
    in Element.el
         "button"
         (["stack-item", Card.colour (Card.MkLive o)] <> Card.marks cue)
@@ -320,13 +328,14 @@ seatArea naming marks board own s =
    in Element.el
         "section"
         ["seat", if own then "you" else if teammate board s then "teammate" else "opponent"]
-        [Element.attr "aria-label" (if own then Text.pack "Your side" else name naming pid)]
+        [Element.attr "aria-label" (if Just pid == PlayerView.viewer board then Text.pack "Your side" else name naming pid)]
         (if own then empty <> [field, seatHead naming marks board own s] else [seatHead naming marks board own s, field] <> empty)
 
 seatHead :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> Bool -> SeatView.SeatView -> Html.Html msg
 seatHead naming marks board own s =
   let pid = SeatView.player s
-      label = if own then Text.pack "You" else name naming pid
+      you = Just pid == PlayerView.viewer board
+      label = if you then Text.pack "You" else name naming pid
       lifeBox = Element.keyed "span" ["life"] [Element.attr "title" (Text.pack "Life"), Element.attr "data-seat-life" (Text.pack (show (PlayerId.unwrap pid)))] [(Text.pack (show (SeatView.life s)), Element.el "span" ["value"] [] [Element.string (show (SeatView.life s))])]
       -- A seat that may be chosen is a button, ringed as a tile is.
       identity = case seat marks pid of
@@ -350,7 +359,7 @@ seatHead naming marks board own s =
       -- CR 903.10a: the combat damage each commander has dealt the seat, in
       -- one quiet chip by the most any one has dealt, opening to each by its
       -- name up to its comma; nothing until one has.
-      whose owner = if owner == PlayerView.viewer board then "your" else Text.unpack (name naming owner) <> "'s"
+      whose owner = if Just owner == PlayerView.viewer board then "your" else Text.unpack (name naming owner) <> "'s"
       dealtBy =
         do
           (owner, dealt) <- Map.toList (SeatView.commanderDamage s)
@@ -424,8 +433,8 @@ seatHead naming marks board own s =
       -- by its icon, its words said to assistive technology.
       marker cls glyph said = chipWith [Element.attr "role" (Text.pack "img"), Element.attr "aria-label" (Text.pack said)] cls [Icon.icon [] glyph] ""
       holding =
-        (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [marker "turn" Icon.MkActive (if own then "Your turn" else "Their turn") "Whose turn it is: the active player (CR 102.1)"])
-          <> (Monad.guard (PlayerView.priority board == Just pid) *> [marker "priority" Icon.MkPriority (if own then "You have priority" else "Has priority") "Holds priority (CR 117.1)"])
+        (Monad.guard ((PlayerView.active board == pid) && PlayerView.begun board) *> [marker "turn" Icon.MkActive (if you then "Your turn" else "Their turn") "Whose turn it is: the active player (CR 102.1)"])
+          <> (Monad.guard (PlayerView.priority board == Just pid) *> [marker "priority" Icon.MkPriority (if you then "You have priority" else "Has priority") "Holds priority (CR 117.1)"])
       aimed = Card.targetingPlayer board pid
    in Element.el
         "div"
@@ -576,16 +585,17 @@ phasedOut board pid =
       standing = filter (\o -> controllerOr o == pid && Maybe.isNothing (hostOf o)) everyPhased
    in Foldable.concatMap (\o -> o : Map.findWithDefault [] (ObjectView.object o) riders) standing
 
--- | The seat's hand, apart from the table so it is always in reach.
+-- | The hand of the seat at the foot, apart from the table so it is always in
+-- reach.
 hand :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> [Html.Html msg]
-hand naming marks board = fmap (handArea naming marks board) (filter (\s -> SeatView.player s == PlayerView.viewer board) (PlayerView.seats board))
+hand naming marks board = fmap (handArea naming marks board) (filter ((== foot board) . Just . SeatView.player) (PlayerView.seats board))
 
 handArea :: Naming.Naming -> Marks msg -> PlayerView.PlayerView -> SeatView.SeatView -> Html.Html msg
 handArea naming marks board s =
   Element.el
     "section"
     ["hand"]
-    [Element.attr "aria-label" (Text.pack "Your hand")]
+    [Element.attr "aria-label" (if Just (SeatView.player s) == PlayerView.viewer board then Text.pack "Your hand" else possessive naming (SeatView.player s) <> Text.pack "hand")]
     [ Element.el "h3" ["zone-title"] [] [Element.string ("Hand \x00b7 " <> show (Foldable.length (SeatView.hand s)))],
       -- The tiles narrow, then overlap, by as much as fits them all in one
       -- row (style.css reads the count).

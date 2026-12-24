@@ -317,7 +317,7 @@ numbering shownAs least most cancelled k =
 targeting :: Context -> Text.Text -> [(R.Reply, Value.Value)] -> Natural.Type.Natural -> Natural.Type.Natural -> Natural.Type.Natural -> ([R.Reply] -> Either Wire.Problem Step) -> Ask
 targeting context asked offered least most before k =
   let shown = shownOf context
-      others reply = Foldable.any (/= PlayerView.viewer shown) (Foldable.asum [Offer.recipientPlayer reply, objectIn reply >>= Wording.seatOf shown])
+      others reply = Foldable.any ((/= PlayerView.viewer shown) . Just) (Foldable.asum [Offer.recipientPlayer reply, objectIn reply >>= Wording.seatOf shown])
       hostile = Foldable.any (others . fst) offered
       withdrawal = Question.withdraw (Request.question (request context))
    in MkAsk
@@ -391,7 +391,7 @@ startingPlayer context =
 hand :: Context -> [Text.Text]
 hand context = do
   seat <- PlayerView.seats (shownOf context)
-  Monad.guard (SeatView.player seat == PlayerView.viewer (shownOf context))
+  Monad.guard (Just (SeatView.player seat) == PlayerView.viewer (shownOf context))
   fmap (Wire.card . ObjectView.object) (SeatView.hand seat)
 
 -- | CR 103.5.

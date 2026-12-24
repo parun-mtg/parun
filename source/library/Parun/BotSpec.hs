@@ -150,6 +150,7 @@ import qualified Parun.Types.TimeTravelChoice as TimeTravelChoice
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.WordFamily as WordFamily
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -801,7 +802,7 @@ drawn = drawnNaming []
 -- Every answer the bot gives the prompt over many seeds, naming a card from
 -- `names`.
 drawnNaming :: (Ord r) => [CardName.CardName] -> Prompt.Prompt r -> Set.Set r
-drawnNaming names prompt = Set.fromList (fmap (State.evalState (Answerer.unwrap (Bot.bot names) (Asked.mapGames (PlayerView.viewFor S.alice) (Asked.MkAsked [] (Setup.emptyGame S.bothPlayers) prompt))) . S.seeded) [1 .. 256])
+drawnNaming names prompt = Set.fromList (fmap (State.evalState (Answerer.unwrap (Bot.bot names) (Asked.mapGames (PlayerView.viewFor (Viewpoint.Seat S.alice)) (Asked.MkAsked [] (Setup.emptyGame S.bothPlayers) prompt))) . S.seeded) [1 .. 256])
 
 -- The bot dividing every creature's combat damage from `seed`, recording what
 -- each offer says the step's other attacking creatures already pay; the
@@ -810,7 +811,7 @@ botAssigning :: Word.Word32 -> [ObjectId.ObjectId] -> Prompt.Prompt r -> State.S
 botAssigning seed attackers p = case p of
   Prompt.AssignCombatDamage _ _ _ _ paid _ _ -> do
     State.modify' (<> [paid])
-    pure (State.evalState (Answerer.unwrap (Bot.bot []) (Asked.mapGames (PlayerView.viewFor S.alice) (Asked.MkAsked [] (Setup.emptyGame S.bothPlayers) p))) (S.seeded seed))
+    pure (State.evalState (Answerer.unwrap (Bot.bot []) (Asked.mapGames (PlayerView.viewFor (Viewpoint.Seat S.alice)) (Asked.MkAsked [] (Setup.emptyGame S.bothPlayers) p))) (S.seeded seed))
   _ -> pure (PlaneswalkerCombatSpec.blockingAll attackers p)
 
 decider :: Decider.Decider

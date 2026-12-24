@@ -138,6 +138,7 @@ import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
@@ -1006,7 +1007,7 @@ subgameSpec s registry = Spec.describe s "subgames (CR 730)" $ do
         sub0 = Setup.subgameStateFrom S.alice parent
         crossedSub = Foldable.foldl' (\g oid -> snd (Event.bringInFrom (Event.arrivalOf OutsideDestination.Hand) S.alice oid g)) sub0 [heldId, fieldId]
         after = Setup.applyCrossings crossedSub parent
-        seenBy pid = Set.fromList (do logged <- Foldable.toList (TurnRegisters.events (GameState.turn after)); GameEvent.LeftTheGame l <- [LoggedEvent.event logged]; Monad.guard (Visibility.witnessed pid logged == Visibility.Type.Visible); pure (LeftTheGame.object l))
+        seenBy pid = Set.fromList (do logged <- Foldable.toList (TurnRegisters.events (GameState.turn after)); GameEvent.LeftTheGame l <- [LoggedEvent.event logged]; Monad.guard (Visibility.witnessed (Viewpoint.Seat pid) logged == Visibility.Type.Visible); pure (LeftTheGame.object l))
     Spec.assertEqWith s "the control: both crossed" (Foldable.toList (GameState.broughtIn crossedSub)) [heldId, fieldId]
     Spec.assertEqWith s "CR 400.2: bob witnesses only the permanent's departure" (seenBy S.bob) (Set.singleton fieldId)
 

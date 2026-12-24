@@ -1,6 +1,6 @@
 {-# LANGUAGE Safe #-}
 
--- | What one player may see of one object (CR 400.2). The one place that asks;
+-- | What one viewpoint may see of one object (CR 400.2). The one place that asks;
 -- each later source of visibility joins as a term of sees.
 module Parun.Engine.Visibility where
 
@@ -38,25 +38,39 @@ import qualified Parun.Types.ShownCards as ShownCards
 import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility
 import qualified Parun.Types.Voted as Voted
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 
--- | Whether a player may see an object's face now. CR 724.4: for an object in
+-- | Whether a viewpoint sees an object's face now. CR 724.4: for an object in
 -- the game, a player also sees what each player they control sees; a card
 -- outside the game (CR 400.11) is seen by its owner alone, never through
 -- control.
-sees :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-sees pid oid gs = seesGiven (PlayerEffect.printedRows gs) pid oid gs
+sees :: Viewpoint.Viewpoint -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+sees viewpoint oid gs = seesGiven (PlayerEffect.printedRows gs) viewpoint oid gs
 
 -- `sees` over printedRows already taken of this same `gs`, for a caller asking
--- about several seats or objects on one state.
-seesGiven :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-seesGiven printed pid oid gs =
-  revealedNow oid gs <> case Game.zoneOf oid gs of
-    Nothing -> base printed pid oid gs
-    Just _ -> foldMap (\seat -> base printed seat oid gs) (pid : controlledBy pid gs)
+-- about several viewpoints or objects on one state.
+seesGiven :: [PlayerEffect.PrintedRow] -> Viewpoint.Viewpoint -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+seesGiven printed viewpoint oid gs = case viewpoint of
+  Viewpoint.Seat pid ->
+    revealedNow oid gs <> case Game.zoneOf oid gs of
+      Nothing -> base printed (Just pid) oid gs
+      Just _ -> foldMap (\seat -> base printed (Just seat) oid gs) (pid : controlledBy pid gs)
+  Viewpoint.Public -> revealedNow oid gs <> base printed Nothing oid gs
+  Viewpoint.EverySeat -> foldMap (\seat -> seesGiven printed (Viewpoint.Seat seat) oid gs) (Map.keys (GameState.players gs))
+  Viewpoint.Everything -> Visibility.Visible
+
+-- | Whether a viewpoint is told what only these players were. Every seat's is
+-- told what any player was, each player being a seat of the game.
+within :: Viewpoint.Viewpoint -> Set.Set PlayerId.PlayerId -> Bool
+within viewpoint audience = case viewpoint of
+  Viewpoint.Seat pid -> Set.member pid audience
+  Viewpoint.Public -> False
+  Viewpoint.EverySeat -> not (Set.null audience)
+  Viewpoint.Everything -> True
 
 -- | CR 701.20a: a revealed card is seen by every player while any of its
 -- windows is live.
@@ -69,112 +83,113 @@ revealedNow oid gs =
         RevealWindow.DuringUpkeep turn -> TurnRegisters.turnNumber (GameState.turn gs) == turn && TurnRegisters.phase (GameState.turn gs) == Phase.Beginning BeginningStep.Upkeep -- CR 702.57b, until Engine.startStep closes it
    in visibleIf (Foldable.any (Foldable.any live . Object.revealed) (Game.lookupObject oid gs))
 
--- | Whether a player saw what a logged event showed: everyone sees a reveal
+-- | Whether a viewpoint saw what a logged event showed: everyone sees a reveal
 -- (CR 701.20a), only its audience a look (CR 701.20e, 724.4) or a ballot (CR
 -- 701.38a) or a secret choice (A Killer Among Us's ruling), and everyone a
 -- secret vote's ballots or a secret choice once revealed. An event in
 -- the open (CR 400.2) is seen by everyone: a draw as the act alone (CR 121.1),
 -- a move only when everyone saw the card leave (CR 603.10a) or arrive, and a
 -- departure from the game only when everyone saw it leave.
-witnessed :: PlayerId.PlayerId -> LoggedEvent.LoggedEvent -> Visibility.Visibility
-witnessed pid logged = case LoggedEvent.event logged of
-  GameEvent.Revealed _ -> Visibility.Visible
-  GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
-  GameEvent.Looked looked -> visibleIf (Set.member pid (Looked.audience looked))
-  GameEvent.Voted voted -> visibleIf (Set.member pid (Voted.audience voted))
-  GameEvent.VoteFinished _ -> Visibility.Visible
-  GameEvent.ChoseSecretly chose -> visibleIf (Set.member pid (ChoseSecretly.audience chose))
-  GameEvent.ChoiceRevealed _ -> Visibility.Visible
-  GameEvent.Announced _ -> Visibility.Visible -- CR 608.2d
-  GameEvent.Moved moved -> visibleIf (Moved.seenLeaving moved || Moved.seenArriving moved)
-  GameEvent.CardArrived change -> visibleIf (not (Game.isHiddenZone (ZoneChange.to change)))
-  GameEvent.DamageDealt {} -> Visibility.Visible
-  GameEvent.DamagePrevented {} -> Visibility.Visible
-  GameEvent.Regenerated {} -> Visibility.Visible
-  GameEvent.StepBegan {} -> Visibility.Visible
-  GameEvent.SpellCast {} -> Visibility.Visible -- CR 601.2a, 708.4: as it is on the stack
-  GameEvent.SpellCopied {} -> Visibility.Visible
-  GameEvent.AbilityPutOntoStack {} -> Visibility.Visible
-  GameEvent.BecameMonarch {} -> Visibility.Visible
-  GameEvent.TookInitiative {} -> Visibility.Visible
-  GameEvent.MulliganDeclared {} -> Visibility.Visible
-  GameEvent.PickedToChooseStarter {} -> Visibility.Visible
-  GameEvent.StartingPlayerDetermined {} -> Visibility.Visible
-  GameEvent.Discarded {} -> Visibility.Visible
-  GameEvent.Milled {} -> Visibility.Visible
-  GameEvent.Drew {} -> Visibility.Visible
-  GameEvent.AttackerDeclared {} -> Visibility.Visible
-  GameEvent.BecameAttacked {} -> Visibility.Visible
-  GameEvent.AttackersDeclared {} -> Visibility.Visible
-  GameEvent.BecameBlocking {} -> Visibility.Visible
-  GameEvent.AttackerBlocked {} -> Visibility.Visible
-  GameEvent.AttackerUnblocked {} -> Visibility.Visible
-  GameEvent.BlocksDeclared {} -> Visibility.Visible
-  GameEvent.SpellCountered {} -> Visibility.Visible
-  GameEvent.AbilityCountered {} -> Visibility.Visible
-  GameEvent.LifeLost {} -> Visibility.Visible
-  GameEvent.LifeGained {} -> Visibility.Visible
-  GameEvent.AbilityActivated {} -> Visibility.Visible
-  GameEvent.CountersPut {} -> Visibility.Visible
-  GameEvent.PlayerCountersPut {} -> Visibility.Visible
-  GameEvent.PlayerCountersRemoved {} -> Visibility.Visible
-  GameEvent.CountersRemoved {} -> Visibility.Visible
-  GameEvent.HalfUnlocked {} -> Visibility.Visible
-  GameEvent.TurnedFaceUp {} -> Visibility.Visible
-  GameEvent.Transformed {} -> Visibility.Visible
-  GameEvent.BecameDesignated {} -> Visibility.Visible
-  GameEvent.Mentored {} -> Visibility.Visible
-  GameEvent.Exploited {} -> Visibility.Visible
-  GameEvent.Convoked {} -> Visibility.Visible
-  GameEvent.Crewed {} -> Visibility.Visible
-  GameEvent.BecameCrewed {} -> Visibility.Visible
-  GameEvent.Saddled {} -> Visibility.Visible
-  GameEvent.Enlisted {} -> Visibility.Visible
-  GameEvent.PermanentSacrificed {} -> Visibility.Visible
-  GameEvent.AbilityTriggered {} -> Visibility.Visible -- CR 603.3: it goes on the stack
-  GameEvent.ControlChanged {} -> Visibility.Visible
-  GameEvent.VentureMarkerEntered {} -> Visibility.Visible
-  GameEvent.BecameTarget {} -> Visibility.Visible
-  GameEvent.BecameAttached {} -> Visibility.Visible
-  GameEvent.BecameUnattached {} -> Visibility.Visible
-  GameEvent.LeftTheGame left -> visibleIf (LeftTheGame.revealed left) -- CR 400.2, as a move out of its zone
-  GameEvent.ArrivedUnseen {} -> Visibility.Visible
-  GameEvent.LostTheGame {} -> Visibility.Visible
-  GameEvent.LandPlayed {} -> Visibility.Visible
-  GameEvent.ManifestedDread {} -> Visibility.Visible
-  GameEvent.FacedDilemma {} -> Visibility.Visible
-  GameEvent.CommittedCrime {} -> Visibility.Visible
-  GameEvent.Expended {} -> Visibility.Visible
-  GameEvent.DieResultSettled {} -> Visibility.Visible
-  GameEvent.RolledToVisit {} -> Visibility.Visible
-  GameEvent.PlanarDieRolled {} -> Visibility.Visible
-  GameEvent.TurnedUpOffDeck {} -> Visibility.Visible
-  GameEvent.ChaosEnsued _ -> Visibility.Visible
-  GameEvent.DaytimeChanged _ -> Visibility.Visible
-  GameEvent.GameBegan -> Visibility.Visible
-  GameEvent.ClassLevelSet {} -> Visibility.Visible
-  GameEvent.Plotted {} -> Visibility.Visible
-  GameEvent.BecameTapped {} -> Visibility.Visible
-  GameEvent.TappedToPay {} -> Visibility.Visible
-  GameEvent.BecameUntapped {} -> Visibility.Visible
-  GameEvent.TappedForMana {} -> Visibility.Visible
-  GameEvent.ManaAdded {} -> Visibility.Visible
-  GameEvent.ManaAbilityResolved {} -> Visibility.Visible
-  GameEvent.CoinFlipped {} -> Visibility.Visible
-  GameEvent.ActivatedAbilityResolved {} -> Visibility.Visible -- CR 602.2a: one from a hidden zone reveals its card
-  GameEvent.TriggeredAbilityResolved {} -> Visibility.Visible
-  GameEvent.TriggeredAbilityFinished _ -> Visibility.Visible
-  GameEvent.PermanentActed {} -> Visibility.Visible
-  GameEvent.PlayerActed {} -> Visibility.Visible
-  GameEvent.CountedAct {} -> Visibility.Visible
-  GameEvent.StickerPut {} -> Visibility.Visible
+witnessed :: Viewpoint.Viewpoint -> LoggedEvent.LoggedEvent -> Visibility.Visibility
+witnessed viewpoint logged =
+  visibleIf (viewpoint == Viewpoint.Everything) <> case LoggedEvent.event logged of
+    GameEvent.Revealed _ -> Visibility.Visible
+    GameEvent.KeptDrawUnrevealed {} -> Visibility.Visible
+    GameEvent.Looked looked -> visibleIf (within viewpoint (Looked.audience looked))
+    GameEvent.Voted voted -> visibleIf (within viewpoint (Voted.audience voted) || (viewpoint == Viewpoint.Public && not (Voted.secret voted)))
+    GameEvent.VoteFinished _ -> Visibility.Visible
+    GameEvent.ChoseSecretly chose -> visibleIf (within viewpoint (ChoseSecretly.audience chose))
+    GameEvent.ChoiceRevealed _ -> Visibility.Visible
+    GameEvent.Announced _ -> Visibility.Visible -- CR 608.2d
+    GameEvent.Moved moved -> visibleIf (Moved.seenLeaving moved || Moved.seenArriving moved)
+    GameEvent.CardArrived change -> visibleIf (not (Game.isHiddenZone (ZoneChange.to change)))
+    GameEvent.DamageDealt {} -> Visibility.Visible
+    GameEvent.DamagePrevented {} -> Visibility.Visible
+    GameEvent.Regenerated {} -> Visibility.Visible
+    GameEvent.StepBegan {} -> Visibility.Visible
+    GameEvent.SpellCast {} -> Visibility.Visible -- CR 601.2a, 708.4: as it is on the stack
+    GameEvent.SpellCopied {} -> Visibility.Visible
+    GameEvent.AbilityPutOntoStack {} -> Visibility.Visible
+    GameEvent.BecameMonarch {} -> Visibility.Visible
+    GameEvent.TookInitiative {} -> Visibility.Visible
+    GameEvent.MulliganDeclared {} -> Visibility.Visible
+    GameEvent.PickedToChooseStarter {} -> Visibility.Visible
+    GameEvent.StartingPlayerDetermined {} -> Visibility.Visible
+    GameEvent.Discarded {} -> Visibility.Visible
+    GameEvent.Milled {} -> Visibility.Visible
+    GameEvent.Drew {} -> Visibility.Visible
+    GameEvent.AttackerDeclared {} -> Visibility.Visible
+    GameEvent.BecameAttacked {} -> Visibility.Visible
+    GameEvent.AttackersDeclared {} -> Visibility.Visible
+    GameEvent.BecameBlocking {} -> Visibility.Visible
+    GameEvent.AttackerBlocked {} -> Visibility.Visible
+    GameEvent.AttackerUnblocked {} -> Visibility.Visible
+    GameEvent.BlocksDeclared {} -> Visibility.Visible
+    GameEvent.SpellCountered {} -> Visibility.Visible
+    GameEvent.AbilityCountered {} -> Visibility.Visible
+    GameEvent.LifeLost {} -> Visibility.Visible
+    GameEvent.LifeGained {} -> Visibility.Visible
+    GameEvent.AbilityActivated {} -> Visibility.Visible
+    GameEvent.CountersPut {} -> Visibility.Visible
+    GameEvent.PlayerCountersPut {} -> Visibility.Visible
+    GameEvent.PlayerCountersRemoved {} -> Visibility.Visible
+    GameEvent.CountersRemoved {} -> Visibility.Visible
+    GameEvent.HalfUnlocked {} -> Visibility.Visible
+    GameEvent.TurnedFaceUp {} -> Visibility.Visible
+    GameEvent.Transformed {} -> Visibility.Visible
+    GameEvent.BecameDesignated {} -> Visibility.Visible
+    GameEvent.Mentored {} -> Visibility.Visible
+    GameEvent.Exploited {} -> Visibility.Visible
+    GameEvent.Convoked {} -> Visibility.Visible
+    GameEvent.Crewed {} -> Visibility.Visible
+    GameEvent.BecameCrewed {} -> Visibility.Visible
+    GameEvent.Saddled {} -> Visibility.Visible
+    GameEvent.Enlisted {} -> Visibility.Visible
+    GameEvent.PermanentSacrificed {} -> Visibility.Visible
+    GameEvent.AbilityTriggered {} -> Visibility.Visible -- CR 603.3: it goes on the stack
+    GameEvent.ControlChanged {} -> Visibility.Visible
+    GameEvent.VentureMarkerEntered {} -> Visibility.Visible
+    GameEvent.BecameTarget {} -> Visibility.Visible
+    GameEvent.BecameAttached {} -> Visibility.Visible
+    GameEvent.BecameUnattached {} -> Visibility.Visible
+    GameEvent.LeftTheGame left -> visibleIf (LeftTheGame.revealed left) -- CR 400.2, as a move out of its zone
+    GameEvent.ArrivedUnseen {} -> Visibility.Visible
+    GameEvent.LostTheGame {} -> Visibility.Visible
+    GameEvent.LandPlayed {} -> Visibility.Visible
+    GameEvent.ManifestedDread {} -> Visibility.Visible
+    GameEvent.FacedDilemma {} -> Visibility.Visible
+    GameEvent.CommittedCrime {} -> Visibility.Visible
+    GameEvent.Expended {} -> Visibility.Visible
+    GameEvent.DieResultSettled {} -> Visibility.Visible
+    GameEvent.RolledToVisit {} -> Visibility.Visible
+    GameEvent.PlanarDieRolled {} -> Visibility.Visible
+    GameEvent.TurnedUpOffDeck {} -> Visibility.Visible
+    GameEvent.ChaosEnsued _ -> Visibility.Visible
+    GameEvent.DaytimeChanged _ -> Visibility.Visible
+    GameEvent.GameBegan -> Visibility.Visible
+    GameEvent.ClassLevelSet {} -> Visibility.Visible
+    GameEvent.Plotted {} -> Visibility.Visible
+    GameEvent.BecameTapped {} -> Visibility.Visible
+    GameEvent.TappedToPay {} -> Visibility.Visible
+    GameEvent.BecameUntapped {} -> Visibility.Visible
+    GameEvent.TappedForMana {} -> Visibility.Visible
+    GameEvent.ManaAdded {} -> Visibility.Visible
+    GameEvent.ManaAbilityResolved {} -> Visibility.Visible
+    GameEvent.CoinFlipped {} -> Visibility.Visible
+    GameEvent.ActivatedAbilityResolved {} -> Visibility.Visible -- CR 602.2a: one from a hidden zone reveals its card
+    GameEvent.TriggeredAbilityResolved {} -> Visibility.Visible
+    GameEvent.TriggeredAbilityFinished _ -> Visibility.Visible
+    GameEvent.PermanentActed {} -> Visibility.Visible
+    GameEvent.PlayerActed {} -> Visibility.Visible
+    GameEvent.CountedAct {} -> Visibility.Visible
+    GameEvent.StickerPut {} -> Visibility.Visible
 
 -- | CR 400.2: whether every player still in the game may see an object's face
 -- now.
 seenByEveryone :: ObjectId.ObjectId -> GameState.GameState -> Bool
 seenByEveryone oid gs =
   let printed = PlayerEffect.printedRows gs
-   in Foldable.all (\seat -> seesGiven printed seat oid gs == Visibility.Visible) (Game.stillPlaying gs)
+   in Foldable.all (\seat -> seesGiven printed (Viewpoint.Seat seat) oid gs == Visibility.Visible) (Game.stillPlaying gs)
 
 -- | CR 400.2: each card in a hand and the other players who may see its face
 -- now, bar one shown only by a reveal, which is logged. Over printedRows taken
@@ -189,7 +204,7 @@ handsShown printed gs =
             seats = filter mayBeShown (Game.stillPlaying gs)
         Monad.guard (not (Foldable.null seats))
         oid <- Game.zoneMembers Zone.Hand owner gs
-        let seers = filter (\seat -> seesGiven printed seat oid gs == Visibility.Visible) seats
+        let seers = filter (\seat -> seesGiven printed (Viewpoint.Seat seat) oid gs == Visibility.Visible) seats
         Monad.guard (not (Foldable.null seers))
         pure (oid, Set.fromList seers)
     )
@@ -202,26 +217,26 @@ controlledBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 controlledBy pid gs =
   filter (\seat -> (seat /= pid) && Set.member pid (Decide.privyTo seat gs)) (Map.keys (GameState.control gs))
 
--- One player's own sight, before CR 724.4.
-base :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-base printed pid oid gs = case Game.lookupObject oid gs of
+-- One player's own sight, before CR 724.4, or with none what every player sees.
+base :: [PlayerEffect.PrintedRow] -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+base printed viewer oid gs = case Game.lookupObject oid gs of
   Nothing -> Visibility.Obscured
   Just obj -> case Game.zoneOf oid gs of
-    Nothing -> visibleIf (Object.owner obj == pid) -- CR 400.11
-    Just Zone.Library -> shownTo printed pid oid gs -- CR 401.2, 401.5
+    Nothing -> visibleIf (Foldable.elem (Object.owner obj) viewer) -- CR 400.11
+    Just Zone.Library -> shownTo printed viewer oid gs -- CR 401.2, 401.5
     Just Zone.Hand ->
       if Game.keptFaceDown oid gs
         then Visibility.Obscured -- CR 121.8, 708.5
-        else visibleIf (reviewsHandOf pid (Object.owner obj) gs) <> shownTo printed pid oid gs -- CR 400.2
-    Just Zone.Exile -> visibleIf (Exile.mayLookAt pid oid gs) -- CR 406.3
+        else visibleIf (Foldable.any (\pid -> reviewsHandOf pid (Object.owner obj) gs) viewer) <> shownTo printed viewer oid gs -- CR 400.2
+    Just Zone.Exile -> visibleIf (maybe (not (Object.exiledFaceDown obj)) (\pid -> Exile.mayLookAt pid oid gs) viewer) -- CR 406.3
     -- A supplementary deck's cards are face down (CR 314.6, 701.31b, 701.51b,
     -- 730.5a; the Unstable FAQ's Contraption back), owner included (CR 708.5).
     Just Zone.Command | Set.member oid (Game.supplementaryDeckIds gs) -> Visibility.Obscured
     Just zone -> case Object.facing obj of
       Facing.FaceUp -> Visibility.Visible
       Facing.FaceDown _
-        | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (View.controllerOf oid gs == Just pid) <> shownTo printed pid oid gs -- CR 708.5
-        | Conspiracy.isFaceDownConspiracy oid gs -> visibleIf (View.controllerOf oid gs == Just pid) -- CR 315.7
+        | zone == Zone.Battlefield || zone == Zone.Stack -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) <> shownTo printed viewer oid gs -- CR 708.5
+        | Conspiracy.isFaceDownConspiracy oid gs -> visibleIf (Foldable.any (\pid -> View.controllerOf oid gs == Just pid) viewer) -- CR 315.7
         | otherwise -> Visibility.Obscured -- CR 708.5
 
 -- | CR 402.3: whether this player may look at that player's hand -- their own,
@@ -236,14 +251,14 @@ reviewsHandOf pid owner gs =
    in pid == owner || Teams.sameTeam (Game.teams gs) pid owner && (not (GameSettings.alternatingTeams settings) || beside)
 
 -- | CR 401.5 / 400.2 / 708.5: a player effect showing a player's hand, top card
--- or face-down creatures.
-shownTo :: [PlayerEffect.PrintedRow] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
-shownTo printed seat oid gs =
+-- or face-down creatures; with no player, to everyone.
+shownTo :: [PlayerEffect.PrintedRow] -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Visibility.Visibility
+shownTo printed viewer oid gs =
   let holder = if Game.zoneOf oid gs == Just Zone.Battlefield then View.controllerOf oid gs else fmap Object.owner (Game.lookupObject oid gs)
       reaches (row, grant) = case Shows.to grant of
         Audience.Everyone -> True
-        Audience.ThatPlayer -> holder == Just seat
-        Audience.Controller -> RowSource.controller row == Just seat
+        Audience.ThatPlayer -> Foldable.any (\seat -> holder == Just seat) viewer
+        Audience.Controller -> Foldable.any (\seat -> RowSource.controller row == Just seat) viewer
    in visibleIf (Foldable.any reaches (grantsShowing printed oid gs))
 
 -- | CR 701.20a / 400.2: is this object revealed by a player effect, one showing

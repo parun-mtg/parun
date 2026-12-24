@@ -200,7 +200,7 @@ data Through
 -- | Whether the turn shown is the seat's own: CR 724.1, a turn the seat
 -- controls is played as its own.
 ownTurn :: Request.Request -> PlayerView.PlayerView -> Bool
-ownTurn request shown = PlayerView.active shown == PlayerView.viewer shown || Question.for (Request.question request) == Just (PlayerView.active shown)
+ownTurn request shown = Just (PlayerView.active shown) == PlayerView.viewer shown || Question.for (Request.question request) == Just (PlayerView.active shown)
 
 -- | The reply a seat's stop makes for it, and the stop it keeps. Short of a
 -- stop the seat passes a priority with an empty stack; MkTurns keeps
@@ -290,7 +290,7 @@ automatic setting request =
           | setting == MkAutoPass,
             Just shown <- Request.view request,
             Foldable.null (PlayerView.stack shown),
-            not (PlayerView.active shown == PlayerView.viewer shown && Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain]) ->
+            not (Just (PlayerView.active shown) == PlayerView.viewer shown && Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain]) ->
               R.Number <$> passIndex request
         "ChooseManaToSpend" | Just (unit : rest) <- Protocol.arrayOf offer, Foldable.all (== unit) rest -> Just unit
         "AssignCombatDamage"
@@ -374,7 +374,7 @@ damageOf request = do
 -- standard stops at so the seat sees the blocks before damage.
 blocksShown :: PlayerView.PlayerView -> Bool
 blocksShown shown =
-  let ours o = Foldable.any (\v -> ObjectView.object v == o && ObjectView.controller v == Just (PlayerView.viewer shown)) (PlayerView.battlefield shown)
+  let ours o = Foldable.any (\v -> ObjectView.object v == o && Foldable.any (\pid -> ObjectView.controller v == Just pid) (PlayerView.viewer shown)) (PlayerView.battlefield shown)
    in PlayerView.phase shown == Phase.Combat CombatStep.DeclareBlockers
         && Foldable.any (\(attacker, blocking) -> ours attacker || Foldable.any ours blocking) (Map.toList (PlayerView.blockers shown))
 
@@ -495,14 +495,14 @@ view naming request screen =
 -- | The newest turn begun since the seat last decided, unless it never has:
 -- passing for the seat can carry it into the next turn, which this says
 -- before its next tap.
-turnBegun :: Naming.Naming -> PlayerId.PlayerId -> Screen -> [Html.Html msg]
+turnBegun :: Naming.Naming -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html msg]
 turnBegun naming viewer screen =
   let total = Seq.length (logged screen)
       newest = Natural.toIntSaturating (fresh screen)
    in do
         Monad.guard (total > newest)
         Log.MkTurn n active : _ <- [reverse (filter Log.isTurn (Foldable.toList (Seq.drop (total - newest) (logged screen))))]
-        pure (Element.el "p" ["nudge", "turned"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack ("Turn " <> show n <> " began. It's ") <> (if active == viewer then Text.pack "your" else Wording.player naming active <> Text.pack "'s") <> Text.pack " turn.")])
+        pure (Element.el "p" ["nudge", "turned"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack ("Turn " <> show n <> " began. It's ") <> (if Just active == viewer then Text.pack "your" else Wording.player naming active <> Text.pack "'s") <> Text.pack " turn.")])
 
 -- | Each change of who plays a seat since the seat last decided.
 changed :: Naming.Naming -> Screen -> [Html.Html msg]
@@ -547,14 +547,14 @@ watching :: Naming.Naming -> Maybe PlayerId.PlayerId -> [PlayerId.PlayerId] -> B
 watching naming facing deciding conceded request screen = do
   Monad.guard $ facing == Just (Question.seat (Request.question request))
   let -- CR 800.4a: a seat that left the game has nothing left to concede.
-      left = Foldable.any (\b -> Foldable.any (\seat -> SeatView.player seat == PlayerView.viewer b && SeatView.status seat /= Status.Playing) (PlayerView.seats b)) (Request.view request)
+      left = Foldable.any (\b -> Foldable.any (\seat -> Just (SeatView.player seat) == PlayerView.viewer b && SeatView.status seat /= Status.Playing) (PlayerView.seats b)) (Request.view request)
       status = moving <> (if conceded && not left && not (decisive request) then " You concede when you next have priority." else "")
       moving = case (deciding, Request.view request) of
         (_ : _, _) -> waitingOn naming deciding
         (_, Just b)
           | not (PlayerView.begun b) -> "Waiting for the game to begin\x2026"
           | not (Foldable.null (PlayerView.stack b)) -> "Resolving\x2026"
-          | PlayerView.active b /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
+          | Just (PlayerView.active b) /= PlayerView.viewer b -> Text.unpack (Wording.player naming (PlayerView.active b)) <> " is taking their turn\x2026"
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
   pure . table naming shown screen (autoPass (level screen)) (barControls (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
@@ -569,8 +569,10 @@ waitingOn naming deciding = case deciding of
 
 -- | The seat the board shows, on the turn bar, where the screen names it.
 seatChip :: Naming.Naming -> Bool -> PlayerView.PlayerView -> [Html.Html msg]
-seatChip naming named board =
-  Monad.guard named *> [Element.el "span" ["seat-chip", "seat-" <> show (mod (PlayerId.unwrap (PlayerView.viewer board)) 6)] [Element.attr "title" (Text.pack "The seat this screen shows")] [Html.text (Wording.player naming (PlayerView.viewer board))]]
+seatChip naming named board = do
+  Monad.guard named
+  pid <- Maybe.maybeToList (PlayerView.viewer board)
+  [Element.el "span" ["seat-chip", "seat-" <> show (mod (PlayerId.unwrap pid) 6)] [Element.attr "title" (Text.pack "The seat this screen shows")] [Html.text (Wording.player naming pid)]]
 
 -- | A subgame's mark on the turn bar (CR 730.1a), and how deep it is.
 subgameChip :: Natural.Type.Natural -> [Html.Html msg]
@@ -605,8 +607,8 @@ linksOf :: Maybe PlayerView.PlayerView -> Maybe (Map.Map Text.Text ObjectId.Obje
 linksOf = fmap (\b -> (Log.linkable b, MkRead))
 
 -- | The seat the request asks, as its view names it.
-viewerOf :: Request.Request -> PlayerId.PlayerId
-viewerOf request = maybe (Question.seat (Request.question request)) PlayerView.viewer (Request.view request)
+viewerOf :: Request.Request -> Maybe PlayerId.PlayerId
+viewerOf request = maybe (Just (Question.seat (Request.question request))) PlayerView.viewer (Request.view request)
 
 -- | The game screen around a prompt's contents: the turn bar carrying the
 -- auto-pass control, the clocks and the controls given, the table, the
@@ -651,7 +653,7 @@ side label prompt opened sheetOf entries =
 -- unread by a screen reader, which the newest few already tell. Each turn is
 -- under its own heading, newest first, the entries since the seat last
 -- decided lit; nothing while the log is empty.
-logView :: Naming.Naming -> Maybe PlayerView.PlayerView -> PlayerId.PlayerId -> Screen -> [Html.Html Event]
+logView :: Naming.Naming -> Maybe PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Screen -> [Html.Html Event]
 logView naming board viewer screen =
   let entries = Seq.mapWithIndex (,) (logged screen)
       newest = Natural.toIntSaturating (fresh screen)
@@ -730,7 +732,7 @@ actionsByObject naming texts request = case (Text.unpack (Question.kind (Request
 actionButton :: [String] -> Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Event -> Text.Text -> Html.Html Event
 actionButton classes naming shown option event label =
   let from = Offer.playedFrom (Just naming) shown option
-      viewer = Just (PlayerView.viewer shown)
+      viewer = PlayerView.viewer shown
       (upTo, after) = Text.breakOnEnd from label
    in case Protocol.field "object" option >>= Offer.objectOf >>= Wording.located shown of
         Just (z, _)
@@ -1241,7 +1243,7 @@ picker naming request =
             let players = fmap fst totals
             pure $
               MkPicker
-                (fmap (\p -> MkGroup (if Offer.playerOf p == Just (PlayerView.viewer shown) then Text.pack "You take the life total of" else Offer.playerName naming p <> Text.pack " takes the life total of") (fmap (\(giver, life) -> (giver, asSeat naming shown (Offer.playerOf giver) (Offer.playerName naming giver) <> Text.pack (" (" <> show life <> ")"))) totals) 1 1 True Nothing) players)
+                (fmap (\p -> MkGroup (if Foldable.any (\pid -> Offer.playerOf p == Just pid) (PlayerView.viewer shown) then Text.pack "You take the life total of" else Offer.playerName naming p <> Text.pack " takes the life total of") (fmap (\(giver, life) -> (giver, asSeat naming shown (Offer.playerOf giver) (Offer.playerName naming giver) <> Text.pack (" (" <> show life <> ")"))) totals) 1 1 True Nothing) players)
                 ( \chosen ->
                     let givers = Foldable.concat chosen
                      in if Foldable.length givers == Foldable.length players && Foldable.all (\x -> Foldable.elem x givers) players
@@ -1591,7 +1593,7 @@ form naming request texts picked focused typed =
                   -- CR 106.4 / 500.5: the mana lost if the step ends now.
                   floating = do
                     seat <- PlayerView.seats shown
-                    Monad.guard (SeatView.player seat == PlayerView.viewer shown)
+                    Monad.guard (Just (SeatView.player seat) == PlayerView.viewer shown)
                     Mana.Type.unwrap (SeatView.emptying seat)
                   -- CR 505.2: a main phase has no steps.
                   ending = if Foldable.elem (PlayerView.phase shown) [Phase.PrecombatMain, Phase.PostcombatMain] then "phase" else "step"
@@ -2266,7 +2268,7 @@ answering answer o =
 -- (Parun.Web.Board's seats): "You (20 life)", not "Player 1 (20 life)".
 asSeat :: Naming.Naming -> PlayerView.PlayerView -> Maybe PlayerId.PlayerId -> Text.Text -> Text.Text
 asSeat naming shown who label = case who of
-  Just p | p == PlayerView.viewer shown, Just rest <- Text.stripPrefix (Wording.player naming p) label -> Text.pack "You" <> rest
+  Just p | Just p == PlayerView.viewer shown, Just rest <- Text.stripPrefix (Wording.player naming p) label -> Text.pack "You" <> rest
   _ -> label
 
 -- | A word of information beside a question, which answers nothing.

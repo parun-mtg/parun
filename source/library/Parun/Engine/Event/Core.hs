@@ -265,6 +265,7 @@ import qualified Parun.Types.TurnUpRewrite as TurnUpRewrite
 import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.UntapR as UntapR
 import qualified Parun.Types.UntapRewrite as UntapRewrite
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
@@ -5832,7 +5833,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               loggedByLeaving <- State.gets (Seq.drop loggedBefore . (TurnRegisters.events . GameState.turn))
               let lkiPrinted = PlayerEffect.printedRows lki
                   wasRevealed = revealedLeaving lkiPrinted gs lki loggedByLeaving oid
-                  seenByAll = Foldable.all (\seat -> Visibility.seesGiven lkiPrinted seat oid lki == Visibility.Type.Visible) (Game.stillPlaying gs)
+                  seenByAll = Foldable.all (\seat -> Visibility.seesGiven lkiPrinted (Viewpoint.Seat seat) oid lki == Visibility.Type.Visible) (Game.stillPlaying gs)
               sightLeaving <- pure $! if wasRevealed then Sight.Revealed else if seenByAll then Sight.Seen else Sight.Unseen
               -- CR 701.27j's rollback point; see the branch after the entry loop.
               unentered <- State.get

@@ -209,6 +209,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TypesAre as TypesAre
 import qualified Parun.Types.View as View
 import qualified Parun.Types.ViewIs as ViewIs
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Voted as Voted
@@ -2752,7 +2753,7 @@ renderView gs asked viewIs =
                 who <- labelOf chooser
                 pure [Label.unwrap who <> Text.pack (" chose " <> show n)]
               _ -> pure []
-        texts (Foldable.concat <$> traverse shown (filter (\logged -> Visibility.witnessed pid logged == Visibility.Type.Visible) events))
+        texts (Foldable.concat <$> traverse shown (filter (\logged -> Visibility.witnessed (Viewpoint.Seat pid) logged == Visibility.Type.Visible) events))
       -- A source dealing (or kept from dealing) an amount to a recipient.
       share source recipient amount = do
         from <- describeObject gs source
@@ -2855,7 +2856,7 @@ renderView gs asked viewIs =
           pure (ReplyType.Array rows)
         View.Seers -> do
           oid <- needObject
-          let seers = filter (\pid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (GameState.seating gs)
+          let seers = filter (\pid -> Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible) (GameState.seating gs)
           labels <- traverse labelOf seers
           pure (ReplyType.Array (fmap (ReplyType.Text . Label.unwrap) labels))
         View.Asked -> do
@@ -2881,7 +2882,7 @@ renderView gs asked viewIs =
         View.ChosenNumbers -> do
           pid <- needPlayer
           oid <- needObject
-          let seen = PlayerView.objectView pid gs oid
+          let seen = PlayerView.objectView (Viewpoint.Seat pid) gs oid
               chosen = foldMap (Foldable.concatMap Map.toAscList . Map.elems . ObjectChoices.numberBy . ObjectView.chosen) seen
               own = foldMap (Foldable.concatMap NonEmpty.toList . Map.elems . ObjectChoices.number . ObjectView.chosen) seen
           rows <- traverse (\(chooser, n) -> fmap (\l -> ReplyType.Array [ReplyType.Text (Label.unwrap l), ReplyType.Number (toInteger n)]) (labelOf chooser)) chosen
