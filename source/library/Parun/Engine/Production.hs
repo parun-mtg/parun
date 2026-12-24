@@ -330,7 +330,7 @@ askedOn gs =
       asksOf oid =
         Set.unions
           ( do
-              (_, _, _, clauses) <- producingRoutesOfGiven Nothing True (sourceProjection pcs oid gs) oid gs
+              ((_, _, _, clauses), _) <- producingRoutesOfGiven Nothing True (sourceProjection pcs oid gs) oid gs
               (_, additions) <- clauses
               ManaProduction.CouldProduce could <- fmap ManaAddition.production additions
               pure (askedBy Nothing Map.empty (MkAsked viewOf answerOf) oid gs could)
@@ -967,7 +967,7 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
       -- slot counted here, Radiant Lotus's chosen color or the counter Cheering
       -- Crowd puts on itself, is not foreseen (#15352).
       --
-      -- One naming a target player is asked of each player the slot admits,
+      -- A count naming a target player is asked of each player the slot admits,
       -- Carpet of Flowers' "target opponent", whether or not the ability could
       -- target them: Reflecting Pool's ruling (2025-07-25) checks no ability's
       -- legality.
