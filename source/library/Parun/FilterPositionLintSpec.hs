@@ -4308,6 +4308,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Flare of Malice", 1),
             ("Gix's Command", 1),
             ("Highcliff Felidar", 1),
+            ("Ol\243rin's Searing Light", 1),
             ("Juxtapose", 2),
             ("Kraven the Hunter", 1), -- a Leaves trigger
             ("Myrkul's Edict", 1),
