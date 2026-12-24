@@ -489,6 +489,13 @@ gameStateRoundTripSpec s registry corpus = do
         sight = HandSight.MkHandSight EventGroup.first (Projection.project oid board)
     roundTrips "hand sights" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.handSights = Map.singleton oid (Map.singleton S.alice sight)}}
 
+  -- Snapshots.departedHoldings, CR 800.4i's record of a departed player's things.
+  Spec.it s "a departed player's holdings round trip" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    let (oid, board) = S.addHandCard mountain S.bob (S.oneMountainState mountain Phase.PrecombatMain)
+        held = foldMap (Map.singleton oid) (Event.lastKnownRecord board oid)
+    roundTrips "departed holdings" board {GameState.snapshots = (GameState.snapshots board) {Snapshots.departedHoldings = Map.singleton S.bob held}}
+
   -- Snapshots.heldBoards, CR 603.8's boards, likewise.
   Spec.it s "a held board round trips" $ do
     mountain <- S.printingOf s registry "Mountain"

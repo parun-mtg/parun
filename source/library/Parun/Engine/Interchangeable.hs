@@ -523,6 +523,8 @@ representatives picked pcs gs candidates =
 --     choice this turn can change it and its objects are read only by a Count
 --     over the whole record, so what two candidates' entries say cannot separate
 --     them. Its life totals name players and no object.
+--   * Snapshots.departedHoldings can key a permanent its departed controller only
+--     borrowed, and is read as asTurnBegan is, by a Count over a whole record.
 --   * GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game
 --     this one is nested inside, and its value names no object -- an owner, a
 --     printing and a face-up/face-down status (CR 110.5); the id supplies of

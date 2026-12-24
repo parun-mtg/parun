@@ -18,6 +18,7 @@ import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Lazy as Map.Lazy
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
@@ -68,6 +69,7 @@ import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Settle as Settle
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.StoredEffects as StoredEffects
@@ -130,7 +132,7 @@ departTogether replacing reason named = Monad.join (leaveTogether Nothing replac
 -- same pass destroys still replaces the loss (Event.applyReplacementsIn).
 -- Nothing reads the live board.
 leaveTogether :: Maybe GameState.GameState -> Bool -> Departure.Departure -> [PlayerId.PlayerId] -> Game.Type.Game (Game.Type.Game ())
-leaveTogether asOf replacing reason named = losing asOf replacing reason named >>= leaveAll
+leaveTogether asOf replacing reason named = losing asOf replacing reason named >>= leaveAll asOf
 
 -- Who leaves, and why, when these players would: `leaveTogether` up to its
 -- departures, with every loss offered to the replacements that watch it first.
@@ -183,9 +185,12 @@ losing asOf replacing reason named = do
       leaving = fmap (\pid -> (reason, pid)) falling <> fallen <> team
   pure (filter (\(why, pid) -> why /= Departure.Lost || not (spared pid)) leaving)
 
--- `leaveTogether`'s departures, for the players `losing` named.
-leaveAll :: [(Departure.Departure, PlayerId.PlayerId)] -> Game.Type.Game (Game.Type.Game ())
-leaveAll departing = do
+-- `leaveTogether`'s departures, for the players `losing` named. `asOf` is what
+-- the holdings filed for CR 800.4i are read off, Nothing being the live board:
+-- Parun.Engine.Sba's pre-pass one, since a permanent dying in the check a player
+-- loses in was still theirs just before it (CR 704.3).
+leaveAll :: Maybe GameState.GameState -> [(Departure.Departure, PlayerId.PlayerId)] -> Game.Type.Game (Game.Type.Game ())
+leaveAll asOf departing = do
   continues <- State.gets continuesAfterDeparture
   before <- State.get
   let pids = fmap snd departing
@@ -208,6 +213,7 @@ leaveAll departing = do
   Event.simultaneously $ do
     State.modify' (Event.fileBoardBefore before)
     Foldable.for_ departing (\(why, pid) -> State.modify' (leave why pid . clauses pid))
+    Monad.when continues (State.modify' (fileHoldings (Maybe.fromMaybe before asOf) pids))
     -- CR 807.4c / 807.4e: the turn markers, once every status has flipped.
     State.modify' (GrandMelee.departed pids)
     -- CR 603.9: a player who leaves loses, whatever the reason, unless the game
@@ -225,6 +231,20 @@ leaveAll departing = do
     remainingControlledExiled pids
     -- CR 901.10 / 901.14b: the replacement plane, once CR 800.4a is done.
     Planechase.playersLeft before pids
+
+-- CR 800.4i: Snapshots.departedHoldings for players leaving together, read off
+-- `asOf`. The records are lazy, a projection each and seldom read.
+fileHoldings :: GameState.GameState -> [PlayerId.PlayerId] -> GameState.GameState -> GameState.GameState
+fileHoldings asOf pids gs =
+  let present oid obj = Object.zone obj /= Zone.Battlefield || Set.member oid (GameState.battlefield asOf)
+      heldBy pid =
+        Map.Lazy.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord asOf oid)
+          . Map.filterWithKey present
+          . Map.union (Map.restrictKeys (GameState.objects asOf) (Set.fromList (controlledBy pid asOf)))
+          $ Map.filter ((== pid) . Object.owner) (GameState.objects asOf)
+      filed = Map.fromList (fmap (\pid -> (pid, heldBy pid)) pids)
+      snapshots = GameState.snapshots gs
+   in gs {GameState.snapshots = snapshots {Snapshots.departedHoldings = Map.union filed (Snapshots.departedHoldings snapshots)}}
 
 -- | CR 810.8a / 810.8b: the players who leave the game alongside these
 -- departures in Two-Headed Giant -- each departing player's teammates still

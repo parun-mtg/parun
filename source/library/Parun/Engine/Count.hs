@@ -198,7 +198,12 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               inRange view = Foldable.any (\pid -> Foldable.elem pid pids) (Filter.controller view)
               candidates = fmap (\oid -> (oid, viewOf oid)) here <> fmap (fmap Just) (Map.toList (Map.filter inRange onceAttached))
               kept = Maybe.mapMaybe (\(oid, view) -> fmap ((,) (Just oid)) (keep predicate context view)) candidates
-          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
+              -- CR 800.4i: beside them, what a departed player the reference or
+              -- the filter names had. Objectless, AsTurnBegan's posture: one they
+              -- only borrowed may be live again under its id, and counts once.
+              recalled = Map.unions (fmap (Maybe.fromMaybe Map.empty . departedHoldings viewOf context gs zone) (Set.toList (Set.union (Set.fromList pids) (Filter.namedHolders context predicate))))
+              fromDeparted = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) (Map.elems (Map.withoutKeys recalled (Set.fromList (Maybe.mapMaybe fst kept)))))
+          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (kept <> fromDeparted))
         -- CR 608.2i: the event log. Views of the object that MOVED come from each
         -- event's stored snapshot (CR 608.2h last-known information), never from a
         -- live object -- a token has no printed card at all (CR 111.3) and an
@@ -375,6 +380,21 @@ residents viewOf zone pids gs
   | heldByController zone = filter (\oid -> Foldable.any (\pid -> Foldable.elem pid pids) (viewOf oid >>= Filter.controller)) (Game.ownedMembers zone Nothing gs)
   | Foldable.elem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
   | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
+
+-- CR 800.4i: what a player who has left the game had in this zone just before
+-- leaving, each as its record shows it; Nothing for a player still in the game,
+-- or where the context reads the board as it is (Filter.recallsDeparted).
+-- docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md.
+--
+-- Unprinted: one specific player's devotion, party, or card at a library or
+-- graveyard position (Scope.InPosition), each still read live.
+departedHoldings :: ViewOf -> Filter.Context -> GameState.GameState -> Zone.Zone -> PlayerId.PlayerId -> Maybe (Map.Map ObjectId.ObjectId Filter.View)
+departedHoldings viewOf context gs zone pid = do
+  Monad.guard (Filter.recallsDeparted context)
+  held <- Map.lookup pid (Snapshots.departedHoldings (GameState.snapshots gs))
+  -- CR 108.2b, as `residents` has it.
+  let inZone record = LastKnown.zone record == zone && (Foldable.notElem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] || Game.sourceIsCard (LastKnown.source record))
+  pure (Map.mapWithKey (\oid record -> (lastKnownView viewOf oid gs record) {Filter.zone = Just zone}) (Map.filter inZone held))
 
 -- CR 608.2h / 113.7a: what was attached to each departed host the filter
 -- anchors its candidates to, as the host's record says it left, each seated on
@@ -740,13 +760,16 @@ marginHolds context gs margin numberOf candidate =
 
 -- CR 400.1: how many cards in that player's own zone of this kind match the
 -- filter, under the unchanged context (controlledMatching's posture). The
--- trivial filter asks nothing of a view, so every card counts.
+-- trivial filter asks nothing of a view, so every card counts. A departed
+-- player's are the cards they had (departedHoldings).
 cardsMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
 cardsMatching viewOf context gs zone inner pid =
   let matching oid = case inner of
         Filter.Type.And [] -> True
         _ -> maybe False (\view -> Filter.matches context view inner) (viewOf oid)
-   in toInteger (Foldable.length (Prelude.filter matching (Game.cardsIn zone pid gs)))
+   in case departedHoldings viewOf context gs zone pid of
+        Just held -> toInteger (Map.size (Map.filter (\view -> Filter.owner view == Just pid && Filter.matches context view inner) held))
+        Nothing -> toInteger (Foldable.length (Prelude.filter matching (Game.cardsIn zone pid gs)))
 
 -- CR 106.12 / 106.12a: did this player tap for mana, earlier this turn, a
 -- permanent the filter admits? Each GameEvent.TappedForMana the player wrote is
@@ -794,12 +817,15 @@ truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 -- inside a FromPerspective nest the slot's player. The
 -- candidate's own board is expressed by the controller test here rather than by a
 -- HeldBy Controller conjunct, which could only ever name a relation.
+--
+-- A departed player's are the permanents they had (departedHoldings).
 controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
 controlledMatching viewOf context gs inner pid =
-  let matching oid = case viewOf oid of
-        Nothing -> False
-        Just view -> Filter.controller view == Just pid && Filter.matches context view inner
-   in toInteger (Foldable.length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
+  let matching oid = maybe False theirs (viewOf oid)
+      theirs view = Filter.controller view == Just pid && Filter.matches context view inner
+   in case departedHoldings viewOf context gs Zone.Battlefield pid of
+        Just held -> toInteger (Map.size (Map.filter theirs held))
+        Nothing -> toInteger (Foldable.length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
 
 -- CR 303.4b / 301.5a: the permanents attached TO player `candidate` --
 -- HasAttached's reverse of AttachedTo, and `bakePerspective`'s door onto the
@@ -940,9 +966,8 @@ aggregate quantityOf evaluated aggregation members =
 --
 -- Observable through Scope.OverPlayers, which folds the players this returns
 -- rather than their objects, and Parun.CountSpec's Tyranid Invasion group is
--- what proves CR 102.1's departed seat stays out. Through Scope.InZone it still
--- is not: CR 800.4a already emptied every zone of what a departing player
--- owned or controlled.
+-- what proves CR 102.1's departed seat stays out. Through Scope.InZone a
+-- departed seat named outright reads departedHoldings.
 playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named

@@ -25,6 +25,12 @@ data Snapshots state = MkSnapshots
     -- had before it left a zone (CR 400.7) or, a countered ability, ceased
     -- (CR 701.6a). Grows for the whole game.
     lastKnown :: !(Map.Map ObjectId.ObjectId LastKnown.LastKnown),
+    -- | CR 800.4i: by each player who has left the game, everything they owned or
+    -- controlled just before leaving, phased-out permanents being none (CR
+    -- 702.26b). Apart from `lastKnown`, since a permanent they only controlled
+    -- can outlast them. Written by Parun.Engine.Departure.leaveAll and read by
+    -- Parun.Engine.Count.departedHoldings.
+    departedHoldings :: !(Map.Map PlayerId.PlayerId (Map.Map ObjectId.ObjectId LastKnown.LastKnown)),
     -- | CR 608.2h for a STACK object, keyed by the id it had before it left the
     -- stack (CR 400.7): the whole object, so an effect armed while it was still
     -- there can put a copy of it onto the stack afterwards (CR 707.10), or cast

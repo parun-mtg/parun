@@ -188,6 +188,7 @@ withoutAnnouncement before entry between closed =
         payingOnResolution <- one (Scratch.payingOnResolution . GameState.scratch)
         causing <- one (Scratch.causing . GameState.scratch)
         filedKnown <- mapOf (Snapshots.lastKnown . GameState.snapshots)
+        departedHoldings <- mapOf (Snapshots.departedHoldings . GameState.snapshots)
         stackArchive <- mapOf (Snapshots.stackArchive . GameState.snapshots)
         scannedThrough <- one (TurnRegisters.scannedThrough . GameState.turn)
         stackCaused <- setOf (TurnRegisters.stackCaused . GameState.turn)
@@ -515,6 +516,7 @@ withoutAnnouncement before entry between closed =
               GameState.snapshots =
                 Snapshots.MkSnapshots
                   { Snapshots.lastKnown = lastKnown,
+                    Snapshots.departedHoldings = departedHoldings,
                     Snapshots.stackArchive = stackArchive,
                     Snapshots.battlefieldWhenTriggered = battlefieldWhenTriggered,
                     Snapshots.boardAfterEvent = boardAfterEvent,
