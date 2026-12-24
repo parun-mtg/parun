@@ -536,7 +536,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
     case Reading.card [(face, number, number)] of
-      Left why -> Spec.assertBool s False (Text.unpack why)
+      Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
             named n = Just (AbilityName.MkAbilityName (Text.pack n))
