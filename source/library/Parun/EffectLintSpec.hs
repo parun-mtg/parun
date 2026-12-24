@@ -6627,8 +6627,9 @@ standingSourceReaders =
     <> ["Cheering Crowd", "Cocoon"]
     -- A count of exactly none, which a departed source meets.
     <> ["Erg Raiders"]
-    -- Its ruling exiles the token once Sauron has left.
-    <> ["Sauron, the Necromancer"]
+    -- CR 701.54e: a creature off the battlefield is no Ring-bearer, as Sauron's
+    -- ruling has it.
+    <> ["Frodo, Adventurous Hobbit", "Sauron, the Necromancer"]
 
 -- Every last known read of the source in an encoding as the battlefield count
 -- standingSourceReads rejects.

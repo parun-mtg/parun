@@ -1790,6 +1790,8 @@ lastKnownView peers oid gs lastKnown =
           Filter.faceDown = LastKnown.faceDown lastKnown,
           -- CR 608.2h: the designations it had as it left, and their values.
           -- Agency Coroner's and Hydra Broodmaster's scenarios prove them.
+          -- ringBearerFor keeps the snapshot's Nothing: CR 701.54e's Ring-bearer
+          -- is on the battlefield.
           Filter.designations = LastKnown.designations lastKnown,
           Filter.designationValues = LastKnown.designationValues lastKnown,
           -- CR 701.15b / 608.2h: goaded as it left, by either carrier. Baeloth
