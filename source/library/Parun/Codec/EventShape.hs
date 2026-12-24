@@ -29,6 +29,7 @@ codec keywordCodec =
       Arm.payload "AttackerDeclared" AttackWindow.codec EventShape.AttackerDeclared (\x -> case x of EventShape.AttackerDeclared y -> Just y; _ -> Nothing),
       Arm.nullary "CountersMoved" EventShape.CountersMoved,
       Arm.nullary "Sacrificed" EventShape.Sacrificed,
+      Arm.nullary "TappedToPay" EventShape.TappedToPay,
       Arm.nullary "TurnedFaceUp" EventShape.TurnedFaceUp,
       Arm.payload "SourceDealtDamage" (SourceDealtDamage.codec keywordCodec) EventShape.SourceDealtDamage (\x -> case x of EventShape.SourceDealtDamage y -> Just y; _ -> Nothing),
       Arm.nullary "PermanentDealtDamage" EventShape.PermanentDealtDamage,
@@ -45,6 +46,7 @@ tagOf x = case x of
   EventShape.AttackerDeclared {} -> "AttackerDeclared"
   EventShape.CountersMoved -> "CountersMoved"
   EventShape.Sacrificed -> "Sacrificed"
+  EventShape.TappedToPay -> "TappedToPay"
   EventShape.TurnedFaceUp -> "TurnedFaceUp"
   EventShape.SourceDealtDamage {} -> "SourceDealtDamage"
   EventShape.PermanentDealtDamage -> "PermanentDealtDamage"

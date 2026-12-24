@@ -4398,7 +4398,8 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Effect.Search search -> Search.andOr search && Set.member Zone.Library (Search.zones search) && Resolve.Common.shufflesAfter (Search.destination search)
           _ -> False
         subjects = filter (Foldable.any (Foldable.any conditional . CardSpec.surveyedResolutionEffects) . snd) pool
-        printed = Text.isInfixOf (Text.pack "f you search your library this way, shuffle")
+        -- Auditore Ambush's searcher is a target player, so it prints "they".
+        printed text = Foldable.any (\phrase -> Text.isInfixOf (Text.pack phrase) text) ["f you search your library this way, shuffle", "f they search their library this way, they shuffle"]
         states = Foldable.any (Foldable.any printed . Face.oracleText) . Card.Type.faces . Printing.card . fst
     Spec.assertBool s (not (Foldable.null subjects)) "the pool has an and/or search to lint"
     Spec.assertEqWith s "each says it shuffles only if the library was searched" (fmap (S.nameOf . Printing.card . fst) (filter (not . states) subjects)) []

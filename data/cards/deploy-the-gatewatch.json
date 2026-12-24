@@ -72,7 +72,6 @@
                           "slot": "looked"
                         }
                       },
-                      "slot": "walkers",
                       "zone": "Battlefield"
                     }
                   }
@@ -88,17 +87,8 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "EachCardFromAmong",
-                        "value": {
-                          "filter": {
-                            "type": "Not",
-                            "value": {
-                              "type": "IsBound",
-                              "value": "walkers"
-                            }
-                          },
-                          "slot": "looked"
-                        }
+                        "type": "InSlot",
+                        "value": "looked"
                       },
                       "zone": "Library"
                     }

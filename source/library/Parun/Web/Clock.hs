@@ -13,6 +13,7 @@
 module Parun.Web.Clock where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -30,17 +31,20 @@ import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 
 -- | Each timed seat's time left, the seat whose clock runs and since when,
--- and the seat whose time ran out; times in seconds of a monotonic clock.
+-- the seat whose time ran out, and the time left to each seat a bot took
+-- over, kept for a person who takes it later ('setAside'); times in seconds
+-- of a monotonic clock.
 data Clocks = MkClocks
   { left :: Map.Map PlayerId.PlayerId Double,
     running :: Maybe (PlayerId.PlayerId, Double),
-    out :: Maybe PlayerId.PlayerId
+    out :: Maybe PlayerId.PlayerId,
+    aside :: Map.Map PlayerId.PlayerId Double
   }
   deriving (Eq, Show)
 
 -- | No seat timed.
 none :: Clocks
-none = MkClocks Map.empty Nothing Nothing
+none = MkClocks Map.empty Nothing Nothing Map.empty
 
 -- | Each of these seats given so many minutes, or none untimed.
 starting :: Maybe Natural.Type.Natural -> Set.Set PlayerId.PlayerId -> Clocks
@@ -61,6 +65,10 @@ stop :: Double -> Clocks -> Clocks
 stop at clocks = case running clocks of
   Nothing -> clocks
   Just (seat, since) -> clocks {left = Map.adjust (\l -> max 0 (l - (at - since))) seat (left clocks), running = Nothing}
+
+-- | The seat timed no longer, its time left set aside.
+setAside :: PlayerId.PlayerId -> Clocks -> Clocks
+setAside seat clocks = clocks {left = Map.delete seat (left clocks), aside = Map.restrictKeys (left clocks) (Set.singleton seat) <> aside clocks}
 
 -- | A seat's exchange, `ask`, on its clock where it has one: started as the
 -- seat is asked, read and changed through `clocks` and `change`, at the
@@ -105,20 +113,25 @@ keeping at epoch clocks = do
 
 -- | The clocks of a game picked up after a reload (Parun.Web.Link.Saved),
 -- from `fresh`, those it started with, and the time banks kept with each
--- reply made: every seat's time left as the last reply found it, but the
+-- reply made ('allBanks'), those of `handed`, the seats a bot took over since, set
+-- aside: every seat's time left as the last reply found it, but the
 -- seat whose clock ran as the page was left, if one did, charged from its
 -- time left as it started the time it ran until then, never below none. A
 -- clock kept unstamped (the page crashed, say) charges none of its run.
-resumed :: Clocks -> [Map.Map PlayerId.PlayerId Double] -> Maybe Kept -> Clocks
-resumed fresh kept pending =
+resumed :: Clocks -> [Map.Map PlayerId.PlayerId Double] -> [PlayerId.PlayerId] -> Maybe Kept -> Clocks
+resumed fresh kept handed pending =
   let replied = maybe fresh (\l -> fresh {left = l}) (Maybe.listToMaybe (reverse kept))
       charged k = max 0 (bankThen k - maybe 0 (\l -> Natural.toDouble (Integer.toNaturalSaturating (l - startedAt k)) / 1000) (leftAt k))
-   in maybe replied (\k -> replied {left = Map.adjust (const (charged k)) (deciding k) (left replied)}) pending
+   in Foldable.foldr setAside (maybe replied (\k -> replied {left = Map.adjust (const (charged k)) (deciding k) (left replied)}) pending) handed
 
 -- | Each timed seat's time left at this time, in seconds, the running
 -- clock read down to it: what a guest's page is sent (Parun.Web.Link).
 banks :: Double -> Clocks -> Map.Map PlayerId.PlayerId Double
 banks at clocks = Map.mapWithKey (\s l -> max 0 (l - maybe 0 (\(r, since) -> if r == s then at - since else 0) (running clocks))) (left clocks)
+
+-- | 'banks' and each time set aside: what a game is kept with (Parun.Web.Link.saved).
+allBanks :: Double -> Clocks -> Map.Map PlayerId.PlayerId Double
+allBanks at clocks = banks at clocks <> aside clocks
 
 -- | The clocks a guest's page keeps from the time banks it was sent as
 -- `seat` decides, that seat's clock, if it has one, running from this time.

@@ -7,6 +7,7 @@ module Parun.Web.Navigate where
 
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.PlayerId as PlayerId
@@ -104,7 +105,7 @@ playingOnRoute game = Route.MkReplay Route.MkPlayingOn (Link.replayed game) (Lin
 -- | A new lobby on these decks: yours, then each bot's. Only an invited
 -- slot reads its deck's list (Lobby.rematch), and none is.
 matchup :: NonEmpty.NonEmpty Text.Text -> Lobby.Lobby
-matchup decks = Lobby.rematch (fmap (\name -> (name, Text.empty)) decks) Map.empty Map.empty
+matchup decks = Lobby.rematch (fmap (\name -> (name, Text.empty)) decks) Map.empty Set.empty Map.empty
 
 -- | Where the home screen leads.
 afterHome :: Home.Outcome -> Next

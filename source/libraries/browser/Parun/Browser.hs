@@ -217,17 +217,18 @@ forgetDeck = forgetJs . Prim.toJSString . Text.unpack
 keepGame :: Text.Text -> IO ()
 keepGame = keepGameJs . Prim.toJSString . Text.unpack
 
--- | Adds a reply's line (Parun.Web.Link.savedReply) to the game kept.
-keepReply :: Text.Text -> IO ()
-keepReply = keepReplyJs . Prim.toJSString . Text.unpack
+-- | Adds a step's line (Parun.Web.Link.savedStep) to the game kept.
+keepStep :: Text.Text -> IO ()
+keepStep = keepStepJs . Prim.toJSString . Text.unpack
 
--- | Takes the last reply's line back from the game kept.
+-- | Takes the last reply's line back from the game kept, a handover's
+-- after it kept.
 retractReply :: IO ()
 retractReply = retractReplyJs
 
 -- | Tells the page the running clock's line (Parun.Web.Link.savedRunning),
 -- which it adds to the game kept, stamped, as it hides or unloads, until
--- the next reply is kept.
+-- the next step is kept.
 keepRunning :: Text.Text -> IO ()
 keepRunning = keepRunningJs . Prim.toJSString . Text.unpack
 
@@ -576,8 +577,8 @@ foreign import javascript unsafe "globalThis.parunLink({ op: 'close', seat: $1 }
 foreign import javascript unsafe "globalThis.parunKeepGame({ start: $1 })"
   keepGameJs :: Prim.JSString -> IO ()
 
-foreign import javascript unsafe "globalThis.parunKeepGame({ reply: $1 })"
-  keepReplyJs :: Prim.JSString -> IO ()
+foreign import javascript unsafe "globalThis.parunKeepGame({ step: $1 })"
+  keepStepJs :: Prim.JSString -> IO ()
 
 foreign import javascript unsafe "globalThis.parunKeepGame({ retract: true })"
   retractReplyJs :: IO ()

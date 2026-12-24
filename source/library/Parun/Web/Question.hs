@@ -67,6 +67,7 @@ import qualified Parun.Web.Attribute as Attribute
 import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Card
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
@@ -479,6 +480,7 @@ view naming request screen =
   table naming request screen (autoPass (level screen)) (barControls (if decisive request then Just MkConcede else MkConcede <$ passIndex request)) (cues naming request (selected screen) (focus screen)) $
     foldMap (pure . eyebrow naming) (Request.view request)
       <> turnBegun naming (viewerOf request) screen
+      <> changed naming screen
       <> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich) (Maybe.maybeToList (Request.problem request))
       -- CR 734.1: why the seat's last action was reversed, until it next decides.
       <> foldMap (\shown -> fmap (Element.el "p" ["problem"] [Element.attr "role" (Text.pack "alert")] . Mana.rich . Wording.undoing naming shown) (Maybe.maybeToList (PlayerView.undone shown))) (Request.view request)
@@ -501,6 +503,12 @@ turnBegun naming viewer screen =
         Monad.guard (total > newest)
         Log.MkTurn n active : _ <- [reverse (filter Log.isTurn (Foldable.toList (Seq.drop (total - newest) (logged screen))))]
         pure (Element.el "p" ["nudge", "turned"] [Element.attr "role" (Text.pack "status")] [Element.text (Text.pack ("Turn " <> show n <> " began. It's ") <> (if active == viewer then Text.pack "your" else Wording.player naming active <> Text.pack "'s") <> Text.pack " turn.")])
+
+-- | Each change of who plays a seat since the seat last decided.
+changed :: Naming.Naming -> Screen -> [Html.Html msg]
+changed naming screen = do
+  Log.MkChanged change <- Foldable.toList (Seq.drop (Seq.length (logged screen) - Natural.toIntSaturating (fresh screen)) (logged screen))
+  pure (Element.el "p" ["nudge", "changed"] [Element.attr "role" (Text.pack "status")] [Element.text (Change.sentence naming change)])
 
 -- | Once blocks are declared, each attacker and the creatures blocking it,
 -- or that it is unblocked (CR 509.1h), a line each.
@@ -550,7 +558,7 @@ watching naming facing deciding conceded request screen = do
         _ -> "Moving on\x2026"
       shown = request {Request.view = fmap (\b -> b {PlayerView.priority = Nothing}) (Request.view request), Request.question = (Request.question request) {Question.offer = R.Null}}
   pure . table naming shown screen (autoPass (level screen)) (barControls (if conceded || left then Nothing else Just MkConcede)) (Board.MkMarks (reader [] . ObjectView.object) (const Nothing)) $
-    foldMap (pure . eyebrow naming) (Request.view request) <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
+    foldMap (pure . eyebrow naming) (Request.view request) <> changed naming screen <> [Element.el "p" ["waiting"] [] [Icon.loading ["small"], Element.string status]]
 
 -- | What the game waits on while these seats decide, or the other
 -- players if none is named.
@@ -1188,7 +1196,7 @@ picker naming request =
                     pure
                       ( let legal = Offer.bySeat shown offered
                             n = min wanted (Natural.length legal)
-                         in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if Foldable.elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) (fmap (\option -> (option, asSeat naming shown (Offer.recipientPlayer option) (Offer.targetName naming shown legal option))) legal) n n False Nothing
+                         in MkGroup (Text.pack "Choose " <> Wording.count n "target" <> Text.pack " for " <> Offer.objectName shown source <> foldMap (\t -> Text.pack " (" <> Wording.spaced t <> Text.pack ")") (Monad.mfilter (/= Text.pack "target") (Offer.textOf slot)) <> (if Foldable.elem slot optional then Text.pack ", whether to do it chosen as it resolves" else Text.empty)) (fmap (\option -> (option, asSeat naming shown (Offer.recipientPlayer option) (Offer.targetName naming shown offer option))) legal) n n False Nothing
                       )
                 )
                 ( \chosen ->

@@ -122,33 +122,29 @@
                         }
                       },
                       {
-                        "type": "Arrange",
+                        "type": "MoveToZone",
                         "value": {
-                          "end": "Top",
+                          "placement": {
+                            "type": "ArrangedBy",
+                            "value": {
+                              "position": "Top"
+                            }
+                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "revealed"
                           },
-                          "slot": "top"
+                          "zone": "Library"
                         }
                       },
                       {
-                        "type": "Arrange",
+                        "type": "MoveToZone",
                         "value": {
-                          "end": "Bottom",
                           "ref": {
-                            "type": "EachCardFromAmong",
-                            "value": {
-                              "filter": {
-                                "type": "Not",
-                                "value": {
-                                  "type": "IsBound",
-                                  "value": "top"
-                                }
-                              },
-                              "slot": "looked"
-                            }
-                          }
+                            "type": "InSlot",
+                            "value": "looked"
+                          },
+                          "zone": "Library"
                         }
                       }
                     ],

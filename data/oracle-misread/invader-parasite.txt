@@ -1,1 +1,0 @@
-Names the slot of the exiled card, which another ability of the card reads.

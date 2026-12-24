@@ -87,6 +87,8 @@ data ObjectView = MkObjectView
     -- | CR 607.2n: the name of the cards it was exiled with before the game.
     exiledBeforeGame :: Maybe CardName.CardName,
     -- | CR 903.8: what a commander in the command zone costs its owner beyond its mana cost, Nothing for anything untaxed.
-    commanderTax :: Maybe (Cost.Cost Keyword.Keyword)
+    commanderTax :: Maybe (Cost.Cost Keyword.Keyword),
+    -- | CR 406.4: the number of the pile a face-down exiled card is in (Parun.Engine.Exile.pileNumbers), the same for every seat, and Nothing for anything else.
+    faceDownPile :: Maybe Natural.Natural
   }
   deriving (Eq, Show)

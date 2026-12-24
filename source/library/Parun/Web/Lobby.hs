@@ -1212,9 +1212,11 @@ unready lobby = lobby {ready = False, invites = fmap (\invite -> invite {guestRe
 -- | The lobby a Rematch of a game with players invited returns to: the
 -- decks played, your own first, each bot's slot in `invited` held by its
 -- player, still connected over the link the game used (its number there),
--- each in `here` played on this screen as it was, and nobody ready.
-rematch :: NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Map.Map Int Link.Sitting -> Lobby
-rematch (yours :| rest) invited here =
+-- each in `here` played on this screen as it was, and nobody ready; each of
+-- them in `handed`, whose seat a bot took over, a bot's with a random deck,
+-- since this browser holds no deck of its player's.
+rematch :: NonEmpty.NonEmpty (Text.Text, Text.Text) -> Map.Map Int Int -> Set.Set Int -> Map.Map Int Link.Sitting -> Lobby
+rematch (yours :| rest) invited handed here =
   new
     { mine = Just (fst yours),
       theirs = do
@@ -1224,7 +1226,7 @@ rematch (yours :| rest) invited here =
         Map.fromList
           ( do
               (i, seat) <- zip [0 ..] rest
-              Just n <- [Map.lookup i invited]
+              Just n <- [Map.lookup i (Map.withoutKeys invited handed)]
               pure (i, (newInvite n) {connected = True, guestDeck = Just (snd seat)})
           ),
       nextLink = Foldable.foldr (max . (+ 1)) 0 invited,

@@ -32,6 +32,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Pile as Pile
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Token as Token
@@ -172,11 +173,12 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [only (Grammar.choice [move, status, stack, special, counters]), mana, repeated]
+  let commands = [only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
       statements = [only (damage mood), only (acts mood), change mood, players mood]
-   in Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing]) : statements <> commands
-        Offered -> commands <> [performed Second Reference.you]
+   in -- A pile's words come first below, a card in a library not being returned.
+      Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
+        Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing]) : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
+        Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
 
 -- | Whether an effect is a change to what an object is.
@@ -771,7 +773,7 @@ action person who =
           (\e -> case e of Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> Just (RandomCard.count c); _ -> Nothing)
           (Grammar.before (verb "discard" "discards") (Grammar.after plain " at random"))
       searches = Grammar.before (case person of Third -> "searches their library for "; _ -> "search your library for ") (searched who)
-      investigates, manifests, discovers, incubates, amasses, extra, wins :: Grammar Effect
+      investigates, manifests, discovers, incubates, amasses, extra, shuffles, wins :: Grammar Effect
       investigates = Grammar.exactly (unspaced "investigate" "investigates") (investigated who)
       unspaced base third = if person == Third then third else base
       manifests = Grammar.exactly (verb "manifest" "manifests" <> "dread") (Effect.ManifestDread ManifestDread.MkManifestDread {ManifestDread.player = who, ManifestDread.quantity = Quantity.Literal 1, ManifestDread.slot = Nothing})
@@ -791,8 +793,10 @@ action person who =
       armies = Grammar.spelled (Maybe.mapMaybe (\kind -> fmap (\word -> (Oracle.Filter.pluralOf word, kind)) (Subtype.creatureTypeWord kind)) [minBound .. maxBound])
       -- CR 500.7.
       extra = Grammar.exactly (verb "take" "takes" <> "an extra turn after this one") (Effect.TakeExtraTurn TakeExtraTurn.MkTakeExtraTurn {TakeExtraTurn.player = who, TakeExtraTurn.skips = Set.empty, TakeExtraTurn.count = TakeExtraTurn.defaultCount, TakeExtraTurn.after = ExtraTurnPlacement.ThisTurn})
+      -- CR 701.24a.
+      shuffles = Grammar.exactly (unspaced "shuffle" "shuffles") (Effect.Shuffle who)
       wins = Grammar.exactly (verb "win" "wins" <> "the game") (Effect.WinGame who)
-      keyworded = [investigates, manifests, discovers, incubates, amasses, extra]
+      keyworded = [investigates, manifests, discovers, incubates, amasses, extra, shuffles]
       crowned, leading :: [Grammar Effect]
       -- Only one player can be the monarch (CR 726.3) or have the initiative (CR
       -- 727.3).
@@ -939,6 +943,7 @@ actor e = case e of
   Effect.Discover d -> [Discover.player d]
   Effect.Amass a -> [Amass.player a]
   Effect.TakeExtraTurn t -> [TakeExtraTurn.player t]
+  Effect.Shuffle p -> [p]
   Effect.WinGame p -> [p]
   _ -> []
 
@@ -1015,6 +1020,12 @@ units place =
       paid c = fmap (\g -> ((PayGate.payer g, CostChoice.unwrap (PayGate.cost g)), effects c)) (Clause.payGate c)
       youSlot = PlayerRef.InSlot Target.youSlot
       yours = Grammar.partial (Just . (,) youSlot) (\(p, cs) -> Monad.guard (p == youSlot) *> Just cs)
+      -- "If it's a land card, you may ...", which governs its own sentence alone.
+      asking :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+      asking g = Grammar.partial (\(c, x) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)) (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) g)
+      told = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence
+      -- What revealing the card is followed by, since nothing stops a reveal.
+      revealed = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both (asking optional) following))
       -- What you may do and then act on having done is a cost (CR 118.12), which
       -- the pool writes either way, but for these.
       instructed c = case c of
@@ -1052,6 +1063,8 @@ units place =
    in [ MkUnit {size = 1, bare = True, closing = False, grammar = only plain},
         MkUnit {size = 1, bare = False, closing = False, grammar = only optional},
         MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
+        MkUnit {size = 1, bare = False, closing = False, grammar = only (Grammar.choice [asking told, asking optional, revealed])},
+        MkUnit {size = 2, bare = False, closing = False, grammar = two (asking optional) following},
         MkUnit {size = 1, bare = False, closing = False, grammar = only gated},
         MkUnit {size = 1, bare = False, closing = True, grammar = only reflexive},
         MkUnit {size = 1, bare = False, closing = False, grammar = only unless},

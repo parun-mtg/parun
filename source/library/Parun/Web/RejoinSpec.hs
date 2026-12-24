@@ -11,7 +11,7 @@ import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Patch as Patch
 import qualified Parun.Web.Rejoin as Rejoin
 
-spec :: (Stack.HasCallStack, Applicative m, Monad n) => Spec.Spec m n -> n ()
+spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = Spec.describe s "Parun.Web.Rejoin" $ do
   Spec.describe s "offerIn" $ do
     Spec.it s "reads the host's code from its link, or the code alone" $ do
@@ -21,6 +21,12 @@ spec s = Spec.describe s "Parun.Web.Rejoin" $ do
     Spec.it s "shows the host the new link to send and a box for the code that comes back" $ do
       let shown = Html.toText (Rejoin.view (Rejoin.host (Text.pack "Player 2")) {Rejoin.code = Just (Text.pack "https://parun.example/#xyz")})
       Spec.assertBool s (Foldable.all ((\x -> Text.isInfixOf x shown) . Text.pack) ["Player 2", "#xyz", "id=\"rejoin-reply\"", "data-copy=\"rejoin-link\""]) "the link, its Copy button and the reply box"
+
+    Spec.it s "offers a bot for the seat on the host's page only, a link made or not" $ do
+      let offers screen = Text.isInfixOf (Text.pack "Let a bot play this seat") (Html.toText (Rejoin.view screen))
+          dropped = Rejoin.host (Text.pack "Player 2")
+      Spec.assertEqWith s "the host's" (fmap offers [dropped, dropped {Rejoin.code = Just (Text.pack "link")}]) [True, True]
+      Spec.assertEqWith s "the guest's" (fmap offers [Rejoin.guest, Rejoin.guest {Rejoin.code = Just (Text.pack "reply")}]) [False, False]
 
     Spec.it s "shows the guest a box for the host's new link, then the code to send back" $ do
       let asking = Html.toText (Rejoin.view Rejoin.guest)

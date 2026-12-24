@@ -82,10 +82,6 @@
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "placement": {
-                            "type": "RandomOrder",
-                            "value": "Bottom"
-                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "looked"

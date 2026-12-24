@@ -104,7 +104,7 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ArrangeLibraryArrivals",
+          "prompt": "ArrangeLibraryCards",
           "with": [
             3,
             2,

@@ -1328,15 +1328,15 @@ addEventListener("popstate", () => {
 addEventListener("hashchange", () => {
   if (location.hash.length > 1) location.reload();
 });
-// The game in progress: its first line once it starts, each reply's line
-// added as it is made, and all of it forgotten once it is over. A reply
-// with no game kept to add to is dropped, and a game that cannot be kept
-// whole (storage full, say) is forgotten, since a reply missing would
-// replay another game. The clock running (Parun.Web.Link.savedRunning) is
-// held until the next reply, and added last, stamped, as the page hides or
+// The game in progress: its first line once it starts, each step's line (a
+// reply, or a seat handed to a bot: Parun.Web.Link.savedStep) added as it is
+// made, and all of it forgotten once it is over. A step with no game kept to
+// add to is dropped, and a game that cannot be kept whole (storage full,
+// say) is forgotten, since a step missing would replay another game. The clock running (Parun.Web.Link.savedRunning) is
+// held until the next step, and added last, stamped, as the page hides or
 // unloads (stampRunning), for a reload to charge its seat the time it ran.
 let running = null;
-function keepGame({ start, reply, retract, running: clock }) {
+function keepGame({ start, step, retract, running: clock }) {
   if (clock !== undefined) {
     running = clock;
     return;
@@ -1345,14 +1345,18 @@ function keepGame({ start, reply, retract, running: clock }) {
   try {
     const kept = localStorage.getItem(gameKey);
     if (start !== undefined) localStorage.setItem(gameKey, start);
-    else if (reply !== undefined) {
-      if (kept !== null) localStorage.setItem(gameKey, `${unstamped(kept)}\n${reply}`);
+    else if (step !== undefined) {
+      if (kept !== null) localStorage.setItem(gameKey, `${unstamped(kept)}\n${step}`);
     } else if (retract !== undefined) {
-      // The last reply's line taken back (Parun.Browser.retractReply): the
-      // game's own line, first, is never a reply's.
-      const replies = kept === null ? "" : unstamped(kept);
-      const last = replies.lastIndexOf("\n");
-      if (last !== -1) localStorage.setItem(gameKey, replies.slice(0, last));
+      // The last reply's line taken back (Parun.Browser.retractReply), a
+      // seat handed over since staying so: the game's own line, first, is
+      // never a reply's.
+      const lines = kept === null ? [] : unstamped(kept).split("\n");
+      const last = lines.findLastIndex((line) => !line.startsWith('{"handover"'));
+      if (last > 0) {
+        lines.splice(last, 1);
+        localStorage.setItem(gameKey, lines.join("\n"));
+      }
     } else localStorage.removeItem(gameKey);
   } catch (problem) {
     console.warn(problem);

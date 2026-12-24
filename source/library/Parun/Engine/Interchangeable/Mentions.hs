@@ -971,6 +971,7 @@ eventShapeNames asking x = case x of
   EventShape.AttackerDeclared _attackWindow -> history asking HistoryRead.Attacks
   EventShape.CountersMoved -> history asking HistoryRead.CounterMoves
   EventShape.Sacrificed -> history asking HistoryRead.Sacrifices
+  EventShape.TappedToPay -> history asking HistoryRead.TapsToPay
   EventShape.TurnedFaceUp -> history asking HistoryRead.FaceUpTurns
   EventShape.SourceDealtDamage _sourceDealtDamage -> history asking HistoryRead.Damage
   EventShape.PermanentDealtDamage -> history asking HistoryRead.Damage

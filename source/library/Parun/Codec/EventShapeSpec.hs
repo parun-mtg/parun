@@ -76,6 +76,13 @@ spec s = Spec.describe s "Parun.Codec.EventShape" $ do
       (EventShape.codec Keyword.codec)
       EventShape.Sacrificed
       " {\"type\":\"Sacrificed\"} "
+  -- CR 601.2h: payloadless too.
+  Spec.it s "TappedToPay" $
+    CommonSpec.assertCodec
+      s
+      (EventShape.codec Keyword.codec)
+      EventShape.TappedToPay
+      " {\"type\":\"TappedToPay\"} "
   -- CR 708.7: payloadless too.
   Spec.it s "TurnedFaceUp" $
     CommonSpec.assertCodec
