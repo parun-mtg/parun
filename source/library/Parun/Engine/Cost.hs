@@ -355,9 +355,25 @@ insteadOfManaCost mana face =
 -- whose text defines it (CR 107.3c). The scenarios bond-of-agony-cast-free-*
 -- prove it, and paidInstead's Bolas's Citadel scenario the defined X.
 fixedXUnlessPaid :: Face.Face card -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
-fixedXUnlessPaid face cost
-  | Maybe.isNothing (Face.definedX face) && manaHasVariable (Cost.MkCost (Face.manaCost face) []) && not (manaHasVariable cost) = CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost
-  | otherwise = cost
+fixedXUnlessPaid face cost = if choosesX face && not (manaHasVariable cost) then CostAmount.Engine.substituteAnnounced Binding.variableX 0 cost else cost
+
+-- CR 107.3b: the optional additional cost `extra` as a cast paying `paying`
+-- owes it, its X fixed at 0 where the face's mana cost has an {X} and `paying`
+-- has none anywhere: the replicate Djinn Illuminatus gives a Blaze cast free
+-- costs {R}. An X the paid cost names outside its mana (Conflagrate's flashback
+-- discard) is announced and shared (CR 107.3a). The scenarios
+-- a-blaze-cast-free-under-djinn-illuminatus-replicates-for-red-alone and
+-- conflagrate-flashed-back-under-djinn-illuminatus-replicates-at-the-announced-x
+-- prove both, and
+-- spell-burst-free-at-x-0-with-no-legal-target-is-not-offered-its-djinn-illuminatus-replicate
+-- that the offer is priced so.
+additionalAtX :: Maybe (Face.Face card) -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+additionalAtX face paying extra = if maybe False choosesX face && not (hasVariable paying) then substituteX 0 extra else extra
+
+-- CR 107.3a / 107.3c: does the face's mana cost have an {X} its text leaves the
+-- caster to choose?
+choosesX :: Face.Face card -> Bool
+choosesX face = Maybe.isNothing (Face.definedX face) && manaHasVariable (Cost.MkCost (Face.manaCost face) [])
 
 -- CR 118.9: the alternative cost a CR 601.3 permission or a CR 608.2g offer
 -- states, settled against the face being cast.
@@ -901,7 +917,8 @@ permitsCastForetold pid oid gs = Maybe.fromMaybe False $ do
 --
 -- A permission states no cost, so what it adds is exactly what a board-written
 -- permission adds: the printed cost first, then each alternative (CR 118.9a),
--- untagged.
+-- untagged. The costs a graveyard keyword's own permission states (flashback's,
+-- escape's) are not among them.
 --
 -- `projected` is the card's Projection.project on `gs` and `spell` its
 -- asSpellProjected there, which a caller with other readers of the same
@@ -994,7 +1011,13 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- and
       -- data/scenarios/cast-permission/the-great-work-casts-an-opponent-s-flashback-card-but-not-for-its-flashback-cost.json
       -- prove both.
-      yours = PlayerEffect.inGraveyardAsYours pid oid gs
+      --
+      -- Not in a cast an effect offers (`permitted`), made under that offer
+      -- alone (CR 608.2g): each of these keywords is a permission of its own, its
+      -- cost paid only by a cast made under it. The scenarios
+      -- gale-does-not-offer-deep-analysis-for-its-flashback-cost and
+      -- conduit-of-worlds-does-not-offer-kroxa-for-its-escape-cost prove it.
+      yours = not permitted && PlayerEffect.inGraveyardAsYours pid oid gs
       -- CR 601.3: does some permission where the card lies let it be cast as
       -- `face` for whatever it could be cast for, naming no cost of its own? A
       -- card outside a graveyard and exile is always so, its zone's permission
@@ -1043,7 +1066,10 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
       -- fires-of-invention-jump-starts-radical-idea-for-a-discard-alone,
       -- fires-of-invention-casts-an-aftermath-half-free,
       -- six-lets-mulldrifter-be-evoked-from-the-graveyard-by-discarding-a-land and
-      -- a-jump-started-teleportal-is-overloaded-and-exiled prove it.
+      -- a-jump-started-teleportal-is-overloaded-and-exiled prove it, and
+      -- harness-the-storm-does-not-offer-flame-jab-for-its-retrace-cost and
+      -- gale-offers-ribbons-for-its-mana-cost-without-asking-about-aftermath
+      -- that a cast an effect offers is under none of them (`yours`' reason).
       usingGraveyardKeyword candidates =
         let discarding quality = [CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed 1)) quality CardSelection.ByChoice Nothing)]
             permitting keyword components candidate =
@@ -1054,7 +1080,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       CandidateCost.permittedBy = Just keyword
                     }
             offered applies keyword components = if applies then fmap (permitting keyword components) candidates else []
-         in if Game.zoneOf oid gs == Just Zone.Graveyard
+         in if not permitted && Game.zoneOf oid gs == Just Zone.Graveyard
               then
                 offered (yours && Keyword.hasRetrace keywords) Keyword.Type.Retrace (discarding (Filter.Type.HasCardType CardType.Land))
                   <> offered (Keyword.hasAftermath keywords) Keyword.Type.Aftermath []
