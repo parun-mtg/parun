@@ -2028,7 +2028,7 @@ wormsSpec s registry =
                 else
                   if player == S.bob
                     then case Seq.viewr earlier of
-                      _ :> (_, previous) -> previous
+                      _ :> (_, previous, _) -> previous
                       Seq.EmptyR -> Nothing
                     else Nothing
         _ -> backingOut p

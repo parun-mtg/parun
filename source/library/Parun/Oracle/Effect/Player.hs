@@ -242,7 +242,7 @@ restricted context r
 -- is not spelled out here.
 sacrificedBy :: Target.Context -> PlayerSacrifices.PlayerSacrifices -> [Predicate.Predicate]
 sacrificedBy context s = case s of
-  PlayerSacrifices.MkPlayerSacrifices who Nothing f [] (Quantity.Literal n) Nothing CardSelection.ByChoice
+  PlayerSacrifices.MkPlayerSacrifices who Nothing f [] (Quantity.Literal n) Nothing Nothing CardSelection.ByChoice
     | slotted who -> do
         p <- Filter.phrase f (Target.keyword context)
         noun <- Cost.some n (Filter.MkNoun (Text.pack "permanent") (Just (Text.pack "permanents"))) p

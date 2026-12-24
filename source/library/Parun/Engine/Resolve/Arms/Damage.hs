@@ -2375,37 +2375,8 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
     State.modify' (Common.bindAmountSlot resolving slot (Natural.length destroyed))
   -- The other reading of the same printed phrase: what was "put into a
   -- graveyard this way", for Come Back Wrong's "return it to the battlefield"
-  -- to name. Bound onto `resolving` and as a GROUP, which is where and how
-  -- MoveToZone binds its own arrivals (CR 400.7j) and the only shape every
-  -- reader of a slot a destruction defines can see: slotGroup reads live
-  -- GameState unconditionally, where a single binding would have to survive
-  -- `chosen`.
-  --
-  -- Read off the board AFTER the funnel rather than off the funnel's answer,
-  -- because the answer names the incarnation and not where it ended up: a CR 614
-  -- replacement may send the destroyed permanent to exile instead (Rest in
-  -- Peace), and then nothing was put into a graveyard this way. A cancelled move
-  -- (CR 616.1) has no incarnation at all and is already Nothing.
-  --
-  -- A token is bound too: CR 701.8a moves it to a graveyard, where only CR
-  -- 111.7's state-based action ends it. A reader saying "card" is kept from it
-  -- by CR 111.8, which refuses the token the move Come Back Wrong asks
-  -- (data/scenarios/board-effect's CR 111.6 case).
-  --
-  -- Nothing is bound when nothing arrives, MoveToZone's rule: no slot names an
-  -- empty set, so the later clause finds an unbound slot and does nothing. What
-  -- arrived is not tested here: "if a CREATURE card is put into a graveyard this
-  -- way" is the reader's filter, on the card as it is there (CR 109.2a, 400.7;
-  -- data/scenarios/come-back-wrong-leaves-a-destroyed-mutavault-in-its-owners-graveyard.json).
-  --
-  -- EVERY arrival of each destruction, not just the first: CR 713.8c gives an
-  -- effect that finds what a melded permanent becomes both cards, and CR
-  -- 713.8e counts a melded permanent as two CARDS put into a graveyard where
-  -- the amount slot above counts it as one OBJECT destroyed.
-  Foldable.for_ mBuried $ \slot -> do
-    after <- State.get
-    let arrivals = Foldable.concatMap (filter (\oid -> Common.isInAGraveyard oid after) . Foldable.toList . snd) destroyed
-    Monad.unless (Foldable.null arrivals) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList arrivals)))
+  -- to name.
+  Foldable.for_ mBuried $ \slot -> Common.bindBuried resolving slot destroyed
   -- The THIRD reading, and the only one that keeps a controller: the PERMANENTS
   -- CR 701.8 destroyed, under the ids they held on the battlefield, for
   -- Effect.ForEach to walk one at a time -- Rampage of the Clans' "for each

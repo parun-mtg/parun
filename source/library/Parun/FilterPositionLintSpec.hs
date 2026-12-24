@@ -472,7 +472,7 @@ jsonAtoms = occurrences . Value.String . String.MkString
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
 -- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, an
 -- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer, an
--- Effect.ChooseQuality's choosers or a "may"'s deciders.
+-- Effect.ChooseQuality's choosers, a "may"'s deciders or an either-or's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
 strayTogethers face =
   let count = jsonAtoms (Text.pack "Together")
@@ -505,7 +505,8 @@ strayTogethers face =
           )
         - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . drawPlayers) face
         - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . payGatePayers) face
-        - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . optionalities) face
+        - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . fieldsNamed (Text.pack "optionality")) face
+        - CardSpec.surveyedWalk (Text.pack "Together") (Foldable.sum . fmap count . fieldsNamed (Text.pack "orElse")) face
 
 -- The "player" of every Effect.Draw an encoding carries, at any depth: a
 -- granted replacement's rider (Sokrates, Athenian Teacher) included, which the
@@ -527,14 +528,15 @@ drawPlayers value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
--- Every "optionality" an encoding carries, at any depth: a CR 603.5 "may" and
--- whom it asks.
-optionalities :: Value.Value -> [Value.Value]
-optionalities value = case value of
-  Value.Array a -> Foldable.concatMap optionalities (Array.unwrap a)
+-- Every value an encoding carries under this key, at any depth: "optionality",
+-- a CR 603.5 "may" and whom it asks, or "orElse", a CR 608.2d either-or and who
+-- announces its branch.
+fieldsNamed :: Text.Text -> Value.Value -> [Value.Value]
+fieldsNamed key value = case value of
+  Value.Array a -> Foldable.concatMap (fieldsNamed key) (Array.unwrap a)
   Value.Object o -> do
     pair <- Object.unwrap o
-    if String.unwrap (Pair.name pair) == Text.pack "optionality" then [Pair.value pair] else optionalities (Pair.value pair)
+    if String.unwrap (Pair.name pair) == key then [Pair.value pair] else fieldsNamed key (Pair.value pair)
   Value.String _ -> []
   Value.Null _ -> []
   Value.Boolean _ -> []
@@ -6556,15 +6558,16 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- a token creation's, whose arms take the named players as a set (CR 101.4,
   -- Cait, Cage Brawler's "you and defending player each"; Mana Clash; CR 608.2f,
   -- Thran Spider's "you and target opponent each"), or a pay gate's payer or a
-  -- quality's choosers or a "may"'s deciders, whose readers
+  -- quality's choosers, a "may"'s deciders or an either-or's choosers, whose readers
   -- (Resolve.Common.apnapDecidersOf) ask once per seat (CR 118.12, Rhystic
   -- Lightning's "that permanent's controller or that player"; CR 101.4,
   -- Expert-Level Safe's "you and target opponent each"; CR 603.5, Model of
-  -- Unity's "you and each opponent ... may");
+  -- Unity's "you and each opponent ... may"; CR 608.2d, Eumidian Wastewaker's
+  -- "you and defending player each discard a card or sacrifice a permanent");
   -- another reader may act once per naming, as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a creator, a payer, a quality's choosers or a may's deciders" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a creator, a payer, a quality's choosers or a may's deciders" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6590,6 +6593,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     model <- S.printingOf s registry "Model of Unity"
     let uniting = CardSpec.survey (S.combinedFace model)
     Spec.assertEqWith s "Model of Unity's scryers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") uniting, strayTogethers uniting) (1, 0)
+    waker <- S.printingOf s registry "Eumidian Wastewaker"
+    let waking = CardSpec.survey (S.combinedFace waker)
+    Spec.assertEqWith s "Eumidian Wastewaker's choosers are passed" (CardSpec.surveyedAtoms (Text.pack "Together") waking, strayTogethers waking) (2, 0)
   -- Unprinted: a "loses all abilities" that takes only the mana abilities
   -- (Modification.LoseAllAbilities).
   Spec.it s "CR 613.1f no card loses only its mana abilities" $ do

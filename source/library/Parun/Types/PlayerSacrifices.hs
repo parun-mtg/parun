@@ -30,6 +30,10 @@ data PlayerSacrifices = MkPlayerSacrifices
     -- 608.2h's last known information -- Consume's "its power".
     -- Parun.Types.Destroy's `permanents`.
     permanents :: Maybe SlotName.SlotName,
+    -- | Where the CARDS CR 701.21a put into a graveyard are written, as they are
+    -- there (CR 400.7j) -- Eumidian Wastewaker's "each land card put into a
+    -- graveyard this way". Parun.Types.Destroy's `buried`.
+    buried :: Maybe SlotName.SlotName,
     -- | Whether each victim picks (CR 701.21a) or nothing does: Tyrant of
     -- Discord's "chooses a permanent they control at random".
     selection :: CardSelection.CardSelection

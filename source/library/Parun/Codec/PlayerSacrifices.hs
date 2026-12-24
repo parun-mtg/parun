@@ -26,4 +26,5 @@ codec =
       <*> Fields.defaulted "also" [] (Common.list (Filter.codec Keyword.codec)) PlayerSacrifices.also
       <*> Fields.required "quantity" Quantity.codec PlayerSacrifices.quantity
       <*> Fields.defaulted "permanents" Nothing (Common.maybe SlotName.codec) PlayerSacrifices.permanents
+      <*> Fields.defaulted "buried" Nothing (Common.maybe SlotName.codec) PlayerSacrifices.buried
       <*> Fields.defaulted "selection" CardSelection.Type.ByChoice CardSelection.codec PlayerSacrifices.selection

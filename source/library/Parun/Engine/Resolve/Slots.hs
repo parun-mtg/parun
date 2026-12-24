@@ -1199,7 +1199,7 @@ effectPlayerRefs effect = case effect of
   -- CR 701.62a's: whose library the two cards come off.
   Effect.ManifestDread (ManifestDread.Type.MkManifestDread ref _ _) -> [ref]
   Effect.Venture {} -> []
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players _ _ _ _ _ _) -> [players]
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players _ _ _ _ _ _ _) -> [players]
   -- CR 701.38a's specified player, the seat the vote starts with.
   Effect.Vote (Vote.MkVote starter _ _ _) -> [starter]
   -- Who bids beside CR 109.5's "you".
@@ -1442,7 +1442,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Note (NoteKind.Number quantity _) -> quantitySlots quantity
   Effect.Note NoteKind.ManaSpent -> Map.empty
   -- The players are effectPlayerRefs' half, joined at the head above.
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _) -> quantitySlots quantity
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> quantitySlots quantity
   -- The object vote's listed choices are a Filter and nothing else: the starter
   -- is effectPlayerRefs' half, joined at the head above, and the slot this
   -- WRITES is boundSlots' half. A word vote reads no slot at all -- its words
@@ -2535,7 +2535,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ExileHandThenDraw -> True
   Effect.Note (NoteKind.Number quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Note NoteKind.ManaSpent -> True
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Vote {} -> True
   Effect.Bid bid -> Quantity.slotsAreExhaustive (Bid.opening bid)
   Effect.RestartGame _ -> True
@@ -2872,7 +2872,7 @@ hasRead wanted =
         Effect.ExileHandThenDraw -> False
         Effect.Note (NoteKind.Number quantity _) -> Quantity.hasRead wanted quantity
         Effect.Note NoteKind.ManaSpent -> False
-        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _) -> Quantity.hasRead wanted quantity
+        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices _ _ _ _ quantity _ _ _) -> Quantity.hasRead wanted quantity
         Effect.Vote {} -> False
         Effect.Bid bid -> Quantity.hasRead wanted (Bid.opening bid)
         Effect.RestartGame _ -> False
@@ -3128,8 +3128,9 @@ boundSlots effect = case effect of
   -- How many permanents CR 701.21a actually sacrificed, Destroy's `slot`, and
   -- WHICH, Destroy's `permanents`.
   Effect.Sacrifice (SacrificeEffect.MkSacrificeEffect _ _ mSacrificed mPermanents) -> foldMap Set.singleton mSacrificed <> foldMap Set.singleton mPermanents
-  -- The PERMANENTS an edict sacrificed, Destroy's `permanents`.
-  Effect.PlayerSacrifices playerSacrifices -> foldMap Set.singleton (PlayerSacrifices.permanents playerSacrifices)
+  -- The PERMANENTS an edict sacrificed, Destroy's `permanents`, and the cards it
+  -- put into a graveyard, Destroy's `buried`.
+  Effect.PlayerSacrifices playerSacrifices -> foldMap Set.singleton (PlayerSacrifices.permanents playerSacrifices) <> foldMap Set.singleton (PlayerSacrifices.buried playerSacrifices)
   -- How many milled cards matched the tally's filter (CR 729.1), and WHICH cards
   -- the mill put in the graveyard, for a later clause that names them (CR
   -- 701.17c). Two slots and not one: a card may write either without the other.
