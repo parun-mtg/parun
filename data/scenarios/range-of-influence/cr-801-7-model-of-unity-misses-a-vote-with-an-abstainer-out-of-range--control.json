@@ -1,0 +1,213 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Model of Unity",
+            "label": "model"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "alice-plains"
+          },
+          {
+            "card": "Island",
+            "label": "alice-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "alice-swamp"
+          },
+          {
+            "card": "Mountain",
+            "label": "alice-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "alice-forest"
+          },
+          {
+            "card": "Wastes",
+            "label": "alice-wastes"
+          }
+        ],
+        "name": "alice",
+        "range": 2
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Vault 11: Voter's Dilemma",
+            "counters": [
+              {
+                "key": {
+                  "type": "Lore"
+                },
+                "value": 1
+              }
+            ],
+            "label": "vault"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "bob-plains"
+          },
+          {
+            "card": "Island",
+            "label": "bob-island"
+          },
+          {
+            "card": "Swamp",
+            "label": "bob-swamp"
+          }
+        ],
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Mountain",
+            "label": "carol-mountain"
+          },
+          {
+            "card": "Forest",
+            "label": "carol-forest"
+          },
+          {
+            "card": "Swamp",
+            "label": "carol-swamp"
+          }
+        ],
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Swamp",
+            "label": "dave-swamp"
+          },
+          {
+            "card": "Forest",
+            "label": "dave-forest"
+          },
+          {
+            "card": "Plains",
+            "label": "dave-plains"
+          }
+        ],
+        "name": "dave",
+        "range": 1
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 801.7 Model of Unity triggers on a vote a voter within its controller's range abstained from",
+  "note": "The board of cr-801-7-model-of-unity-misses-a-vote-with-an-abstainer-out-of-range with alice's range 2, taking in carol.",
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$giant"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": null
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseVote",
+          "with": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 1,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $model"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
