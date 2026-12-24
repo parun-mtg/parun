@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Data.Text.Read as Text.Read
 import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Types.AbilityName as AbilityName
@@ -1973,7 +1974,12 @@ toPlayers = toRecipients . Set.map Recipient.ToPlayer
 -- amount rather than a recipient, so it rides the same field CR 601.2b's chosen
 -- X does.
 toAmount :: Natural.Natural -> Binding.Binding
-toAmount n = Binding.empty {Binding.amount = Just n}
+toAmount = toSignedAmount . toInteger
+
+-- toAmount for a number that can be negative, which CR 107.1b has a comparison
+-- use as it is: Lena, Selfless Champion's own power.
+toSignedAmount :: Integer -> Binding.Binding
+toSignedAmount n = Binding.empty {Binding.amount = Just n}
 
 -- | A binding that holds one placed sticker and nothing else (CR 123.6e).
 toSticker :: StickerRef.StickerRef -> Binding.Binding
@@ -2342,9 +2348,14 @@ onlyOne rs = case Set.toList rs of
   [r] -> Just r
   _ -> Nothing
 
--- The amount (X) bound at a slot, if any.
+-- The amount (X) bound at a slot, if any, a negative one read as 0 (CR 107.1b).
 amountOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Natural.Natural
-amountOf slot m = Binding.amount =<< Map.lookup slot m
+amountOf slot = fmap Integer.toNaturalSaturating . signedAmountOf slot
+
+-- amountOf with a negative number kept, for a comparison or a calculation to
+-- use (CR 107.1b).
+signedAmountOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Integer
+signedAmountOf slot = Binding.amount <=< Map.lookup slot
 
 -- The mana bound at a slot (Binding.paidMana's or Binding.producedMana's), if any.
 manaOf :: SlotName.SlotName -> Map.Map SlotName.SlotName Binding.Binding -> Maybe Mana.Mana
@@ -2552,7 +2563,7 @@ fromChoices targets mAmount mModes =
       withX = case mAmount of
         Nothing -> fromTargets
         Just n ->
-          Map.insertWith mergeBinding variableX (Binding.empty {Binding.amount = Just n}) fromTargets
+          Map.insertWith mergeBinding variableX (toAmount n) fromTargets
    in if Seq.null mModes
         then withX
         else Map.insertWith mergeBinding chosenModes (Binding.empty {Binding.modes = Just mModes}) withX
@@ -2571,7 +2582,7 @@ sharesOf recipient = Map.mapMaybe (fmap snd . Foldable.find (Recipient.sameRefer
 -- CR 601.2b: the counts announced beside X (Parun.Engine.Cost.announcedCounts),
 -- each bound as an amount under its own slot, as `fromChoices` binds X.
 fromAnnounced :: Map.Map SlotName.SlotName Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding
-fromAnnounced = fmap (\n -> Binding.empty {Binding.amount = Just n})
+fromAnnounced = fmap toAmount
 
 -- Combine two bindings for the same slot, preferring the left's present choice
 -- in each field. Inputs are disjoint per field by construction, so this is a

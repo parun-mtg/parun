@@ -1965,7 +1965,7 @@ data Context = MkContext
     -- then ANSWERS is Parun.Engine.Quantity's InSlot arm's call, not this record's:
     -- each reader of each field here picks its own vacuous direction, and
     -- slotControllers above is the one that picks the widening one.
-    boundAmounts :: Map.Map SlotName.SlotName Natural.Natural,
+    boundAmounts :: Map.Map SlotName.SlotName Integer,
     -- | CR 123.6e's "that sticker": the sticker an earlier instruction bound at
     -- each slot. Empty in contextFor; filled by Resolve.Slots.effectContext and
     -- Target.slotContext.
@@ -2607,7 +2607,7 @@ loyaltyOffBattlefield at printed
 boundOperand :: Context -> Operand.Operand -> Maybe Integer
 boundOperand context operand = case operand of
   Operand.OfBound bound -> Map.lookup (BoundMeasure.slot bound, BoundMeasure.measure bound) (slotMeasures context)
-  Operand.AmountInSlot slot -> toInteger <$> Map.lookup slot (boundAmounts context)
+  Operand.AmountInSlot slot -> Map.lookup slot (boundAmounts context)
   _ -> Nothing
 
 -- What a Measures atom's operand reads: a literal, the candidate's own view, or
@@ -4282,17 +4282,20 @@ bakeRelations related predicate = case predicate of
   Filter.FromPerspective _ _ -> predicate
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeRelations related)) predicate)
 
--- CR 608.2h: every HasChosenColor named outright as the colours `chosen`
--- holds, so a class stored past its resolution keeps the colour its source
--- chose as it resolved (Skrelv, Defector Mite). The empty Or where none was.
--- bakeBound's descent, and its reason for not entering a keyword.
+-- CR 608.2h: every HasChosenColor and HasChosenSubtype named outright as the
+-- colours and subtypes the context's source chose, so a class stored past its
+-- resolution keeps what was chosen as it resolved (Skrelv, Defector Mite;
+-- Walking Desecration). The empty Or where nothing was. bakeBound's descent,
+-- and its reason for not entering a keyword.
 --
 -- Unprinted: an anchored HasChosenColor in a stored class, which no Filter atom
--- could bake it to; it is left reading the source.
-bakeChosenColors :: Set.Set Color.Color -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
-bakeChosenColors chosen predicate = case predicate of
-  Filter.HasChosenColor Nothing -> Filter.Or (fmap Filter.HasColor (Set.toList chosen))
-  _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeChosenColors chosen)) predicate)
+-- could bake it to, or a HasChosenCardType there; each is left reading the
+-- source.
+bakeChosen :: Context -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
+bakeChosen context predicate = case predicate of
+  Filter.HasChosenColor Nothing -> Filter.Or (fmap Filter.HasColor (Set.toList (sourceChosenColors context)))
+  Filter.HasChosenSubtype reading -> Filter.Or (fmap Filter.HasSubtype (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context)))
+  _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeChosen context)) predicate)
 
 -- CR 601.2h / 609.7b: every Shares Color SpentMana named outright as the
 -- colours `spent` holds, so a shield rechecking its source after the resolution

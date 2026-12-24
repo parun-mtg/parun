@@ -43,7 +43,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
       Binding.codec
       ( Binding.MkBinding
           { Binding.targets = Just (Set.singleton (Recipient.ToPlayer (PlayerId.MkPlayerId 0))),
-            Binding.amount = Just 3,
+            Binding.amount = Just (-3),
             Binding.modes = Just (Seq.fromList [ModeIndex.MkModeIndex 0, ModeIndex.MkModeIndex 2, ModeIndex.MkModeIndex 2]),
             Binding.copy = Just ProjectedCharacteristicsSpec.testCharacteristics,
             Binding.objects = Just (Seq.fromList [ObjectId.MkObjectId 7, ObjectId.MkObjectId 4]),
@@ -56,7 +56,7 @@ spec s = Spec.describe s "Parun.Codec.Binding" $ do
           }
       )
       ( "{\"targets\":[{\"type\":\"ToPlayer\",\"value\":0}],"
-          <> "\"amount\":3,\"modes\":[0,2,2],\"copy\":"
+          <> "\"amount\":-3,\"modes\":[0,2,2],\"copy\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"objects\":[7,4],\"sticker\":{\"owner\":0,\"sheet\":2,\"kind\":\"Name\",\"index\":1},\"votes\":{\"0\":2,\"1\":0},"
           <> "\"division\":[{\"key\":{\"type\":\"ToCreature\",\"value\":7},\"value\":1},{\"key\":{\"type\":\"ToPlayer\",\"value\":0},\"value\":3}],"

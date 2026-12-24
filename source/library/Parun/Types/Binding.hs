@@ -44,9 +44,10 @@ data Binding = MkBinding
     -- no binding at all, which is what keeps CR 608.2b measuring the slots
     -- FILLED.
     targets :: Maybe (Set.Set Recipient.Recipient),
-    -- | CR 601.2b: the value chosen for a variable in the cost (X). Read by
-    -- Quantity.evaluate. Nothing for a slot with no amount.
-    amount :: Maybe Natural.Natural,
+    -- | CR 601.2b: the value chosen for a variable in the cost (X), or a number
+    -- the resolution bound, which can be negative (CR 107.1b: a creature's
+    -- power). Read by Quantity.evaluate. Nothing for a slot with no amount.
+    amount :: Maybe Integer,
     -- | CR 700.2 / 601.2b: the modes chosen for a modal spell, by index. A Seq and
     -- not a Set, because CR 700.2d's "You may choose the same mode more than once"
     -- makes one index appear several times; it is kept sorted ascending by the
@@ -109,7 +110,7 @@ data Binding = MkBinding
     -- loop ends, and by its vote beside a word's tally, each voter's own
     -- ballots for it, and beside an object vote's objects, each voted-for
     -- object's tally (CR 701.38a); Nothing for every other slot.
-    perMember :: Maybe (Map.Map Recipient.Recipient Natural.Natural),
+    perMember :: Maybe (Map.Map Recipient.Recipient Integer),
     -- | CR 118.12 / 603.2: the mana a resolution-time payment spent, under
     -- Parun.Engine.Binding's reserved paidMana slot -- on the resolving object
     -- that offered it, and on a trigger of the act it marks (PayGate.marks),

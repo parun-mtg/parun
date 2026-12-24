@@ -38,7 +38,6 @@ import qualified Data.Functor.Const as Const
 import qualified Data.Map.Strict as Map
 import qualified Data.Monoid as Monoid
 import qualified Data.Set as Set
-import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Count as Count
@@ -163,10 +162,10 @@ isNumber kind n = case kind of
 -- data/scenarios/entry-replacement's cr-702-156a pair is what proves it: CR
 -- 702.156a's "if X is 5 or more" is the one condition in the pool that reads
 -- this.
-inheritedX :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Natural.Natural
+inheritedX :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Integer
 inheritedX condition oid gs = case condition of
   TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) ->
-    Map.singleton Binding.variableX (Game.announcedXOf oid gs)
+    Map.singleton Binding.variableX (toInteger (Game.announcedXOf oid gs))
   _ -> Map.empty
 
 -- CR 611.2b: the condition with every slot-reading PlayerRef inside it baked to

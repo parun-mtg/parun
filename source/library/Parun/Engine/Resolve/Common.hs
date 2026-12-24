@@ -2362,14 +2362,15 @@ bakeRowPlayers players =
 -- players, its objects, and the players related to its objects' controllers
 -- through the resolution's own CR 608.2h reader (effectContext), the numbers
 -- its slots hold (Filter.boundOperand, Rumbling Ruin's "that number"), and the
--- colour its source has chosen (Filter.bakeChosenColors, Skrelv, Defector
--- Mite). Read live afterwards, so a permanent arriving later is in the class.
+-- colour and subtype its source has chosen (Filter.bakeChosen: Skrelv,
+-- Defector Mite; Walking Desecration). Read live afterwards, so a permanent
+-- arriving later is in the class.
 storedClass :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> Filter.Type.Filter Keyword.Type.Keyword
 storedClass legal resolving controller source gs =
   let bindings = Slots.slotBindings resolving gs
       context = Slots.effectContext gs resolving controller source legal bindings
       related pids relation = Set.fromList (filter (\q -> Foldable.any (\p -> PlayerRelation.holds (Game.teams gs) relation p q) pids) (Game.stillPlaying gs))
-   in Filter.bakeChosenColors (Filter.sourceChosenColors context)
+   in Filter.bakeChosen context
         . Filter.bakeBound
           (Map.union (Binding.playersIn legal) (Binding.playerSlots bindings))
           (Binding.objectsBySlot legal bindings)

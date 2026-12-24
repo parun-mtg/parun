@@ -1500,7 +1500,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 (PlayerRef.Relative relation, Just damaged) -> PlayerRelation.holds (Game.teams gs) relation you damaged
                 (_, Just damaged) -> maybe False (Foldable.elem damaged) (namedIn (damagerContext ev) ref)
               DamageRecipient.Permanent cardType qualifier ->
-                let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount amount (Filter.boundAmounts bearerContext)}
+                let dealt = Filter.dealtTargetsContext (DamageEvent.dealtByTargets ev) bearerContext {Filter.boundAmounts = Map.insert Binding.eventAmount (toInteger amount) (Filter.boundAmounts bearerContext)}
                  in Set.member cardType (DamageEvent.recipientCardTypes ev)
                       && maybe False (\oid -> maybe False (\view -> Filter.matches dealt (Count.lastZoned gs oid view) qualifier) (Event.Binding.postEventView board atEvent gs oid)) (Recipient.objectOf target)
    in case cond of

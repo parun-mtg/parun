@@ -7709,7 +7709,7 @@ printedRowLives oid gs pr =
   let entryX context = case PrintedReplacement.effect pr of
         ReplacementEffect.EntryR _ ->
           context
-            { Filter.boundAmounts = Map.singleton Binding.variableX (Game.announcedXOf oid gs),
+            { Filter.boundAmounts = Map.singleton Binding.variableX (toInteger (Game.announcedXOf oid gs)),
               Filter.slotObjects = foldMap (Binding.slotObjects . Binding.paidCostRecord . Object.bindings) (Game.lookupObject oid gs)
             }
         _ -> context

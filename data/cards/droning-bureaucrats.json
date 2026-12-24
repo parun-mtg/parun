@@ -25,33 +25,26 @@
                         "type": "ForbidAttack",
                         "value": {
                           "affected": {
-                            "type": "Named",
+                            "type": "Matching",
                             "value": {
-                              "type": "EachMatching",
-                              "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Battlefield"
-                                  },
-                                  {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "Exactly",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "AmountInSlot",
-                                        "value": "X"
-                                      }
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "Exactly",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "AmountInSlot",
+                                      "value": "X"
                                     }
                                   }
-                                ]
-                              }
+                                }
+                              ]
                             }
                           },
                           "duration": {
@@ -63,33 +56,26 @@
                         "type": "Prohibit",
                         "value": {
                           "affected": {
-                            "type": "Named",
+                            "type": "Matching",
                             "value": {
-                              "type": "EachMatching",
-                              "value": {
-                                "type": "And",
-                                "value": [
-                                  {
-                                    "type": "HasCardType",
-                                    "value": "Creature"
-                                  },
-                                  {
-                                    "type": "IsInZone",
-                                    "value": "Battlefield"
-                                  },
-                                  {
-                                    "type": "Measures",
-                                    "value": {
-                                      "comparison": "Exactly",
-                                      "measure": "ManaValue",
-                                      "operand": {
-                                        "type": "AmountInSlot",
-                                        "value": "X"
-                                      }
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "Measures",
+                                  "value": {
+                                    "comparison": "Exactly",
+                                    "measure": "ManaValue",
+                                    "operand": {
+                                      "type": "AmountInSlot",
+                                      "value": "X"
                                     }
                                   }
-                                ]
-                              }
+                                }
+                              ]
                             }
                           },
                           "duration": {

@@ -28,14 +28,14 @@ codec =
   Fields.object $
     Binding.MkBinding
       <$> Fields.defaulted "targets" Nothing (Common.maybe (Common.set Recipient.codec)) Binding.targets
-      <*> Fields.defaulted "amount" Nothing (Common.maybe Common.natural) Binding.amount
+      <*> Fields.defaulted "amount" Nothing (Common.maybe Common.integer) Binding.amount
       <*> Fields.defaulted "modes" Nothing (Common.maybe (Common.seq ModeIndex.codec)) Binding.modes
       <*> Fields.defaulted "copy" Nothing (Common.maybe ProjectedCharacteristics.codec) Binding.copy
       <*> Fields.defaulted "objects" Nothing (Common.maybe (Common.seq ObjectId.codec)) Binding.objects
       <*> Fields.defaulted "sticker" Nothing (Common.maybe StickerRef.codec) Binding.sticker
       <*> Fields.defaulted "votes" Nothing (Common.maybe (Common.naturalMap PlayerId.codec Common.natural)) Binding.votes
       <*> Fields.defaulted "division" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.division
-      <*> Fields.defaulted "perMember" Nothing (Common.maybe (Common.multiset Recipient.codec)) Binding.perMember
+      <*> Fields.defaulted "perMember" Nothing (Common.maybe (Common.keyedList (Common.keyValue Recipient.codec Common.integer))) Binding.perMember
       <*> Fields.defaulted "mana" Nothing (Common.maybe Mana.codec) Binding.mana
       <*> Fields.defaulted "kinds" Nothing (Common.maybe (Common.multiset (CounterKind.codec Keyword.codec))) Binding.kinds
 

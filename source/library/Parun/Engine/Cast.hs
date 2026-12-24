@@ -5182,7 +5182,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       settledAs paid laden modes candidate cost =
         let proposed = Cost.stampPaidCosts paid sid (proposedUnder held pid sid (CandidateCost.castAs candidate) gs)
             sourced = Projection.sourceContext proposed (Just pid) sid
-            context = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX) modesX, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords cost)]}
+            context = sourced {Filter.boundAmounts = Map.unions [foldMap (Map.singleton Binding.variableX . toInteger) modesX, Filter.boundAmounts sourced, Map.fromSet (const 0) (Cost.announcedRecords cost)]}
             modesX = Monad.guard (Cost.hasVariable (laden cost)) *> Modal.announcedX instructed modes
             counting = Just . Integer.toNaturalSaturating . Maybe.fromMaybe 0 . Quantity.evaluate (Projection.fullView proposed) context proposed sid
          in Modal.selectionSatisfiedBy legal (Modal.settle (Condition.holds (Projection.fullView proposed) context proposed sid) counting instructed) modes
