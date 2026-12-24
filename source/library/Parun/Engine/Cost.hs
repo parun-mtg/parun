@@ -269,7 +269,9 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerSlot as PlayerSlot
+import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersActCost as PlayersActCost
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
@@ -5383,11 +5385,92 @@ payableLater subject spending pid charges manaCost total_ swept gs =
 
 -- Whether everything these sources and the pool could add, spending nothing,
 -- comes to one of these totals (Mana.ceilingAdmits), or something but mana
--- could pay part of them (`helped`).
+-- could pay part of them (`helped`). Each group is asked by itself, but for
+-- boards where no sacrifice to come could raise what another makes (`steady`).
 couldReach :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> Bool -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> (GameState.GameState, Mana.Sources) -> Bool
 couldReach subject spending helped totals pid (board, from) =
   let clauses = Mana.costClausesFor spending (Mana.sourceClauses from) pid subject board
-   in helped || Foldable.any (\each -> Mana.ceilingAdmits spending clauses from pid each board) totals
+      admits jointly = Foldable.any (\each -> Mana.ceilingAdmits jointly spending clauses from pid each board) totals
+   in helped || admits False && (admits True || not (steady from board))
+
+-- Whether activating mana abilities here only ever lowers what the others could
+-- make: a SUFFICIENT condition, naming what is known to raise nothing rather
+-- than what could. Every mana ability taps, sacrifices or both for a printed
+-- amount or for devotion, which counts permanents' symbols (CR 700.5) and so
+-- falls as they leave; and nothing else is there whose going, or a card's
+-- arriving in a graveyard, could change one: no static ability (CR 604.2),
+-- Anger's from a graveyard included, no replacement (CR 614.1), no stored
+-- effect, no triggered mana ability (CR 605.1b), and nothing away until a
+-- permanent leaves (CR 610.3).
+steady :: Mana.Sources -> GameState.GameState -> Bool
+steady from gs =
+  let (pcs, off) = Projection.projectBoard gs
+      stored = GameState.stored gs
+      unstored =
+        Foldable.null (StoredEffects.continuousEffects stored)
+          && Foldable.null (StoredEffects.copyEffects stored)
+          && Foldable.null (StoredEffects.replacements stored)
+          && Foldable.null (StoredEffects.playerEffects stored)
+          && Foldable.null (StoredEffects.objectProhibitions stored)
+          && Foldable.null (StoredEffects.ruleWaivers stored)
+          && Foldable.null (StoredEffects.ignoredAbilities stored)
+          && Foldable.null (StoredEffects.pendingReplacementEffects stored)
+      statics pc = PC.staticAbilities pc <> fmap snd (PC.grantedStaticAbilities pc) <> PC.storedStaticAbilities pc
+      playerStatics pc = PC.playerAbilities pc <> fmap snd (PC.grantedPlayerAbilities pc)
+      inert pc =
+        Foldable.null (statics pc)
+          && Foldable.null (playerStatics pc)
+          && Foldable.null (PC.replacementEffects pc)
+          && Maybe.isNothing (PC.characteristicPT pc)
+          && (PC.ruleAbilities pc <> PC.grantedRuleAbilities pc <> PC.storedRuleAbilities pc) == mempty
+      -- A card in a hand, a graveyard or exile, whose abilities function there
+      -- only where they say so (CR 113.6b).
+      asleep pc =
+        Foldable.all (Set.null . StaticAbility.functionsFrom) (statics pc)
+          && Foldable.all (Set.null . PlayerStaticAbility.functionsFrom) (playerStatics pc)
+          && Foldable.all (Set.null . PrintedReplacement.functionsFrom) (PC.replacementEffects pc)
+      away = Set.unions (GameState.exile gs : fmap (Set.fromList . Foldable.toList) (Map.elems (GameState.graveyard gs) <> Map.elems (GameState.hand gs)))
+      plain component = case component of
+        CostComponent.TapThis -> True
+        CostComponent.SacrificeThis -> True
+        CostComponent.Sacrifice sacrifice -> case Sacrifice.count sacrifice of
+          ObjectCount.Exactly (CostAmount.Fixed _) -> Set.null (Sacrifice.differentIn sacrifice)
+          _ -> False
+        _ -> False
+      falling addition =
+        ( case ManaAddition.count addition of
+            Quantity.Type.Literal _ -> True
+            Quantity.Type.Devotion _ -> True
+            _ -> False
+        )
+          && ( case ManaAddition.production addition of
+                 ManaProduction.OfType _ -> True
+                 ManaProduction.OneOf _ -> True
+                 ManaProduction.AnyColor _ -> True
+                 _ -> False
+             )
+      unconditional clause =
+        Maybe.isNothing (Clause.condition clause)
+          && Maybe.isNothing (Clause.ifTaken clause)
+          && Maybe.isNothing (Clause.orElse clause)
+          && Maybe.isNothing (Clause.payGate clause)
+          && Foldable.all (Foldable.any falling . ManaAbility.manaProduced) (Clause.effects clause)
+      settled ability =
+        not (ManaAbility.isManaAbility ability)
+          || Maybe.isNothing (ActivatedAbility.condition ability)
+            && Foldable.null (ActivatedAbility.restrictions ability)
+            && Foldable.null (ActivatedAbility.costChoices ability)
+            && Foldable.all plain (Cost.components (ActivatedAbility.cost ability))
+            && Foldable.all unconditional (Modal.shared (ActivatedAbility.modal ability))
+            && Foldable.all (Foldable.all unconditional . Mode.clauses) (Modal.modes (ActivatedAbility.modal ability))
+   in unstored
+        && Map.null (GameState.movedUntil gs)
+        && Map.null (GameState.phasedOut gs)
+        && Set.null (Mana.watchHolders (Mana.sourceWatch from))
+        && Set.isSubsetOf (Set.union (Mana.takeable from) (Set.fromList (Mana.sourceIds from))) (GameState.battlefield gs)
+        && Foldable.all (\pc -> inert pc && Foldable.all settled (PC.activatedAbilities pc)) pcs
+        && Foldable.all inert (Map.restrictKeys off (GameState.command gs))
+        && Foldable.all asleep (Map.restrictKeys off away)
 
 -- Does this offer hold an entry past the one substituting nothing?
 offersSubstitutes :: [(ManaCost.ManaCost, [(Keyword.Substitute, Natural.Type.Natural)])] -> Bool

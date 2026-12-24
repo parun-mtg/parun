@@ -2760,7 +2760,7 @@ canPayCommittingGiven subject stated costClauses sources pcs pid committed commi
         | otherwise = payableFrom sources || not (Foldable.null (sourceDecided sources)) && Foldable.all payableFrom (sourceDecided sources)
       payableFrom swept
         | plainly swept free || plainly (sourceTold swept) owing = True
-        | not (ceilingAdmits spending costClauses swept pid cost gs) = False
+        | not (ceilingAdmits True spending costClauses swept pid cost gs) = False
         | otherwise = not (Foldable.null (payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs))
    in payable
 
@@ -2862,7 +2862,7 @@ plainPayable subject costClauses swept pid committed committedEnergy committedCo
 data Ceiling = MkCeiling
   { -- Every group's PROFILE (ceilingProfile), with the activations summed over
     -- groups sharing one.
-    ceilingGroups :: Map.Map [[Supply]] Natural.Type.Natural,
+    ceilingGroups :: Map.Map Profile Natural.Type.Natural,
     -- What each unit of a type in the pool becomes under some group's CR
     -- 701.10f doubling, unioned over the groups that can be activated at all:
     -- as many times over as the walk likes, since its yield grows with the pool.
@@ -2875,17 +2875,37 @@ data Ceiling = MkCeiling
     ceilingConverters :: [Supply]
   }
 
+-- What one activation of a group could add, one entry per yield, the least
+-- mana it eats, and, where another group could take the same objects, the ones
+-- it takes at least one of.
+type Profile = ([[Supply]], Natural.Type.Natural, Maybe (Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId)))
+
 -- What one group of a source's routes (groupsOf) could add to a board at most,
 -- as its yields' units, each a supply admitting no payment: the PROFILE
 -- ceilingGroups sums `times` over, beside what its CR 701.10f doubling makes of
 -- each type. A group announcing an X is ceilingConverters', not this.
-ceilingProfile :: [SpendManaAsThough.SpendManaAsThough] -> (GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)]) -> ([[Supply]], Natural.Type.Natural, Map.Map ManaType.ManaType [Supply])
-ceilingProfile clauses ((activations, _, doubling, _, _), entries) =
-  ( ListUtils.nubOrd
-      (fmap (\(units, _, _) -> List.sort (fmap (ceilingSupply clauses) units)) (filter (\(units, _, _) -> not (Foldable.null units)) entries)),
-    Activations.times activations,
-    fmap (fmap (ceilingSupply clauses)) doubling
-  )
+-- `contested` is what two or more groups could each take (Claim.contested).
+ceilingProfile :: [SpendManaAsThough.SpendManaAsThough] -> Set.Set (ClaimAxis.ClaimAxis, ObjectId.ObjectId) -> (GroupKey, [([ManaUnit.ManaUnit], Activations.Activations, Maybe Natural.Type.Natural)]) -> (Profile, Natural.Type.Natural, Map.Map ManaType.ManaType [Supply])
+ceilingProfile clauses contested ((activations, _, doubling, _, _), entries) =
+  let charged = activations : fmap (\(_, own, _) -> own) entries
+   in ( ( ListUtils.nubOrd
+            (fmap (\(units, _, _) -> List.sort (fmap (ceilingSupply clauses) units)) (filter (\(units, _, _) -> not (Foldable.null units)) entries)),
+          if Foldable.any costsNoMana charged then 0 else Foldable.foldl' min unlimitedRepeats (fmap demandSize (eatenWays (Foldable.concatMap everyCharge charged))),
+          -- One claim only, the narrowest: the rest would only refuse more.
+          Maybe.listToMaybe
+            ( List.sortOn
+                Set.size
+                ( do
+                    claim <- Activations.claims activations
+                    let within other = Claim.Type.axis other == Claim.Type.axis claim && Claim.Type.count other > 0 && Set.isSubsetOf (Claim.Type.pool other) (Claim.Type.pool claim)
+                    Monad.guard (Claim.contends contested [claim] && Foldable.all (Foldable.any within . Activations.claims) charged)
+                    pure (Set.map ((,) (Claim.Type.axis claim)) (Claim.Type.pool claim))
+                )
+            )
+        ),
+        Activations.times activations,
+        fmap (fmap (ceilingSupply clauses)) doubling
+      )
 
 -- One unit as the ceiling counts it: a supply admitting no payment.
 ceilingSupply :: [SpendManaAsThough.SpendManaAsThough] -> ManaUnit.ManaUnit -> Supply
@@ -2902,8 +2922,10 @@ ceilingSupply clauses unit = rewriteSupply clauses (supplyOf (const Set.empty) u
 -- miss.
 ceilingOf :: [SpendManaAsThough.SpendManaAsThough] -> [(ObjectId.ObjectId, Natural.Type.Natural, ManaType.ManaType)] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]] -> Maybe Ceiling
 ceilingOf clauses lifeForMana supplies atTwo = do
-  let announces (_, _, _, announcing, _) = announcing
-      profiles = fmap (ceilingProfile clauses) (Foldable.concatMap (filter (not . announces . fst) . groupsOf) supplies)
+  let groups = filter (\((activations, _, _, announcing, _), _) -> not announcing && Activations.times activations > 0) (Foldable.concatMap groupsOf supplies)
+      -- What needs only to stay is spent by none (Claim.satisfiable).
+      contested = Set.filter ((/= ClaimAxis.Staying) . fst) (Claim.contested (fmap (\((activations, _, _, _, _), _) -> Activations.claims activations) groups))
+      profiles = fmap (ceilingProfile clauses contested) groups
       converting = fmap (\(_, yield, _, _) -> Production.unitsOf (yieldMana yield)) (Foldable.concatMap (filter (\(activations, yield, _, _) -> (yieldX yield == Just 1) && (Activations.times activations > 0))) atTwo)
       discounted (activations, yield, _, own) = yieldX yield == Just 2 && Activations.times activations > 0 && Foldable.any ((< 2) . demandSize) (eatenWays (everyCharge own))
   Monad.guard (Foldable.all ((<= 1) . Foldable.length) converting)
@@ -2911,10 +2933,7 @@ ceilingOf clauses lifeForMana supplies atTwo = do
   pure
     MkCeiling
       { ceilingGroups = Map.fromListWith (+) (fmap (\(yields, times, _) -> (yields, times)) profiles),
-        ceilingDoubling =
-          Map.unionsWith
-            (<>)
-            (fmap (\(_, _, doubling) -> doubling) (filter (\(_, times, _) -> times > 0) profiles)),
+        ceilingDoubling = Map.unionsWith (<>) (fmap (\(_, _, doubling) -> doubling) profiles),
         ceilingLifeForMana = ListUtils.nubOrd (fmap (\(_, _, manaType) -> ceilingSupply clauses (lifeForManaUnit manaType)) lifeForMana),
         ceilingConverters = ListUtils.nubOrd (fmap (ceilingSupply clauses) (Foldable.concat converting))
       }
@@ -2922,11 +2941,16 @@ ceilingOf clauses lifeForMana supplies atTwo = do
 -- A NECESSARY condition for payableResolutionsGiven, asked before it because
 -- it costs no walk: Hall's condition over each resolution's own demands,
 -- against the pool and every group taken at its ceiling, each activation
--- making whichever of its yields serves the demands at hand best. What a group
--- eats, the life and energy it pays and the objects it claims are dropped, and
--- so is CR 106.6's restriction, all of which only refuse more; so where this
--- fails the walk does too. sourceCeiling sums the groups by profile once per
--- sweep, so this is a pass over distinct profiles rather than sources.
+-- making whichever of its yields serves the demands at hand best. The life and
+-- energy a group pays are dropped, and so is CR 106.6's restriction, all of
+-- which only refuse more; so where this fails the walk does too. sourceCeiling
+-- sums the groups by profile once per sweep, so this is a pass over distinct
+-- profiles rather than sources.
+--
+-- An object two groups could take goes to one of them (CR 118.3): of the
+-- activations that could each have one of their own, the ones adding the most
+-- (Claim.heaviest). What each group eats is counted against the size of the
+-- whole cost alone (`balanced`), the mana made having to pay for both.
 --
 -- Mana that grows with the cost is held to its TYPES alone, unbounded in
 -- number: CR 116.2c's life for mana, and a CR 701.10f doubling of every type
@@ -2944,9 +2968,13 @@ ceilingOf clauses lifeForMana supplies atTwo = do
 -- Mana without an end (`sourceEndless`) is no part of the ceiling: what it pays
 -- is off each resolution first, its own restriction dropped too.
 --
+-- Not `jointly`, neither is held against a cost: what each group could make by
+-- itself, for a caller asking of more than the board as it stands
+-- (Parun.Engine.Cost.couldReach).
+--
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
-ceilingAdmits :: ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
-ceilingAdmits spending costClauses swept pid cost gs =
+ceilingAdmits :: Bool -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
+ceilingAdmits jointly spending costClauses swept pid cost gs =
   let clauses = sourceClauses swept
       servesCost
         | costClauses == clauses = serves
@@ -2957,8 +2985,7 @@ ceilingAdmits spending costClauses swept pid cost gs =
       doubledFrom ceiling_ =
         let bounded =
               pooled <> ceilingLifeForMana ceiling_ <> ceilingConverters ceiling_ <> do
-                (yields, times) <- Map.toList (ceilingGroups ceiling_)
-                Monad.guard (times > 0)
+                (yields, _, _) <- Map.keys (ceilingGroups ceiling_)
                 Foldable.concat yields
             close made =
               let grown =
@@ -2979,9 +3006,20 @@ ceilingAdmits spending costClauses swept pid cost gs =
         let wanted_ = demands <> List.genericReplicate generic anyTypeDemand
             servesAny subset supply = Foldable.any (servesCost supply) subset
             unbounded = ceilingLifeForMana ceiling_ <> doubledFrom ceiling_
+            -- The most the groups could come to, one activation of each being
+            -- worth this.
+            summed worth =
+              let (free, rivals) = List.partition (\((_, _, pool), _) -> not jointly || Maybe.isNothing pool) (Map.toList (ceilingGroups ceiling_))
+               in Foldable.sum (fmap (\(profile, times) -> times * worth profile) free)
+                    + Claim.heaviest (Maybe.mapMaybe (\(profile@(_, _, pool), times) -> fmap (\objects -> (worth profile, objects, times)) pool) rivals)
             couldServe subset =
               Natural.length (filter (servesAny subset) pooled)
-                + Foldable.sum (fmap (\(yields, times) -> times * Foldable.foldl' max 0 (fmap (Natural.length . filter (servesAny subset)) yields)) (Map.toList (ceilingGroups ceiling_)))
+                + summed (\(yields, _, _) -> Foldable.foldl' max 0 (fmap (Natural.length . filter (servesAny subset)) yields))
+            balanced =
+              not jointly
+                || not (Foldable.null unbounded)
+                || not (Foldable.null (sourceEndless swept))
+                || Natural.length wanted_ <= Natural.length pooled + summed (\(yields, eaten, _) -> Natural.minusSaturating (Foldable.foldl' max 0 (fmap Natural.length yields)) eaten)
             -- Every unit made, whatever it serves: what a conversion could turn
             -- into the demands at hand.
             made = couldServe (Set.singleton anyTypeDemand)
@@ -2991,10 +3029,10 @@ ceilingAdmits spending costClauses swept pid cost gs =
               | Foldable.any (servesAny subset) unbounded = True
               | converted subset = not (Foldable.null unbounded) || demandedIn subset <= made
               | otherwise = demandedIn subset <= couldServe subset
-         in Foldable.all met (List.subsequences (Set.toList (Set.fromList wanted_)))
+         in balanced && Foldable.all met (List.subsequences (Set.toList (Set.fromList wanted_)))
       owed = Maybe.mapMaybe (owedPast (const True) costClauses swept) (resolutions spending cost)
    in Foldable.any (maybe (const True) reachable (sourceCeiling swept)) owed
-        || Foldable.any (\(_, after) -> ceilingAdmits spending costClauses after pid cost gs) (sourceBursts swept)
+        || Foldable.any (\(_, after) -> ceilingAdmits jointly spending costClauses after pid cost gs) (sourceBursts swept)
 
 -- CR 118.3 asked of the board activating no mana ability: the claims, the
 -- counters, CR 107.14's energy and CR 119.4's life the rest of the cost spends,

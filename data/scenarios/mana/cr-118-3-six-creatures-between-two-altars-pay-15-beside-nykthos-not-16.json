@@ -1,0 +1,111 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nykthos"
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Phyrexian Altar",
+            "label": "phyrexian"
+          },
+          {
+            "card": "Grizzly Bears"
+          },
+          {
+            "card": "Savannah Lions"
+          },
+          {
+            "card": "Black Knight"
+          },
+          {
+            "card": "Memnite"
+          },
+          {
+            "card": "Hill Giant"
+          },
+          {
+            "card": "Goblin Piker"
+          },
+          {
+            "card": "Wastes",
+            "label": "wastes"
+          },
+          {
+            "card": "Wastes",
+            "label": "wastes2"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Emrakul, the Aeons Torn",
+            "label": "emrakul"
+          },
+          {
+            "card": "Draco",
+            "label": "draco"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 118.3 six creatures between two altars pay for Emrakul, the Aeons Torn beside Nykthos, not Draco",
+  "note": "Ashnod's Altar takes all six for {C}{C} each; Nykthos and two Wastes add three more. Phyrexian Altar needs one of the same creatures, and Nykthos's {2} is all Black Knight's devotion makes back.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $emrakul",
+            "ActivateManaAbility $nykthos",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $phyrexian",
+            "ActivateManaAbility $wastes",
+            "ActivateManaAbility $wastes2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
