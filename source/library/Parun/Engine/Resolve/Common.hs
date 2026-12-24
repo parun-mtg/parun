@@ -3229,7 +3229,7 @@ mayBeActedOn act resolving source controller oid gs =
   let by performer = not (Foldable.null (causable act performer resolving source controller gs [oid]))
    in case act of
         CausedAct.Discard -> Foldable.all (by . Object.owner) (Game.lookupObject oid gs)
-        CausedAct.Sacrifice -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs) && Foldable.all by (Projection.controllerOf oid gs)
+        CausedAct.Sacrifice -> not (ObjectRestriction.cantBeSacrificed oid gs) && Foldable.all by (Projection.controllerOf oid gs)
         CausedAct.Exile -> by controller
         CausedAct.Destroy -> Event.destructible oid gs
         CausedAct.Designate designation -> mayGainDesignation designation oid gs

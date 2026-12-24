@@ -50,11 +50,13 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
 import qualified Parun.Engine.Projection.View as Projection
+import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 
@@ -69,6 +71,18 @@ import qualified Parun.Types.RuleAbilities as RuleAbilities
 -- would re-walk the battlefield per candidate.
 restricted :: RestrictedAction.RestrictedAction -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
 restricted action candidates gs = Set.fromList (fmap fst (restrictedWhere (\_ printed -> if printed == action then Just () else Nothing) candidates gs))
+
+-- CR 101.2 / 701.21a: which of `candidates` can't be sacrificed, by a printed
+-- prohibition or one a resolution stored (Call for Aid). Every sacrifice gate
+-- asks this rather than `restricted`. No player is a parameter, since only a
+-- permanent's controller can sacrifice it: a row stopping one player covers what
+-- that player controls.
+unsacrificeable :: [ObjectId.ObjectId] -> GameState.GameState -> Set.Set ObjectId.ObjectId
+unsacrificeable candidates gs = Set.union (RestrictedCreatures.prohibited Prohibition.Sacrifice candidates gs) (restricted RestrictedAction.Sacrifice candidates gs)
+
+-- The same question about one permanent, `prohibited`'s shape.
+cantBeSacrificed :: ObjectId.ObjectId -> GameState.GameState -> Bool
+cantBeSacrificed oid gs = Set.member oid (unsacrificeable [oid] gs)
 
 -- CR 613.1b with CR 101.2: which of `candidates` `gainer` can't gain control of
 -- -- Guardian Beast's "other players can't gain control of them".
@@ -158,9 +172,9 @@ restrictedWhere bars candidates live =
       Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Projection.establishedSources gs)
 
 -- The same question about ONE permanent, for the callers that hold a victim
--- rather than a candidate list: the CR 701.21 funnel itself, the two cost
--- components that name the permanent paying with itself, both roads that
--- turn a permanent face up, and the designate arm.
+-- rather than a candidate list: both roads that turn a permanent face up, the
+-- transform and regeneration gates, and the designate arm. The sacrifice ones,
+-- the CR 701.21 funnel among them, ask `cantBeSacrificed`.
 --
 -- Not a cheaper computation, just a narrower one -- the walk above is over the
 -- battlefield either way, and the candidate list it filters is the singleton.

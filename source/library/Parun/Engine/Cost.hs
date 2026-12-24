@@ -277,7 +277,6 @@ import qualified Parun.Types.Quantity as Quantity.Type
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
-import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.ReturnEnding as ReturnEnding
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.ReturnWatch as ReturnWatch
@@ -4936,7 +4935,7 @@ afterMana slots payee sources board pid gs =
       without gone state = state {GameState.battlefield = Set.difference (GameState.battlefield state) gone}
       -- CR 101.2: what a mana ability could take whose leaving lets another
       -- permanent be sacrificed (Assault Suit).
-      restricted state = ObjectRestriction.restricted RestrictedAction.Sacrifice (Set.toList (GameState.battlefield state)) state
+      restricted state = ObjectRestriction.unsacrificeable (Set.toList (GameState.battlefield state)) state
       held = Snapshot.unsacrificeable board
       holds oid = not (Set.isSubsetOf (Set.delete oid held) (restricted (without (Set.singleton oid) gs)))
       holding = if Set.null held then Set.empty else Set.filter holds (Set.intersection (GameState.battlefield gs) (Mana.takeable sources))
@@ -7124,7 +7123,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.SacrificeThis ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
-      && not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs)
+      && not (ObjectRestriction.cantBeSacrificed oid gs)
   -- CR 118.1 as a cost: only a permanent, and only one this player controls, no
   -- rule's doing (`returnCandidates`) but because no printing lets another player
   -- pay it -- SacrificeThis' two conjuncts above, read here rather than left to

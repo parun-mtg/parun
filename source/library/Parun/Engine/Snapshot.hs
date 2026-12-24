@@ -24,7 +24,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
-import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.RowSource as RowSource
 
 -- LAZY FIELDS: each is a thunk until a question forces it, so a caller that
@@ -42,7 +41,7 @@ data Snapshot = MkSnapshot
     -- Projection.viewsOf's answer, read off `projected` for a permanent.
     views :: ObjectId.ObjectId -> Filter.View,
     -- CR 101.2: the permanents an effect in force says can't be sacrificed
-    -- (ObjectRestriction.restricted of the whole battlefield).
+    -- (ObjectRestriction.unsacrificeable of the whole battlefield).
     unsacrificeable :: Set.Set ObjectId.ObjectId,
     -- CR 702.122d / 702.196b: per keyword cost part, the permanents an effect
     -- in force says can't pay it (KeywordCostRestriction.prohibited of the
@@ -72,7 +71,7 @@ given pcs offBoard_ grants_ gs =
           offBoard = offBoard_,
           grants = grants_,
           views = \oid -> Maybe.fromMaybe (fresh oid) (Map.lookup oid viewed),
-          unsacrificeable = ObjectRestriction.restricted RestrictedAction.Sacrifice battlefield gs,
+          unsacrificeable = ObjectRestriction.unsacrificeable battlefield gs,
           cantPayKeywordCost = Map.Lazy.fromSet (\part -> KeywordCostRestriction.prohibited part battlefield gs) (Set.fromList [minBound .. maxBound]),
           printedPlayerRows = printed,
           playerRows = Map.Lazy.fromList (fmap (\pid -> (pid, PlayerEffect.applyingGiven printed pid gs)) (Game.stillPlaying gs))
