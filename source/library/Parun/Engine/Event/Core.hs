@@ -618,6 +618,8 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 --     timing plus the copy effect's own wording. CR 614.13a is the wrong cite for
 --     it -- that rule is about an entry effect moving OTHER objects to a
 --     different zone, and a copy target never changes zones.
+--     A card in a graveyard is on that timing still there, so a copy of one
+--     ("any land card in a graveyard", Echoing Deeps) is not narrowed.
 --   * THE AS-ENTERS SACRIFICE (EntryRewrite.ActOnPermanents). Here CR 614.13a
 --     is exactly the rule, because a sacrificed permanent does change zones:
 --     "You can't choose the object that will become that permanent or any other
@@ -4351,8 +4353,8 @@ apply settle batch applied batchPrevented candidate event =
 -- board each collects from. CR 614.12 has the entering permanent's own
 -- replacement effects apply to it, and the pre-batch board does not hold it;
 -- proved by copy/cr-614-12-a-clone-reanimated-by-a-sweep-collects-its-own-copy-effect-from-the-live-board.
-runEntry :: Settle.Settle -> Maybe Zone.Zone -> Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe EntryRefusal.EntryRefusal)
-runEntry settle diverting origin given oid = do
+runEntry :: Settle.Settle -> Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Maybe Zone.Zone -> Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe EntryRefusal.EntryRefusal)
+runEntry settle seat diverting origin given oid = do
   batch <- State.gets (Game.entryBatch given oid)
   -- CR 113.6 / 614.12: for the span of this loop, the batch's OTHER members are
   -- materialized but not entered, so Parun.Engine.Projection gathers no continuous
@@ -4424,7 +4426,7 @@ runEntry settle diverting origin given oid = do
     _ -> do
       -- Inside the span, so the host sweep sees the subject and its siblings as
       -- materialized but not entered, exactly as the loop's own arms do.
-      hosted <- if Maybe.isJust outcome then Entry.seatEnteringAura batch oid else pure True
+      hosted <- if Maybe.isJust outcome then Entry.seatEnteringAura seat batch oid else pure True
       Counters.flushEnteringCounters oid
       Entry.designateProtector oid
       State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
@@ -5055,7 +5057,7 @@ changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothin
 --
 -- `settle` is runEntry's, which every door carries.
 changeZoneAttaching :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneAttaching settle = changeZoneWithCause settle Nothing Nothing
+changeZoneAttaching settle = changeZoneWithCause settle Nothing Nothing Nothing
 
 -- CR 704.8 / 608.2f: the board `oid`'s move in a batch is judged on: the one
 -- the batch began on where it holds the object, else the live one.
@@ -5064,10 +5066,11 @@ batchBoard oid asOf gs = case asOf of
   Just before | Maybe.isJust (Game.lookupObject oid before) -> before
   _ -> gs
 
--- changeZoneAttaching with the two things only one door each states: `discarded`,
--- and `tappedIf`, EntryRiders.tappedIf's condition, changeZoneEnteringIn's.
-changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing flipped concealed carrying resolving defining = do
+-- changeZoneAttaching with what only one door each states: `discarded`, and
+-- changeZoneEnteringIn's `tappedIf`, EntryRiders.tappedIf's condition, and
+-- `seat`, Entry.seatEnteringAura's.
+changeZoneWithCause :: Settle.Settle -> Maybe DiscardCause.DiscardCause -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe Recipient.Recipient -> TapState.TapState -> Map.Map EntryCounter.EntryCounter Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe CardName.CardName -> Facing.Facing -> Bool -> Bool -> CarryOver.CarryOver -> Bool -> Seq.Seq (ObjectId.ObjectId, Modification.Modification (GrantedAbility.Type.GrantedAbility Card.Type.Card)) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest requestedPosition seed tapped entering under shown facing flipped concealed carrying resolving defining = do
   yielded <- Set.member oid <$> Entry.contestedKept [oid]
   -- CR 110.2a: the door's putter, read before runEntry consumes it.
   putting <- State.gets (Scratch.putting . GameState.scratch)
@@ -5833,7 +5836,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               loggedByLeaving <- State.gets (Seq.drop loggedBefore . (TurnRegisters.events . GameState.turn))
               let lkiPrinted = PlayerEffect.printedRows lki
                   wasRevealed = revealedLeaving lkiPrinted gs lki loggedByLeaving oid
-                  seenByAll = Foldable.all (\seat -> Visibility.seesGiven lkiPrinted (Viewpoint.Seat seat) oid lki == Visibility.Type.Visible) (Game.stillPlaying gs)
+                  seenByAll = Foldable.all (\viewer -> Visibility.seesGiven lkiPrinted (Viewpoint.Seat viewer) oid lki == Visibility.Type.Visible) (Game.stillPlaying gs)
               sightLeaving <- pure $! if wasRevealed then Sight.Revealed else if seenByAll then Sight.Seen else Sight.Unseen
               -- CR 701.27j's rollback point; see the branch after the entry loop.
               unentered <- State.get
@@ -6229,7 +6232,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                           fmap (\gate -> (gate, EntryRewrite.EntersTapState TapState.Tapped)) (Maybe.maybeToList tappedIf)
                             <> fmap (\(gate, kind, n) -> (gate, EntryRewrite.WithCounters (WithCounters.MkWithCounters (Map.singleton kind (Quantity.Type.Literal (toInteger n)))))) withheld
                     conditional <- Traversable.for conditions $ \(gate, rewrite) -> State.state (Replacement.installEntrantRow newId (Maybe.fromMaybe pid under) gate rewrite)
-                    refusal <- runEntry settle (Just fromZone) (Game.entryOriginOf oid unentered) batch newId
+                    refusal <- runEntry settle seat (Just fromZone) (Game.entryOriginOf oid unentered) batch newId
                     Foldable.for_ conditional (State.modify' . Replacement.forgetRow)
                     State.modify' (withSpells spellsBefore)
                     fallen <- case refusal of
@@ -6270,7 +6273,7 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
                       -- (dont-blink-shuffles-the-library-a-blinked-creature-goes-into).
                       Just (EntryRefusal.Diverted zone end shuffles) -> do
                         State.modify' (Carry.unenter unentered oid newId)
-                        landed <- changeZoneWithCause settle discarded Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
+                        landed <- changeZoneWithCause settle discarded Nothing Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
                         Monad.when shuffles (Library.shuffleForEntry pid)
                         pure landed
                     pure (fmap (\r -> (r, if fromZone == Zone.Stack || Mint.isDiverted r then fallen else Seq.empty)) refusal)
@@ -6881,7 +6884,7 @@ discardPermitted settle cause announcedX pid oid before = do
   -- READ BEFORE THE MOVE: CR 400.7 deletes this incarnation, so the hand card's
   -- own keywords are unreadable by the time the funnel returns.
   let madness = Keyword.madnessCosts (Projection.handMintingKeywordsOf oid before)
-  moved <- changeZoneWithCause settle (Just cause) Nothing Nothing Set.empty oid Zone.Graveyard LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
+  moved <- changeZoneWithCause settle (Just cause) Nothing Nothing Nothing Set.empty oid Zone.Graveyard LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
   after <- State.get
   -- CR 702.35a's "exiled THIS WAY": which redirect the CR 616.1 loop applied,
   -- not where the card wound up. GameState.exiledWith is the funnel's own record

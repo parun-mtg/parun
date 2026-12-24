@@ -4629,6 +4629,10 @@ discardedThisTurn discarder oid gs =
 arrivalThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Maybe MovedBetween.MovedBetween
 arrivalThisTurn oid gs = fmap movedBetween (arrivalIn (Turn.eventsThisTurn gs) oid)
 
+-- CR 400.7: the id the object had before that same zone change.
+departedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Maybe ObjectId.ObjectId
+departedThisTurn oid gs = fmap ZoneChange.departed (arrivalIn (Turn.eventsThisTurn gs) oid)
+
 -- The same entry, over the combat phase in progress alone (Turn.eventsThisCombat).
 -- Filter.EnteredThisTurn's ThisCombat window reads it.
 arrivalThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Maybe MovedBetween.MovedBetween

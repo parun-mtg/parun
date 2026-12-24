@@ -106,7 +106,7 @@ cloakTogether settle tapped cloaker cards = (<* Settle.entryEffects settle (cons
   before <- State.get
   ordered <- Event.orderEntries (const (Just cloaker)) (Set.fromList cards) cards
   let step (sofar, acc) card = do
-        entered <- Event.changeZoneEnteringIn settle (Just before) sofar Nothing card card Zone.Battlefield LibraryPosition.defaultValue (riders tapped) (Just cloaker) Nothing
+        entered <- Event.changeZoneEnteringIn settle (Just before) sofar Nothing Nothing card card Zone.Battlefield LibraryPosition.defaultValue (riders tapped) (Just cloaker) Nothing
         Settle.entryEffects settle (== EntryRun.AsEnters)
         pure (Foldable.foldr Set.insert sofar entered, acc <> entered)
   (_, arrived) <- Event.amongPending (const (Just cloaker)) cards (Foldable.foldlM step (Set.empty, Seq.empty) ordered)

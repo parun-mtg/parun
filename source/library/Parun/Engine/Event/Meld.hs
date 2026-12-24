@@ -172,7 +172,7 @@ meld settle controller victims resultCard tapState = do
       -- characteristics it would have on the battlefield. `origin` is the zone
       -- its cards enter from, which the entry prohibitions and the zone-change
       -- redirects read.
-      refusal <- Core.runEntry settle (Just origin) Nothing Set.empty newId
+      refusal <- Core.runEntry settle Nothing (Just origin) Nothing Set.empty newId
       case refusal of
         -- CR 614.6: a redirect (Containment Priest, Don't Blink) takes the
         -- entry, so the permanent never existed and each card goes where the

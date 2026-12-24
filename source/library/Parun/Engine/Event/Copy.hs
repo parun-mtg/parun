@@ -7,6 +7,7 @@ module Parun.Engine.Event.Copy where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -87,7 +88,14 @@ becomeCopyAs batch candidate asCopy oid = do
       -- creature", read off the entering object, CR 400.7d).
       let context = Replacement.candidateContext gs candidate
           bounded = context {Filter.slotAmount = const (AsCopy.amount asCopy >>= Quantity.evaluate (Projection.fullView gs) context gs (ReplacementCandidate.source candidate))}
-          legal = Replacement.legalCopyTargets bounded batch (AsCopy.eligible asCopy) (AsCopy.among asCopy) oid gs
+          eligible = Replacement.legalCopyTargets bounded batch (AsCopy.eligible asCopy) (AsCopy.among asCopy) oid gs
+          -- CR 400.7: a card that has already moved beside this one is offered
+          -- as the object it is now, the one a player can name.
+          offered =
+            let now = Map.fromList (fmap (\(new, old) -> (old, new)) (Map.toList (Projection.cardsMoved gs)))
+             in fmap (\src -> (Map.findWithDefault src src now, src)) eligible
+          legal = fmap fst offered
+          boardOf = Replacement.copyBoard (AsCopy.among asCopy)
           -- A permanent is asked as one, a card as one from among the rest.
           pick = case AsCopy.among asCopy of
             CopyDomain.InZone Zone.Battlefield -> \chooser who source pool -> Prompt.ChoosePermanent chooser who source pool Seq.empty Nothing
@@ -124,8 +132,8 @@ becomeCopyAs batch candidate asCopy oid = do
       -- sibling token entering beside it, or a Copy Enchantment copy a
       -- creature.
       let chosen = case answer of
-            Just src | Foldable.elem src legal -> Just src
-            _ -> Nothing
+            Just src -> List.lookup src offered
+            Nothing -> Nothing
       applying <- case chosen of
         Nothing -> pure []
         Just src2 -> do
@@ -154,7 +162,7 @@ becomeCopyAs batch candidate asCopy oid = do
           let copier = case AsCopy.recipient asCopy of
                 CopyRecipient.ThisObject -> oid
                 CopyRecipient.ItsHost -> Maybe.fromMaybe oid (Game.hostOf oid g0)
-              stampWith excepted = Replacement.applyCopyExceptions Nothing (Just (copiedSnapshot copier g0)) excepted (copiedOf src2 g0)
+              stampWith excepted = Replacement.applyCopyExceptions Nothing (Just (copiedSnapshot copier g0)) excepted (copiedOf src2 (boardOf g0))
               -- CR 707.3: no stated ending, so the copiable values go onto
               -- the object itself, over any stored row (CR 613.7).
               stampOnto pc g = Game.supersedeStoredCopies (Set.singleton copier) g {GameState.objects = Map.adjust (\o -> o {Object.bindings = Binding.setCopy pc (Object.bindings o)}) copier (GameState.objects g)}
@@ -234,7 +242,7 @@ becomeCopyAs batch candidate asCopy oid = do
             Maybe.maybeToList (CopyClause.counters clause)
               <> do
                 Monad.guard (CopyClause.copiedCounters clause)
-                let copied = Projection.countersOf src2 gs1
+                let copied = Projection.countersOf src2 (boardOf gs1)
                 Monad.guard (not (Map.null copied))
                 [WithCounters.MkWithCounters (fmap (Quantity.Type.Literal . toInteger) copied)]
       pure (fmap (\src2 -> (src2, Foldable.concatMap (countersFor src2) applying)) chosen)

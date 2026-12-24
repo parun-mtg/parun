@@ -3590,6 +3590,37 @@ boardAsEntering gs =
         then gs
         else returned {GameState.battlefield = Set.difference (GameState.battlefield gs) entering, GameState.objects = cards}
 
+-- CR 614.12a / 400.7: boardAsEntering, with each sibling that has already moved
+-- under the id its card had in the zone it left (cardsMoved), so what that card
+-- did before the move and what is linked to it are still read off it. The
+-- scenario
+-- cr-614-12a-ezri-dax-returned-beside-a-creature-that-died-with-her-may-copy-it
+-- proves it.
+cardsAsEntering :: GameState.GameState -> GameState.GameState
+cardsAsEntering gs =
+  let moved = cardsMoved gs
+      was oid = Map.findWithDefault oid oid moved
+      board = boardAsEntering gs
+   in if Map.null moved
+        then board
+        else
+          board
+            { GameState.objects = Map.mapKeys was (GameState.objects board),
+              GameState.library = fmap (fmap was) (GameState.library board),
+              GameState.hand = fmap (fmap was) (GameState.hand board),
+              GameState.graveyard = fmap (fmap was) (GameState.graveyard board),
+              GameState.exile = Set.map was (GameState.exile board),
+              GameState.command = Set.map was (GameState.command board),
+              GameState.ante = Set.map was (GameState.ante board)
+            }
+
+-- CR 400.7: each permanent that has already entered beside the one whose entry
+-- loop is running, with the id its card had in the zone it left.
+cardsMoved :: GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
+cardsMoved gs =
+  let siblings = Map.restrictKeys (Scratch.enteredFrom (GameState.scratch gs)) (Scratch.enteringBeside (GameState.scratch gs))
+   in Map.mapMaybeWithKey (\oid _ -> Game.departedThisTurn oid gs) siblings
+
 -- CR 614.12: the board a replacement row's condition is judged on:
 -- boardAsEntering's, and for an entry row boardJudgingEntry's.
 boardJudging :: ReplacementEffect.ReplacementEffect card ability effect -> GameState.GameState -> GameState.GameState

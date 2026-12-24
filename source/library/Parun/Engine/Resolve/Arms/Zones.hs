@@ -250,7 +250,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
-          Just seed -> Event.changeZoneEnteringIn settle (Just asOf) sofar seed source target zone position frozen under putter
+          Just seed -> Event.changeZoneEnteringIn settle (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe controller under) frozen) source target zone position frozen under putter
         -- CR 614.6: the move was cancelled, or the id was already gone (CR
         -- 603.7c). Nothing entered, so there is nothing to bind.
         Foldable.for_ mNew $ \newId -> do
@@ -351,21 +351,14 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         live <- State.get
         let board = Event.batchBoard target (Just asOf) live
             now = if EntryRiders.transformed riders then Attach.showingFace (fmap Face.name (Game.cardOf target board >>= Card.backFace)) target board else board
-            pick selection chooser hosts = case selection of
-              CardSelection.ByChoice
-                | Foldable.null hosts -> pure Nothing
-                | otherwise -> do
-                    asked <- maybe (pure (Just mover)) (Common.askedChooser resolving source controller legal) chooser
-                    maybe (pure Nothing) (\who -> Attach.chooseEntryHost who target hosts) asked
-              CardSelection.AtRandom -> fmap (fmap Recipient.ToObject) (Game.drawAmong Prompt.RandomObject (Maybe.mapMaybe Recipient.objectOf hosts))
             isAura = Set.member Subtype.Aura (Projection.subtypesOf target now)
             isEquipment = Set.member Subtype.Equipment (Projection.subtypesOf target now)
-            narrowed selection chooser
+            narrowed
               | zone == Zone.Battlefield,
                 Maybe.isNothing (EntryRiders.faceDown riders),
                 isAura || isEquipment = do
                   let hosts = Common.hostsNamed resolving source controller legal riders live now (filter (Attach.hostStands sofar live) (Attach.entryHostsFor mover target now))
-                  chosenOne <- pick selection chooser hosts
+                  chosenOne <- pickHost mover riders target hosts
                   pure $ case chosenOne >>= \h -> Attach.entryAttachmentFor mover target h now of
                     Just attachment -> Just (Just attachment)
                     -- CR 301.5e: an Equipment with no legal host enters
@@ -374,10 +367,30 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                       | isAura -> Nothing
                       | otherwise -> Just Nothing
               | otherwise = pure (Just Nothing)
-        case EntryRiders.attachedTo riders of
-          Just (EntryHost.Chosen selection chooser _) -> narrowed selection chooser
-          Just (EntryHost.Specified _) -> narrowed CardSelection.ByChoice Nothing
-          Nothing -> pure (Just Nothing)
+        if Maybe.isJust (EntryRiders.attachedTo riders) then narrowed else pure (Just Nothing)
+      -- chosenHost's choice among the hosts already narrowed, for `subject`.
+      pickHost mover riders subject hosts =
+        let byChoice chooser
+              | Foldable.null hosts = pure Nothing
+              | otherwise = do
+                  asked <- maybe (pure (Just mover)) (Common.askedChooser resolving source controller legal) chooser
+                  maybe (pure Nothing) (\who -> Attach.chooseEntryHost who subject hosts) asked
+         in case EntryRiders.attachedTo riders of
+              Just (EntryHost.Chosen CardSelection.AtRandom _ _) -> fmap (fmap Recipient.ToObject) (Game.drawAmong Prompt.RandomObject (Maybe.mapMaybe Recipient.objectOf hosts))
+              Just (EntryHost.Chosen CardSelection.ByChoice chooser _) -> byChoice chooser
+              Just (EntryHost.Specified _) -> byChoice Nothing
+              Nothing -> byChoice Nothing
+      -- CR 303.4f, 303.4i: the same choice for what becomes an Aura only as it
+      -- enters, a Copy Enchantment Flickerform returns (ruling of 2013-07-01),
+      -- made once it is one (Entry.seatEnteringAura). The scenarios
+      -- cr-303-4f-flickerform-returns-a-copy-enchantment-attached-to-the-creature-it-returned
+      -- and cr-303-4f-a-copy-enchantment-infectious-rage-returns-is-attached-to-a-creature-drawn-at-random
+      -- prove it.
+      specifiedSeat mover riders = do
+        Monad.guard (Maybe.isJust (EntryRiders.attachedTo riders))
+        Just $ \entrant board hosts -> do
+          live <- State.get
+          pickHost mover riders entrant (Common.hostsNamed resolving source controller legal riders live board hosts)
       -- The context a CHOICE's candidates are filtered in, off the board the
       -- choice is being made on: the resolution's own slots ride along, so a
       -- card offering "a permanent card from among them" (Midnight Tilling)
