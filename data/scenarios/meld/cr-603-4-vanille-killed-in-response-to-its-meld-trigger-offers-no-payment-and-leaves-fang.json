@@ -5,32 +5,32 @@
       {
         "battlefield": [
           {
-            "card": "Hanweir Battlements",
-            "label": "bat"
+            "card": "Vanille, Cheerful l'Cie",
+            "label": "vanille"
           },
           {
-            "card": "Hanweir Garrison",
-            "label": "gar"
+            "card": "Fang, Fearless l'Cie",
+            "label": "fang"
           },
           {
-            "card": "Mountain",
-            "label": "m1"
+            "card": "Swamp",
+            "label": "s1"
           },
           {
-            "card": "Mountain",
-            "label": "m2"
+            "card": "Swamp",
+            "label": "s2"
           },
           {
-            "card": "Mountain",
-            "label": "m3"
+            "card": "Swamp",
+            "label": "s3"
           },
           {
-            "card": "Mountain",
-            "label": "m4"
+            "card": "Forest",
+            "label": "f1"
           },
           {
-            "card": "Mountain",
-            "label": "m5"
+            "card": "Forest",
+            "label": "f2"
           }
         ],
         "library": [
@@ -64,18 +64,22 @@
       {
         "battlefield": [
           {
-            "card": "Island",
-            "label": "i1"
+            "card": "Swamp",
+            "label": "b1"
           },
           {
-            "card": "Island",
-            "label": "i2"
+            "card": "Swamp",
+            "label": "b2"
+          },
+          {
+            "card": "Swamp",
+            "label": "b3"
           }
         ],
         "hand": [
           {
-            "card": "Boomerang",
-            "label": "boomerang"
+            "card": "Murder",
+            "label": "murder"
           }
         ],
         "library": [
@@ -107,46 +111,22 @@
         "name": "bob"
       }
     ],
-    "step": "PrecombatMain"
+    "step": "Upkeep"
   },
-  "description": "CR 608.2h, 701.42c: Hanweir Battlements returned to hand in response to its meld ability was last owned and controlled by alice, so Hanweir Garrison is exiled alone",
-  "note": "The \"if\" is a clause's here and not an intervening one.",
+  "description": "CR 603.4: Vanille killed in response to its meld trigger is no longer one alice owns and controls, so she is offered no payment and Fang stays on the battlefield",
+  "note": "An unscheduled ChooseToPay fails the run, so the timeline schedules none.",
   "timeline": [
-    {
-      "do": {
-        "Activate": {
-          "ability": 2,
-          "mana": [
-            "$m1",
-            "$m2",
-            "$m3",
-            "$m4",
-            "$m5",
-            null
-          ],
-          "object": "$bat"
-        }
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
     {
       "do": {
         "Cast": {
           "mana": [
-            "$i1",
-            "$i2"
+            "$b1",
+            "$b2",
+            "$b3"
           ],
-          "object": "$boomerang",
+          "object": "$murder",
           "targets": [
-            "$bat"
+            "$vanille"
           ]
         }
       },
@@ -155,41 +135,40 @@
       "turn": 1
     },
     {
-      "do": "Pass",
+      "check": {
+        "Count": {
+          "card": "Fang, Fearless l'Cie",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
       "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
       "check": {
         "Count": {
-          "card": "Hanweir Garrison",
+          "card": "Vanille, Cheerful l'Cie",
           "count": 1,
           "player": "alice",
-          "zone": "Exile"
+          "zone": "Graveyard"
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     },
     {
       "check": {
-        "Count": {
-          "card": "Hanweir Battlements",
-          "count": 1,
-          "player": "alice",
-          "zone": "Hand"
+        "Tapped": {
+          "object": "$s3",
+          "tapped": false
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "BeginningOfCombat",
       "turn": 1
     }
   ]

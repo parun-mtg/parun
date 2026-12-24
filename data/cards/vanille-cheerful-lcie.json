@@ -143,6 +143,9 @@
                         "type": "And",
                         "value": [
                           {
+                            "type": "IsSource"
+                          },
+                          {
                             "type": "HeldBy",
                             "value": {
                               "holder": "Owner",
@@ -159,8 +162,14 @@
                         ]
                       },
                       "scope": {
-                        "type": "OverBound",
-                        "value": "self"
+                        "type": "InZone",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "AnyPlayer"
+                          },
+                          "zone": "Battlefield"
+                        }
                       }
                     }
                   },
