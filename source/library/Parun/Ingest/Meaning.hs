@@ -16,6 +16,7 @@ import qualified Parun.Codec.ActivatedAbility as Codec.ActivatedAbility
 import qualified Parun.Codec.Card as Codec.Card
 import qualified Parun.Codec.Cost as Codec.Cost
 import qualified Parun.Codec.CostComponent as Codec.CostComponent
+import qualified Parun.Codec.CostReduction as Codec.CostReduction
 import qualified Parun.Codec.Counterability as Codec.Counterability
 import qualified Parun.Codec.Effect as Codec.Effect
 import qualified Parun.Codec.GrantedAbility as Codec.GrantedAbility
@@ -86,6 +87,7 @@ said a =
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
         Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
         Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
+        Ability.Costing r -> Codec.encode Codec.CostReduction.codec r
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
 
 -- | The equivalences 'said' applies, innermost first. Everything here goes

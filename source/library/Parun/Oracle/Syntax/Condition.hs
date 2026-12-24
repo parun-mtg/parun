@@ -6,6 +6,7 @@ module Parun.Oracle.Syntax.Condition where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
@@ -29,11 +30,16 @@ import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeStart as LifeStart
+import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -93,6 +99,14 @@ conditionOver ofSource sourceStatus =
           (\f -> compares (Quantity.Count (ofSource f)) Comparison.AtLeast 1)
           (\c -> case c of Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) -> sourceStatus n; _ -> Nothing)
           (Noun.measuredBy " is ")
+      -- So much or more of what a rule counts.
+      reaching :: Quantity.Quantity -> Grammar Integer -> Grammar Condition.Condition
+      reaching q = Grammar.embed (compares q Comparison.AtLeast) (\c -> case c of Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) -> Just k; _ -> Nothing)
+      some literal q = Grammar.exactly literal (compares q Comparison.AtLeast 1)
+      gained = Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)
+      life = Grammar.embed (compares (Quantity.LifeTotal Reference.you) Comparison.AtMost) (\c -> case c of Condition.Compares (Compares.MkCompares _ _ (Quantity.Literal k)) -> Just k; _ -> Nothing)
+      -- CR 701.21a: only what you controlled.
+      sacrificed f = Count.Type.MkCount (Scope.InHistory EventShape.Sacrificed) f Aggregation.Members
       hand = Count.members Zone.Hand Reference.you (Filter.And [])
       graveyard = Count.members Zone.Graveyard Reference.you
       -- A comparison of a count with a number, from a filter.
@@ -106,10 +120,13 @@ conditionOver ofSource sourceStatus =
           )
       -- What a player controls, whose filter says so.
       controlling :: PlayerRelation.PlayerRelation -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
-      controlling relation =
+      controlling = besides . held
+      -- What the words around a description say of it, as a last conjunct.
+      besides :: Noun.Conjunct -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
+      besides final =
         Grammar.partial
-          (Just . fmap (\f -> Noun.conjunction (Noun.conjuncts f <> [held relation])))
-          (traverse (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem (held relation) fs) *> Just (Noun.conjunction (filter (/= held relation) fs))))
+          (Just . fmap (\f -> Noun.conjunction (Noun.conjuncts f <> [final])))
+          (traverse (\f -> let fs = Noun.conjuncts f in Monad.guard (Foldable.elem final fs) *> Just (Noun.conjunction (filter (/= final) fs))))
       one kind = Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1)) *> Just f) (Cost.articled kind)
       many kind =
         let phrase = Noun.phrase kind Oracle.Filter.Plural
@@ -168,12 +185,44 @@ conditionOver ofSource sourceStatus =
           holding casts (controlling PlayerRelation.You (Grammar.before "you've cast " (Grammar.after cast " this turn"))),
           drawn (Grammar.before "you've drawn " (Grammar.after quantifier " cards this turn")),
           delirium (Grammar.before "there are " (Grammar.after quantifier " card types among cards in your graveyard")),
+          -- CR 700.4, CR 608.2i.
+          holding Count.dying (Grammar.after (Grammar.partial (\f -> Just ((Comparison.AtLeast, 1), f)) (\(n, f) -> Monad.guard (n == (Comparison.AtLeast, 1) && not (Foldable.any Noun.isHeld (Noun.conjuncts f))) *> Just f) (Cost.articled Noun.Permanent)) " died this turn"),
+          holding sacrificed (controlling PlayerRelation.You (Grammar.before "you've sacrificed " (Grammar.after (one Noun.Permanent) " this turn"))),
+          some "you gained life this turn" gained,
+          reaching gained (Grammar.before "you've gained " (Grammar.after Grammar.digits " or more life this turn")),
+          some "you attacked this turn" (Quantity.AttackersDeclaredThisTurn Reference.you),
+          some "you've committed a crime this turn" (Quantity.Tallied TurnTally.CrimesCommitted Reference.you),
+          some "it's night" (Quantity.HasDaytime Daytime.Night),
+          some "it's day" (Quantity.HasDaytime Daytime.Day),
+          life (Grammar.before "your life total is " (Grammar.after Grammar.digits " or less")),
+          life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
+          holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
           Grammar.before "at least " castFor,
           Grammar.partial (Just . snd) (\c -> Just (Target.selfSlot, c)) (Grammar.both (Grammar.after (Reference.possessed Reference.source) " ") statistic),
           Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both (itself "its ") statistic),
           about (itself "it's "),
           about (itself "it is "),
           about named
+        ]
+
+-- | A condition a spell's own cost asks as it is cast, when it has not become
+-- cast itself (CR 601.2f, CR 601.2i), so that "another spell" is any.
+casting :: Grammar Condition.Condition
+casting =
+  let yours = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)
+      cast f = compares (Quantity.Count (Count.Type.MkCount (Scope.InHistory (EventShape.SpellCast CastWindow.ThisTurn)) f Aggregation.Members)) Comparison.AtLeast 1
+   in Grammar.choice
+        [ condition,
+          Grammar.partial
+            (\fs -> Just (cast (Noun.conjunction (yours : fs))))
+            ( \c -> do
+                Condition.Compares (Compares.MkCompares (Quantity.Count n) _ _) <- Just c
+                let fs = List.delete yours (Noun.conjuncts (Count.Type.filter n))
+                Monad.guard (c == cast (Count.Type.filter n) && Foldable.elem yours (Noun.conjuncts (Count.Type.filter n))) *> Just fs
+            )
+            (Grammar.before "you've cast another " (Grammar.after (Noun.phrase Noun.Spell Oracle.Filter.Singular) " this turn")),
+          -- CR 702.166b.
+          Grammar.exactly "it's bargained" (compares (Quantity.TimesPaid (KeywordDesignator.OfKeyword Keyword.Bargain)) Comparison.AtLeast 1)
         ]
 
 -- | A condition only a rule on attacking or blocking asks, of the player

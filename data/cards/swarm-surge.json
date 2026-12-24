@@ -85,10 +85,6 @@
                           "type": "And",
                           "value": [
                             {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
                               "type": "Measures",
                               "value": {
                                 "comparison": "Exactly",
@@ -98,6 +94,10 @@
                                   "value": 0
                                 }
                               }
+                            },
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
                             },
                             {
                               "type": "HeldBy",

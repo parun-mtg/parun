@@ -38,31 +38,47 @@
             "targetSlots": {
               "target": {
                 "filter": {
-                  "type": "And",
+                  "type": "Or",
                   "value": [
                     {
-                      "type": "Or",
+                      "type": "And",
                       "value": [
+                        {
+                          "type": "Measures",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measure": "ColorCount",
+                            "operand": {
+                              "type": "Literal",
+                              "value": 2
+                            }
+                          }
+                        },
                         {
                           "type": "HasCardType",
                           "value": "Creature"
+                        }
+                      ]
+                    },
+                    {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "Measures",
+                          "value": {
+                            "comparison": "AtLeast",
+                            "measure": "ColorCount",
+                            "operand": {
+                              "type": "Literal",
+                              "value": 2
+                            }
+                          }
                         },
                         {
                           "type": "HasCardType",
                           "value": "Enchantment"
                         }
                       ]
-                    },
-                    {
-                      "type": "Measures",
-                      "value": {
-                        "comparison": "AtLeast",
-                        "measure": "ColorCount",
-                        "operand": {
-                          "type": "Literal",
-                          "value": 2
-                        }
-                      }
                     }
                   ]
                 },

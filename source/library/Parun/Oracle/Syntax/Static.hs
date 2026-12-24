@@ -26,6 +26,7 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Target as Target
@@ -36,7 +37,6 @@ import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AloneUnless as AloneUnless
-import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.AttackLimitScope as AttackLimitScope
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
@@ -64,10 +64,6 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
-import qualified Parun.Types.CostChange as CostChange
-import qualified Parun.Types.CostModifier as CostModifier
-import qualified Parun.Types.CostSubject as CostSubject
-import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Face as Face
@@ -76,9 +72,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LimitUnless as LimitUnless
-import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpent as ManaSpent
-import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Measures as Measures
 import qualified Parun.Types.Modification as Modification
@@ -729,6 +723,7 @@ entering =
                 [ always (Grammar.exactly "tapped" tapped),
                   always (Grammar.exactly "prepared" EntryRewrite.Prepared),
                   failing (Grammar.before "tapped" Condition.unless),
+                  provided (Grammar.exactly "tapped" tapped),
                   always with,
                   provided with
                 ],
@@ -870,36 +865,9 @@ governing =
           own "you may play two additional lands on each of your turns" (lands 2),
           own "you may look at the top card of your library any time" (top Audience.ThatPlayer),
           own "play with the top card of your library revealed" (top Audience.Everyone),
-          priced,
+          Pricing.governing,
           uncastable
         ]
-
--- | Spells that cost more to cast, or less (CR 601.2f): "Red spells you cast
--- cost {2} more to cast.", "Spells you cast of the chosen type cost {1} less to
--- cast."
-priced :: Grammar PlayerStaticAbility.PlayerStaticAbility
-priced =
-  let make ((f, relation), change) =
-        binding relation $
-          PlayerEffect.ModifyCost CostModifier.MkCostModifier {CostModifier.subject = CostSubject.Spells, CostModifier.matching = f, CostModifier.whichTargets = Nothing, CostModifier.perTarget = Nothing, CostModifier.perEach = Nothing, CostModifier.countedAgainst = CountedAgainst.ChangeSource, CostModifier.onlyNth = Nothing, CostModifier.change = change}
-      match a = case (PlayerStaticAbility.scope a, PlayerStaticAbility.effect a) of
-        (PlayerScope.Related relation, PlayerEffect.ModifyCost m) -> Just ((CostModifier.matching m, relation), CostModifier.change m)
-        _ -> Nothing
-      -- Any other symbol in an increase is announced as the cost is (CR 601.2b).
-      plain k = not (Foldable.null (ManaCost.unwrap k)) && Foldable.all (\s -> case s of ManaSymbol.Generic _ -> True; ManaSymbol.OfType _ -> True; _ -> False) (ManaCost.unwrap k)
-      amount = Grammar.admitting (const plain) Syntax.Cost.mana
-      reduction k = CostChange.Reduce AppliedReduction.MkAppliedReduction {AppliedReduction.amount = k, AppliedReduction.atLeast = 0, AppliedReduction.reducesOnly = Nothing}
-      changed =
-        Grammar.choice
-          [ Grammar.embed CostChange.Increase (\c -> case c of CostChange.Increase k -> Just k; _ -> Nothing) (Grammar.after amount " more to cast"),
-            Grammar.embed reduction (\c -> case c of CostChange.Reduce r -> Just (AppliedReduction.amount r); _ -> Nothing) (Grammar.after amount " less to cast")
-          ]
-      spells = Noun.phrase Noun.Spell Oracle.Filter.Plural
-      casters = [Grammar.exactly " you cast" PlayerRelation.You, Grammar.exactly " your opponents cast" PlayerRelation.Opponent]
-      -- "Creature spells you cast of the chosen type".
-      divided = Grammar.partial (\((fs, relation), f) -> Just (Noun.conjunction (fs <> [f]), relation)) (\(f, relation) -> do (fs, final) <- List.unsnoc (Noun.conjuncts f); Monad.guard (Noun.isChosen final) *> Just ((fs, relation), final)) (Grammar.both (Grammar.both spells (Grammar.choice casters)) Noun.chosen)
-      whose = Grammar.choice [divided, Grammar.both (Noun.filtered spells) (Grammar.choice (casters <> [Grammar.exactly "" PlayerRelation.AnyPlayer]))]
-   in Grammar.embed make match (Grammar.both whose (Grammar.before " cost " changed))
 
 -- | Spells that can't be cast (CR 601.3a): "Spells with the chosen name can't be
 -- cast.", "Your opponents can't cast red spells."

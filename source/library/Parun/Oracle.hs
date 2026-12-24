@@ -28,6 +28,7 @@ import qualified Parun.Oracle.Continuous as Continuous
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Effect as Effect
 import qualified Parun.Oracle.Face as Face.Oracle
+import qualified Parun.Oracle.Filter as Filter.Oracle
 import qualified Parun.Oracle.Keyword as Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Prose as Prose
@@ -35,6 +36,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Syntax.Trigger
@@ -43,7 +45,6 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Activator as Activator
-import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Card as Card
@@ -58,8 +59,6 @@ import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDestination as CostDestination
-import qualified Parun.Types.CostDirection as CostDirection
-import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -79,9 +78,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
-import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
-import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.TargetSlot as TargetSlot
@@ -248,6 +245,8 @@ passagesBy named face =
           -- "Whenever ... this turn" is a delayed trigger, the spell's own.
           || (Text.isPrefixOf (Text.pack "when") t && not (Text.isInfixOf (Text.pack "this turn") t))
           || Text.isInfixOf (Text.pack "rather than pay ~'s mana cost") t
+          -- "During your turn, ~ costs {3} less to cast."
+          || (Foldable.any (\opener -> Text.isPrefixOf (Text.pack opener) t) ["during ", "if "] && Text.isInfixOf (Text.pack ", ~ costs {") t)
       spells = not (Set.disjoint (Set.fromList [CardType.Instant, CardType.Sorcery]) (TypeLine.types (Face.typeLine face)))
       (others, spell) = List.partition apart (takeWhile (not . qualifies) paragraphs)
    in if spells then others <> filter (not . Text.null) [Text.unwords spell] else Foldable.concatMap cut (takeWhile (not . qualifies) paragraphs)
@@ -361,12 +360,20 @@ described named =
       headed = (<*>) ((<>) <$> (Text.empty : headings))
       heard = readings face
       legible = not (qualified face) && not (Foldable.any (Foldable.null . snd) heard)
-      worded a = Monad.guard (legible || Foldable.any (Foldable.elem a . snd) heard) *> wording a
+      known a = legible || Foldable.any (Foldable.elem a . snd) heard
+      worded a = Monad.guard (known a) *> wording a <> (Monad.guard (not (Foldable.null (wording a))) *> passed a)
+      -- The face's own passage read as just that: a wording the grammar hears,
+      -- but does not choose.
+      passed a = do
+        (passage, meanings) <- heard
+        Monad.guard (meanings == [a]) *> [passage]
+      -- The slot a cost counts goes by card data's own name, not the one read.
+      costing r = Monad.guard (Maybe.isJust (Pricing.counted r) || known (Ability.Costing r)) *> Ability.render (Text.pack "this spell") (scopeOf face) (Ability.Costing r)
       -- A rule in no sentence read: only a face with no text has it said alone.
       rows :: (Show a) => Kind -> (Face.Face Card.Card -> [a]) -> (a -> RuleAbilities.RuleAbilities) -> [Described]
       rows k held rule = each k (\r -> Monad.guard (Foldable.null heard) *> wording (Ability.Static mempty {Static.rules = rule r})) (held bared)
       -- What the grammar reads in the face's own text.
-      said x = Monad.guard (Foldable.any (Foldable.elem (Ability.Static x) . snd) heard) *> stating x
+      said x = Monad.guard (Foldable.any (Foldable.elem (Ability.Static x) . snd) heard) *> (stating x <> passed (Ability.Static x))
       -- Free: "an additional", which says nothing more (Strange Augmentation).
       stating x = do
         w <- wording (Ability.Static x)
@@ -423,6 +430,15 @@ described named =
         s <- take 1 (filter (not . Foldable.null . domainWalk basic) statics)
         pure (basic, s)
       domain = Monad.guard (Foldable.length domainWalks == 5) *> fmap snd domainWalks
+      -- Free: five creature keywords, one for each color a creature you control
+      -- may be, printed as one sentence (Scion of Draco).
+      hued c s = do
+        t <- Continuous.static context attached (Face.enchant face) s
+        granted <- Maybe.maybeToList (Text.stripPrefix (Prose.capitalise (Filter.Oracle.color c <> Text.pack " creatures you control have")) t)
+        pure (Text.strip (Text.dropEnd 1 granted) <> Text.pack " if it's " <> Filter.Oracle.color c)
+      hues = Monad.guard (Foldable.null domain) *> Maybe.mapMaybe (\c -> Maybe.listToMaybe (statics >>= \s -> fmap ((,) s) (hued c s))) [minBound .. maxBound]
+      coloring = if Foldable.length hues == 5 then fmap fst hues else []
+      coloringSentence = Prose.sentence (Text.pack "each creature you control has " <> Prose.listing "and" (fmap snd hues))
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
       -- An option to exert the source and what doing so triggers, one paragraph
       -- (CR 701.43d).
@@ -441,9 +457,10 @@ described named =
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
         <> fmap (\(x, words_) -> MkDescribed Static (show x) words_) (reverse sentences)
         <> grouped Static (filter (\y -> Foldable.notElem y statics) (Face.staticAbilities bared), filter (\y -> Foldable.notElem y combat) (Face.combatRestrictions bared)) joint
-        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y domain) statics)
+        <> each Static (also (Continuous.static context attached (Face.enchant face)) (\s -> said mempty {Static.changes = [s]})) (filter (\y -> Foldable.notElem y (domain <> coloring)) statics)
         <> grouped Static domain (Monad.guard (not (Foldable.null domain)) *> [[domainSentence]])
-        <> each Static selfCost (CastingCosts.costReductions (Face.castingCosts face))
+        <> grouped Static coloring (Monad.guard (not (Foldable.null coloring)) *> [[coloringSentence]])
+        <> each Static (headed . costing) (CastingCosts.costReductions (Face.castingCosts face))
         <> entries
         <> grouped CombatRestriction combat (Continuous.combatRestrictions context attached (Face.enchant face) combat)
         <> rows CombatRestriction Face.attackRequirements (\r -> mempty {RuleAbilities.attackRequirements = [r]})
@@ -463,27 +480,6 @@ described named =
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])
-
--- | CR 601.2f: the sentence a spell's own cost change is printed as, for the
--- one form rendered: "for each target beyond the first" (strive, Fireball),
--- a count of the announced targets less one with no condition.
-selfCost :: CostReduction.CostReduction -> [Text.Text]
-selfCost reduction = case reduction of
-  CostReduction.MkCostReduction amount [] (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount _) (Quantity.Literal (-1))))) Nothing Nothing False direction -> do
-    word <- case direction of
-      CostDirection.More -> [Text.pack " more"]
-      CostDirection.Less -> [Text.pack " less"]
-      CostDirection.InsteadOfTax -> []
-    let plain =
-          Prose.sentence
-            ( Text.pack "this spell costs "
-                <> Cost.manaCost amount
-                <> word
-                <> Text.pack " to cast for each target beyond the first"
-            )
-    -- Free: printed under the strive ability word (CR 207.2c), Aerial Formation.
-    [plain, Text.pack "Strive \8212 " <> plain]
-  _ -> []
 
 -- | For each constructor that only abilities with no wording hold (read off
 -- their 'node's, so two types' same-named constructors count as one), how

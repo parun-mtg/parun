@@ -9,6 +9,7 @@ import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
@@ -23,11 +24,16 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.Devotion as Devotion
+import qualified Parun.Types.DevotionColors as DevotionColors
+import qualified Parun.Types.DistinctOf as DistinctOf
+import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -35,6 +41,8 @@ import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.Times as Times
+import qualified Parun.Types.TurnTally as TurnTally
+import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
 
 type Grammar = Reference.Grammar
@@ -66,7 +74,7 @@ data Place
 objects :: Oracle.Filter.Number -> Grammar Count
 objects number =
   let phrase = Noun.phrase Noun.Permanent number
-      described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Grammar.heard Noun.together]))
+      described = Grammar.choice ([Grammar.before "other " (Reference.other phrase), phrase] <> (Monad.guard (number == Oracle.Filter.Singular) *> [Grammar.heard (Noun.together Noun.Permanent)]))
       placed :: [Noun.Conjunct] -> Bool
       placed = Foldable.any (\g -> Noun.isHeld g || Foldable.elem g [Filter.IsAttacking Nothing, Filter.IsBlocking Nothing])
       other = Filter.Not Filter.IsSource
@@ -100,7 +108,7 @@ objects number =
         [ permanents,
           -- "Creatures on the battlefield with flying".
           Grammar.heard (Grammar.partial (Just . standing . uncurry (<>)) (const Nothing) (Grammar.both (Grammar.after phrase " on the battlefield") (Noun.qualifiers Noun.Permanent number))),
-          Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Noun.phrase Noun.Card number)) pile)
+          Grammar.embed (\(f, (zone, whose)) -> members zone whose f) (\c -> case Count.scope c of Scope.Type.InZone z -> Just (Count.filter c, (InZone.zone z, InZone.player z)); _ -> Nothing) (Grammar.both (Noun.filtered (Grammar.choice (Noun.phrase Noun.Card number : (Monad.guard (number == Oracle.Filter.Singular) *> [Noun.together Noun.Card])))) pile)
         ]
 
 place :: Grammar Place
@@ -118,6 +126,7 @@ place =
           bound (Grammar.before " " (Grammar.after Reference.thatPlayer " controls")),
           bound (Grammar.admitting (\s _ -> befallen s) (Grammar.before " " (Reference.they "they control"))),
           Grammar.admitting (\s _ -> not (befallen s) && not (ofChosen s)) (Grammar.exactly " they control" (Held recipient)),
+          Reference.laxly (bound (Grammar.before " " (Reference.they "they control"))),
           Grammar.admitting (\s _ -> Foldable.null (Scope.person s) && not (ofChosen s)) (Grammar.exactly " that player controls" (Held recipient)),
           Grammar.admitting (\s _ -> ofChosen s) (Grammar.choice [Grammar.exactly " that player controls" (Held chosen), Grammar.exactly " they control" (Held chosen)]),
           Grammar.embed Began (\p -> case p of Began slot -> Just slot; _ -> Nothing) (Grammar.before " " (Reference.they "they controlled at the beginning of this turn")),
@@ -148,13 +157,73 @@ pile =
 counted :: Grammar Count -> Grammar Quantity.Quantity
 counted = Grammar.embed Quantity.Count (\q -> case q of Quantity.Count c -> Just c; _ -> Nothing)
 
+-- | A count of the same objects, but for what is made of them.
+aggregated :: (a -> Aggregation.Aggregation Quantity.Quantity) -> (Aggregation.Aggregation Quantity.Quantity -> Maybe a) -> Grammar (a, Count) -> Grammar Quantity.Quantity
+aggregated make match =
+  counted
+    . Grammar.embed
+      (\(a, c) -> c {Count.aggregation = make a})
+      (\c -> fmap (\a -> (a, c {Count.aggregation = Aggregation.Members})) (match (Count.aggregation c)))
+
+-- | What "the number of" and "for each" count: objects, or what a rule counts.
+counting :: Oracle.Filter.Number -> Grammar Quantity.Quantity
+counting number =
+  let plural one many = case number of
+        Oracle.Filter.Singular -> one
+        Oracle.Filter.Plural -> many
+      kinds =
+        Grammar.spelled
+          [ (Text.pack (plural "basic land type" "basic land types"), DistinctOf.BasicLandTypes),
+            (Text.pack (plural "card type" "card types"), DistinctOf.CardTypes),
+            (Text.pack (plural "color" "colors"), DistinctOf.Colors),
+            (Text.pack (plural "creature type" "creature types"), DistinctOf.CreatureTypes)
+          ]
+   in Grammar.choice
+        [ counted (objects number),
+          aggregated Aggregation.Distinct (\a -> case a of Aggregation.Distinct d -> Just d; _ -> Nothing) (Grammar.both (Grammar.after kinds " among ") (objects Oracle.Filter.Plural)),
+          -- CR 201.2b.
+          aggregated (const Aggregation.DistinctNames) (\a -> Monad.guard (a == Aggregation.DistinctNames)) (Grammar.both (Grammar.word "differently named ") (objects number)),
+          -- CR 700.4.
+          counted (Grammar.embed dying (Just . Count.filter) (Grammar.after (dead number) " that died this turn")),
+          -- CR 700.8a.
+          Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
+          Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
+        ]
+
+-- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
+dying :: Noun.Conjunct -> Count
+dying f = Count.MkCount {Count.scope = Scope.Type.InHistory (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)), Count.filter = f, Count.aggregation = Aggregation.Members}
+
+-- | What a description of the dead says, but for whose they were, which is said
+-- in the past tense: "creature you controlled".
+dead :: Oracle.Filter.Number -> Grammar Noun.Conjunct
+dead number = Grammar.admitting (const (not . Foldable.any Noun.isHeld . Noun.conjuncts)) (Noun.filtered (Noun.phrase Noun.Permanent number))
+
 -- | What a number is said to be: "the number of creatures you control", "its
--- power" (CR 208.1).
+-- power" (CR 208.1), "the greatest power among creatures you control", "your
+-- devotion to black" (CR 700.5).
 amount :: Grammar Quantity.Quantity
 amount =
   let many = objects Oracle.Filter.Plural
-      twice = Grammar.embed (times 2) (\q -> case q of Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ (Quantity.Count c))) -> Just c; _ -> Nothing)
-   in Grammar.choice [counted (Grammar.before "the number of " many), twice (Grammar.before "twice the number of " many), characteristic]
+      twice = Grammar.embed (times 2 . Quantity.Count) (\q -> case q of Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes _ (Quantity.Count c))) -> Just c; _ -> Nothing)
+      measure =
+        Grammar.embed
+          Quantity.Measure
+          (\q -> case q of Quantity.Measure m -> Just m; _ -> Nothing)
+          (Grammar.spelled [(Text.pack "power", Measure.Power), (Text.pack "toughness", Measure.Toughness), (Text.pack "mana value", Measure.ManaValue)])
+      devoted =
+        Grammar.embed
+          (Quantity.Devotion . Devotion.MkDevotion Reference.you . DevotionColors.Listed . Set.fromList)
+          (\q -> case q of Quantity.Devotion (Devotion.MkDevotion _ (DevotionColors.Listed cs)) -> Just (Set.toAscList cs); _ -> Nothing)
+          (Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound])))
+   in Grammar.choice
+        [ Grammar.before "the number of " (counting Oracle.Filter.Plural),
+          twice (Grammar.before "twice the number of " many),
+          characteristic,
+          aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
+          aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
+          Grammar.before "your devotion to " devoted
+        ]
 
 -- | A characteristic of an object named already.
 characteristic :: Grammar Quantity.Quantity
@@ -202,8 +271,15 @@ unsourced q = case q of
 floored :: Quantity.Quantity -> Quantity.Quantity
 floored q = case sourced q of
   Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (floored n))
-  n@(Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.Measure m))) | Foldable.elem m [Measure.Power, Measure.Toughness] -> Quantity.Arithmetic (Arithmetic.NonNegative n)
+  n@(Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.Measure m))) | signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
+  n@(Quantity.Count c)
+    | Aggregation.Greatest (Quantity.Measure m) <- Count.aggregation c, signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
+    | Aggregation.Total (Quantity.Measure m) <- Count.aggregation c, signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
   n -> n
+
+-- | Whether a measure may be below zero (CR 107.1b).
+signed :: Measure.Measure -> Bool
+signed m = Foldable.elem m [Measure.Power, Measure.Toughness]
 
 unfloored :: Quantity.Quantity -> Quantity.Quantity
 unfloored q = case q of
@@ -211,24 +287,23 @@ unfloored q = case q of
   Quantity.Arithmetic (Arithmetic.NonNegative n) -> unsourced n
   _ -> unsourced q
 
--- | So many for each object counted: "2 life for each creature you control".
+-- | So many for each thing counted: "2 life for each creature you control".
 perEach :: Grammar (Quantity.Quantity, a) -> Grammar (Quantity.Quantity, a)
 perEach g =
   Grammar.partial
-    ( \((n, a), c) -> case n of
-        Quantity.Literal 1 -> Just (Quantity.Count c, a)
-        Quantity.Literal k | k > 1 -> Just (times k c, a)
+    ( \((n, a), q) -> case n of
+        Quantity.Literal 1 -> Just (q, a)
+        Quantity.Literal k | k > 1 -> Just (times k q, a)
         _ -> Nothing
     )
     ( \(q, a) -> case q of
-        Quantity.Count c -> Just ((Quantity.Literal 1, a), c)
-        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) (Quantity.Count c))) | k > 1 -> Just ((Quantity.Literal k, a), c)
-        _ -> Nothing
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) n)) | k > 1 -> Just ((Quantity.Literal k, a), n)
+        _ -> Just ((Quantity.Literal 1, a), q)
     )
-    (Grammar.both g (Grammar.before " for each " (objects Oracle.Filter.Singular)))
+    (Grammar.both g (Grammar.before " for each " (counting Oracle.Filter.Singular)))
 
-times :: Integer -> Count -> Quantity.Quantity
-times k c = Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) (Quantity.Count c)))
+times :: Integer -> Quantity.Quantity -> Quantity.Quantity
+times k n = Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) n))
 
 -- | 'perEach' for a number alone.
 scaled :: Grammar Quantity.Quantity -> Grammar Quantity.Quantity
