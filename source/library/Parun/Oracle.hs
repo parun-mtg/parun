@@ -31,11 +31,13 @@ import qualified Parun.Oracle.Face as Face.Oracle
 import qualified Parun.Oracle.Keyword as Keyword
 import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Oracle.Syntax.Trigger as Syntax.Trigger
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -230,7 +232,8 @@ passagesBy named face =
         t : rest -> t : bulleted rest
         [] -> []
       -- "~ enters tapped. As it enters, choose a color." is two abilities.
-      separately t = Foldable.concatMap (uncurry (parted t)) [("as ~ enters, choose ", ". ~ enters with "), ("~ enters ", ". as it enters, choose ")]
+      -- So are "You may exert ~ as it attacks. When you do, ..." (CR 701.43d).
+      separately t = Foldable.concatMap (uncurry (parted t)) [("you may exert ~ ", ". when you do, "), ("as ~ enters, choose ", ". ~ enters with "), ("~ enters ", ". as it enters, choose ")]
       parted t opener next = do
         Monad.guard (Text.isPrefixOf (Text.pack opener) t)
         let (before, after) = Text.Extra.breakOn (Text.pack next) t
@@ -330,8 +333,10 @@ data Kind
 -- fields rendered here cleared must be 'Face.Oracle.bare', so a field nothing
 -- here renders keeps the card unrendered rather than silently left out.
 described :: Face.Face Card.Card -> [Described]
-described face =
-  let self = CardName.unwrap (Face.name face)
+described named =
+  let -- As the text has them, a reflexive ability being part of what creates it.
+      face = Reflexive.inlinedFace named
+      self = CardName.unwrap (Face.name face)
       host = attachedTo face
       context = (contextOf self host) {Target.types = Set.toList (TypeLine.types (Face.typeLine face)), Target.delayed = Face.delayedAbilities face}
       -- A printed loyalty (CR 306.5a) or vanguard modifier (CR 313.6, CR
@@ -419,7 +424,18 @@ described face =
         pure (basic, s)
       domain = Monad.guard (Foldable.length domainWalks == 5) *> fmap snd domainWalks
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
-   in grouped Keyword (Face.keywords face) (Keyword.abilities self (Face.keywords face))
+      -- An option to exert the source and what doing so triggers, one paragraph
+      -- (CR 701.43d).
+      exert = Keyword.Type.Exert Nothing
+      (linked, triggers) = case List.partition ((== Syntax.Trigger.exerted) . TriggeredAbility.condition) (Face.triggeredAbilities face) of
+        ([t], others) | Map.member exert (Face.keywords face) -> ([t], others)
+        _ -> ([], Face.triggeredAbilities face)
+      keywords = if Foldable.null linked then Face.keywords face else Map.delete exert (Face.keywords face)
+      exerting t = do
+        option <- worded (Ability.Keywords [exert])
+        Monad.guard (Text.isPrefixOf (Text.pack "You may ") option)
+        fmap ((option <> Text.pack " ") <>) (worded (Ability.Triggered t))
+   in grouped Keyword keywords (Keyword.abilities self keywords)
         <> each Enchant (Continuous.enchant context) (Face.enchant face)
         <> each DefiningPowerToughness (headed . Continuous.defining context (Face.power face) (Face.toughness face)) (Maybe.maybeToList (Face.characteristicPT face))
         <> each DefiningColors (colorDefining self) (Maybe.maybeToList (Face.characteristicColors face))
@@ -442,7 +458,8 @@ described face =
         <> grouped Spell (Face.spell face) spell
         <> each Activated (also (activated context context) (worded . Ability.Activated)) (Face.activatedAbilities face)
         <> each CastingRestriction castingRestriction (Face.castingRestrictions face)
-        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) (Face.triggeredAbilities face)
+        <> each Triggered (also (triggered context (Set.member CardType.Creature (TypeLine.types (Face.typeLine face)))) (worded . Ability.Triggered)) triggers
+        <> each Triggered exerting linked
         <> each DeckLimit (deckLimit self) (Maybe.maybeToList (Face.deckLimit face))
         <> each Static countsAsNamed (Set.toList (Face.countsAsNamedFor face))
         <> (Monad.guard unread *> [MkDescribed Unread (show rest) []])

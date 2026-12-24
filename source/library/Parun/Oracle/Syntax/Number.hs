@@ -35,6 +35,23 @@ x =
               | otherwise -> Monad.guard (maybe True (== q) (Scope.defined s)) *> Grammar.render named s {Scope.defined = Just q} ()
         }
 
+-- | "That much" or "that many": the amount of the event before it.
+thatMuch :: String -> Grammar Quantity.Quantity
+thatMuch words_ =
+  let named = Grammar.word words_
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens named,
+          Grammar.parse = \s t -> do
+            q <- foldMap pure (Scope.much s)
+            ((), after, rest) <- Grammar.parse named s t
+            pure (q, after, rest),
+          Grammar.render = \s q -> Monad.guard (Scope.much s == Just q) *> Grammar.render named s ()
+        }
+
+-- | 'amount', or "that much".
+measured :: Grammar Quantity.Quantity
+measured = Grammar.choice [thatMuch "that much", amount]
+
 literal :: Grammar.Grammar s Integer -> Grammar.Grammar s Quantity.Quantity
 literal = Grammar.embed Quantity.Literal (\q -> case q of Quantity.Literal n -> Just n; _ -> Nothing)
 
@@ -47,8 +64,12 @@ counted :: String -> String -> Grammar Quantity.Quantity
 counted one many =
   Grammar.choice
     [ Grammar.exactly (Text.unpack (Prose.article (Text.pack one)) <> " " <> one) (Quantity.Literal 1),
-      Grammar.after (Grammar.choice [literal several, x]) (" " <> many)
+      Grammar.after manifold (" " <> many)
     ]
+
+-- | How many of a noun in the plural: "two", "X", "that many".
+manifold :: Grammar Quantity.Quantity
+manifold = Grammar.choice [thatMuch "that many", literal several, x]
 
 -- | So many of a symbol: "{E}{E}", "eight {E}".
 symbols :: String -> Grammar.Grammar s Integer

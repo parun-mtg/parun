@@ -473,6 +473,8 @@ equippable :: Text.Text -> Filter.Type.Filter Keyword.Keyword -> [Text.Text]
 equippable self f = case f of
   Filter.Type.IsCommander -> [Text.pack "commander"]
   Filter.Type.HasSubtype _ -> singular self f
+  -- "Shaman, Warlock, or Wizard" (Robe of the Archmagi).
+  Filter.Type.Or fs | Foldable.all (\g -> case g of Filter.Type.HasSubtype _ -> True; _ -> False) fs -> singular self f
   _ -> singular self (Filter.Type.And [f, Filter.Type.HasCardType CardType.Creature])
 
 -- | One object of a description, with no noun of the context's own: "Goblin",

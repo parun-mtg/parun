@@ -496,7 +496,7 @@ damaged =
         [ inSlot targetDamaged,
           inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer, defender]),
           jointly,
-          Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing) (Grammar.choice [choosing, Grammar.admitting (const (== chosenPlayer)) whomever]),
+          Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing) (Grammar.choice [choosing, Grammar.admitting (const (== chosenPlayer)) whomever, holder]),
           inSlot (Grammar.before "each of " (targetPermanent Oracle.Filter.Plural)),
           eachOf,
           eachAlso,

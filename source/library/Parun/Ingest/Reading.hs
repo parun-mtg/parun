@@ -17,6 +17,7 @@ import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Meaning as Meaning
 import qualified Parun.Oracle as Oracle
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -34,6 +35,7 @@ import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 
 type Face = Face.Face Card.Card
@@ -101,17 +103,19 @@ add f ability =
       -- A static ability functions on the battlefield, where these never are
       -- (CR 113.6).
       lasting g = if spell then misplaced else Right g
+      -- The face names the reflexive abilities a payload holds (CR 603.12).
+      arming m with = let (outer, named) = Reflexive.outlined (Face.delayedAbilities f) m in Right (with f {Face.delayedAbilities = named} outer)
    in case ability of
         Ability.Keywords ks -> Right f {Face.keywords = Map.unionWith (+) (Face.keywords f) (Map.fromListWith (+) (fmap (\k -> (k, 1)) ks))}
         Ability.Enchant slot -> Right f {Face.enchant = Face.enchant f <> [slot]}
         -- Nothing remembers the modes of a spell or a mana ability.
         Ability.Spell m
-          | spell && forgets m && Face.spell f == Face.defaultSpell -> Right f {Face.spell = m}
+          | spell && forgets m && Face.spell f == Face.defaultSpell -> arming m (\g x -> g {Face.spell = x})
           | otherwise -> misplaced
         Ability.Activated a
           | ManaAbility.isManaAbility a && not (forgets (ActivatedAbility.modal a)) -> misplaced
-          | otherwise -> Right f {Face.activatedAbilities = Face.activatedAbilities f <> [a]}
-        Ability.Triggered t -> Right f {Face.triggeredAbilities = Face.triggeredAbilities f <> [t]}
+          | otherwise -> arming (ActivatedAbility.modal a) (\g x -> g {Face.activatedAbilities = Face.activatedAbilities g <> [a {ActivatedAbility.modal = x}]})
+        Ability.Triggered t -> arming (TriggeredAbility.modal t) (\g x -> g {Face.triggeredAbilities = Face.triggeredAbilities g <> [t {TriggeredAbility.modal = x}]})
         Ability.Static s -> lasting (Face.withRuleAbilities (Face.ruleAbilities f <> Static.rules s) f {Face.staticAbilities = Face.staticAbilities f <> Static.changes s})
         Ability.Entering r -> lasting f {Face.replacementEffects = Face.replacementEffects f <> [r]}
         Ability.Rule r -> lasting f {Face.playerAbilities = Face.playerAbilities f <> [r]}

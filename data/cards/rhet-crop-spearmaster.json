@@ -3,14 +3,7 @@
     {
       "keywords": [
         {
-          "type": "Exert",
-          "value": {
-            "type": "Not",
-            "value": {
-              "type": "ActedThisTurn",
-              "value": "Exert"
-            }
-          }
+          "type": "Exert"
         }
       ],
       "manaCost": [

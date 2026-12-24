@@ -27,16 +27,19 @@ import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Predefined as Predefined
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Registry as Registry
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Trustworthy.Directory as Directory
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.Card as Card
@@ -44,17 +47,21 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
+import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -73,13 +80,18 @@ spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> DataRoot.DataRoot -> 
 spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   let cards = Maybe.mapMaybe Registry.referenceCard corpus
       slug = Text.unpack . Slug.unwrap . Registry.filedAs
+      -- Read one way and worded the same among others.
+      inWording scope text = do
+        let read_ = Ability.parse scope [] (Text.toLower (Text.pack text))
+        Spec.assertEqWith s text (Foldable.length read_) 1
+        Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
 
   Foldable.for_ Spec.parts $ \(part, within) -> Spec.describe s part $ do
     let -- Each case reads this, so it is read once.
         faces = do
           card <- filter (within . slug) cards
           face <- Foldable.toList (Card.faces card)
-          pure (slug card, face, Oracle.readings face)
+          pure (slug card, Reflexive.inlinedFace face, Oracle.readings face)
         findings = fmap (\(name, face, passages) -> (name, misread face passages <> unsaid face passages)) faces
         misreadings = Map.fromListWith (flip (<>)) (filter (not . Foldable.null . snd) findings)
         directory = Registry.rootIn dataRoot <> "/../oracle-misread"
@@ -133,9 +145,10 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- cost, learning, time traveling, recruiting, venturing, Attractions and the
   -- Ring; and an extra turn and a won game; and what a permanent chose as it
   -- entered: a color, a subtype, a card type, a card name or a player, and an
-  -- Aura that stops activated abilities.
+  -- Aura that stops activated abilities; and an ability a payment triggers, one
+  -- exerting does, and damage dealt in the amount of an event.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -159,6 +172,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "teamwork 3",
         "partner\8212father & son",
         "equip planeswalker {1}",
+        "equip shaman, warlock, or wizard {1}",
         "equip commander {3}",
         "equip creature token {1}",
         "devour land 3",
@@ -386,6 +400,79 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
     Spec.assertEqWith s "nothing above" (above "Backup 1\nHexproof") Set.empty
     Spec.assertEqWith s "no backup" (above "Flash\nHexproof") Set.empty
 
+  -- CR 603.12: an ability a payment creates, worded after it.
+  Spec.it s "reads an ability triggered when you pay" $ do
+    Foldable.for_
+      [ "When ~ enters, you may pay {2}. When you do, ~ deals 3 damage to any target.",
+        "When ~ enters, you may sacrifice an artifact. When you do, target opponent discards two cards.",
+        "Whenever ~ attacks, you may discard a card. When you do, return target creature card from your graveyard to your hand.",
+        "Whenever ~ attacks, you may pay {1}{R}. When you do, choose one \8212 \8226 ~ deals 2 damage to target creature. \8226 Target player discards a card."
+      ]
+      (inWording Scope.empty)
+    -- The creature sacrificed, not the one that attacked or any targeted.
+    let read_ = Ability.parse Scope.empty [] . Text.pack
+        said whose = read_ ("whenever a creature you control attacks, you may sacrifice another creature. when you do, you gain x life, where x is " <> whose <> " power.")
+    Spec.assertEqWith s "the creature sacrificed is read" (Foldable.length (said "the sacrificed creature's")) 1
+    Spec.assertEqWith s "that creature is the one sacrificed" (said "that creature's") (said "the sacrificed creature's")
+    -- What it targets is chosen as it is put on the stack, not before (CR 603.3d).
+    let targeted = do
+          Ability.Triggered t <- read_ "when ~ enters, you may pay {2}. when you do, destroy target creature."
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          [Map.keys (Mode.targetSlots m)]
+    Spec.assertEqWith s "the ability paid for has no target" targeted [[]]
+    Spec.assertEqWith s "nothing after the ability" (read_ "when ~ enters, you may pay {2}. when you do, draw a card") []
+
+  -- Two such abilities of one card need two names, and inlining them undoes it.
+  Spec.it s "names each ability triggered when you pay apart" $ do
+    let text = Text.pack "When X enters, you may pay {2}. When you do, draw a card.\nWhen X dies, you may pay {2}. When you do, you gain 2 life."
+        face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
+        number = Just (Text.pack "1")
+    case Reading.card [(face, number, number)] of
+      Left why -> Spec.assertBool s False (Text.unpack why)
+      Right card -> do
+        let made = Foldable.toList (Card.faces card)
+        Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+
+  -- "That much" and "that many" are the amount of the event.
+  Spec.it s "reads the amount of an event" $
+    Foldable.for_
+      [ "Whenever ~ is dealt damage, it deals that much damage to any target.",
+        "Whenever ~ is dealt combat damage, put that many +1/+1 counters on it.",
+        "Whenever ~ deals damage to an opponent, you gain that much life.",
+        "Whenever ~ deals damage, you gain that much life.",
+        "Whenever ~ deals combat damage to a player, draw that many cards.",
+        "Whenever ~ deals combat damage to a player, you get that many {E}.",
+        "Whenever ~ deals combat damage to a player, add that much {R}.",
+        "Whenever ~ deals combat damage to a player or planeswalker, create that many Treasure tokens.",
+        "Whenever equipped creature deals combat damage to a player, that player mills that many cards.",
+        "Whenever a creature you control deals combat damage to a player, put that many +1/+1 counters on it.",
+        "Whenever a creature is dealt damage, ~ deals that much damage to that creature's controller.",
+        "Whenever you're dealt damage, put that many charge counters on ~.",
+        "Whenever an opponent loses life, you gain that much life.",
+        "Whenever you gain life, target opponent loses that much life."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.host = [Text.pack "equipped creature"]})
+
+  Spec.it s "reads no amount where no event has one" $
+    Foldable.for_
+      [ "You gain that much life.",
+        "Whenever ~ attacks, draw that many cards.",
+        "When ~ enters, ~ deals that much damage to any target.",
+        -- A filter says nothing of whether what dealt it was a permanent.
+        "Whenever a creature deals damage to a player, you gain that much life."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+
+  -- The creature dealt damage, not the one that dealt it.
+  Spec.it s "reads that creature as the one dealt damage" $ do
+    let refs = do
+          Ability.Triggered t <- Ability.parse Scope.empty [] (Text.pack "whenever ~ deals combat damage to a creature, destroy that creature.")
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          Effect.Destroy d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses m)
+          [Destroy.ref d]
+    Spec.assertEq s refs [ObjectRef.InSlot Target.becameSlot]
+
   Spec.it s "reads no card with something left unread" $ do
     let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
         refused types power text = either Just (const Nothing) (Reading.card [(alone types text, fmap Text.pack power, Nothing)])
@@ -486,7 +573,8 @@ defined face pt =
 
 slotNames :: Ability.Ability -> [SlotName.SlotName]
 slotNames a =
-  let named = Foldable.concatMap (Map.keys . Mode.targetSlots) . Modal.modes
+  let named = Foldable.concatMap (\m -> Map.keys (Mode.targetSlots m) <> foldMap (foldMap reflexive . Clause.effects) (Mode.clauses m)) . Modal.modes
+      reflexive = foldMap named . Reflexive.payload
    in case a of
         Ability.Keywords _ -> []
         Ability.Enchant _ -> []

@@ -22,6 +22,7 @@ import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
@@ -247,7 +248,7 @@ dealt dealer =
       alongside = Grammar.separated (Grammar.word " and ") damaged
       -- What is of both descriptions is dealt damage once ('Reference.eachOf').
       overlapping refs = Foldable.length (filter (\r -> case r of ObjectRef.EachMatching _ -> True; _ -> False) refs) > 1
-      part = Grammar.both (Grammar.after Number.amount " damage to ") damaged
+      part = Grammar.both (Grammar.after Number.measured " damage to ") damaged
       twofold = Grammar.partial (\(a, b) -> Just [a, b]) (\as -> case as of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both part (Grammar.before " and " part))
       -- "Its power" is the dealer's.
       equal = Grammar.before "equal to " (Reference.speakingOf dealer Count.amount)
@@ -271,7 +272,7 @@ dealt dealer =
               _ -> []
           }
    in Grammar.choice
-        [ shared (Grammar.both (Grammar.after Number.amount " damage to ") (Grammar.choice [recipients, Reference.theirs])),
+        [ shared (Grammar.both (Grammar.after Number.measured " damage to ") (Grammar.choice [recipients, Reference.theirs])),
           shared (computed (Grammar.both (Grammar.before "damage " (Grammar.after equal " to ")) (Grammar.admitting (const ((> 1) . Foldable.length)) recipients))),
           twofold,
           one (computed (flipped (Grammar.both (Grammar.before "damage to " (Grammar.after damaged " ")) equal))),
@@ -705,6 +706,7 @@ mana =
               only (Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")),
               only eitherKind,
               only mixed,
+              only (Grammar.embed (uncurry add) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, ManaAddition.production a); _ -> Nothing) (Grammar.both (Grammar.after (Number.thatMuch "that much") " ") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol))),
               only (Grammar.exactly "one mana of any color" (add (Quantity.Literal 1) (ManaProduction.AnyColor ColorSpread.OneColor))),
               only (counted (ManaProduction.AnyColor ColorSpread.OneColor) " mana of any one color"),
               only (counted (ManaProduction.AnyColor ColorSpread.AnyCombination) " mana in any combination of colors")
@@ -750,7 +752,7 @@ action person who =
       cards = Grammar.choice [plain, Count.scaled plain, Grammar.before "cards equal to " Count.amount]
       -- A draw step's own draw is what another adds to (CR 504.1).
       drawn = Grammar.choice [cards, Grammar.heard (Number.counted "additional card" "additional cards")]
-      life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.amount " life", Grammar.before "life equal to " Count.amount]
+      life = Grammar.choice [Count.scaled (Grammar.after Number.amount " life"), Grammar.after Number.measured " life", Grammar.before "life equal to " Count.amount]
       pair = PlayerQuantity.MkPlayerQuantity who
       draws, discards, mills, scries, surveils, gains, loses, forfeits, randomly, searches, gets :: Grammar Effect
       draws = Grammar.embed (\n -> Effect.Draw Draw.MkDraw {Draw.player = who, Draw.quantity = n, Draw.slot = Nothing, Draw.drawers = Nothing, Draw.counted = Nothing}) (\e -> case e of Effect.Draw d -> Just (Draw.quantity d); _ -> Nothing) (Grammar.before (verb "draw" "draws") drawn)
@@ -809,7 +811,7 @@ tokened :: PlayerRef.PlayerRef -> PlayerCounterKind.PlayerCounterKind -> Grammar
 tokened who kind =
   let word = Text.unpack (Cost.playerCounterWord kind)
       named = (Number.counted (word <> " counter") (word <> " counters"), "a number of " <> word <> " counters equal to ")
-      sigil one = (Grammar.choice [Number.literal (Number.symbols one), Grammar.after Number.x (" " <> one)], "an amount of " <> one <> " equal to ")
+      sigil one = (Grammar.choice [Number.literal (Number.symbols one), Grammar.after (Grammar.choice [Number.thatMuch "that many", Number.x]) (" " <> one)], "an amount of " <> one <> " equal to ")
       (plain, equal) = case kind of
         PlayerCounterKind.Energy -> sigil "{E}"
         PlayerCounterKind.Ticket -> sigil "{TK}"
@@ -990,6 +992,8 @@ data Unit = MkUnit
     size :: Int,
     -- | Whether it is nothing but instructions, two of which are one clause.
     bare :: Bool,
+    -- | Whether its words end the ability, their own period included.
+    closing :: Bool,
     grammar :: Grammar [Clause.Clause Card.Card Ability]
   }
 
@@ -1018,12 +1022,9 @@ units place =
         CostComponent.ReturnPermanents _ -> True
         CostComponent.RevealCardsFromHand _ -> True
         _ -> False
-      gated =
-        announcing $
-          Grammar.embed
-            (uncurry (paying (PayBranch.IfPaid Nothing)))
-            paid
-            (Grammar.both (yours (Grammar.before "you may " (Grammar.admitting (const (not . Foldable.any (Foldable.any instructed . Cost.Type.components))) (Syntax.Cost.options Syntax.Cost.Base)))) (Grammar.before ". if you do, " sentences))
+      gated = whenPaid (Grammar.before ". if you do, " sentences)
+      whenPaid g = announcing (Grammar.embed (uncurry (paying (PayBranch.IfPaid Nothing))) paid (Grammar.both payable g))
+      payable = Reference.noting (spending . snd) . yours . Grammar.before "you may " . Grammar.admitting (const (not . Foldable.any (Foldable.any instructed . Cost.Type.components))) $ Syntax.Cost.options Syntax.Cost.Base
       -- "[Instructions] unless [a player] [pays]" (CR 118.12a).
       unless =
         announcing $
@@ -1044,29 +1045,57 @@ units place =
           { Clause.condition = Just (Condition.compares (Quantity.HasDesignation Designation.Monstrous) Comparison.Exactly 0)
           }
       monstrosity = Grammar.embed monstrous (\c -> case effects c of Effect.PutCounters p : _ -> Just (PutCounters.quantity p); _ -> Nothing) (Grammar.before "monstrosity " Number.amount)
+      -- CR 603.12: a payment creates the ability, whose words are the rest.
+      reflexive = whenPaid (only (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
-   in [ MkUnit {size = 1, bare = True, grammar = only plain},
-        MkUnit {size = 1, bare = False, grammar = only optional},
-        MkUnit {size = 2, bare = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
-        MkUnit {size = 1, bare = False, grammar = only gated},
-        MkUnit {size = 1, bare = False, grammar = only unless},
-        MkUnit {size = 1, bare = False, grammar = only refused},
-        MkUnit {size = 1, bare = False, grammar = only monstrosity}
+   in [ MkUnit {size = 1, bare = True, closing = False, grammar = only plain},
+        MkUnit {size = 1, bare = False, closing = False, grammar = only optional},
+        MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
+        MkUnit {size = 1, bare = False, closing = False, grammar = only gated},
+        MkUnit {size = 1, bare = False, closing = True, grammar = only reflexive},
+        MkUnit {size = 1, bare = False, closing = False, grammar = only unless},
+        MkUnit {size = 1, bare = False, closing = False, grammar = only refused},
+        MkUnit {size = 1, bare = False, closing = False, grammar = only monstrosity}
       ]
 
--- | A mode's clauses without the period closing them (CR 608.2c).
+-- | What a cost paid as an ability resolves has named after it: the one creature
+-- sacrificed is "that creature", and nothing else is.
+spending :: NonEmpty (Cost.Type.Cost Keyword.Keyword) -> Scope.Scope -> Scope.Scope
+spending costs s = case costs of
+  cost :| []
+    | nouns@(_ : _) <- Syntax.Cost.victims (Cost.Type.components cost) ->
+        let sacrificed = s {Scope.victim = nouns}
+         in if Foldable.elem (Text.pack "creature") nouns
+              then sacrificed {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s), Scope.befallen = [Target.sacrificedSlot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False, Scope.joint = []}
+              else sacrificed
+  _ -> s
+
+-- | Another ability's words, whose target slots are its own.
+separately :: Grammar a -> Grammar a
+separately g =
+  let kept s after = after {Scope.slots = Scope.slots s}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, kept s after, rest)) (Grammar.parse g s t),
+          Grammar.render = \s a -> fmap (fmap (kept s)) (Grammar.render g s a)
+        }
+
+-- | A mode's clauses and the period closing them (CR 608.2c).
 clauses :: Grammar [Clause.Clause Card.Card Ability]
 clauses =
   let from place afterBare = Grammar.choice (fmap (unit place) (filter (\u -> not (afterBare && bare u)) (units place)))
       unit place u =
         Grammar.distinct $
-          Grammar.partial
-            (Just . uncurry (<>))
-            (\cs -> Monad.guard (Foldable.length cs >= size u) *> Just (splitAt (size u) cs))
-            (Grammar.both (grammar u) (more (place + Int.toNaturalSaturating (size u)) (bare u)))
+          if closing u
+            then grammar u
+            else
+              Grammar.partial
+                (Just . uncurry (<>))
+                (\cs -> Monad.guard (Foldable.length cs >= size u) *> Just (splitAt (size u) cs))
+                (Grammar.both (grammar u) (more (place + Int.toNaturalSaturating (size u)) (bare u)))
       more place afterBare =
         Grammar.choice
-          [ Grammar.exactly "" [],
+          [ Grammar.exactly "." [],
             Grammar.partial (Just . snd) (\cs -> Monad.guard (not (Foldable.null cs)) *> Just ((), cs)) (Grammar.both (Grammar.choice (fmap apart [". ", ". then "])) (from place afterBare))
           ]
    in from 0 False
@@ -1084,7 +1113,7 @@ payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes
 -- to the period ending it.
 mode :: Grammar (Mode.Mode Card.Card Ability)
 mode =
-  let g = Grammar.choice [Grammar.after clauses ".", choosing (Grammar.after clauses ".")]
+  let g = Grammar.choice [clauses, choosing clauses]
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> fmap (\(cs, after, rest) -> (Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Scope.slots after}, after, rest)) (Grammar.parse g s {Scope.slots = Map.empty} t),

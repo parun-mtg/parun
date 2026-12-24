@@ -111,7 +111,7 @@ tallied =
               pure ((Quantity.Literal 1, kind), after, end),
             Grammar.render = \s (n, kind) -> Monad.guard (n == Quantity.Literal 1) *> fmap (\(t, after) -> (Text.unwords [indefinite t, t], after)) (Grammar.render word s kind)
           }
-   in Grammar.choice [one, Grammar.both (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " ") (Grammar.after counterKind " counters")]
+   in Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (Grammar.after counterKind " counters")]
 
 -- | The +X/+Y counters (CR 122.1a) but the two with names of their own.
 resizing :: [CounterKind.CounterKind Keyword.Keyword]

@@ -52,7 +52,7 @@ tokens =
               (t, after) <- Grammar.render (token Oracle.Filter.Singular) s c
               pure (Text.unwords [Prose.article t, t], after)
           }
-      plain = Grammar.choice [one, Grammar.both (Grammar.after (Grammar.choice [Number.literal Number.several, Number.x]) " ") (token Oracle.Filter.Plural)]
+      plain = Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (token Oracle.Filter.Plural)]
       -- "A number of 1/1 ... tokens equal to the number of ...".
       equal = Grammar.partial (\(c, q) -> Just (q, c)) (\(q, c) -> Monad.guard (computed q) *> Just (c, q)) (Grammar.before "a number of " (Grammar.both (token Oracle.Filter.Plural) (Grammar.before " equal to " Count.amount)))
       computed q = case q of
