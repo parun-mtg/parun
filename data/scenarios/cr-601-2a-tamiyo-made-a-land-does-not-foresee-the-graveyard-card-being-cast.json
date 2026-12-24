@@ -1,0 +1,122 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Reflecting Pool",
+            "label": "pool"
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "label": "ashaya",
+            "ready": true
+          },
+          {
+            "card": "Tamiyo, Inquisitive Student",
+            "counters": [
+              {
+                "key": {
+                  "type": "Loyalty"
+                },
+                "value": 5
+              }
+            ],
+            "face": "Tamiyo, Seasoned Scholar",
+            "label": "tamiyo"
+          },
+          {
+            "card": "Luxior, Giada's Gift",
+            "label": "luxior"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Travel Preparations",
+            "label": "preparations"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "C",
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PostcombatMain"
+  },
+  "description": "CR 601.2a / 106.7: Travel Preparations, cast by flashback, has left the graveyard by the time Reflecting Pool asks what Tamiyo, Seasoned Scholar, a land under Luxior and Ashaya, could produce",
+  "note": "Its flashback costs {1}{W}, and nothing else could add the {W}. A second green instant in the graveyard would have the cast offered.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "ability": 0,
+          "mana": [
+            null
+          ],
+          "object": "$luxior"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1,
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $tamiyo 0",
+            "Activate $tamiyo 1",
+            "ActivateManaAbility $pool",
+            "ActivateManaAbility $ashaya"
+          ]
+        }
+      }
+    }
+  ]
+}

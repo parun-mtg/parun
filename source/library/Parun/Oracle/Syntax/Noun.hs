@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Types.AbilityTrait as AbilityTrait
@@ -294,7 +295,7 @@ eitherOf number =
       articled g =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["a "],
-            Grammar.parse = \s t -> foldMap (\a -> foldMap (Grammar.parse g s) (Text.stripPrefix (Text.pack a) t)) ["a ", "an "],
+            Grammar.parse = \s t -> foldMap (\a -> Attempt.strip (Text.pack a) t >>= Grammar.parse g s) ["a ", "an "],
             Grammar.render = \s f -> fmap (\(t, after) -> (Prose.article t <> Text.pack " " <> t, after)) (Grammar.render g s f)
           }
       word = nounWord number

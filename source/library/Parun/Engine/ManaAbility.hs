@@ -979,7 +979,7 @@ settles effect = case effect of
   Effect.BecomesBlocked _ -> Nothing
   Effect.SwitchBlockers _ -> Nothing
   Effect.ExchangeBlocks _ -> Nothing
-  Effect.MoveToZone {} -> Nothing
+  Effect.MoveToZone move -> fmap (\slot -> Settled.Objects slot (MoveToZone.ref move) False) (MoveToZone.slot move)
   Effect.Draw {} -> Nothing
   Effect.Mill {} -> Nothing
   Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> Settled.Objects named ref True) slot

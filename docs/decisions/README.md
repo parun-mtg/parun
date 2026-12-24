@@ -275,6 +275,7 @@ exist and on an entry the index misses.
 - [What a land could produce by a library's top card](what-a-land-could-produce-by-a-librarys-top-card.md)
 - [What a land could produce by a spell nobody cast](what-a-land-could-produce-by-a-spell-nobody-cast.md)
 - [What a land could produce by its own resolution's choices](what-a-land-could-produce-by-its-own-resolutions-choices.md)
+- [What a land could produce by what its cost, target or event names](what-a-land-could-produce-by-what-its-cost-target-or-event-names.md)
 - [When what a departed land could produce is measured](when-a-departed-lands-could-produce-is-measured.md)
 - [Whose lands Mojave Desert's chaos counts](whose-lands-mojave-deserts-chaos-counts.md)
 - [Whether a warp granted to a card in a hand carries onto the spell](whether-a-warp-granted-to-a-card-in-a-hand-carries-onto-the-spell.md)

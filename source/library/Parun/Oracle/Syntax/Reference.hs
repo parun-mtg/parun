@@ -16,6 +16,7 @@ import qualified Data.Text as Text
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -70,7 +71,7 @@ preferring first second =
     { Grammar.opens = Grammar.anyOf [Grammar.opens first, Grammar.opens second],
       Grammar.parse = \s t ->
         let preferred = Grammar.parse first s t
-         in if Scope.lax s || Foldable.null preferred then preferred <> Grammar.parse second s t else preferred,
+         in if Scope.lax s || Foldable.null (Attempt.readings preferred) then preferred <> Grammar.parse second s t else preferred,
       Grammar.render = \s a -> Grammar.render first s a <> Grammar.render second s a
     }
 
@@ -131,7 +132,7 @@ thatCalled nouns =
       named s = fmap (\noun -> pronoun ("that " <> Text.unpack noun)) (ListUtils.nubOrd (nouns s))
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["that "],
-          Grammar.parse = \s t -> Foldable.concatMap (\g -> fmap (\(slot, after, rest) -> (slot, kept s after, rest)) (Grammar.parse g (turned s) t)) (named s),
+          Grammar.parse = \s t -> foldMap (\g -> fmap (\(slot, after, rest) -> (slot, kept s after, rest)) (Grammar.parse g (turned s) t)) (named s),
           Grammar.render = \s slot -> Foldable.concatMap (\g -> fmap (fmap (kept s)) (Grammar.render g (turned s) slot)) (named s)
         }
 
@@ -146,7 +147,7 @@ anaphor number literal =
       Grammar.parse = \s t -> do
         Monad.guard (Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s)))
         -- The object it became, before the one it was.
-        slot <- if Scope.lax s then Scope.antecedent s else take 1 (Scope.antecedent s)
+        slot <- Attempt.each (if Scope.lax s then Scope.antecedent s else take 1 (Scope.antecedent s))
         ((), after, rest) <- Grammar.parse (Grammar.word literal) s t
         pure (slot, after, rest),
       Grammar.render = \s slot -> Monad.guard (Foldable.elem slot (Scope.antecedent s) && Scope.plural s == (number == Oracle.Filter.Plural) && (number == Oracle.Filter.Singular || Maybe.isNothing (Scope.gathered s))) *> [(Text.pack literal, s)]
@@ -241,7 +242,7 @@ other g =
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (fs, after, rest) <- Grammar.parse g s t
-            isOther <- chosen s fs
+            isOther <- Attempt.each (chosen s fs)
             pure (isOther : fs, after, rest),
           Grammar.render = \s fs -> do
             isOther <- filter (\f -> Foldable.elem f fs) (uncurry (<>) (others s))
@@ -263,7 +264,7 @@ third g =
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
-            two <- both s
+            two <- Attempt.each (both s)
             (fs, after, rest) <- Grammar.parse g s t
             pure (two <> fs, after, rest),
           Grammar.render = \s fs -> do
@@ -660,7 +661,7 @@ jointly =
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting ["that creature"],
           Grammar.parse = \s t -> do
-            r <- ref s
+            r <- Attempt.each (ref s)
             ((), after, rest) <- Grammar.parse (Grammar.word "that creature") s t
             pure (r, after, rest),
           Grammar.render = \s r -> Monad.guard (Foldable.elem r (ref s)) *> [(Text.pack "that creature", s)]

@@ -1,0 +1,88 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Nykthos, Shrine to Nyx",
+            "label": "nykthos"
+          },
+          {
+            "card": "Ashnod's Altar",
+            "label": "ashnods"
+          },
+          {
+            "card": "Mountain",
+            "label": "mountain"
+          },
+          {
+            "card": "Anger"
+          },
+          {
+            "card": "Llanowar Elves"
+          },
+          {
+            "card": "Black Knight"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Artisan of Kozilek",
+            "label": "artisan"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 604.2 sacrificing Anger for mana gives Llanowar Elves haste, so Artisan of Kozilek can be cast",
+  "note": "Six from Ashnod's Altar, one from the Mountain and one from Nykthos are eight. Anger in the graveyard lets the Elves, new this turn, tap for the ninth.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $artisan",
+            "ActivateManaAbility $nykthos",
+            "ActivateManaAbility $ashnods",
+            "ActivateManaAbility $mountain"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

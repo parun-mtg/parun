@@ -2,8 +2,8 @@
 
 module Parun.Types.ChoosePermanents where
 
-import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
@@ -31,10 +31,10 @@ data ChoosePermanents = MkChoosePermanents
     -- (ObjectChoices.objects), for a linked ability's "the chosen creature"
     -- (Zenos yae Galvus). Elided rather than written false.
     linked :: Bool,
-    -- | CR 608.2d: the act a later instruction performs on the pick, so that no
+    -- | CR 608.2d: what a later instruction does with the pick, so that no
     -- permanent an effect keeps it from is offered (Dalek Intensive Care's
     -- "exile a non-Dalek creature you control"). Elided rather than written null.
-    act :: Maybe CausedAct.CausedAct,
+    act :: Maybe PickedAct.PickedAct,
     -- | CR 608.2d: whether the pick is shown to its chooser alone, card text
     -- overriding CR 101.4b (CR 101.1), Parun.Types.ChooseQuality's secret.
     -- Inside a Parun.Types.ForEach every secret pick is revealed as the loop

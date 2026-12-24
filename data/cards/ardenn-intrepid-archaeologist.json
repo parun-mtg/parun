@@ -56,6 +56,9 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": {
+                            "AttachTo": "target"
+                          },
                           "permanents": {
                             "count": {
                               "type": "UpTo"

@@ -198,11 +198,16 @@ passages = passagesBy Normalise.selfReferences
 -- "Exile target creature", on Exile -- is taken for that word where the text
 -- reads no other way (CR 201.5).
 readings :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])]
-readings face =
+readings = fmap fst . stopping
+
+-- | 'readings', each with what is left of the passage where it stops if it has
+-- none.
+stopping :: Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
+stopping face =
   let scope = scopeOf face
-      reading passage = (passage, Ability.parse scope [] passage)
+      reading passage = let (found, rest) = Ability.stopping scope [] passage in ((passage, found), rest)
       others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
-      settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd) (fmap reading (ListUtils.nubOrd (passage : candidates))))
+      settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd . fst) (fmap reading (ListUtils.nubOrd (passage : candidates))))
       aligned = filter ((== Foldable.length own) . Foldable.length) others
       own = passages face
    in fmap settle (zip own (List.transpose aligned <> repeat []))

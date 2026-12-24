@@ -115,7 +115,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 701.3a, 608.2d: at the beginning of its controller's combat, Ardenn may attach any number of their Auras and Equipment to target permanent or player",
-  "note": "First combat targets carol: the Curse moves from bob, the Bonesplitter, which can't go on a player, stays on the Bears. Second targets the Bears' neighbour: only the Bonesplitter moves, to Ardenn.",
+  "note": "First combat targets carol: the Curse moves from bob; the Bonesplitter, which can't go on a player, is not offered (CR 608.2d) and stays on the Bears. Second targets the Bears' neighbour: only the Bonesplitter moves, to Ardenn.",
   "timeline": [
     {
       "do": {
@@ -136,12 +136,25 @@
       "turn": 1
     },
     {
-      "do": {
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1,
+      "refuse": {
         "Answer": {
           "prompt": "ChooseAnyNumberOfPermanents",
           "with": [
             "$curse",
             "$splitter"
+          ]
+        }
+      }
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "$curse"
           ]
         }
       },

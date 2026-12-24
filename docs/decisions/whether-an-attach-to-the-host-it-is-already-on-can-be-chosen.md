@@ -13,6 +13,7 @@
   701.3b gives it the same result as an illegal attach -- nothing moves --
   and the riders would then hang on an instruction that changed nothing.
 - **Site**: `Parun.Engine.Resolve.Common.effectIsImpossible`'s attach arms,
-  through `Parun.Engine.Attach.moveFor`. Proved by the scenario
+  through `Parun.Engine.Attach.moveFor`, which also narrows the pick of what to
+  attach (`mayBePickedFor`, `groupAttaches`). Proved by the scenario
   `cr-701-3b-magitek-scythe-already-attached-to-its-target-offers-no-attach`.
 - **Issue**: #5416.

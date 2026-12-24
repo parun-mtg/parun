@@ -16,6 +16,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -161,7 +162,7 @@ pastFirst =
         { Grammar.opens = Grammar.opens named,
           Grammar.parse = \s t -> do
             ((), after, rest) <- Grammar.parse named s t
-            slot <- take 1 (Scope.supply s)
+            slot <- Attempt.each (take 1 (Scope.supply s))
             pure (less slot, after, rest),
           Grammar.render = \s q -> case q of
             Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (Quantity.BoundCount slot) _)) | q == less slot -> Grammar.render named s ()

@@ -8054,6 +8054,8 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- emblems and vanguard cards CR 113.6p keeps working in the command zone, see the walk -- PAIRED
 -- WITH ITS SOURCE, since a ControllerRelation pattern (CR 109.5's "you") is
 -- unanswerable without it. Short-circuits when nothing in either place has one.
+-- A permanent whose only rows are on its own entry may be left out once it has
+-- entered (`offers`).
 --
 -- The short-circuit reads COPIABLE values while the result reads the PROJECTION,
 -- sound only because every route to an unprinted replacement effect is covered:
@@ -8114,12 +8116,19 @@ replacementsAffecting gs =
           -- Illusionary Mask's rows are minted from the face-down STATUS
           -- (turnUpOf), which no base face lists either.
           || not (Foldable.null (turnUpOf oid gs))
-          || not (Foldable.null (copiableReplacementsOf oid gs))
+          || Foldable.any (offers oid . PrintedReplacement.effect) (copiableReplacementsOf oid gs)
           -- The TYPE disjunct keeps CR 306.5b's, CR 310.4b's and CR 715.3a's
           -- intrinsic replacements inside the short-circuit: none of the three
           -- appears in any base face's list.
           || copiableMintsType oid gs
           || anyCopiableKeyword Keyword.mintsReplacement oid gs
+      -- CR 614.12: a row on how its own source alone enters (a check land's)
+      -- applies to no event but that entry (Replacement.applies), so a permanent
+      -- printing no other has nothing to offer once it has entered, and a
+      -- projection of it is not forced; see #15416.
+      offers oid effect = case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR matching _) -> Map.member oid (Scratch.enteringSubjects (GameState.scratch gs)) || not (Filter.confinedToSource matching)
+        _ -> True
       -- A static ability granting what `mints` names: a keyword minting a
       -- replacement, a type minting one -- the route in for a permanent that is
       -- a Saga, a planeswalker or a battle only at layer 4 (CR 613.1d), which
@@ -8129,7 +8138,8 @@ replacementsAffecting gs =
       -- affected set is not known without the projection this gate exists to
       -- skip, so a board holding a grantor is walked whole.
       grantorHas oid = Foldable.any (Foldable.any mints . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
-      -- With no grantor anywhere, a permanent's rows are its own, so only the
+      -- With no grantor anywhere, a permanent's rows are its own -- those of its
+      -- copiable text, less what an effect removed -- so only the
       -- permanents `baseHas` admits are walked, against ONE gather; with one,
       -- every permanent is, against ONE whole-board projection rather than a
       -- gather per permanent (#435). A board of token copies beside a check land

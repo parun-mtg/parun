@@ -279,6 +279,7 @@ import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
 import qualified Parun.Types.PlaneswalkRewrite as PlaneswalkRewrite
 import qualified Parun.Types.PlayerCounters as PlayerCounters
@@ -792,6 +793,13 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
 -- The Quantities a battlefield choice reads: its count and its total.
 chosenPermanentsQuantities :: ChosenPermanents.ChosenPermanents -> [Quantity.Type.Quantity]
 chosenPermanentsQuantities choice = Foldable.toList (HowMany.quantity (ChosenPermanents.count choice)) <> totalCapQuantities (ChosenPermanents.total choice)
+
+-- The slot a picked act attaches the pick to.
+pickedActSlots :: PickedAct.PickedAct -> Map.Map SlotName.SlotName SlotArity.SlotArity
+pickedActSlots act = case act of
+  PickedAct.Caused _ -> Map.empty
+  PickedAct.AttachTo slot -> oneSlot slot
+  PickedAct.AttachSource -> Map.empty
 
 -- The Quantity a search's printed portion reads: its top count.
 searchPortionQuantities :: Maybe SearchPortion.SearchPortion -> [Quantity.Type.Quantity]
@@ -1717,10 +1725,11 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- The slot is a DEFINITION; the reads are the Filter's.
   Effect.ChooseDamageSource choice -> filterSlotsOf (ChooseDamageSource.filter choice)
   Effect.ChooseCastSpell choice -> filterSlotsOf (ChooseCastSpell.filter choice)
-  -- The slot is a DEFINITION; the reads are the ceiling's and the Filter's, and
-  -- the chooser is a PlayerRef, reported at the head with every other one.
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) ->
-    joinSlots (filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
+  -- The slot is a DEFINITION; the reads are the act's, the ceiling's and the
+  -- Filter's, and the chooser is a PlayerRef, reported at the head with every
+  -- other one.
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) ->
+    joinSlots (maybe Map.empty pickedActSlots act : filterSlotsOf (ChosenPermanents.filter choice) : fmap quantitySlots (chosenPermanentsQuantities choice))
   -- A DEFINITION for the result slot (boundSlots below), but CR 706.2's modifier
   -- is a READ: the instruction's own Quantity may name a slot an earlier effect
   -- of this same resolution bound, CR 608.2c following the list in written order.

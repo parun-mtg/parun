@@ -5,6 +5,7 @@
 module Parun.Oracle.Syntax.Ability where
 
 import qualified Control.Monad as Monad
+import qualified Data.Bifunctor as Bifunctor
 import qualified Data.Char as Char
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
@@ -192,10 +193,14 @@ own match make g =
 -- leaves it and reminder text gone, its target slots taking the names given and
 -- then names of no meaning.
 parse :: Scope.Scope -> [SlotName.SlotName] -> Text.Text -> [Ability]
-parse scope names =
+parse scope names = fst . stopping scope names
+
+-- | 'parse', and what is left of the text where it stops if it has no reading.
+stopping :: Scope.Scope -> [SlotName.SlotName] -> Text.Text -> ([Ability], Text.Text)
+stopping scope names =
   let target = SlotName.MkSlotName . Text.pack . ("target" <>)
       others = filter (\n -> Foldable.notElem n names) (fmap target ("" : fmap show [2 :: Integer .. 9]))
-   in ListUtils.nubOrd . fmap fst . Grammar.readings ability scope {Scope.supply = names <> others}
+   in Bifunctor.first (ListUtils.nubOrd . fmap fst) . Grammar.stopping ability scope {Scope.supply = names <> others}
 
 -- | What a passage says as a line of keywords alone.
 keywords :: Text.Text -> [[Keyword.Keyword]]

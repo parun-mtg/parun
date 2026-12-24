@@ -17,6 +17,7 @@ import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Cost as Cost
 import qualified Parun.Oracle.Filter as Oracle.Filter
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
@@ -106,7 +107,7 @@ tallied =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["a "],
             Grammar.parse = \s t -> do
-              rest <- foldMap (\article -> foldMap pure (Text.stripPrefix (Text.pack article) t)) ["a ", "an "]
+              rest <- foldMap (\article -> Attempt.strip (Text.pack article) t) ["a ", "an "]
               (kind, after, end) <- Grammar.parse word s rest
               pure ((Quantity.Literal 1, kind), after, end),
             Grammar.render = \s (n, kind) -> Monad.guard (n == Quantity.Literal 1) *> fmap (\(t, after) -> (Text.unwords [indefinite t, t], after)) (Grammar.render word s kind)
@@ -488,8 +489,7 @@ single kind =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["a "],
             Grammar.parse = \s t -> do
-              a <- fmap Text.pack ["an ", "a "]
-              rest <- Maybe.maybeToList (Text.stripPrefix a t)
+              rest <- foldMap (\a -> Attempt.strip (Text.pack a) t) ["an ", "a "]
               Grammar.parse phrase s rest,
             Grammar.render = \s fs -> fmap (\(t, after) -> (Text.unwords [indefinite t, t], after)) (Grammar.render phrase s fs)
           }

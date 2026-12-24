@@ -1706,6 +1706,8 @@ library
     Parun.Codec.PhaseSelector
     Parun.Codec.PhaseSelectorSpec
     Parun.Codec.PhaseSpec
+    Parun.Codec.PickedAct
+    Parun.Codec.PickedActSpec
     Parun.Codec.Pile
     Parun.Codec.PileDraw
     Parun.Codec.PileDrawSpec
@@ -2813,6 +2815,7 @@ library
     Parun.Oracle.Replacement
     Parun.Oracle.SharedAmount
     Parun.Oracle.Syntax.Ability
+    Parun.Oracle.Syntax.Attempt
     Parun.Oracle.Syntax.Condition
     Parun.Oracle.Syntax.Cost
     Parun.Oracle.Syntax.Count
@@ -3878,6 +3881,7 @@ library
     Parun.Types.PhaseRewrite
     Parun.Types.PhaseSelector
     Parun.Types.PhyrexianPayment
+    Parun.Types.PickedAct
     Parun.Types.Pile
     Parun.Types.PileDraw
     Parun.Types.PlacedSticker

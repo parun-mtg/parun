@@ -44,6 +44,7 @@ import qualified Parun.Codec.PhasePatternSpec
 import qualified Parun.Codec.PhaseSelectorSpec
 import qualified Parun.Codec.PhaseSpec
 import qualified Parun.Codec.PhasedOutSpec
+import qualified Parun.Codec.PickedActSpec
 import qualified Parun.Codec.PileDrawSpec
 import qualified Parun.Codec.PileSpec
 import qualified Parun.Codec.PlacementSpec
@@ -175,6 +176,7 @@ spec s = do
   Parun.Codec.PhasePatternSpec.spec s
   Parun.Codec.PhaseSelectorSpec.spec s
   Parun.Codec.PhaseSpec.spec s
+  Parun.Codec.PickedActSpec.spec s
   Parun.Codec.PileDrawSpec.spec s
   Parun.Codec.PileSpec.spec s
   Parun.Codec.PlacementSpec.spec s

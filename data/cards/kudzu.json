@@ -74,6 +74,7 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": "AttachSource",
                           "permanents": {
                             "chooser": {
                               "type": "HolderOfBound",
