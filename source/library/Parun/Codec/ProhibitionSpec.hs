@@ -49,6 +49,12 @@ spec s = Spec.describe s "Parun.Codec.Prohibition" $ do
       Prohibition.codec
       Prohibition.Regenerate
       " {\"type\":\"Regenerate\"} "
+  Spec.it s "Sacrifice" $
+    CommonSpec.assertCodec
+      s
+      Prohibition.codec
+      Prohibition.Sacrifice
+      " {\"type\":\"Sacrifice\"} "
   Spec.it s "TapExceptAttacking" $
     CommonSpec.assertCodec
       s

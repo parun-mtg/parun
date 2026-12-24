@@ -19,6 +19,7 @@ codec =
       Arm.payload "EnterFrom" Zone.codec Prohibition.EnterFrom (\x -> case x of Prohibition.EnterFrom y -> Just y; _ -> Nothing),
       Arm.payload "Phase" PhaseDirection.codec Prohibition.Phase (\x -> case x of Prohibition.Phase y -> Just y; _ -> Nothing),
       Arm.nullary "Regenerate" Prohibition.Regenerate,
+      Arm.nullary "Sacrifice" Prohibition.Sacrifice,
       Arm.nullary "TapExceptAttacking" Prohibition.TapExceptAttacking,
       Arm.payload "Untap" UntapScope.codec Prohibition.Untap (\x -> case x of Prohibition.Untap y -> Just y; _ -> Nothing)
     ]
@@ -31,5 +32,6 @@ tagOf x = case x of
   Prohibition.EnterFrom {} -> "EnterFrom"
   Prohibition.Phase {} -> "Phase"
   Prohibition.Regenerate -> "Regenerate"
+  Prohibition.Sacrifice -> "Sacrifice"
   Prohibition.TapExceptAttacking -> "TapExceptAttacking"
   Prohibition.Untap {} -> "Untap"

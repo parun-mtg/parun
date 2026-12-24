@@ -83,7 +83,6 @@ import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Removal as Removal
-import qualified Parun.Types.RestrictedAction as RestrictedAction
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotCount as SlotCount
@@ -991,8 +990,8 @@ checkOnce instead = do
       -- PERFORMED for such a Saga, so nothing is reported -- which is also what
       -- the rule says, since CR 101.2 stops the sacrifice from happening at all.
       --
-      -- The pool DOES reach this line now: its one prohibition (Garland, Royal
-      -- Kidnapper) names CREATURES, and Summon: Choco/Mog is both a Saga and a
+      -- The pool DOES reach this line now: a prohibition (Garland, Royal
+      -- Kidnapper) can name CREATURES, and Summon: Choco/Mog is both a Saga and a
       -- creature, so alice controlling bob's copy of it is a board that gets here
       -- -- Parun.SagaSpec's "CR 101.2 a finished Saga that cannot be sacrificed is
       -- left where it stands". That case proves the OBSERVABLE and not this line:
@@ -1005,7 +1004,7 @@ checkOnce instead = do
       -- with no cause (performStateBasedActions), so it never refuses here.
       told =
         filter
-          (\(_, oid) -> not (ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs))
+          (\(_, oid) -> not (ObjectRestriction.cantBeSacrificed oid gs))
           (Saga.sacrificing (\oid -> Projection.controllerOf oid gs) pcs (Event.unscannedEvents gs) gs)
       -- CR 704.5v / 310.7 and CR 704.5w / 310.8, from the SAME pre-pass state as
       -- everything above, and living in Parun.Engine.Battle with the rest of rule

@@ -162,7 +162,7 @@ sagaOf gs =
 -- Two finished Sagas on one settle pass: bob's Summon: Choco/Mog under alice's
 -- control, and alice's own History of Benalia as the control. `prohibited` adds
 -- Garland, Royal Kidnapper, whose "creatures you control but don't own get +2/+2
--- and can't be sacrificed" is the pool's one sacrifice prohibition -- the ONE
+-- and can't be sacrificed" is a sacrifice prohibition -- the ONE
 -- thing the pair of boards differs in. The lore counters are placed directly, so
 -- no chapter ability has triggered and CR 704.5s's third conjunct is satisfied
 -- for both.

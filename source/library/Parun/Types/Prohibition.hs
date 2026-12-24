@@ -23,6 +23,8 @@ data Prohibition
     Phase PhaseDirection.PhaseDirection
   | -- | It can't be regenerated (CR 701.19c).
     Regenerate
+  | -- | It can't be sacrificed (CR 701.21a).
+    Sacrifice
   | -- | It can't become tapped except by being declared as an attacker (CR
     -- 101.2, 508.1f, 701.26a).
     TapExceptAttacking

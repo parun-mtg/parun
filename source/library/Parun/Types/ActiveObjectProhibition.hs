@@ -20,7 +20,8 @@ import qualified Parun.Types.Timestamp as Timestamp
 -- Parun.Engine.CounterRestriction.prohibited -- each unioned beside its printed
 -- carrier's rows, so no gate learns which road a prohibition took -- CR 702.26a
 -- at Parun.Engine.Phasing.phasingIn, CR 101.2 and 400.4a at
--- Parun.Engine.EntryRestriction.prohibited, and CR 701.19c at
+-- Parun.Engine.EntryRestriction.prohibited, CR 701.21a at
+-- Parun.Engine.ObjectRestriction.unsacrificeable, and CR 701.19c at
 -- Parun.Engine.Event.Destruction.resolveDestruction, which turns the destruction it proposes
 -- into one that can't be regenerated.
 --

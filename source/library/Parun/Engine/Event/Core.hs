@@ -6636,7 +6636,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
           -- Parun.Engine.Cost refuses the SacrificeThis cost so CR 118.3 is not
           -- broken, and Parun.Engine.Sba drops a CR 704.5s Saga so CR 704.3's
           -- repeat terminates. This arm is the backstop under both.
-          | ObjectRestriction.prohibited RestrictedAction.Sacrifice oid gs -> pure ()
+          | ObjectRestriction.cantBeSacrificed oid gs -> pure ()
           -- CR 101.2 again, over the player: an effect says the spell or
           -- ability causing this sacrifice can't cause it (Tamiyo, Collector
           -- of Tales). The cause is the live one (Scratch.causing).
