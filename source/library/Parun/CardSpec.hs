@@ -952,7 +952,7 @@ objectRefPositions =
         ("destroy", Effect.Destroy (Destroy.MkDestroy (plantedRef "de") Regenerability.Regenerable Nothing Nothing Nothing), [plantedRef "de"]),
         ("flip-coin-each", Effect.FlipCoin FlipCoin.MkFlipCoin {FlipCoin.count = FlipCoin.defaultCount, FlipCoin.reading = CoinReading.Heads, FlipCoin.slot = SlotName.MkSlotName (Text.pack "fce"), FlipCoin.misses = Nothing, FlipCoin.flipper = PlayerRef.Relative PlayerRelation.You, FlipCoin.each = Just (plantedRef "fce")}, [plantedRef "fce"]),
         ("attach-all", Effect.AttachAll (AttachAll.MkAttachAll (plantedRef "aa") Filter.Type.IsSource), [plantedRef "aa"]),
-        ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck")) False Nothing), [plantedRef "ck"]),
+        ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck")) False TapState.Untapped Nothing), [plantedRef "ck"]),
         ("move-to-zone", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "mz") Zone.Exile plainRiders Nothing Nothing (LibraryPlacement.EndChosenBy Nothing) Nothing False), [plantedRef "mz"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing Nothing), [plantedRef "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "la"]),
@@ -1100,7 +1100,7 @@ playerRefPositions =
         ("set-owner", Effect.SetOwner (SetOwner.MkSetOwner (plantedPlayer "sp") (plantedRef "sp")), [plantedPlayer "sp"]),
         ("shuffle", Effect.Shuffle (plantedPlayer "sh"), [plantedPlayer "sh"]),
         ("divide", Effect.Divide (Divide.MkDivide one (plantedRef "dv") (plantedPlayer "dv") (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedPlayer "dv"]),
-        ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck-cards")) False Nothing), [plantedPlayer "ck"]),
+        ("cloak", Effect.Cloak (Cloak.MkCloak (plantedPlayer "ck") (Just (plantedRef "ck-cards")) False TapState.Untapped Nothing), [plantedPlayer "ck"]),
         ("manifestDread", Effect.ManifestDread (ManifestDread.MkManifestDread (plantedPlayer "md") one Nothing), [plantedPlayer "md"]),
         ("choose-group", Effect.ChooseGroup (ChooseGroup.MkChooseGroup Grouping.Sectors (SlotName.MkSlotName (Text.pack "cgp")) Nothing (plantedPlayer "cgp") CardSelection.ByChoice), [plantedPlayer "cgp"]),
         ("choose-permanents", Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents (ChosenPermanents.MkChosenPermanents (Filter.Type.And []) (plantedPlayer "cp") (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty) (SlotName.MkSlotName (Text.pack "cp")) (Just (plantedPlayer "cp-piles")) Nothing False Nothing False), [plantedPlayer "cp", plantedPlayer "cp-piles"]),
@@ -6402,7 +6402,7 @@ effectFilters effect = case effect of
   Effect.Discover (Discover.MkDiscover _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Learn -> []
   -- The move's answer: the cards' ref is read where the move's is.
-  Effect.Cloak (Cloak.MkCloak _ cards _ _) -> frame SourceHostFramed (foldMap objectRefFilters cards)
+  Effect.Cloak (Cloak.MkCloak _ cards _ _ _) -> frame SourceHostFramed (foldMap objectRefFilters cards)
   -- Blight's answer: the count's Filters only.
   Effect.ManifestDread (ManifestDread.MkManifestDread _ quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Venture {} -> []
