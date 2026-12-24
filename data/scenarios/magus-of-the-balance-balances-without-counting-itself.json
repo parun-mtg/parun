@@ -136,7 +136,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Magus of the Balance's ability balances lands, creatures and hands after the Magus is sacrificed",
+  "description": "Magus of the Balance's ability balances lands, hands and creatures after the Magus is sacrificed",
   "note": "The Magus is sacrificed as a cost, so alice has one creature left, keeps it unasked, and bob keeps one of his two.",
   "timeline": [
     {
@@ -188,17 +188,6 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChoosePermanent",
-          "with": "$angel"
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
           "prompt": "ChooseDiscard",
           "with": [
             "$forest"
@@ -206,6 +195,17 @@
         }
       },
       "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$angel"
+        }
+      },
+      "player": "bob",
       "step": "PrecombatMain",
       "turn": 1
     },
