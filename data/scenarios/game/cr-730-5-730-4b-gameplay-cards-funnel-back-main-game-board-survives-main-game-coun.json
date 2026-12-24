@@ -183,9 +183,9 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain#10",
-            "Mountain#11",
-            "Mountain#12"
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5"
           ]
         }
       },

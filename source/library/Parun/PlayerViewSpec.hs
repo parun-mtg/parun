@@ -92,6 +92,7 @@ import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLooker as ExileLooker
 import qualified Parun.Types.Face as Face
@@ -150,11 +151,13 @@ import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Taking as Taking
+import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.When as When
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -1306,6 +1309,100 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "CR 701.24a no card in alice's library carries the id bob holds from last turn's reveal" (filter (\x -> Foldable.elem x (Game.zoneMembers Zone.Library S.alice after)) heldByBob) []
     Spec.assertEqWith s "bob holds the Giant's id from last turn's reveal" heldByBob [giant]
     Spec.assertEqWith s "the Bears no seat saw keeps its id" (Game.zoneOf bears after) (Just Zone.Library)
+  Spec.describe s "CR 701.24a a card another game showed comes out of the next one's shuffle a new object" $ do
+    let -- Every id the seat's view names an arrival by, this game's or an ended one's.
+        arrivalsShown pid gs = do
+          let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
+          GameEvent.Moved m <- fmap LoggedEvent.event (foldMap (Foldable.toList . EndedGame.events) (PlayerView.Type.endedGames view) <> PlayerView.Type.witnessed view)
+          arrived <- Foldable.toList (Moved.arrivals m)
+          pure (arrived, Set.map (Text.unpack . CardName.unwrap) (ProjectedCharacteristics.names (Moved.characteristics m)))
+        namesShown pid gs = foldMap snd (arrivalsShown pid gs)
+        followed pid gs = filter (\(oid, _) -> Foldable.elem oid (Game.zoneMembers Zone.Library pid gs)) (arrivalsShown pid gs)
+        cards n name = replicate n (S.cardSetup name)
+        tapping sources = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) sources)}
+        acting = S.on S.precombatMain
+        answering prompt reply = Move.Answer (Answer.MkAnswer (Text.pack prompt) reply False)
+        shuffling labels = answering "Shuffle" (Reply.Array (fmap (Reply.Text . Text.pack) labels))
+        keeping pid = S.on (Turn.firstPhase False) pid (answering "DeclareMulligan" (Reply.Text (Text.pack "Keep")))
+        numbered name n = fmap (\x -> if x == 1 then name else name <> "#" <> show x) [1 :: Int .. n]
+        inSubgame :: Seq.Seq Timed.Timed -> Seq.Seq Timed.Timed
+        inSubgame = fmap (\timed -> timed {Timed.when = (Timed.when timed) {When.depth = 1}})
+    -- Alice plays an Island in the subgame and has bob draw from an empty
+    -- library, so its final turn shows both cards arriving.
+    Spec.it s "CR 730.5 as a subgame ends" $ do
+      let mine =
+            (S.battlefield S.alice [S.settled "p1" "Plains", S.settled "p2" "Plains"])
+              { Seat.hand = Seq.singleton (S.aliased "shahrazad" (S.cardSetup "Shahrazad")),
+                Seat.library = Seq.fromList (cards 6 "Island" <> cards 1 "Ancestral Recall")
+              }
+          setup = S.board (mine :| [(S.playerSetup S.bob) {Seat.library = Seq.fromList (cards 7 "Mountain")}]) S.alice S.precombatMain
+          opening = S.on (Turn.firstPhase False) S.alice
+          script =
+            S.turn
+              1
+              [ acting S.alice (S.castAction (S.aliasRef "shahrazad") (tapping ["p1", "p2"])),
+                acting S.alice Move.Pass,
+                acting S.alice (answering "RandomFirstPlayer" (Reply.Text (Text.pack "alice")))
+              ]
+              <> inSubgame
+                ( S.turn
+                    1
+                    [ opening (shuffling (numbered "Island" 6 <> ["Ancestral Recall"])),
+                      opening (shuffling (numbered "Mountain" 7)),
+                      keeping S.alice,
+                      keeping S.bob,
+                      acting S.alice (S.playLand (S.namedRef "Island" 1)),
+                      acting S.alice (S.castAction (S.namedRef "Ancestral Recall" 1) Choices.none {Choices.targets = Just [S.seatRef S.bob], Choices.manaSources = Seq.singleton (Just (S.namedRef "Island" 6))}),
+                      acting S.alice Move.Pass
+                    ]
+                )
+              <> S.turn
+                1
+                [ acting S.alice (shuffling (numbered "Island" 6 <> ["Ancestral Recall"])),
+                  acting S.alice (shuffling (numbered "Mountain" 7))
+                ]
+      after <- S.play s registry setup script S.priorityGame
+      Spec.assertEqWith s "no card in alice's library carries an id the subgame showed her" (followed S.alice after) []
+      Spec.assertEqWith s "the subgame showed her both cards arriving" (Set.isSubsetOf (Set.fromList ["Island", "Ancestral Recall"]) (namesShown S.alice after)) True
+      Spec.assertEqWith s "and both are in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 7
+    -- The Forest goes under the opening hand, so it is still in the library.
+    Spec.it s "CR 728.2 as a game restarts" $ do
+      let mine =
+            (S.battlefield S.alice [(S.settled "karn" "Karn Liberated") {Placement.counters = Map.singleton CounterKind.Loyalty 14}])
+              { Seat.hand = Seq.singleton (S.aliased "forest" (S.cardSetup "Forest")),
+                Seat.library = Seq.fromList (cards 8 "Island")
+              }
+          setup = S.board (mine :| [(S.playerSetup S.bob) {Seat.library = Seq.fromList (cards 8 "Mountain")}]) S.alice S.precombatMain
+          opening = S.on (Turn.firstPhase False) S.alice
+          script =
+            S.turn
+              1
+              [ acting S.alice (S.playLand (S.aliasRef "forest")),
+                acting S.alice (S.activateAbility (S.aliasRef "karn") 2 Choices.none),
+                acting S.alice Move.Pass,
+                opening (shuffling (numbered "Island" 8 <> ["Forest", "Karn Liberated"])),
+                opening (shuffling (numbered "Mountain" 8)),
+                keeping S.alice,
+                keeping S.bob
+              ]
+      after <- S.play s registry setup script S.priorityGame
+      Spec.assertEqWith s "no card in alice's library carries an id the restarted game showed her" (followed S.alice after) []
+      Spec.assertEqWith s "the restarted game showed her the Forest arriving" (Set.member "Forest" (namesShown S.alice after)) True
+      Spec.assertEqWith s "and it is in her library, under the hand she drew" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
+    -- The Giant never leaves alice's library: revealed there before the restart,
+    -- it is last into the new one, under the hand she draws.
+    Spec.it s "CR 728.2 as a game restarts, from a library that showed it" $ do
+      mountain <- S.printingOf s registry "Mountain"
+      giantCard <- S.printingOf s registry "Hill Giant"
+      let stocked pid gs = Foldable.foldl' (\g _ -> snd (S.addLibraryCard mountain pid g)) gs [1 :: Int .. 7]
+          (giant, built) = S.addLibraryCard giantCard S.alice (stocked S.bob (stocked S.alice (Setup.emptyGame S.bothPlayers)))
+          after = S.runPure S.identityAnswer built (Event.reveal RevealCause.Ordinary S.alice giant >> Setup.restartGame S.performer Set.empty S.alice)
+          heldByBob = do
+            GameEvent.Revealed r <- fmap LoggedEvent.event (foldMap (Foldable.toList . EndedGame.events) (PlayerView.Type.endedGames (PlayerView.viewFor (Viewpoint.Seat S.bob) after)))
+            pure (Revealed.card r)
+      Spec.assertEqWith s "no card in alice's library carries the id bob holds from the restarted game's reveal" (filter (\x -> Foldable.elem x (Game.zoneMembers Zone.Library S.alice after)) heldByBob) []
+      Spec.assertEqWith s "bob holds the Giant's id from that reveal" heldByBob [giant]
+      Spec.assertEqWith s "and one card is left in her library" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 1
   Spec.describe s "CR 400.2 / 400.7 another seat's hand shows the cards seen in it earlier" $ do
     let blue = ManaType.Colored Color.Blue
         cardNamed = CardName.MkCardName . Text.pack

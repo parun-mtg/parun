@@ -607,10 +607,10 @@
             "Mox Jet#2",
             "Mox Jet#3",
             "Mox Jet#4",
-            "Mountain#7",
-            "Mountain#8",
-            "Mountain#9",
-            "Mountain#10",
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
             "Jeweled Bird"
           ]
         }
@@ -624,16 +624,16 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain#11",
-            "Mountain#12",
-            "Mountain#13",
-            "Mountain#14",
-            "Mountain#15",
-            "Mountain#16",
-            "Mountain#17",
-            "Mountain#18",
-            "Mountain#19",
-            "Mountain#21"
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10"
           ]
         }
       },

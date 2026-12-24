@@ -466,20 +466,19 @@ ruleSpec s registry = Spec.describe s "Rules" $ do
             }
         after = snd (Engine.runGamePure restartAnswer gStart Engine.priorityLoop)
         -- The Servant's BATTLEFIELD incarnation: the cast minted new ids at
-        -- each hop (CR 400.7), so `handId` is not it. startGameFromCards keeps
-        -- the id it rebuilds, so this same id is what to look for afterwards.
+        -- each hop (CR 400.7), so `handId` is not it. The restart's shuffle
+        -- mints another (CR 701.24a), so alice's library is searched by card.
         entered = Set.toList (Set.difference (GameState.battlefield painted) (GameState.battlefield bulked))
+        inLibrary obj = filter (\x -> Object.source x == Object.source obj) (Maybe.mapMaybe (\x -> Game.lookupObject x after) (Game.zoneMembers Zone.Library S.alice after))
     case entered of
-      [servantId] -> case (Game.lookupObject servantId gStart, Game.lookupObject servantId after) of
+      [servantId] -> case fmap (\x -> (x, inLibrary x)) (Game.lookupObject servantId gStart) of
         -- The discriminator: the Servant really did make a CR 614.1c choice
-        -- going in, and the object that carried it is still the same object,
-        -- sitting in a library, coming out.
-        (Just before, Just rebuilt) -> do
+        -- going in, and it is the one Servant, sitting in a library, coming out.
+        Just (before, [rebuilt]) -> do
           Spec.assertBool s (not (Map.null (ObjectChoices.colors (Object.chosen before)))) "CR 614.1c: the cast Servant chose a colour as it entered"
-          Spec.assertEqWith s "CR 728.2: the rebuilt Servant is the same object, in a library" (Object.zone rebuilt) Zone.Library
           Spec.assertEqWith s "CR 400.7: the Servant in the library forgot the colour it chose" (ObjectChoices.colors (Object.chosen rebuilt)) Map.empty
-        (_, Nothing) -> Spec.assertFailure s "the opening draw took the Servant out of the library; raise alice's pool"
-        _ -> Spec.assertFailure s "the fixture lost the Servant before the restart"
+        Just _ -> Spec.assertFailure s "the opening draw took the Servant out of the library; raise alice's pool"
+        Nothing -> Spec.assertFailure s "the fixture lost the Servant before the restart"
       _ -> Spec.assertFailure s "Painter's Servant did not reach the battlefield"
     Spec.assertEqWith s "CR 728.2: the restart really ran (the battlefield is empty)" (Set.null (GameState.battlefield after)) True
     Spec.assertEqWith s "the game did not end, so the rebuild is the live state" (GameState.result after) Nothing

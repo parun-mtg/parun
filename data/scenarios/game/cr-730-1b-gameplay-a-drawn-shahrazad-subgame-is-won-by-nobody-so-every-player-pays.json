@@ -222,12 +222,12 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
             "Mountain#4",
             "Mountain#5",
-            "Mountain#6",
-            "Mountain#7",
-            "Mountain#8",
-            "Mountain#9"
+            "Mountain#6"
           ]
         }
       },
@@ -240,10 +240,10 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain#10",
-            "Mountain#11",
-            "Mountain#12",
-            "Mountain#13"
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4"
           ]
         }
       },

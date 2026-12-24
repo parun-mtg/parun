@@ -236,10 +236,10 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain#7",
-            "Mountain#8",
-            "Mountain#9",
-            "Mountain#10"
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4"
           ]
         }
       }
@@ -252,14 +252,14 @@
         "Answer": {
           "prompt": "Shuffle",
           "with": [
-            "Mountain#11",
-            "Mountain#12",
-            "Mountain#13",
-            "Mountain#14",
-            "Mountain#15",
-            "Mountain#16",
-            "Mountain#17",
-            "Mountain#18"
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8"
           ]
         }
       }
@@ -329,12 +329,12 @@
           "player": "alice",
           "zone": "Library",
           "is": [
-            "Mountain",
             "Mountain#2",
             "Mountain#3",
             "Mountain#4",
             "Mountain#5",
-            "Mountain#6"
+            "Mountain#6",
+            "Mountain#7"
           ]
         }
       }
@@ -349,10 +349,10 @@
           "player": "bob",
           "zone": "Library",
           "is": [
-            "Mountain#7",
             "Mountain#8",
             "Mountain#9",
-            "Mountain#10"
+            "Mountain#10",
+            "Mountain#11"
           ]
         }
       }
@@ -367,7 +367,7 @@
           "player": "carol",
           "zone": "Library",
           "is": [
-            "Mountain#11",
+            "Mountain",
             "Mountain#12",
             "Mountain#13",
             "Mountain#14",

@@ -174,9 +174,13 @@ data Object = MkObject
     -- window when the card changes zones.
     revealed :: Set.Set RevealWindow.RevealWindow,
     -- | CR 701.24a: whether this object's id has reached a seat -- a reveal or
-    -- look of it, or a view showing it atop its library -- so a shuffle
+    -- look of it, a view showing it atop its library, or its place in a game
+    -- it came from (Parun.Engine.Setup.toLibraryCard) -- so a shuffle
     -- re-mints it (Parun.Engine.Event.Reveal.forgetShown) and no seat can
     -- follow it through.
+    --
+    -- Not implemented: marking a card every player saw move into a library
+    -- (#15822).
     --
     -- Per-incarnation: reset by newIncarnation (CR 400.7), the new object's id
     -- having reached no one.
