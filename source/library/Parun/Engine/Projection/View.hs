@@ -1578,9 +1578,10 @@ applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b / 205.1a's set: every copied subtype of the clause's own families
   -- goes and the clause's come in, so a Food is no Treasure
   -- (shelob-child-of-ungoliant-s-copy-of-goldhound-is-a-food-and-no-treasure).
-  -- Over creature types, CR 707.9d strips the abilities that would define them: changeling (CR 702.73a), which the same scenario
-  -- proves (Avian Changeling), and a characteristic-defining static ability,
-  -- which data/scenarios/'s
+  -- Over creature types, CR 707.9d strips the abilities that would define them:
+  -- changeling (CR 702.73a), which
+  -- dino-dna-copies-drop-the-copied-land-type-and-changeling proves, and a
+  -- characteristic-defining static ability, which
   -- the-scarab-god-s-copies-of-stonework-packbeast-and-mistform-ultimus-are-only-zombies
   -- proves.
   CopyException.SetSubtypes subtypes ->
