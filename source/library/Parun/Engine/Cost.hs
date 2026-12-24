@@ -50,6 +50,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -9233,14 +9234,16 @@ bindsNothing = Payment.Paid Map.empty
 -- Parun.Engine.Resolve.clauseIsInert asks exactly that -- a present key naming
 -- nobody would make the clause look answerable and raise its CR 603.5 offer.
 bindExiled :: Seq.Seq ObjectId.ObjectId -> Payment.Payment
-bindExiled arrived = case Foldable.toList arrived of
-  [] -> bindsNothing
-  ids -> Payment.Paid (Binding.paidObjects Binding.exiledCard (Set.fromList (fmap Recipient.ToObject ids)))
+bindExiled = bindArrivals Binding.exiledCard . Foldable.toList
 
 -- CR 400.7j: the payment binding `slot` to the arrivals a later instruction can
 -- still find, those in a PUBLIC zone, and bindExiled's empty arrival otherwise.
 bindFindable :: (Foldable.Foldable t) => SlotName.SlotName -> GameState.GameState -> t ObjectId.ObjectId -> Payment.Payment
-bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHiddenZone . Object.zone) (Game.lookupObject a gs)) (Foldable.toList arrived) of
+bindFindable slot gs arrived = bindArrivals slot (filter (\a -> maybe False (not . Game.isHiddenZone . Object.zone) (Game.lookupObject a gs)) (Foldable.toList arrived))
+
+-- The binding bindExiled and bindFindable make, of arrivals already picked.
+bindArrivals :: SlotName.SlotName -> [ObjectId.ObjectId] -> Payment.Payment
+bindArrivals slot arrived = case arrived of
   [] -> bindsNothing
   ids -> Payment.Paid (Binding.paidObjects slot (Set.fromList (fmap Recipient.ToObject ids)))
 
@@ -10809,8 +10812,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Bruvac the Grandiloquent sees a cost's mill exactly as it sees a
   -- resolution's.
   --
-  -- Binds Binding.milledCard off what ARRIVED, DiscardThis's posture: Charmed
-  -- Pendant's "the milled card" (CR 701.17c).
+  -- Binds Binding.milledCard off what ARRIVED, a card revealed on its way into a
+  -- library included, as Effect.Mill's slot does
+  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md):
+  -- Charmed Pendant's "the milled card".
   --
   -- CR 406.2: an exile instead is no mill, so it goes around that funnel as ONE
   -- move of the top `n`, millFrom's batch. Binds Binding.exiledCard off what
@@ -10820,7 +10825,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.MoveTopOfLibrary move
     | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
         arrived <- Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move)
-        State.gets (\after -> bindFindable Binding.milledCard after arrived)
+        State.gets (\after -> bindArrivals Binding.milledCard (filter (Count.findableAfterMove after) arrived))
     | otherwise -> do
         gs <- State.get
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)

@@ -3,6 +3,7 @@
 module Parun.Types.Milled where
 
 import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -30,6 +31,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- or more cards are milled" reads as a single event (TriggerCondition.Mills).
 data Milled = MkMilled
   { player :: PlayerId.PlayerId,
-    cards :: Seq.Seq ObjectId.ObjectId
+    cards :: Seq.Seq ObjectId.ObjectId,
+    -- | CR 701.20a: which of `cards` were revealed as they were milled. Said here
+    -- because a card put back into the library it left logs no Moved to say it.
+    revealed :: Set.Set ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

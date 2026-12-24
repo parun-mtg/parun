@@ -1274,11 +1274,13 @@ combatDamagerOn board victim event = case event of
 
 -- CR 701.17a: the milled cards the trigger admits, none when it names another
 -- miller. Each is read where it landed (CR 701.17c), or through CR 608.2h's last
--- known information once it has moved on, a Discards' card's reading.
+-- known information once it has moved on, a Discards' card's reading, and one put
+-- unrevealed into a library answers no characteristic (Count.answersOf): the
+-- scenario glowing-one-gains-nothing-for-a-milled-card-yawgmoths-testament-hid.
 admittedMilled :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> MillTrigger.MillTrigger -> Milled.Milled -> Seq.Seq ObjectId.ObjectId
 admittedMilled gs bearer you t milled =
   let named = Foldable.all (\relation -> PlayerRelation.holds (Game.teams gs) relation you (Milled.player milled)) (MillTrigger.player t)
-      admits card = maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view (MillTrigger.filter t)) (Projection.viewWithLastKnown card gs card)
+      admits card = Count.answersOf gs (MillTrigger.filter t) card && maybe False (\view -> Filter.matches (Projection.sourceContext gs (Just you) bearer) view (MillTrigger.filter t)) (Projection.viewWithLastKnown card gs card)
    in if named then Seq.filter admits (Milled.cards milled) else Seq.empty
 
 -- What eventBindings stamps for a Mills, each guaranteed given a match.

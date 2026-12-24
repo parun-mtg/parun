@@ -2,6 +2,7 @@
 
 module Parun.Codec.Milled where
 
+import qualified Data.Set as Set
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
 import qualified Parun.JsonCodec.Codec as Codec
@@ -17,3 +18,4 @@ codec =
     Milled.MkMilled
       <$> Fields.required "player" PlayerId.codec Milled.player
       <*> Fields.required "cards" (Common.seq ObjectId.codec) Milled.cards
+      <*> Fields.defaulted "revealed" Set.empty (Common.set ObjectId.codec) Milled.revealed

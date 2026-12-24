@@ -1544,7 +1544,7 @@ representativeEvents cond =
                   noTable (discarded DiscardCause.Ordinary (Just (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) Nothing)
                     :| [noTable (discarded DiscardCause.Ordinary (Just (KeywordCost.ManaCostReducedBy (ManaCost.MkManaCost []))) (Just 2))]
         -- CR 701.17a's own event, one card milled.
-        TriggerCondition.Mills _ -> one (GameEvent.Milled (Milled.MkMilled S.bob (Seq.singleton arrived)))
+        TriggerCondition.Mills _ -> one (GameEvent.Milled (Milled.MkMilled S.bob (Seq.singleton arrived) Set.empty))
         -- The ordinal matches the condition's own, so the event is one this
         -- condition genuinely admits -- an event it rejected would pin nothing,
         -- eventBindings being consulted only for a match.

@@ -695,7 +695,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.Milled (Milled.MkMilled (PlayerId.MkPlayerId 1) (Seq.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 4])))
+      (GameEvent.Milled (Milled.MkMilled (PlayerId.MkPlayerId 1) (Seq.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 4]) Set.empty))
       " {\"type\":\"Milled\",\"value\":{\"player\":1,\"cards\":[3,4]}} "
   -- CR 603.2. The action and the acting player, and nothing else: each action's
   -- own rule names the player and no object.
