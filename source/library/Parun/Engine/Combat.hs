@@ -2250,7 +2250,12 @@ switchBlockers first second gs =
       onFirst = blockersOf first gs
       onSecond = blockersOf second gs
       candidates = Set.toList (Set.union onFirst onSecond)
-      couldBlock blocker attacker = pairAllowed candidates [first, second] blocker attacker gs
+      -- canBlock is the blocker's own half, exchangeBlocks' reading:
+      -- data/scenarios/combat-cost/cr-509-1b-a-blocker-that-can-t-block-any-more-is-not-switched.json
+      -- proves it.
+      couldBlock blocker attacker =
+        maybe False (\pid -> canBlock pid blocker gs) (Projection.controllerOf blocker gs)
+          && pairAllowed candidates [first, second] blocker attacker gs
       board = Snapshot.whole gs
       most =
         Map.unionsWith

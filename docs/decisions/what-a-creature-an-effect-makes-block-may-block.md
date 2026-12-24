@@ -23,8 +23,8 @@
   506.4b lets stay blocking but nothing lets begin to block.
 - **Site**: `Parun.Engine.Combat`'s `blockAttacker` and `switchBlockers`.
   `data/scenarios/combat-cost/`'s
-  `cr-509-1b-a-switch-that-would-leave-charging-rhino-blocked-by-two-moves-nobody.json`
-  and
+  `cr-509-1b-a-switch-that-would-leave-charging-rhino-blocked-by-two-moves-nobody.json`,
+  `cr-509-1b-a-blocker-that-can-t-block-any-more-is-not-switched.json` and
   `cr-702-111b-a-switch-that-would-leave-a-menace-attacker-blocked-by-one-moves-nobody.json`;
   `data/scenarios/false-orders/`'s
   `cr-509-3a-false-orders-has-its-target-block-an-attacker-it-could-block.json`,
