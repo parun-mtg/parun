@@ -196,6 +196,7 @@ import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForEachNumber as ForEachNumber
 import qualified Parun.Types.ForbidAttack as ForbidAttack
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
+import qualified Parun.Types.Foreseen as Foreseen
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.FromOutsideTheGame as FromOutsideTheGame
 import qualified Parun.Types.FromReference as FromReference
@@ -4692,7 +4693,7 @@ framedByRetargets live bindings context =
               Just obj -> not (Foldable.null (copyRetargets (Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf original gs)) original gs [candidate]))
    in context {Filter.slotCouldTarget = \slot candidate -> Foldable.any (couldTarget candidate) (Map.findWithDefault Set.empty slot objects)}
 
--- CR 701.8a: the objects this effect destroys, as its reference names them --
+-- CR 701.8a / 608.2c: what this effect does toward what its spell destroys --
 -- what Parun.Engine.Resolve.wouldDestroyOf reads off a spell for
 -- Filter.WouldDestroy. Nothing for every other instruction, a destruction nested
 -- inside another one included: Equinox's rulings (2004-10-04) count neither an
@@ -4702,9 +4703,9 @@ framedByRetargets live bindings context =
 -- Casing on Effect here is a CLASSIFICATION, Parun.Engine.ManaAbility's posture:
 -- every arm answers the one question in the type.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every atom judged by someone reading it.
-destroyedRef :: Effect.Effect card ability -> Maybe ObjectRef.ObjectRef
-destroyedRef effect = case effect of
-  Effect.Destroy d -> Just (Destroy.ref d)
+foreseen :: Effect.Effect card ability -> Maybe (Foreseen.Foreseen ability)
+foreseen effect = case effect of
+  Effect.Destroy d -> Just (Foreseen.Destroys (Destroy.ref d))
   Effect.Abandon {} -> Nothing
   Effect.ActivateManaAbilities {} -> Nothing
   Effect.Adapt {} -> Nothing
@@ -4733,7 +4734,7 @@ destroyedRef effect = case effect of
   Effect.Bid {} -> Nothing
   Effect.BindAmount {} -> Nothing
   Effect.BindLeaders {} -> Nothing
-  Effect.BindObjects {} -> Nothing
+  Effect.BindObjects bind -> Just (Foreseen.Names bind)
   Effect.BindPlayers {} -> Nothing
   Effect.Blight {} -> Nothing
   Effect.BlockAttacker {} -> Nothing
@@ -4829,7 +4830,7 @@ destroyedRef effect = case effect of
   Effect.Meld {} -> Nothing
   Effect.Mentor {} -> Nothing
   Effect.Mill {} -> Nothing
-  Effect.ModifyTarget {} -> Nothing
+  Effect.ModifyTarget modify -> Just (Foreseen.Modifies modify)
   Effect.MoveCounters {} -> Nothing
   Effect.MoveMana {} -> Nothing
   Effect.MoveToZone {} -> Nothing

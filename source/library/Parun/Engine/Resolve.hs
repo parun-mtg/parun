@@ -43,6 +43,7 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Resolve.Arms.Damage as Arms.Damage
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
 import qualified Parun.Engine.Resolve.Slots as Slots
@@ -56,6 +57,7 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
+import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
@@ -71,6 +73,7 @@ import qualified Parun.Types.ExilePlayPermission as ExilePlayPermission
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Feasibility as Feasibility
+import qualified Parun.Types.Foreseen as Foreseen
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -85,6 +88,7 @@ import qualified Parun.Types.MayPass as MayPass
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
+import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -1200,10 +1204,17 @@ gateHolds controller resolving source chosen bindings clause = case Clause.condi
 -- 2004-10-04). So a spell CR 608.2b would remove destroys nothing (kept
 -- because the CR states it: no test observes it); only a
 -- clause with no "may", "or", payment or "if you do" counts, its printed "if"
--- asked now; and only a top-level destroy (Slots.destroyedRef) whose reference
--- needs no choice (Slots.namesWithoutChoice), against the targets still legal.
--- An indestructible permanent it names is not destroyed (CR 702.12b); one with a
--- regeneration shield would be (CR 701.19a).
+-- asked at its turn; and only a top-level destroy (Slots.foreseen) whose
+-- reference needs no choice (Slots.namesWithoutChoice), against the targets still
+-- legal. An indestructible permanent it names is not destroyed (CR 702.12b); one
+-- with a regeneration shield would be (CR 701.19a).
+--
+-- Each destroy is judged on the board the spell's own instructions before it
+-- leave (CR 608.2c), carried out on a copy where they modify permanents or name
+-- them without a choice: the scenarios
+-- equinox-counters-a-spell-that-takes-indestructible-away-before-destroying-the-land,
+-- equinox-lets-resolve-a-spell-that-gives-the-land-indestructible-before-its-sweep
+-- and equinox-counters-a-spell-that-names-what-it-destroys-first prove it.
 --
 -- Unprinted: an activated or triggered ability as the candidate answers
 -- nothing. Scryfall o:"would destroy", 2026-12-20, finds Equinox alone, whose
@@ -1223,13 +1234,23 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
             unconditional clause = case Clause.optionality clause of
               Optionality.Mandatory -> Maybe.isNothing (Clause.orElse clause) && Maybe.isNothing (Clause.payGate clause) && Maybe.isNothing (Clause.ifTaken clause)
               Optionality.Optional _ _ -> False
-            destroys (mi, mode) clause =
-              let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) legal
-                  gated = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere gs) (Slots.effectContext gs oid controller oid legalHere bindings) gs oid) (Clause.condition clause)
+            -- CR 608.2c: the legal targets, and whatever a clause before named.
+            named board = Map.union legal (Binding.targetsOf (Slots.slotBindings oid board))
+            carriedOut (board, doomed) ((mi, mode), clause) =
+              let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (named board)
+                  gated = Foldable.all (Condition.holds (Projection.viewWithLastKnownAnywhere board) (Slots.effectContext board oid controller oid legalHere (Slots.slotBindings oid board)) board oid) (Clause.condition clause)
                in if unconditional clause && gated
-                    then Foldable.concatMap (Slots.objectRefObjects legalHere oid controller oid gs) (filter Slots.namesWithoutChoice (Maybe.mapMaybe Slots.destroyedRef (Foldable.toList (Clause.effects clause))))
-                    else []
-         in Event.doomedAmong gs gs . filter (\x -> Set.member x (GameState.battlefield gs)) $ ListUtils.nubOrd (Foldable.concatMap (\m -> Foldable.concatMap (destroys m) (Mode.clauses (snd m))) (Slots.modesOf oid gs))
+                    then Foldable.foldl' (instruction mi mode) (board, doomed) (Clause.effects clause)
+                    else (board, doomed)
+            instruction mi mode (board, doomed) effect =
+              let legalHere = Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (named board)
+                  objects ref = if Slots.namesWithoutChoice ref then Slots.objectRefObjects legalHere oid controller oid board ref else []
+               in case Slots.foreseen effect of
+                    Nothing -> (board, doomed)
+                    Just (Foreseen.Destroys ref) -> (board, doomed <> Event.doomedAmong board board (filter (\x -> Set.member x (GameState.battlefield board)) (objects ref)))
+                    Just (Foreseen.Modifies modify) -> (Arms.Damage.modified oid oid controller legalHere modify (objects (ModifyTarget.ref modify)) board, doomed)
+                    Just (Foreseen.Names bind) -> (Common.objectsBound oid (Just (BindObjects.slot bind)) (objects (BindObjects.objects bind)) board, doomed)
+         in ListUtils.nubOrd . snd $ Foldable.foldl' carriedOut (gs, []) (Foldable.concatMap (\m -> fmap ((,) m) (Foldable.toList (Mode.clauses (snd m)))) (Slots.modesOf oid gs))
   _ -> []
 
 -- CR 608.2d: which branch of an either-or clause pair happens -- Twiddle's "you
