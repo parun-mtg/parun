@@ -531,6 +531,7 @@ withMenace oid gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.AtCleanup,
             ContinuousEffect.modification = Modification.GainKeyword Keyword.Menace,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}

@@ -857,6 +857,7 @@ giveControl oid pid gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.AtCleanup,
             ContinuousEffect.modification = Modification.SetController pid,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
           }
       settle o = o {Object.sickness = Sickness.Settled pid}
@@ -936,6 +937,7 @@ withEffectAt oid ts m gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.AtCleanup,
             ContinuousEffect.modification = m,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
           }
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs)}}
@@ -953,6 +955,7 @@ withEffectFromAt src oid ts m gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.AtCleanup,
             ContinuousEffect.modification = m,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
           }
    in gs {GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs)}}

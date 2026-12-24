@@ -409,10 +409,9 @@ data Modification ability
     -- NULLARY and MUTUAL: the two sides are the effect's own affected set, which
     -- CR 611.2c froze to exactly two ids at resolution, so one continuous effect
     -- with one timestamp produces both rewrites and neither can be applied twice
-    -- or half-undone. Parun.Engine.Projection.exchangePartner is what reads the
-    -- other side out of that set, which is why this arm carries no ObjectId of
-    -- its own -- one that did would need two effects, and CR 613.7a would then
-    -- have two timestamps to order.
+    -- or half-undone. What each side receives is in the stored effect's
+    -- ContinuousEffect.textBoxes, taken as it began
+    -- (Parun.Engine.Projection.exchangedTextBoxes).
     --
     -- Layer 3 and not layer 1: CR 612.5 replaces the RULES TEXT alone, where a
     -- copy effect (CR 707) would take the name, types and P/T with it. So a

@@ -2219,6 +2219,8 @@ library
     Parun.Codec.TeamIdSpec
     Parun.Codec.Teams
     Parun.Codec.TeamsSpec
+    Parun.Codec.TextBox
+    Parun.Codec.TextBoxSpec
     Parun.Codec.TextWord
     Parun.Codec.TextWordSpec
     Parun.Codec.TheseDiscard
@@ -4196,6 +4198,7 @@ library
     Parun.Types.TargetStance
     Parun.Types.TeamId
     Parun.Types.Teams
+    Parun.Types.TextBox
     Parun.Types.TextWord
     Parun.Types.TheseDiscard
     Parun.Types.Threshold

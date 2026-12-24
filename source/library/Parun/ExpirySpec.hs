@@ -118,6 +118,7 @@ effectWith expiry gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = expiry,
             ContinuousEffect.modification = Modification.GainKeyword Keyword.Flying,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton effectTarget)
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}
@@ -372,6 +373,7 @@ whileEffect src target you gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.Type.While (While.MkWhile you S.youControlSource Nothing WhileLimit.Unlimited),
             ContinuousEffect.modification = Modification.SetController you,
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton target)
           }
    in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}

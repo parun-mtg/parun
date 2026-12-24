@@ -297,23 +297,22 @@ playersInScope source reach perspective gs scope = case scope of
 -- than beside it so that Parun.Engine.Projection goes on never seeing
 -- Parun.Types.PlayerEffect; the one accessor both share is
 -- Projection.copiableSnapshotOf, which is also where CR 709.5's copied halves
--- are forked out for every reader at once. Read off Game.textBoxHolderOf
--- first, for CR 612.5, as staticAbilitiesOf is. CR 612.6's full text is the
--- other way the list changes hands, read off Projection.fullTextOf as
+-- are forked out for every reader at once. Read off
+-- Projection.carriedOrFaceOf, for CR 612.5, as staticAbilitiesOf is. CR 612.6's
+-- full text is the other way the list changes hands, read off Projection.fullTextOf as
 -- Projection.ruleAbilitiesOf reads it; Parun.ProjectionSpec's "CR 612.6 the
 -- Shapeshifter as Gnat Miser cuts bob's maximum hand size" proves it.
 playerAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility]
 playerAbilitiesOf carrier gs =
-  let oid = Game.textBoxHolderOf carrier gs
-   in case Projection.fullTextOf carrier gs of
-        Just pc -> PC.playerAbilities pc
-        Nothing -> case Projection.carriedOrFaceOf carrier oid gs of
-          Right snapshot -> PC.playerAbilities snapshot
-          -- CR 709.5: a copy of a Room reads the copied card's halves against its OWN
-          -- designations, which Game.faceOf already does, so it lands here --
-          -- Projection.copiableSnapshotOf answering Nothing is what puts it here, the
-          -- fork being made once for all six readers rather than per reader.
-          Left printed -> foldMap Face.playerAbilities printed
+  case Projection.fullTextOf carrier gs of
+    Just pc -> PC.playerAbilities pc
+    Nothing -> case Projection.carriedOrFaceOf carrier gs of
+      Right snapshot -> PC.playerAbilities snapshot
+      -- CR 709.5: a copy of a Room reads the copied card's halves against its OWN
+      -- designations, which Game.faceOf already does, so it lands here --
+      -- Projection.copiableSnapshotOf answering Nothing is what puts it here, the
+      -- fork being made once for all six readers rather than per reader.
+      Left printed -> foldMap Face.playerAbilities printed
 
 -- One object's rows, each ability stamped and read through `changes`,
 -- CR 612.1's word swap over the text it is printed in -- none for a

@@ -354,6 +354,7 @@ moveToughness oid delta gs =
             ContinuousEffect.timestamp = ts,
             ContinuousEffect.expiry = Expiry.Type.Never,
             ContinuousEffect.modification = Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Quantity.Type.Literal 0) (Quantity.Type.Literal delta)),
+            ContinuousEffect.textBoxes = Nothing,
             ContinuousEffect.affected = Affected.TheseObjects (Set.singleton oid)
           }
    in gs2 {GameState.stored = (GameState.stored gs2) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs2)}}

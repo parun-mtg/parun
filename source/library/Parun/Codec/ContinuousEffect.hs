@@ -8,8 +8,10 @@ import qualified Parun.Codec.Expiry as Expiry
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.Modification as Modification
 import qualified Parun.Codec.ObjectId as ObjectId
+import qualified Parun.Codec.TextBox as TextBox
 import qualified Parun.Codec.Timestamp as Timestamp
 import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 
@@ -30,3 +32,4 @@ codec cardCodec =
       <*> Fields.required "expiry" Expiry.codec ContinuousEffect.expiry
       <*> Fields.required "modification" (Modification.codec (GrantedAbility.codec cardCodec)) ContinuousEffect.modification
       <*> Fields.required "affected" Affected.codec ContinuousEffect.affected
+      <*> Fields.defaulted "textBoxes" Nothing (Common.maybe (Common.naturalMap ObjectId.codec TextBox.codec)) ContinuousEffect.textBoxes

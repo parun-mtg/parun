@@ -2602,6 +2602,7 @@ exchangeControl resolving source controller legal sides =
                 -- Legerdemain).
                 ContinuousEffect.expiry = Expiry.Type.Never,
                 ContinuousEffect.modification = Modification.SetController pid,
+                ContinuousEffect.textBoxes = Nothing,
                 ContinuousEffect.affected = Affected.TheseObjects (Set.fromList oids)
               }
        in gs1

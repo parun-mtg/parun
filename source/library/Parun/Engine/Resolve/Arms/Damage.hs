@@ -482,6 +482,7 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
                             ContinuousEffect.timestamp = ts,
                             ContinuousEffect.expiry = expiry,
                             ContinuousEffect.modification = m,
+                            ContinuousEffect.textBoxes = Projection.exchangedTextBoxes m objs g,
                             ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (Affected.Matching . Common.liveClass legal resolving controller source gs) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
@@ -544,6 +545,7 @@ changeText resolving source controller legal (ChangeText.MkChangeText families f
                       ContinuousEffect.timestamp = ts,
                       ContinuousEffect.expiry = expiry,
                       ContinuousEffect.modification = Modification.ChangeWord (ChangeWord.MkChangeWord from to),
+                      ContinuousEffect.textBoxes = Nothing,
                       ContinuousEffect.affected = Affected.TheseObjects (Set.singleton target)
                     }
              in gs1 {GameState.stored = (GameState.stored gs1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored gs1)}}

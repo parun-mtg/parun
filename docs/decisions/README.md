@@ -176,6 +176,7 @@ exist and on an entry the index misses.
 - [What moved a madness card](what-moved-a-madness-card.md)
 - [Whether a lingering static effect's set is fixed as its permanent leaves](whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md)
 - [Which creatures are "those creatures" after a forced attack on a class](which-creatures-are-those-creatures-after-a-forced-attack-on-a-class.md)
+- [An exchanged text box stays as the exchange took it](an-exchanged-text-box-stays-as-the-exchange-took-it.md)
 - [What a gift does after a text change swaps its creature type](what-a-gift-does-after-a-text-change-swaps-its-creature-type.md)
 - [Which timestamp the suspected designation's abilities have](which-timestamp-the-suspected-designations-abilities-have.md)
 - [Whose cards Yawgmoth's Testament sends from exile to the library](whose-cards-yawgmoths-testament-sends-from-exile-to-the-library.md)

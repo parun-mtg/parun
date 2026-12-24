@@ -321,6 +321,7 @@ amass settle pid source resolving kind n = do
                       ContinuousEffect.timestamp = ts,
                       ContinuousEffect.expiry = Expiry.Never,
                       ContinuousEffect.modification = Modification.CreatureSubtype ChangeMode.InAddition subtype,
+                      ContinuousEffect.textBoxes = Nothing,
                       ContinuousEffect.affected = Affected.TheseObjects (Set.singleton chosen)
                     }
             State.put gs3 {GameState.stored = (GameState.stored gs3) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored gs3)}}

@@ -4643,6 +4643,7 @@ installPermissionTypes permission spell gs =
                   ContinuousEffect.timestamp = ts,
                   ContinuousEffect.expiry = Expiry.Never,
                   ContinuousEffect.modification = Modification.CreatureSubtype ChangeMode.InAddition subtype,
+                  ContinuousEffect.textBoxes = Nothing,
                   ContinuousEffect.affected = Affected.TheseObjects (Set.singleton spell)
                 }
          in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = effect : StoredEffects.continuousEffects (GameState.stored g1)}}

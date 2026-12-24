@@ -2,11 +2,13 @@
 
 module Parun.Types.ContinuousEffect where
 
+import qualified Data.Map.Strict as Map
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 
 -- | A stored continuous effect (CR 611.2), held in StoredEffects.continuousEffects.
@@ -37,6 +39,9 @@ data ContinuousEffect card = MkContinuousEffect
     timestamp :: Timestamp.Timestamp,
     expiry :: Expiry.Expiry,
     modification :: Modification.Modification (GrantedAbility.GrantedAbility card),
-    affected :: Affected.Affected
+    affected :: Affected.Affected,
+    -- | CR 612.5: the text box an exchange puts on each of its two objects, as
+    -- it was when the effect began; Nothing for every other effect.
+    textBoxes :: Maybe (Map.Map ObjectId.ObjectId TextBox.TextBox)
   }
   deriving (Eq, Ord, Show)
