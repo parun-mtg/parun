@@ -16,6 +16,7 @@ codec =
       Arm.nullary "Chosen" SourcePlayer.Chosen,
       Arm.payload "LastChoseWord" Common.natural SourcePlayer.LastChoseWord (\x -> case x of SourcePlayer.LastChoseWord n -> Just n; _ -> Nothing),
       Arm.nullary "Defending" SourcePlayer.Defending,
+      Arm.nullary "Attacking" SourcePlayer.Attacking,
       Arm.nullary "AttackedThisTurn" SourcePlayer.AttackedThisTurn
     ]
 
@@ -26,4 +27,5 @@ tagOf x = case x of
   SourcePlayer.Chosen -> "Chosen"
   SourcePlayer.LastChoseWord _ -> "LastChoseWord"
   SourcePlayer.Defending -> "Defending"
+  SourcePlayer.Attacking -> "Attacking"
   SourcePlayer.AttackedThisTurn -> "AttackedThisTurn"

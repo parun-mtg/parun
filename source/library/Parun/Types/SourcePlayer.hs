@@ -19,6 +19,8 @@ data SourcePlayer
     LastChoseWord Natural.Natural
   | -- | CR 508.5: the defending player of the attacking source, or of the attack it was removed from.
     Defending
+  | -- | CR 805.10c: the attacking players the blocking source may mean, the controllers of the attackers it blocks or blocked, or every attacking player where it blocked none (Souls of the Faultless).
+    Attacking
   | -- | CR 508.1b: the players the source has attacked this turn, not a planeswalker's controller or a battle's protector (Bloodthirster).
     AttackedThisTurn
   deriving (Eq, Ord, Show)

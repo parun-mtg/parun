@@ -40,6 +40,12 @@ spec s = Spec.describe s "Parun.Codec.SourcePlayer" $ do
       SourcePlayer.codec
       SourcePlayer.Defending
       " {\"type\":\"Defending\"} "
+  Spec.it s "Attacking" $
+    CommonSpec.assertCodec
+      s
+      SourcePlayer.codec
+      SourcePlayer.Attacking
+      " {\"type\":\"Attacking\"} "
   Spec.it s "AttackedThisTurn" $
     CommonSpec.assertCodec
       s
