@@ -675,6 +675,8 @@ unread oid =
       Mentions.defending = mempty,
       Mentions.host = mempty,
       Mentions.aimed = const mempty,
+      Mentions.status = mempty,
+      Mentions.ownStatus = mempty,
       Mentions.melded = id
     }
 

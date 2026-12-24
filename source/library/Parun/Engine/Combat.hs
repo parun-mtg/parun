@@ -42,6 +42,7 @@ import qualified Parun.Engine.Requirement as Requirement
 import qualified Parun.Engine.RulePermission as RulePermission
 import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Summoning as Summoning
+import qualified Parun.Engine.TapRole as TapRole
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
@@ -889,11 +890,10 @@ barredAnnouncements candidates gs =
 attackCeilingGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 attackCeilingGiven limits alone barred candidates gs =
   let targets = declarableTargets gs
-      -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the
-      -- ANNOUNCEMENT, which is the question that rule's cards ask.
-      tolls = Map.fromList (fmap (\(oid, target) -> ((oid, target), AttackCost.costsOn oid target gs)) ((,) <$> candidates <*> targets))
-      tollOf oid target = Map.findWithDefault [] (oid, target) tolls
+      tollOf = attackTolls candidates gs
       required = AttackRequirement.instances candidates targets gs
+      kin = attackKin alone barred candidates required tollOf gs
+      affordable = attackPayable kin gs
       -- `search` is the most of some requirements over the declarations `freely`
       -- admits; `best` settles its witness, given how to score one and how to
       -- search again with announcements forbidden.
@@ -915,7 +915,7 @@ attackCeilingGiven limits alone barred candidates gs =
         let owed = Map.filter (not . Foldable.null) (Map.mapWithKey tollOf paid)
             -- Only a declaration obeying more than `paid` is looked for.
             best score search
-              | attackAffordable paid gs = mostAffordable tollOf targets score search paid gs
+              | affordable paid = mostAffordable affordable tollOf targets (closedAnnouncements barred) (kinBy (\oid -> tollTraits (Map.findWithDefault [] oid owed)) kin) score search paid
               | otherwise = search Set.empty
          in if Map.null owed
               then unpaid
@@ -929,21 +929,131 @@ attackCeilingGiven limits alone barred candidates gs =
 -- part: the announcement, and the same creature's others costing as much, each
 -- of which taps it too. Each branch omits one and holds those before it, so one
 -- holding too much to pay for ends.
--- Exponential at worst, in how many creatures must stay home to pay.
-mostAffordable :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)]) -> [AttackTarget.AttackTarget] -> (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Natural.Type.Natural) -> (Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget
-mostAffordable tollOf targets score search least gs =
-  let unpayablePart declaration = Foldable.foldl' (\held oid -> let fewer = Map.delete oid held in if attackAffordable fewer gs then held else fewer) declaration (Map.keys declaration)
+-- Of declarations alike by `kin` (attackKin) only the first is looked at
+-- (forbiddenAlike), so what grows is how many kinds of creature must stay home
+-- to pay, and not how many creatures. Exponential at worst in that.
+mostAffordable :: (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool) -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)]) -> [AttackTarget.AttackTarget] -> ((ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool) -> [[ObjectId.ObjectId]] -> (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Natural.Type.Natural) -> (Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget
+mostAffordable affordable tollOf targets closed kin score search least =
+  let unpayablePart declaration = Foldable.foldl' (\held oid -> let fewer = Map.delete oid held in if affordable fewer then held else fewer) declaration (Map.keys declaration)
       noCheaper (oid, target) = Set.fromList (fmap ((,) oid) (filter (tollCovers (tollOf oid target) . tollOf oid) targets))
-      go best held forbidden =
-        let witness = search forbidden
+      go best held given =
+        let forbidden = forbiddenAlike kin targets closed given
+            witness = search forbidden
             part = Map.toList (unpayablePart witness)
             branch acc (n, announcement) =
               let holding = Map.union held (Map.fromList (take n part))
-               in if attackAffordable holding gs then go acc holding (Set.union (noCheaper announcement) forbidden) else acc
-         in if score witness <= score best
+               in if affordable holding then go acc holding (Set.union (noCheaper announcement) forbidden) else acc
+         in if Foldable.any (\announcement -> Set.isSubsetOf (noCheaper announcement) forbidden) (Map.toList held) || score witness <= score best
               then best
-              else if attackAffordable witness gs then witness else Foldable.foldl' branch best (zip [0 ..] part)
+              else if affordable witness then witness else Foldable.foldl' branch best (zip [0 ..] part)
    in go least Map.empty Set.empty
+
+-- CR 508.1h: AttackCost.costsOn of every announcement these creatures could
+-- make, measured once for a caller asking about many declarations of one board.
+-- It is asked of the ANNOUNCEMENT, which is the question that rule's cards ask.
+attackTolls :: [ObjectId.ObjectId] -> GameState.GameState -> ObjectId.ObjectId -> AttackTarget.AttackTarget -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)]
+attackTolls candidates gs =
+  let tolls = Map.fromList (fmap (\(oid, target) -> ((oid, target), AttackCost.costsOn oid target gs)) ((,) <$> candidates <*> declarableTargets gs))
+   in \oid target -> Map.findWithDefault [] (oid, target) tolls
+
+-- The candidates in groups a search for a declaration need not tell apart, each
+-- in `candidates`' order: any two of one can trade places in a declaration, and
+-- it breaks no more restrictions (CR 508.1c), obeys as many requirements (CR
+-- 508.1d), and can be paid for exactly when it could before (CR 118.3).
+-- So they agree on every restriction, requirement and toll that names either
+-- (`traits`), and on what a payment loses with either tapped
+-- (TapRole.tapRoles).
+attackKin :: Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget) -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)]) -> GameState.GameState -> [[ObjectId.ObjectId]]
+attackKin alone barred candidates required tollOf gs =
+  let targets = declarableTargets gs
+      -- Only a toll asking for something besides mana takes a permanent.
+      taking = do
+        oid <- candidates
+        target <- targets
+        (source, cost) <- tollOf oid target
+        Monad.guard (not (Foldable.null (Cost.Type.components cost)))
+        pid <- Maybe.maybeToList (Projection.controllerOf oid gs)
+        pure (pid, source, cost)
+      roleOf = TapRole.tapRoles candidates (ListUtils.nubOrd taking) gs (attackersTapped (Set.fromList candidates) gs)
+      companies = Foldable.concat (Map.elems alone)
+      demanding = Set.map fst (Map.keysSet alone)
+      aimed oid target =
+        let announcement = (oid, target)
+         in ( attackTargetAllowed barred oid target,
+              tollTraits (tollOf oid target),
+              Map.findWithDefault 0 announcement (Requirement.pairs required),
+              fmap (Set.member announcement) (Map.keys (Requirement.groups required)),
+              fmap (\(triggers, (_, these)) -> (Set.member announcement triggers, Map.findWithDefault 0 announcement these)) (Map.toList (Requirement.conditional required))
+            )
+      traits oid =
+        ( Projection.controllerOf oid gs,
+          Monad.guard (Set.member oid demanding) *> Just oid,
+          fmap (Set.member oid . CombatRestriction.creatures) companies,
+          fmap (aimed oid) targets,
+          roleOf oid
+        )
+   in kinBy traits [candidates]
+
+-- attackAffordable, measured once for each way `kin`'s groups could be shared out
+-- among the announcements, on the first declaration sharing them out so.
+attackPayable :: [[ObjectId.ObjectId]] -> GameState.GameState -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool
+attackPayable kin gs =
+  let targets = declarableTargets gs
+      width = Foldable.length targets
+      shares members counts = case counts of
+        [] -> []
+        (target, n) : rest -> let (these, others) = List.splitAt n members in fmap (flip (,) target) these <> shares others rest
+      first groups counts = case groups of
+        [] -> []
+        members : rest -> let (own, others) = List.splitAt width counts in shares members (zip targets own) <> first rest others
+      measured = remembered (Foldable.concatMap (\members -> fmap (const (Foldable.length members)) targets) kin) (\counts -> attackAffordable (Map.fromList (first kin counts)) gs)
+      countsOf declaration = do
+        members <- kin
+        let made = Maybe.mapMaybe (\oid -> Map.lookup oid declaration) members
+        fmap (\target -> Foldable.length (filter (== target) made)) targets
+   in measured . countsOf
+
+-- `answer`, each question asked at most once: a question is one count for each
+-- of `most`, from none up to that many.
+remembered :: [Int] -> ([Int] -> answer) -> [Int] -> answer
+remembered most answer = case most of
+  [] -> let only = answer [] in const only
+  n : rest ->
+    let branches = fmap (\k -> remembered rest (answer . (:) k)) [0 .. n]
+     in \counts -> case counts of
+          k : others | branch : _ <- List.drop k branches -> branch others
+          _ -> answer counts
+
+-- Each group divided by what `trait` answers of its members, in order.
+kinBy :: (Eq trait) => (ObjectId.ObjectId -> trait) -> [[ObjectId.ObjectId]] -> [[ObjectId.ObjectId]]
+kinBy trait =
+  let place groups (key, oid) = case List.break ((==) key . fst) groups of
+        (before, (_, members) : after) -> before <> ((key, members <> [oid]) : after)
+        (_, []) -> groups <> [(key, [oid])]
+   in Foldable.concatMap (fmap snd . Foldable.foldl' place [] . fmap (\oid -> (trait oid, oid)))
+
+-- What of a toll a payment and tollWithin can tell from another: its size where
+-- it asks for mana alone, and otherwise all of it.
+tollTraits :: [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)] -> (Bool, Maybe (Natural.Type.Natural, Map.Map (Either ManaSymbol.ManaSymbol (ObjectId.ObjectId, CostComponent.CostComponent Keyword.Keyword)) Natural.Type.Natural), [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)])
+tollTraits toll = (Foldable.null toll, tollSize toll, if tollOnlyMana toll then [] else toll)
+
+-- Is this announcement one no declaration makes whatever it costs?
+closedAnnouncements :: Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool
+closedAnnouncements barred (oid, target) = not (attackTargetAllowed barred oid target)
+
+-- `forbidden`, and what a search may forbid beside it once it looks at only one
+-- of the declarations `kin`'s members trade places in: the one whose
+-- announcements, a creature left home counting as the last, never fall along a
+-- group. So where one member can make none of the first few announcements, no
+-- later one makes them either.
+forbiddenAlike :: [[ObjectId.ObjectId]] -> [AttackTarget.AttackTarget] -> ((ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool) -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget)
+forbiddenAlike kin targets closed forbidden =
+  let past floor_ members = case members of
+        [] -> []
+        oid : rest ->
+          let gone = List.takeWhile (\target -> Foldable.elem target floor_ || Set.member (oid, target) forbidden || closed (oid, target)) targets
+           in fmap ((,) oid) gone <> past gone rest
+   in Set.union forbidden (Set.fromList (Foldable.concatMap (past []) kin))
 
 -- CR 508.1f-j / 118.3: whether a declaration's whole cost can be paid, each
 -- attacking player paying for the creatures they control.
@@ -1465,13 +1575,18 @@ attackersRequired pid gs =
       boundOf = attackCeilingGiven limits alone barred candidates gs
       (required, best) = boundOf Map.empty
       targets = declarableTargets gs
+      tollOf = attackTolls candidates gs
+      kin = attackKin alone barred candidates required tollOf gs
+      affordable = attackPayable kin gs
       named = Set.map fst (Map.keysSet (Map.unions (Requirement.pairs required : fmap snd (Map.elems (Requirement.conditional required)))))
-      freeWithout oid = snd (ceilingUnder (\o target -> o /= oid && Foldable.null (AttackCost.costsOn o target gs)) required limits alone barred candidates gs)
+      freeWithout oid = snd (ceilingUnder (\o target -> o /= oid && Foldable.null (tollOf o target)) required limits alone barred candidates gs)
       others oid = Map.fromList (Maybe.mapMaybe (\o -> let open = filter (attackTargetAllowed barred o) targets in if o == oid || Foldable.null open then Nothing else Just (o, open)) candidates)
-      compelled oid = Map.null (Requirement.conditional required) && Foldable.any (attackCompelled limits alone barred candidates (others oid) gs) (filter ((==) oid . fst) (Map.keys (Requirement.pairs required)))
+      compelled oid = Map.null (Requirement.conditional required) && Foldable.any (attackCompelled tollOf limits alone barred candidates (others oid) gs) (filter ((==) oid . fst) (Map.keys (Requirement.pairs required)))
       staysHome oid =
         attackRequirementsMet required (freeWithout oid) >= attackRequirementsMet required best
-          || not (compelled oid) && attackExists limits alone barred candidates boundOf [] (Set.fromList (fmap ((,) oid) targets)) gs
+          || not (compelled oid) && Map.findWithDefault False oid missable
+      -- One answer for creatures alike.
+      missable = Map.fromList (Foldable.concatMap (\group -> foldMap (\oid -> let found = attackExists kin affordable limits alone barred candidates boundOf [] (Set.fromList (fmap ((,) oid) targets)) gs in fmap (flip (,) found) group) (take 1 group)) kin)
    in Set.filter (not . staysHome) (Set.intersection named (Set.fromList candidates))
 
 -- CR 508.1d: whether any payable declaration of creatures at the announcements
@@ -1479,10 +1594,10 @@ attackersRequired pid gs =
 -- by no bound, and leaves the rest payable: they are even at the dearest
 -- announcement each may make, or tapping it takes away nothing they are paid
 -- with.
-attackCompelled :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> GameState.GameState -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool
-attackCompelled limits alone barred candidates open gs (oid, target) =
+attackCompelled :: (ObjectId.ObjectId -> AttackTarget.AttackTarget -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Keyword)]) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> GameState.GameState -> (ObjectId.ObjectId, AttackTarget.AttackTarget) -> Bool
+attackCompelled tollOf limits alone barred candidates open gs (oid, target) =
   let dearest o these =
-        let priced = fmap (\t -> (t, AttackCost.costsOn o t gs)) these
+        let priced = fmap (\t -> (t, tollOf o t)) these
          in fmap fst (Foldable.find (\(_, toll) -> Foldable.all (\(_, other) -> tollCovers other toll) priced) priced)
    in Map.notMember oid open
         && Map.null alone
@@ -1490,9 +1605,9 @@ attackCompelled limits alone barred candidates open gs (oid, target) =
         && attackTargetAllowed barred oid target
         && Foldable.all (\(seats, _) -> not (countsAt seats target gs)) (Map.toList (CombatRestriction.whole limits))
         && Map.notMember (CombatRestriction.attacked target) (CombatRestriction.perTarget limits)
-        && Foldable.null (AttackCost.costsOn oid target gs)
+        && Foldable.null (tollOf oid target)
         && ( Maybe.maybe False (\rest -> attackAffordable (Map.insert oid target rest) gs) (Map.traverseWithKey dearest open)
-               || Foldable.all (\(o, these) -> Foldable.all (\t -> tollOnlyMana (AttackCost.costsOn o t gs)) these) (Map.toList open)
+               || Foldable.all (\(o, these) -> Foldable.all (tollOnlyMana . tollOf o) these) (Map.toList open)
                  && Foldable.all (\p -> Cost.sameMana p gs (attackersTapped (Set.singleton oid) gs)) (ListUtils.nubOrd (Maybe.mapMaybe (\o -> Projection.controllerOf o gs) (Map.keys open)))
            )
 
@@ -3093,6 +3208,7 @@ attackCreaturesAllowedGiven limits alone barred candidates boundOf admits chosen
       targets = declarableTargets gs
       (_, boosted) = Requirement.boosted ((,) <$> Set.toList wanted <*> targets) required
       (required, best) = boundOf Map.empty
+      tollOf = attackTolls candidates gs
       open = Map.fromSet (\oid -> filter (\target -> admits oid target && attackTargetAllowed barred oid target) targets) wanted
       reaches announcements =
         let (_, witness) = ceilingUnder (\oid target -> Foldable.elem target (Map.findWithDefault [] oid announcements)) boosted limits alone barred candidates gs
@@ -3106,13 +3222,13 @@ attackCreaturesAllowedGiven limits alone barred candidates boundOf admits chosen
           ( Foldable.asum
               ( fmap
                   ( \(oid, these) ->
-                      let priced = Map.fromListWith (flip (<>)) (fmap (\target -> let toll = AttackCost.costsOn oid target gs in ((Foldable.null toll, tollSize toll), [target])) these)
+                      let priced = Map.fromListWith (flip (<>)) (fmap (\target -> let toll = tollOf oid target in ((Foldable.null toll, tollSize toll), [target])) these)
                        in if Map.size priced > 1 then Just (fmap (\part -> Map.insert oid part announcements) (Map.elems priced)) else Nothing
                   )
                   (Map.toList announcements)
               )
           )
-      compelled announcements = Foldable.any (attackCompelled limits alone barred candidates announcements gs) (Map.keys (Requirement.pairs required))
+      compelled announcements = Foldable.any (attackCompelled tollOf limits alone barred candidates announcements gs) (Map.keys (Requirement.pairs required))
    in reaches open
 
 -- attackProposalAllowed against attackCeilingGiven's answer for its board.
@@ -3158,18 +3274,23 @@ couldAttack pid gs =
           ( do
               oid <- candidates
               target <- targets
-              Monad.guard (not (Foldable.null (AttackCost.costsOn oid target gs)))
+              Monad.guard (not (Foldable.null (tollOf oid target)))
               pure (oid, target)
           )
-      payableAt oid target = attackExists limits alone barred candidates boundOf [(oid, target)] Set.empty gs
-      -- `best` is legal and free, so a creature in it needs no other witness.
+      tollOf = attackTolls candidates gs
+      kin = attackKin alone barred candidates required tollOf gs
+      affordable = attackPayable kin gs
+      payableAt oid target = attackExists kin affordable limits alone barred candidates boundOf [(oid, target)] Set.empty gs
+      -- `best` is legal and free, so a creature in it needs no other witness, and
+      -- creatures alike are in legal declarations together.
       -- The announcement obeying the most first: where another costs as much, only
       -- it is in a legal declaration, and the search for one ends sooner.
-      payable oid = Map.member oid best || Foldable.any (payableAt oid) (List.sortOn (\target -> Ord.Down (Requirement.met required (Set.singleton (oid, target)))) (filter (attackTargetAllowed barred oid) targets))
+      payable group = Foldable.any (\oid -> Map.member oid best) group || Foldable.any payableOne (take 1 group)
+      payableOne oid = Foldable.any (payableAt oid) (List.sortOn (\target -> Ord.Down (Requirement.met required (Set.singleton (oid, target)))) (filter (attackTargetAllowed barred oid) targets))
    in Set.fromList
         ( if Set.null taxed
             then if unbounded then candidates else filter declarable candidates
-            else filter payable candidates
+            else Foldable.concat (filter payable kin)
         )
 
 -- The declaration ceilingUnder settles on, costs aside and none of `forbidden`
@@ -3188,20 +3309,27 @@ attackWitness limits alone barred candidates required most forbidden needed anno
 -- attackWitness's is no more payable or legal than it: this tries the witness,
 -- then partitions the other legal declarations by the first of its
 -- announcements each omits.
--- Exponential at worst, on a board with many ways to attain CR 508.1d's
--- maximum and no payable one.
-attackExists :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)) -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> GameState.GameState -> Bool
-attackExists limits alone barred candidates boundOf held banned gs =
+-- Of declarations alike by `kin` (attackKin) only the first is looked at
+-- (forbiddenAlike): Parun.CombatCostSpec's TaxedCrowd is the proof. Exponential
+-- at worst in how many kinds of creature there are, on a board with many ways
+-- to attain CR 508.1d's maximum and no payable one.
+attackExists :: [[ObjectId.ObjectId]] -> (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> Bool) -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)) -> [(ObjectId.ObjectId, AttackTarget.AttackTarget)] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> GameState.GameState -> Bool
+attackExists kin affordable limits alone barred candidates boundOf held banned gs =
   let (required, best) = boundOf Map.empty
       most = attackRequirementsMet required best
-      affordable declaration = attackAffordable declaration gs
       -- The unpaid maximum bounds every legal declaration, and is already known.
       legal declaration = attackRequirementsMet required declaration >= most && attackProposalAllowedGiven limits alone boundOf declaration gs
+      targets = declarableTargets gs
+      -- A creature the question names trades places with none.
+      asked = Set.map fst (Set.union banned (Set.fromList held))
+      trading = fmap (filter (\oid -> Set.notMember oid asked)) kin
       -- `forced` itself bounds every declaration holding it, so an unpayable
       -- one prunes the branch and a legal one is the answer.
-      payableFrom forced forbidden =
+      payableFrom forced given =
         let forcing = Map.fromList forced
-         in affordable forcing
+            forbidden = forbiddenAlike trading targets (closedAnnouncements barred) given
+         in not (Foldable.any (\announcement -> Set.member announcement forbidden) forced)
+              && affordable forcing
               && ( legal forcing
                      || case attackWitness limits alone barred candidates required most forbidden (Natural.length forced) forced gs of
                        Nothing -> False
@@ -3210,7 +3338,10 @@ attackExists limits alone barred candidates boundOf held banned gs =
                            || let fresh = filter (\x -> Foldable.notElem x forced) (Map.toList witness)
                                in Foldable.any (\(n, announcement) -> payableFrom (forced <> take n fresh) (Set.insert announcement forbidden)) (zip [0 ..] fresh)
                  )
-   in payableFrom held banned
+      -- Tried before any search: `held` beside the free declaration obeying the
+      -- most.
+      simplest = Map.union (Map.fromList held) (Map.filterWithKey (\oid target -> Set.notMember (oid, target) banned) best)
+   in (affordable simplest && legal simplest) || payableFrom held banned
 
 -- One attempt at CR 508.1's declaration, plus the preamble's retry. Two steps can
 -- make the attempt fail: CR 508.1c/508.1d judge the declaration illegal, and CR
