@@ -825,6 +825,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Exile all nonlegendary creatures.")) (Oracle.render blast)
     Spec.assertBool s (Oracle.says blast (CardName.MkCardName (Text.pack "Spark")) (Text.pack "Exile all creatures that aren't legendary.")) "no \"that aren't legendary\""
 
+  -- CR 700.6: legendary, artifact or Saga, in any order, is "historic".
+  Spec.it s "render names historic and nonhistoric" $ do
+    let historic = Filter.Or [Filter.HasSubtype Subtype.Saga, Filter.HasCardType CardType.Artifact, Filter.HasSupertype Supertype.Legendary]
+        exile f = spell [clause [Effect.MoveToZone (move (ObjectRef.EachMatching f) Zone.Exile)]] []
+    Spec.assertEq s (Just (Text.pack "Exile all historic creatures.")) (Oracle.render (exile (Filter.And [historic, Filter.HasCardType CardType.Creature])))
+    Spec.assertEq s (Just (Text.pack "Exile all creatures that aren't historic.")) (Oracle.render (exile (Filter.And [Filter.HasCardType CardType.Creature, Filter.Not historic])))
   -- CR 700.12: the five outlaw creature types, in any order, are "outlaw".
   Spec.it s "render names outlaws and non-outlaws" $ do
     let outlaws = Filter.Or (fmap Filter.HasSubtype [Subtype.Warlock, Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue])

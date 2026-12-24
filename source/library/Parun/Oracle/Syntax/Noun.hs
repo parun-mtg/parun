@@ -198,6 +198,8 @@ adjectiveWords =
         (Text.pack "blocking", Filter.IsBlocking Nothing),
         (Text.pack "untapped", Filter.Not Filter.IsTapped),
         (Text.pack "tapped", Filter.IsTapped),
+        -- CR 700.6.
+        (Text.pack "historic", Oracle.Filter.historicFilter),
         -- CR 708.2.
         (Text.pack "face-down", Filter.IsFaceDown)
       ]
@@ -372,6 +374,7 @@ isQualifier f = case f of
   _ | isHeld f || hues f -> True
   Filter.HasKeyword _ -> True
   Filter.Not (Filter.HasKeyword _) -> True
+  Filter.Not (Filter.Or fs) -> Oracle.Filter.historic fs
   Filter.Measures _ -> True
   Filter.Not (Filter.HasAbility Nothing) -> True
   Filter.HasAbility (Just AbilityTrait.IsManaAbility) -> True
@@ -401,6 +404,7 @@ qualifiers kind number =
           Grammar.before " with " measured,
           Grammar.exactly " with no abilities" (Filter.Not (Filter.HasAbility Nothing)),
           Grammar.exactly (case number of Oracle.Filter.Singular -> " with a mana ability"; Oracle.Filter.Plural -> " with mana abilities") (Filter.HasAbility (Just AbilityTrait.IsManaAbility)),
+          Grammar.exactly (case number of Oracle.Filter.Singular -> " that's not historic"; Oracle.Filter.Plural -> " that aren't historic") (Filter.Not Oracle.Filter.historicFilter),
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") colored,
           Grammar.before (case number of Oracle.Filter.Singular -> " that's "; Oracle.Filter.Plural -> " that are ") (eitherOf number),
           -- A spell's place among the turn's casts.
