@@ -62,6 +62,7 @@ import qualified Parun.Web.Bar as Bar
 import qualified Parun.Web.Builder as Builder
 import qualified Parun.Web.CardIndex as CardIndex
 import qualified Parun.Web.Cards as Web.Cards
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.DeckBrowser as DeckBrowser
 import qualified Parun.Web.Decks as Web.Decks
 import qualified Parun.Web.Element as Element
@@ -905,7 +906,7 @@ play shell seats names settings clock invited here resuming = do
   starting
   built <- untilBuilt shell (loadingScreen shell) [Loading.MkCards, Loading.MkRules] (registry <$> IORef.readIORef (loaded shell))
   -- A rejoining guest is told the match-up played, every bot's deck drawn.
-  guests <- guestsOver shell (Name.naming names) (Map.fromList (fmap (\(i, n) -> (Lobby.seatOf i, (n, deckColouring shell >>= \(named, listed) -> pure (Lobby.placesFor named listed i (Lobby.rematch seats invited here))))) (Map.toList invited))) (Maybe.isJust resuming)
+  guests <- guestsOver shell (Name.naming names) (Map.fromList (fmap (\(i, n) -> (Lobby.seatOf i, (n, deckColouring shell >>= \(named, listed) -> pure (Lobby.placesFor named listed i (Lobby.rematch seats invited Set.empty here))))) (Map.toList invited))) (Maybe.isJust resuming)
   let stopped = stoppedFor guests
   case built of
     Left problem -> stopped [problem] >> notice shell [problem]
@@ -935,11 +936,12 @@ play shell seats names settings clock invited here resuming = do
           Set.empty
           (remotes guests)
           (heeds guests)
+          (release guests)
           (Map.mapKeys Lobby.seatOf here)
           seed
-          (foldMap Link.replies resuming)
+          (foldMap Link.steps resuming)
           (resuming >>= Link.running)
-          (\reply clocks -> Browser.keepReply (Link.savedReply (reply, clocks)))
+          (\step clocks -> Browser.keepStep (Link.savedStep (step, clocks)))
           Browser.retractReply
           (Browser.keepRunning . Link.savedRunning)
           (decides guests)
@@ -959,17 +961,19 @@ play shell seats names settings clock invited here resuming = do
         Right Ending.MkAbandoned -> stopped [Text.pack "The host gave the game up."] >> IORef.readIORef chosen
         Right played@(Ending.MkFinished ending) -> do
           (named', listed') <- deckColouring shell
+          -- The invited slots a bot took over.
+          handed <- (\taken -> Set.filter (\i -> Set.member (Lobby.seatOf i) taken) (Map.keysSet invited)) <$> handedSeats guests
           let seatOf' (i, (seat@(name, contents), called))
                 | i == 0 = History.MkSeat History.MkYou (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name) called
                 -- A guest's deck, which may share a name with another of
                 -- this browser's, is coloured by its own list, and named
                 -- by its seat.
-                | Map.member (i - 1) invited = History.MkSeat History.MkPerson (Link.seatDeck (Name.naming names) (Lobby.seatOf (i - 1))) Nothing (listed' contents) called
+                | Map.member (i - 1) invited = History.MkSeat (if Set.member (i - 1) handed then History.MkBot else History.MkPerson) (Link.seatDeck (Name.naming names) (Lobby.seatOf (i - 1))) Nothing (listed' contents) called
                 | Just sitting <- Map.lookup (i - 1) here = History.MkSeat (if sitting == Link.MkHandedOver then History.MkHere else History.MkPerson) (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name) called
                 | otherwise = History.MkSeat History.MkBot (DeckBrowser.label (DeckBrowser.titleIn seat) name) (Just name) (named' name) called
           kept <- remember shell (fmap seatOf' (zip [0 :: Int ..] (zip (NonEmpty.toList seats) (names <> repeat Nothing)))) (Foldable.asum (fmap (DeckList.formatOf . snd) seats)) played
           down <- downSeats guests
-          let lost = filter (\i -> Set.member (Lobby.seatOf i) down) (Map.keys invited)
+          let lost = filter (\i -> Set.member (Lobby.seatOf i) down) (Set.toList (Set.difference (Map.keysSet invited) handed))
               go said = do
                 Browser.display (page shell) (endingScreen (Name.naming names) kept ending)
                 woke <- await shell
@@ -979,7 +983,9 @@ play shell seats names settings clock invited here resuming = do
                     | Map.null invited -> play shell seats names settings clock invited here Nothing
                     | otherwise -> do
                         -- A slot whose channel closed in the game is invited afresh.
-                        back <- Foldable.foldlM (\l i -> reinvite i connectionClosed l) (Lobby.rematch seats invited here) lost
+                        -- One a bot took over is the default bot's.
+                        IORef.modifyIORef' (opponent shell) (\styles -> Map.withoutKeys styles handed)
+                        back <- Foldable.foldlM (\l i -> reinvite i connectionClosed l) (Lobby.rematch seats invited handed here) lost
                         lobby shell back (reverse said) Nothing
                   MkTapped (Screen.MkEnding Ending.MkNewGame) _ -> closeAll guests >> pure Navigate.MkToHome
                   MkTapped (Screen.MkEnding Ending.MkWatchReplay) _ -> closeAll guests >> pure (maybe Navigate.MkToReplays Navigate.replayOf kept)
@@ -1024,13 +1030,17 @@ importFile shell file = case History.scenarioOf file of
 -- | The seats of a game played from other browsers (Parun.Web.Link): each
 -- asked over its channel (remotes), heard while another seat decides
 -- over the channel numbered so (heeds, Browser.hearing), told whose decision the game waits on (decides) and how the
--- game ended (tellAll); their channels closed (closeAll); and the seats
+-- game ended (tellAll); a seat a bot takes over let go, its channel closed
+-- and never used again, and the others told (release), and those seats
+-- (handedSeats); their channels closed (closeAll); and the seats
 -- whose channel is down (downSeats).
 data Guests = MkGuests
-  { remotes :: Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> Protocol.Exchange IO),
+  { remotes :: Map.Map PlayerId.PlayerId (IO Ending.Seen -> IO Link.Banks -> IO (Maybe (Either Text.Text R.Reply)) -> IO () -> Protocol.Exchange IO),
     heeds :: Map.Map PlayerId.PlayerId (Int, IO Bool),
     decides :: PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Link.Banks -> IO (),
     tellAll :: (PlayerId.PlayerId -> Ending.Ending) -> IO (),
+    release :: PlayerId.PlayerId -> IO (),
+    handedSeats :: IO (Set.Set PlayerId.PlayerId),
     closeAll :: IO (),
     downSeats :: IO (Set.Set PlayerId.PlayerId)
   }
@@ -1044,13 +1054,18 @@ guestsOver :: (Stack.HasCallStack) => Shell -> Naming.Naming -> Map.Map PlayerId
 guestsOver shell called seated resumed = do
   down <- IORef.newIORef (if resumed then Map.keysSet seated else Set.empty)
   told <- IORef.newIORef Map.empty
+  gone <- IORef.newIORef Set.empty
   let linkOf = fmap fst seated
+      -- The seats still their players'.
+      staying = Map.withoutKeys linkOf <$> IORef.readIORef gone
       channelOf seat n = tracked down seat (Browser.channel (page shell) (build shell) n)
       rejoinSeat seat n = do
         back <- rejoin shell n (Rejoin.host (Wording.player called seat))
-        Monad.when back (IORef.modifyIORef' down (Set.delete seat))
+        Monad.when (back == Rejoin.MkBack) (IORef.modifyIORef' down (Set.delete seat))
         pure back
-      remote seat (n, placesOf) seen clocks conceded request = placesOf >>= \shown -> Link.remote (rejoinSeat seat n) shown seen clocks conceded (channelOf seat n) request
+      remote seat (n, placesOf) seen clocks conceded handOver request = do
+        shown <- Link.botted <$> IORef.readIORef gone <*> placesOf
+        Link.remote (rejoinSeat seat n) shown seen clocks conceded handOver (channelOf seat n) request
       -- What a guest says while another seat decides, read: whether it
       -- conceded, anything else dropped, as the guest's exchange would
       -- (Link.remote); nothing read while its connection is down.
@@ -1062,8 +1077,18 @@ guestsOver shell called seated resumed = do
       { remotes = Map.mapWithKey remote seated,
         heeds = Map.mapWithKey (\seat n -> (n, heedOf seat n)) linkOf,
         -- Each guest is told whose decision the game waits on (Link.telling).
-        decides = \seat gs depth clocks -> IORef.readIORef told >>= Link.telling (Map.mapWithKey channelOf linkOf) seat gs depth clocks >>= IORef.writeIORef told,
-        tellAll = \endingFor -> Foldable.for_ (Map.toList linkOf) $ \(seat, n) -> Link.send (channelOf seat n) (Link.MkEnd (endingFor seat)),
+        decides = \seat gs depth clocks -> do
+          here <- staying
+          IORef.readIORef told >>= Link.telling (Map.mapWithKey channelOf here) seat gs depth clocks >>= IORef.writeIORef told,
+        tellAll = \endingFor -> staying >>= \here -> Foldable.for_ (Map.toList here) $ \(seat, n) -> Link.send (channelOf seat n) (Link.MkEnd (endingFor seat)),
+        release = \seat -> do
+          Foldable.for_ [down, gone] $ \ref -> IORef.modifyIORef' ref (Set.insert seat)
+          Foldable.traverse_ Browser.linkClose (Map.lookup seat linkOf)
+          -- One whose channel is down reads it off the match-up as it rejoins
+          -- (Link.changesTo).
+          closed <- IORef.readIORef down
+          Foldable.for_ (Map.toList (Map.withoutKeys linkOf closed)) $ \(other, n) -> Link.send (channelOf other n) (Link.MkChanged (Change.MkBotSeated seat)),
+        handedSeats = IORef.readIORef gone,
         closeAll = Foldable.traverse_ Browser.linkClose linkOf,
         downSeats = IORef.readIORef down
       }
@@ -1090,23 +1115,24 @@ tracked down i channel =
 
 -- | The screen a game with a guest shows once their connection over data
 -- channel `n` drops (Parun.Web.Rejoin), until a new pair of codes connects
--- the pages again (True), the screen the game showed back, or the game is
--- given up. The host's page makes a new link at once, and again whenever
--- the code pasted does not connect; the guest's makes its reply from the
--- link pasted.
-rejoin :: (Stack.HasCallStack) => Shell -> Int -> Rejoin.Rejoin -> IO Bool
+-- the pages again, or the host hands the seat to a bot, the screen the game
+-- showed back, or the game is given up. The host's page makes a new link at
+-- once, and again whenever the code pasted does not connect; the guest's
+-- makes its reply from the link pasted.
+rejoin :: (Stack.HasCallStack) => Shell -> Int -> Rejoin.Rejoin -> IO Rejoin.Outcome
 rejoin shell n initial =
   let hosting = Rejoin.side initial /= Rejoin.MkGuest
    in do
         before <- Browser.showing (page shell)
         Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
-        let go shown = do
+        let restored = Foldable.traverse_ (Browser.display (page shell)) before
+            go shown = do
               Browser.display (page shell) (fmap Screen.MkRejoin (Rejoin.view shown))
               woke <- awaitLink shell n
               case woke of
                 MkHeard heard' -> case Text.unpack (Browser.kind heard') of
                   kind | kind == (if hosting then "offer" else "reply") -> go shown {Rejoin.code = Just (Browser.said heard')}
-                  "open" -> Foldable.traverse_ (Browser.display (page shell)) before >> pure True
+                  "open" -> restored >> pure Rejoin.MkBack
                   "closed" -> do
                     Monad.when hosting (Browser.linkHost n Route.MkUnderWay)
                     go shown {Rejoin.code = Nothing, Rejoin.typed = Text.empty, Rejoin.problem = Just (Text.pack (if hosting then "That code did not connect: send them the new link." else "That link did not connect: ask the host for a new one."))}
@@ -1114,7 +1140,8 @@ rejoin shell n initial =
                 MkTapped (Screen.MkRejoin Rejoin.MkConnect) _
                   | hosting -> Browser.linkAccept n (Text.strip (Rejoin.typed shown)) >> go shown {Rejoin.problem = Nothing}
                   | otherwise -> Browser.linkJoin n (Rejoin.offerIn (Rejoin.typed shown)) >> go shown {Rejoin.problem = Nothing}
-                MkTapped (Screen.MkRejoin Rejoin.MkGiveUp) _ -> Browser.linkClose n >> pure False
+                MkTapped (Screen.MkRejoin Rejoin.MkGiveUp) _ -> Browser.linkClose n >> pure Rejoin.MkGivenUp
+                MkTapped (Screen.MkRejoin Rejoin.MkHandOver) _ | hosting -> restored >> pure Rejoin.MkHandedOver
                 MkTapped (Screen.MkRejoin event) value -> go (Rejoin.update event value shown)
                 _ -> go shown
         go initial
@@ -1192,18 +1219,20 @@ joinGame shell stage offer =
           Left problem -> Browser.linkClose n >> notice shell [problem]
           Right reg -> do
             chosen <- IORef.newIORef Navigate.MkToHome
-            played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (rejoin shell n Rejoin.guest) (Name.naming (Join.seatNames current)) seat seen (leaveFor shell (Name.naming (Join.seatNames current)) chosen (Join.labels current))
+            placesRef <- IORef.newIORef (Join.places current)
+            played <- Guest.play (page shell) (Identity.runIdentity . Interpreter.chosenCard reg) (level shell) hostChannel n (fmap (== Rejoin.MkBack) (rejoin shell n Rejoin.guest)) (Name.naming (Join.seatNames current)) seat seen placesRef (leaveFor shell (Name.naming (Join.seatNames current)) chosen (Join.labels current))
             case played of
               Ending.MkAbandoned -> Browser.linkClose n >> IORef.readIORef chosen
               Ending.MkFinished ending -> do
                 palette' <- palette <$> IORef.readIORef (loaded shell)
+                seated <- IORef.readIORef placesRef
                 -- The game's format, as your own deck's header names it.
                 format <- DeckList.formatOf . Maybe.fromMaybe Text.empty <$> maybe (pure Nothing) (deckText shell) (Join.picked current)
                 let placed (place, (deck, called))
                       | Link.yours place = History.MkSeat History.MkYou deck (Join.picked current) (maybe Set.empty (\name -> Map.findWithDefault Set.empty name palette') (Join.picked current)) called
                       | Link.bot place = History.MkSeat History.MkBot deck Nothing (Link.colours place) called
                       | otherwise = History.MkSeat History.MkPerson deck Nothing (Link.colours place) called
-                kept <- remember shell (fmap placed (zip (Join.places current) (zip (Join.labels current) (Join.seatNames current)))) format played
+                kept <- remember shell (fmap placed (zip seated (zip (Join.labels current) (Join.seatNames current)))) format played
                 let back = Join.rematched current
                     ended closed = do
                       Browser.display (page shell) (endingScreen (Name.naming (Join.seatNames current)) kept ending)
@@ -1340,9 +1369,9 @@ playOnLobby shell game paused = opened shell (Link.replayed game) $ \_ _ played 
 -- number in `invited`, else of its own number, every seat a person plays
 -- on its clock, or that game picked up where `resuming` stopped, then how
 -- it ended, each guest told so, with the way back to the position and to
--- its lobby again, seated so; given up from the home screen for another
--- game, that one. The game is kept until it is over (Link.saved), for a
--- reload to pick up, every guest then asked to rejoin; it keeps how each
+-- its lobby again, seated so but for each seat a bot took over; given up
+-- from the home screen for another game, that one. The game is kept until
+-- it is over (Link.saved), for a reload to pick up, every guest then asked to rejoin; it keeps how each
 -- seat is filled, so it keeps no lobby bots.
 playOnFrom :: (Stack.HasCallStack) => Shell -> Link.PlayedOn -> Map.Map PlayerId.PlayerId Int -> Maybe Link.Saved -> IO Navigate.Next
 playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \reg _ played scenario -> do
@@ -1387,8 +1416,9 @@ playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \re
           )
       )
       (Maybe.isJust resuming)
-  ended <- Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkBranched scenario (Link.position game)) (Link.seatNames game) (Link.minutes game) host goldfish (remotes guests) (heeds guests) locals key (foldMap Link.replies resuming) (resuming >>= Link.running) (\reply clocks -> Browser.keepReply (Link.savedReply (reply, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveFor shell called chosen (foldMap (fmap History.deck . History.seats) played))
+  ended <- Hotseat.game (page shell) reg parsed (tableOf shell) (level shell) bots (Hotseat.MkBranched scenario (Link.position game)) (Link.seatNames game) (Link.minutes game) host goldfish (remotes guests) (heeds guests) (release guests) locals key (foldMap Link.steps resuming) (resuming >>= Link.running) (\step clocks -> Browser.keepStep (Link.savedStep (step, clocks))) Browser.retractReply (Browser.keepRunning . Link.savedRunning) (decides guests) (tellAll guests) (leaveFor shell called chosen (foldMap (fmap History.deck . History.seats) played))
   Browser.forgetGame
+  handed <- handedSeats guests
   let over said' = do
         let said = foldMap (Maybe.maybeToList . History.drift (build shell)) played <> said'
             go = do
@@ -1396,7 +1426,7 @@ playOnFrom shell game invited resuming = opened shell (Link.replayed game) $ \re
               woke <- await shell
               case woke of
                 MkTapped (Screen.MkReplay Web.Replay.MkResumeReplay) _ -> closeAll guests >> pure (Navigate.MkToReplay (Link.replayed game) (Link.position game))
-                MkTapped (Screen.MkReplay Web.Replay.MkBranch) _ -> closeAll guests >> pure (Navigate.MkToPlayOn game)
+                MkTapped (Screen.MkReplay Web.Replay.MkBranch) _ -> closeAll guests >> pure (Navigate.MkToPlayOn (Link.withBots handed game))
                 _ -> go
         go
   case ended of

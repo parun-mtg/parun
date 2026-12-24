@@ -2113,6 +2113,12 @@ main.lobby.new-game.play-on {
   text-transform: uppercase;
 }
 
+.rejoin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em;
+}
+
 .join-status {
   display: flex;
   flex-direction: column;
