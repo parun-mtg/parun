@@ -801,6 +801,7 @@ pickedActSlots act = case act of
   PickedAct.AttachTo slot -> oneSlot slot
   PickedAct.AttachSource -> Map.empty
   PickedAct.PutCounter _ -> Map.empty
+  PickedAct.PutOntoBattlefield -> Map.empty
 
 -- The Quantity a search's printed portion reads: its top count.
 searchPortionQuantities :: Maybe SearchPortion.SearchPortion -> [Quantity.Type.Quantity]
@@ -1625,7 +1626,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.ChooseNumber number -> foldMap quantitySlots (ChooseNumber.upTo number)
   Effect.BindAmount payload -> quantitySlots (BindAmount.quantity payload)
   Effect.BindPlayers {} -> Map.empty
-  Effect.BindObjects {} -> Map.empty
+  Effect.BindObjects payload -> foldMap pickedActSlots (BindObjects.act payload)
   Effect.BindLeaders payload -> Map.singleton (BindLeaders.among payload) SlotArity.Many
   Effect.Tap _ -> Map.empty
   Effect.Untap _ -> Map.empty

@@ -957,7 +957,7 @@ objectRefPositions =
         ("move-to-zone", Effect.MoveToZone (MoveToZone.MkMoveToZone (plantedRef "mz") Zone.Exile plainRiders Nothing Nothing (LibraryPlacement.EndChosenBy Nothing) Nothing False), [plantedRef "mz"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing Nothing), [plantedRef "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (PlayerRef.Relative PlayerRelation.You)), [plantedRef "la"]),
-        ("bind-objects", Effect.BindObjects (BindObjects.MkBindObjects (plantedRef "bo") (SlotName.MkSlotName (Text.pack "bound"))), [plantedRef "bo"]),
+        ("bind-objects", Effect.BindObjects (BindObjects.MkBindObjects (plantedRef "bo") (SlotName.MkSlotName (Text.pack "bound")) Nothing), [plantedRef "bo"]),
         ("guess", Effect.Guess Guess.MkGuess {Guess.subject = GuessSubject.Cards CardGuess.MkCardGuess {CardGuess.cards = plantedRef "gu", CardGuess.over = GuessOver.TheCard, CardGuess.slot = SlotName.MkSlotName (Text.pack "gs"), CardGuess.proposition = Filter.Type.And []}, Guess.guesser = PlayerRef.Relative PlayerRelation.You, Guess.right = SlotName.MkSlotName (Text.pack "gr")}, [plantedRef "gu"]),
         ("explore", Effect.Explore (plantedRef "ex"), [plantedRef "ex"]),
         ("assemble", Effect.Assemble (Just (plantedRef "as")), [plantedRef "as"]),
@@ -3554,6 +3554,7 @@ pickedActFilters act = case act of
   PickedAct.AttachTo _ -> []
   PickedAct.AttachSource -> []
   PickedAct.PutCounter kind -> counterKindFilters kind
+  PickedAct.PutOntoBattlefield -> []
 
 counterKindFilters :: CounterKind.CounterKind Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 counterKindFilters kind = case kind of
@@ -6637,7 +6638,7 @@ effectFilters effect = case effect of
   Effect.ChooseNumber number -> frame Unframed (foldMap quantityFilters (ChooseNumber.upTo number))
   Effect.BindAmount payload -> frame ResolutionAmountFramed (quantityFilters (BindAmount.quantity payload))
   Effect.BindPlayers _ -> []
-  Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload))
+  Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload)) <> foldMap pickedActFilters (BindObjects.act payload)
   Effect.BindLeaders _ -> []
   Effect.Tap tap -> frame SourceHostFramed (objectRefFilters (Tap.ref tap))
   Effect.Untap ref -> frame SourceHostFramed (objectRefFilters ref)

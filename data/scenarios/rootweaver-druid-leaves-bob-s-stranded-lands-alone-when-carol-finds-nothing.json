@@ -62,7 +62,7 @@
     "step": "PrecombatMain"
   },
   "description": "Rootweaver Druid: Worms of the Earth keeps bob's two finds in his library, and carol, who sacrifices it while searching and finds nothing, puts none of them onto the battlefield",
-  "note": "CR 101.3, 608.2c: bob's put was impossible when its turn came, and carol puts only what she found. Opalescence makes Worms of the Earth a creature for Ashnod's Altar, whose mana casts Panglacial Wurm during carol's search, so lands can enter by the time of her put.",
+  "note": "CR 101.3, 608.2c: bob's put was impossible when its turn came, so he is offered no pick, and carol puts only what she found. Opalescence makes Worms of the Earth a creature for Ashnod's Altar, whose mana casts Panglacial Wurm during carol's search, so lands can enter by the time of her put.",
   "timeline": [
     {
       "do": {
@@ -126,17 +126,6 @@
             "$forest",
             "$island"
           ]
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardFromAmong",
-          "with": "$forest"
         }
       },
       "player": "bob",

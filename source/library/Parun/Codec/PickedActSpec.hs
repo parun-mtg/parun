@@ -25,4 +25,6 @@ spec s = Spec.describe s "Parun.Codec.PickedAct" $ do
     CommonSpec.assertValuesCodec s PickedAct.codec (fmap PickedAct.Type.Caused CausedAct.values)
   Spec.it s "PutCounter" $
     CommonSpec.assertCodec s PickedAct.codec (PickedAct.Type.PutCounter CounterKind.PlusOnePlusOne) " {\"PutCounter\":{\"type\":\"PlusOnePlusOne\"}} "
+  Spec.it s "PutOntoBattlefield" $
+    CommonSpec.assertCodec s PickedAct.codec PickedAct.Type.PutOntoBattlefield " \"PutOntoBattlefield\" "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PickedAct.codec

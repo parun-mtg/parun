@@ -7006,7 +7006,7 @@ boundPlurally :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Car
 boundPlurally effect = case effect of
   Effect.MoveToZone (MoveToZone.MkMoveToZone ref _ _ mSlot _ _ _ _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   Effect.LookAt (LookAt.MkLookAt ref slot _) | not (movesAtMostOne ref) -> [slot]
-  Effect.BindObjects (BindObjects.MkBindObjects ref slot) | not (movesAtMostOne ref) -> [slot]
+  Effect.BindObjects (BindObjects.MkBindObjects ref slot _) | not (movesAtMostOne ref) -> [slot]
   Effect.Reveal (Reveal.MkReveal ref mSlot _) | not (movesAtMostOne ref) -> Maybe.maybeToList mSlot
   -- CR 701.17c's slot, plural at every depth and every seat count: an
   -- InstructionR row resizes the INSTRUCTION (Bruvac the Grandiloquent

@@ -52,8 +52,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Rootweaver Druid: under Worms of the Earth bob's finds stay in his library, and carol, who finds nothing, is not asked to choose among them",
-  "note": "CR 101.3: each opponent puts one of the cards they found, so bob's stranded pair is no choice of carol's. Asked would show carol a ChooseCardFromAmong.",
+  "description": "Rootweaver Druid: under Worms of the Earth bob's finds stay in his library, and neither he nor carol, who finds nothing, is asked to choose among them",
+  "note": "CR 101.3, 608.2d: no land can enter, so bob has none to pick. Each opponent puts one of the cards they found, so bob's stranded pair is no choice of carol's. Asked would show carol a ChooseCardFromAmong.",
   "timeline": [
     {
       "do": {
@@ -117,17 +117,6 @@
             "$forest",
             "$island"
           ]
-        }
-      },
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCardFromAmong",
-          "with": "$island"
         }
       },
       "player": "bob",
@@ -218,10 +207,6 @@
             [
               "bob",
               "Search"
-            ],
-            [
-              "bob",
-              "ChooseCardFromAmong"
             ],
             [
               "carol",
