@@ -34,6 +34,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
+import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
@@ -58,6 +59,7 @@ import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.MergeComponent as MergeComponent
+import qualified Parun.Types.MonarchWatch as MonarchWatch
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
@@ -67,6 +69,7 @@ import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.Pairing as Pairing
 import qualified Parun.Types.PastTurn as PastTurn
+import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.PlayPermissionOrigin as PlayPermissionOrigin
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -328,6 +331,8 @@ asLastSeen owner oid c =
       ObjectView.ventureRoom = Nothing,
       ObjectView.chosen = ObjectChoices.empty,
       ObjectView.links = Seq.empty,
+      ObjectView.awaiting = Nothing,
+      ObjectView.exiledBeforeGame = Nothing,
       ObjectView.commanderTax = Nothing,
       ObjectView.faceDownPile = Nothing
     }
@@ -347,8 +352,10 @@ asLastSeen owner oid c =
 -- 603.3c-d announce to every seat;
 -- and what the object has chosen (CR 607.2d), for a seat that sees it, less a
 -- secret choice to all but its chooser and whoever controls them (CR 724.4);
--- its links to other objects (objectLinks); and, for every seat, a
--- commander's tax (CR 903.8) and a face-down exiled card's pile (CR 406.4).
+-- its links to other objects (objectLinks), the event it waits for
+-- (awaitedEvent) and what it was exiled with before the game (CR 607.2n), for
+-- every seat; and, for every seat, a commander's tax (CR 903.8) and a face-down
+-- exiled card's pile (CR 406.4).
 objectView :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 objectView pid gs oid = do
   object <- Game.lookupObject oid gs
@@ -462,6 +469,9 @@ objectView pid gs oid = do
               ObjectChoices.objects = chosen Chosen.Objects
             },
         ObjectView.links = objectLinks gs oid,
+        ObjectView.awaiting = awaitedEvent gs oid,
+        -- CR 607.2n / 406.3: every such card was exiled face up, for every seat.
+        ObjectView.exiledBeforeGame = Map.lookup oid (GameState.exiledBeforeGame gs),
         ObjectView.commanderTax = let owner = Object.owner object in Cost.commanderTax (Cost.asSpellProjected owner oid gs) owner oid gs,
         ObjectView.faceDownPile = Exile.pileOf oid gs >>= \pile -> Map.lookup pile (Exile.pileNumbers gs)
       }
@@ -477,11 +487,12 @@ objectLinks gs oid =
       object = Game.lookupObject oid gs
    in Seq.fromList . Maybe.catMaybes $
         [ fmap ObjectLink.ExiledWith (Exile.exiledWith oid gs),
-          -- CR 610.3: the card returns the moment the permanent leaves.
+          -- CR 610.3 / 610.4: the object returns the moment the permanent
+          -- leaves, which its phasing out is not (CR 702.26d).
           do
-            watch <- Map.lookup oid (GameState.movedUntil gs)
-            case ReturnWatch.ending watch of
-              ReturnEnding.Leaves x | onBattlefield x -> Just (ObjectLink.ReturnsWhenLeaves x)
+            ending <- returnEnding gs oid
+            case ending of
+              ReturnEnding.Leaves x | Game.zoneOf x gs == Just Zone.Battlefield -> Just (ObjectLink.ReturnsWhenLeaves x)
               _ -> Nothing,
           -- CR 702.55b: the row outlives the haunted creature on purpose; the
           -- link is to the object it targeted, gone once that leaves.
@@ -515,6 +526,24 @@ objectLinks gs oid =
             Monad.guard (Map.member x (GameState.objects gs))
             pure (ObjectLink.CreatedBy x)
         ]
+
+-- | CR 610.3 / 610.4: the event a moved or phased-out object waits for;
+-- Nothing for one whose phase-in was held (Parun.Types.PhasedOut.Until).
+returnEnding :: GameState.GameState -> ObjectId.ObjectId -> Maybe ReturnEnding.ReturnEnding
+returnEnding gs oid =
+  fmap ReturnWatch.ending (Map.lookup oid (GameState.movedUntil gs)) Applicative.<|> do
+    PhasedOut.Until _ ending _ <- Map.lookup oid (GameState.phasedOut gs)
+    ending
+
+-- | That event where it names no object, for every seat; objectLinks has the
+-- one that does.
+awaitedEvent :: GameState.GameState -> ObjectId.ObjectId -> Maybe AwaitedEvent.AwaitedEvent
+awaitedEvent gs oid = do
+  ending <- returnEnding gs oid
+  case ending of
+    ReturnEnding.Leaves _ -> Nothing
+    ReturnEnding.OpponentCrowned watch -> Just (AwaitedEvent.OpponentCrowned (MonarchWatch.controller watch))
+    ReturnEnding.Planeswalked _ -> Just AwaitedEvent.Planeswalked
 
 -- | CR 731.2: a component of a merged permanent by the face it shows: its
 -- own (ShownComponent.face), a conjured duplicate's name (Object.duplicate),

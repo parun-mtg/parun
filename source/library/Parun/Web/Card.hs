@@ -35,6 +35,7 @@ import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -477,12 +478,29 @@ linkEnd link = case link of
   ObjectLink.PreparedCopyOf oid -> oid
   ObjectLink.CreatedBy oid -> oid
 
+-- | How an object an effect set aside "until" an event comes back: a
+-- phased-out one phases in (CR 610.4), any other returns (CR 610.3).
+comeback :: Bool -> String
+comeback phased = if phased then "Phases in" else "Returns"
+
+-- | Whether the object is phased out (CR 702.26b).
+isPhasedOut :: PlayerView.PlayerView -> ObjectView.ObjectView -> Bool
+isPhasedOut view o = Foldable.any ((== ObjectView.object o) . ObjectView.object) (PlayerView.phasedOut view)
+
+-- | The event naming no object that brings the object back, in full.
+awaited :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
+awaited naming view o = do
+  event <- Maybe.maybeToList (ObjectView.awaiting o)
+  pure . (Text.pack (comeback (isPhasedOut view o) <> " when ") <>) $ case event of
+    AwaitedEvent.OpponentCrowned pid -> Text.pack "an opponent of " <> Wording.player naming pid <> Text.pack " becomes the monarch"
+    AwaitedEvent.Planeswalked -> Text.pack "a player planeswalks"
+
 -- | A link's words on the object carrying it, short for a tile and in full,
--- naming its other end.
-dependentWords :: ObjectLink.ObjectLink -> Text.Text -> (String, Text.Text)
-dependentWords link other = case link of
+-- naming its other end; `phased` when that object is phased out.
+dependentWords :: Bool -> ObjectLink.ObjectLink -> Text.Text -> (String, Text.Text)
+dependentWords phased link other = case link of
   ObjectLink.ExiledWith _ -> ("Exiled", Text.pack "Exiled with " <> other)
-  ObjectLink.ReturnsWhenLeaves _ -> ("Returns", Text.pack "Returns when " <> other <> Text.pack " leaves the battlefield")
+  ObjectLink.ReturnsWhenLeaves _ -> (comeback phased, Text.pack (comeback phased <> " when ") <> other <> Text.pack " leaves the battlefield")
   ObjectLink.Haunts _ -> ("Haunting", Text.pack "Haunts " <> other)
   ObjectLink.EncodedOn _ -> ("Encoded", Text.pack "Encoded on " <> other)
   ObjectLink.PairedWith _ -> ("Paired", Text.pack "Paired with " <> other)
@@ -490,14 +508,15 @@ dependentWords link other = case link of
   ObjectLink.CreatedBy _ -> ("Created", Text.pack "Created by " <> other)
 
 -- | A link's words on its other end, short for a tile and in full, naming
--- every object carrying it; none for a pairing, which each end carries.
-holderWords :: ObjectLink.ObjectLink -> [Text.Text] -> Maybe (String, Text.Text)
-holderWords link dependents =
+-- every object carrying it, `phased` when they are phased out; none for a
+-- pairing, which each end carries.
+holderWords :: Bool -> ObjectLink.ObjectLink -> [Text.Text] -> Maybe (String, Text.Text)
+holderWords phased link dependents =
   let count = show (Foldable.length dependents)
       listed = Wording.listing dependents
    in case link of
         ObjectLink.ExiledWith _ -> Just ("Exiling " <> count, Text.pack "Exiled with it: " <> listed)
-        ObjectLink.ReturnsWhenLeaves _ -> Just ("Holding " <> count, Text.pack "Returns when it leaves the battlefield: " <> listed)
+        ObjectLink.ReturnsWhenLeaves _ -> Just ("Holding " <> count, Text.pack (comeback phased <> " when it leaves the battlefield: ") <> listed)
         ObjectLink.Haunts _ -> Just ("Haunted", Text.pack "Haunted by " <> listed)
         ObjectLink.EncodedOn _ -> Just ("Encoded " <> count, Text.pack "Encoded on it: " <> listed)
         ObjectLink.PairedWith _ -> Nothing
@@ -526,8 +545,8 @@ linked view o =
   let dependentName d
         | Maybe.isNothing (ObjectView.characteristics d) && Maybe.isNothing (ObjectView.face d) = Text.pack "a face-down card"
         | otherwise = Wording.nameOf view d
-   in fmap (\link -> dependentWords link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
-        <> Maybe.mapMaybe (\(link, ds) -> holderWords link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
+   in fmap (\link -> dependentWords (isPhasedOut view o) link (Wording.named view (linkEnd link))) (Foldable.toList (ObjectView.links o))
+        <> Maybe.mapMaybe (\(link, ds) -> holderWords (Foldable.any (isPhasedOut view) ds) link (fmap dependentName ds)) (linkedFrom view (ObjectView.object o))
 
 -- | The objects linked to `oid` either way, which the board marks while
 -- `oid`'s sheet is open or previewed.
@@ -1226,8 +1245,9 @@ heldBack source = do
 
 -- | What the tile cannot fit: tapped, its designations and choices spelled
 -- out, what it is attached to, the face-down pile it is in (CR 406.4), its
--- links (linked), what an ability says, the modes chosen for a spell or
--- ability and what it targets, and the card behind a face-down one.
+-- links (linked), the event that brings it back (awaited), what it was exiled
+-- with before the game (CR 607.2n), what an ability says, the modes chosen for a
+-- spell or ability and what it targets, and the card behind a face-down one.
 status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 status naming texts view o =
   (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
@@ -1251,6 +1271,8 @@ status naming texts view o =
     <> fmap (\r -> Text.pack "Attached to " <> Wording.recipientName naming view r) (Maybe.maybeToList (ObjectView.attachedTo o))
     <> fmap (\n -> Text.pack "In " <> Wording.faceDownPile n) (Maybe.maybeToList (ObjectView.faceDownPile o))
     <> fmap snd (linked view o)
+    <> awaited naming view o
+    <> fmap (\name -> Text.pack "Exiled before the game with cards named " <> CardName.unwrap name) (Maybe.maybeToList (ObjectView.exiledBeforeGame o))
     <> quoted texts view o
     <> moded texts view o
     <> targeting naming view o

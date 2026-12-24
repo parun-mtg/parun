@@ -11,7 +11,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 data ObjectLink
   = -- | CR 607.2a: exiled with that permanent, by one of its abilities.
     ExiledWith ObjectId.ObjectId
-  | -- | CR 610.3: moved until that permanent leaves the battlefield.
+  | -- | CR 610.3 / 610.4: moved or phased out until that permanent leaves the battlefield.
     ReturnsWhenLeaves ObjectId.ObjectId
   | -- | CR 702.55b: haunts that creature.
     Haunts ObjectId.ObjectId
