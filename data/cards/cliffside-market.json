@@ -89,6 +89,20 @@
                 ],
                 "targetSlots": {
                   "first": {
+                    "filter": {
+                      "type": "Shares",
+                      "value": {
+                        "anchor": {
+                          "type": "Bound",
+                          "value": {
+                            "slot": "second"
+                          }
+                        },
+                        "trait": {
+                          "type": "CardType"
+                        }
+                      }
+                    },
                     "pool": {
                       "type": "Permanents"
                     }

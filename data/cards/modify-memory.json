@@ -36,19 +36,19 @@
               },
               {
                 "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtMost",
-                    "measured": {
-                      "type": "Count",
+                  "type": "All",
+                  "value": [
+                    {
+                      "type": "Compares",
                       "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
                               "type": "Or",
                               "value": [
                                 {
@@ -61,32 +61,78 @@
                                 }
                               ]
                             },
-                            {
-                              "type": "HeldBy",
+                            "scope": {
+                              "type": "InZone",
                               "value": {
-                                "holder": "Controller",
-                                "relation": "You"
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
                               }
                             }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
                           }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 2
                         }
                       }
                     },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 0
+                    {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtMost",
+                        "measured": {
+                          "type": "Count",
+                          "value": {
+                            "aggregation": {
+                              "type": "Members"
+                            },
+                            "filter": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "Or",
+                                  "value": [
+                                    {
+                                      "type": "IsBound",
+                                      "value": "first"
+                                    },
+                                    {
+                                      "type": "IsBound",
+                                      "value": "second"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            },
+                            "scope": {
+                              "type": "InZone",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Battlefield"
+                              }
+                            }
+                          }
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 0
+                        }
+                      }
                     }
-                  }
+                  ]
                 },
                 "effects": [
                   {

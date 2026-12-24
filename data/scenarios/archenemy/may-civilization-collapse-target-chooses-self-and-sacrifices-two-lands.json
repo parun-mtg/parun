@@ -107,8 +107,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseClause",
-          "with": 0
+          "prompt": "ChooseWord",
+          "with": "self"
         }
       },
       "player": "bob",

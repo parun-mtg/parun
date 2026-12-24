@@ -155,11 +155,30 @@
             "targetSlots": {
               "first": {
                 "filter": {
-                  "type": "Not",
-                  "value": {
-                    "type": "HasCardType",
-                    "value": "Land"
-                  }
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "HasCardType",
+                        "value": "Land"
+                      }
+                    },
+                    {
+                      "type": "Shares",
+                      "value": {
+                        "anchor": {
+                          "type": "Bound",
+                          "value": {
+                            "slot": "second"
+                          }
+                        },
+                        "trait": {
+                          "type": "CardType"
+                        }
+                      }
+                    }
+                  ]
                 },
                 "pool": {
                   "type": "Permanents"
