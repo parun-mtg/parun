@@ -330,6 +330,7 @@ import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExchangeZones as ExchangeZones
 import qualified Parun.Types.ExchangedValue as ExchangedValue
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileCardsTotalling as ExileCardsTotalling
 import qualified Parun.Types.ExileFromGraveyard as ExileFromGraveyard
 import qualified Parun.Types.ExileMaterials as ExileMaterials
@@ -487,6 +488,7 @@ import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PerTarget as PerTarget
 import qualified Parun.Types.PerformerR as PerformerR
 import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
@@ -3939,7 +3941,7 @@ keywordPayloadFilters keyword = case keyword of
   Keyword.StartYourEngines -> []
   -- CR 701.43d's linked trigger is the CARD's own TriggeredAbility, swept
   -- there; the Filter here is the offer's gate.
-  Keyword.Exert gate -> Maybe.maybeToList gate
+  Keyword.Exert exert -> Maybe.maybeToList (Exert.gate exert)
   Keyword.Enlist -> []
   -- CR 702.43a names no quality: the +1/+1 counters and the "target artifact
   -- creature" are written into the replacement effect and the ability
@@ -8472,7 +8474,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         grantingExert =
           regrant
             ( \m -> case m of
-                Modification.GainKeyword _ -> Modification.GainKeyword (Keyword.Exert Nothing)
+                Modification.GainKeyword _ -> Modification.GainKeyword (Keyword.Exert Exert.plain)
                 _ -> m
             )
             levitation
@@ -8483,6 +8485,35 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (offending both) "the lint itself catches a face carrying both"
     Spec.assertBool s (offending grantingMana) "the lint itself catches a granted mana ability that exerts"
     Spec.assertBool s (offending grantingExert) "the lint itself catches a granted attack exert"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 607.2h: a "when you do" and its exert paragraph are joined by name on one
+  -- face, one offer to a name; a trigger on every exert of its own creature is
+  -- one no card prints, "when you do" being linked.
+  Spec.it s "CR 607.2h every exert paragraph's name is watched, and every when you do names one" $ do
+    ps <- S.allPrintings s corpus
+    initiate <- S.combinedFace <$> S.printingOf s registry "Glory-Bound Initiate"
+    twins <- S.combinedFace <$> S.printingOf s registry "Trueheart Twins"
+    let named f = do
+          (Keyword.Exert exert, n) <- Map.toList (Face.keywords f)
+          name <- Maybe.maybeToList (Exert.linked exert)
+          List.genericReplicate n name
+        watched f = do
+          TriggerCondition.PermanentActs watching <- fmap TriggeredAbility.condition (Face.triggeredAbilities f <> grantedTriggeredAbilities f)
+          pure (PermanentActsTrigger.acted watching)
+        unlinked acted = PermanentActed.action acted == PermanentAction.Exert && PermanentActed.permanent acted == ActingPermanent.Self && Maybe.isNothing (PermanentActed.linked acted)
+        offending f =
+          let names = named f
+           in Set.fromList names /= Set.fromList (Maybe.mapMaybe PermanentActed.linked (watched f))
+                || Set.size (Set.fromList names) /= Foldable.length names
+                || Foldable.any unlinked (watched f)
+        rewatch linked f = f {Face.triggeredAbilities = fmap (\t -> t {TriggeredAbility.condition = case TriggeredAbility.condition t of TriggerCondition.PermanentActs p -> TriggerCondition.PermanentActs p {PermanentActsTrigger.acted = (PermanentActsTrigger.acted p) {PermanentActed.linked = linked}}; c -> c}) (Face.triggeredAbilities f)}
+        offenders = filter (anyFace offending . Printing.card) ps
+    Spec.assertBool s (not (Foldable.null (named initiate)) && not (offending initiate)) "Glory-Bound Initiate's pair is accepted"
+    Spec.assertBool s (not (Foldable.null (watched twins)) && not (offending twins)) "Trueheart Twins, linked to no paragraph, is accepted"
+    Spec.assertBool s (offending initiate {Face.keywords = Map.empty}) "a name no paragraph gives is caught"
+    Spec.assertBool s (offending initiate {Face.triggeredAbilities = []}) "a name nothing watches is caught"
+    Spec.assertBool s (offending initiate {Face.keywords = fmap (+ 1) (Face.keywords initiate)}) "two paragraphs of one name are caught"
+    Spec.assertBool s (offending (rewatch Nothing initiate) {Face.keywords = Map.empty}) "a trigger on every exert of its own creature is caught"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 106.6 / 107.4c: Parun.Engine.Mana's offer road asks a nested mana
   -- ability's own payment as one whose cost holds no {C}, so Cultivator Drone's

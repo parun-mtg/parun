@@ -5612,7 +5612,7 @@ tappedOf event = case event of
 -- 702.140d).
 mutatedOf :: GameEvent.GameEvent -> Maybe ObjectId.ObjectId
 mutatedOf event = case event of
-  GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _ _ _) -> Just oid
+  GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Mutate oid _ _ _ _) -> Just oid
   _ -> Nothing
 
 -- The permanent an event records regenerating (CR 701.19a).

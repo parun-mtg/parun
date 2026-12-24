@@ -35,6 +35,7 @@ import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
@@ -387,8 +388,8 @@ printed self keyword = case keyword of
   Keyword.StartYourEngines -> [Text.pack "Start your engines!"]
   Keyword.JobSelect -> [Text.pack "Job select"]
   Keyword.Tiered -> [Text.pack "Tiered"]
-  Keyword.Exert Nothing -> [Text.pack "Exert"]
-  Keyword.Exert (Just _) -> []
+  Keyword.Exert (Exert.MkExert Nothing Nothing) -> [Text.pack "Exert"]
+  Keyword.Exert _ -> []
   Keyword.Enlist -> [Text.pack "Enlist"]
   Keyword.Bestow c -> Cost.keyworded self (keywordWord self) (Text.pack "Bestow") c
   Keyword.Station -> [Text.pack "Station"]
@@ -624,7 +625,6 @@ standalone =
     Keyword.StartYourEngines,
     Keyword.JobSelect,
     Keyword.Tiered,
-    Keyword.Exert Nothing,
     Keyword.Enlist,
     Keyword.Station,
     Keyword.UmbraArmor,

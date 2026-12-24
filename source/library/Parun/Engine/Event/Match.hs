@@ -2573,10 +2573,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- it against `you`, the bearer's controller (CR 109.5): Hibernation's End's
         -- "whenever you pay", proved by
         -- data/scenarios/hibernations-end-does-not-trigger-when-another-player-pays-its-cumulative-upkeep.
+        --
+        -- CR 607.2h: a linked trigger asks for an exert made through its own
+        -- paragraph. The scenarios cr-607-2h-* under combat-cost prove it.
         TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger watched _) -> case event of
           GameEvent.PermanentActed acted ->
             PermanentActed.action acted == PermanentActed.action watched
               && maybe True (\relation -> Foldable.any (PlayerRelation.holds (Game.teams gs) relation you) (PermanentActed.payer acted)) (PermanentActed.payer watched)
+              && maybe True (\name -> PermanentActed.linked acted == Just name) (PermanentActed.linked watched)
               && ( case PermanentActed.permanent watched of
                      ActingPermanent.Self -> PermanentActed.permanent acted == bearer
                      ActingPermanent.Matching f ->

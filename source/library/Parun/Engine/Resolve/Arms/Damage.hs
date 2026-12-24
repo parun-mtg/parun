@@ -355,7 +355,7 @@ fight runPreventionRiders settleWith runSubgame resolving controller legal paylo
       -- proves it.
       State.modify' . Event.simultaneouslyPure $ \g ->
         Foldable.foldl'
-          (\h oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Fight oid Nothing Nothing [])) h)
+          (\h oid -> Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Fight oid Nothing Nothing [] Nothing)) h)
           g
           (ListUtils.nubOrd (Foldable.concatMap (\((one, _), (two, _)) -> [one, two]) pairs))
       -- ONE batch: CR 701.14a's "each of those creatures deals damage" is one
@@ -2531,7 +2531,7 @@ turnFaceDown resolving source controller legal (TurnFaceDown.MkTurnFaceDown ref 
     )
   -- CR 701.27b: one event per permanent that actually turned, after the writes,
   -- so a trigger's Filter reads the face-down permanent (CR 603.10).
-  Foldable.traverse_ (State.modify' . Event.recordEvent . GameEvent.PermanentActed . (\oid -> PermanentActed.MkPermanentActed PermanentAction.TurnFaceDown oid Nothing Nothing [])) ordered
+  Foldable.traverse_ (State.modify' . Event.recordEvent . GameEvent.PermanentActed . (\oid -> PermanentActed.MkPermanentActed PermanentAction.TurnFaceDown oid Nothing Nothing [] Nothing)) ordered
   -- CR 611.2a: "until this creature is turned face down" (Vesuvan
   -- Shapeshifter) ends here, for each permanent that actually turned. This
   -- arm is the only road that turns a permanent face down.

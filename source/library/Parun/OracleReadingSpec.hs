@@ -57,6 +57,7 @@ import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -64,6 +65,8 @@ import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Power as Power
@@ -73,6 +76,7 @@ import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Zone as Zone
@@ -523,6 +527,27 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
         Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+
+  -- CR 607.2h: each "when you do" is linked to the exert in its own paragraph.
+  Spec.it s "names each exert paragraph apart" $ do
+    let text = Text.pack "You may exert X as it attacks. When you do, draw a card.\nYou may exert X as it attacks. When you do, you gain 2 life."
+        face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
+        number = Just (Text.pack "1")
+    case Reading.card [(face, number, number)] of
+      Left why -> Spec.assertBool s False (Text.unpack why)
+      Right card -> do
+        let made = Foldable.toList (Card.faces card)
+            named n = Just (AbilityName.MkAbilityName (Text.pack n))
+            offered f = do
+              (Keyword.Exert exert, count) <- Map.toList (Face.keywords f)
+              [(Exert.linked exert, count)]
+            watched f = do
+              TriggerCondition.PermanentActs acts <- fmap TriggeredAbility.condition (Face.triggeredAbilities f)
+              [PermanentActed.linked (PermanentActsTrigger.acted acts)]
+        Spec.assertEqWith s "the offers" (fmap offered made) [[(named "when you do", 1), (named "when you do 2", 1)]]
+        Spec.assertEqWith s "the triggers" (fmap watched made) [[named "when you do", named "when you do 2"]]
+        Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+        Spec.assertEqWith s "and renders" (Oracle.render card) (Just text)
 
   -- "That much" and "that many" are the amount of the event.
   Spec.it s "reads the amount of an event" $

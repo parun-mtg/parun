@@ -513,7 +513,7 @@ combatReplaySpec s =
         -- The others are rejected explicitly for ChoosePayLifeOnEntry's reason,
         -- and the boards a mix-up produces differ by a whole untap step.
         Spec.it s "ChooseExert records and replays an OptionalDecision, and rejects every other may" $ do
-          let p = Prompt.ChooseExert decider S.alice oid
+          let p = Prompt.ChooseExert decider S.alice oid Nothing
           Foldable.for_ [OptionalDecision.Declines, OptionalDecision.Exercises] $ \decision ->
             Spec.assertEqWith s "round trip" (Replay.decode p (Replay.encode p decision)) (Just decision)
           Spec.assertEqWith s "a riot answer is not an answer to it" (Replay.decode p (Response.ChoseRiot OptionalDecision.Exercises)) Nothing
@@ -539,7 +539,7 @@ combatReplaySpec s =
         -- CR 508.1g: a transcript that runs short pays no optional cost, so the
         -- attacker keeps its next untap step.
         Spec.it s "defaultAnswer declines the exert" $
-          Spec.assertEqWith s "declines" (Replay.defaultAnswer (Prompt.ChooseExert decider S.alice oid)) OptionalDecision.Declines
+          Spec.assertEqWith s "declines" (Replay.defaultAnswer (Prompt.ChooseExert decider S.alice oid Nothing)) OptionalDecision.Declines
         -- CR 734.1: the OptionalDecision-valued prompt asked while an illegal
         -- payment is being reversed, and the only arm of Replay.defaultAnswer
         -- that answers Exercises rather than Declines. The others are

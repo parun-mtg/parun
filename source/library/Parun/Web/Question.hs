@@ -2140,7 +2140,7 @@ headingOf naming shown request =
         "ChooseClash" -> Just (Text.pack "Clash: keep the revealed card on top of your library, or put it on the bottom?")
         "ChooseFromOutsideTheGame" -> Just (Text.pack "Choose cards from outside the game")
         "ChooseCardFromAmong" -> Just (Text.pack "Choose a card for " <> self <> Text.pack ".")
-        "ChooseExert" -> Just (Text.pack "Exert " <> self <> Text.pack " as it attacks?")
+        "ChooseExert" -> Just (Text.pack "Exert " <> self <> Text.pack " as it attacks?" <> foldMap (Text.pack " " <>) (Protocol.field "text" offer >>= Offer.textOf))
         "OfferedCast" -> Just (Text.pack "Cast " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Offer.castFacing offer <> Text.pack "?")
         "OfferedTokenCopy" -> Just (Text.pack "Create a token copy of " <> Maybe.fromMaybe self (Protocol.field "name" offer >>= Offer.textOf) <> Text.pack "?")
         "ChoosePlayPermission" -> Just (Text.pack "Choose the permission to play " <> self <> Text.pack " by.")

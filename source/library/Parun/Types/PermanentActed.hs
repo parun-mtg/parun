@@ -17,12 +17,16 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 -- paid on the event (every player who did not, for CR 702.24a's declined
 -- cumulative upkeep), a Parun.Types.PlayerRelation the payer must hold on the
 -- trigger (Hibernation's End's "whenever you pay"; none asks nothing), nothing
--- on the effect.
-data PermanentActed revealed spent payer permanent = MkPermanentActed
+-- on the effect -- and, in the `linked` parameter, the CR 701.43d paragraph an
+-- exert was made through, by the name Parun.Types.Exert gives its linked
+-- triggers: none on the event for any other act, none on the trigger asks
+-- nothing (CR 607.2h), nothing on the effect.
+data PermanentActed revealed spent payer linked permanent = MkPermanentActed
   { action :: PermanentAction.PermanentAction,
     permanent :: permanent,
     revealed :: revealed,
     spent :: spent,
-    payer :: payer
+    payer :: payer,
+    linked :: linked
   }
   deriving (Eq, Ord, Show)

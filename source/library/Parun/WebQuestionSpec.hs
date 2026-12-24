@@ -69,6 +69,7 @@ import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Slug as Slug
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.Answerer as Answerer
 import qualified Parun.Types.AnyNumberOf as AnyNumberOf
@@ -389,6 +390,14 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     Spec.assertBool s (Text.isInfixOf (Text.pack "Grizzly Bears: pay ") (Html.content view)) "names the cost"
     Spec.assertEqWith s "pay" (fmap (\event -> Question.Web.step Wording.unnamed request Set.empty event Text.empty) (tap "Pay")) (Just (Question.Web.MkReplied (R.Text (Text.pack "Pays"))))
     Spec.assertEqWith s "reads" (Protocol.decodeAnswer prompt (R.Text (Text.pack "Pays"))) (Right PaymentDecision.Pays)
+
+  Spec.it s "CR 607.2h an exert's heading says what its paragraph triggers" $ do
+    initiate <- S.printingOf s registry "Glory-Bound Initiate"
+    let (source, gs) = S.addPermanent initiate S.alice (Setup.emptyGame S.bothPlayers)
+        asked linked = Html.content (Question.Web.view Wording.unnamed (requestFor gs (Prompt.ChooseExert (Decider.MkDecider S.alice) S.alice source linked)) Question.Web.blank)
+        effect = Text.pack "Exert Glory-Bound Initiate as it attacks? When you do, it gets +1/+3 and gains lifelink until end of turn."
+    Spec.assertBool s (Text.isInfixOf effect (asked (Just (AbilityName.MkAbilityName (Text.pack "when you do"))))) "its paragraph's"
+    Spec.assertBool s (not (Text.isInfixOf (Text.pack "When you do") (asked Nothing))) "none for a paragraph with none"
 
   Spec.it s "CR 118.1 the parts of one instruction are named and ordered together, its mark never" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

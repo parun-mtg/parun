@@ -17,6 +17,7 @@ import qualified Parun.Types.Devour as Devour
 import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
 import qualified Parun.Types.Impending as Impending
@@ -834,9 +835,8 @@ data Keyword
     Tiered
   | -- | 701.43d: "you may exert this creature as it attacks" is an optional cost
     -- to attack (CR 508.1g), read by Parun.Engine.Combat.declareAttackers,
-    -- offered only while the creature matches the Filter (Combat Celebrant's "if
-    -- this creature hasn't been exerted this turn").
-    Exert (Maybe (Filter.Filter Keyword))
+    -- one offer per paragraph.
+    Exert (Exert.Exert Keyword)
   | -- | 702.154a: "as this creature attacks, you may tap up to one untapped
     -- creature you control that you didn't choose to attack with and that either
     -- has haste or has been under your control continuously since this turn

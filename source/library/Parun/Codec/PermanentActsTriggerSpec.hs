@@ -10,6 +10,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.CardType as CardType
@@ -26,29 +27,36 @@ spec s = Spec.describe s "Parun.Codec.PermanentActsTrigger" $ do
     CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing () Nothing) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut ActingPermanent.Self Nothing () Nothing Nothing) Batching.EachOccurrence)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Self\"}} "
   -- The War Doctor: one or more other permanents.
   Spec.it s "round-trips OneOrMore" $
     CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing () Nothing) Batching.OneOrMore)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PhaseOut (ActingPermanent.Matching (Filter.Not Filter.IsSource)) Nothing () Nothing Nothing) Batching.OneOrMore)
       " {\"action\":\"PhaseOut\",\"permanent\":{\"type\":\"Matching\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"IsSource\"}}},\"batching\":\"OneOrMore\"} "
   -- Nicanzil, Current Conductor: the revealed card's Filter survives the trip.
   Spec.it s "round-trips a revealed-card Filter" $
     CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land)) () Nothing) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Explore ActingPermanent.Self (Just (Filter.HasCardType CardType.Land)) () Nothing Nothing) Batching.EachOccurrence)
       " {\"action\":\"Explore\",\"permanent\":{\"type\":\"Self\"},\"revealed\":{\"type\":\"HasCardType\",\"value\":\"Land\"}} "
   -- Hibernation's End: the payer's relation survives the trip.
   Spec.it s "round-trips a payer" $
     CommonSpec.assertCodec
       s
       PermanentActsTrigger.codec
-      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep ActingPermanent.Self Nothing () (Just PlayerRelation.You)) Batching.EachOccurrence)
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep ActingPermanent.Self Nothing () (Just PlayerRelation.You) Nothing) Batching.EachOccurrence)
       " {\"action\":\"PayCumulativeUpkeep\",\"permanent\":{\"type\":\"Self\"},\"payer\":\"You\"} "
+  -- Glory-Bound Initiate: the exert paragraph's name survives the trip.
+  Spec.it s "round-trips an exert paragraph" $
+    CommonSpec.assertCodec
+      s
+      PermanentActsTrigger.codec
+      (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed PermanentAction.Exert ActingPermanent.Self Nothing () Nothing (Just (AbilityName.MkAbilityName (Text.pack "when you do")))) Batching.EachOccurrence)
+      " {\"action\":\"Exert\",\"permanent\":{\"type\":\"Self\"},\"linked\":\"when you do\"} "
   Spec.it s "rejects a payer beside an action nobody pays for" $
     Spec.assertBool
       s

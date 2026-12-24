@@ -10832,9 +10832,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.UntapThis -> do
     Event.untap oid
     pure bindsNothing
-  -- Through Event.exert, the CR 701.43a write CR 508.1g's exert also makes.
+  -- Through Event.exert, the CR 701.43a write CR 508.1g's exert also makes, but
+  -- through no CR 701.43d paragraph (CR 607.2h).
   CostComponent.ExertThis -> do
-    State.modify' (Event.exert pid oid)
+    State.modify' (Event.exert pid Nothing oid)
     pure bindsNothing
   -- Through Event.sacrifice, the CR 701.21 funnel, and never a direct zone poke:
   -- a cost payment is a game event, so dies-triggers, replacement effects and the

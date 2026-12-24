@@ -46,6 +46,7 @@ import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AttackChoice as AttackChoice
 import qualified Parun.Types.AttackOption as AttackOption
 import qualified Parun.Types.AttackTarget as AttackTarget
@@ -66,6 +67,7 @@ import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.Enlisted as Enlisted
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -3232,6 +3234,9 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- before CR 508.1h's determination. Asked per creature, and of `attacking`
         -- rather than `chosen` so a creature the CR 508.1d degradation dropped is
         -- never offered one. Read off the PROJECTION rather than the printed face.
+        -- One offer per paragraph (CR 701.43d), and exerting for one forecloses no
+        -- other (CR 701.43b); which are offered is settled before the first is
+        -- paid.
         --
         -- CR 701.43a's keyword action is Event.exert's write. NOT
         -- Effect.DoesNotUntapNext, which is a resolving effect; exerting is a cost
@@ -3242,13 +3247,11 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- refuses the toll (Cost.payToll), as paying it at CR 508.1j would.
         exerted <- fmap Foldable.concat . Traversable.for attacking $ \oid -> do
           gsExert <- State.get
-          if not (exertOffered oid gsExert)
-            then pure []
-            else do
-              let you = attackerOf oid
-                  exertDecider = Decide.deciderFor you gsExert
-              answer <- Game.choose (Prompt.ChooseExert exertDecider you oid)
-              if answer == OptionalDecision.Exercises then [(you, oid)] <$ State.modify' (Event.exert you oid) else pure []
+          fmap Foldable.concat . Traversable.for (exertsOffered oid gsExert) $ \linked -> do
+            let you = attackerOf oid
+                exertDecider = Decide.deciderFor you gsExert
+            answer <- Game.choose (Prompt.ChooseExert exertDecider you oid linked)
+            if answer == OptionalDecision.Exercises then [(you, oid)] <$ State.modify' (Event.exert you linked oid) else pure []
         -- CR 702.154a's optional cost to attack, rule 508.1g's other one, asked
         -- after exert's and of `attacking` for the same reason. Rule 702.154d:
         -- ONE offer per instance of the keyword, each independent, so the roster
@@ -3492,18 +3495,15 @@ bandable recorded gs =
     )
     (Map.toList recorded)
 
--- CR 701.43d / 508.1g: whether this attacker is offered an exert -- an
--- instance of the keyword whose gate, if any, it matches, read from the holder
--- as every keyword-borne Filter is (Combat Celebrant's "if this creature hasn't
--- been exerted this turn").
-exertOffered :: ObjectId.ObjectId -> GameState.GameState -> Bool
-exertOffered oid gs =
-  Foldable.any
-    (maybe True (\gate -> ofQuality gate oid gs oid))
-    ( do
-        Keyword.Exert gate <- Map.keys (Projection.keywordsOf oid gs)
-        pure gate
-    )
+-- CR 701.43d / 508.1g: the exerts this attacker is offered, each by its
+-- Exert.linked -- one per instance of the keyword whose gate, if any, it
+-- matches, read from the holder as every keyword-borne Filter is (Combat
+-- Celebrant's "if this creature hasn't been exerted this turn").
+exertsOffered :: ObjectId.ObjectId -> GameState.GameState -> [Maybe AbilityName.AbilityName]
+exertsOffered oid gs = do
+  (Keyword.Exert exert, instances) <- Map.toList (Projection.keywordsOf oid gs)
+  Monad.guard (maybe True (\gate -> ofQuality gate oid gs oid) (Exert.gate exert))
+  List.genericReplicate instances (Exert.linked exert)
 
 -- CR 702.22b: the qualities of this creature's "bands with other" abilities.
 bandsWithOtherOf :: ObjectId.ObjectId -> GameState.GameState -> [Filter.Type.Filter Keyword.Keyword]

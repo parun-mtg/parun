@@ -1452,7 +1452,8 @@ expansionOf keyword = case keyword of
     mempty
       { -- CR 701.43d's static ability mints NO triggered ability: the rule lets a card
         -- print a linked "when you do" beside it without saying what that ability does,
-        -- so each printing authors its own on TriggerCondition.PermanentActs.
+        -- so each printing authors its own on TriggerCondition.PermanentActs, joined by
+        -- Exert.linked.
         KeywordExpansion.triggered = const [],
         -- Exerting is a cost chosen at CR 508.1g, which Combat.declareAttackers offers
         -- rather than the stack.
@@ -6536,7 +6537,7 @@ soulbondOtherEnters =
 -- reads it.
 evolve :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evolve =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () () ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () () () ())
       entrantExceeds quantity =
         Condition.Compares
           ( Compares.MkCompares
@@ -6926,7 +6927,7 @@ mentorTarget = SlotName.MkSlotName (Text.pack "mentored")
 -- any other +1/+1 counter arriving.
 training :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 training =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () () ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () () () ())
    in Mint.trigger
         ( TriggerCondition.Attacks
             ( AttackTrigger.Attacker

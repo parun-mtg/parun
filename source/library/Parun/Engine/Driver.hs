@@ -168,7 +168,7 @@ subjectOf prompt = case prompt of
   Prompt.DeclareAttackers _ pid _ -> Just pid
   Prompt.ChooseAttackTarget _ pid _ _ -> Just pid
   Prompt.DeclareBands _ pid _ -> Just pid
-  Prompt.ChooseExert _ pid _ -> Just pid
+  Prompt.ChooseExert _ pid _ _ -> Just pid
   Prompt.ChooseEnlist _ pid _ _ -> Just pid
   Prompt.ChooseRerolledDie _ pid _ _ -> Just pid
   Prompt.ChooseEncode _ pid _ _ -> Just pid
@@ -377,7 +377,7 @@ deciderOf prompt = case prompt of
   Prompt.DeclareAttackers decider _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseAttackTarget decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareBands decider _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseExert decider _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseExert decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DeclareBlockers decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.DividePiles decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.AssignCombatDamage decider _ _ _ _ _ _ -> Just (Decider.unwrap decider)

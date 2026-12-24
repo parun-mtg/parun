@@ -63,6 +63,7 @@ import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DeckLimit as DeckLimit
 import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -441,10 +442,10 @@ described named =
       coloringSentence = Prose.sentence (Text.pack "each creature you control has " <> Prose.listing "and" (fmap snd hues))
       domainSentence = Text.pack "Domain \8212 For each basic land type among lands you control, " <> Target.self context <> Text.pack " has landwalk of that type."
       -- An option to exert the source and what doing so triggers, one paragraph
-      -- (CR 701.43d).
-      exert = Keyword.Type.Exert Nothing
+      -- (CR 701.43d), its name dropped by 'Reflexive.inlinedFace'.
+      exert = Keyword.Type.Exert Exert.plain
       (linked, triggers) = case List.partition ((== Syntax.Trigger.exerted) . TriggeredAbility.condition) (Face.triggeredAbilities face) of
-        ([t], others) | Map.member exert (Face.keywords face) -> ([t], others)
+        (ts, others) | Map.lookup exert (Face.keywords face) == Just (List.genericLength ts) -> (ts, others)
         _ -> ([], Face.triggeredAbilities face)
       keywords = if Foldable.null linked then Face.keywords face else Map.delete exert (Face.keywords face)
       exerting t = do
