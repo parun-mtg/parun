@@ -1,0 +1,123 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Krark-Clan Ironworks",
+            "label": "ironworks"
+          },
+          {
+            "card": "Shire Scarecrow",
+            "label": "shire",
+            "ready": true
+          },
+          {
+            "card": "Heartstone",
+            "label": "heartstone"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Skyseer's Chariot",
+            "label": "chariot"
+          },
+          {
+            "card": "Armored Warhorse",
+            "label": "warhorse"
+          },
+          {
+            "card": "Griffin Sentinel",
+            "label": "griffin"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "WC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 602.5b Shire Scarecrow is activated once each turn, whatever it costs beside Heartstone and after it",
+  "note": "Skyseer's Chariot makes it {3} and Heartstone {2}: Krark-Clan Ironworks could pay for one with Heartstone and for one without, but its ability allows one, so {W}{W} is not there and {2}{W} is.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            null
+          ],
+          "object": "$chariot"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardName",
+          "with": "Shire Scarecrow"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $griffin",
+            "ActivateManaAbility $ironworks",
+            "ActivateManaAbility $shire"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

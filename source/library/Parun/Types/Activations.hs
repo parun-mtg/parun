@@ -8,6 +8,7 @@ import qualified Parun.Types.Claim as Claim
 import qualified Parun.Types.CounterClaim as CounterClaim
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaCost as ManaCost
+import qualified Parun.Types.NeededAt as NeededAt
 import qualified Parun.Types.ObjectId as ObjectId
 
 -- | What a payment could get out of ONE mana ability: how many times over it
@@ -63,9 +64,9 @@ data Activations = MkActivations
     -- | CR 118.3: `times`, were every permanent its cost taps or untaps turned
     -- back after each activation.
     turned :: Natural.Natural,
-    -- | CR 106.12a / 106.12b: the permanents whose triggered mana ability or
-    -- replacement this yield counts, which have to be there still as the
-    -- ability resolves; empty but where another mana ability could take one.
-    needs :: Set.Set ObjectId.ObjectId
+    -- | The permanents whose cost change these totals count, or whose triggered
+    -- mana ability or replacement this yield does, each with when it has to be
+    -- there still; empty but where another mana ability could take one.
+    needs :: Set.Set (ObjectId.ObjectId, NeededAt.NeededAt)
   }
   deriving (Eq, Ord, Show)

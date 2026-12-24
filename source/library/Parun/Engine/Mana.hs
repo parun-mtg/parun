@@ -73,6 +73,7 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
+import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CounterClaim as CounterClaim
 import qualified Parun.Types.CounterSpread as CounterSpread
@@ -111,6 +112,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.ModeIndex as ModeIndex
+import qualified Parun.Types.NeededAt as NeededAt
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -3075,8 +3077,8 @@ data SourceOption = MkSourceOption
     optionNext :: Bool,
     -- | Whether they need their source where it is (Activations.rooted).
     optionRooted :: Bool,
-    -- | The permanents what they make counts on (Activations.needs).
-    optionNeeds :: Set.Set ObjectId.ObjectId
+    -- | The permanents they count on (Activations.needs).
+    optionNeeds :: Set.Set (ObjectId.ObjectId, NeededAt.NeededAt)
   }
   deriving (Eq, Ord, Show)
 
@@ -3281,7 +3283,7 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             -- yields, rather than one group per yield multiplying the boards.
             -- Parun.ManaSpec's Priest of Yawgmoth group is the proof.
             exclusive = not sharing && not announcing && Foldable.any ((/= untaken activations) . untaken . snd) entries
-            untaken each = each {Activations.takes = [], Activations.turned = 0, Activations.needs = Set.empty}
+            untaken each = each {Activations.charges = [], Activations.chargesNext = [], Activations.takes = [], Activations.turned = 0, Activations.needs = Set.empty}
             -- Whether some activation removes counters another group or the
             -- cost could take, each kept back being worth something then.
             rivalled = Foldable.any (not . Foldable.null . Activations.takes) (activations : fmap snd entries)
@@ -3290,10 +3292,12 @@ sourceOptions clauses admitting contends board demanded needs supplies =
             sharing = Foldable.any ((> 0) . Activations.counters . snd) entries
             -- Each alternative carries the totals ITS activation could be
             -- charged, and the counters it removes: the group's, or for an
-            -- announced X the ones at that X. And what its yield counts on, the
+            -- announced X the ones at that X, or beside a permanent changing
+            -- them (`countingOn`) the ones there. And what it counts on, the
             -- one counting on the most first, making the most.
             charged = Activations.charges activations
             chargedNext = Activations.chargesNext activations
+            varied = Foldable.any ((/= charged) . Activations.charges . snd) entries
             byX = List.sortOn (\((_, _, _, _, needed), _) -> Ord.Down (Set.size needed)) (Map.toList (Map.fromListWith (flip (<>)) (fmap (\(units, own, x) -> ((x, Activations.charges own, Activations.chargesNext own, Activations.takes own, Activations.needs own), [units])) xEntries)))
             alternatives =
               if exclusive
@@ -3359,13 +3363,13 @@ sourceOptions clauses admitting contends board demanded needs supplies =
               pure (together ((single alternative way) {optionNext = True} : zipWith single rest ways))
             picking taken = zipWith (\before (x, after) -> (x, before <> after)) (List.inits taken) (Maybe.mapMaybe List.uncons (List.tails taken))
             resolved k taken =
-              if announcing
+              if announcing || varied
                 then traverse (\(_, _, eaten, _, _, _) -> eatenWays eaten) taken
                 else boundedMultisets k (fmap (\way -> (way, k)) (eatenWays charged))
          in case (exclusive && not eats && not rivalled && life == 0 && energy == 0, coverOptions (not (Foldable.null claims) && contended) rivals ceiling_ entries) of
               _ | sharing -> do
                 supplied <- drawing times entries
-                let made = fmap (\(removed, units) -> (units, claims, charged, chargedNext, removed, Set.empty)) supplied
+                let made = fmap (\(removed, units) -> (units, claims, charged, chargedNext, removed, foldMap (Activations.needs . snd) entries)) supplied
                 discounted made <> fmap (together . zipWith single made) (traverse (const (eatenWays charged)) supplied)
               (True, Just covered) -> covered
               _ -> do
@@ -4365,6 +4369,20 @@ outputOf supplies =
     max
     (fmap (\(_, yield, _, _) -> let units = Production.unitsOf (yieldMana yield) in (Set.fromList (fmap ManaUnit.manaType units), Natural.length units)) supplies)
 
+-- The least mana one activation of these eats for each yield of `outputOf`'s
+-- kind, as one makes it.
+priceOf :: [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> Map.Map (Set.Set ManaType.ManaType, Natural.Type.Natural) Natural.Type.Natural
+priceOf supplies =
+  Map.fromListWith min $ do
+    (_, yield, _, own) <- supplies
+    let units = Production.unitsOf (yieldMana yield)
+    way <- eatenWays (everyCharge own)
+    pure ((Set.fromList (fmap ManaUnit.manaType units), Natural.length units), demandSize way)
+
+-- Is there a yield both have that the first asks less mana for?
+undercuts :: Map.Map (Set.Set ManaType.ManaType, Natural.Type.Natural) Natural.Type.Natural -> Map.Map (Set.Set ManaType.ManaType, Natural.Type.Natural) Natural.Type.Natural -> Bool
+undercuts less more = Foldable.or (Map.intersectionWith (<) less more)
+
 -- Is there a set of types the first adds more mana of than the second?
 exceeds :: Map.Map (Set.Set ManaType.ManaType) Natural.Type.Natural -> Map.Map (Set.Set ManaType.ManaType) Natural.Type.Natural -> Bool
 exceeds more less = Foldable.or (Map.mapWithKey (\types n -> n > Map.findWithDefault 0 types less) more)
@@ -4385,6 +4403,8 @@ data Sweep = MkSweep
     -- One source's, at every announced X up to a limit.
     sweepRoutes :: Natural.Type.Natural -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)],
     sweepWatch :: Watch,
+    -- Does something make one of this source's mana abilities cost less?
+    sweepCheapened :: ObjectId.ObjectId -> Bool,
     -- What the board shows of each permanent.
     sweepShown :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics,
     -- The permanents turnsOf taps and untaps.
@@ -4425,6 +4445,11 @@ sweepGiven capacity effects grants pcs off pid gs =
               )
           )
       untapsItself ability = ManaAbility.isManaAbility ability && Foldable.elem CostComponent.UntapThis (Cost.components (ActivatedAbility.cost ability))
+      cheapens change = case change of
+        CostChange.Reduce _ -> True
+        CostChange.Increase _ -> False
+        CostChange.Add _ -> False
+        CostChange.AtLeast _ -> False
       -- One tapped only for another source's ability is no source by itself.
       others = Map.withoutKeys turning (Set.fromList swept)
       without gone =
@@ -4436,6 +4461,7 @@ sweepGiven capacity effects grants pcs off pid gs =
           sweepMeasured = zipWith (\oid routes -> routes <> Map.findWithDefault [] oid turning) swept unturned <> Map.elems others,
           sweepRoutes = \limit oid -> suppliesOn readings gs limit oid <> Map.findWithDefault [] oid turning,
           sweepWatch = watch,
+          sweepCheapened = \oid -> not (Foldable.null (PlayerEffect.manaActivationChangers cheapens effects pid oid gs)),
           sweepShown = pcs,
           sweepTurning = Map.keysSet turning,
           sweepWithout = without
@@ -4446,11 +4472,16 @@ sweepGiven capacity effects grants pcs off pid gs =
 -- Kinnan, Bonder Prodigy sacrificed to pay for Izzet Signet is gone as the
 -- Signet makes its mana. data/scenarios/mana's
 -- cr-106-12a-kinnan-sacrificed-to-pay-for-izzet-signet-adds-no-mana and its
--- siblings are the proof.
+-- siblings are the proof. And CR 601.2f / 602.2b: beside what it costs once
+-- something making it cost less has left, which cheapens what was begun before
+-- then alone. There the proof is
+-- cr-601-2f-agatha-sacrificed-to-pay-for-signpost-scarecrow-cheapens-it-once
+-- and its sibling.
 --
 -- Asked only of the permanents some mana ability could take and whose trigger
--- or replacement makes some such ability's mana more. A mana-free ability needs
--- no asking: it can go ahead of whatever takes them.
+-- or replacement makes some such ability's mana more, or whose going makes one
+-- cost more. A mana-free ability needs no asking: it can go ahead of whatever
+-- takes them.
 countingOn :: Sweep -> GameState.GameState -> Natural.Type.Natural -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)] -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]
 countingOn sweep gs =
   let measured = sweepMeasured sweep
@@ -4458,7 +4489,11 @@ countingOn sweep gs =
       eats (activations, yield, _, _) = eatsMana activations || Maybe.isJust (yieldX yield)
       eaters = Map.fromList (filter (\(_, routes) -> Foldable.any eats routes) (zip (sweepIds sweep) measured))
       takenOut = removableBy measured
-      adding = if Map.null eaters || Set.null takenOut then Set.empty else Set.intersection takenOut (Set.union (watchHolders (sweepWatch sweep)) (Replacement.manaReplacers gs))
+      asked = not (Map.null eaters || Set.null takenOut)
+      adding = if asked then Set.intersection takenOut (Set.union (watchHolders (sweepWatch sweep)) (Replacement.manaReplacers gs)) else Set.empty
+      -- Any of them, not only the reduction's own source: Agatha of the Vile
+      -- Cauldron's counts her power, which another permanent may raise.
+      pricing = if asked && Foldable.any (sweepCheapened sweep) (Map.keys eaters) then takenOut else Set.empty
       -- Two no mana ability tells apart are one kind, whose members leave in
       -- one order.
       alike oid =
@@ -4467,17 +4502,24 @@ countingOn sweep gs =
           if Foldable.elem oid (sweepIds sweep) then Just oid else Nothing,
           fmap (\claim -> (Set.member oid (Claim.Type.pool claim), fmap (Claim.featureOf oid) (Claim.Type.selection claim))) (filter removes (Foldable.concatMap (Foldable.concatMap (\(_, _, _, own) -> Activations.claims own)) measured))
         )
-      kinds = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (alike oid, [oid])) (Set.toList adding)))
+      kinds = Map.elems (Map.fromListWith (flip (<>)) (fmap (\oid -> (alike oid, [oid])) (Set.toList (Set.union adding pricing))))
       lessens kind =
         let without = leaving (Set.fromList (take 1 kind))
             -- One announcing its X makes nothing to add to at X = 0.
             made from oid routes = outputOf (filter eats (sweepRoutes from (if Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes then 1 else 0) oid))
-         in Foldable.or (Map.mapWithKey (\oid routes -> Set.notMember oid (Set.fromList kind) && exceeds (made sweep oid routes) (made without oid routes)) eaters)
+         in Foldable.any (\oid -> Set.member oid adding) kind && Foldable.or (Map.mapWithKey (\oid routes -> Set.notMember oid (Set.fromList kind) && exceeds (made sweep oid routes) (made without oid routes)) eaters)
+      dearer kind =
+        let without = leaving (Set.fromList (take 1 kind))
+         in Foldable.any (\oid -> Set.member oid pricing) kind && Foldable.or (Map.mapWithKey (\oid routes -> Set.notMember oid (Set.fromList kind) && undercuts (priceOf routes) (priceOf (sweepRoutes without 0 oid))) eaters)
       -- Each kind's first to leave, that board swept once.
       firstGone = Map.fromList (fmap (\kind -> let gone = Set.fromList (take 1 kind) in (gone, sweepWithout sweep gone)) kinds)
       leaving gone = Map.findWithDefault (sweepWithout sweep gone) gone firstGone
-      counted = filter lessens kinds
+      (yielding, others_) = List.partition lessens kinds
+      cheapening = filter dearer others_
+      counted = yielding <> cheapening
       every = Set.fromList (Foldable.concat counted)
+      begun = Set.fromList (Foldable.concat cheapening)
+      neededWhen = Set.map (\oid -> (oid, if Set.member oid begun then NeededAt.Beginning else NeededAt.Resolving))
       -- Fewest staying first, each beside what is left.
       boards = do
         gone <- List.sortOn (Ord.Down . Set.size) (fmap (Set.fromList . Foldable.concat) (traverse List.inits counted))
@@ -4499,7 +4541,16 @@ countingOn sweep gs =
                   (needed, from) <- boards
                   route <- if needed == every then eating else filter eats (sweepRoutes from limit oid)
                   pure (needed, route)
-             in others <> fmap (\(needed, (activations, yield, manaCost, own)) -> (activations, yield, manaCost, own {Activations.needs = needed})) standing
+                -- One ability is one group whatever it is charged (sourceOptions),
+                -- its count being shared: Shire Scarecrow's once each turn.
+                grouped route@(activations, yield, manaCost, own) =
+                  let uncharged each = each {Activations.charges = [], Activations.chargesNext = []}
+                      alike_ (other, otherYield, otherCost, _) = uncharged other == uncharged activations && yieldLender otherYield == yieldLender yield && otherCost == manaCost
+                   in case filter alike_ eating of
+                        (shared, _, _, _) : _ | uncharged own == uncharged activations -> (shared, yield, manaCost, own)
+                        _ -> route
+                counting (needed, route) = let (activations, yield, manaCost, own) = if Set.null begun then route else grouped route in (activations, yield, manaCost, own {Activations.needs = neededWhen needed})
+             in others <> fmap counting standing
 
 -- The supply sweep of `pid`'s board under `capacity`, and what Sources measures
 -- of it. `grants`, `pcs` and `off` MUST be `gs`'s own, as for manaSourcesGiven.
@@ -5126,7 +5177,8 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- One whose cost needs the source there (Activations.rooted) resolves no
       -- more, that cost being paid after the window (CR 601.2h, 118.3). Nor does
       -- one make what it counted on a permanent for (Activations.needs) once
-      -- that has left.
+      -- that has left, but one is charged what it was begun at beside it: that
+      -- permanent is as an owner here.
       --
       -- And the owners of one eating no mana that takes objects itself
       -- (`takers`), which opens no window and so resolves no more either.
@@ -5140,7 +5192,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
                     Monad.guard ((repeatable || Activations.rooted activations) && eatsMana activations)
                     pure (if repeatable then ownersOf (oid, yieldLender yield) else Set.singleton oid)
                 )
-                <> foldMap (foldMap (\(_, _, _, own) -> Activations.needs own)) suppliesPer
+                <> foldMap (foldMap (\(_, _, _, own) -> Set.map fst (Activations.needs own))) suppliesPer
             takenBy (_, _, _, own) = Set.unions (fmap Claim.Type.pool (filter removes (Activations.claims own)))
             taken = Set.unions (fmap takenBy (Foldable.concat suppliesPer))
             -- Each source taking objects for no mana, what its ability is read
@@ -5240,7 +5292,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       -- of them make, one makes. Of those `making` the same, the one standing
       -- for them is whichever leaves last.
       sparing members
-        | Foldable.all (\group -> Foldable.all (Foldable.null . optionClaims . snd) group && Foldable.any (ordered . snd) group && Foldable.all (\((oid, _), _) -> Set.member oid ample) group) members = take 1 members
+        | Foldable.all (\group -> Foldable.all (Foldable.null . optionClaims . snd) group && Foldable.all (Set.null . optionNeeds . snd) group && Foldable.any (ordered . snd) group && Foldable.all (\((oid, _), _) -> Set.member oid ample) group) members = take 1 members
         | otherwise = members
       -- The groups of ample sources that repeat one ability claiming nothing,
       -- under what it makes: two alike in it make the same, for as long as
@@ -5252,7 +5304,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
               group@((key@(oid, lender), _) : _) <- options
               Monad.guard (Set.member oid ample && Foldable.all (\card -> Set.notMember card atRisk) lender)
               Monad.guard (Foldable.any (not . Foldable.null . optionDemands . snd) group && not (Foldable.any (optionNext . snd) group))
-              Monad.guard (Foldable.all (Foldable.null . optionClaims . snd) group)
+              Monad.guard (Foldable.all (Foldable.null . optionClaims . snd) group && Foldable.all (Set.null . optionNeeds . snd) group)
               pure (key, (standing key, fmap snd group))
           )
       makingOf (key, option) = if optionNext option then Nothing else Map.lookup key making
@@ -5341,7 +5393,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
         let plainly = fmap (\(class_, each) -> MkEntry {entryClass = class_, entryOption = each, entryGone = Set.empty, entryAlike = [], entryLate = Nothing, entryMakers = Set.empty}) eating
             (perils, rest) = List.partition (perilous . snd . entryOption) plainly
             taking = filter removes (Foldable.concatMap (optionClaims . snd . entryOption) perils)
-            users = Set.intersection atRisk (Set.unions (fmap (\entry -> if Foldable.null (optionDemands (snd (entryOption entry))) || Maybe.isJust (makingOf (entryOption entry)) then Set.empty else reliesOn entry) rest <> fmap rootOf perils))
+            users = Set.intersection atRisk (Set.unions (fmap (\entry -> if Foldable.null (optionDemands (snd (entryOption entry))) || Maybe.isJust (makingOf (entryOption entry)) then Set.empty else reliesOn entry) rest <> fmap (\entry -> Set.union (rootOf entry) (Set.map fst (optionNeeds (snd (entryOption entry))))) perils))
             -- What is made here, by sources that could all be taken.
             reach_ = Set.intersection atRisk (Set.unions (fmap Claim.Type.pool taking))
             made_ = Map.filter (\among -> Set.isSubsetOf among reach_) (Map.restrictKeys makers (Set.fromList (Maybe.mapMaybe (makingOf . entryOption) rest)))
@@ -5456,18 +5508,20 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       heldBy entry
         | Maybe.isNothing (entryLate entry) && Maybe.isJust (makingOf (entryOption entry)) = Set.empty
         | otherwise = reliesOn entry
-      -- What an entry's activations are read from, or their mana counts on.
-      reliesOn entry = Set.union (ownersOf (fst (entryOption entry))) (optionNeeds (snd (entryOption entry)))
+      -- What an entry's activations are read from, or count on.
+      reliesOn entry = Set.union (ownersOf (fst (entryOption entry))) (Set.map fst (optionNeeds (snd (entryOption entry))))
+      -- What its mana counts on, there only as it resolves.
+      resolvingBeside option = Set.map fst (Set.filter ((== NeededAt.Resolving) . snd) (optionNeeds option))
       -- The object an entry's activations can't resolve without, once it has
       -- left: the source of a mana-eating one needing it (`optionRooted`), what
-      -- its mana counts on, there only as it resolves (`optionNeeds`), and
+      -- its mana counts on (`resolvingBeside`), and
       -- whatever one eating none is read from, which has no window to be open
       -- in (CR 601.2g).
       rootOf entry =
         let (key@(oid, _), option) = entryOption entry
          in if Foldable.null (optionDemands option)
               then ownersOf key
-              else Set.union (optionNeeds option) (if optionRooted option then Set.singleton oid else Set.empty)
+              else Set.union (resolvingBeside option) (if optionRooted option then Set.singleton oid else Set.empty)
       -- Whether the first of two entries can only come after the second: an
       -- object's leaving after any activation needing it there (`rootOf`); and,
       -- by `opens`, after more than one activation of an ability of its own, and
@@ -5517,7 +5571,7 @@ payableSparing costResolutions loosely subject costClauses unspared pcs pid comm
       converting = Set.unions (fmap (\(key, _, _) -> ownersOf key) conversions)
       countedOn =
         let every = Foldable.concat options
-         in Set.difference (foldMap (optionNeeds . snd) every) (Set.union converting (foldMap (ownersOf . fst) every))
+         in Set.difference (foldMap (resolvingBeside . snd) every) (Set.union converting (foldMap (ownersOf . fst) every))
       lateable = Set.unions (converting : Map.elems makers)
       -- Whether an order activates each ability only while CR 605.3c lets it:
       -- at most once after its owner left, a conversion there only for that, and
