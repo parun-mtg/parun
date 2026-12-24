@@ -79,6 +79,7 @@ import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.ExileLink as ExileLink
+import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -185,6 +186,20 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCast cast] gs2)
     Spec.assertEqWith s "CR 733.3 Backdraft reads the lap's cast" (lap (Just backdraft)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's cast is unread" (lap Nothing) False
+
+  Spec.it s "an expend trigger reads the mana spent on the spell a lap casts" $ do
+    slinger <- S.printingOf s registry "Teapot Slinger"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    -- A lap in which alice pays {G} for a spell appends that payment to the log.
+    -- Teapot Slinger, in her library, asks for the turn's total (CR 700.14), so
+    -- the lap is read; without it, nothing reads the payment.
+    let lap reader =
+          let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
+              gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
+              expended = Expended.MkExpended {Expended.player = S.alice, Expended.spell = bearsId, Expended.before = 0, Expended.after = 1}
+           in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.Expended expended] gs2)
+    Spec.assertEqWith s "CR 733.3 Teapot Slinger reads the lap's payment" (lap (Just slinger)) True
+    Spec.assertEqWith s "CR 733.3 with no reader the lap's payment is unread" (lap Nothing) False
 
   Spec.it s "a first-time damage trigger reads the damage a lap appends" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

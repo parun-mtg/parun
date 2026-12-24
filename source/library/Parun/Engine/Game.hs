@@ -841,14 +841,25 @@ permute xs order =
 -- stopped at any prompt of one decision holds the same state (Parun.RecordSpec's
 -- "a game cut short replays to where it stopped").
 choose :: Prompt.Prompt a -> Game.Game a
-choose p = do
+choose p = flip chooseRestarting p . const $ case p of
+  Prompt.OrderTriggers {} -> LoopTally.restartOrdered
+  Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
+  Prompt.ArrangeLibraryArrivals {} -> LoopTally.restartOrdered
+  _ -> LoopTally.restart
+
+-- | `choose`, where the answer decides what restarts: an "unless" payment is an
+-- optional action only once it is made (CR 733.6,
+-- Parun.Engine.Resolve.Common.payGateAgreed).
+chooseRestarting :: (a -> Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping) -> Prompt.Prompt a -> Game.Game a
+chooseRestarting restarting p = do
   answer <- ask p
-  State.modify' . overBookkeeping $ case p of
-    Prompt.OrderTriggers {} -> LoopTally.restartOrdered
-    Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
-    Prompt.ArrangeLibraryArrivals {} -> LoopTally.restartOrdered
-    _ -> LoopTally.restart
+  State.modify' (overBookkeeping (restarting answer))
   pure answer
+
+-- | Puts back an earlier state, except that what a player was asked since still
+-- counts (CR 104.4b).
+rollBackTo :: GameState.GameState -> Game.Game ()
+rollBackTo before = State.modify' (\live -> overBookkeeping (LoopTally.carriedFrom (GameState.bookkeeping live)) before)
 
 -- | CR 734.1: notes why `pid`'s action at priority or combat declaration was
 -- reversed, once the reversal has put back the state the action began in

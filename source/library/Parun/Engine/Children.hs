@@ -473,6 +473,7 @@ import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerExpends as PlayerExpends
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1913,7 +1914,8 @@ data TriggerChildren f = MkTriggerChildren
     triggerSlot :: SlotName.SlotName -> f SlotName.SlotName,
     -- | The turn an event must fall in (CR 102.1), whole.
     triggerTurn :: TurnScope.TurnScope -> f TurnScope.TurnScope,
-    -- | An "Nth time each turn" count, with the events it counts.
+    -- | An "Nth time each turn" count, or a total for the turn (CR 700.14),
+    -- with the events it counts.
     triggerOrdinal :: HistoryRead.HistoryRead -> Natural.Natural -> f Natural.Natural,
     -- | How often the event counts (CR 603.2c), with the events it counts.
     triggerFrequency :: HistoryRead.HistoryRead -> TriggerFrequency.TriggerFrequency -> f TriggerFrequency.TriggerFrequency,
@@ -2115,7 +2117,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerManifestsDread _ -> pure condition
   TriggerCondition.PlayerFacesDilemma _ -> pure condition
   TriggerCondition.PlayerCommitsCrime _ -> pure condition
-  TriggerCondition.PlayerExpends _ -> pure condition
+  TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends who amount) -> fmap (TriggerCondition.PlayerExpends . PlayerExpends.MkPlayerExpends who) (triggerOrdinal c HistoryRead.Expenditures amount)
   TriggerCondition.ChaosEnsues -> pure condition
   TriggerCondition.DaytimeChanges -> pure condition
   TriggerCondition.PlayersFinishVoting -> pure condition

@@ -58,7 +58,8 @@ data Bookkeeping = MkBookkeeping
     -- since CR 801.16 last drew a loop's players.
     sinceQuestion :: !LoopTally.LoopTally,
     -- | CR 104.4b: sinceQuestion, but a question that only asked for a required
-    -- ordering (CR 603.3b, 613.7m) does not restart it.
+    -- ordering (CR 603.3b, 613.7m), or offered an "unless" payment that was
+    -- declined (CR 733.6), does not restart it.
     sinceChoice :: !LoopTally.LoopTally,
     -- | CR 733.3: Nothing outside a Parun.Types.RepeatIf; inside one, its run's
     -- picks and refusals (Parun.Engine.Resolve.Arms.Zones.repeatIf), a pick

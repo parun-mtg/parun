@@ -8292,26 +8292,9 @@ reverseAmong among windows before =
         (_, Nothing) -> noActivations <$ restoreKeepingLibraryActions before
         (_, Just _) -> do
           -- The state the answers given so far leave, everything not yet
-          -- answered still standing, put with the live CR 104.4b tallies so
-          -- that no answer's restart is discarded. Their `halfway` is drawn
-          -- from the live Bookkeeping.nextTimestamp, so that supply comes
-          -- across with them; a fence, since the answer restarted both.
-          let settle reversed =
-                Foldable.for_
-                  (compose reversed)
-                  ( \composedState ->
-                      State.modify'
-                        ( \live ->
-                            composedState
-                              { GameState.bookkeeping =
-                                  (GameState.bookkeeping composedState)
-                                    { Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion (GameState.bookkeeping live),
-                                      Bookkeeping.sinceChoice = Bookkeeping.sinceChoice (GameState.bookkeeping live),
-                                      Bookkeeping.nextTimestamp = max (Bookkeeping.nextTimestamp (GameState.bookkeeping composedState)) (Bookkeeping.nextTimestamp (GameState.bookkeeping live))
-                                    }
-                              }
-                        )
-                  )
+          -- answered still standing, put so that no answer's restart of the CR
+          -- 104.4b tallies is discarded (Game.rollBackTo).
+          let settle = Foldable.traverse_ Game.rollBackTo . compose
           settle Set.empty
           cancelled <- State.get
           let rank (_, window, _) = List.elemIndex (ManaWindow.payer window) (Game.apnapOrder cancelled)
