@@ -1,0 +1,106 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Varolz, the Scar-Striped",
+            "label": "varolz"
+          },
+          {
+            "card": "Yurlok of Scorch Thrash"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Hydroid Krasis",
+            "label": "krasis"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "GGGGU",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 107.3g / 107.3j / 702.97a: Varolz's scavenge takes Hydroid Krasis's {X} as 0, so {G}{U} is paid and the rest of the pool costs its owner life to Yurlok",
+  "note": "Varolz, the Scar-Striped's 2013-04-15 ruling: \"If the creature card you scavenge has {X} in its mana cost, X is 0.\" No ChooseX is asked (an unscheduled prompt fails the run), and the {G}{G}{G} left over is 3 life.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "mana": [],
+          "object": "$krasis",
+          "targets": [
+            "$varolz"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hydroid Krasis",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 17,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    }
+  ]
+}

@@ -6260,6 +6260,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- was (ActivationRestriction.logActivation's posture).
                               let aimedAt = Maybe.mapMaybe (\target -> Projection.objectSnapshot target pricedGs) (Set.toList (Set.fromList (Foldable.concatMap (Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.elems chosen))))
                               State.modify' (\g -> let pc = Projection.project sid g in Event.recordEvent (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast pid sid pc announcedColors castFrom (Object.castFromPileOf =<< Game.lookupObject sid g) (Object.castUsing =<< Game.lookupObject sid g) (maybe Map.empty Object.paidCosts (Game.lookupObject sid g)) (Projection.lapsedGrantsOf (Projection.fullView g) pc sid g) (exileLinkLeaving oid before) aimedAt (fmap fst permissionUsed))) g)
+                              -- CR 106.6: the delayed abilities on the mana spent to
+                              -- cast it trigger, judged on the board it became cast on.
+                              State.modify' (Cost.armSpendTriggers sid)
                               -- CR 611.2a: the durations this cast ends (Soul
                               -- Sculptor's), off the spell as it became cast.
                               State.modify' (Expiry.sweep (Expiry.Cast oid sid))

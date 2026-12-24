@@ -3597,17 +3597,20 @@ insteadCostOf payload = case payload of
 -- 702.180a / 702.187b / 702.56a / 702.119a / 702.138a / 702.196a: the
 -- keyword a Modification.GainKeywordAtManaCost names, its [cost] priced off the
 -- receiving object: its mana cost, which an escape's payload adds to, or its mana value, which is 0 rather than unpayable
--- with no mana cost (CR 202.3a) and announces no {X} (CR 107.3c). grantedBy
+-- with no mana cost (CR 202.3a) and announces no {X} (CR 107.3c). Scavenge's
+-- {X} is 0 (CR 107.3g, 107.3j; Varolz, the Scar-Striped's 2013-04-15 ruling),
+-- so it is dropped. grantedBy
 -- bakes a beam me up's unreturnable. Nothing is a caller asking only which
 -- keyword this is.
 withCost :: CostKeyword.CostKeyword -> Maybe PC.ProjectedCharacteristics -> Keyword.Keyword
 withCost keyword receiver =
   let stating mana = Cost.MkCost {Cost.mana = mana, Cost.components = []}
       cost = stating (PC.manaCost =<< receiver)
+      withoutX = ManaCost.MkManaCost . filter (/= ManaSymbol.Variable) . ManaCost.unwrap
       generic n = ManaCost.MkManaCost (if n > 0 then [ManaSymbol.Generic (Integer.toNaturalSaturating n)] else [])
    in case keyword of
         CostKeyword.Flashback -> Keyword.Flashback cost
-        CostKeyword.Scavenge -> Keyword.Scavenge cost
+        CostKeyword.Scavenge -> Keyword.Scavenge (stating (fmap withoutX (PC.manaCost =<< receiver)))
         CostKeyword.Unearth -> Keyword.Unearth cost
         CostKeyword.Embalm -> Keyword.Embalm cost
         CostKeyword.Encore OwnPrice.ManaCost -> Keyword.Encore cost
