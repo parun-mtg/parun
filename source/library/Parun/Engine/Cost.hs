@@ -5474,7 +5474,7 @@ madeFirst subject sweep reaches owesLife drawsGraveyard named most claimed paidF
                     Monad.when (Foldable.elem CostComponent.UntapThis components) (Event.untap source)
                     Foldable.for_ taken leave
                   made paid option = do
-                    (offered, priced) <- Production.manaRepricingsGiven (Just pid) slots (Just paid) Map.empty source board
+                    (offered, priced) <- Production.manaRepricingsGiven Production.Activating (Just pid) slots (Just paid) Map.empty source board
                     Monad.guard (offered == option)
                     let units = Foldable.concatMap (\(ref, mana) -> if Foldable.elem pid (Mana.recipientsOf pid Map.empty paid ref) then Production.unitsOf mana else []) (Map.toList (ManaOption.yield priced))
                         watch = Mana.sourceWatch from
@@ -10521,7 +10521,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- its cost paid" keeps that read out of card data.
                   gsPaid <- State.get
                   let paid = if printedX then Map.insert Binding.variableX (Binding.toAmount x) paidSlots else paidSlots
-                      pricedAlike = fmap snd (filter (\(offered, _) -> Foldable.elem offered alike) (Production.manaRepricingsGiven (Just activator) paid (Just gsPaid) Map.empty oid gs))
+                      pricedAlike = fmap snd (filter (\(offered, _) -> Foldable.elem offered alike) (Production.manaRepricingsGiven Production.Activating (Just activator) paid (Just gsPaid) Map.empty oid gs))
                   pricedChosen <- case pricedAlike of
                     route : routes -> settleManaYield ownPart controller oid (route :| routes) gsPaid
                     [] -> pure chosen
@@ -10591,25 +10591,31 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                       -- read the card it was acquired from (CR 605.3b leaves no
                       -- ability object to carry it).
                       reader = ActivatedAbility.name =<< ManaOption.ability chosen
-                      -- CR 608.2c: a count reading a slot the clause's own earlier
-                      -- effects bound is read once they have run: Sacellum
+                      -- CR 608.2c: a count reading what the ability's own earlier
+                      -- effects bound or settled is read once they have run: Sacellum
                       -- Godspeaker's "for each card revealed this way"
-                      -- (data/scenarios/sacellum-godspeaker-*). Once they bind
-                      -- anything, the chosen route is priced again with those slots
+                      -- (data/scenarios/sacellum-godspeaker-*), the counters on
+                      -- Empowered Autogenerator (data/scenarios/mana's
+                      -- cr-616-1-*-empowered-autogenerator-*). Once they do
+                      -- either, the chosen route is priced again with those slots
                       -- beside the cost's, on the board they left, which holds the
-                      -- reveal Count.findableAfterMove reads. Shares differing in the
-                      -- activator's own part are a CR 608.2d choice, asked now.
-                      repriced i bound bound1 offeredShare gsNow
-                        | bound1 == bound = pure (offeredShare, pricedShares)
+                      -- reveal Count.findableAfterMove reads. The share picked at the
+                      -- offer stands where it is still one of them; otherwise shares
+                      -- differing in the activator's own part are a CR 608.2d choice,
+                      -- asked now.
+                      repriced i bound bound1 settled offeredShare gsNow
+                        | bound1 == bound && not settled = pure (offeredShare, pricedShares)
                         | otherwise =
                             let slotted = Map.union paid (fmap Binding.paidRecipients bound1)
                                 shareOf option = maybe Map.empty snd (Maybe.listToMaybe (drop i (ManaOption.steps option)))
                                 ownAt = Map.filterWithKey (\ref _ -> ref == you) . shareOf
-                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Production.manaRepricingsGiven (Just activator) slotted Nothing Map.empty oid gsNow))
+                                candidates = filter (\option -> ManaOption.ability option == ManaOption.ability pricedChosen) (fmap snd (Production.manaRepricingsGiven Production.Resolving (Just activator) slotted Nothing Map.empty oid gsNow))
+                                standing = filter (\option -> ownAt option == Map.filterWithKey (\ref _ -> ref == you) offeredShare) candidates
                                 settle picked = (shareOf picked, filter (\option -> ownAt option == ownAt picked) candidates)
-                             in case candidates of
-                                  [] -> pure (offeredShare, pricedShares)
-                                  route : routes -> settle <$> settleManaYield ownAt controller oid (route :| routes) gsNow
+                             in case (standing, candidates) of
+                                  (picked : _, _) -> pure (settle picked)
+                                  ([], []) -> pure (offeredShare, pricedShares)
+                                  ([], route : routes) -> settle <$> settleManaYield ownAt controller oid (route :| routes) gsNow
                       step (answers, bound, filled, made) (cIdx, (i, (clause, offeredShare))) = do
                         holds <- happens clause
                         (admitted, answers2) <- if holds then gated cIdx answers clause else pure (False, answers)
@@ -10617,9 +10623,10 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                           then pure (answers2, bound, filled, made)
                           else do
                             let (leading, trailing) = List.break (Maybe.isJust . ManaAbility.manaProduced) (Foldable.toList (Clause.effects clause))
+                                followed = Foldable.concatMap (Foldable.toList . Clause.effects . fst) (take i (ManaOption.steps pricedChosen)) <> leading
                             bound1 <- ManaAbilityPerformer.effects perform oid reader controller bound leading
                             gsNow <- State.get
-                            (share, sharesNow) <- repriced i bound bound1 offeredShare gsNow
+                            (share, sharesNow) <- repriced i bound bound1 (Foldable.any (Maybe.isJust . ManaAbility.settles) followed) offeredShare gsNow
                             let chosenPlayers = Map.filter (not . Set.null) (fmap (Set.fromList . Maybe.mapMaybe Recipient.playerOf . Set.toList) bound1)
                             parts <- traverse (\(ref, mana) -> traverse (\recipient -> fmap ((,) recipient) (pickShare sharesNow i ref recipient mana)) (Mana.recipientsOf controller chosenPlayers gsNow ref)) (Map.toList share)
                             let shares = Foldable.concat parts
