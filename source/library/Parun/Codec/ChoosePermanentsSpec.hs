@@ -15,6 +15,7 @@ import qualified Parun.Types.ChoosePermanents as ChoosePermanents
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -123,7 +124,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePermanents" $ do
             ChoosePermanents.pileChooser = Nothing,
             ChoosePermanents.rest = Nothing,
             ChoosePermanents.linked = False,
-            ChoosePermanents.act = Just CausedAct.Exile,
+            ChoosePermanents.act = Just (PickedAct.Caused CausedAct.Exile),
             ChoosePermanents.secret = False
           }
       )

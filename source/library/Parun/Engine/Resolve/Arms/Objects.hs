@@ -2608,16 +2608,15 @@ attachBound resolving source controller legal (AttachBound.MkAttachBound subject
 -- Prompt.ChooseAttachment would name -- and asked even when nothing moves,
 -- since the instruction still makes the choice. None admitted: nothing moves
 -- (CR 609.3). A mover that cannot go there stays put (CR 701.3b, CR 303.4j),
--- which Event.attach applies. Only a destination within the controller's
--- range (CR 801.5a), every one for a planar source (CR 801.18): Fumble's
--- "another creature".
+-- which Event.attach applies. The destinations are Common.groupDestinations',
+-- Fumble's "another creature" one in range.
 attachAll :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> AttachAll.AttachAll -> Game.Type.Game ()
 attachAll resolving source controller legal chosen (AttachAll.MkAttachAll ref filter_) = do
-  movers <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen ref
+  -- CR 608.2d: a mover picked here is one some destination would take.
+  let attachable oid = Common.groupAttaches legal resolving source controller filter_ [oid]
+  movers <- Common.askingObjects (Common.Possible State.get attachable) Nothing resolving source controller legal chosen ref
   gs <- State.get
-  let grants = Projection.controlGrants gs
-      inReach oid = Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
-  destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (filter inReach (Attach.groupHostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) movers filter_ gs))
+  destination <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) controller (Common.groupDestinations legal resolving source controller filter_ movers gs)
   -- Proposed as a bare ToObject; Event.attach re-tags it per mover, as
   -- AttachTarget's arm says.
   Foldable.for_ destination (\host -> Common.attachTogether (fmap (\mover -> (mover, Recipient.ToObject host)) movers))

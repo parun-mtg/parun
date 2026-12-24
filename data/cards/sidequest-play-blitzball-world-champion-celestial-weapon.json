@@ -157,6 +157,7 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": "AttachSource",
                           "permanents": {
                             "filter": {
                               "type": "And",

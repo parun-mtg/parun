@@ -1704,6 +1704,8 @@ library
     Parun.Codec.PhaseSelector
     Parun.Codec.PhaseSelectorSpec
     Parun.Codec.PhaseSpec
+    Parun.Codec.PickedAct
+    Parun.Codec.PickedActSpec
     Parun.Codec.Pile
     Parun.Codec.PileDraw
     Parun.Codec.PileDrawSpec
@@ -3875,6 +3877,7 @@ library
     Parun.Types.PhaseRewrite
     Parun.Types.PhaseSelector
     Parun.Types.PhyrexianPayment
+    Parun.Types.PickedAct
     Parun.Types.Pile
     Parun.Types.PileDraw
     Parun.Types.PlacedSticker

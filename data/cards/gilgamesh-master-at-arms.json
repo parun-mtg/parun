@@ -13,18 +13,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePermanents",
-                        "value": {
-                          "permanents": {
-                            "filter": {
-                              "type": "IsBound",
-                              "value": "put"
-                            }
-                          },
-                          "slot": "equipment"
-                        }
-                      },
-                      {
                         "type": "AttachAll",
                         "value": {
                           "destination": {
@@ -44,8 +32,13 @@
                             ]
                           },
                           "subjects": {
-                            "type": "InSlot",
-                            "value": "equipment"
+                            "type": "ChosenPermanents",
+                            "value": {
+                              "filter": {
+                                "type": "IsBound",
+                                "value": "put"
+                              }
+                            }
                           }
                         }
                       }

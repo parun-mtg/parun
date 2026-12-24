@@ -58,6 +58,9 @@
                       {
                         "type": "ChoosePermanents",
                         "value": {
+                          "act": {
+                            "AttachTo": "token"
+                          },
                           "permanents": {
                             "count": {
                               "type": "UpTo",

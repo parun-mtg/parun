@@ -5,8 +5,8 @@ module Parun.Types.CausedAct where
 import qualified Parun.Types.Designation as Designation
 
 -- | Which act Parun.Types.ForbiddenAct's CausedTo says a spell or ability
--- can't cause a player to perform, or Parun.Types.ChoosePermanents' act is
--- performed on.
+-- can't cause a player to perform, or Parun.Types.PickedAct performs on
+-- a chosen permanent.
 data CausedAct
   = -- | CR 701.9: discarding a card.
     Discard
