@@ -1277,6 +1277,8 @@ library
     Parun.Codec.KeywordDesignatorSpec
     Parun.Codec.KeywordFamily
     Parun.Codec.KeywordFamilySpec
+    Parun.Codec.KeywordHolders
+    Parun.Codec.KeywordHoldersSpec
     Parun.Codec.KeywordInstance
     Parun.Codec.KeywordInstanceSpec
     Parun.Codec.KeywordRiderGrant
@@ -3630,6 +3632,7 @@ library
     Parun.Types.KeywordDesignator
     Parun.Types.KeywordExpansion
     Parun.Types.KeywordFamily
+    Parun.Types.KeywordHolders
     Parun.Types.KeywordInstance
     Parun.Types.KeywordRiderGrant
     Parun.Types.KeywordsAre

@@ -43,6 +43,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentCards as LentCards
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
@@ -386,8 +387,8 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
     CommonSpec.assertCodec
       s
       codec
-      (Modification.GainKeywordsAmong (KeywordDesignator.OfFamily KeywordFamily.Landwalk) Zone.Graveyard (Filter.HasCardType CardType.Creature))
-      " {\"type\":\"GainKeywordsAmong\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"keyword\":{\"type\":\"OfFamily\",\"value\":\"Landwalk\"},\"zone\":\"Graveyard\"}} "
+      (Modification.GainKeywordsAmong (KeywordDesignator.OfFamily KeywordFamily.Landwalk) (KeywordHolders.InZone Zone.Graveyard) (Filter.HasCardType CardType.Creature))
+      " {\"type\":\"GainKeywordsAmong\",\"value\":{\"among\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"from\":{\"type\":\"InZone\",\"value\":\"Graveyard\"},\"keyword\":{\"type\":\"OfFamily\",\"value\":\"Landwalk\"}}} "
   -- layer 6, CR 607.2a: the abilities come off the linked cards, so the arm
   -- carries only which pile and the rider's restrictions.
   Spec.it s "GainCardAbilities" $

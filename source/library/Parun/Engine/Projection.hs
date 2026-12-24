@@ -140,6 +140,7 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
@@ -621,9 +622,13 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- from the card is not found (CR 613.8a; modificationReads). The
         -- scenarios cairn-wanderer-has-every-landwalk-and-protection-in-a-graveyard
         -- and cairn-wanderer-finds-nothing-yixlid-jailer-took prove the two.
-        Modification.GainKeywordsAmong designator zone among ->
-          let holders = filter (maybe False (\view -> Filter.matches context view among) . viewOf) (keywordHolders zone gs)
-              found = foldMap (foldMap (Map.keysSet . Filter.keywords) . viewOf) holders
+        --
+        -- CR 608.2i: a card that has left exile answers as it last existed
+        -- there. The soulflayer-* scenarios prove it.
+        Modification.GainKeywordsAmong designator from among ->
+          let holderView = Count.orLastKnown viewOf gs
+              holders = filter (maybe False (\view -> Filter.matches context view among) . holderView) (keywordHolders from src gs)
+              found = foldMap (foldMap (Map.keysSet . Filter.keywords) . holderView) holders
            in Foldable.foldl' grantingTo pc (filter (Keyword.designates designator) (Set.toAscList found))
         -- CR 613.1f / 607.2a: the activated abilities of each card the payload
         -- walks that its Filter matches, framed by `src`, as it has them (`lenderOf`),
@@ -2401,6 +2406,20 @@ projectWithLastKnown :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics ->
 projectWithLastKnown pcs oid gs = case Game.lastKnownOf oid gs of
   Just lk -> LastKnown.characteristics lk
   Nothing -> projectGiven pcs oid gs
+
+-- CR 608.2h: projectWithLastKnown for an object lending its abilities, less
+-- the activated ones whose "as long as" grant did not function where a
+-- departed one last existed (CR 113.6) or had lapsed there, as
+-- Count.snapshotRoster has it. The scenario
+-- havengul-lich-gains-no-ability-villainous-ogre-lacked-in-the-graveyard proves
+-- the zone; the lapse is CR 611.3a's, which no scenario tells apart here.
+lenderWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+lenderWithLastKnown oid gs = case Game.lastKnownOf oid gs of
+  Just lk ->
+    let pc = LastKnown.characteristics lk
+        had a = AbilityZone.grantFunctionsIn (LastKnown.home lk) (PC.delayedAbilities pc) (LastKnown.zone lk) a && Count.grantHeld (LastKnown.lapsedGrants lk) a
+     in pc {PC.activatedAbilities = filter had (PC.activatedAbilities pc)}
+  Nothing -> project oid gs
 
 -- CR 603.7 / 707.2: the text an Effect.ArmDelayedTrigger's or a
 -- Parun.Types.WhenSpent's NAME stands for on `source` -- its rules text as
@@ -6628,7 +6647,7 @@ grantSources gs c =
             sourceAdmits = \viewOf receiver lender -> maybe False (\view -> Filter.matches (modificationContext viewOf (gSource c) gs receiver) view criterion) (viewOf lender)
           }
    in case gModification c of
-        Modification.GainKeywordsAmong _ zone among -> Just [source among (keywordHolders zone gs)]
+        Modification.GainKeywordsAmong _ from among -> Just [source among (keywordHolders from (gSource c) gs)]
         Modification.GainCardAbilities lend -> Just [source (CardAbilities.cards lend) (snd (lendersFrom (CardAbilities.from lend) (gSource c) gs))]
         m | Set.member Keywords (modificationReads m) -> Nothing
         _ -> Just []
@@ -7673,15 +7692,20 @@ hasCombatDamageOption option oid = Maybe.isJust . combatDamageObligation option 
 combatDamageObligation :: CombatDamageOption.CombatDamageOption -> ObjectId.ObjectId -> GameState.GameState -> Maybe CombatDamageObligation.CombatDamageObligation
 combatDamageObligation option oid gs = Map.lookup option (PC.combatDamageOptions (project oid gs))
 
--- CR 702.1c: the objects in a zone whose keywords a "the same is true for" grant
--- reads: the permanents on the battlefield, and elsewhere the cards (CR 108.2).
+-- CR 702.1c: the objects whose keywords a "the same is true for" grant of
+-- `src`'s reads. In a zone, the permanents on the battlefield, and elsewhere
+-- the cards (CR 108.2).
 -- Through Game.zoneOf, so a card outside the game (CR 400.11), whose
 -- Object.zone is a placeholder, is in none: The Holodeck's stand-ins give
 -- Cairn Wanderer nothing (data/scenarios/the-holodeck/cr-400-11c-*).
-keywordHolders :: Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
-keywordHolders zone gs = case zone of
-  Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
-  _ -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
+--
+-- CR 607.2q / 608.2i: exiled with `src`, the cards that have left exile too
+-- (docs/decisions/whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md).
+keywordHolders :: KeywordHolders.KeywordHolders -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
+keywordHolders from src gs = case from of
+  KeywordHolders.EverExiledWithSource -> Set.toAscList (Game.everExiled Nothing (Game.acquisitionOf src gs) src gs)
+  KeywordHolders.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
+  KeywordHolders.InZone zone -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
 
 -- Where a static lend of `src`'s walks for its lenders, and the objects there,
 -- before its Filter is asked (Modification.GainCardAbilities).

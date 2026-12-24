@@ -104,7 +104,7 @@ data Player = MkPlayer
     -- a printing names every copy of the card (Cid, Timeless Artificer's deck
     -- holds any number). Object.identity is the card across CR 400.7, and its
     -- starting owner is the player whose deck designated it, which is the set
-    -- Parun.Engine.Commander.commanderCardOf looks in.
+    -- Parun.Engine.Commander.commanderCardsOf looks in.
     commander :: Set.Set CardIdentity.CardIdentity,
     -- | CR 903.8: how many times this player has cast each of their commanders
     -- from the command zone this game. The commander tax is owed for each of

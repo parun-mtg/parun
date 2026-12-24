@@ -32,9 +32,9 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- 731.3e's cards under a token. Empty on every other move.
 type ComponentSplit = Map.Map PrintingId.PrintingId (Zone.Zone, LibraryPosition.LibraryPosition)
 
--- CR 903.9c: the commander card offerCommandZone split off, to the command zone.
-commandSplit :: Maybe PrintingId.PrintingId -> ComponentSplit
-commandSplit = foldMap (\component -> Map.singleton component (Zone.Command, LibraryPosition.defaultValue))
+-- CR 903.9c: the commander cards offerCommandZone split off, to the command zone.
+commandSplit :: [PrintingId.PrintingId] -> ComponentSplit
+commandSplit = Map.fromList . fmap (\component -> (component, (Zone.Command, LibraryPosition.defaultValue)))
 
 -- CR 718.6: a card with an Astrotorium back bound anywhere but the battlefield,
 -- exile or the command zone goes to the command zone instead, where it is face
@@ -79,34 +79,34 @@ toJunkyard gs zc = case Game.sideDeckBack (ZoneChange.departed zc) gs of
 --
 -- No case on effect identity: the question is a proposed event's destination ZONE
 -- and whether its subject is a commander.
-offerCommandZone :: ZoneChange.ZoneChange -> Game.Type.Game (ZoneChange.ZoneChange, Maybe PrintingId.PrintingId)
+offerCommandZone :: ZoneChange.ZoneChange -> Game.Type.Game (ZoneChange.ZoneChange, [PrintingId.PrintingId])
 offerCommandZone zc = do
   gs <- State.get
   case Commander.commandZoneOffer zc gs of
-    Nothing -> pure (zc, Nothing)
+    Nothing -> pure (zc, [])
     Just owner -> do
       decision <- Game.choose (Prompt.ReturnCommander (Decide.deciderFor owner gs) owner (ZoneChange.departed zc) Seq.empty)
       pure $ case decision of
-        CommandZoneDecision.Leaves -> (zc, Nothing)
-        CommandZoneDecision.Returns -> case Commander.commandZoneComponent (ZoneChange.departed zc) gs of
+        CommandZoneDecision.Leaves -> (zc, [])
+        CommandZoneDecision.Returns -> case Commander.commandZoneComponents (ZoneChange.departed zc) gs of
           -- CR 614.6: the modified event is what happens, so the destination is
           -- rewritten rather than the card being moved twice. changeZoneAttaching
           -- places it under Object.owner, which is rule 903.9b's "its owner" for a
           -- stolen commander too.
-          Nothing -> (zc {ZoneChange.to = Zone.Command}, Nothing)
-          -- CR 903.9c: a melded or merged commander does NOT go to the command
-          -- zone whole. "That permanent and each component representing it that
+          [] -> (zc {ZoneChange.to = Zone.Command}, [])
+          -- CR 903.9c: a melded or merged commander with a component that is no
+          -- commander does NOT go to the command zone whole. "That permanent and each component representing it that
           -- isn't a commander are put into the appropriate zone, and the card
           -- that represents it and is a commander is put into the command zone"
           -- -- so the event's destination is left as it was and only the named
-          -- component splits off, which changeZoneAttaching performs where CR
+          -- components split off, which changeZoneAttaching performs where CR
           -- 713.8's own split already places one object per component.
           --
           -- Reported rather than performed here for that reason: no component
-          -- exists yet at this point in the funnel, so the card the rule names
+          -- exists yet at this point in the funnel, so a card the rule names
           -- can only be identified by its PRINTING, and the id it will get is
           -- minted several steps later.
-          Just component -> (zc, Just component)
+          components -> (zc, components)
 
 -- CR 616.1e / 903.9b: the command-zone offer as one of the applicable effects
 -- the affected object's controller picks among, asked ahead of the card-borne
@@ -145,10 +145,10 @@ offerCommandZoneFirst gs event bucket split = case (event, fmap Replacement.buck
         if not picked
           then pure Nothing
           else do
-            (redirected, component) <- offerCommandZone zc
-            pure $ case component of
-              Just _ -> Just (event, commandSplit component)
-              Nothing
+            (redirected, components) <- offerCommandZone zc
+            pure $ case components of
+              _ : _ -> Just (event, commandSplit components)
+              []
                 | ZoneChange.to redirected /= ZoneChange.to zc -> Just (ProposedEvent.WouldChangeZone redirected discarded position resolving, split)
                 | otherwise -> Nothing
   _ -> pure Nothing

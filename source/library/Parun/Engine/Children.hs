@@ -4322,8 +4322,8 @@ modificationChildren c modification = case modification of
   Modification.GainCastingPermission permission -> Modification.GainCastingPermission <$> modificationCastingPermission c permission
   Modification.GainAbility ability -> Modification.GainAbility <$> modificationAbility c ability
   Modification.GainAbilitiesOfSource keywords -> Modification.GainAbilitiesOfSource . Set.fromList <$> traverse (modificationStampedKeyword c) (Set.toList keywords)
-  Modification.GainKeywordsAmong designator zone among ->
-    (\d -> Modification.GainKeywordsAmong d zone) <$> modificationDesignator c designator <*> modificationFilter c among
+  Modification.GainKeywordsAmong designator from among ->
+    (\d -> Modification.GainKeywordsAmong d from) <$> modificationDesignator c designator <*> modificationFilter c among
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from cards triggered only loyalty restrictions) ->
     fmap Modification.GainCardAbilities (CardAbilities.MkCardAbilities from <$> modificationFilter c cards <*> pure triggered <*> pure only <*> pure loyalty <*> traverse (modificationRestriction c) restrictions)
   -- The lender is a reserved name (Binding.acquiredFrom), never a card's.

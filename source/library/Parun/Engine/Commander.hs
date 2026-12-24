@@ -388,11 +388,11 @@ isCommanderGame gs =
 -- and so is one whose owner an ante card changed (CR 108.3, 407.3). The rules
 -- that act on it name "its owner" themselves (CR 903.8, 903.9).
 isCommander :: ObjectId.ObjectId -> GameState.GameState -> Bool
-isCommander oid gs = Maybe.isJust (commanderCardOf oid gs)
+isCommander oid gs = not (Foldable.null (commanderCardsOf oid gs))
 
--- | CR 903.3's designation, read off whichever card represents this object: the
--- printing and identity of a designated card when one of them is it, and Nothing
--- otherwise. The identity keys CR 903.8's and CR 903.10a's tallies.
+-- | CR 903.3's designation, read off the cards representing this object: the
+-- printing and identity of each designated one, none for an object that is no
+-- commander. The identity keys CR 903.8's and CR 903.10a's tallies.
 --
 -- Matches on the card's IDENTITY (Object.identity, Parun.Types.ComponentCard's
 -- for a component), looked up under its starting owner, the player whose deck
@@ -403,21 +403,24 @@ isCommander oid gs = Maybe.isJust (commanderCardOf oid gs)
 --
 -- CARDS in the plural, which is CR 903.9c: "if a commander is a melded permanent
 -- or a merged permanent" -- so the rules do call such a permanent a commander,
--- and the designation sits on one of the cards representing it rather than on
--- the permanent. Game.componentsOf is the plural read, a classifier over Source
+-- and the designation sits on the cards representing it rather than on the
+-- permanent. Game.componentsOf is the plural read, a classifier over Source
 -- and never a case on Source.OfMeld, so CR 731.3's merged permanent arrives
 -- through the same door.
 --
--- What this answers FOR a melded permanent is the component card, which is
+-- Several for a permanent melded from both of a player's commanders (CR 903.3b),
+-- Brisela, Voice of Nightmares: it is each of them.
+--
+-- What this answers FOR a melded permanent is its component cards, which is
 -- exactly what CR 903.9c's procedure needs to single out -- see
--- `commandZoneComponent`. Rule 903.10a's tally is keyed by that same answer, so
--- a melded commander's combat damage lands under the card that is the
+-- `commandZoneComponents`. Rule 903.10a's tally is keyed by that same answer, so
+-- a melded commander's combat damage lands under each card that is a
 -- commander; rule 903.8's cast permission wants only the Bool, and cannot be
 -- reached by a melded permanent at all, since none is ever in the command zone
 -- to be cast from.
-commanderCardOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe (PrintingId.PrintingId, CardIdentity.CardIdentity)
-commanderCardOf oid gs = do
-  obj <- Game.lookupObject oid gs
+commanderCardsOf :: ObjectId.ObjectId -> GameState.GameState -> [(PrintingId.PrintingId, CardIdentity.CardIdentity)]
+commanderCardsOf oid gs = do
+  obj <- Maybe.maybeToList (Game.lookupObject oid gs)
   let cards = case Object.source obj of
         Source.OfCard printingId -> [(printingId, Object.identity obj)]
         -- CR 903.9c names "the card that represents it and is a commander", so a
@@ -425,34 +428,29 @@ commanderCardOf oid gs = do
         -- CR 731.2's copy of a spell (CR 707.10) -- is never one.
         source -> fmap (\card -> (ComponentCard.printing card, ComponentCard.identity card)) (Maybe.mapMaybe Game.cardOfComponent (Foldable.toList (Game.componentsOf source)))
       designated identity = maybe False (Set.member identity . Player.commander) (Map.lookup (CardIdentity.startingOwner identity) (GameState.players gs))
-  -- CR 702.124e: with two designations this answers WHICH of them this object
-  -- is; each is its own card, so no object is both.
-  Foldable.find
-    (designated . snd)
-    ( do
-        (printingId, Just identity) <- cards
-        pure (printingId, identity)
-    )
+  (printingId, Just identity) <- cards
+  Monad.guard (designated identity)
+  pure (printingId, identity)
 
--- | CR 903.9c: the one card of a melded or merged permanent that goes to the
+-- | CR 903.9c: the cards of a melded or merged permanent split off to the
 -- command zone when its owner accepts CR 903.9b's offer -- "the card that
--- represents it and is a commander" -- or Nothing when the object is a single
--- card and the whole of it moves instead.
---
--- Gated on the object HAVING components rather than on `commanderCardOf`
--- alone: an ordinary commander card is its own designation, and rule 903.9c's
--- split has nothing to divide there.
-commandZoneComponent :: ObjectId.ObjectId -> GameState.GameState -> Maybe PrintingId.PrintingId
-commandZoneComponent oid gs = do
-  obj <- Game.lookupObject oid gs
-  Monad.guard (not (Seq.null (Game.componentsOf (Object.source obj))))
-  fmap fst (commanderCardOf oid gs)
+-- represents it and is a commander" -- or none when the whole object moves
+-- instead: a single card, or a permanent every component of which is a
+-- commander, both of which go
+-- (docs/decisions/how-many-commanders-brisela-puts-into-the-command-zone.md).
+commandZoneComponents :: ObjectId.ObjectId -> GameState.GameState -> [PrintingId.PrintingId]
+commandZoneComponents oid gs =
+  let components = foldMap (Game.componentsOf . Object.source) (Game.lookupObject oid gs)
+      commanders = commanderCardsOf oid gs
+   in if Foldable.length commanders < Seq.length components then fmap fst commanders else []
 
 -- | CR 903.3: the printed name of the card a commander designation names, read
 -- off whichever object represents it now; Nothing when none does.
 designatedName :: CardIdentity.CardIdentity -> GameState.GameState -> Maybe CardName.CardName
 designatedName identity gs =
-  let named oid = commanderCardOf oid gs >>= \(printingId, card) -> if card == identity then fmap printedName (Game.printingOf printingId gs) else Nothing
+  let named oid = do
+        (printingId, _) <- Foldable.find ((== identity) . snd) (commanderCardsOf oid gs)
+        fmap printedName (Game.printingOf printingId gs)
    in Foldable.asum (fmap named (Map.keys (GameState.objects gs)))
 
 -- | CR 903.10a: the combat damage each commander has dealt this player, by the
@@ -469,7 +467,7 @@ commanderDamageTo pid gs =
         )
 
 -- | CR 903.3e: the objects that are this player's commanders, in every zone of
--- the game, by `commanderCardOf`'s reading: a commander card, or the melded or
+-- the game, by `commanderCardsOf`'s reading: a commander card, or the melded or
 -- merged permanent one is part of. Several for a partner pair (CR 702.124c).
 -- A phased-out one is among them, for `commanderColorIdentity` (CR 903.4a); a
 -- reader of its current characteristics drops it (CR 702.26b).
@@ -479,8 +477,7 @@ commandersOf pid gs =
    in do
         oid <- Map.keys (GameState.objects gs)
         Monad.guard (Maybe.isJust (Game.zoneOf oid gs))
-        Just (_, identity) <- [commanderCardOf oid gs]
-        Monad.guard (mine identity)
+        Monad.guard (Foldable.any (mine . snd) (commanderCardsOf oid gs))
         pure oid
 
 -- | CR 903.4 / 702.124c: the combined colour identity of this player's
@@ -489,7 +486,7 @@ commandersOf pid gs =
 -- Read off each designated card's printing, so a colour an effect gave the
 -- commander is not in it (CR 903.4a).
 commanderColorIdentity :: PlayerId.PlayerId -> GameState.GameState -> Maybe (Set.Set Color.Color)
-commanderColorIdentity pid gs = case Maybe.mapMaybe (\oid -> commanderCardOf oid gs) (commandersOf pid gs) of
+commanderColorIdentity pid gs = case Foldable.concatMap (\oid -> commanderCardsOf oid gs) (commandersOf pid gs) of
   [] -> Nothing
   cards -> Just (foldMap (maybe Set.empty colorIdentity . (\x -> Game.printingOf x gs) . fst) cards)
 
@@ -520,7 +517,7 @@ definedColors chosen defined =
 -- designated card is, so a copy of a commander and another deck's copy of its
 -- card made no choice (CR 607.5a).
 chosenColorOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe Color.Color
-chosenColorOf oid gs = commanderCardOf oid gs >>= (\x -> Game.printingOf x gs) . fst >>= Printing.chosenColor
+chosenColorOf oid gs = Maybe.listToMaybe (Maybe.mapMaybe (\(printingId, _) -> Game.printingOf printingId gs >>= Printing.chosenColor) (commanderCardsOf oid gs))
 
 -- | CR 903.10a / CR 704.6c: "a player who's been dealt 21 or more combat damage
 -- by the same commander over the course of the game loses the game". The
@@ -572,9 +569,8 @@ taxedCasts pid oid gs
   | not (Set.member oid (GameState.command gs)) = 0
   -- CR 702.124d: "when casting a commander with partner, ignore how many times
   -- your other commander has been cast", so the count is the one kept against
-  -- THIS designation. `commanderCardOf` cannot be Nothing past the guard
-  -- above, which is `isCommander`.
-  | otherwise = maybe 0 (\(_, identity) -> castCount pid identity gs) (commanderCardOf oid gs)
+  -- THIS designation, the only one a card in the command zone has.
+  | otherwise = Foldable.sum (fmap (\(_, identity) -> castCount pid identity gs) (commanderCardsOf oid gs))
 
 -- | CR 903.8's permission half: may this player cast this object from the command
 -- zone? Only its OWNER may, and only if it is a commander -- rule 903.8 says "a
@@ -596,9 +592,10 @@ castCount pid identity gs =
 -- 0 for an object that is no commander. Summed over every player's tally,
 -- though only the owner can cast it from there.
 timesCastFromCommandZone :: ObjectId.ObjectId -> GameState.GameState -> Natural.Type.Natural
-timesCastFromCommandZone oid gs = case commanderCardOf oid gs of
-  Nothing -> 0
-  Just (_, identity) -> Foldable.sum (fmap (Map.findWithDefault 0 identity . Player.commanderCasts) (GameState.players gs))
+timesCastFromCommandZone oid gs = Foldable.sum $ do
+  (_, identity) <- commanderCardsOf oid gs
+  player <- Map.elems (GameState.players gs)
+  pure (Map.findWithDefault 0 identity (Player.commanderCasts player))
 
 -- | CR 903.9a: the commanders their owners may put into the command zone right
 -- now, paired with the owner to ask.
@@ -676,8 +673,9 @@ returnable events gs =
 --
 -- CR 903.9b's "may apply more than once to the same event", its named exception
 -- to CR 614.5, needs nothing here: this is asked once per proposed zone change,
--- and CR 608.2f's batch reaches the funnel one member at a time, so a spell
--- returning two commanders in one event puts the question to each owner.
+-- and CR 608.2f's batch reaches the funnel one member at a time, in its owners'
+-- turn order (Event.inAskingOrder), so a spell returning two commanders in one
+-- event puts the question to each owner.
 -- data/scenarios/commander/cr-903-9b-the-offer-applies-once-per-commander-in-
 -- the-same-event.json is the proof, over Evacuation.
 --
@@ -699,15 +697,11 @@ commandZoneOffer zc gs
 -- rather than the player alone. The object is the SPELL on the stack, CR 601.2a
 -- having already moved the card there: rule 903.3's designation is the card's
 -- identity, which Object.newIncarnation keeps across CR 400.7, so the spell
--- answers `commanderCardOf` exactly as the card in the command zone did.
+-- answers `commanderCardsOf` exactly as the card in the command zone did.
 --
 -- Does nothing when the object is not a commander, which its one caller has
 -- already ruled out by the zone it was cast from.
 recordCast :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-recordCast pid oid gs = case commanderCardOf oid gs of
-  Nothing -> gs
-  Just (_, identity) ->
-    gs
-      { GameState.players =
-          Map.adjust (\p -> p {Player.commanderCasts = Map.insertWith (+) identity 1 (Player.commanderCasts p)}) pid (GameState.players gs)
-      }
+recordCast pid oid gs =
+  let count p (_, identity) = p {Player.commanderCasts = Map.insertWith (+) identity 1 (Player.commanderCasts p)}
+   in gs {GameState.players = Map.adjust (\p -> Foldable.foldl' count p (commanderCardsOf oid gs)) pid (GameState.players gs)}

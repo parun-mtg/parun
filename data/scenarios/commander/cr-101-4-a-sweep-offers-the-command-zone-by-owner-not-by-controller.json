@@ -1,0 +1,117 @@
+{
+  "description": "CR 101.4, 903.9b: commanders their opponents control are offered the command zone in their owners' turn order",
+  "note": "Each player controls the other's commander, so a sweep in its controllers' turn order reaches alice's commander first though bob, the active player, owns the other one.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Isamaru, Hound of Konda",
+            "label": "isamaru",
+            "commander": true,
+            "controller": "bob"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "manaPool": "UUUUU",
+        "hand": [
+          {
+            "card": "Evacuation",
+            "label": "evacuation"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Rograkh, Son of Rohgahh",
+            "label": "rograkh",
+            "commander": true,
+            "controller": "alice"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Cast": {
+          "object": "$evacuation"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Leaves"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ReturnCommander",
+          "with": "Returns"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Asked",
+          "is": [
+            [
+              "bob",
+              "ReturnCommander"
+            ],
+            [
+              "alice",
+              "ReturnCommander"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Command",
+        "card": "Isamaru, Hound of Konda",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Hand",
+        "card": "Rograkh, Son of Rohgahh",
+        "count": 1
+      }
+    }
+  ]
+}

@@ -1,0 +1,196 @@
+{
+  "description": "CR 903.3b, 903.10a, 702.124d: Brisela, melded from both commanders, adds to the combat damage Bruna dealt",
+  "note": "The mirror of the Gisela scenario: Bruna, with ten +1/+1 counters, deals bob 15 before melding.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Gisela, the Broken Blade",
+            "label": "gisela",
+            "commander": true,
+            "ready": true
+          },
+          {
+            "card": "Bruna, the Fading Light",
+            "label": "bruna",
+            "commander": true,
+            "ready": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 10
+              }
+            ]
+          },
+          {
+            "card": "Youthful Knight",
+            "label": "knight",
+            "ready": true
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "life": 60,
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "bp1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "bp2"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$bruna"
+        ]
+      }
+    },
+    {
+      "turn": 2,
+      "step": "DeclareAttackers",
+      "player": "bob",
+      "do": {
+        "Attack": []
+      }
+    },
+    {
+      "turn": 3,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "Brisela, Voice of Nightmares",
+          "$knight"
+        ]
+      }
+    },
+    {
+      "turn": 3,
+      "step": "DeclareBlockers",
+      "player": "bob",
+      "do": {
+        "Block": {
+          "$bp1": [
+            "$knight"
+          ],
+          "$bp2": [
+            "$knight"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 3,
+      "step": "CombatDamage",
+      "player": "alice",
+      "do": {
+        "AssignDamage": {
+          "$bp1": 1,
+          "$bp2": 1
+        }
+      },
+      "source": "$knight"
+    }
+  ],
+  "final": [
+    {
+      "View": {
+        "of": "CommanderDamage",
+        "player": "bob",
+        "is": [
+          [
+            "Gisela, the Broken Blade",
+            9
+          ],
+          [
+            "Bruna, the Fading Light",
+            24
+          ]
+        ]
+      }
+    },
+    {
+      "Life": {
+        "player": "bob",
+        "life": 36
+      }
+    },
+    {
+      "View": {
+        "of": "Result",
+        "is": {
+          "won": "alice"
+        }
+      }
+    }
+  ]
+}

@@ -28,7 +28,6 @@ import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 303.4b / 301.5a: does this activated or triggered ability, or a delayed
@@ -42,7 +41,7 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- and cr-609-7a-an-aura-s-trigger-refers-to-the-departed-creature-it-enchanted
 -- prove it.
 hostReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Either (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Bool
-hostReferredTo delayed = Monoid.getAny . either (activatedAnswer Mentions.refersToHost delayed) (triggeredAnswer Mentions.refersToHost delayed)
+hostReferredTo delayed = Monoid.getAny . either (activatedAnswer (Monoid.Any True) Mentions.refersToHost delayed) (triggeredAnswer (Monoid.Any True) Mentions.refersToHost delayed)
 
 -- | CR 603.3 / 609.7a: which of the targets of the spell it triggered on this
 -- triggered ability, its condition included, or a delayed ability it arms,
@@ -56,30 +55,17 @@ hostReferredTo delayed = Monoid.getAny . either (activatedAnswer Mentions.refers
 -- docs/decisions/whether-a-cast-trigger-refers-to-the-targets-its-condition-names.md.
 --
 -- "A spell that targets a creature" describes the creatures alone, and a slot
--- read beside it, Storm, Windrider's "those creatures", refers back to them. The
--- scenarios
+-- read beside it, Storm, Windrider's "those creatures", refers back to them;
+-- Orvar's effect describes "other permanents you control". The scenarios
 -- cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-condition-describes
+-- and cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-effect-describes
 -- prove it.
---
--- Not implemented: telling the targets an effect describes from the spell's
--- others, so Orvar refers to them all (#15797).
 spellTargetsReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Maybe [Filter.Filter Keyword.Keyword]
 spellTargetsReferredTo delayed ability =
-  let (described, condition) = targetsDescribed (TriggeredAbility.condition ability)
-      asking
-        | Foldable.null described = Mentions.refersToSpellTargets
-        | otherwise = Mentions.refersToSpellTargets {Mentions.slotRead = const mempty}
-      answer = triggeredAnswer asking delayed ability {TriggeredAbility.condition = condition}
-   in if Monoid.getAny answer then Nothing else Just described
-
--- The filters a condition describes targets by (Filter.TargetsMatching), and the
--- condition without them.
-targetsDescribed :: TriggerCondition.TriggerCondition -> ([Filter.Filter Keyword.Keyword], TriggerCondition.TriggerCondition)
-targetsDescribed =
-  let taken criterion = case criterion of
-        Filter.TargetsMatching described -> ([described], Filter.And [])
-        _ -> Children.filterChildren (Children.descending taken) criterion
-   in Children.triggerConditionChildren Children.triggerLeaves {Children.triggerFilter = taken, Children.triggerNested = targetsDescribed}
+  let everything = Filter.And []
+      described = triggeredAnswer [everything] Mentions.describesSpellTargets delayed ability
+      readsSlot = Monoid.getAny (triggeredAnswer (Monoid.Any True) (Mentions.refersToSlot Binding.castSpellTargets) delayed ability)
+   in if Foldable.elem everything described || (Foldable.null described && readsSlot) then Nothing else Just described
 
 -- | CR 201.5a: the object that granted this activated or triggered ability,
 -- where the ability or a delayed ability it arms refers to it. Compulsory
@@ -90,7 +76,7 @@ targetsDescribed =
 -- it.
 granterReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Either (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Maybe ObjectId.ObjectId
 granterReferredTo delayed ability =
-  let asked granter = either (activatedAnswer (Mentions.refersToGranter granter) delayed) (triggeredAnswer (Mentions.refersToGranter granter) delayed) ability
+  let asked granter = either (activatedAnswer (Monoid.Any True) (Mentions.refersToGranter granter) delayed) (triggeredAnswer (Monoid.Any True) (Mentions.refersToGranter granter) delayed) ability
    in Monad.mfilter (Monoid.getAny . asked) (Binding.firstGranter (either ActivatedAbility.name TriggeredAbility.name ability))
 
 -- | CR 603.7c / 609.7a: does the delayed ability `armed`, which `arm` creates,
@@ -102,34 +88,34 @@ granterReferredTo delayed ability =
 slotReferredTo :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> ArmDelayedTrigger.ArmDelayedTrigger (GrantedAbility.GrantedAbility Card.Card) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> SlotName.SlotName -> Bool
 slotReferredTo delayed arm armed slot =
   let asking = if slot == Binding.attachedHost then Mentions.refersToHost else Mentions.refersToSlot slot
-   in Monoid.getAny (Mentions.effectNames asking (const mempty) (const mempty) (Effect.ArmDelayedTrigger arm) <> triggeredAnswer asking delayed armed)
+   in Monoid.getAny (Mentions.effectNames asking (const mempty) (const mempty) (Effect.ArmDelayedTrigger arm) <> triggeredAnswer (Monoid.Any True) asking delayed armed)
 
 -- An activated ability's own text, and the delayed abilities it arms. Not an
 -- ability or a card it quotes, whose words are another object's.
-activatedAnswer :: Mentions.Asking Monoid.Any -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Monoid.Any
-activatedAnswer asking delayed ability =
+activatedAnswer :: (Monoid r) => r -> Mentions.Asking r -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> r
+activatedAnswer untold asking delayed ability =
   Mentions.activatedAbilityNames asking (const mempty) (const mempty) ability
-    <> armedAnswer asking delayed Set.empty (ActivatedAbility.name ability) (ActivatedAbility.modal ability)
+    <> armedAnswer untold asking delayed Set.empty (ActivatedAbility.name ability) (ActivatedAbility.modal ability)
 
 -- activatedAnswer over a triggered ability.
-triggeredAnswer :: Mentions.Asking Monoid.Any -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Monoid.Any
-triggeredAnswer asking delayed ability =
+triggeredAnswer :: (Monoid r) => r -> Mentions.Asking r -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> r
+triggeredAnswer untold asking delayed ability =
   Mentions.triggeredAbilityNames asking (const mempty) (const mempty) ability
-    <> armedAnswer asking delayed Set.empty (TriggeredAbility.name ability) (TriggeredAbility.modal ability)
+    <> armedAnswer untold asking delayed Set.empty (TriggeredAbility.name ability) (TriggeredAbility.modal ability)
 
 -- CR 603.7c: what the delayed abilities a payload arms answer, those they arm in
 -- turn included, since each captures the bindings of the ability arming it. A
--- name `reader` cannot resolve among `delayed` answers yes, the reference being
--- untold; one in `seen` is an ability that arms itself again.
-armedAnswer :: Mentions.Asking Monoid.Any -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Set.Set AbilityName.AbilityName -> Maybe AbilityName.AbilityName -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Monoid.Any
-armedAnswer asking delayed seen reader modal =
+-- name `reader` cannot resolve among `delayed` answers `untold`, the reference
+-- being unknown; one in `seen` is an ability that arms itself again.
+armedAnswer :: (Monoid r) => r -> Mentions.Asking r -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Set.Set AbilityName.AbilityName -> Maybe AbilityName.AbilityName -> Modal.Type.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card) -> r
+armedAnswer untold asking delayed seen reader modal =
   let answer arm
         | Set.member (ArmDelayedTrigger.name arm) seen = mempty
         | otherwise = case Foldable.asum [Game.carriedDelayedAbility arm, Map.lookup (ArmDelayedTrigger.name arm) (Binding.delayedAsRead reader delayed)] of
-            Nothing -> Monoid.Any True
+            Nothing -> untold
             Just armed ->
               Mentions.triggeredAbilityNames asking (const mempty) (const mempty) armed
-                <> armedAnswer asking delayed (Set.insert (ArmDelayedTrigger.name arm) seen) (TriggeredAbility.name armed) (TriggeredAbility.modal armed)
+                <> armedAnswer untold asking delayed (Set.insert (ArmDelayedTrigger.name arm) seen) (TriggeredAbility.name armed) (TriggeredAbility.modal armed)
    in foldMap (foldMap answer . armsOf) (Modal.allEffects modal)
 
 -- Every arming instruction in an effect, however deep.

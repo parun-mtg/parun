@@ -45,293 +45,194 @@
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Flying"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "FirstStrike"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "DoubleStrike"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Deathtouch"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Haste"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Hexproof"
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Indestructible"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Lifelink"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Reach"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfFamily",
                   "value": "Trample"
-                },
-                "zone": "Exile"
+                }
               }
             },
             {
               "type": "GainKeywordsAmong",
               "value": {
                 "among": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "IsExiledWithSource",
-                      "value": {
-                        "type": "OwnAbilities"
-                      }
-                    }
-                  ]
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "from": {
+                  "type": "EverExiledWithSource"
                 },
                 "keyword": {
                   "type": "OfKeyword",
                   "value": {
                     "type": "Vigilance"
                   }
-                },
-                "zone": "Exile"
+                }
               }
             }
           ]

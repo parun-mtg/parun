@@ -105,6 +105,7 @@ exist and on an entry the index misses.
 - [Whether a reversed cast turns a face-down card back down](whether-a-reversed-cast-turns-a-face-down-card-back-down.md)
 - [Whether a mana ability that would remove Karn's Sylex reopens the life route](whether-a-mana-ability-that-would-remove-karns-sylex-reopens-the-life-route.md)
 - [Whether a card outside a narrowed search can be cast while searching](whether-a-card-outside-a-narrowed-search-can-be-cast-while-searching.md)
+- [How many commanders Brisela puts into the command zone](how-many-commanders-brisela-puts-into-the-command-zone.md)
 - [How many copies Discord, Lord of Disharmony's permission casts](how-many-copies-discord-lord-of-disharmonys-permission-casts.md)
 - [Whether a once-each-turn permission is fresh for a new controller](whether-a-once-each-turn-permission-is-fresh-for-a-new-controller.md)
 - [What Hotel of Fears' "another creature" excludes](what-hotel-of-fears-another-creature-excludes.md)
@@ -400,3 +401,4 @@ exist and on an entry the index misses.
 - [A special action that spends its own card is reversed](a-special-action-that-spends-its-own-card-is-reversed.md)
 - [Whether Promise of Loyalty spares a creature that can't take its counter](whether-promise-of-loyalty-spares-a-creature-that-cant-take-its-counter.md)
 - [Whether a player who can't draw may choose to draw zero cards](whether-a-player-who-cant-draw-may-choose-to-draw-zero-cards.md)
+- [Whether Soulflayer keeps the keywords of a card that has left exile](whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md)

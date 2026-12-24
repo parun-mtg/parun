@@ -724,8 +724,21 @@ activated context effects a
       word <-
         (if cohort then [Text.pack "Cohort \8212 ", Text.empty] else [Text.empty])
           <> (Monad.guard (Foldable.elem (CostComponent.MoveThisFrom (MoveThisFrom.MkMoveThisFrom Zone.Graveyard CostDestination.Exile)) components && Foldable.elem ActivationRestriction.SorcerySpeed (ActivatedAbility.restrictions a)) *> [Text.pack "Renew \8212 "])
-      [word <> cost <> Text.pack ": " <> effect <> rider]
+      [word <> cost <> Text.pack ": " <> withRider rider effect]
   | otherwise = []
+
+-- | An effect and the rider after it, which a modal ability prints on its
+-- header rather than after its last mode: "Choose one. Activate only as a
+-- sorcery." (Moxite Refinery).
+withRider :: Text.Text -> Text.Text -> Text.Text
+withRider rider effect =
+  let (header, modes) = Text.breakOn (Text.pack "\n\8226") effect
+   in case Text.stripSuffix (Text.pack " \8212") header of
+        Just choose
+          | not (Text.null rider),
+            not (Text.null modes) ->
+              choose <> Text.pack "." <> rider <> modes
+        _ -> effect <> rider
 
 -- | Whether every one of two or more modes targets a creature having a
 -- keyword: Phyrexian Splicer's cost choice of a keyword its targets read,
