@@ -69,19 +69,12 @@
               {
                 "effects": [
                   {
-                    "type": "MoveToZone",
+                    "type": "Arrange",
                     "value": {
-                      "placement": {
-                        "type": "ArrangedBy",
-                        "value": {
-                          "position": "Top"
-                        }
-                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "looked"
-                      },
-                      "zone": "Library"
+                      }
                     }
                   }
                 ]

@@ -598,7 +598,7 @@ spec s registry =
           (pid, asked) <- openAttack s registry
           let seat = PlayerId.unwrap pid + 1
               options = PlayOptions.none {PlayOptions.bots = Map.singleton seat PlayOptions.bot}
-              answered seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried options Search.known seat) asked) (S.seeded seed))
+              answered seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure options) Search.known seat) asked) (S.seeded seed))
           declared <- traverse answered [1 .. 8]
           Spec.assertBool s (not (Foldable.any Foldable.null declared)) "attacked in every seed"
 
@@ -607,7 +607,7 @@ spec s registry =
           let seat = PlayerId.unwrap pid + 1
               other = seat + 1
               mistaken = (PlayOptions.budget {SearchBudget.turns = 1000, SearchBudget.mistakes = 100}, Weights.neutral)
-              answered bots seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried PlayOptions.none {PlayOptions.bots = Map.fromList bots} Search.known seat) asked) (S.seeded seed))
+              answered bots seed = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Answerer.unwrap (Command.answerer (S.fixtureRegistry []) (const (pure Nothing)) (pure Nothing) (const (pure ())) (pure Map.empty) Search.unkept (pure ()) Search.unhurried (pure PlayOptions.none {PlayOptions.bots = Map.fromList bots}) Search.known seat) asked) (S.seeded seed))
           careful <- traverse (answered [(seat, PlayOptions.bot), (other, mistaken)]) [1 .. 4]
           careless <- traverse (answered [(seat, mistaken), (other, PlayOptions.bot)]) [1 .. 4]
           Spec.assertBool s (not (Foldable.any Foldable.null careful)) ("attacked in every seed at its own budget: " <> show careful)

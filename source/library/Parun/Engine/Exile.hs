@@ -17,9 +17,11 @@ module Parun.Engine.Exile where
 
 import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
+import qualified Data.List as List
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection.View as View
 import qualified Parun.Types.ExileLink as ExileLink
@@ -206,3 +208,14 @@ pileOf oid gs = do
   pure $ case Object.foretold obj of
     Just _ -> Pile.OfForetold (Object.timestamp obj)
     Nothing -> Pile.OfFaceDown (Map.findWithDefault (Object.timestamp obj) oid (GameState.exilePiles gs))
+
+-- CR 406.4: every pile in exile now by its number, oldest first from 1, for a
+-- seat to tell them apart by: the piles are public though their cards are not.
+-- The numbers close up as a pile empties.
+pileNumbers :: GameState.GameState -> Map.Map Pile.Pile Natural.Natural
+pileNumbers gs =
+  let stamp pile = case pile of
+        Pile.OfForetold at -> at
+        Pile.OfFaceDown at -> at
+      piles = Set.fromList (Maybe.mapMaybe (\oid -> pileOf oid gs) (Set.toList (GameState.exile gs)))
+   in Map.fromList (zip (List.sortOn (\pile -> (stamp pile, pile)) (Set.toList piles)) [1 ..])

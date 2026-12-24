@@ -62,7 +62,7 @@
     "turn": 1
   },
   "description": "CR 701.20a / 401.4: look at four, may reveal a creature or land card and put it in hand, the rest on the bottom",
-  "note": "The top four hold a land, a creature, an instant and a sorcery; a fifth card sits below. Alice may not take both the creature and the land, and takes the creature; the other three go below the fifth.",
+  "note": "The top four hold a land, a creature, an instant and a sorcery; a fifth card sits below. Alice may not take the instant, and takes the creature; the other three go below the fifth.",
   "timeline": [
     {
       "do": {
@@ -87,13 +87,18 @@
       "turn": 1
     },
     {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "refuse": {
         "Answer": {
-          "prompt": "ChooseCardsFromAmong",
-          "with": [
-            "$bears",
-            "$forest"
-          ]
+          "prompt": "ChooseCardFromAmong",
+          "with": "Lightning Bolt"
         }
       },
       "player": "alice",
@@ -103,10 +108,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseCardsFromAmong",
-          "with": [
-            "Grizzly Bears"
-          ]
+          "prompt": "ChooseCardFromAmong",
+          "with": "Grizzly Bears"
         }
       },
       "player": "alice",

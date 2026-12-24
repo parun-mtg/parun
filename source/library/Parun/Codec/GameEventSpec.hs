@@ -843,7 +843,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.TappedToPay (TappedToPay.MkTappedToPay {TappedToPay.permanent = ObjectId.MkObjectId 8, TappedToPay.source = ObjectId.MkObjectId 9, TappedToPay.keyword = Just KeywordFamily.Teamwork}))
+      (GameEvent.TappedToPay (TappedToPay.MkTappedToPay {TappedToPay.permanent = ObjectId.MkObjectId 8, TappedToPay.source = ObjectId.MkObjectId 9, TappedToPay.keyword = Just KeywordFamily.Teamwork, TappedToPay.snapshot = Nothing}))
       " {\"type\":\"TappedToPay\",\"value\":{\"permanent\":8,\"source\":9,\"keyword\":\"Teamwork\"}} "
   -- CR 701.26b. A bare ObjectId, the acting permanent PermanentActed carries, so
   -- the TAG is the whole difference from a phase-in of the same object.

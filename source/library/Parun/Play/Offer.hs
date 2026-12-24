@@ -123,16 +123,30 @@ recipientName naming view reply = case reply of
   R.Array [R.Text tag, R.Text x]
     | tag == Text.pack "Player" -> maybe x (Wording.player naming) (playerOf (R.Text x))
     | otherwise -> listedName naming view (R.Text x)
-  R.Array [R.Text tag, draw] | tag == Text.pack "Pile" -> pileName draw
   _ -> Text.pack "something"
 
--- | CR 406.4's pile, named by its kind alone since its cards are hidden; a
--- draw past the first out of it is named by its ordinal.
-pileName :: R.Reply -> Text.Text
-pileName draw =
-  let foretold = (Protocol.field "pile" draw >>= Protocol.field "type" >>= textOf) == Just (Text.pack "OfForetold")
+-- | CR 406.4's pile, named by its number in the offer's "piles", and as a
+-- foretold card where it is one (CR 702.143e); a draw past the first out of it
+-- is named by its ordinal.
+pileName :: R.Reply -> R.Reply -> Text.Text
+pileName offer draw =
+  let pile = Protocol.field "pile" draw
+      numbered = do
+        entries <- Protocol.field "piles" offer >>= Protocol.arrayOf
+        Maybe.listToMaybe (do R.Array [listed, n] <- entries; Monad.guard (Just listed == pile); Maybe.maybeToList (Protocol.naturalOf n))
+      foretold = (pile >>= Protocol.field "type" >>= textOf) == Just (Text.pack "OfForetold")
       nth = maybe Text.empty (\n -> if n > 1 then Text.pack (", card " <> show n) else Text.empty) (Protocol.field "ordinal" draw >>= Protocol.naturalOf)
-   in Text.pack (if foretold then "A foretold card" else "A face-down exiled pile") <> nth
+   in maybe (Text.pack "A face-down pile") (capitalised . Wording.faceDownPile) numbered <> (if foretold then Text.pack ", a foretold card" else Text.empty) <> nth
+
+-- | CR 406.4: the number of the face-down exiled pile an option's objects are
+-- all in, where the seat may look at none of them.
+pileOffered :: PlayerView.PlayerView -> [R.Reply] -> Maybe Natural.Type.Natural
+pileOffered view members = do
+  objects <- traverse objectOf members >>= traverse (\oid -> Map.lookup oid (Wording.objects view))
+  Monad.guard (Foldable.all (Maybe.isNothing . ObjectView.face) objects)
+  case ListUtils.nubOrd (fmap ObjectView.faceDownPile objects) of
+    [Just n] -> Just n
+    _ -> Nothing
 
 -- | A word an offer spells an option with: a yes or no as one
 -- (Parun.Types.OptionalDecision), a subtype as printed, a tag joining words
@@ -153,8 +167,8 @@ capitalised t = maybe t (\(c, rest) -> Text.cons (Char.toUpper c) rest) (Text.un
 
 -- | An option of a listed offer: an object as listedName names it, a
 -- recipient or attack target as recipientName does, declining as None, an
--- empty set (CR 700.3d's empty pile) as Nothing, and a word or number as
--- itself.
+-- empty set (CR 700.3d's empty pile) as Nothing, a face-down exiled pile by its
+-- number (pileOffered), and a word or number as itself.
 optionName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 optionName naming view reply = case reply of
   R.Null -> Text.pack "None"
@@ -164,7 +178,9 @@ optionName naming view reply = case reply of
     | Maybe.isJust (objectOf reply) -> listedName naming view reply
     | otherwise -> tagName t
   R.Array [R.Text tag, _] | Foldable.elem tag (fmap Text.pack ["Player", "Planeswalker", "Battle"]) -> recipientName naming view reply
-  R.Array xs -> Text.intercalate (Text.pack ", ") (fmap (optionName naming view) xs)
+  R.Array xs
+    | Just n <- pileOffered view xs -> capitalised (Wording.faceDownPile n)
+    | otherwise -> Text.intercalate (Text.pack ", ") (fmap (optionName naming view) xs)
   -- A damage event (Parun.Play.PromptOffer.damageEvent Protocol.namer).
   R.Object _
     | Just source <- Protocol.field "source" reply,
@@ -509,9 +525,9 @@ payerSeat view offer = do
   Foldable.find ((== PlayerId.MkPlayerId payer) . SeatView.player) (PlayerView.seats view)
 
 -- | A recipient as a target prompt lists it: as recipientName names it, and a
--- pile numbered among the offer's piles where it holds several.
-targetName :: Naming.Naming -> PlayerView.PlayerView -> [R.Reply] -> R.Reply -> Text.Text
-targetName naming view legal reply =
+-- pile as pileName does.
+targetName :: Naming.Naming -> PlayerView.PlayerView -> R.Reply -> R.Reply -> Text.Text
+targetName naming view offer reply =
   let -- A player by their life total too, which aiming damage weighs.
       life = case reply of
         _
@@ -519,13 +535,9 @@ targetName naming view legal reply =
             seat : _ <- filter ((== pid) . SeatView.player) (PlayerView.seats view) ->
               Text.pack (" (" <> show (SeatView.life seat) <> " life)")
         _ -> Text.empty
-      piles = ListUtils.nubOrd (Maybe.mapMaybe pileOf legal)
-      pileOf r = case r of
-        R.Array [R.Text tag, draw] | tag == Text.pack "Pile" -> Protocol.field "pile" draw
-        _ -> Nothing
-   in recipientName naming view reply <> life <> case (pileOf reply, piles) of
-        (Just pile, _ : _ : _) -> foldMap (\i -> Text.pack (" (pile " <> show (i + 1) <> ")")) (List.elemIndex pile piles)
-        _ -> Text.empty
+   in case reply of
+        R.Array [R.Text tag, draw] | tag == Text.pack "Pile" -> pileName offer draw
+        _ -> recipientName naming view reply <> life
 
 -- | A ChooseTargets offer's source and its slots: name, how many, and the
 -- legal recipients.

@@ -330,6 +330,22 @@
                     ]
                   ]
                 ]
+              ],
+              "piles": [
+                [
+                  {
+                    "type": "OfFaceDown",
+                    "value": 28
+                  },
+                  1
+                ],
+                [
+                  {
+                    "type": "OfFaceDown",
+                    "value": 39
+                  },
+                  2
+                ]
               ]
             }
           }

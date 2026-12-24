@@ -61,7 +61,7 @@
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Controller", "object": "$copied", "is": "bob" } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$b-copied", "targets": ["$rift"], "mana": ["$b7", "$b8", null] } } },
-    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$rift"],["Object","$bears"],["Pile",{"pile":{"type":"OfFaceDown","value":33},"ordinal":1}]]]]]}} } } },
+    { "turn": 2, "step": "PrecombatMain", "player": "bob", "check": { "View": { "of": "Prompt", "is": {"kind":"ChooseTargets","offer":{"source":"Synthetic Blind Reclamation#2","slots":[["target",[1,[["Object","$rift"],["Object","$bears"],["Pile",{"pile":{"type":"OfFaceDown","value":33},"ordinal":1}]]]]],"piles":[[{"type":"OfFaceDown","value":33},1]]}} } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": "Pass" },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Answer": { "prompt": "Shuffle", "with": ["Riftsweeper"] } } },
     { "turn": 2, "step": "PrecombatMain", "player": "bob", "do": { "Cast": { "object": "$take-copy", "targets": ["Vesuva"], "mana": ["$b9", "$b10", "$b11", "$b12", "$b13", "$b14", null] } } },

@@ -73,7 +73,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
+import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Scenario as Scenario
 import qualified Parun.Types.Timed as Timed
@@ -223,7 +225,7 @@ play :: (Stack.HasCallStack) => Protocol.Exchange IO -> PlayOptions.PlayOptions 
 play send options prior registry settings decks = do
   IO.hSetBuffering IO.stdout IO.LineBuffering
   seed <- maybe Key.fresh pure (PlayOptions.seed options)
-  (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) options prior registry settings decks seed
+  (outcome, recorded) <- game (TextIO.hPutStrLn IO.stderr) (Text.pack "parun play") send (pure Nothing) (const (pure ())) [] (pure ()) (pure options) prior registry settings decks seed
   Foldable.for_ (PlayOptions.save options) (\x -> save x recorded)
   case outcome of
     Right (result, _) -> (if PlayOptions.json options then TextIO.hPutStrLn IO.stderr else TextIO.putStrLn) (Wording.result Wording.unnamed Nothing result)
@@ -242,15 +244,17 @@ play send options prior registry settings decks = do
 -- it cannot see by `prior`, and its answer is taken from `stored` while it
 -- has one, and otherwise given to `kept` ('answerer'), its search waiting
 -- on `breathe` at each step and timed by 'timed' at the think limit.
--- `watchers` see every prompt too.
-game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
-game report client send stored kept watchers breathe options prior registry settings decks seed = do
+-- `watchers` see every prompt too. `playing` reads the options as they
+-- stand, whose bots alone may change during the game ('answerer').
+game :: (Text.Text -> IO ()) -> Text.Text -> Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> GameSettings.GameSettings -> NonEmpty.NonEmpty Deck.Deck -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState), Scenario.Scenario)
+game report client send stored kept watchers breathe playing prior registry settings decks seed = do
+  options <- playing
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   let count = Natural.length decks
       numbers = NonEmpty.zipWith const (NonEmpty.iterate (+ 1) 1) decks
-      ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw send (idOf chooser) (fmap idOf among))
-  (starter, generator) <- State.runStateT (Game.starter report ask numbers options) (Generator.fromKey seed)
+      ask chooser among = fmap (fmap ((+ 1) . PlayerId.unwrap)) (Protocol.playOrDraw (untilBots playing send) (idOf chooser) (fmap idOf among))
+  (starter, generator) <- State.runStateT (Game.starter report ask numbers playing) (Generator.fromKey seed)
   let orders = Map.fromList (fmap (\n -> (idOf n, GraveyardOrder.Matters)) (Set.toList (PlayOptions.arrangesGraveyard options)))
       record = saved registry (Text.pack "Played with " <> client <> Text.pack ", seed " <> Key.toHex seed <> Text.pack ".") settings orders (starter >>= fmap idOf . snd)
   case starter of
@@ -260,7 +264,7 @@ game report client send stored kept watchers breathe options prior registry sett
       memories <- IORef.newIORef Map.empty
       aims <- IORef.newIORef Map.empty
       let matchup = seated first decks
-          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) options prior n)) (NonEmpty.toList numbers))
+          seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) (NonEmpty.toList numbers))
       entries <- IORef.newIORef Seq.empty
       -- The game and depth the pending prompt was asked at.
       pending <- IORef.newIORef Nothing
@@ -283,13 +287,14 @@ game report client send stored kept watchers breathe options prior registry sett
 -- result and final state, or why it stopped first: the scenario failing
 -- before the stop, the game running out of steps first, or a concession
 -- that decides it (Conceded.MkConceded).
-branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState))
-branch send stored kept watchers breathe options prior registry scenario at seed = do
+branch :: Protocol.Exchange IO -> IO (Maybe R.Reply) -> (R.Reply -> IO ()) -> [Observer.Observer (Game.Play IO)] -> IO () -> IO PlayOptions.PlayOptions -> Search.Prior -> Registry.Registry Identity.Identity -> Scenario.Scenario -> Natural.Type.Natural -> Key.Type.Key -> IO (Either Text.Text (Result.Result, GameState.GameState))
+branch send stored kept watchers breathe playing prior registry scenario at seed = do
+  options <- playing
   let reference :: Registry.Registry IO
       reference = Registry.hoist (pure . Identity.runIdentity) registry
   memories <- IORef.newIORef Map.empty
   aims <- IORef.newIORef Map.empty
-  let seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) options prior n)) [1 .. Natural.length (Scenario.Runner.seatsOf scenario)])
+  let seats = Map.fromList (fmap (\n -> (idOf n, answerer reference send stored kept (IORef.readIORef memories) (Search.keptBy (IORef.readIORef aims) (IORef.modifyIORef' aims) (idOf n)) breathe (timed (PlayOptions.thinkLimit options)) playing prior n)) [1 .. Natural.length (Scenario.Runner.seatsOf scenario)])
       observers = Search.remembering (IORef.modifyIORef' memories) : watchers
       onward = Answerer.MkAnswerer (Driver.ask observers (Game.consulting reference seats))
       stop = min (Natural.length (Scenario.timeline scenario)) at
@@ -344,18 +349,33 @@ asking asked =
       Observer.after = \_ _ -> pure ()
     }
 
--- | Who answers seat `n`: the search bot at its seat's budget and weights,
+-- | Who answers seat `n`, read from `playing`, the options as they stand, at
+-- each prompt: the search bot at its seat's budget and weights,
 -- dealing what it cannot see by `prior`, remembering what its seat's memory
 -- in `memories` holds (Search.remembering), keeping its line in `aim`, if
 -- it is a bot's, its search waiting on `breathe` at each step and timed by
 -- `clock` (Search.search), its answers taken from `stored` and given to
 -- `kept` (Game.remembered); the goldfish, if it is the goldfish's
--- (Game.goldfish); otherwise `send`.
-answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> PlayOptions.PlayOptions -> Search.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
-answerer registry send stored kept memories aim breathe clock options prior n
-  | Just (budget, weights) <- Map.lookup n (PlayOptions.bots options) = Game.remembered stored kept (Search.search registry budget weights prior (pure []) (Game.underneath (fmap (Map.findWithDefault Search.blank (idOf n)) memories)) aim (Game.underneath breathe) clock)
-  | Set.member n (PlayOptions.goldfish options) = Game.goldfish registry
-  | otherwise = Game.wired registry send
+-- (Game.goldfish); otherwise `send`, a prompt pending as the seat becomes a
+-- bot's ('untilBots') answered by the bot. RemoteSeatSpec's seat handed over
+-- is the proof.
+answerer :: (Monad m) => Registry.Registry m -> Protocol.Exchange m -> m (Maybe R.Reply) -> (R.Reply -> m ()) -> m (Map.Map PlayerId.PlayerId Search.Memory) -> Search.Aim m -> m () -> Search.Clock m -> m PlayOptions.PlayOptions -> Search.Prior -> Natural.Type.Natural -> Answerer.Answerer (Asked.Asked GameState.GameState) (Game.Play m)
+answerer registry send stored kept memories aim breathe clock playing prior n =
+  let searching (budget, weights) = Game.remembered stored kept (Search.search registry budget weights prior (pure []) (Game.underneath (fmap (Map.findWithDefault Search.blank (idOf n)) memories)) aim (Game.underneath breathe) clock)
+      -- The seat's bot, or `other` where it has none now.
+      orBot other = Answerer.MkAnswerer $ \asked -> do
+        options <- Game.underneath playing
+        Answerer.unwrap (maybe (other options) searching (Map.lookup n (PlayOptions.bots options))) asked
+      person = Game.wired registry (orBot (const Game.unanswered)) (untilBots playing send)
+   in orBot (\options -> if Set.member n (PlayOptions.goldfish options) then Game.goldfish registry else person)
+
+-- | `send` until the seat asked is a bot's, `playing` reading the options as
+-- they stand, its input then ended: a request it is asked again, a reply of
+-- its own refused, is the bot's to answer.
+untilBots :: (Monad m) => m PlayOptions.PlayOptions -> Protocol.Exchange m -> Protocol.Exchange m
+untilBots playing send request = do
+  options <- playing
+  if Map.member (PlayerId.unwrap (Question.seat (Request.question request)) + 1) (PlayOptions.bots options) then pure Nothing else send request
 
 -- | A decision's clock running out once `limit` milliseconds have passed
 -- since it started; at 0, never.

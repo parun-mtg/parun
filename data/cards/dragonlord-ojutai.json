@@ -99,13 +99,21 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "PermanentsDealDamageToPlayer",
+            "type": "DealsDamage",
             "value": {
-              "filter": {
-                "type": "IsSource"
+              "actor": {
+                "type": "Self"
               },
               "kind": "Combat",
-              "recipient": "AnyPlayer"
+              "recipients": [
+                {
+                  "type": "Player",
+                  "value": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
+                }
+              ]
             }
           },
           "modal": {

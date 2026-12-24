@@ -27,14 +27,15 @@ spec s =
         Spec.describe s "resumed" $ do
           Spec.it s "reads each seat's time left as the last reply kept found it, or as the game started with none kept" $ do
             let fresh = Clock.starting (Just 5) (Set.fromList [one, two])
-            Spec.assertEqWith s "kept" (Clock.resumed fresh [Map.fromList [(one, 290), (two, 300)], Map.fromList [(one, 290), (two, 281.5)]] Nothing) fresh {Clock.left = Map.fromList [(one, 290), (two, 281.5)]}
-            Spec.assertEqWith s "none kept" (Clock.resumed fresh [] Nothing) fresh
+            Spec.assertEqWith s "kept" (Clock.resumed fresh [Map.fromList [(one, 290), (two, 300)], Map.fromList [(one, 290), (two, 281.5)]] [] Nothing) fresh {Clock.left = Map.fromList [(one, 290), (two, 281.5)]}
+            Spec.assertEqWith s "a seat a bot took over is timed no longer, its time kept" (Clock.resumed fresh [Map.fromList [(one, 290), (two, 280)]] [two] Nothing) (Clock.MkClocks (Map.singleton one 290) Nothing Nothing (Map.singleton two 280))
+            Spec.assertEqWith s "none kept" (Clock.resumed fresh [] [] Nothing) fresh
           Spec.it s "charges the seat whose clock ran as the page was left the time it ran, from its time left as it started, never below none" $ do
             let fresh = Clock.starting (Just 5) (Set.fromList [one, two])
                 kept = [Map.fromList [(one, 290), (two, 300 :: Double)]]
-            Spec.assertEqWith s "charged" (Clock.left (Clock.resumed fresh kept (Just (Clock.MkKept two 280 1000000 (Just 1012500))))) (Map.fromList [(one, 290), (two, 267.5)])
-            Spec.assertEqWith s "unstamped" (Clock.left (Clock.resumed fresh kept (Just (Clock.MkKept two 280 1000000 Nothing)))) (Map.fromList [(one, 290), (two, 280)])
-            Spec.assertEqWith s "never below none" (Clock.left (Clock.resumed fresh kept (Just (Clock.MkKept two 280 1000000 (Just 9000000))))) (Map.fromList [(one, 290), (two, 0)])
+            Spec.assertEqWith s "charged" (Clock.left (Clock.resumed fresh kept [] (Just (Clock.MkKept two 280 1000000 (Just 1012500))))) (Map.fromList [(one, 290), (two, 267.5)])
+            Spec.assertEqWith s "unstamped" (Clock.left (Clock.resumed fresh kept [] (Just (Clock.MkKept two 280 1000000 Nothing)))) (Map.fromList [(one, 290), (two, 280)])
+            Spec.assertEqWith s "never below none" (Clock.left (Clock.resumed fresh kept [] (Just (Clock.MkKept two 280 1000000 (Just 9000000))))) (Map.fromList [(one, 290), (two, 0)])
 
         Spec.describe s "keeping" $ do
           Spec.it s "keeps the running clock's seat, its time left as it started, and its start in epoch time" $ do
@@ -59,8 +60,8 @@ spec s =
         Spec.describe s "heard" $ do
           Spec.it s "keeps the banks sent, running the deciding seat's clock from now if it has one" $ do
             let sent = Map.fromList [(one, 50), (two, 60 :: Double)]
-            Spec.assertEqWith s "timed" (Clock.heard 7 two sent) (Clock.MkClocks sent (Just (two, 7)) Nothing)
-            Spec.assertEqWith s "untimed" (Clock.heard 7 (PlayerId.MkPlayerId 2) sent) (Clock.MkClocks sent Nothing Nothing)
+            Spec.assertEqWith s "timed" (Clock.heard 7 two sent) (Clock.MkClocks sent (Just (two, 7)) Nothing Map.empty)
+            Spec.assertEqWith s "untimed" (Clock.heard 7 (PlayerId.MkPlayerId 2) sent) (Clock.MkClocks sent Nothing Nothing Map.empty)
             Spec.assertEqWith s "read on the guest's page" (Clock.faces 17 1000000 (Clock.heard 7 two sent)) [Clock.MkFace one 50 Nothing, Clock.MkFace two 50 (Just 1050000)]
 
         Spec.describe s "faces" $ do

@@ -18,9 +18,9 @@ import qualified Parun.Types.Zone as Zone
 -- (Parun.Types.CastWindow, Parun.Types.AttackWindow, CardArrivedIn's `turn`).
 --
 -- Only the zone changes, GameEvent.LeftTheGame, the cast, the attacker
--- declaration, the counter placement and removal, the sacrifice, the turn face
--- up, combat damage dealt by a source, damage to a permanent and the countering
--- have a shape:
+-- declaration, the counter placement and removal, the sacrifice, the tap to pay
+-- a cost, the turn face up, combat damage dealt by a source, damage to a
+-- permanent and the countering have a shape:
 -- every other GameEvent constructor is recorded in the log with no EventShape
 -- arm, so a count cannot fold over any of them (#162).
 --
@@ -94,6 +94,11 @@ data EventShape keyword
     -- permanent as it last existed, its controller the player who sacrificed
     -- it (Dargo, the Shipwrecker).
     Sacrificed
+  | -- | CR 601.2h / 608.2i: a permanent was tapped to pay a cost, each member the
+    -- permanent as it was tapped -- Adrestia's "if an Assassin crewed it this
+    -- turn" (CR 702.122b). Filter.TappedToPaySourceThisTurn asks a member that
+    -- one payment's source and keyword.
+    TappedToPay
   | -- | CR 708.7 / 608.2i: a face-down permanent was turned face up, each member
     -- the permanent as it is or last was, its controller the player who turned
     -- it (Oblivious Bookworm's "you turned a permanent face up this turn").

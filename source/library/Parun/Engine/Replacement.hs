@@ -3880,6 +3880,7 @@ zoneAccess over criterion =
           EventShape.Sacrificed -> moves Zone.Battlefield
           EventShape.SpellCast _ -> mempty
           EventShape.AttackerDeclared _ -> mempty
+          EventShape.TappedToPay -> mempty
           EventShape.TurnedFaceUp -> mempty
           EventShape.CountersMoved -> seeingEverything
           EventShape.SourceDealtDamage _ -> seeingEverything

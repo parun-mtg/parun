@@ -26,6 +26,7 @@ import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.PlayerView as PlayerView
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Slots as Resolve
@@ -33,7 +34,11 @@ import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.MassEffectSpec as MassEffectSpec
+import qualified Parun.Play.Offer as Offer
+import qualified Parun.Play.Protocol as Protocol
+import qualified Parun.Play.Wording as Wording
 import qualified Parun.Registry as Registry
+import qualified Parun.Scenario.PromptOffer as PromptOffer
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Affected as Affected
@@ -1326,14 +1331,15 @@ hostileNegotiationsSpec s registry =
           nameIn gs oid = S.nameOf <$> Game.cardOf oid gs
           -- CR 400.7: exile mints new ids, so a pile is found by its cards' names.
           pileOf gs wanted piles = Maybe.fromMaybe (NonEmpty.head piles) (Foldable.find (Foldable.all ((== Just (named wanted)) . nameIn gs) . Set.toList) piles)
-          answer :: Asked.Asked GameState.GameState r -> State.State [(PlayerId.PlayerId, [([Maybe CardName.CardName], Int, Int)])] r
+          answer :: Asked.Asked GameState.GameState r -> State.State [(PlayerId.PlayerId, [([Maybe CardName.CardName], Int, Int, Text.Text)])] r
           answer question = case Asked.prompt question of
-            Prompt.ChoosePile decider _ _ piles _
+            prompt@(Prompt.ChoosePile decider _ _ piles _)
               | Decider.unwrap decider == S.bob -> do
                   let gs = Asked.game question
                       seenBy pid pile = Foldable.length (filter (\oid -> Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible) (Set.toList pile))
-                      described pile = (fmap (nameIn gs) (Set.toList pile), seenBy S.bob pile, seenBy S.alice pile)
-                  State.modify' (<> [(S.bob, fmap described (NonEmpty.toList piles))])
+                      options = Maybe.fromMaybe [] (Protocol.field "options" (PromptOffer.offerOf Protocol.namer gs prompt) >>= Protocol.arrayOf)
+                      described pile option = (fmap (nameIn gs) (Set.toList pile), seenBy S.bob pile, seenBy S.alice pile, Offer.optionName Wording.unnamed (PlayerView.viewFor (Viewpoint.Seat S.bob) gs) option)
+                  State.modify' (<> [(S.bob, zipWith described (NonEmpty.toList piles) options)])
                   pure (pileOf gs "Grizzly Bears" piles)
               | otherwise -> pure (pileOf (Asked.game question) "Hill Giant" piles)
             prompt -> pure (S.identityAnswer prompt)
@@ -1342,9 +1348,9 @@ hostileNegotiationsSpec s registry =
           three name = replicate 3 (Just (named name))
       Spec.assertEqWith
         s
-        "bob is asked between the two piles, seeing the face-up Giants and not the Bears; alice sees all six"
+        "bob is asked between the two piles, seeing the face-up Giants and not the Bears, whose pile is worded by its number (CR 406.4); alice sees all six"
         asked
-        [(S.bob, [(three "Grizzly Bears", 0, 3), (three "Hill Giant", 3, 3)])]
+        [(S.bob, [(three "Grizzly Bears", 0, 3, Text.pack "Face-down pile 1"), (three "Hill Giant", 3, 3, Text.intercalate (Text.pack ", ") (replicate 3 (Text.pack "Player 1's Hill Giant 3/3, in exile")))])]
       Spec.assertEqWith s "the face-down pile bob took goes to alice's hand" (names Zone.Hand) (replicate 3 (named "Grizzly Bears"))
       Spec.assertEqWith s "the other goes to her graveyard" (names Zone.Graveyard) (replicate 3 (named "Hill Giant") <> [named "Hostile Negotiations"])
       Spec.assertEqWith s "and she loses 3 life" (S.lifeOf S.alice final) (Just 17)

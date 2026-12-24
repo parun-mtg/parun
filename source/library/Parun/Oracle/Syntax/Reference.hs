@@ -116,7 +116,7 @@ pronoun = anaphor Oracle.Filter.Singular
 -- | "That creature", or "that" and what the object was described as: the object
 -- named last, or the one the event befell where that is the source.
 that :: Grammar SlotName.SlotName
-that = thatCalled (\s -> if Foldable.elem (Text.pack "spell") (Scope.called s) then Scope.called s else Text.pack "creature" : Scope.called s)
+that = thatCalled (\s -> if Foldable.any (\noun -> Foldable.elem (Text.pack noun) (Scope.called s)) ["spell", "card"] then Scope.called s else Text.pack "creature" : Scope.called s)
 
 -- | "That spell".
 thatSpell :: Grammar SlotName.SlotName

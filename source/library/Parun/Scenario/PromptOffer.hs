@@ -37,6 +37,7 @@ import qualified Parun.Codec.ManaUnit as Codec.ManaUnit
 import qualified Parun.Codec.NumberFloor as Codec.NumberFloor
 import qualified Parun.Codec.OptionalDecision as Codec.OptionalDecision
 import qualified Parun.Codec.OutsideCard as Codec.OutsideCard
+import qualified Parun.Codec.Pile as Codec.Pile
 import qualified Parun.Codec.PlayerEffect as Codec.PlayerEffect
 import qualified Parun.Codec.Reference as Codec.Reference
 import qualified Parun.Codec.SlotName as Codec.SlotName
@@ -47,6 +48,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Driver as Driver
+import qualified Parun.Engine.Exile as Exile
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mana as Mana
@@ -123,6 +125,7 @@ import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
+import qualified Parun.Types.PileDraw as PileDraw
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.Printing as Printing
@@ -190,6 +193,13 @@ offerOf namer gs prompt = case prompt of
             let optional = optionalSlots gs source (Map.keys slots)
             Monad.guard (not (Foldable.null optional))
             [("optional", Reply.encode (Reply.list (Reply.viaCodec Codec.SlotName.codec)) namer optional)]
+          -- CR 406.4: each pile offered, by the number the seats' views give it
+          -- (ObjectView.faceDownPile).
+          <> do
+            let offered = Set.fromList (do (_, legal) <- Map.elems slots; Recipient.ToPile draw <- Set.toList legal; pure (PileDraw.pile draw))
+                piles = Map.toList (Map.restrictKeys (Exile.pileNumbers gs) offered)
+            Monad.guard (not (Foldable.null piles))
+            [("piles", Reply.encode (Reply.list (Reply.pairOf (Reply.viaCodec Codec.Pile.codec) Reply.natural)) namer piles)]
       )
   Prompt.ChooseManaSource _ payer cost sources _ ->
     fields

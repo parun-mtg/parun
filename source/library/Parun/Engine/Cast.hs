@@ -185,7 +185,6 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TapState as TapState
-import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
@@ -6152,11 +6151,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                                           pure family
                                       )
                                   tappedToPay = Set.fromList (Maybe.mapMaybe Recipient.objectOf (foldMap Set.toList (Map.lookup Binding.tappedForTotalPower (Binding.targetsOf bound))))
-                                  paidTaps = do
-                                    family <- Set.toAscList tappingFamilies
-                                    tapped <- Set.toAscList tappedToPay
-                                    pure (GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = tapped, TappedToPay.source = sid, TappedToPay.keyword = Just family})
-                              Monad.unless (Foldable.null paidTaps) (Event.simultaneously (Foldable.traverse_ (State.modify' . Event.recordEvent) paidTaps))
+                              Cost.recordTapsToPay sid (fmap Just (Set.toAscList tappingFamilies)) tappedToPay
                               -- CR 601.2i / 611.3d: the permission's rider is an
                               -- effect that modifies the spell as it is cast, so it
                               -- is stored before the event below snapshots the spell.

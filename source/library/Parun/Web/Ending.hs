@@ -31,6 +31,7 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Teams as Teams
+import qualified Parun.Web.Change as Change
 import qualified Parun.Web.Element as Element
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Log as Log
@@ -168,6 +169,10 @@ see naming shown seen =
   let (moved, unread) = Log.unseen naming (marks seen) shown
       now = fmap (\seat -> (SeatView.player seat, SeatView.life seat)) (PlayerView.seats shown)
    in MkSeen moved (Map.alter (Just . flip Log.appended unread . Maybe.fromMaybe Seq.empty) (PlayerView.viewer shown) (logged seen)) (sampled (PlayerView.turn shown) now (sampledLives seen))
+
+-- | What was seen, with this change of who plays a seat logged for `seat`.
+note :: Change.Change -> PlayerId.PlayerId -> Seen -> Seen
+note change seat seen = seen {logged = Map.insert (Just seat) (loggedFor seat seen |> Log.MkChanged change) (logged seen)}
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seen -> Seq.Seq Log.Entry
