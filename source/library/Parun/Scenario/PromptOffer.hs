@@ -147,6 +147,7 @@ import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 
@@ -964,7 +965,7 @@ branchEntry gs source idx branch =
 delayedEvent :: Reply.Namer -> Maybe PlayerId.PlayerId -> GameEvent.GameEvent -> R.Reply
 delayedEvent namer seat event
   | Just pid <- seat,
-    Visibility.witnessed pid (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event) == Visibility.Type.Visible =
+    Visibility.witnessed (Viewpoint.Seat pid) (LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup 0) event) == Visibility.Type.Visible =
       Reply.encode (Reply.viaCodec Codec.GameEvent.codec) namer event
   | otherwise = R.Null
 

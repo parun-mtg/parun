@@ -53,6 +53,7 @@ import qualified Parun.Types.Question as Question
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.TeamId as TeamId
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.BotSettings as BotSettings
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
@@ -275,7 +276,7 @@ seenValue :: Ending.Seen -> Value.Value
 seenValue seen' =
   Value.object
     [ Value.pair "marks" (Codec.encode marks (Map.toAscList (Ending.marks seen'))),
-      Value.pair "logged" (Value.array (fmap (\(seat, entries) -> Value.array [Codec.encode Codec.PlayerId.codec seat, Value.array (fmap entryValue (Foldable.toList entries))]) (Map.toAscList (Ending.logged seen')))),
+      Value.pair "logged" (Value.array (fmap (\(seat, entries) -> Value.array [Codec.encode (Common.maybe Codec.PlayerId.codec) seat, Value.array (fmap entryValue (Foldable.toList entries))]) (Map.toAscList (Ending.logged seen')))),
       Value.pair "lives" (Codec.encode trail (Foldable.toList (Ending.sampledLives seen')))
     ]
 
@@ -285,7 +286,7 @@ seenOf value =
   let seatLog pair = do
         items <- Common.asArray pair
         case items of
-          [seat, entries] -> (,) <$> Codec.decode Codec.PlayerId.codec seat <*> (Common.asArray entries >>= fmap Seq.fromList . traverse entryOf)
+          [seat, entries] -> (,) <$> Codec.decode (Common.maybe Codec.PlayerId.codec) seat <*> (Common.asArray entries >>= fmap Seq.fromList . traverse entryOf)
           _ -> Left (Text.pack "not a seat's log")
    in do
         fields <- Common.asObject value
@@ -295,8 +296,8 @@ seenOf value =
         pure (Ending.MkSeen (Map.fromList marks') (Map.fromList logged') (Seq.fromList lives'))
 
 -- | How far each seat has read each game's log (Ending.marks) on the wire.
-marks :: Codec.Codec [((PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
-marks = Common.list (Common.tuple (Common.tuple Codec.PlayerId.codec Common.natural) (Common.tuple Common.natural Common.natural))
+marks :: Codec.Codec [((Maybe PlayerId.PlayerId, Natural.Type.Natural), (Natural.Type.Natural, Natural.Type.Natural))]
+marks = Common.list (Common.tuple (Common.tuple (Common.maybe Codec.PlayerId.codec) Common.natural) (Common.tuple Common.natural Common.natural))
 
 -- | A life trail (Ending.trail) on the wire.
 trail :: Codec.Codec [(Natural.Type.Natural, [(PlayerId.PlayerId, Integer)])]
@@ -337,7 +338,7 @@ remote rejoin places seen clocks conceded channel request =
 -- | This seat's view of the game as it ended, holding what happened after
 -- its last decision (the killing blow, say); Nothing for a game that stopped.
 endView :: PlayerId.PlayerId -> Either a (b, GameState.GameState) -> Maybe PlayerView.PlayerView
-endView seat = either (const Nothing) (Just . PlayerView.Engine.viewFor seat . snd)
+endView seat = either (const Nothing) (Just . PlayerView.Engine.viewFor (Viewpoint.Seat seat) . snd)
 
 -- | A seat's exchange, each request's view given to `sent` once answered:
 -- what the host keeps of a guest's seat, whose page may reload and lose it.
@@ -364,7 +365,7 @@ type Told = (PlayerId.PlayerId, PlayerView.PlayerView, Natural.Type.Natural)
 telling :: (Monad m) => Map.Map PlayerId.PlayerId (Channel m) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> Banks -> Map.Map PlayerId.PlayerId Told -> m (Map.Map PlayerId.PlayerId Told)
 telling guests seat gs depth clocks told =
   let tell g channel = do
-        let shown = (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}
+        let shown = (PlayerView.Engine.viewFor (Viewpoint.Seat g) gs) {PlayerView.priority = Nothing}
             now = (seat, shown, depth)
         Monad.when (g /= seat && Map.lookup g told /= Just now) (send channel (MkDeciding seat shown depth clocks))
         pure now

@@ -151,11 +151,11 @@ shownTime seconds =
 
 -- | The clocks on the turn bar of a screen showing `viewer`'s board, its
 -- own called "You" unless the screen names its seat (Web.Question.seatNamed).
-view :: Naming.Naming -> PlayerId.PlayerId -> Bool -> [Face] -> [Html.Html msg]
+view :: Naming.Naming -> Maybe PlayerId.PlayerId -> Bool -> [Face] -> [Html.Html msg]
 view naming viewer seatNamed shown =
   do
     face <- shown
-    let yours = owner face == viewer && not seatNamed
+    let yours = Just (owner face) == viewer && not seatNamed
         who = if yours then Text.pack "You" else Wording.player naming (owner face)
     pure
       ( Element.el

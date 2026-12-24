@@ -4264,6 +4264,7 @@ library
     Parun.Types.VentureMarkerEntered
     Parun.Types.View
     Parun.Types.ViewIs
+    Parun.Types.Viewpoint
     Parun.Types.Violation
     Parun.Types.Visibility
     Parun.Types.Vote

@@ -3,8 +3,9 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- Covers Parun.Engine.PlayerView: what one seat's view of a game shows, and
--- that nothing it may not see reaches the encoded view.
+-- Covers Parun.Engine.PlayerView: what a view of a game shows, a seat's or one
+-- of no seat's (Parun.Types.Viewpoint), and that nothing it may not see reaches
+-- the encoded view.
 module Parun.PlayerViewSpec where
 
 import qualified Control.Monad as Monad
@@ -43,6 +44,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.JsonCodec.Codec as Codec
@@ -64,6 +66,7 @@ import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Board as Board
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Casting as Casting
@@ -78,6 +81,7 @@ import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Discarded as Discarded
@@ -127,19 +131,24 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.Reply as Reply
 import qualified Parun.Types.RevealCause as RevealCause
+import qualified Parun.Types.RevealWindow as RevealWindow
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.Sickness as Sickness
+import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StackedAbility as StackedAbility
 import qualified Parun.Types.Staged as Staged
+import qualified Parun.Types.Status as Status
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Taking as Taking
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Undoing as Undoing
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -162,7 +171,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
               GameState.objects = Map.adjust (\o -> o {Object.ringBearerFor = Just S.alice, Object.designations = Set.singleton Designation.Renowned}) bearer (GameState.objects g2),
               GameState.players = Map.adjust (\p -> p {Player.ringTemptations = 2, Player.speed = Just 3}) S.alice (GameState.players g2)
             }
-        view = PlayerView.viewFor S.bob gs
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
     Spec.assertEqWith s "designations" (Map.lookup Crown.Monarch (PlayerView.Type.crowns view), PlayerView.Type.initiative view, PlayerView.Type.daytime view) (Just S.alice, Just S.bob, Just Daytime.Day)
     Spec.assertEqWith s "phased out" (fmap ObjectView.object (PlayerView.Type.phasedOut view)) [phased]
     Spec.assertEqWith s "the Ring-bearer" (fmap (\o -> (ObjectView.ringBearerFor o, ObjectView.designations o)) (Foldable.find ((== bearer) . ObjectView.object) (PlayerView.Type.battlefield view))) (Just (Just S.alice, Set.singleton Designation.Renowned))
@@ -170,7 +179,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
 
   Spec.it s "an opponent's hidden cards reach no part of the encoded view" $ do
     gs <- started s registry
-    let rendered = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor S.bob gs)))
+    let rendered = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
         hidden = hiddenOf S.alice gs
         own = Set.unions (fmap (\x -> Projection.namesOf x gs) (Game.zoneMembers Zone.Hand S.bob gs <> Game.zoneMembers Zone.Library S.bob gs))
         theirs = Set.difference (Set.unions (fmap (\x -> Projection.namesOf x gs) hidden)) own
@@ -188,23 +197,78 @@ spec s registry = Spec.describe s "PlayerView" $ do
         recorder = Answerer.MkAnswerer (\question -> State.put [Asked.game question] >> pure (Replay.defaultAnswer (Asked.prompt question)))
         fallback :: Answerer.Answerer (Asked.Asked GameState.GameState) (State.State [PlayerView.Type.PlayerView])
         fallback = Answerer.MkAnswerer (\asked -> State.put [] >> pure (Replay.defaultAnswer (Asked.prompt asked)))
-        seen = State.execState (Answerer.unwrap (Driver.seated recorder fallback) (Asked.MkAsked [] gs prompt)) [PlayerView.viewFor S.alice gs]
-    Spec.assertBool s (PlayerView.viewFor S.alice gs /= PlayerView.viewFor S.bob gs) "the two views differ"
-    Spec.assertEqWith s "bob's view" seen [PlayerView.viewFor S.bob gs]
-  -- Non-interference over every question of seeded bot games: each card a seat
-  -- may not see becomes another card, and the seat's view does not change.
-  Spec.it s "CR 400.2 nothing a seat may not see reaches its view, at any question of a bot game" $ do
+        seen = State.execState (Answerer.unwrap (Driver.seated recorder fallback) (Asked.MkAsked [] gs prompt)) [PlayerView.viewFor (Viewpoint.Seat S.alice) gs]
+    Spec.assertBool s (PlayerView.viewFor (Viewpoint.Seat S.alice) gs /= PlayerView.viewFor (Viewpoint.Seat S.bob) gs) "the two views differ"
+    Spec.assertEqWith s "bob's view" seen [PlayerView.viewFor (Viewpoint.Seat S.bob) gs]
+  -- Non-interference over every question of seeded bot games: each card a
+  -- viewpoint may not see becomes another card, and its view does not change.
+  Spec.it s "CR 400.2 nothing a seat may not see reaches its view, nor anything not public the public one, at any question of a bot game" $ do
     matchup <- BotSpec.bears s registry
     other <- S.printingOf s registry "Mindslaver"
-    let checking = Observer.MkObserver {Observer.before = \asked -> Trans.lift (State.modify' (<> [leaks other (Asked.game asked)])), Observer.after = \_ _ -> pure ()}
-        seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (State.StateT Generator.Generator (State.State [(Int, [PlayerId.PlayerId])])))
-        seats = Map.fromList [(S.alice, Driver.seated (Bot.bot []) Chance.chance), (S.bob, Driver.seated (Bot.bot []) Chance.chance)]
-        -- Four turns: hands, libraries and a battlefield, well past a hundred questions.
-        checked seed = State.execState (State.evalStateT (S.playedThrough 4 [checking] (Driver.bySeat seats Chance.chance) matchup) (S.seeded seed)) []
-        results = checked 1
+    let results = fmap (leaks other) (botGame matchup)
     Spec.assertGtWith s "questions checked" (Foldable.length results) 100
     Spec.assertEqWith s "views that moved" (Foldable.concatMap snd results) []
     Spec.assertGtWith s "cards changed" (Foldable.sum (fmap fst results)) 0
+  -- An object shows a face to the every-seat view exactly where some seat's own
+  -- view shows it, as that view shows it. Two of alice's cards lie in exile face
+  -- down throughout, one that bob alone may look at and one that nobody may.
+  Spec.it s "CR 400.2 / 406.3 the every-seat view shows a face exactly where some seat's own does, at any question of a bot game" $ do
+    matchup <- BotSpec.bears s registry
+    piker <- S.printingOf s registry "Goblin Piker"
+    let hiding lookers gs0 =
+          let (oid, gs) = S.addObjectIn Zone.Exile piker S.alice gs0
+           in (oid, gs {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = lookers}) oid (GameState.objects gs)})
+        faces viewpoint gs = Map.mapMaybe (\o -> let shown = (ObjectView.characteristics o, ObjectView.face o) in if shown == (Nothing, Nothing) then Nothing else Just shown) (Wording.objects ((PlayerView.viewFor viewpoint gs) {PlayerView.Type.seats = fmap (\seat -> seat {SeatView.knownHand = []}) (PlayerView.Type.seats (PlayerView.viewFor viewpoint gs))}))
+        check gs0 =
+          let (looked, g1) = hiding (Set.singleton (ExileLooker.ThePlayer S.bob)) gs0
+              (unlooked, gs) = hiding Set.empty g1
+              seen = faces Viewpoint.EverySeat gs
+              own = Map.unions (fmap (\pid -> faces (Viewpoint.Seat pid) gs) (Map.keys (GameState.players gs)))
+           in (seen == own, Map.member looked seen, Map.member unlooked seen, Map.member unlooked (faces Viewpoint.Everything gs))
+        results = fmap check (botGame matchup)
+    Spec.assertGtWith s "questions checked" (Foldable.length results) 100
+    Spec.assertEqWith s "the seats' faces; bob's look; nobody's; everything's" (Set.fromList results) (Set.singleton (True, True, False, True))
+  Spec.it s "CR 400.2 the public view shows neither hand, and a card once it is revealed" $ do
+    gs <- started s registry
+    held <- maybe (Spec.assertFailure s "bob holds no card") pure (Maybe.listToMaybe (Game.zoneMembers Zone.Hand S.bob gs))
+    let hands viewpoint g = fmap (fmap ObjectView.object . SeatView.hand) (PlayerView.Type.seats (PlayerView.viewFor viewpoint g))
+        revealed = gs {GameState.objects = Map.adjust (\o -> o {Object.revealed = Set.singleton RevealWindow.UntilPriority}) held (GameState.objects gs)}
+    Spec.assertEqWith s "neither hand" (hands Viewpoint.Public gs) [[], []]
+    Spec.assertEqWith s "their sizes" (fmap SeatView.handSize (PlayerView.Type.seats (PlayerView.viewFor Viewpoint.Public gs))) [7, 7]
+    Spec.assertEqWith s "the card revealed" (hands Viewpoint.Public revealed) [[], [held]]
+    Spec.assertEqWith s "every seat's shows both" (fmap Foldable.length (hands Viewpoint.EverySeat gs)) [7, 7]
+  Spec.it s "CR 401.2 / 904.3 only the whole view names a library and a scheme deck, top first" $ do
+    begun <- started s registry
+    forces <- S.printingOf s registry "All in Good Time"
+    delight <- S.printingOf s registry "Behold the Power of Destruction"
+    let (first, g1) = S.addObjectIn Zone.Command forces S.alice begun
+        (second, g2) = S.addObjectIn Zone.Command delight S.alice g1
+        gs = g2 {GameState.command = Set.difference (GameState.command g2) (Set.fromList [first, second]), GameState.sideDecks = Map.singleton SideDeck.Scheme (Map.singleton S.alice (Seq.fromList [second, first]))}
+        namesOf pid = foldMap (\oid -> Set.toList (Projection.namesOf oid gs)) (Game.zoneMembers Zone.Library pid gs)
+        shown :: (SeatView.SeatView -> a) -> Viewpoint.Viewpoint -> [a]
+        shown field viewpoint = fmap field (PlayerView.Type.seats (PlayerView.viewFor viewpoint gs))
+    Spec.assertEqWith s "each library" (shown SeatView.libraryNames Viewpoint.Everything) (fmap namesOf [S.alice, S.bob])
+    Spec.assertBool s (not (Foldable.any Foldable.null (shown SeatView.libraryNames Viewpoint.Everything))) "neither empty"
+    Spec.assertEqWith s "no library card in full" (shown SeatView.library Viewpoint.Everything) [[], []]
+    Spec.assertEqWith s "the scheme deck" (shown SeatView.sideDeckNames Viewpoint.Everything) [Map.singleton SideDeck.Scheme [S.printingName delight, S.printingName forces], Map.empty]
+    Foldable.for_ [Viewpoint.Seat S.alice, Viewpoint.Public, Viewpoint.EverySeat] $ \viewpoint -> do
+      Spec.assertEqWith s "no library named" (shown SeatView.libraryNames viewpoint) [[], []]
+      Spec.assertEqWith s "no scheme deck named" (shown SeatView.sideDeckNames viewpoint) [Map.empty, Map.empty]
+  Spec.it s "CR 121.1 the whole view logs every event, the moves no seat saw included" $ do
+    gs <- started s registry
+    let logged viewpoint = PlayerView.Type.witnessed (PlayerView.viewFor viewpoint gs)
+    Spec.assertEqWith s "every event" (logged Viewpoint.Everything) (Foldable.toList (Turn.eventsThisTurn gs))
+    Spec.assertBool s (Foldable.length (logged Viewpoint.EverySeat) < Foldable.length (logged Viewpoint.Everything)) "the cards drawn moved unseen"
+  Spec.it s "a view of no seat's names no viewer and none of a seat's own memory, and each round-trips" $ do
+    begun <- started s registry
+    let gs = begun {GameState.bookkeeping = (GameState.bookkeeping begun) {Bookkeeping.undone = Map.singleton S.alice Undoing.UnpaidCost}}
+        view viewpoint = PlayerView.viewFor viewpoint gs
+        about v = (PlayerView.Type.viewer v, PlayerView.Type.undone v)
+    Spec.assertEqWith s "alice's own" (about (view (Viewpoint.Seat S.alice))) (Just S.alice, Just Undoing.UnpaidCost)
+    Foldable.for_ [Viewpoint.Public, Viewpoint.EverySeat, Viewpoint.Everything] $ \viewpoint ->
+      Spec.assertEqWith s (show viewpoint) (about (view viewpoint)) (Nothing, Nothing)
+    Foldable.for_ [Viewpoint.Seat S.alice, Viewpoint.Public, Viewpoint.EverySeat, Viewpoint.Everything] $ \viewpoint ->
+      Spec.assertEqWith s (show viewpoint <> " read back") (Codec.decode Codec.PlayerView.codec (Codec.encode Codec.PlayerView.codec (view viewpoint))) (Right (view viewpoint))
   -- CR 702.106f: perturbed renames every name it may not see to one name, so
   -- Summoner's Bond's two collapse into one, and bob's view must not move.
   Spec.it s "CR 702.106b / 702.106f a hidden agenda's names, and how many, reach no seat but its owner's" $ do
@@ -230,7 +294,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (hasty, gs0) = S.addPermanent goblin S.alice withBears
         unsettle o = o {Object.sickness = Sickness.Sick}
         gs = gs0 {GameState.objects = Foldable.foldr (Map.adjust unsettle) (GameState.objects gs0) [freshBears, hasty]}
-        sick oid = fmap ObjectView.summoningSick (Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor S.bob gs)))
+        sick oid = fmap ObjectView.summoningSick (Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
     Spec.assertEqWith s "settled" (sick settledBears) (Just False)
     Spec.assertEqWith s "fresh" (sick freshBears) (Just True)
     Spec.assertEqWith s "hasty" (sick hasty) (Just False)
@@ -240,11 +304,11 @@ spec s registry = Spec.describe s "PlayerView" $ do
         blocker = ObjectId.MkObjectId 6
         turn = GameState.turn empty
         gs = empty {GameState.turn = turn {TurnRegisters.combat = (TurnRegisters.combat turn) {Combat.attackers = Map.singleton attacker (AttackTarget.OfPlayer S.bob), Combat.blockers = Map.singleton attacker (Set.singleton blocker)}}}
-    Spec.assertEqWith s "attackers" (PlayerView.Type.attackers (PlayerView.viewFor S.bob gs)) (Map.singleton attacker (AttackTarget.OfPlayer S.bob))
-    Spec.assertEqWith s "blockers" (PlayerView.Type.blockers (PlayerView.viewFor S.alice gs)) (Map.singleton attacker (Set.singleton blocker))
+    Spec.assertEqWith s "attackers" (PlayerView.Type.attackers (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)) (Map.singleton attacker (AttackTarget.OfPlayer S.bob))
+    Spec.assertEqWith s "blockers" (PlayerView.Type.blockers (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)) (Map.singleton attacker (Set.singleton blocker))
   Spec.it s "an opponent's hand and library show only their sizes" $ do
     gs <- started s registry
-    case seatOf S.alice (PlayerView.viewFor S.bob gs) of
+    case seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) gs) of
       Nothing -> Spec.assertFailure s "no seat for alice"
       Just seat -> do
         Spec.assertEqWith s "hand size" (SeatView.handSize seat) 7
@@ -263,11 +327,11 @@ spec s registry = Spec.describe s "PlayerView" $ do
             ]
         empty = Setup.emptyGame S.bothPlayers
         gs = empty {GameState.players = Map.adjust (\p -> p {Player.draftNotes = noted}) S.alice (GameState.players empty)}
-    Spec.assertEqWith s "bob sees alice's notes" (fmap SeatView.draftNotes (seatOf S.alice (PlayerView.viewFor S.bob gs))) (Just noted)
-    Spec.assertEqWith s "and bob's own, none" (fmap SeatView.draftNotes (seatOf S.bob (PlayerView.viewFor S.bob gs))) (Just Map.empty)
+    Spec.assertEqWith s "bob sees alice's notes" (fmap SeatView.draftNotes (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just noted)
+    Spec.assertEqWith s "and bob's own, none" (fmap SeatView.draftNotes (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just Map.empty)
   Spec.it s "a seat's own library is hidden from it too" $ do
     gs <- started s registry
-    case seatOf S.alice (PlayerView.viewFor S.alice gs) of
+    case seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) of
       Nothing -> Spec.assertFailure s "no seat for alice"
       Just seat -> do
         Spec.assertEqWith s "own library" (SeatView.library seat) []
@@ -276,7 +340,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
   Spec.it s "a spell on the stack is seen by both seats" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (_, gs) = S.addObjectIn Zone.Stack piker S.alice (Setup.emptyGame S.bothPlayers)
-        topOf pid = case PlayerView.Type.stack (PlayerView.viewFor pid gs) of
+        topOf pid = case PlayerView.Type.stack (PlayerView.viewFor (Viewpoint.Seat pid) gs) of
           top : _ -> ObjectView.characteristics top
           [] -> Nothing
     Spec.assertBool s (Maybe.isJust (topOf S.alice)) "alice sees it"
@@ -300,8 +364,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
                   { TurnRegisters.stack = [oid]
                   }
             }
-        abilityFor pid = fmap ObjectView.ability (PlayerView.Type.stack (PlayerView.viewFor pid gs))
-        nameFor pid = let view = PlayerView.viewFor pid gs in Wording.named view oid
+        abilityFor pid = fmap ObjectView.ability (PlayerView.Type.stack (PlayerView.viewFor (Viewpoint.Seat pid) gs))
+        nameFor pid = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in Wording.named view oid
     Spec.assertEqWith s "alice is not told the hand card" (abilityFor S.alice) [Just (AbilityView.MkAbilityView Nothing (StackedAbility.Activated ability))]
     Spec.assertEqWith s "bob is" (abilityFor S.bob) [Just (AbilityView.MkAbilityView (Just held) (StackedAbility.Activated ability))]
     Spec.assertEqWith s "alice's drawing" (nameFor S.alice) (Text.pack "an ability")
@@ -325,7 +389,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
             (S.addCounter CounterKind.Loyalty 4 walker placed)
 
         gs = S.runPure S.identityAnswer staged (Activate.activateAbility S.alice walker minus)
-        stackFor pid = let view = PlayerView.viewFor pid gs in fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)
+        stackFor pid = let view = PlayerView.viewFor (Viewpoint.Seat pid) gs in fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)
     Spec.assertEqWith s "bob reads its text" (stackFor S.bob) [Text.pack "Ajani Goldmane's ability \"[\8722\&1]: Put a +1/+1 counter on each creature you control and they gain vigilance until end of turn.\""]
   -- CR 601.2c: alice's Searing Spear, cast at bob's Goblin Piker, names its
   -- target to bob, in bob's view and as its stack entry is worded.
@@ -336,7 +400,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (victim, withPiker) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         (spell, staged) = S.addHandCard spear S.alice (S.landsFor mountain S.alice 2 withPiker)
         gs = S.runPure (aimedAt ((== Just victim) . Recipient.objectOf)) staged (S.cast S.alice spell)
-        view = PlayerView.viewFor S.bob gs
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
     Spec.assertEqWith s "bob is told the target" (fmap ObjectView.targets (PlayerView.Type.stack view)) [[Recipient.ToCreature victim]]
     Spec.assertEqWith s "CR 700.2 a spell of one mode is not modal" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.empty]
     Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Searing Spear targeting Goblin Piker"]
@@ -359,7 +423,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
                   }
                 (Activate.activateAbility S.alice source ability)
             )
-        view = PlayerView.viewFor S.bob gs
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
     Spec.assertEqWith s "bob is told the target" (fmap ObjectView.targets (PlayerView.Type.stack view)) [[Recipient.ToPlayer S.bob]]
     Spec.assertEqWith s "bob's wording names it" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Prodigal Sorcerer's ability \"{T}: Prodigal Sorcerer deals 1 damage to any target.\" targeting Player 2"]
   -- CR 603.3c, and Outlaws' Merriment's ruling on a mode drawn at random:
@@ -376,7 +440,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           _ -> S.identityAnswer p
         gs = S.runPure drawing attacked Engine.placePendingTriggers
     Foldable.for_ [S.alice, S.bob] $ \pid -> do
-      let view = PlayerView.viewFor pid gs
+      let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
           words' = Text.pack "Each opponent loses 2 life and you gain 2 life."
       Spec.assertEqWith s "the mode" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.singleton (ModeIndex.MkModeIndex 2)]
       Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Typhoid Mary, Fractured's ability with mode \"" <> words' <> Text.pack "\""]
@@ -384,7 +448,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
   -- CR 601.2b / 700.2d: alice's Fiery Confluence, its second mode chosen twice.
   Spec.it s "CR 700.2d a spell on the stack shows every seat its modes, one chosen twice as two" $ do
     gs <- castModal s registry "Fiery Confluence" "Mountain" 4 [0, 1, 1]
-    let view = PlayerView.viewFor S.bob gs
+    let view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
         each = "Fiery Confluence deals 1 damage to each creature."
         opponents = "Fiery Confluence deals 2 damage to each opponent."
     Spec.assertEqWith s "the modes" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.fromList (fmap ModeIndex.MkModeIndex [0, 1, 1])]
@@ -395,7 +459,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
   Spec.it s "CR 700.2 a mode that does not render shows as its card's bullet, or its number" $ do
     card <- S.cardOf s registry "Archdruid's Charm"
     gs <- castModal s registry "Archdruid's Charm" "Forest" 3 [0]
-    let view = PlayerView.viewFor S.bob gs
+    let view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
         texts = Web.Card.written (const (Right (Just card) :: Either () (Maybe Card.Card))) view
         modesIn held = Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Mode")) . Web.Card.stackDetail Wording.unnamed held view) (PlayerView.Type.stack view)
     Spec.assertEqWith s "its bullet" (modesIn texts) [Text.pack "Mode: Search your library for a creature or land card and reveal it. Put it onto the battlefield tapped if it's a land card. Otherwise, put it into your hand. Then shuffle."]
@@ -404,7 +468,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
   Spec.it s "CR 400.2 / 407.2 a card in a player's ante shows in full to every seat" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, gs) = S.addObjectIn Zone.Ante piker S.alice (Setup.emptyGame S.bothPlayers)
-        view = PlayerView.viewFor S.bob gs
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
         anted = foldMap SeatView.ante (seatOf S.alice view)
     Spec.assertEqWith s "bob sees alice's ante card face up" (fmap (fmap ProjectedCharacteristics.names . ObjectView.characteristics) anted) [Just (Set.singleton (S.printingName piker))]
     Spec.assertEqWith s "bob's wording places it in her ante" (Wording.choosable Wording.unnamed view oid) (Text.pack "Player 1's Goblin Piker 2/1, in the ante")
@@ -412,7 +476,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, placed) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
         gs = placed {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True}) oid (GameState.objects placed)}
-        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
+        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) gs))
     Spec.assertEqWith s "listed" (fmap ObjectView.object (exiled S.alice)) [oid]
     Spec.assertEqWith s "face down" (fmap ObjectView.characteristics (exiled S.alice)) [Nothing]
     Spec.assertEqWith s "face down to bob" (fmap ObjectView.characteristics (exiled S.bob)) [Nothing]
@@ -421,10 +485,14 @@ spec s registry = Spec.describe s "PlayerView" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (oid, placed) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
         gs = placed {GameState.objects = Map.adjust (\o -> o {Object.exiledFaceDown = True, Object.exileLookers = Set.singleton (ExileLooker.ThePlayer S.bob)}) oid (GameState.objects placed)}
-        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
+        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) gs))
     Spec.assertEqWith s "bob looks at the card" (fmap (fmap ProjectedCharacteristics.names . ObjectView.face) (exiled S.bob)) [Just (Set.singleton (S.printingName piker))]
     Spec.assertEqWith s "its owner may not" (fmap ObjectView.face (exiled S.alice)) [Nothing]
     Spec.assertEqWith s "CR 406.3a it has no characteristics to either" (fmap ObjectView.characteristics (exiled S.alice <> exiled S.bob)) [Nothing, Nothing]
+    let left = gs {GameState.players = Map.adjust (\p -> p {Player.status = Status.Departed Departure.Type.Conceded}) S.bob (GameState.players gs)}
+        facesTo viewpoint = fmap (Maybe.isJust . ObjectView.face) (foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor viewpoint left)))
+    Spec.assertEqWith s "once bob has left, some seat's still" (facesTo Viewpoint.EverySeat) [True]
+    Spec.assertEqWith s "and never public" (facesTo Viewpoint.Public) [False]
   -- The pair differs in the card alice foretells under her Dream Devourer and
   -- in nothing else: Hill Giant, {3}{R} and no foretell, takes the Devourer's
   -- grant; Augury Raven keeps its printed {1}{U}, which CR 702.143e leaves out.
@@ -446,10 +514,10 @@ spec s registry = Spec.describe s "PlayerView" $ do
                         }
                   }
            in S.runPure (foretelling cardId) gs Engine.priorityLoop
-        exiled pid gs = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
+        exiled pid gs = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) gs))
         reduced = Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])
         line = Text.pack "Foretell cost: its mana cost reduced by {2}"
-        drawn gs = fmap (either (const False) (Foldable.elem line) . Wording.details Wording.unnamed (const (Right Nothing)) (PlayerView.viewFor S.alice gs)) (exiled S.alice gs)
+        drawn gs = fmap (either (const False) (Foldable.elem line) . Wording.details Wording.unnamed (const (Right Nothing)) (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)) (exiled S.alice gs)
     Spec.assertEqWith s "the Giant was foretold" (fmap (fmap ProjectedCharacteristics.names . ObjectView.face) (exiled S.alice (foretold giant))) [Just (Set.singleton (S.printingName giant))]
     Spec.assertEqWith s "CR 702.143e alice sees the {2} the Devourer took off the Giant" (fmap ObjectView.foretellCostReduction (exiled S.alice (foretold giant))) [reduced]
     Spec.assertEqWith s "and her drawing names it" (drawn (foretold giant)) [True]
@@ -471,7 +539,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
   Spec.it s "CR 406.3 a card exiled face up is seen by both seats" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (_, gs) = S.addObjectIn Zone.Exile piker S.alice (Setup.emptyGame S.bothPlayers)
-        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid gs))
+        exiled pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) gs))
     Spec.assertBool s (Foldable.all (Maybe.isJust . ObjectView.characteristics) (exiled S.bob) && not (Foldable.null (exiled S.bob))) "bob sees it"
   -- CR 607.2a: Banisher Priest's link, on both ends and to both seats, gone
   -- with the Priest (CR 400.7).
@@ -489,7 +557,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Nothing -> Spec.assertFailure s "the Priest should be on the battlefield"
       Just priestId -> do
         Foldable.for_ [S.alice, S.bob] $ \pid -> do
-          let view = PlayerView.viewFor pid exiled
+          let view = PlayerView.viewFor (Viewpoint.Seat pid) exiled
               seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
               held = foldMap SeatView.exile (seatOf S.bob view)
               sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (Foldable.find ((== oid) . ObjectView.object) (PlayerView.Type.battlefield view <> held))
@@ -503,8 +571,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
         let destroyed = S.runPure S.identityAnswer exiled (Event.destroy Settle.none Regenerability.Regenerable [priestId])
             gone = S.runPure S.identityAnswer destroyed Engine.priorityLoop
             linksIn view = foldMap (Foldable.toList . ObjectView.links) (Map.elems (Wording.objects view))
-        Spec.assertEqWith s "CR 610.3 / 400.7 the Priest gone and the Giant not yet back, the Giant links to nothing" (fmap ObjectView.links (foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor S.bob destroyed)))) [Seq.empty]
-        Spec.assertEqWith s "CR 400.7 once the Priest leaves, no object links to anything" (linksIn (PlayerView.viewFor S.bob gone)) []
+        Spec.assertEqWith s "CR 610.3 / 400.7 the Priest gone and the Giant not yet back, the Giant links to nothing" (fmap ObjectView.links (foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.bob) destroyed)))) [Seq.empty]
+        Spec.assertEqWith s "CR 400.7 once the Priest leaves, no object links to anything" (linksIn (PlayerView.viewFor (Viewpoint.Seat S.bob) gone)) []
   -- A dead source's link shows nothing: Oblivion Ring destroyed, its return
   -- trigger not yet resolved, leaves the card in exile with no link.
   Spec.it s "CR 607.2a / 400.7 a card exiled with a permanent that has left links to nothing" $ do
@@ -516,7 +584,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         aimed = (== Just victim) . Recipient.objectOf
         exiled = S.runPure (aimedAt aimed) (S.runPure (aimedAt aimed) (primedMain staged) (S.cast S.alice spell)) Engine.priorityLoop
         ringId = Foldable.find ((== Just (S.printingName ring)) . fmap S.nameOf . (\x -> Game.cardOf x exiled)) (Set.toList (GameState.battlefield exiled))
-        held gs = foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor S.bob gs))
+        held gs = foldMap SeatView.exile (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))
     case ringId of
       Nothing -> Spec.assertFailure s "the Ring should be on the battlefield"
       Just ringOid -> do
@@ -539,8 +607,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
     case land of
       Nothing -> Spec.assertFailure s "Windbrisk Heights should be on the battlefield"
       Just landId -> do
-        let hidden pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor pid played))
-            sheet pid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor pid played)) (Foldable.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor pid played)))
+        let hidden pid = foldMap SeatView.exile (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat pid) played))
+            sheet pid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat pid) played)) (Foldable.find ((== landId) . ObjectView.object) (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat pid) played)))
         Spec.assertEqWith s "bob sees a face-down card" (fmap ObjectView.characteristics (hidden S.bob)) [Nothing]
         Spec.assertEqWith s "and its link to the land" (fmap ObjectView.links (hidden S.bob)) [Seq.singleton (ObjectLink.ExiledWith landId)]
         Spec.assertBool s (Foldable.elem (Text.pack "Exiled with it: a face-down card") (sheet S.bob)) ("bob's sheet of the land: " <> show (sheet S.bob))
@@ -574,7 +642,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (g, g2) = S.addPermanent giant S.alice g1
         pair partner = Map.adjust (\o -> o {Object.paired = Just (Pairing.MkPairing partner S.alice)})
         gs = g2 {GameState.objects = pair g w (pair w g (GameState.objects g2))}
-        sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor S.bob gs)) (Map.lookup oid (Wording.objects (PlayerView.viewFor S.bob gs)))
+        sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)) (Map.lookup oid (Wording.objects (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
         pairings oid = filter (Text.isPrefixOf (Text.pack "Paired")) (sheet oid)
     linkedBoth s gs w (ObjectLink.PairedWith g) "Paired with Hill Giant" "Paired with Wolfir Silverheart"
     Spec.assertEqWith s "the Giant links back" (linksOf S.bob gs g) [ObjectLink.PairedWith w]
@@ -631,7 +699,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     prototype <- S.printingOf s registry "Arcbound Prototype"
     let (_, g1) = S.addPermanent mine S.alice (Setup.emptyGame S.bothPlayers)
         (_, gs) = S.addPermanent prototype S.alice g1
-        view = PlayerView.viewFor S.bob gs
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
         permanents = PlayerView.Type.battlefield view
         lines' = foldMap (Either.fromRight [] . Wording.details Wording.unnamed (const (Right Nothing)) view) permanents
     Spec.assertEqWith s "the web client's type lines" (List.sort (fmap (Web.Card.fullType . Web.Card.MkLive) permanents)) (fmap Text.pack ["Artifact Creature \8212 Assembly-Worker", "Land \8212 Urza's Mine"])
@@ -657,7 +725,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         answer question = case Asked.prompt question of
           prompt@(Prompt.ChooseOptional _ pid _ _ _ _) -> do
             let gs = Asked.game question
-            State.modify' (<> [(pid, TurnRegisters.priority (GameState.turn gs), PlayerView.Type.priority (PlayerView.viewFor pid gs))])
+            State.modify' (<> [(pid, TurnRegisters.priority (GameState.turn gs), PlayerView.Type.priority (PlayerView.viewFor (Viewpoint.Seat pid) gs))])
             pure (S.identityAnswer prompt)
           prompt -> pure (S.identityAnswer prompt)
         asked = State.execState (Engine.runGameAsked answer board (S.cast S.alice spell >> Engine.priorityLoop)) []
@@ -699,8 +767,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
               PlayerControl.timestamp = Timestamp.MkTimestamp 0
             }
         gs = started0 {GameState.control = Map.singleton S.bob (row :| [])}
-    Spec.assertEqWith s "alice sees bob's hand" (fmap (Foldable.length . SeatView.hand) (seatOf S.bob (PlayerView.viewFor S.alice gs))) (Just 7)
-    Spec.assertEqWith s "without control she does not" (fmap (Foldable.length . SeatView.hand) (seatOf S.bob (PlayerView.viewFor S.alice started0))) (Just 0)
+    Spec.assertEqWith s "alice sees bob's hand" (fmap (Foldable.length . SeatView.hand) (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))) (Just 7)
+    Spec.assertEqWith s "without control she does not" (fmap (Foldable.length . SeatView.hand) (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat S.alice) started0))) (Just 0)
   -- A Killer Among Us's ruling: alice's secret creature type is on her view of
   -- the Killer once her ChoseSecretly entry has left the log, and on bob's only
   -- while he makes her decisions (CR 724.4).
@@ -711,7 +779,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
         resolved = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
         gs = Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.empty}) resolved
         chosen = fmap (ObjectChoices.subtype . Object.chosen) (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (ObjectChoices.players (Object.chosen o)))) (Map.elems (GameState.objects gs)))
-        shown pid g = fmap (ObjectChoices.subtype . ObjectView.chosen) (filter (not . Map.null . ObjectChoices.players . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor pid g)))
+        shown = shownTo . Viewpoint.Seat
+        shownTo viewpoint g = fmap (ObjectChoices.subtype . ObjectView.chosen) (filter (not . Map.null . ObjectChoices.players . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor viewpoint g)))
         row =
           PlayerControl.MkPlayerControl
             { PlayerControl.decider = Decider.MkDecider S.bob,
@@ -722,10 +791,13 @@ spec s registry = Spec.describe s "PlayerView" $ do
         controlled = gs {GameState.control = Map.singleton S.alice (row :| [])}
     Spec.assertBool s (Foldable.length chosen == 1 && not (Foldable.any Map.null chosen)) ("alice secretly chose one type: " <> show chosen)
     Spec.assertEqWith s "bob's log does not announce it" (filter (Text.isInfixOf (Text.pack "chooses")) (loggedFor S.bob resolved)) []
-    Spec.assertEqWith s "no log entry is left to tell it" (PlayerView.Type.witnessed (PlayerView.viewFor S.alice gs)) []
+    Spec.assertEqWith s "no log entry is left to tell it" (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)) []
     Spec.assertEqWith s "alice sees her type" (shown S.alice gs) chosen
     Spec.assertEqWith s "bob does not" (shown S.bob gs) [Map.empty]
     Spec.assertEqWith s "bob making alice's decisions does" (shown S.bob controlled) chosen
+    Spec.assertEqWith s "it is not public" (shownTo Viewpoint.Public gs) [Map.empty]
+    Spec.assertEqWith s "it is some seat's" (shownTo Viewpoint.EverySeat gs) chosen
+    Spec.assertEqWith s "the whole view shows it" (shownTo Viewpoint.Everything gs) chosen
   -- CR 614.1c: Painter's Servant's colour, chosen in the open, is on its view
   -- for every seat.
   Spec.it s "CR 614.1c an open choice shows on its object to every seat" $ do
@@ -734,7 +806,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
     let (spell, staged) = S.addHandCard servant S.alice (S.landsFor mountain S.alice 2 (Setup.emptyGame S.bothPlayers))
         gs = S.runPure S.identityAnswer (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
         chosen = fmap (ObjectChoices.colors . Object.chosen) (filter (\o -> (Object.zone o == Zone.Battlefield) && not (Map.null (ObjectChoices.colors (Object.chosen o)))) (Map.elems (GameState.objects gs)))
-        shown pid = fmap (ObjectChoices.colors . ObjectView.chosen) (filter (not . Map.null . ObjectChoices.colors . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor pid gs)))
+        shown pid = fmap (ObjectChoices.colors . ObjectView.chosen) (filter (not . Map.null . ObjectChoices.colors . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat pid) gs)))
     Spec.assertEqWith s "the Servant chose a colour" (Foldable.length chosen) 1
     Spec.assertEqWith s "alice sees it" (shown S.alice) chosen
     Spec.assertEqWith s "bob sees it" (shown S.bob) chosen
@@ -803,11 +875,11 @@ spec s registry = Spec.describe s "PlayerView" $ do
                   { TurnRegisters.events = TurnRegisters.events (GameState.turn placed) |> look
                   }
             }
-    Spec.assertEqWith s "alice witnessed it" (Foldable.length (PlayerView.Type.witnessed (PlayerView.viewFor S.alice gs))) 1
-    Spec.assertEqWith s "bob did not" (Foldable.length (PlayerView.Type.witnessed (PlayerView.viewFor S.bob gs))) 0
+    Spec.assertEqWith s "alice witnessed it" (Foldable.length (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))) 1
+    Spec.assertEqWith s "bob did not" (Foldable.length (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) 0
     let lastTurn = S.withLastTurn (Seq.singleton look) placed
-    Spec.assertEqWith s "bob did not, read a turn later" (Foldable.length (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor S.bob lastTurn))) 0
-    Spec.assertEqWith s "alice witnessed it, read a turn later" (Foldable.length (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor S.alice lastTurn))) 1
+    Spec.assertEqWith s "bob did not, read a turn later" (Foldable.length (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor (Viewpoint.Seat S.bob) lastTurn))) 0
+    Spec.assertEqWith s "alice witnessed it, read a turn later" (Foldable.length (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor (Viewpoint.Seat S.alice) lastTurn))) 1
     Spec.assertEqWith s "alice's drawing" (drawnFor S.alice gs) [Text.pack "Player 1 looks at Goblin Piker."]
   Spec.it s "CR 601.2a / 701.9a / 119.3 a spell cast, its discards, its damage and a life change are witnessed by both seats, by name" $ do
     let lands = [("s1", "Swamp"), ("s2", "Swamp"), ("s3", "Swamp"), ("m1", "Mountain"), ("m2", "Mountain"), ("p1", "Plains"), ("p2", "Plains")]
@@ -1051,7 +1123,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
               S.on S.precombatMain S.alice (answering "Shuffle" ["$giant", "$bears", "Beacon of Destruction"])
             ]
         seenLibrary gs = do
-          seat <- Maybe.maybeToList (seatOf S.alice (PlayerView.viewFor S.alice gs))
+          seat <- Maybe.maybeToList (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.alice) gs))
           o <- SeatView.library seat
           pure (ObjectView.object o, fmap ProjectedCharacteristics.names (ObjectView.characteristics o))
         giantName = Just (Set.singleton (CardName.MkCardName (Text.pack "Hill Giant")))
@@ -1074,7 +1146,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         (_, revealed) = Engine.runGamePure S.castAnswer g1 (Event.reveal RevealCause.Ordinary S.alice giant)
         (_, after) = Engine.runGamePure S.castAnswer (Engine.beginTurnOf S.bob revealed) (Event.shuffleLibrary S.alice)
         heldByBob = do
-          GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor S.bob after))
+          GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessedLastTurn (PlayerView.viewFor (Viewpoint.Seat S.bob) after))
           pure (Revealed.card r)
     Spec.assertEqWith s "CR 701.24a no card in alice's library carries the id bob holds from last turn's reveal" (filter (\x -> Foldable.elem x (Game.zoneMembers Zone.Library S.alice after)) heldByBob) []
     Spec.assertEqWith s "bob holds the Giant's id from last turn's reveal" heldByBob [giant]
@@ -1082,9 +1154,9 @@ spec s registry = Spec.describe s "PlayerView" $ do
   Spec.describe s "CR 400.2 / 400.7 another seat's hand shows the cards seen in it earlier" $ do
     let blue = ManaType.Colored Color.Blue
         cardNamed = CardName.MkCardName . Text.pack
-        knownTo pid gs = foldMap SeatView.knownHand (seatOf S.bob (PlayerView.viewFor pid gs))
+        knownTo pid gs = foldMap SeatView.knownHand (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat pid) gs))
         namesKnown pid gs = foldMap (foldMap (fmap (Text.unpack . CardName.unwrap) . Set.toList . ProjectedCharacteristics.names) . ObjectView.characteristics) (knownTo pid gs)
-        seenNow pid gs = fmap SeatView.hand (seatOf S.bob (PlayerView.viewFor pid gs))
+        seenNow pid gs = fmap SeatView.hand (seatOf S.bob (PlayerView.viewFor (Viewpoint.Seat pid) gs))
         stock pid = (S.playerSetup pid) {Seat.library = Seq.fromList (replicate 3 (S.cardSetup "Island"))}
         acting = S.on S.precombatMain
         casting ref targets = S.castAction (S.aliasRef ref) Choices.none {Choices.targets = Just targets}
@@ -1123,6 +1195,8 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertEqWith s "the three left are known" (List.sort (namesKnown S.alice gs)) ["Grizzly Bears", "Hill Giant", "Shock"]
       Spec.assertEqWith s "as the cards in the hand" (Set.fromList (fmap ObjectView.object (knownTo S.alice gs))) (Set.fromList (Game.zoneMembers Zone.Hand S.bob gs))
       Spec.assertEqWith s "bob's own hand needs no memory" (knownTo S.bob gs) []
+      Foldable.for_ [Viewpoint.Public, Viewpoint.EverySeat, Viewpoint.Everything] $ \viewpoint ->
+        Spec.assertEqWith s (show viewpoint <> " remembers nothing") (foldMap SeatView.knownHand (PlayerView.Type.seats (PlayerView.viewFor viewpoint gs))) []
     Spec.it s "CR 701.20a still known on a later turn" $ do
       gs <- duress []
       let later = S.withLastTurn Seq.empty (S.withLastTurn (TurnRegisters.events (GameState.turn gs)) (Game.overTurn (\registers -> registers {TurnRegisters.events = Seq.empty}) gs))
@@ -1132,7 +1206,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
       Spec.assertEqWith s "none seen now" (seenNow S.alice gs) (Just [])
       Spec.assertEqWith s "the two returned are known" (List.sort (namesKnown S.alice gs)) ["Ambush Viper", "Hill Giant"]
       other <- S.printingOf s registry "Mindslaver"
-      Spec.assertEqWith s "as they were seen, whatever changed unseen since" (knownTo S.alice (perturbed other S.alice gs)) (knownTo S.alice gs)
+      Spec.assertEqWith s "as they were seen, whatever changed unseen since" (knownTo S.alice (perturbed other (Viewpoint.Seat S.alice) gs)) (knownTo S.alice gs)
     Spec.it s "CR 601.2a a known card cast goes, and the others stay" $ do
       afterDuress <- duress [acting S.alice Move.Pass, acting S.bob (casting "shock" [S.seatRef S.alice])]
       Spec.assertEqWith s "bob cast his Shock" (fmap Player.life (Map.lookup S.alice (GameState.players afterDuress))) (Just 18)
@@ -1159,7 +1233,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
           [acting S.alice (casting "peek" [S.seatRef S.bob])]
       Spec.assertEqWith s "alice" (List.sort (namesKnown S.alice gs)) ["Hill Giant", "Shock"]
       Spec.assertEqWith s "carol" (knownTo S.carol gs) []
-      Spec.assertEqWith s "the Island alice drew unseen, to bob" (fmap SeatView.knownHand (seatOf S.alice (PlayerView.viewFor S.bob gs))) (Just [])
+      Spec.assertEqWith s "the Island alice drew unseen, to bob" (fmap SeatView.knownHand (seatOf S.alice (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))) (Just [])
     -- Alice's Telepathy shows bob's Giant and Shock until his Demystify.
     let telepathy =
           played
@@ -1184,7 +1258,7 @@ spec s registry = Spec.describe s "PlayerView" $ do
         Spec.assertEqWith s "the three left are known" (List.sort (namesKnown pid gs)) ["Hill Giant", "Reach Through Mists", "Shock"]
       Spec.assertEqWith s "as the cards in the hand" (Set.fromList (fmap ObjectView.object (knownTo S.alice gs))) (Set.fromList (Game.zoneMembers Zone.Hand S.bob gs))
       other <- S.printingOf s registry "Mindslaver"
-      Spec.assertEqWith s "as they were seen, whatever changed unseen since" (knownTo S.alice (perturbed other S.alice gs)) (knownTo S.alice gs)
+      Spec.assertEqWith s "as they were seen, whatever changed unseen since" (knownTo S.alice (perturbed other (Viewpoint.Seat S.alice) gs)) (knownTo S.alice gs)
     Spec.it s "CR 400.2 a card drawn under Telepathy is known once it is destroyed, and one drawn after is not" $ do
       drawnBefore <- telepathy (reach <> demystify)
       drawnAfter <- telepathy (demystify <> reach)
@@ -1580,41 +1654,51 @@ spec s registry = Spec.describe s "PlayerView" $ do
 -- `other`.
 faceDownViews :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Printing.Printing -> Printing.Printing -> GameState.GameState -> (PlayerView.Type.PlayerView -> [ObjectView.ObjectView]) -> m ()
 faceDownViews s tracker other gs zoneOf = do
-  let viewOf pid = zoneOf (PlayerView.viewFor pid gs)
+  let viewOf pid = zoneOf (PlayerView.viewFor (Viewpoint.Seat pid) gs)
       shown pid = fmap (\c -> (ProjectedCharacteristics.names c, ProjectedCharacteristics.power c, ProjectedCharacteristics.toughness c)) . ObjectView.characteristics <$> viewOf pid
       card pid = fmap (\c -> (ProjectedCharacteristics.names c, ProjectedCharacteristics.power c)) . ObjectView.face <$> viewOf pid
       nameless :: Maybe (Set.Set CardName.CardName, Maybe Integer, Maybe Integer)
       nameless = Just (Set.empty, Just 2, Just 2)
       name = S.printingName tracker
-      rendered = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor S.bob gs)))
+      rendered = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))
   Spec.assertEqWith s "CR 708.2 bob sees a nameless 2/2" (shown S.bob) [nameless]
   Spec.assertEqWith s "CR 708.5 alice looks at the card" (card S.alice) [Just (Set.singleton name, Just 3)]
   Spec.assertEqWith s "CR 708.5 bob may not" (card S.bob) [Nothing]
   Spec.assertEqWith s "CR 708.2 alice's permanent is the 2/2 all the same" (shown S.alice) [nameless]
   Spec.assertBool s (not (List.isInfixOf (Text.unpack (CardName.unwrap name)) rendered)) "no name in bob's encoded view"
-  Spec.assertEqWith s "bob's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor S.bob gs)) (viewOf S.bob)) [Text.pack "a face-down card 2/2"]
-  Spec.assertEqWith s "alice's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor S.alice gs)) (viewOf S.alice)) [Text.pack "a face-down card (Ainok Tracker) 2/2"]
+  Spec.assertEqWith s "bob's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)) (viewOf S.bob)) [Text.pack "a face-down card 2/2"]
+  Spec.assertEqWith s "alice's drawing" (fmap (Wording.describe Wording.unnamed (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)) (viewOf S.alice)) [Text.pack "a face-down card (Ainok Tracker) 2/2"]
   Spec.assertEqWith s "CR 708.5 bob's view does not move as the card behind it changes" (snd (leaks other gs)) []
 
--- Each seat whose view moves when every object it may not see (CR 400.2) is
--- given `other`'s card and other chosen names, with how many objects changed
--- across the seats.
-leaks :: Printing.Printing -> GameState.GameState -> (Int, [PlayerId.PlayerId])
-leaks other gs =
-  let changed pid = Foldable.length (filter (hiddenFrom pid) (Map.keys (GameState.objects gs)))
-      hiddenFrom pid oid = Visibility.sees pid oid gs /= Visibility.Type.Visible
-      moved pid = PlayerView.viewFor pid (perturbed other pid gs) /= PlayerView.viewFor pid gs
-      seats = NonEmpty.toList S.bothPlayers
-   in (Foldable.sum (fmap changed seats), filter moved seats)
+-- The state at each question of a seeded game between bots: four turns, so
+-- hands, libraries and a battlefield, well past a hundred questions.
+botGame :: NonEmpty (PlayerId.PlayerId, Deck.Deck) -> [GameState.GameState]
+botGame matchup =
+  let recording :: Observer.Observer (State.StateT Generator.Generator (State.State [GameState.GameState]))
+      recording = Observer.MkObserver {Observer.before = \asked -> Trans.lift (State.modify' (Asked.game asked :)), Observer.after = \_ _ -> pure ()}
+      seats :: Map.Map PlayerId.PlayerId (Answerer.Answerer (Asked.Asked GameState.GameState) (State.StateT Generator.Generator (State.State [GameState.GameState])))
+      seats = Map.fromList [(S.alice, Driver.seated (Bot.bot []) Chance.chance), (S.bob, Driver.seated (Bot.bot []) Chance.chance)]
+   in reverse (State.execState (State.evalStateT (S.playedThrough 4 [recording] (Driver.bySeat seats Chance.chance) matchup) (S.seeded 1)) [])
 
--- Every object `pid` may not see, its card `other` and its chosen names
+-- Each viewpoint, a seat's or the public one, whose view moves when every
+-- object it may not see (CR 400.2) is given `other`'s card and other chosen
+-- names, with how many objects changed across them.
+leaks :: Printing.Printing -> GameState.GameState -> (Int, [Viewpoint.Viewpoint])
+leaks other gs =
+  let changed viewpoint = Foldable.length (filter (hiddenFrom viewpoint) (Map.keys (GameState.objects gs)))
+      hiddenFrom viewpoint oid = Visibility.sees viewpoint oid gs /= Visibility.Type.Visible
+      moved viewpoint = PlayerView.viewFor viewpoint (perturbed other viewpoint gs) /= PlayerView.viewFor viewpoint gs
+      viewpoints = Viewpoint.Public : fmap Viewpoint.Seat (NonEmpty.toList S.bothPlayers)
+   in (Foldable.sum (fmap changed viewpoints), filter moved viewpoints)
+
+-- Every object `viewpoint` may not see, its card `other` and its chosen names
 -- another.
-perturbed :: Printing.Printing -> PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
-perturbed other pid gs =
+perturbed :: Printing.Printing -> Viewpoint.Viewpoint -> GameState.GameState -> GameState.GameState
+perturbed other viewpoint gs =
   let (printingId, interned) = Game.intern other gs
       renamed = CardName.MkCardName (Text.pack "Mindslaver")
       swap oid obj
-        | Visibility.sees pid oid gs == Visibility.Type.Visible = obj
+        | Visibility.sees viewpoint oid gs == Visibility.Type.Visible = obj
         | otherwise =
             obj
               { Object.source = case Object.source obj of
@@ -1642,23 +1726,23 @@ hiddenOf pid gs = Game.zoneMembers Zone.Hand pid gs <> Game.zoneMembers Zone.Lib
 
 -- The events a seat's view says it witnessed this turn.
 witnessedBy :: PlayerId.PlayerId -> GameState.GameState -> [GameEvent.GameEvent]
-witnessedBy pid = fmap LoggedEvent.event . PlayerView.Type.witnessed . PlayerView.viewFor pid
+witnessedBy pid = fmap LoggedEvent.event . PlayerView.Type.witnessed . PlayerView.viewFor (Viewpoint.Seat pid)
 
 -- Wording.event's sentence for each of them.
 drawnFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 drawnFor pid gs =
-  let view = PlayerView.viewFor pid gs
+  let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
    in Maybe.mapMaybe (Wording.event Wording.unnamed Nothing view) (PlayerView.Type.witnessed view)
 
 -- Wording.events's sentences for the seat, as its log tells them.
 loggedFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
 loggedFor pid gs =
-  let view = PlayerView.viewFor pid gs
+  let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
    in Wording.events Wording.unnamed (Just pid) view (PlayerView.Type.witnessed view)
 
 -- A seat's view as its client receives it.
 encodedFor :: PlayerId.PlayerId -> GameState.GameState -> String
-encodedFor pid gs = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor pid gs)))
+encodedFor pid gs = Text.unpack (Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor (Viewpoint.Seat pid) gs)))
 
 -- Foretells `oid` when offered (CR 702.143a), and otherwise passes.
 foretelling :: ObjectId.ObjectId -> Prompt.Prompt r -> r
@@ -1698,7 +1782,7 @@ aimedAt wanted p = case p of
 linkedBoth :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> GameState.GameState -> ObjectId.ObjectId -> ObjectLink.ObjectLink -> String -> String -> m ()
 linkedBoth s gs dependent link mine theirs =
   Foldable.for_ [S.alice, S.bob] $ \pid -> do
-    let view = PlayerView.viewFor pid gs
+    let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
         seat = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
         sheet oid = foldMap (Web.Card.status Wording.unnamed Map.empty view) (Map.lookup oid (Wording.objects view))
         other = Web.Card.linkEnd link
@@ -1709,7 +1793,7 @@ linkedBoth s gs dependent link mine theirs =
 
 -- The links `pid`'s view shows on `oid`.
 linksOf :: PlayerId.PlayerId -> GameState.GameState -> ObjectId.ObjectId -> [ObjectLink.ObjectLink]
-linksOf pid gs oid = foldMap (Foldable.toList . ObjectView.links) (Map.lookup oid (Wording.objects (PlayerView.viewFor pid gs)))
+linksOf pid gs oid = foldMap (Foldable.toList . ObjectView.links) (Map.lookup oid (Wording.objects (PlayerView.viewFor (Viewpoint.Seat pid) gs)))
 
 -- `oid` destroyed, nothing after it resolved.
 destroying :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

@@ -65,6 +65,7 @@ import qualified Parun.Types.SearchBudget as SearchBudget
 import qualified Parun.Types.SearchMethod as SearchMethod
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Weights as Weights
 import qualified Parun.Web.Clock as Clock
 import qualified Parun.Web.Ending as Ending
@@ -130,7 +131,7 @@ spec s registry = Spec.describe s "RemoteSeat" $ do
         banks n = Map.fromList [(S.bob, n), (S.carol, 60)]
         decisions = [(S.alice, S.threePlayerGame, banks 300), (S.alice, S.threePlayerGame, banks 290), (S.alice, hurt, banks 280), (S.bob, hurt, banks 270)]
         sent = State.execState (Foldable.foldlM (\last' (seat, gs, clocks) -> Link.telling channels seat gs 0 clocks last') Map.empty decisions) []
-        told g seat gs n = (g, Link.MkDeciding seat ((PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}) 0 (banks n))
+        told g seat gs n = (g, Link.MkDeciding seat ((PlayerView.Engine.viewFor (Viewpoint.Seat g) gs) {PlayerView.priority = Nothing}) 0 (banks n))
     Spec.assertEq s sent [told S.bob S.alice S.threePlayerGame 300, told S.carol S.alice S.threePlayerGame 300, told S.bob S.alice hurt 280, told S.carol S.alice hurt 280, told S.carol S.bob hurt 270]
 
   Spec.it s "a guest is sent the clocks with each request, read as it is sent, again once it rejoins" $ do
@@ -478,7 +479,7 @@ build = Text.pack "test"
 hosted :: (Monad m) => [PlayerId.PlayerId] -> NonEmpty.NonEmpty (PlayerId.PlayerId, Deck.Deck) -> State.StateT Wire m (Either Text.Text (Result.Result, GameState.GameState))
 hosted guests matchup =
   let decides seat gs depth = do
-        let owing g = if g == seat then Nothing else Just (seat, (PlayerView.Engine.viewFor g gs) {PlayerView.priority = Nothing}, depth)
+        let owing g = if g == seat then Nothing else Just (seat, (PlayerView.Engine.viewFor (Viewpoint.Seat g) gs) {PlayerView.priority = Nothing}, depth)
             owe g due = if take 1 due == [owing g] then due else owing g : due
         State.modify' (\w -> w {deciders = seat : deciders w, owed = Foldable.foldr (\g -> Map.alter (Just . owe g . Maybe.fromMaybe []) g) (owed w) guests})
         now <- State.gets lastTold >>= Link.telling (Map.fromList (fmap (\g -> (g, channel g)) guests)) seat gs depth Map.empty
@@ -582,10 +583,10 @@ page which request = State.modify' (\w -> w {asked = Map.insertWith (flip (<>)) 
 
 -- What each seat saw, with this view seen by its seat.
 seenBy :: PlayerView.PlayerView -> Map.Map PlayerId.PlayerId Ending.Seen -> Map.Map PlayerId.PlayerId Ending.Seen
-seenBy shown = Map.alter (Just . Ending.see Wording.unnamed shown . Maybe.fromMaybe Ending.unseen) (PlayerView.viewer shown)
+seenBy shown = maybe id (Map.alter (Just . Ending.see Wording.unnamed shown . Maybe.fromMaybe Ending.unseen)) (PlayerView.viewer shown)
 
 seen :: Request.Request -> (PlayerId.PlayerId, Maybe PlayerId.PlayerId)
-seen request = (Question.seat (Request.question request), fmap PlayerView.viewer (Request.view request))
+seen request = (Question.seat (Request.question request), Request.view request >>= PlayerView.viewer)
 
 -- Passes, keeps, declines and discards the first cards offered, as a page
 -- whose player does nothing else would.

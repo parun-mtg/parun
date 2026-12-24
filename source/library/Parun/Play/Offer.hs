@@ -283,10 +283,10 @@ actionName naming view action =
 -- cannot place, hidden or outside the game.
 playedFrom :: Maybe Naming.Naming -> PlayerView.PlayerView -> R.Reply -> Text.Text
 playedFrom naming view action = case Protocol.field "object" action >>= objectOf >>= Wording.located view of
-  Just (Zone.Hand, o) | ObjectView.owner o == PlayerView.viewer view -> Text.empty
+  Just (Zone.Hand, o) | Just (ObjectView.owner o) == PlayerView.viewer view -> Text.empty
   Just (z, o) ->
     Text.pack " from "
-      <> maybe (PromptOffer.zoneName z) (\n -> Wording.ownedZone n (Just (PlayerView.viewer view)) (Just (ObjectView.owner o)) z) naming
+      <> maybe (PromptOffer.zoneName z) (\n -> Wording.ownedZone n (PlayerView.viewer view) (Just (ObjectView.owner o)) z) naming
   Nothing -> Text.empty
 
 -- | A face-down cast's facing (CR 708.4) and the keyword it uses: " face
@@ -339,7 +339,7 @@ distinct view =
         Map.fromList
           ( do
               s <- PlayerView.seats view
-              Monad.guard (SeatView.player s == PlayerView.viewer view)
+              Monad.guard (Just (SeatView.player s) == PlayerView.viewer view)
               o <- SeatView.hand s
               pure (ObjectView.object o, o)
           )
@@ -359,7 +359,7 @@ bySeat :: PlayerView.PlayerView -> [R.Reply] -> [R.Reply]
 bySeat view =
   let key reply =
         let pid = maybe (recipientPlayer reply) (Wording.seatOf view) (recipientObject reply)
-         in (Maybe.isNothing pid, fmap (\p -> (p /= PlayerView.viewer view, p)) pid, Maybe.isJust (recipientObject reply))
+         in (Maybe.isNothing pid, fmap (\p -> (Just p /= PlayerView.viewer view, p)) pid, Maybe.isJust (recipientObject reply))
    in List.sortOn key
 
 -- | The player a recipient names, if it is one.
@@ -701,9 +701,9 @@ resultName naming view result carry =
   let seat = fmap PlayerId.MkPlayerId (Protocol.field "thrower" carry >>= textOf >>= Read.readMaybe . Text.unpack)
       thrower = do
         Just pid <- [seat]
-        Monad.guard (pid /= PlayerView.viewer view)
+        Monad.guard (Just pid /= PlayerView.viewer view)
         pure (Text.pack "thrown by " <> Wording.player naming pid)
-      who pid = if pid == PlayerView.viewer view then Text.pack "you" else Wording.player naming pid
+      who pid = if Just pid == PlayerView.viewer view then Text.pack "you" else Wording.player naming pid
       event reply
         | reply == R.Null = Text.pack "something you did not see"
         | Just (GameEvent.DieResultSettled r) <- decoded Codec.GameEvent.codec reply,

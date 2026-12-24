@@ -147,10 +147,11 @@ sampled turn now trail' = if Seq.lookup (Seq.length trail' - 1) trail' == Just (
 
 -- | What a page has seen of a game, from the views its seats were shown.
 data Seen = MkSeen
-  { -- | How far each seat has read each game's log (Log.unseen).
-    marks :: Map.Map (PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural),
-    -- | The entries each seat has read so far, oldest first.
-    logged :: Map.Map PlayerId.PlayerId (Seq.Seq Log.Entry),
+  { -- | How far each seat has read each game's log (Log.unseen), and under
+    -- Nothing one watching with no seat.
+    marks :: Map.Map (Maybe PlayerId.PlayerId, Natural.Natural) (Natural.Natural, Natural.Natural),
+    -- | The entries each has read so far, oldest first.
+    logged :: Map.Map (Maybe PlayerId.PlayerId) (Seq.Seq Log.Entry),
     -- | Each seat's life whenever it or the turn changed (sampled).
     sampledLives :: Seq.Seq (Natural.Natural, [(PlayerId.PlayerId, Integer)])
   }
@@ -170,7 +171,7 @@ see naming shown seen =
 
 -- | The entries a seat has read so far, oldest first.
 loggedFor :: PlayerId.PlayerId -> Seen -> Seq.Seq Log.Entry
-loggedFor seat seen = Map.findWithDefault Seq.empty seat (logged seen)
+loggedFor seat seen = Map.findWithDefault Seq.empty (Just seat) (logged seen)
 
 -- | The ending seat `seat` is shown, from what it saw, taking no seat's side
 -- where `shared'`.
@@ -226,7 +227,7 @@ view naming kept ending =
                Element.el "h2" [] [] [Element.string (if shared ending then "Game log, as " <> Text.unpack (Wording.player naming (viewer ending)) <> " saw it" else "Game log")],
                -- Newest first under each turn's heading, as the log reads
                -- during play (Log.grouped).
-               Element.el "section" ["game-log"] [] [Log.grouped naming (viewer ending) (const Nothing) (const False) (Log.newestFirst entries)]
+               Element.el "section" ["game-log"] [] [Log.grouped naming (Just (viewer ending)) (const Nothing) (const False) (Log.newestFirst entries)]
              ]
 
 -- | Each seat's life through the game as a line chart, its scale, its turns

@@ -18,9 +18,12 @@ import qualified Parun.Types.Result as Result
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.Undoing as Undoing
 
--- | CR 400.2 / 724.4: everything one seat may see of a game, and nothing else.
+-- | CR 400.2 / 724.4: everything one viewpoint (Parun.Types.Viewpoint) may see
+-- of a game, and nothing else.
 data PlayerView = MkPlayerView
-  { viewer :: PlayerId.PlayerId,
+  { -- | The seat whose view it is, "you" to whoever words it; Nothing for a
+    -- viewpoint of no seat's, to which nobody is.
+    viewer :: Maybe PlayerId.PlayerId,
     -- | CR 728.1 / 730.1a: which game of the match this is
     -- (MatchScope.gameNumber), whose turns `turn` counts.
     game :: Natural.Natural,
@@ -55,9 +58,9 @@ data PlayerView = MkPlayerView
     -- | CR 807.5: each parked Grand Melee turn's stack, top first, by its
     -- marker's number (GameState.parkedTurns).
     parkedStacks :: Map.Map Natural.Natural [ObjectView.ObjectView],
-    -- | This turn's log entries the seat witnessed (CR 400.2, 701.20a, 701.20e).
+    -- | This turn's log entries the viewpoint witnessed (CR 400.2, 701.20a, 701.20e).
     witnessed :: [LoggedEvent.LoggedEvent],
-    -- | The previous turn's log entries the seat witnessed, for a client that
+    -- | The previous turn's log entries the viewpoint witnessed, for a client that
     -- last looked before that turn ended (CR 514.1's discard, for one).
     witnessedLastTurn :: [LoggedEvent.LoggedEvent],
     -- | CR 726.1: who holds each crown.
@@ -68,7 +71,8 @@ data PlayerView = MkPlayerView
     daytime :: Maybe Daytime.Daytime,
     result :: Maybe Result.Result,
     -- | CR 734.1: why the seat's last action at priority or combat declaration
-    -- was reversed, until it next chooses one (Bookkeeping.undone).
+    -- was reversed, until it next chooses one (Bookkeeping.undone); Nothing for
+    -- no seat.
     undone :: Maybe Undoing.Undoing
   }
   deriving (Eq, Show)

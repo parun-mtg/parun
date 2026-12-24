@@ -21,6 +21,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SeatView as SeatView
+import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TeamId as TeamId
 
@@ -82,6 +83,12 @@ spec s = Spec.describe s "Parun.Codec.SeatView" $ do
       SeatView.codec
       testSeat {SeatView.knownHand = [ObjectViewSpec.hidden]}
       (CommonSpec.withMembers testSeatJson ("\"knownHand\":[" <> ObjectViewSpec.hiddenJson <> "]"))
+  Spec.it s "the library and a scheme deck by name" $
+    CommonSpec.assertCodec
+      s
+      SeatView.codec
+      testSeat {SeatView.libraryNames = [CardName.MkCardName (Text.pack "Shock"), CardName.MkCardName (Text.pack "Island")], SeatView.sideDeckNames = Map.singleton SideDeck.Scheme [CardName.MkCardName (Text.pack "All in Good Time")]}
+      (CommonSpec.withMembers testSeatJson "\"libraryNames\":[\"Shock\",\"Island\"],\"sideDeckNames\":[{\"key\":\"Scheme\",\"value\":[\"All in Good Time\"]}]")
   Spec.it s "CR 500.5 the mana the pool would lose" $
     CommonSpec.assertCodec
       s
@@ -105,6 +112,8 @@ testSeat =
       SeatView.knownHand = [],
       SeatView.librarySize = 40,
       SeatView.library = [],
+      SeatView.libraryNames = [],
+      SeatView.sideDeckNames = Map.empty,
       SeatView.graveyard = [],
       SeatView.exile = [],
       SeatView.ante = [],

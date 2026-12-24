@@ -97,6 +97,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Weights as Weights
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -109,7 +110,7 @@ spec s registry =
           (gs, _) <- decision s registry
           worlds <- traverse (\n -> either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.sample Search.known Search.blank viewer gs) (S.seeded n))) [1 .. 8 :: Word.Word32]
           Foldable.for_ worlds $ \world -> do
-            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor viewer world) (PlayerView.viewFor viewer gs)
+            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) gs)
             Spec.assertEqWith s "the opponent's unseen cards, as a whole" (List.sort (sources world (Search.unseen Search.blank viewer gs S.bob))) (List.sort (sources gs (Search.unseen Search.blank viewer gs S.bob)))
           Spec.assertBool s (Foldable.any (\world -> handOf world S.bob /= handOf gs S.bob) worlds) "some world deals the opponent another hand"
 
@@ -139,7 +140,7 @@ spec s registry =
                 pure (world, gs)
             )
             $ \(world, gs) ->
-              Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor viewer world) (PlayerView.viewFor viewer gs)
+              Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) gs)
           Foldable.for_ late $ \world -> do
             Spec.assertEqWith s "the opponent's unseen cards, the bears deck less what they showed" (List.sort (printingsOf world (Search.unseen Search.blank viewer after S.bob))) (Search.spread (rest after))
           coursersOnly <- from (NonEmpty.head meta :| []) before
@@ -158,7 +159,7 @@ spec s registry =
               from remembered n = either (Spec.assertFailure s . Text.unpack) pure =<< Except.runExceptT (State.evalStateT (Search.sample Search.known remembered viewer bounced) (S.seeded n))
           remembering <- traverse (from memory) [1 .. 8 :: Word.Word32]
           Foldable.for_ remembering $ \world -> do
-            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor viewer world) (PlayerView.viewFor viewer bounced)
+            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) bounced)
             Spec.assertEqWith s "the card returned" (sources world returned) (sources bounced returned)
           forgetting <- traverse (from Search.blank) [1 .. 8 :: Word.Word32]
           Spec.assertBool s (Foldable.any (\world -> sources world returned /= sources bounced returned) forgetting) "forgetting it, some world deals another card there"
@@ -1404,7 +1405,7 @@ poolSpec dataRoot s registry =
               theirs world = printingsOf world (Search.unseen Search.blank viewer gs S.bob)
           casual <- dealtBy PlayOptions.none Nothing
           Foldable.for_ casual $ \world -> do
-            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor viewer world) (PlayerView.viewFor viewer gs)
+            Spec.assertEqWith s "the viewer's view" (PlayerView.viewFor (Viewpoint.Seat viewer) world) (PlayerView.viewFor (Viewpoint.Seat viewer) gs)
             Spec.assertEqWith s "the viewer's own unseen cards, as a whole" (List.sort (sources world (Search.unseen Search.blank viewer gs viewer))) (List.sort (sources gs (Search.unseen Search.blank viewer gs viewer)))
           Spec.assertEqWith s "the opponent's unseen cards, no format, from every card" (Set.fromList (foldMap theirs casual)) (Set.fromList [courser, shahrazad])
           underVintage <- dealtBy PlayOptions.none (Just vintage)

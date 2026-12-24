@@ -116,6 +116,7 @@ import qualified Parun.Types.Stop as Stop
 import qualified Parun.Types.TeamId as TeamId
 import qualified Parun.Types.Timed as Timed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.When as When
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
@@ -133,7 +134,7 @@ spec s registry = Spec.describe s "Play" $ do
   Spec.it s "a run of one player's draws is told as one" $ do
     gs <- started s registry
     let drew pid n = LoggedEvent.MkLoggedEvent (EventGroup.MkEventGroup n) (GameEvent.Drew (Drew.MkDrew pid n False))
-        view = PlayerView.viewFor S.alice (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
+        view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing [drew S.bob 1, drew S.bob 2, drew S.alice 1, drew S.bob 3] gs)
     Spec.assertEqWith s "told" (filter (Text.isInfixOf (Text.pack " draws ")) (told view)) [Text.pack "Player 2 draws 2 cards.", Text.pack "Player 1 draws a card.", Text.pack "Player 2 draws a card."]
 
   Spec.it s "CR 103.5 another seat is told who kept, who mulliganed and how many cards each mulligan bottoms" $ do
@@ -146,7 +147,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "told to Player 2"
-      (told (PlayerView.viewFor S.bob gs))
+      (told (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))
       [ Text.pack "Player 1's library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
         Text.pack "Player 1 plays first.",
@@ -169,7 +170,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "logged for Player 1"
-      (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs)))
+      (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
       [ Log.MkPregame,
         Log.MkEvent Log.MkMajor (Text.pack "Your library is shuffled."),
         Log.MkEvent Log.MkMajor (Text.pack "You play first."),
@@ -177,7 +178,7 @@ spec s registry = Spec.describe s "Play" $ do
         Log.MkEvent Log.MkMajor (Text.pack "You keep.")
       ]
     -- Turn 1 begins at its first step (Turn.pregame), under its own heading.
-    let opening = PlayerView.viewFor S.alice gs
+    let opening = PlayerView.viewFor (Viewpoint.Seat S.alice) gs
         (marks, _) = Log.unseen Wording.unnamed Map.empty opening
         logged = inOneGroup [GameEvent.StepBegan (StepBegan.MkStepBegan (Phase.Beginning BeginningStep.Untap) S.alice), GameEvent.Drew (Drew.MkDrew S.alice 1 False)]
         begun = opening {PlayerView.Type.begun = True, PlayerView.Type.witnessed = PlayerView.Type.witnessed opening <> logged}
@@ -195,7 +196,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "logged for Player 1"
-      (Log.events Wording.unnamed S.alice (Seq.fromList (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs)))))
+      (Log.events Wording.unnamed (Just S.alice) (Seq.fromList (snd (Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))))
       [ Text.pack "Your library is shuffled.",
         Text.pack "Player 2's library is shuffled.",
         Text.pack "You play first.",
@@ -230,7 +231,7 @@ spec s registry = Spec.describe s "Play" $ do
             GameEvent.PlayerCountersRemoved (PlayerCountersRemoved.MkPlayerCountersRemoved S.alice PlayerCounterKind.Energy 2),
             GameEvent.LifeLost (LifeChange.MkLifeChange S.alice 2 True (Just LifeLossCause.ByEffect) Nothing)
           ]
-        view = PlayerView.viewFor S.alice (witnessing (inOneGroup logged) gs)
+        view = PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing (inOneGroup logged) gs)
     Spec.assertEqWith
       s
       "told to Player 1"
@@ -296,7 +297,7 @@ spec s registry = Spec.describe s "Play" $ do
     Spec.assertEqWith
       s
       "told"
-      (told (PlayerView.viewFor S.alice (witnessing (inOneGroup logged) board)))
+      (told (PlayerView.viewFor (Viewpoint.Seat S.alice) (witnessing (inOneGroup logged) board)))
       [ Text.pack "Ensoul Artifact becomes attached to Grizzly Bears.",
         Text.pack "Ensoul Artifact becomes unattached from Grizzly Bears.",
         Text.pack "Grizzly Bears and Living Totem convoke Siege Wurm.",
@@ -306,7 +307,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "CR 701.23a / 701.24a another seat is told a search of a library and its shuffle" $ do
     board <- ResolveSpec.loreBoard s registry
-    let view = PlayerView.viewFor S.bob (ResolveSpec.resolveLore (ResolveSpec.findPinned [ResolveSpec.loreForest board]) board)
+    let view = PlayerView.viewFor (Viewpoint.Seat S.bob) (ResolveSpec.resolveLore (ResolveSpec.findPinned [ResolveSpec.loreForest board]) board)
         searching line = Text.isInfixOf (Text.pack "search") line || Text.isInfixOf (Text.pack "shuffle") line
     Spec.assertEqWith s "told to Player 2" (filter searching (told view)) [Text.pack "Player 1 searches their library.", Text.pack "Player 1's library is shuffled."]
 
@@ -319,7 +320,7 @@ spec s registry = Spec.describe s "Play" $ do
             GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.result = 4, DieResult.reading = RollReading.FinalResult},
             GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.result = 4, DieResult.reading = RollReading.NaturalResult}
           ]
-    Spec.assertEqWith s "told" (told (PlayerView.viewFor S.bob (witnessing (inOneGroup logged) gs))) [Text.pack "Player 1 scries.", Text.pack "Player 2 surveils.", Text.pack "Player 1 rolls 4."]
+    Spec.assertEqWith s "told" (told (PlayerView.viewFor (Viewpoint.Seat S.bob) (witnessing (inOneGroup logged) gs))) [Text.pack "Player 1 scries.", Text.pack "Player 2 surveils.", Text.pack "Player 1 rolls 4."]
 
   Spec.it s "CR 104.3c a finished game says how its loser left" $ do
     matchup <- BotSpec.sevens s registry
@@ -385,9 +386,9 @@ spec s registry = Spec.describe s "Play" $ do
         called name = S.emptyCharacteristics {ProjectedCharacteristics.names = Set.singleton (CardName.MkCardName (Text.pack name))}
         arrived oid name = GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange oid oid Zone.Hand Zone.Battlefield) (called name)) {Moved.seenArriving = True}
         seen = witnessing (inOneGroup [arrived bear "Grizzly Bears", arrived land "Forest"]) board
-    Spec.assertEqWith s "told to Player 1, counted where it never saw them arrive" (departing (told (PlayerView.viewFor S.alice (leaves board)))) [Text.pack "2 permanents leave the game."]
-    Spec.assertEqWith s "told to Player 3, named where it saw them arrive" (departing (told (PlayerView.viewFor S.carol (leaves seen)))) [Text.pack "Grizzly Bears and Forest leave the game."]
-    Spec.assertEqWith s "told to Player 1, one" (departing (told (PlayerView.viewFor S.alice (leavesAs S.carol board)))) [Text.pack "A permanent leaves the game."]
+    Spec.assertEqWith s "told to Player 1, counted where it never saw them arrive" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.alice) (leaves board)))) [Text.pack "2 permanents leave the game."]
+    Spec.assertEqWith s "told to Player 3, named where it saw them arrive" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.carol) (leaves seen)))) [Text.pack "Grizzly Bears and Forest leave the game."]
+    Spec.assertEqWith s "told to Player 1, one" (departing (told (PlayerView.viewFor (Viewpoint.Seat S.alice) (leavesAs S.carol board)))) [Text.pack "A permanent leaves the game."]
 
   Spec.it s "CR 104.2a a win is told to its reader as the board names the seat" $
     Spec.assertEq s (fmap (\reader -> Wording.result Wording.unnamed reader (Result.Won S.alice)) [Nothing, Just S.alice, Just S.bob]) [Text.pack "Player 1 wins.", Text.pack "You win.", Text.pack "Player 1 wins."]
@@ -617,7 +618,7 @@ gameSpec s registry = Spec.describe s "Play.Command" $ do
       ([chooser], Just view) -> do
         let pid = Command.idOf chooser
             -- The sentence about the chooser, to the seat shown the game.
-            about you other = if PlayerView.Type.viewer view == pid then Text.pack ("You " <> you) else Text.pack ("Player " <> show chooser <> " " <> other)
+            about you other = if PlayerView.Type.viewer view == Just pid then Text.pack ("You " <> you) else Text.pack ("Player " <> show chooser <> " " <> other)
             aboutStarting e = case e of
               GameEvent.PickedToChooseStarter {} -> True
               GameEvent.StartingPlayerDetermined {} -> True

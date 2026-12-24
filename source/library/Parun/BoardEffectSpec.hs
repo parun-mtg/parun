@@ -80,6 +80,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
@@ -1330,7 +1331,7 @@ hostileNegotiationsSpec s registry =
             Prompt.ChoosePile decider _ _ piles _
               | Decider.unwrap decider == S.bob -> do
                   let gs = Asked.game question
-                      seenBy pid pile = Foldable.length (filter (\oid -> Visibility.sees pid oid gs == Visibility.Type.Visible) (Set.toList pile))
+                      seenBy pid pile = Foldable.length (filter (\oid -> Visibility.sees (Viewpoint.Seat pid) oid gs == Visibility.Type.Visible) (Set.toList pile))
                       described pile = (fmap (nameIn gs) (Set.toList pile), seenBy S.bob pile, seenBy S.alice pile)
                   State.modify' (<> [(S.bob, fmap described (NonEmpty.toList piles))])
                   pure (pileOf gs "Grizzly Bears" piles)

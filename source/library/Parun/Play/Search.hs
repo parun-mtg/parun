@@ -124,6 +124,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Weights as Weights
 import qualified Parun.Types.XDecision as XDecision
@@ -225,7 +226,7 @@ seen memory viewer gs owner =
             (oid, object) <- Map.toList (GameState.objects gs)
             Monad.guard (Object.owner object == owner)
             Monad.guard (maybe False (/= Zone.Command) (Engine.Game.zoneOf oid gs))
-            Monad.guard (Visibility.sees viewer oid gs == Visibility.Type.Visible)
+            Monad.guard (Visibility.sees (Viewpoint.Seat viewer) oid gs == Visibility.Type.Visible)
             printing <- Foldable.toList (printingOf object gs)
             pure (printing, 1)
         ),
@@ -285,7 +286,7 @@ posterior meta shown =
 -- in hand-then-library order.
 hidden :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> [ObjectId.ObjectId]
 hidden viewer gs owner =
-  let unseeable oid = Visibility.sees viewer oid gs /= Visibility.Type.Visible
+  let unseeable oid = Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible
    in filter unseeable (Foldable.toList (Map.findWithDefault mempty owner (GameState.hand gs)) <> Foldable.toList (Map.findWithDefault mempty owner (GameState.library gs)))
 
 -- | The 'hidden' objects of `owner`'s that `viewer` does not remember, which
@@ -339,7 +340,7 @@ remember viewer gs memory =
         then remember viewer gs blank
         else
           let unread = Seq.drop (logged memory) whole
-              witnessed entry = Visibility.witnessed viewer entry == Visibility.Type.Visible
+              witnessed entry = Visibility.witnessed (Viewpoint.Seat viewer) entry == Visibility.Type.Visible
               reading m entry = case LoggedEvent.event entry of
                 GameEvent.Moved moved -> follow (witnessed entry) (Moved.change moved) m
                 GameEvent.PlayerActed acted | PlayerActed.action acted == PlayerAction.Shuffle -> shuffled (PlayerActed.player acted) m
@@ -376,7 +377,7 @@ remember viewer gs memory =
                 do
                   (oid, object) <- Map.toList (GameState.objects gs)
                   Monad.guard (Maybe.isJust (Engine.Game.zoneOf oid gs))
-                  Monad.guard (Visibility.sees viewer oid gs == Visibility.Type.Visible)
+                  Monad.guard (Visibility.sees (Viewpoint.Seat viewer) oid gs == Visibility.Type.Visible)
                   printing <- Foldable.toList (printingOf object gs)
                   pure (oid, (Object.owner object, Object.zone object, printing))
               newly = do
@@ -903,7 +904,7 @@ data Edge = MkEdge PlayerId.PlayerId Move [Maybe Printing.Printing]
 edgeOf :: PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> Move -> Edge
 edgeOf viewer gs mover move =
   let hide oid = case Engine.Game.lookupObject oid gs >>= (\x -> printingOf x gs) of
-        Just printing | Visibility.sees viewer oid gs /= Visibility.Type.Visible -> ([Just printing], unseenSlot)
+        Just printing | Visibility.sees (Viewpoint.Seat viewer) oid gs /= Visibility.Type.Visible -> ([Just printing], unseenSlot)
         _ -> ([Nothing], oid)
    in case move of
         Acted action ->

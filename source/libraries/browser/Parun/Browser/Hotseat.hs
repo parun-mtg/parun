@@ -55,6 +55,7 @@ import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Start as Start
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Breath as Breath
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Clock as Web.Clock
@@ -303,7 +304,7 @@ game page registry cards table levelRef bots start names clock host goldfish rem
 -- names it.
 moving :: IORef.IORef Seat.Seat -> IORef.IORef Breath.Breath -> [PlayerId.PlayerId] -> (PlayerId.PlayerId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Natural.Type.Natural -> IO ()
 moving seatRef breathRef mine bot seat gs depth = do
-  IORef.modifyIORef' seatRef (\s -> Foldable.foldr (\one -> Seat.stand one (PlayerView.Engine.viewFor one gs) depth) s mine)
+  IORef.modifyIORef' seatRef (\s -> Foldable.foldr (\one -> Seat.stand one (PlayerView.Engine.viewFor (Viewpoint.Seat one) gs) depth) s mine)
   asked <- Clock.getMonotonicTime
   IORef.modifyIORef' breathRef (Breath.ask seat (bot seat) asked)
 

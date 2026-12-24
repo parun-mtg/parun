@@ -30,6 +30,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.RoomHalf as RoomHalf
 import qualified Parun.Types.TextWord as TextWord
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.Html as Html
 import qualified Parun.Web.Printed as Printed
@@ -47,7 +48,7 @@ spec s registry = Spec.describe s "WebCard" $ do
         beside <- traverse (S.printingOf s registry) others
         let card = Printing.card printing
             (oid, gs) = S.addPermanent printing S.alice (Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) table beside)
-            view = Engine.PlayerView.viewFor S.alice (change oid gs)
+            view = Engine.PlayerView.viewFor (Viewpoint.Seat S.alice) (change oid gs)
             lookUp n = Right (if Foldable.any ((== n) . Face.name) (Card.faces card) then Just card else Nothing) :: Either () (Maybe Card.Card)
         o <- maybe (Spec.assertFailure s (name <> ": not in view")) pure (Wording.recalled view oid)
         sides <- either (Spec.assertFailure s . show) pure (Web.Card.sidesOf Printed.MkComing lookUp o)

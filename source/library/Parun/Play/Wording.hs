@@ -400,11 +400,12 @@ objects view =
 -- | An object by id as the view shows it, or else as the last witnessed move,
 -- look or reveal of it showed it: its characteristics then and no status, so
 -- a card looked at in a library can be read. A snapshot names no owner, so
--- the viewer stands in, which no reader of a recalled object shows.
+-- the viewer stands in, or with none the active player, which no reader of a
+-- recalled object shows.
 recalled :: PlayerView.PlayerView -> ObjectId.ObjectId -> Maybe ObjectView.ObjectView
 recalled view oid = case Map.lookup oid (objects view) of
   Just o -> Just o
-  Nothing -> fmap (Engine.PlayerView.asLastSeen (PlayerView.viewer view) oid) (Map.lookup oid (snapshots view))
+  Nothing -> fmap (Engine.PlayerView.asLastSeen (Maybe.fromMaybe (PlayerView.active view) (PlayerView.viewer view)) oid) (Map.lookup oid (snapshots view))
 
 -- | An object by id, named as the view shows it, or else as the last witnessed
 -- move, look or reveal of it showed it, so one that has since left or is
@@ -418,7 +419,7 @@ named view oid = Maybe.fromMaybe (Text.pack ("object " <> show (ObjectId.unwrap 
 -- name.
 choosable :: Naming.Naming -> PlayerView.PlayerView -> ObjectId.ObjectId -> Text.Text
 choosable naming view oid =
-  let whose = maybe Text.empty (\pid -> if pid == PlayerView.viewer view then Text.pack "Your " else player naming pid <> Text.pack "'s ")
+  let whose = maybe Text.empty (\pid -> if Just pid == PlayerView.viewer view then Text.pack "Your " else player naming pid <> Text.pack "'s ")
    in case located view oid of
         Just (Zone.Battlefield, o) -> whose (ObjectView.controller o) <> describe naming view o
         Just (Zone.Stack, o) -> whose (ObjectView.controller o) <> describe naming view o <> Text.pack ", on the stack"

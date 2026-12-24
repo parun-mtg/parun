@@ -102,6 +102,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -711,7 +712,7 @@ facesShown :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.Objec
 facesShown pid gs =
   Set.fromList
     ( do
-        seat <- PlayerView.Type.seats (PlayerView.viewFor pid gs)
+        seat <- PlayerView.Type.seats (PlayerView.viewFor (Viewpoint.Seat pid) gs)
         view <- SeatView.exile seat
         Monad.guard (Maybe.isJust (ObjectView.face view))
         pure (ObjectView.object view)
@@ -748,7 +749,7 @@ revealedOncePaid s drawn other before after seen = do
 revealsWitnessed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 revealsWitnessed pid gs =
   do
-    GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor pid gs))
+    GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat pid) gs))
     pure (Revealed.card r)
 
 -- The first draw a slot may name out of a pile, which is the only one a

@@ -52,6 +52,7 @@ import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.WhichTurn as WhichTurn
 import qualified Parun.Types.Zone as Zone
@@ -223,7 +224,7 @@ settleShown gs =
       seen = do
         pid <- seated
         Just top <- [Game.shownTop pid reminted]
-        Monad.guard (Foldable.any (\seat -> Visibility.seesGiven printedReminted seat top reminted == Visibility.Type.Visible) seated)
+        Monad.guard (Foldable.any (\seat -> Visibility.seesGiven printedReminted (Viewpoint.Seat seat) top reminted == Visibility.Type.Visible) seated)
         pure top
    in noteHandSights printedReminted (Foldable.foldl' (flip Record.expose) reminted seen) {GameState.revealedTops = now}
 

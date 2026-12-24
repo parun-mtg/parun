@@ -64,6 +64,7 @@ import qualified Parun.Types.Shows as Shows
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Staged as Staged
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.VoteFinished as VoteFinished
 import qualified Parun.Types.Zone as Zone
@@ -81,28 +82,33 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     wrath <- maybe (Spec.assertFailure s "no wrath") pure (Map.lookup (Label.MkLabel (Text.pack "wrath")) (Staged.objects built))
     let gs = Staged.state built
         kept = gs {GameState.scratch = (GameState.scratch gs) {Scratch.keptFaceDown = Just (Map.singleton wrath 0)}}
-    Spec.assertEqWith s "the control: unmarked, its owner sees it" (Visibility.sees S.alice wrath gs) Visibility.Type.Visible
-    Spec.assertEqWith s "marked by CR 121.8, its owner does not" (Visibility.sees S.alice wrath kept) Visibility.Type.Obscured
+    Spec.assertEqWith s "the control: unmarked, its owner sees it" (Visibility.sees (Viewpoint.Seat S.alice) wrath gs) Visibility.Type.Visible
+    Spec.assertEqWith s "marked by CR 121.8, its owner does not" (Visibility.sees (Viewpoint.Seat S.alice) wrath kept) Visibility.Type.Obscured
+    Spec.assertEqWith s "unmarked, its owner is some seat" (fmap (\viewpoint -> Visibility.sees viewpoint wrath gs) noSeat) [Visibility.Type.Obscured, Visibility.Type.Visible, Visibility.Type.Visible]
+    Spec.assertEqWith s "marked, no seat sees it" (fmap (\viewpoint -> Visibility.sees viewpoint wrath kept) noSeat) [Visibility.Type.Obscured, Visibility.Type.Obscured, Visibility.Type.Visible]
   -- The grant is seeded directly, pinning the term apart from any card that
   -- stores one.
   Spec.it s "CR 401.5 / 400.2 a revealed hand is seen by every player" $ do
     (gs, card, _, _) <- shownBoard s registry
     let shown = showing ShownCards.Hand Audience.Everyone gs
-    Spec.assertEqWith s "the control: without the grant, bob does not see it" (Visibility.sees S.bob card gs) Visibility.Type.Obscured
-    Spec.assertEqWith s "with the hand revealed, bob sees it" (Visibility.sees S.bob card shown) Visibility.Type.Visible
+    Spec.assertEqWith s "the control: without the grant, bob does not see it" (Visibility.sees (Viewpoint.Seat S.bob) card gs) Visibility.Type.Obscured
+    Spec.assertEqWith s "with the hand revealed, bob sees it" (Visibility.sees (Viewpoint.Seat S.bob) card shown) Visibility.Type.Visible
+    Spec.assertEqWith s "with the hand revealed, it is public" (fmap (\viewpoint -> Visibility.sees viewpoint card shown) noSeat) [Visibility.Type.Visible, Visibility.Type.Visible, Visibility.Type.Visible]
   Spec.it s "CR 121.8 a card kept face down stays hidden in a revealed hand" $ do
     (gs, card, _, _) <- shownBoard s registry
     let shown = showing ShownCards.Hand Audience.Everyone gs
         kept = shown {GameState.scratch = (GameState.scratch shown) {Scratch.keptFaceDown = Just (Map.singleton card 0)}}
-    Spec.assertEqWith s "bob does not see the kept card" (Visibility.sees S.bob card kept) Visibility.Type.Obscured
-    Spec.assertEqWith s "alice does not see the kept card" (Visibility.sees S.alice card kept) Visibility.Type.Obscured
+    Spec.assertEqWith s "bob does not see the kept card" (Visibility.sees (Viewpoint.Seat S.bob) card kept) Visibility.Type.Obscured
+    Spec.assertEqWith s "alice does not see the kept card" (Visibility.sees (Viewpoint.Seat S.alice) card kept) Visibility.Type.Obscured
   Spec.it s "CR 401.5 / 400.2 a look at the top card is the owner's alone" $ do
     (gs, _, top, second) <- shownBoard s registry
     let looked = showing ShownCards.TopOfLibrary Audience.ThatPlayer gs
-    Spec.assertEqWith s "the control: without the grant, alice does not see her top card" (Visibility.sees S.alice top gs) Visibility.Type.Obscured
-    Spec.assertEqWith s "alice sees her top card" (Visibility.sees S.alice top looked) Visibility.Type.Visible
-    Spec.assertEqWith s "bob does not see alice's top card" (Visibility.sees S.bob top looked) Visibility.Type.Obscured
-    Spec.assertEqWith s "alice does not see her second card" (Visibility.sees S.alice second looked) Visibility.Type.Obscured
+    Spec.assertEqWith s "the control: without the grant, alice does not see her top card" (Visibility.sees (Viewpoint.Seat S.alice) top gs) Visibility.Type.Obscured
+    Spec.assertEqWith s "alice sees her top card" (Visibility.sees (Viewpoint.Seat S.alice) top looked) Visibility.Type.Visible
+    Spec.assertEqWith s "bob does not see alice's top card" (Visibility.sees (Viewpoint.Seat S.bob) top looked) Visibility.Type.Obscured
+    Spec.assertEqWith s "alice does not see her second card" (Visibility.sees (Viewpoint.Seat S.alice) second looked) Visibility.Type.Obscured
+    Spec.assertEqWith s "a look is not public" (fmap (\viewpoint -> Visibility.sees viewpoint top looked) noSeat) [Visibility.Type.Obscured, Visibility.Type.Visible, Visibility.Type.Visible]
+    Spec.assertEqWith s "nor the second card any seat's" (fmap (\viewpoint -> Visibility.sees viewpoint second looked) noSeat) [Visibility.Type.Obscured, Visibility.Type.Obscured, Visibility.Type.Visible]
   -- A library's top changes mid-announcement only when the card being cast leaves
   -- it, and a prompt carries no state to read, so the mark is written directly.
   -- Parun.CastSpec's "CR 401.5" group proves Event.announcing writes it.
@@ -110,10 +116,10 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     (gs, _, top, second) <- shownBoard s registry
     let revealed = showing ShownCards.TopOfLibrary Audience.Everyone gs
         begunAt card = revealed {GameState.scratch = (GameState.scratch revealed) {Scratch.announcedTops = Just (Map.singleton S.alice card)}}
-    Spec.assertEqWith s "the control: the top card as the announcement began stays shown" (Visibility.sees S.bob top (begunAt top)) Visibility.Type.Visible
-    Spec.assertEqWith s "a top card that is new is hidden" (Visibility.sees S.bob top (begunAt second)) Visibility.Type.Obscured
-    Spec.assertEqWith s "from its owner too" (Visibility.sees S.alice top (begunAt second)) Visibility.Type.Obscured
-    Spec.assertEqWith s "and so is one over a library then empty" (Visibility.sees S.bob top revealed {GameState.scratch = (GameState.scratch revealed) {Scratch.announcedTops = Just Map.empty}}) Visibility.Type.Obscured
+    Spec.assertEqWith s "the control: the top card as the announcement began stays shown" (Visibility.sees (Viewpoint.Seat S.bob) top (begunAt top)) Visibility.Type.Visible
+    Spec.assertEqWith s "a top card that is new is hidden" (Visibility.sees (Viewpoint.Seat S.bob) top (begunAt second)) Visibility.Type.Obscured
+    Spec.assertEqWith s "from its owner too" (Visibility.sees (Viewpoint.Seat S.alice) top (begunAt second)) Visibility.Type.Obscured
+    Spec.assertEqWith s "and so is one over a library then empty" (Visibility.sees (Viewpoint.Seat S.bob) top revealed {GameState.scratch = (GameState.scratch revealed) {Scratch.announcedTops = Just Map.empty}}) Visibility.Type.Obscured
   -- CR 724.4: a scenario reaches this only through a control effect
   -- (Mindslaver, Construct a Cosmic Cube) and bob's next turn, so the control row is written onto the state directly and the case
   -- pins the look's audience alone.
@@ -128,10 +134,11 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
           Seq.EmptyR -> Spec.assertFailure s "no event logged"
     uncontrolledLook <- lastLogged plain
     controlledLook <- lastLogged controlled
-    Spec.assertEqWith s "the control: uncontrolled, alice does not witness bob's look" (Visibility.witnessed S.alice uncontrolledLook) Visibility.Type.Obscured
-    Spec.assertEqWith s "controlling bob, alice witnesses his look" (Visibility.witnessed S.alice controlledLook) Visibility.Type.Visible
-    Spec.assertEqWith s "bob witnesses his own look" (Visibility.witnessed S.bob controlledLook) Visibility.Type.Visible
-    Spec.assertEqWith s "carol does not witness it" (Visibility.witnessed S.carol controlledLook) Visibility.Type.Obscured
+    Spec.assertEqWith s "the control: uncontrolled, alice does not witness bob's look" (Visibility.witnessed (Viewpoint.Seat S.alice) uncontrolledLook) Visibility.Type.Obscured
+    Spec.assertEqWith s "controlling bob, alice witnesses his look" (Visibility.witnessed (Viewpoint.Seat S.alice) controlledLook) Visibility.Type.Visible
+    Spec.assertEqWith s "bob witnesses his own look" (Visibility.witnessed (Viewpoint.Seat S.bob) controlledLook) Visibility.Type.Visible
+    Spec.assertEqWith s "carol does not witness it" (Visibility.witnessed (Viewpoint.Seat S.carol) controlledLook) Visibility.Type.Obscured
+    Spec.assertEqWith s "a look is not public, but some seat's" (fmap (\viewpoint -> Visibility.witnessed viewpoint controlledLook) noSeat) [Visibility.Type.Obscured, Visibility.Type.Visible, Visibility.Type.Visible]
   -- CR 724.4: alice controls bob, who controls carol. Both rows are written onto
   -- the state directly, since the printed chain (Mindslaver on Opposition
   -- Agent's controller) lasts only while a search resolves.
@@ -141,9 +148,9 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     held <- maybe (Spec.assertFailure s "no card held") pure (Map.lookup (Label.MkLabel (Text.pack "held")) (Staged.objects built))
     let overCarol = (Staged.state built) {GameState.control = S.turnControl S.bob S.carol}
         chained = overCarol {GameState.control = GameState.control overCarol <> S.turnControl S.alice S.bob}
-    Spec.assertEqWith s "controlling bob, alice sees carol's hand" (Visibility.sees S.alice held chained) Visibility.Type.Visible
-    Spec.assertEqWith s "bob sees it still" (Visibility.sees S.bob held chained) Visibility.Type.Visible
-    Spec.assertEqWith s "the control: with bob uncontrolled, alice does not" (Visibility.sees S.alice held overCarol) Visibility.Type.Obscured
+    Spec.assertEqWith s "controlling bob, alice sees carol's hand" (Visibility.sees (Viewpoint.Seat S.alice) held chained) Visibility.Type.Visible
+    Spec.assertEqWith s "bob sees it still" (Visibility.sees (Viewpoint.Seat S.bob) held chained) Visibility.Type.Visible
+    Spec.assertEqWith s "the control: with bob uncontrolled, alice does not" (Visibility.sees (Viewpoint.Seat S.alice) held overCarol) Visibility.Type.Obscured
   -- CR 701.38a / 724.4: the control row is written onto the state directly, as
   -- above, and the ballot logged through the Vote arm's own logger.
   Spec.it s "a secret ballot is witnessed by its voter and the voter's controller" $ do
@@ -157,13 +164,15 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     uncontrolledVote <- lastLogged plain
     controlledVote <- lastLogged controlled
     let revealed = controlledVote {LoggedEvent.event = GameEvent.VoteFinished (VoteFinished.MkVoteFinished (Set.singleton S.bob) (Seq.singleton ballot) True)}
-    Spec.assertEqWith s "the control: uncontrolled, alice does not witness bob's ballot" (Visibility.witnessed S.alice uncontrolledVote) Visibility.Type.Obscured
-    Spec.assertEqWith s "controlling bob, alice witnesses his ballot" (Visibility.witnessed S.alice controlledVote) Visibility.Type.Visible
-    Spec.assertEqWith s "bob witnesses his own ballot" (Visibility.witnessed S.bob controlledVote) Visibility.Type.Visible
-    Spec.assertEqWith s "carol does not witness it" (Visibility.witnessed S.carol controlledVote) Visibility.Type.Obscured
-    Spec.assertEqWith s "carol witnesses the reveal" (Visibility.witnessed S.carol revealed) Visibility.Type.Visible
-    Spec.assertEqWith s "alice witnesses the reveal" (Visibility.witnessed S.alice revealed) Visibility.Type.Visible
-    Spec.assertEqWith s "bob witnesses the reveal" (Visibility.witnessed S.bob revealed) Visibility.Type.Visible
+    Spec.assertEqWith s "the control: uncontrolled, alice does not witness bob's ballot" (Visibility.witnessed (Viewpoint.Seat S.alice) uncontrolledVote) Visibility.Type.Obscured
+    Spec.assertEqWith s "controlling bob, alice witnesses his ballot" (Visibility.witnessed (Viewpoint.Seat S.alice) controlledVote) Visibility.Type.Visible
+    Spec.assertEqWith s "bob witnesses his own ballot" (Visibility.witnessed (Viewpoint.Seat S.bob) controlledVote) Visibility.Type.Visible
+    Spec.assertEqWith s "carol does not witness it" (Visibility.witnessed (Viewpoint.Seat S.carol) controlledVote) Visibility.Type.Obscured
+    Spec.assertEqWith s "a secret ballot is not public, but some seat's" (fmap (\viewpoint -> Visibility.witnessed viewpoint controlledVote) noSeat) [Visibility.Type.Obscured, Visibility.Type.Visible, Visibility.Type.Visible]
+    Spec.assertEqWith s "carol witnesses the reveal" (Visibility.witnessed (Viewpoint.Seat S.carol) revealed) Visibility.Type.Visible
+    Spec.assertEqWith s "alice witnesses the reveal" (Visibility.witnessed (Viewpoint.Seat S.alice) revealed) Visibility.Type.Visible
+    Spec.assertEqWith s "the reveal is public" (fmap (\viewpoint -> Visibility.witnessed viewpoint revealed) noSeat) [Visibility.Type.Visible, Visibility.Type.Visible, Visibility.Type.Visible]
+    Spec.assertEqWith s "bob witnesses the reveal" (Visibility.witnessed (Viewpoint.Seat S.bob) revealed) Visibility.Type.Visible
   -- CR 801.2 / 801.11: range of influence limits what a player can affect and
   -- what a spell reads, not what a player sees, so carol, two seats away at
   -- range 1, still sees alice's open ballot.
@@ -173,7 +182,12 @@ spec s registry = Spec.describe s "Parun.Engine.Visibility" $ do
     logged <- case Seq.viewr (TurnRegisters.events (GameState.turn (S.runPure S.identityAnswer (S.withRange 1 (Staged.state built)) (Resolve.logBallot False ballot)))) of
       _ :> entry -> pure entry
       Seq.EmptyR -> Spec.assertFailure s "no event logged"
-    Spec.assertEqWith s "carol, out of alice's range, witnesses her open ballot" (Visibility.witnessed S.carol logged) Visibility.Type.Visible
+    Spec.assertEqWith s "carol, out of alice's range, witnesses her open ballot" (Visibility.witnessed (Viewpoint.Seat S.carol) logged) Visibility.Type.Visible
+    Spec.assertEqWith s "an open ballot is public" (fmap (\viewpoint -> Visibility.witnessed viewpoint logged) noSeat) [Visibility.Type.Visible, Visibility.Type.Visible, Visibility.Type.Visible]
+
+-- The viewpoints of no seat, from what is public to the whole game.
+noSeat :: [Viewpoint.Viewpoint]
+noSeat = [Viewpoint.Public, Viewpoint.EverySeat, Viewpoint.Everything]
 
 -- CR 701.20a: a card whose reveal causes an ability to trigger is revealed from
 -- the reveal, not from that ability's placement. Vision Skeins {1}{U} Instant,
@@ -221,7 +235,7 @@ miracleBeforePlacementSpec s registry = do
               Prompt.OfferedMiracleReveal {} -> pure (if revealing then OptionalDecision.Exercises else OptionalDecision.Declines)
               p@(Prompt.ChooseTargets _ pid _ _) | pid == S.alice -> do
                 let g = Asked.game asked
-                State.modify (<> fmap (\oid -> Visibility.sees S.alice oid g) (filter (isWrath g) (Game.zoneMembers Zone.Hand S.bob g)))
+                State.modify (<> fmap (\oid -> Visibility.sees (Viewpoint.Seat S.alice) oid g) (filter (isWrath g) (Game.zoneMembers Zone.Hand S.bob g)))
                 pure (S.identityAnswer p)
               p -> pure (S.identityAnswer p)
             program = do
@@ -273,7 +287,7 @@ shuffledRevealSpec s registry =
         (_, ready) = S.addHandCard plains S.bob g5
         giants g = filter (\oid -> fmap S.nameOf (Game.cardOf oid g) == Just (S.printingName giant)) (Game.zoneMembers Zone.Library S.alice g)
         note :: String -> GameState.GameState -> State.State [(String, [ObjectId.ObjectId], [Visibility.Type.Visibility])] ()
-        note label g = State.modify' (<> [(label, giants g, fmap (\oid -> Visibility.sees S.bob oid g) (giants g))])
+        note label g = State.modify' (<> [(label, giants g, fmap (\oid -> Visibility.sees (Viewpoint.Seat S.bob) oid g) (giants g))])
         answer :: Asked.Asked GameState.GameState r -> State.State [(String, [ObjectId.ObjectId], [Visibility.Type.Visibility])] r
         answer asked = case Asked.prompt asked of
           Prompt.Search _ _ offered _ -> pure (filter (== found) offered)
@@ -319,7 +333,7 @@ specialActionTopSpec s registry =
     walker <- labelled "walker"
     top <- labelled "top"
     let note :: String -> GameState.GameState -> State.State (Bool, [(String, Visibility.Type.Visibility)]) ()
-        note label g = State.modify' (\(shuffled, notes) -> (shuffled, notes <> foldMap (\oid -> [(label, Visibility.sees S.bob oid g)]) (Game.topOf Zone.Library S.alice g)))
+        note label g = State.modify' (\(shuffled, notes) -> (shuffled, notes <> foldMap (\oid -> [(label, Visibility.sees (Viewpoint.Seat S.bob) oid g)]) (Game.topOf Zone.Library S.alice g)))
         answer :: (Stack.HasCallStack) => Asked.Asked GameState.GameState r -> State.State (Bool, [(String, Visibility.Type.Visibility)]) r
         answer asked = do
           shuffled <- State.gets fst
@@ -387,7 +401,7 @@ apertureMidInstructionSpec s registry =
                 Prompt.Shuffle cards -> pure (filter (== bears) cards <> filter (/= bears) cards)
                 Prompt.ChooseDredge {} -> do
                   let top = Game.topOf Zone.Library S.alice g
-                  State.modify' (<> [(top, maybe Visibility.Type.Obscured (\oid -> Visibility.sees S.bob oid g) top)])
+                  State.modify' (<> [(top, maybe Visibility.Type.Obscured (\oid -> Visibility.sees (Viewpoint.Seat S.bob) oid g) top)])
                   pure OptionalDecision.Declines
                 p -> pure (S.identityAnswer p)
         ((_, after), seen) = State.runState (Engine.runGameAsked answer (Staged.state built) Engine.priorityLoop) []
