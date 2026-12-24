@@ -2131,13 +2131,15 @@ framedBySlots gs recipients context =
 
 -- CR 903.3e: `context` with the creature types of the perspective player's
 -- commanders, each read through its projection wherever it is, the command zone
--- and the stack included (Parun.Engine.Commander.commandersOf).
+-- and the stack included (Parun.Engine.Commander.commandersOf), less a
+-- phased-out one (CR 702.26b):
+-- data/scenarios/commander/cr-702-26b-path-of-ancestry-does-not-scry-for-a-phased-out-commander-s-type.json.
 framedByCommanders :: GameState.GameState -> Filter.Context -> Filter.Context
 framedByCommanders gs context =
   context
     { Filter.commanderCreatureTypes =
         foldMap
-          (\pid -> foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes . (\x -> viewOfObject x gs)) (Commander.commandersOf pid gs))
+          (\pid -> foldMap (Set.filter Subtype.isCreatureType . Filter.subtypes . (\x -> viewOfObject x gs)) (filter (\x -> Map.notMember x (GameState.phasedOut gs)) (Commander.commandersOf pid gs)))
           (Filter.perspective context)
     }
 

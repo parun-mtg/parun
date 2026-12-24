@@ -471,6 +471,8 @@ commanderDamageTo pid gs =
 -- | CR 903.3e: the objects that are this player's commanders, in every zone of
 -- the game, by `commanderCardOf`'s reading: a commander card, or the melded or
 -- merged permanent one is part of. Several for a partner pair (CR 702.124c).
+-- A phased-out one is among them, for `commanderColorIdentity` (CR 903.4a); a
+-- reader of its current characteristics drops it (CR 702.26b).
 commandersOf :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 commandersOf pid gs =
   let mine identity = maybe False (Set.member identity . Player.commander) (Map.lookup pid (GameState.players gs))
