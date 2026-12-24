@@ -271,6 +271,7 @@ import qualified Parun.Types.PendingReplacementEffect as PendingReplacementEffec
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -3233,6 +3234,36 @@ mayBeActedOn act resolving source controller oid gs =
         CausedAct.Destroy -> Event.destructible oid gs
         CausedAct.Designate designation -> mayGainDesignation designation oid gs
 
+-- CR 608.2d: can what a later instruction does with a chosen permanent be done
+-- to `oid`? An attach is judged by Event.attach's Attach.moveFor (CR 701.3b),
+-- over the executing arms' own destinations.
+mayBePickedFor :: PickedAct.PickedAct -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
+mayBePickedFor act legal resolving source controller oid gs = case act of
+  PickedAct.Caused caused -> mayBeActedOn caused resolving source controller oid gs
+  PickedAct.AttachTo slot -> anyMoves Attach.attachmentFor [oid] (Slots.attachDestinations slot resolving legal gs) gs
+  PickedAct.AttachSource -> anyMoves Attach.attachmentFor [source] [Recipient.ToObject oid] gs
+
+-- CR 701.3b: would attaching some mover to some destination do anything?
+anyMoves :: (ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient) -> [ObjectId.ObjectId] -> [Recipient.Recipient] -> GameState.GameState -> Bool
+anyMoves legality movers destinations gs =
+  Foldable.any (\mover -> Foldable.any (\destination -> Maybe.isJust (Attach.moveFor legality mover destination gs)) destinations) movers
+
+-- What an Effect.AttachAll of `movers` offers as their one destination: only
+-- one within the controller's range (CR 801.5a), every one for a planar source
+-- (CR 801.18).
+groupDestinations :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
+groupDestinations legal resolving source controller filter_ movers gs =
+  let grants = Projection.controlGrants gs
+      inReach oid = Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+   in filter inReach (Attach.groupHostsFor context movers filter_ gs)
+
+-- CR 701.3b: would an Effect.AttachAll of `movers` move any of them, to some
+-- destination it offers?
+groupAttaches :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
+groupAttaches legal resolving source controller filter_ movers gs =
+  anyMoves Attach.attachmentFor movers (fmap Recipient.ToObject (groupDestinations legal resolving source controller filter_ movers gs)) gs
+
 -- Can the permanent gain the designation? Not one that already has it, as an
 -- instruction to give it again does nothing (CR 701.60d, 723.3a), one that can't
 -- have it (Prepare.mayGain), or one an effect keeps from it (CR 101.2: Airtight
@@ -4393,13 +4424,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Nothing -> False
       -- No pairing moves anything, there being none where either side names
       -- nothing: a target gone illegal, a token an earlier clause didn't make.
-      movesNothing legality movers destinations =
-        Foldable.and
-          ( do
-              mover <- movers
-              destination <- destinations
-              pure (Maybe.isNothing (Attach.moveFor legality mover destination gs))
-          )
+      movesNothing legality movers destinations = not (anyMoves legality movers destinations gs)
       -- A read that names objects, none of them exchangeable.
       namesOnlyTheGone ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
@@ -4524,16 +4549,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
           let groups = case ref of
                 ObjectRef.ChosenPermanents choice -> fmap pure (Slots.chosenCandidates legal resolving controller source gs choice)
                 _ -> [Slots.objectRefObjects legal resolving controller source gs ref]
-              grants = Projection.controlGrants gs
-              inReach oid = Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source controller gs)
-              groupMovesNothing movers =
-                Foldable.and
-                  ( do
-                      host <- filter inReach (Attach.groupHostsFor context movers filter_ gs)
-                      mover <- movers
-                      pure (Maybe.isNothing (Attach.moveFor Attach.attachmentFor mover (Recipient.ToObject host) gs))
-                  )
-           in Foldable.all groupMovesNothing groups
+           in not (Foldable.any (\movers -> groupAttaches legal resolving source controller filter_ movers gs) groups)
         -- CR 701.3d: the sweep names at least one permanent and none of them is
         -- attached to anything, so there is nothing to move away (Akiri, Fearless
         -- Voyager's "you may unattach"). A regression fence: no printed "may" in
@@ -4865,7 +4881,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.ChooseDamageSource choice -> Foldable.null (damageSourceCandidates context gs (ChooseDamageSource.filter choice))
         -- The ask askingObjects makes of the same choice, so "choose a creature"
         -- over an empty board is impossible and "up to" never is.
-        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBeActedOn x resolving source controller oid gs) act) (ObjectRef.ChosenPermanents choice)
+        Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> choosesFromNone (\oid -> Foldable.all (\x -> mayBePickedFor x legal resolving source controller oid gs) act) (ObjectRef.ChosenPermanents choice)
         Effect.RollDie {} -> False
         Effect.FlipCoin {} -> False
         Effect.Guess guess -> case Guess.subject guess of

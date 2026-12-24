@@ -456,6 +456,7 @@ import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlacesSticker as PlacesSticker
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkR as PlaneswalkR
@@ -1564,7 +1565,7 @@ effectChildren c effect = case effect of
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
   Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents permanents named pileChooser rest linked act secret) ->
-    fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> pure act <*> pure secret)
+    fmap Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents <$> onChosenPermanents c permanents <*> onSlot c named <*> traverse (onPlayer c) pileChooser <*> traverse (onSlot c) rest <*> pure linked <*> traverse (pickedActChildren c) act <*> pure secret)
   Effect.ChooseGroup (ChooseGroup.MkChooseGroup among named about chooser selection) -> fmap Effect.ChooseGroup (ChooseGroup.MkChooseGroup <$> groupingChildren c among <*> onSlot c named <*> traverse (onObjectRef c) about <*> onPlayer c chooser <*> pure selection)
   Effect.RollDie (RollDie.MkRollDie sides count keep modifier reading named other roller extreme store) ->
     fmap
@@ -4023,6 +4024,13 @@ onePerChildren visitFilter visitQuantity per = case per of
           Quantity.Count (Count.MkCount within' filter' _) -> OnePer.CardType (Just (KeywordTally.MkKeywordTally within' filter'))
           _ -> per
      in back <$> visitQuantity (Quantity.Count (Count.MkCount within filter_ Aggregation.Members))
+
+-- A picked act's one child: the slot an attach names.
+pickedActChildren :: (Applicative f) => EffectChildren card ability f -> PickedAct.PickedAct -> f PickedAct.PickedAct
+pickedActChildren c act = case act of
+  PickedAct.Caused _ -> pure act
+  PickedAct.AttachTo named -> PickedAct.AttachTo <$> onSlot c named
+  PickedAct.AttachSource -> pure act
 
 -- | A battlefield choice's children (CR 608.2d): what it picks among, who
 -- picks, how many and within what total.
