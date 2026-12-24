@@ -8,6 +8,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
 import qualified Data.ByteString as ByteString
 import qualified Data.ByteString.Builder as Builder
+import qualified Data.ByteString.Lazy as LazyByteString
 import qualified Data.Either as Either
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
@@ -45,6 +46,7 @@ import qualified Parun.Extra.Encoding as Encoding.Extra
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Ingest as Ingest
 import qualified Parun.Ingest.Reading as Reading
+import qualified Parun.Json.Pretty as Pretty
 import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -228,8 +230,8 @@ bare name positional required most arguments = CommandLine.configured (Bare.Flag
 -- does. Then every pool card gains its faces' Oracle text, the one field this
 -- writes into a hand-written file, and data/legalities.json is rewritten with
 -- the pool's cards' legalities, and data/oracle-unrendered is synced as
--- `parun oracle` syncs it. Files are written compact;
--- `script/format-json.sh fix` puts them in canonical form.
+-- `parun oracle` syncs it. Files are written in the canonical form
+-- script/format-json.sh keeps.
 --
 -- Prints what it did, and why the cards it did not write were left out, by the
 -- kind of word that disqualified them.
@@ -267,7 +269,7 @@ ingest dataRoot path = do
       let tableFile = Legality.tablePath dataRoot
           table = everyCard {LegalityTable.cards = Map.restrictKeys (LegalityTable.cards everyCard) (Set.fromList (fmap (Ingest.cardKey . snd) pool))}
       ByteString.writeFile tableFile (Encoding.encodeUtf8 (Legality.renderTable table))
-      sheetsStamped <- fmap Foldable.length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (Encoding.encodeUtf8 (Common.render (Codec.encode StickerSheet.codec new)))) stickers)
+      sheetsStamped <- fmap Foldable.length (Monad.filterM (\(file, sheet, new) -> if new == sheet then pure False else True <$ ByteString.writeFile file (fileBytes StickerSheet.codec new)) stickers)
       markers <- syncUnrendered dataRoot (filter (Maybe.isNothing . Oracle.render) (fmap snd pool))
       let reasons =
             Map.fromListWith
@@ -514,7 +516,11 @@ writeCard file = ByteString.writeFile file . cardBytes
 
 -- A card's file, whole.
 cardBytes :: Card.Type.Card -> ByteString.ByteString
-cardBytes = Encoding.encodeUtf8 . Common.render . Codec.encode Card.codec
+cardBytes = fileBytes Card.codec
+
+-- A corpus file, whole, in canonical form ('Pretty.encode').
+fileBytes :: Codec.Codec a -> a -> ByteString.ByteString
+fileBytes codec = LazyByteString.toStrict . Builder.toLazyByteString . Pretty.encode . Codec.encode codec
 
 -- | `parun schema`: its command line read (Parun.CommandLine.Bare.Config),
 -- then 'schema'.
