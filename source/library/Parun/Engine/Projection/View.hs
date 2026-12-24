@@ -1241,7 +1241,7 @@ applicableCopyExceptions copied exceptions =
       numbers exception = if Set.member CardType.Creature types || Set.member Subtype.Type.Vehicle (PC.subtypes copied) then Just exception else Nothing
       applicable exception = case exception of
         CopyException.AddSubtypes subtypes -> Just (CopyException.AddSubtypes (Set.filter (correspondsTo types) subtypes))
-        CopyException.SetCreatureSubtypes subtypes -> Just (CopyException.SetCreatureSubtypes (Set.filter (correspondsTo types) subtypes))
+        CopyException.SetSubtypes subtypes -> Just (CopyException.SetSubtypes (Set.filter (correspondsTo types) subtypes))
         CopyException.SetPowerToughness stated -> case stated of
           CopyPowerToughness.Numbers _ -> numbers exception
           CopyPowerToughness.Own -> numbers exception
@@ -1302,7 +1302,7 @@ settleCopyException this own exception = case exception of
   CopyException.CardTypes {} -> [exception]
   CopyException.AddSubtypes _ -> [exception]
   CopyException.AddSupertypes _ -> [exception]
-  CopyException.SetCreatureSubtypes _ -> [exception]
+  CopyException.SetSubtypes _ -> [exception]
   CopyException.RemoveSupertypes _ -> [exception]
   CopyException.SetName _ -> [exception]
   CopyException.SetLoyalty _ -> [exception]
@@ -1354,7 +1354,7 @@ withoutExceptedAbility pc exception = case exception of
   CopyException.CardTypes {} -> pc
   CopyException.AddSubtypes _ -> pc
   CopyException.AddSupertypes _ -> pc
-  CopyException.SetCreatureSubtypes _ -> pc
+  CopyException.SetSubtypes _ -> pc
   CopyException.RemoveSupertypes _ -> pc
   CopyException.SetName _ -> pc
   CopyException.SetLoyalty _ -> pc
@@ -1575,19 +1575,24 @@ applyCopyException this own snapshot exception = case exception of
   -- supertype, and no parun characteristic-defining ability defines one anyway.
   CopyException.AddSupertypes supertypes ->
     snapshot {PC.supertypes = Set.union (PC.supertypes snapshot) supertypes}
-  -- CR 707.9b / 205.1a's set over CR 205.3m's creature types: every copied
-  -- creature type goes and the clause's come in. CR 707.9d strips the abilities
-  -- that would define them: changeling (CR 702.73a), which the same scenario
+  -- CR 707.9b / 205.1a's set: every copied subtype of the clause's own families
+  -- goes and the clause's come in, so a Food is no Treasure
+  -- (shelob-child-of-ungoliant-s-copy-of-goldhound-is-a-food-and-no-treasure).
+  -- Over creature types, CR 707.9d strips the abilities that would define them: changeling (CR 702.73a), which the same scenario
   -- proves (Avian Changeling), and a characteristic-defining static ability,
   -- which data/scenarios/'s
   -- the-scarab-god-s-copies-of-stonework-packbeast-and-mistform-ultimus-are-only-zombies
   -- proves.
-  CopyException.SetCreatureSubtypes subtypes ->
-    snapshot
-      { PC.subtypes = Set.union subtypes (Set.filter (not . Subtype.isCreatureType) (PC.subtypes snapshot)),
-        PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords snapshot),
-        PC.staticAbilities = filter (not . definesCreatureTypes) (PC.staticAbilities snapshot)
-      }
+  CopyException.SetSubtypes subtypes ->
+    let families = foldMap Subtype.correlatedCardTypes subtypes
+        set = snapshot {PC.subtypes = Set.union subtypes (Set.filter (Set.disjoint families . Subtype.correlatedCardTypes) (PC.subtypes snapshot))}
+     in if Foldable.any Subtype.isCreatureType subtypes
+          then
+            set
+              { PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords set),
+                PC.staticAbilities = filter (not . definesCreatureTypes) (PC.staticAbilities set)
+              }
+          else set
   -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't legendary"
   -- (Multiversal Recruitment), so a DIFFERENCE rather than an empty set -- the
   -- clause names one supertype and a copy of a snow legendary permanent is still
@@ -1612,8 +1617,7 @@ applyCopyException this own snapshot exception = case exception of
   -- strip: no parun characteristic-defining ability defines a name.
   CopyException.SetName name ->
     snapshot {PC.names = Set.singleton name}
-  -- CR 707.9b over CR 306.5a: the clause's loyalty replaces the copied one. A
-  -- Loyalty.Variable is then CR 107.3m's X, read as the copy enters.
+  -- CR 707.9b over CR 306.5a: the clause's loyalty replaces the copied one.
   -- data/scenarios/ob-nixilis-the-adversary/ proves it.
   CopyException.SetLoyalty loyalty ->
     snapshot {PC.loyalty = Just loyalty}

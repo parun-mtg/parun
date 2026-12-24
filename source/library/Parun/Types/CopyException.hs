@@ -152,9 +152,10 @@ data CopyException ability
     -- characteristic-defining ability stays -- and there would be nothing to
     -- strip in any case, RemoveSupertypes' reason below.
     AddSupertypes (Set.Set Supertype.Supertype)
-  | -- | CR 707.9b / 205.1a: the copy's creature types are these instead of its
-    -- own (Dino DNA's "a ... Dinosaur creature").
-    SetCreatureSubtypes (Set.Set Subtype.Subtype)
+  | -- | CR 707.9b / 205.1a: these subtypes replace the copy's others of the
+    -- same family (Dino DNA's "a ... Dinosaur creature", Shelob, Child of
+    -- Ungoliant's "a Food artifact").
+    SetSubtypes (Set.Set Subtype.Subtype)
   | -- | CR 707.9b: the copy is NOT these supertypes, whatever the copied object's
     -- were ("except it isn't legendary", Multiversal Recruitment).
     --

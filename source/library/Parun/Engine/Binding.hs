@@ -2481,9 +2481,7 @@ keptCopy stamp m = foldMap (\pc -> setTurnedCopy (if Map.member copySource m the
 -- CR 731.2a with CR 731.2i: readings of one merge, the current one as the
 -- object's own values, the turned-over one beside it, and CR 701.20a's shown
 -- one where it differs, each carrying its CR 731.2h flipped reading as
--- PC.flipped, as a stored copy row does. The turned reading is stamped even
--- where it equals the current one, so its slot is also the record that the own
--- values are a merge's (`mergeStampHolds`).
+-- PC.flipped, as a stored copy row does.
 --
 -- CR 708.2 / 731.2e: where a face-down component stays face down under a
 -- face-up topmost one, the current reading takes that component's face-down
@@ -2521,11 +2519,6 @@ turnCopy :: Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotNa
 turnCopy m = case (Map.lookup ownCopySource m, Map.lookup turnedCopySource m) of
   (Just current, Just turned) -> Map.insert ownCopySource turned (Map.insert turnedCopySource current m)
   _ -> m
-
--- CR 613.7 / 731.2a: is this merged permanent's copy stamp still its merge's,
--- rather than a later copy effect's that covers it?
-mergeStampHolds :: Map.Map SlotName.SlotName Binding.Binding -> Bool
-mergeStampHolds m = Map.member turnedCopySource m && not (Map.member copySource m)
 
 -- CR 708.10: these bindings without a copy effect's stamp -- the card beneath
 -- a face-down permanent that is a copy. The object's own values stay

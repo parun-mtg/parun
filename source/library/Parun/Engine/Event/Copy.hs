@@ -248,35 +248,25 @@ becomeCopyAs batch candidate asCopy oid = do
       pure (fmap (\src2 -> (src2, Foldable.concatMap (countersFor src2) applying)) chosen)
 
 -- CR 707.2 / 202.3b / 202.3c: the copiable values a copy takes off the object it
--- copies. Projection.copiableCharacteristics answers all but one of them; the
--- exception is a mana value, and only when the copied object is a nonmodal
--- double-faced permanent with its back face up, or a melded permanent.
---
--- CR 202.3b's two sentences disagree about that permanent on purpose. Its first
--- calculates the object's OWN mana value "as though it had the mana cost of its
--- front face" -- Parun.Engine.Card.manaCostFace, which is what
--- copiableCharacteristics already read -- and its second says "if a permanent or
--- spell is a copy of the back face of a nonmodal double-faced object ... the
--- mana value of the copy is 0". So the source and its copy report DIFFERENT
--- numbers, and the copy's cannot be derived from the snapshot alone: the front
--- face's cost is already folded into it and nothing left in the record says
--- which face it came off. The copied OBJECT is where that is knowable, which is
--- why the override lives at the stamp rather than in the projection.
---
--- Everything else in CR 202.3 rides through untouched, including the copy's own
--- printed cost being irrelevant (CR 707.2; CR 202.3b's parenthetical, "even if the
--- card representing that copy is itself a double-faced card") -- the snapshot is the
--- COPIED object's throughout, so a Clone that is itself a Transforming card
--- would get 0 here for the same reason a Clone printed {3}{U} does.
---
--- A copy OF A COPY needs no arm: the source's snapshot already carries whatever
--- number this wrote when it entered, and its own card and face are then no
--- longer what it reports.
---
--- CR 202.3b's rule is about "a permanent OR SPELL", and BOTH halves come through
--- here: the entry replacement stamps the permanent's snapshot, and
--- Parun.Engine.Resolve's CR 707.10 copy stamps the spell's off this same
--- function.
+-- copies, a permanent's or a spell's: `copiedAlone` over `facedSnapshot`.
+copiedSnapshot :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+copiedSnapshot src gs = copiedAlone (facedSnapshot src gs)
+
+-- CR 202.3a: these copiable values as something that copies them alone has
+-- them. With no mana cost its mana value is 0, since a copy of a back face or of
+-- a melded permanent is neither (CR 202.3b, 202.3c); a double-faced token keeps
+-- the number `facedSnapshot` read. data/scenarios'
+-- a-clone-of-a-transformed-token-copy-of-thraben-gargoyle-has-mana-value-0 and
+-- copy's cr-202-3b-a-clone-of-* prove it.
+copiedAlone :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+copiedAlone pc =
+  pc
+    { PC.manaValue = if Maybe.isNothing (PC.manaCost pc) then 0 <$ PC.manaValue pc else PC.manaValue pc,
+      PC.flipped = fmap copiedAlone (PC.flipped pc)
+    }
+
+-- `copiedSnapshot` with the copied object's own mana value, which a back face
+-- takes from its front (CR 712.6d).
 --
 -- CR 707.2's "status ... [is] not copied" is read off two COUNTERFACTUAL
 -- boards: the snapshot is the source's copiable values UNFLIPPED, and a source
@@ -285,8 +275,8 @@ becomeCopyAs batch candidate asCopy oid = do
 -- 707.3). So a Clone of a flipped Tok-Tok is Akki Lavarunner and can flip later.
 -- Face-down status is the exception rule 707.2 names, and rides both boards
 -- unchanged.
-copiedSnapshot :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
-copiedSnapshot src gs =
+facedSnapshot :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+facedSnapshot src gs =
   let stampedOn = copiedReading src
    in (stampedOn (Game.withFlipped False src gs))
         { PC.flipped =
@@ -295,61 +285,21 @@ copiedSnapshot src gs =
               else Nothing
         }
 
--- One of `copiedSnapshot`'s two readings: the copiable values off this board,
--- with CR 202.3's mana-value overrides.
+-- One of `facedSnapshot`'s two readings: the copiable values off this board.
+--
+-- CR 719.3d's last sentence, read whole: a copy of a permanent that was a
+-- prototyped spell answers as one whatever values it copied, so a Clone of one
+-- that is face down (CR 708.2) or a copy of something else (CR 707.2) is one
+-- too. The copied object's own record rides the snapshot beside the frame
+-- withPrototype marks.
 copiedReading :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiedReading src gs =
   let snapshot = Projection.copiableCharacteristics src gs
-      -- CR 202.3b asks whether the copiable values ARE the back face, so a
-      -- copy effect over the object -- a stored row, or a stamp on an unmerged
-      -- one, whose own mana value was settled when it was stamped -- leaves its
-      -- shown face out of it. A merge's stamp is the exception, since its
-      -- topmost component's face is what it copies (CR 731.2a), until a later
-      -- copy effect replaces it. data/scenarios/copy's
-      -- cr-202-3b-a-clone-of-* and Parun.MutateSpec's "CR
-      -- 202.3b a Clone of a transformed pile that became a Hill Giant has mana
-      -- value 4" prove it.
-      copiedOver obj = case Object.source obj of
-        Source.OfMerge _ -> Maybe.isJust (Game.storedCopyOf src gs) || not (Binding.mergeStampHolds (Object.bindings obj))
-        -- An as-enters shape stamps the shown face's own values (CR 613.2a) and
-        -- settles no mana value, so what lies beneath it answers.
-        _ -> Maybe.isJust (Game.lookupLayerOne src gs >>= \one -> Game.copyStampOf one {Object.bindings = Binding.withoutEntryShape (Object.bindings one)})
-      backFace = case (Game.lookupObject src gs, Game.cardOf src gs) of
-        (Just obj, Just card) -> not (copiedOver obj) && Card.showsBackFace card (Game.shownFace obj)
-        _ -> False
-      -- CR 202.3c's second sentence, the melded twin of CR 202.3b's: "if a
-      -- permanent is a copy of a melded permanent (even if that copy is
-      -- represented by two other meld cards), the mana value of the copy is 0"
-      -- (CR 713.5c again). Same shape as backFace above and for the same reason
-      -- -- the copied object's own mana value is the sum CR 202.3c gives it
-      -- (Game.manaCostFacesOf), and nothing left in the snapshot says the number
-      -- came off two front faces -- so the override is made here, where the
-      -- COPIED object is still in hand, rather than in the projection.
-      --
-      -- Game.meldComponentsOf and not componentsOf: rule 202.3c's exception is
-      -- about a melded permanent, and CR 731.2a gives a merged permanent its
-      -- topmost component's mana value like its every other characteristic, so
-      -- a copy of one has that number rather than 0.
-      --
-      -- Under a copy effect the melded permanent's copiable values are the
-      -- copied object's (CR 707.2), so copiedOver leaves the meld out of it.
-      -- data/scenarios/meld's
-      -- cr-202-3c-a-token-copy-of-a-melded-permanent-copying-a-hill-giant-has-mana-value-4
-      -- proves it.
-      melded = case Game.lookupObject src gs of
-        Just obj -> not (copiedOver obj) && not (Seq.null (Game.meldComponentsOf (Object.source obj)))
-        Nothing -> False
-      -- CR 719.3d's last sentence, read whole: a copy of a permanent that was a
-      -- prototyped spell answers as one whatever values it copied, so a Clone
-      -- of one that is face down (CR 708.2) or a copy of something else (CR
-      -- 707.2) is one too. The copied object's own record rides the snapshot
-      -- beside the frame withPrototype marks.
-      marked = snapshot {PC.prototyped = PC.prototyped snapshot || Foldable.any Object.prototyped (Game.lookupObject src gs)}
-   in if backFace || melded then marked {PC.manaValue = Just 0} else marked
+   in snapshot {PC.prototyped = PC.prototyped snapshot || Foldable.any Object.prototyped (Game.lookupObject src gs)}
 
 -- CR 608.2h: `copiedSnapshot` for an object that may already be gone -- the
--- record filed as it ceased, which is the same value this function would have
--- returned an instant earlier. Game.cardOfWithLastKnown is the twin fallback for
+-- record filed as it ceased, copied alone, which is the same value this function
+-- would have returned an instant earlier. Game.cardOfWithLastKnown is the twin fallback for
 -- the card behind it, and a copy effect needs both.
 --
 -- A separate name rather than widening `copiedSnapshot`, for
@@ -359,7 +309,7 @@ copiedReading src gs =
 -- it. Only a slot's original may be gone (becomeCopyAs's CopyDomain.InSlot).
 copiedSnapshotWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 copiedSnapshotWithLastKnown oid gs = case Game.lastKnownOf oid gs of
-  Just lk -> LastKnown.copiable lk
+  Just lk -> copiedAlone (LastKnown.copiable lk)
   Nothing -> copiedSnapshot oid gs
 
 -- CR 707.1 / 707.8a: what a token copying this object is minted with
@@ -374,9 +324,11 @@ copiedToken oid gs = case Game.lastKnownOf oid gs of
   Nothing -> liveCopiedToken oid gs
 
 -- CR 707.1 / 707.8a: `copiedToken` off the object itself: its copiable values,
--- `copiedSnapshot`'s, and for a double-faced object the face it shows and its
--- other face's values, `copiedSnapshot` off a board with it turned over
--- (Game.withFaceTurned), so a copy effect over it carries to both faces.
+-- and for a double-faced object the face it shows and its other face's values,
+-- read off a board with it turned over (Game.withFaceTurned), so a copy effect
+-- over it carries to both faces. Such a token is a double-faced permanent of its
+-- own, so its back face has its front face's mana value (CR 202.3b, 712.6d):
+-- docs/decisions/what-mana-value-a-transformed-token-copy-has.md.
 -- Neither for an object that would not turn (Game.turnedObject): a one-faced
 -- card, a face-down one (CR 712.12a), a meld; nor for a merged permanent, which
 -- is not double-faced (CR 731.2i) and whose copy is minted on one face
@@ -385,8 +337,8 @@ liveCopiedToken :: ObjectId.ObjectId -> GameState.GameState -> TokenCopy.TokenCo
 liveCopiedToken oid gs =
   let turning = Game.lookupObject oid gs >>= \object -> if Seq.null (Game.mergeComponentsOf (Object.source object)) then object <$ Game.turnedObject object gs else Nothing
    in TokenCopy.MkTokenCopy
-        { TokenCopy.values = copiedSnapshot oid gs,
-          TokenCopy.turned = fmap (const (copiedSnapshot oid (Game.withFaceTurned oid gs))) turning,
+        { TokenCopy.values = (if Maybe.isJust turning then facedSnapshot else copiedSnapshot) oid gs,
+          TokenCopy.turned = fmap (const (facedSnapshot oid (Game.withFaceTurned oid gs))) turning,
           TokenCopy.face = Game.shownFace =<< turning
         }
 

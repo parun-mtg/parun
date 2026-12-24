@@ -174,7 +174,7 @@
                               }
                             },
                             {
-                              "type": "SetCreatureSubtypes",
+                              "type": "SetSubtypes",
                               "value": [
                                 "Wraith"
                               ]

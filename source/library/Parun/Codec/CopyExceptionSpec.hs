@@ -80,12 +80,12 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
       (CopyException.CardTypes ChangeMode.Replace (Set.fromList [CardType.Enchantment, CardType.Creature]))
       " {\"type\":\"CardTypes\",\"value\":{\"mode\":\"Replace\",\"cardTypes\":[\"Creature\",\"Enchantment\"]}} "
 
-  Spec.it s "SetCreatureSubtypes round-trips, ascending by subtype" $
+  Spec.it s "SetSubtypes round-trips, ascending by subtype" $
     CommonSpec.assertCodec
       s
       (CopyException.codec Common.text)
-      (CopyException.SetCreatureSubtypes (Set.fromList [Subtype.Shapeshifter, Subtype.Dinosaur]))
-      " {\"type\":\"SetCreatureSubtypes\",\"value\":[\"Dinosaur\",\"Shapeshifter\"]} "
+      (CopyException.SetSubtypes (Set.fromList [Subtype.Shapeshifter, Subtype.Dinosaur]))
+      " {\"type\":\"SetSubtypes\",\"value\":[\"Dinosaur\",\"Shapeshifter\"]} "
 
   Spec.it s "RemoveSupertypes round-trips, ascending by supertype" $
     CommonSpec.assertCodec

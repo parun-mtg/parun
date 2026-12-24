@@ -53,6 +53,7 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Angelic Enforcer", "count": 1, "player": "alice", "zone": "Battlefield"}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"card": "Enduring Angel", "count": 0, "player": "alice", "zone": "Battlefield"}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"names": ["Angelic Enforcer"], "object": "Enduring Angel#2"}}},
+    { "turn": 1, "step": "PrecombatMain", "player": "alice", "check": { "ManaValue": { "object": "Enduring Angel#2", "value": 5 } } },
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"count": 0, "keyword": {"type": "DoubleStrike"}, "object": "Enduring Angel#2"}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"count": 1, "keyword": {"type": "Haste"}, "object": "Enduring Angel#2"}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"is": null, "of": "Result"}}}
