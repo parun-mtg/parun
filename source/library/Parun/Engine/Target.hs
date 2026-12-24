@@ -273,9 +273,10 @@ legalRecipientListGiven kind reader requirements pools perspective unannounced b
       --
       -- A gone source answers from its last known information (CR 113.7a, 608.2b),
       -- at CR 603.3d and at the re-check alike; an id nothing was filed under
-      -- answers blank. The scenarios with "gone" and "source" in their names prove
-      -- each reader this view feeds.
-      sourceView = Maybe.fromMaybe (Projection.viewOfObjectGiven pcs grants source gs) (Count.orLastKnown (Projection.fullViewGiven pcs grants gs) gs source)
+      -- answers blank. It answers in the zone it left, so "permanents with corruption
+      -- counters" names a dead one (CR 109.2). The scenarios with "gone" in their
+      -- names prove each reader this view feeds.
+      sourceView = Maybe.fromMaybe (Projection.viewOfObjectGiven pcs grants source gs) (Count.orLastZoned (Projection.fullViewGiven pcs grants gs) gs source)
       -- CR 202.3e / 601.2b: ahead of its X, a spell is asked at every mana value
       -- the X could give it, so a protection reading one refuses only a
       -- recipient no X reaches. The scenario
