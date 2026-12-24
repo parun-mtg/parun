@@ -2289,7 +2289,8 @@ resolvedTotals confinement x adjustments =
   let resolutions = adjustmentResolutions adjustments
    in \manaCost -> Foldable.concatMap (\resolved -> reductionOrders confinement x resolved manaCost) resolutions
 
--- CR 601.2h: Consume Spirit's "Spend only black mana on X", laid onto a cost
+-- CR 601.2h: Consume Spirit's "Spend only black mana on X", or by CR 602.2b
+-- Crypt Rats', laid onto a cost
 -- `totalled` from `untotalled` (X substituted, CR 601.2f not yet applied): as much
 -- of its generic mana as X still accounts for becomes one ManaSymbol.ConfinedX
 -- per mana -- black for Consume Spirit, black or red for Soul Burn's "black
@@ -2307,8 +2308,10 @@ resolvedTotals confinement x adjustments =
 -- A reduction comes off the X first, since Drain Life's ruling lets it reduce
 -- the X part and every payment the other split allows this one allows too, so
 -- the payer is never asked (CR 601.2f). An increase is
--- unconfined mana. data/scenarios/cost's "Jet Medallion's reduction comes off
--- Consume Spirit's X" proves the split.
+-- unconfined mana, per Atalya, Samite Master's ruling. data/scenarios/cost's
+-- "Jet Medallion's reduction comes off Consume Spirit's X" proves the split, and
+-- cr-602-2b-crypt-rats-taxed-by-suppression-field-spends-only-black-on-x-alone
+-- the increase.
 --
 -- A spend-as-though clause does not reach the confinement: it asks what the
 -- mana spent on X actually is, which CR 609.4b's clause leaves unchanged
@@ -4640,13 +4643,14 @@ activatingSubject srcId ability =
   PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) (ActivatedAbility.keyword ability)
 
 -- CR 601.2b through CR 602.2b: `announce` for a non-mana ability's activation
--- cost, CR 601.2f's `gathered` components on it. Shared by the road through the
--- stack (Parun.Engine.Activate) and the one that skips it
+-- cost, CR 601.2f's `gathered` components on it and `x` the X announced, which
+-- the ability's "spend only" clause may confine (`confineX`). Shared by the road
+-- through the stack (Parun.Engine.Activate) and the one that skips it
 -- (Parun.Engine.Resolve.Effect.activateWhileRolling), as payNonManaActivation is.
-announceNonManaActivation :: ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> CostAdjustments.CostAdjustments -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword)
-announceNonManaActivation paying pid srcId ability gathered gs cost = do
+announceNonManaActivation :: ManaNarrowing.ManaNarrowing -> Natural.Type.Natural -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> CostAdjustments.CostAdjustments -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword)
+announceNonManaActivation paying x pid srcId ability gathered gs cost = do
   let totalled = plusComponents gathered cost
-  (announced, _, _) <- announce (activatingSubject srcId ability paying) ManaSpending.AsProduced pid srcId (substitutedManas (statedSubstitutions (Cost.components totalled) Map.empty pid srcId gs) (totalManas gathered)) totalled
+  (announced, _, _) <- announce (activatingSubject srcId ability paying) ManaSpending.AsProduced pid srcId (substitutedManas (statedSubstitutions (Cost.components totalled) Map.empty pid srcId gs) (fmap (fmap snd) (resolvedTotals (ManaNarrowing.onX paying) x gathered))) totalled
   pure announced
 
 -- CR 601.2g/h through CR 602.2b: `paySubstituting` for a non-mana ability's

@@ -1553,6 +1553,7 @@ permissionVisitors asking =
       Children.permissionCost = Const.Const . costComponentNames asking (keywordNames asking),
       Children.permissionTurn = Const.Const . turnScopeNames asking,
       Children.permissionMana = const (Const.Const mempty),
+      Children.permissionConfinement = const (Const.Const mempty),
       Children.permissionLooksBack = Const.Const . history asking
     }
 

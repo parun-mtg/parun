@@ -5340,6 +5340,7 @@ countsActivations =
         ActivationRestriction.OnlyIf _ -> False
         ActivationRestriction.DuringThrow -> False
         ActivationRestriction.SpendOnly _ -> False
+        ActivationRestriction.SpendOnlyOnX _ -> False
         ActivationRestriction.InstantSpeed -> False
    in Foldable.any counted . restrictionsOf
 

@@ -52,6 +52,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -193,7 +194,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- cost criterion reads one ability whichever cost is measured.
       facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability)
       -- The mana this activation may be paid with, asked by both gates and the
-      -- payment alike (ActivationRestriction.SpendOnly).
+      -- payment alike (ActivationRestriction.SpendOnly, SpendOnlyOnX).
       spendable = ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs
       -- CR 602.2b / 601.2i: the activation as it is recorded once activated,
       -- and as a move made while it is under way records it (Market Gnome).
@@ -425,7 +426,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- one predicate over one cost instead of two spellings of when the gate
       -- applies.
       -- An answer outside the offered costs is rejected, ChooseCost's contract.
-      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (Foldable.length offeredCosts > 1 && Foldable.notElem printedCost offeredCosts) || not (Activatable.payableCost aimable facts paying pid srcId gs announcedAtX)
+      if xWithdrawn || unchosen || undefinedX || overCeiling || underFloor || not (Modal.selectionSatisfiedBy legal settledSelection chosenModes) || (Foldable.length offeredCosts > 1 && Foldable.notElem printedCost offeredCosts) || not (Activatable.payableCostAt aimable (Maybe.fromMaybe 0 mAmount) facts paying pid srcId gs announcedAtX)
         then reject -- the whole activation is a no-op
         else do
           -- CR 118.13a's announcement, which names an activated ability's
@@ -436,7 +437,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- action at each of its own (Parun.Engine.FaceDown.turnFaceUp and
           -- its five siblings).
           --
-          -- Measured through the SAME totalling payableCost gated on, off the
+          -- Measured through the SAME totalling payableCostAt gated on, off the
           -- same adjustments -- against the printed cost instead, a reduction
           -- could hide a route and Mana.announce would elide the prompt and pay
           -- life on the player's behalf (#416, for the spell that named it).
@@ -446,7 +447,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- announcements).
           --
           -- CR 601.2f's additional components are on the cost by this point
-          -- (Cost.plusComponents), which is what payableCost measured and what
+          -- (Cost.plusComponents), which is what payableCostAt measured and what
           -- Cost.pay will charge. It matters to the announcement itself: the
           -- offers are filtered against the claims a component makes on a zone,
           -- so a Phyrexian symbol offered without the added "Sacrifice a land"
@@ -468,7 +469,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- measures through, Cast.castSpellWith's posture and for its reason
           -- (Cost.substitutedManas): a half this offer makes payable is a half
           -- CR 601.2b leaves to the payer rather than to the fallback.
-          announcedCost <- Cost.announceNonManaActivation paying pid srcId ability gathered gs announcedAtX
+          announcedCost <- Cost.announceNonManaActivation paying (Maybe.fromMaybe 0 mAmount) pid srcId ability gathered gs announcedAtX
           (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject -- the whole activation is a no-op
@@ -543,10 +544,12 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- the ones charged below.
                   let aimedAt = Set.unions (fmap Activatable.recipientObjects (Map.elems chosen))
                       targeted = Cost.activationAdjustments aimedAt facts pid srcId gs
-                  adjustments <- Cost.announceReductions pid srcId gs announcedCost targeted
+                  -- The total comes back confined where the ability says "Spend
+                  -- only black mana on X" (Cost.confineX).
+                  (adjustments, chosenTotal) <- Cost.announceTotal (ManaNarrowing.onX spendable) (Maybe.fromMaybe 0 mAmount) pid srcId gs announcedCost targeted
                   -- Cast.castProposed's lock of a computed amount, one road over.
                   boundGs <- State.get
-                  let paidCost = Cost.fixComputedIn chosen boundGs (Cost.totalWith adjustments announcedCost)
+                  let paidCost = Cost.fixComputedIn chosen boundGs (Cost.totalWith adjustments announcedCost) {Cost.Type.mana = chosenTotal}
                   -- CR 733.3: the announcement and the payment as the game choice
                   -- they complete, refused where a fragmented loop has already made
                   -- it here (Parun.Engine.Fragmented.forbidden). Asked of the state

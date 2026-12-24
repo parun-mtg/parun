@@ -2694,12 +2694,20 @@ cardJointUnsplittable =
    in Foldable.any (\modal -> Foldable.any unsplittable (clauseGates modal) || Foldable.any joint (loopGates modal) || Foldable.any chosen (Modal.modes modal)) . faceModals
 
 -- A face writing "spend only ... mana on X" (CR 107.3) with no {X} in its mana
--- cost or a kicker cost (CR 107.3a, Emblazoned Golem).
+-- cost or a kicker cost (CR 107.3a, Emblazoned Golem), or an activated ability
+-- writing it with none in its activation cost (Crypt Rats).
 spendOnlyOnXWithoutX :: Face.Face Card.Type.Card -> Bool
 spendOnlyOnXWithoutX face =
   let kickers = Maybe.mapMaybe (\k -> case k of Keyword.Kicker cost -> Just cost; _ -> Nothing) (Map.keys (Face.keywords face))
-   in Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
-        && Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap (foldMap ManaCost.unwrap . Cost.Type.mana) kickers)
+      symbolsOf = foldMap ManaCost.unwrap . Cost.Type.mana
+      lacksX symbols = Foldable.notElem ManaSymbol.Variable (symbols :: [ManaSymbol.ManaSymbol])
+      activated ability =
+        Foldable.any (\restriction -> case restriction of ActivationRestriction.SpendOnlyOnX _ -> True; _ -> False) (ActivatedAbility.restrictions ability)
+          && lacksX (symbolsOf (ActivatedAbility.cost ability))
+   in ( Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
+          && lacksX (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap symbolsOf kickers)
+      )
+        || Foldable.any activated (Face.activatedAbilities face)
 
 -- A land, Attraction or Contraption face whose mana cost is {0}, by
 -- Filter.manaCostKey.
@@ -8812,6 +8820,10 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace drain))) "Drain Life's restriction beside its {X} is accepted"
     golem <- S.printingOf s registry "Emblazoned Golem"
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace golem))) "Emblazoned Golem's restriction beside its kicker {X} is accepted"
+    rats <- fmap S.combinedFace (S.printingOf s registry "Crypt Rats")
+    let costing ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.mana = Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])}}
+    Spec.assertBool s (not (spendOnlyOnXWithoutX rats)) "Crypt Rats' restriction beside its {X} is accepted"
+    Spec.assertBool s (spendOnlyOnXWithoutX rats {Face.activatedAbilities = fmap costing (Face.activatedAbilities rats)}) "Crypt Rats' ability doctored to cost {1} is rejected"
   -- Unprinted: a cost holding a confined X's mana (ManaSymbol.ConfinedX),
   -- which only Parun.Engine.Cost.splitX lays on a total cost, or any number of a
   -- symbol (ManaSymbol.Endless), which only a payability question asks.

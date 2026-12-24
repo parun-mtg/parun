@@ -224,6 +224,8 @@ restrictionMet pid srcId ability gs restriction =
         -- A payment rule, not a gate: Parun.Engine.Mana.admitsUnder spends only the
         -- mana it names (PaymentSubject.Activating's narrowing).
         ActivationRestriction.SpendOnly _ -> True
+        -- Parun.Engine.Cost.confineX's, likewise no gate.
+        ActivationRestriction.SpendOnlyOnX _ -> True
         -- CR 602.5e: the timing of an instant, which CR 304.5 reduces to holding
         -- priority. Every road that asks this board-reading gate is one where the
         -- activator holds it -- Engine.priorityLoop's offer, Activate.activateAbility
@@ -291,6 +293,7 @@ relaxedBy clause restriction = case restriction of
     RiderClause.AsThoughNotActivated -> Just restriction
   ActivationRestriction.DuringThrow -> Just restriction
   ActivationRestriction.SpendOnly _ -> Just restriction
+  ActivationRestriction.SpendOnlyOnX _ -> Just restriction
   ActivationRestriction.InstantSpeed -> Just restriction
 
 -- CR 602.5: the ability's printed rider holds, or holds once every grant
@@ -493,6 +496,7 @@ needsEmptyStack restriction = case restriction of
   -- no move between the two can close it.
   ActivationRestriction.DuringThrow -> False
   ActivationRestriction.SpendOnly _ -> False
+  ActivationRestriction.SpendOnlyOnX _ -> False
   -- Not a stack question: `refusedMidPayment` is how the payment windows ask.
   ActivationRestriction.InstantSpeed -> False
 
@@ -515,6 +519,7 @@ readsCastMove restriction = case restriction of
   ActivationRestriction.TimesEachTurn _ -> False
   ActivationRestriction.DuringThrow -> False
   ActivationRestriction.SpendOnly _ -> False
+  ActivationRestriction.SpendOnlyOnX _ -> False
 
 -- CR 602.5e / 605.3a: may a mana ability with this rider NOT be activated inside
 -- a payment? "Activate only as an instant" keeps it to the priority window, so a
@@ -540,17 +545,20 @@ refusedMidPayment restriction = case restriction of
   ActivationRestriction.TimesEachTurn _ -> False
   ActivationRestriction.DuringThrow -> False
   ActivationRestriction.SpendOnly _ -> False
+  ActivationRestriction.SpendOnlyOnX _ -> False
 
 -- The mana an activation under these restrictions may spend
--- (PaymentSubject.Activating): every SpendOnly's narrowing, intersected.
+-- (PaymentSubject.Activating): every SpendOnly's narrowing, intersected, and
+-- SpendOnlyOnX's confinement of the X beside it.
 spendable :: ObjectId.ObjectId -> [ActivationRestriction.ActivationRestriction] -> GameState.GameState -> ManaNarrowing.ManaNarrowing
-spendable srcId restrictions =
-  narrowingOfAll
-    srcId
-    ( do
+spendable srcId restrictions gs =
+  let specifications = do
         ActivationRestriction.SpendOnly specified <- restrictions
         pure specified
-    )
+      confinements = do
+        ActivationRestriction.SpendOnlyOnX confinement <- restrictions
+        pure confinement
+   in (narrowingOfAll srcId specifications gs) {ManaNarrowing.onX = Maybe.listToMaybe confinements}
 
 -- CR 601.2h / 602.2b: the mana every one of `srcId`'s spend rules admits, their
 -- narrowings intersected.

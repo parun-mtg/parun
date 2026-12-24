@@ -627,6 +627,7 @@ import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WithCounters as WithCounters
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZonePermission as ZonePermission
@@ -4785,6 +4786,8 @@ data PermissionChildren f = MkPermissionChildren
     permissionTurn :: TurnScope.TurnScope -> f TurnScope.TurnScope,
     -- | The mana a restriction lets pay for the activation (CR 602.2b), whole.
     permissionMana :: ManaSpecification.ManaSpecification -> f ManaSpecification.ManaSpecification,
+    -- | The mana a restriction lets pay for the activation's X (CR 601.2h), whole.
+    permissionConfinement :: XConfinement.XConfinement -> f XConfinement.XConfinement,
     -- | The events the engine looks back over to judge a restriction.
     permissionLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -4803,6 +4806,7 @@ permissionLeaves =
       permissionCost = pure,
       permissionTurn = pure,
       permissionMana = pure,
+      permissionConfinement = pure,
       permissionLooksBack = const (pure ())
     }
 
@@ -4876,6 +4880,7 @@ activationRestrictionChildren c restriction = case restriction of
   ActivationRestriction.DuringThrow -> pure restriction
   ActivationRestriction.InstantSpeed -> pure restriction
   ActivationRestriction.SpendOnly specified -> ActivationRestriction.SpendOnly <$> permissionMana c specified
+  ActivationRestriction.SpendOnlyOnX confinement -> ActivationRestriction.SpendOnlyOnX <$> permissionConfinement c confinement
 
 -- | One visitor per kind of child a pay gate (CR 118.12), a counter move's
 -- kinds (CR 122.5), a counter removal's count or a library placement (CR
