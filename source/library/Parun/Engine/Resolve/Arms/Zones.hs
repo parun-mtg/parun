@@ -1688,8 +1688,7 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- which data/scenarios/demonlord-belzenlok-deals-one-damage-for-every-card-it-put-into-your-hand.json
 -- proves. Every other slot keeps the last run's: Timesifter's leaders.
 --
--- The condition's views carry Filter.View.hasEntryHost, which no other reader
--- fills (Attach.hasEntryHost).
+-- The condition's views carry Filter.View.canEnterBattlefield (Common.asEntrant).
 --
 -- CR 733.3: a run that begins in the state the previous run began in
 -- (Fragmented.digest) closes a fragmented loop, and the first player in APNAP
@@ -1702,8 +1701,8 @@ discover applyLoopBody runSubgame resolving source controller legal chosen (Disc
 -- reaches the limit is a loop of mandatory actions (Departure.checkAfterRun).
 --
 -- Parun.PlaneswalkerSpec's GristLoyalty group proves the run count, and the
--- Thieves' Auction scenarios with a stranded Aura the condition and the
--- refusal.
+-- Thieves' Auction scenarios with a stranded card the condition and, for an
+-- Aura, the refusal.
 repeatIf :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set SlotName.SlotName -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> RepeatIf.RepeatIf (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 repeatIf applyLoopBody runSubgame resolving source controller legal chosen (RepeatIf.MkRepeatIf process condition ifHolds across) = do
   let bound = foldMap Slots.boundSlots (process <> ifHolds)
@@ -1738,7 +1737,7 @@ repeatIf applyLoopBody runSubgame resolving source controller legal chosen (Repe
         -- `defined` does for its body.
         let seen = Map.union legal' (Map.restrictKeys (Binding.targetsOf (Slots.slotBindings resolving gs)) bound)
             context = Slots.effectContext gs resolving controller source seen (Slots.slotBindings resolving gs)
-            viewOf oid = fmap (\view -> view {Filter.hasEntryHost = Attach.hasEntryHost oid gs}) (Slots.effectViewOf resolving source seen gs oid)
+            viewOf oid = fmap (Common.asEntrant resolving source seen gs oid) (Slots.effectViewOf resolving source seen gs oid)
         if Condition.holds viewOf context gs source condition
           then do
             apply ifHolds

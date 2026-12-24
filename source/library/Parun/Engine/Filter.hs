@@ -713,13 +713,12 @@ data View = MkView
     -- rejects the atom in every Filter position but a search's, the treatment
     -- `canHostSubject` already gets.
     canAttachToSubject :: Bool,
-    -- CR 303.4f / 303.4g: would this Aura candidate have a legal object or player
-    -- to enchant, entering the battlefield under some player still in the game?
-    -- LAZY, for canAttachToSubject's cost reason. Parun.Engine.Resolve.Arms.Zones'
-    -- repeatIf is the only site that fills it, from
-    -- Parun.Engine.Attach.hasEntryHost; False everywhere else, and
+    -- CR 608.2d: could this candidate be put onto the battlefield under some
+    -- player still in the game? LAZY, for canAttachToSubject's cost reason.
+    -- Parun.Engine.Resolve.Common.asEntrant alone fills it, for a RepeatIf's
+    -- condition and a ChosenCardFromAmong's filter; False everywhere else, and
     -- Parun.FilterPositionLintSpec keeps a card from asking it anywhere else.
-    hasEntryHost :: Bool,
+    canEnterBattlefield :: Bool,
     -- CR 111.1 / 111.6: is this candidate a token rather than a card? Read from
     -- Object.source (Parun.Engine.Game.isToken), never from a projection -- CR 111.3 makes
     -- a token's effect-defined characteristics equivalent to printed ones, so no
@@ -1372,7 +1371,7 @@ nobodyView =
       -- Effect.Search arm, whose candidates are cards in a library, a graveyard
       -- or a hand.
       canAttachToSubject = False,
-      hasEntryHost = False,
+      canEnterBattlefield = False,
       -- CR 111.1: a token represents a PERMANENT, and a player is not one.
       token = False,
       -- CR 108.2: nor is a player a card.
@@ -3994,8 +3993,8 @@ matches context view predicate = case predicate of
   -- CR 701.3a read from the candidate's side, computed by the caller that knows
   -- which host the instruction fixed. Vacuously False outside a search.
   Filter.CanAttachToSubject -> canAttachToSubject view
-  -- CR 303.4f, computed by the RepeatIf arm. Vacuously False outside one.
-  Filter.HasEntryHost -> hasEntryHost view
+  -- CR 608.2d, computed by Resolve.Common.asEntrant. Vacuously False elsewhere.
+  Filter.CanEnterBattlefield -> canEnterBattlefield view
   -- CR 205.2a read of the attach SUBJECT's host rather than of the candidate,
   -- filled by the caller that knows what is moving. Vacuously False outside an
   -- attach, where the set is empty.
@@ -4515,7 +4514,7 @@ manaValueThresholds predicate = case predicate of
   Filter.AttachedNoLaterThanSource -> []
   Filter.CanHostSubject -> []
   Filter.CanAttachToSubject -> []
-  Filter.HasEntryHost -> []
+  Filter.CanEnterBattlefield -> []
   Filter.HostOfSubjectHasCardType _ -> []
   Filter.IsCommander -> []
   Filter.IsToken -> []
@@ -4725,7 +4724,7 @@ statesAQuality predicate = case predicate of
   Filter.AttachedNoLaterThanSource -> True
   Filter.CanHostSubject -> True
   Filter.CanAttachToSubject -> True
-  Filter.HasEntryHost -> True
+  Filter.CanEnterBattlefield -> True
   -- True for the two atoms above's reason and not because it describes the
   -- candidate: it does not, and what CR 701.23b asks is only whether the
   -- predicate is trivially true, which no atom is. Unreachable from a search
@@ -4928,7 +4927,7 @@ readsSourceValues predicate = case predicate of
   Filter.AttachedNoLaterThanSource -> False
   Filter.CanHostSubject -> False
   Filter.CanAttachToSubject -> False
-  Filter.HasEntryHost -> False
+  Filter.CanEnterBattlefield -> False
   Filter.HostOfSubjectHasCardType _ -> False
   Filter.IsCommander -> False
   Filter.IsToken -> False
@@ -5087,7 +5086,7 @@ talliesWhatHappened predicate = case predicate of
   Filter.AttachedNoLaterThanSource {} -> False
   Filter.CanHostSubject {} -> False
   Filter.CanAttachToSubject {} -> False
-  Filter.HasEntryHost {} -> False
+  Filter.CanEnterBattlefield {} -> False
   Filter.HostOfSubjectHasCardType {} -> False
   Filter.IsCommander {} -> False
   Filter.IsToken {} -> False

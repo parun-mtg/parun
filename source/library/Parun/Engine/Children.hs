@@ -817,7 +817,7 @@ filterChildren children predicate = case predicate of
   Filter.AttachedNoLaterThanSource -> pure predicate
   Filter.CanHostSubject -> pure predicate
   Filter.CanAttachToSubject -> pure predicate
-  Filter.HasEntryHost -> pure predicate
+  Filter.CanEnterBattlefield -> pure predicate
   Filter.HostOfSubjectHasCardType _ -> pure predicate
   Filter.IsToken -> pure predicate
   Filter.IsCard -> pure predicate

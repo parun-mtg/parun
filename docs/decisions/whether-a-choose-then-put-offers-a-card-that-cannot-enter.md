@@ -6,9 +6,10 @@
 - **Rules**: CR 101.3, 608.2c, 608.2d; CR of 2026-11-06.
 - **Decision**: Yes. The choice is of a card of the named kind, and only the
   put is impossible (CR 101.3), as in Thieves' Auction's 2005 ruling
-  (`whether-thieves-auction-offers-an-aura-with-nothing-to-enchant.md`). A
-  put's own pick ("put a creature card from among them") still offers only
-  cards that can enter (CR 608.2d).
+  (`whether-thieves-auction-offers-an-aura-with-nothing-to-enchant.md`; that
+  card's 2004 ruling refuses it any other card that can't enter). A put's own
+  pick ("put a creature card from among them") still offers only cards that can
+  enter (CR 608.2d).
 - **Rejected**: Reading "and put it" into the choice, so a barred card is not
   offered and every revealed card goes on to the graveyard.
 - **Site**: the pick, a `BindObjects` made before the put, in

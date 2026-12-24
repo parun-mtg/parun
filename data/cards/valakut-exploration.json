@@ -175,8 +175,8 @@
                                     "type": "Members"
                                   },
                                   "filter": {
-                                    "type": "And",
-                                    "value": []
+                                    "type": "IsInZone",
+                                    "value": "Graveyard"
                                   },
                                   "scope": {
                                     "type": "OverBound",

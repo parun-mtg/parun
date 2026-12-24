@@ -77,19 +77,7 @@
                                     "value": "Exile"
                                   },
                                   {
-                                    "type": "Or",
-                                    "value": [
-                                      {
-                                        "type": "Not",
-                                        "value": {
-                                          "type": "HasSubtype",
-                                          "value": "Aura"
-                                        }
-                                      },
-                                      {
-                                        "type": "HasEntryHost"
-                                      }
-                                    ]
+                                    "type": "CanEnterBattlefield"
                                   }
                                 ]
                               },
@@ -128,8 +116,25 @@
                                         "value": "chooser"
                                       },
                                       "filter": {
-                                        "type": "IsInZone",
-                                        "value": "Exile"
+                                        "type": "And",
+                                        "value": [
+                                          {
+                                            "type": "IsInZone",
+                                            "value": "Exile"
+                                          },
+                                          {
+                                            "type": "Or",
+                                            "value": [
+                                              {
+                                                "type": "HasSubtype",
+                                                "value": "Aura"
+                                              },
+                                              {
+                                                "type": "CanEnterBattlefield"
+                                              }
+                                            ]
+                                          }
+                                        ]
                                       },
                                       "slot": "exiled"
                                     }

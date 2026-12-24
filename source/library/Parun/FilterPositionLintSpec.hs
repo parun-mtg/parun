@@ -827,7 +827,7 @@ readsSpellTargets predicate = case predicate of
   Filter.Type.AttachedNoLaterThanSource {} -> False
   Filter.Type.CanHostSubject {} -> False
   Filter.Type.CanAttachToSubject {} -> False
-  Filter.Type.HasEntryHost {} -> False
+  Filter.Type.CanEnterBattlefield {} -> False
   Filter.Type.HostOfSubjectHasCardType {} -> False
   Filter.Type.IsCommander {} -> False
   Filter.Type.IsToken {} -> False
@@ -1532,26 +1532,43 @@ canAttachToSubjectOffends card =
   let (framed, unframedCount) = canAttachToSubjectCounts card
    in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms canAttachToSubjectTag card
 
--- The CR 303.4f entry-host tag, spelled once.
-hasEntryHostTag :: Text.Text
-hasEntryHostTag = Text.pack "HasEntryHost"
+-- The CR 608.2d could-enter tag, spelled once.
+canEnterBattlefieldTag :: Text.Text
+canEnterBattlefieldTag = Text.pack "CanEnterBattlefield"
 
--- How many CR 303.4f entry-host atoms this card carries in a RepeatIf's
--- condition, and how many anywhere else. The second number is the offence.
-hasEntryHostCounts :: CardSpec.Surveyed -> (Int, Int)
-hasEntryHostCounts card
-  | CardSpec.surveyedAtoms hasEntryHostTag card == 0 = (0, 0)
-  | otherwise =
-      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms hasEntryHostTag f) (filter (\(framing, _) -> (framing == CardSpec.RepeatGateFramed) == wanted) (CardSpec.surveyedFilters card)))
-       in (total True, total False)
+-- How many atoms of this tag an encoding holds inside an
+-- ObjectRef.ChosenCardFromAmong's own filter, at any depth.
+chosenFromAmongAtoms :: Text.Text -> Value.Value -> Int
+chosenFromAmongAtoms tag value =
+  let here = do
+        Value.Object payload <- taggedValues (Text.pack "ChosenCardFromAmong") value
+        pair <- Object.unwrap payload
+        Monad.guard (String.unwrap (Pair.name pair) == Text.pack "filter")
+        pure (jsonAtoms tag (Pair.value pair))
+      below = case value of
+        Value.Array a -> Array.unwrap a
+        Value.Object o -> fmap Pair.value (Object.unwrap o)
+        Value.String _ -> []
+        Value.Null _ -> []
+        Value.Boolean _ -> []
+        Value.Number _ -> []
+   in Foldable.sum here + Foldable.sum (fmap (chosenFromAmongAtoms tag) below)
 
--- Filter.HasEntryHost is answerable only where the view fills it, which is
--- Parun.Engine.Resolve.Arms.Zones.repeatIf's condition; anywhere else it is a
--- silent False. canAttachToSubjectOffends' two offences.
-hasEntryHostOffends :: CardSpec.Surveyed -> Bool
-hasEntryHostOffends card =
-  let (framed, unframedCount) = hasEntryHostCounts card
-   in unframedCount /= 0 || framed + unframedCount /= CardSpec.surveyedAtoms hasEntryHostTag card
+-- How many could-enter atoms this card carries in a RepeatIf's condition or a
+-- ChosenCardFromAmong's own filter, and how many anywhere else. The second
+-- number is the offence.
+canEnterBattlefieldCounts :: CardSpec.Surveyed -> (Int, Int)
+canEnterBattlefieldCounts card =
+  let gates = Foldable.sum (fmap (\(framing, f) -> if framing == CardSpec.RepeatGateFramed then filterAtoms canEnterBattlefieldTag f else 0) (CardSpec.surveyedFilters card))
+      picks = CardSpec.surveyedWalk canEnterBattlefieldTag (chosenFromAmongAtoms canEnterBattlefieldTag) card
+      written = CardSpec.surveyedAtoms canEnterBattlefieldTag card
+      admitted = if written == 0 then 0 else gates + picks
+   in (admitted, written - admitted)
+
+-- Filter.CanEnterBattlefield is answerable only where the view fills it, by
+-- Parun.Engine.Resolve.Common.asEntrant; anywhere else it is a silent False.
+canEnterBattlefieldOffends :: CardSpec.Surveyed -> Bool
+canEnterBattlefieldOffends card = snd (canEnterBattlefieldCounts card) /= 0
 
 -- The CR 603.4 could-target tag, spelled once.
 couldBeTargetedByTag :: Text.Text
@@ -3299,18 +3316,18 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- nothing.
     let positions = Foldable.concatMap CardSpec.surveyedFilters (Foldable.concatMap snd pool)
     Spec.assertBool s (Foldable.length (filter ((== CardSpec.SearchFramed) . fst) positions) > 5) "the pool gives the accepted side search filters to be about"
-  -- CR 303.4f's entry host: answerable only in a RepeatIf's condition, whose
-  -- view repeatIf fills. See hasEntryHostOffends for the two offences.
-  Spec.it s "CR 303.4f no card asks HasEntryHost outside a RepeatIf's condition" $ do
-    let offenders = fmap fst (filter (Foldable.any hasEntryHostOffends . snd) pool)
-    Spec.assertEqWith s "the atom sits only in a RepeatIf's condition" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atom is framed by its RepeatIf" hasEntryHostCounts [("Thieves' Auction", 1)]
+  -- CR 608.2d's could-enter: answerable only in a RepeatIf's condition and a
+  -- ChosenCardFromAmong's own filter, whose views Common.asEntrant fills.
+  Spec.it s "CR 608.2d no card asks CanEnterBattlefield outside a RepeatIf's condition or a pick from among cards" $ do
+    let offenders = fmap fst (filter (Foldable.any canEnterBattlefieldOffends . snd) pool)
+    Spec.assertEqWith s "the atom sits only in a RepeatIf's condition or a pick from among cards" (fmap (S.nameOf . Printing.card) offenders) []
+    assertAuthors s registry pool "each author's atoms sit in its RepeatIf's condition and its pick" canEnterBattlefieldCounts [("Thieves' Auction", 2)]
     -- The lint's own proof: the same atom in a static restriction's affected set.
     auction <- S.printingOf s registry "Thieves' Auction"
     let face = S.combinedFace auction
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching Filter.Type.HasEntryHost) Nothing]}
-    Spec.assertBool s (hasEntryHostOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
-    Spec.assertEqWith s "counted outside the admitted position" (hasEntryHostCounts (CardSpec.survey restricted)) (1, 1)
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching Filter.Type.CanEnterBattlefield) Nothing]}
+    Spec.assertBool s (canEnterBattlefieldOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
+    Spec.assertEqWith s "counted outside the admitted position" (canEnterBattlefieldCounts (CardSpec.survey restricted)) (2, 1)
   -- CR 115.1's "could target": answerable only in an intervening "if" or an
   -- effect's ref, whose contexts framedByRetargets fills. See couldBeTargetedByOffends for the two
   -- offences.

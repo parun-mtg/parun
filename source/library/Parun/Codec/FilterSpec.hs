@@ -878,12 +878,12 @@ spec s = Spec.describe s "Parun.Codec.Filter" $ do
       codec
       Filter.CanAttachToSubject
       " {\"type\":\"CanAttachToSubject\"} "
-  Spec.it s "HasEntryHost" $
+  Spec.it s "CanEnterBattlefield" $
     CommonSpec.assertCodec
       s
       codec
-      Filter.HasEntryHost
-      " {\"type\":\"HasEntryHost\"} "
+      Filter.CanEnterBattlefield
+      " {\"type\":\"CanEnterBattlefield\"} "
   Spec.it s "HostOfSubjectHasCardType" $ do
     CommonSpec.assertCodec
       s
