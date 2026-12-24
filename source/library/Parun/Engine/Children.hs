@@ -4104,6 +4104,7 @@ sourcePlayerReads which = case which of
   SourcePlayer.Chosen -> Nothing
   SourcePlayer.LastChoseWord _ -> Nothing
   SourcePlayer.Defending -> Nothing
+  SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
 
 -- | A RuleAbilities' children (CR 613.11), row by row.

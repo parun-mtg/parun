@@ -47,6 +47,7 @@ exist and on an entry the index misses.
 - [Which face prices a granted madness or miracle cost](which-face-prices-a-granted-madness-or-miracle-cost.md)
 - [Who is the active player while a turn is skipped](who-is-the-active-player-while-a-turn-is-skipped.md)
 - [What "since your last turn ended" spans before your first turn](what-since-your-last-turn-ended-spans-before-your-first-turn.md)
+- [Whether a starting teammate is the starting player](whether-a-starting-teammate-is-the-starting-player.md)
 - [Whether a mulligan-time action can be repeated before declaring](whether-a-mulligan-time-action-can-be-repeated-before-declaring.md)
 - [Whether an added draw step on the first turn is skipped](whether-an-added-draw-step-on-the-first-turn-is-skipped.md)
 - [What a game does at a host limit](what-a-game-does-at-a-host-limit.md)

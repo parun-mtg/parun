@@ -654,9 +654,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> maybe False ((== Just team) . Player.eventTeam) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
-        -- CR 103.1: is that player the starting player? IsMonarch's arm down to the
-        -- arity argument -- there is exactly one starting player, so a disjunction over
-        -- the named seats and a sum over them agree on every board.
+        -- CR 103.1: is that player the starting player? IsMonarch's
+        -- disjunction over the named seats.
         --
         -- The head of GameState.seating, which CR 103.1's last sentence defines as
         -- the starting player's seat, and which that field is documented to be rotated
@@ -664,12 +663,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- left still answers with them -- the seat is the rule's subject, not who is
         -- still playing.
         --
+        -- Under the shared team turns option every player on that seat's team is one
+        -- (CR 103.1a, docs/decisions/whether-a-starting-teammate-is-the-starting-player.md).
+        --
         -- An EMPTY roster answers 0 rather than Nothing, IsMonarch's posture: there is
         -- no starting player, which is a number, and Nothing stays reserved for a
         -- reference that could not be resolved at all.
         Quantity.IsStartingPlayer ref -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> Maybe.listToMaybe (GameState.seating gs) == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Foldable.any (Turn.sharesTurn gs pid) (Maybe.listToMaybe (GameState.seating gs))) pids then 1 else 0)
         -- CR 102.1: is that player the active player? The two arms above's shape again,
         -- and the simplest of the three: TurnRegisters.activePlayer is a PlayerId rather
         -- than a Maybe, so there is no "no active player" board for this arm to have a
