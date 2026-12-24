@@ -115,7 +115,7 @@
                                     "type": "PlayersTurn",
                                     "value": {
                                       "type": "Relative",
-                                      "value": "You"
+                                      "value": "AnyPlayer"
                                     }
                                   }
                                 }

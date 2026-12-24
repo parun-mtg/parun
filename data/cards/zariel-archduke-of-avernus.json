@@ -234,10 +234,10 @@
                                 "name": "Zariel, Archduke of Avernus Emblem",
                                 "triggeredAbilities": [
                                   {
+                                    "checked": "OnTriggerOnly",
                                     "condition": {
                                       "type": "StepBegins",
                                       "value": {
-                                        "ordinal": 1,
                                         "phase": {
                                           "type": "Combat",
                                           "value": "EndOfCombat"
@@ -248,6 +248,22 @@
                                             "type": "Relative",
                                             "value": "You"
                                           }
+                                        }
+                                      }
+                                    },
+                                    "intervening": {
+                                      "type": "Compares",
+                                      "value": {
+                                        "comparison": "Exactly",
+                                        "measured": {
+                                          "type": "PhasesBegunThisTurn",
+                                          "value": {
+                                            "type": "CombatPhase"
+                                          }
+                                        },
+                                        "threshold": {
+                                          "type": "Literal",
+                                          "value": 1
                                         }
                                       }
                                     },
