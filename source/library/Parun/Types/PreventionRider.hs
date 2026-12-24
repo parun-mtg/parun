@@ -25,7 +25,7 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 -- chosen targets nor CR 109.5's "you" survive on the board. The same posture
 -- Parun.Types.ActiveReplacement.controller takes, and for the same reason.
 --
--- `targets` is the installing resolution's chosen map, snapshotted -- what makes
+-- `targets` is the installing resolution's legal map, snapshotted -- what makes
 -- "that creature" nameable turns later. A PRINTED ability chose no targets (CR
 -- 115.10a) and carries CR 113.7's reserved self slot there instead, which is what
 -- lets its rider say "it" (Protean Hydra); see Parun.Engine.Replacement

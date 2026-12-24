@@ -2123,18 +2123,24 @@ castableCopy caster original = do
         pure (Just copyId)
 
 -- CR 615.5: a shield's additional effect, baked with the installing
--- resolution's chosen targets, CR 109.5's "you", CR 113.7's source and what
+-- resolution's legal targets, CR 109.5's "you", CR 113.7's source and what
 -- it resolves as, and whether it is optional, the environment the rider runs
 -- in long after that resolution is gone. Nothing for a shield with no rider.
+--
+-- From `legal`: a target CR 608.2b dropped is not affected by the rider either,
+-- and legality is not checked again when the damage is prevented. The scenarios
+-- acolytes-reward-deals-nothing-to-a-second-target-illegal-as-it-resolved and
+-- acolytes-reward-still-deals-to-a-second-target-that-gained-hexproof-afterwards
+-- prove both.
 preventionRider :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe StackObjectKind.StackObjectKind -> RiderObligation.RiderObligation -> Seq.Seq (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Maybe PreventionRider.PreventionRider
-preventionRider chosen controller source kind obligation riderEffects =
+preventionRider legal controller source kind obligation riderEffects =
   if Seq.null riderEffects
     then Nothing
     else
       Just
         PreventionRider.MkPreventionRider
           { PreventionRider.effects = riderEffects,
-            PreventionRider.targets = chosen,
+            PreventionRider.targets = legal,
             PreventionRider.controller = controller,
             PreventionRider.source = source,
             PreventionRider.kind = kind,
@@ -2389,16 +2395,14 @@ liveClass legal resolving controller source gs =
 -- or unfilled target, which stores no continuous effect at all. A pattern naming
 -- no slot is returned unchanged, which is every producer but this one.
 --
--- Through Damage.damageRecipient so the baked id is tagged the way the damage
--- event will tag it (CR 120.1a); a slot holding something that can take no damage
--- drops out, and with it the effect.
+-- Through Damage.watchedRecipient, as a shield's recipient is.
 bakeDamagePatternRecipient :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> DamagePattern.DamagePattern -> [DamagePattern.DamagePattern]
 bakeDamagePatternRecipient legal resolving controller source gs pattern_ = case DamagePattern.boundRecipient pattern_ of
   Nothing -> [pattern_]
   Just slot ->
     fmap
       (\recipient -> pattern_ {DamagePattern.whichRecipient = Just recipient, DamagePattern.boundRecipient = Nothing})
-      (Maybe.mapMaybe (Damage.damageRecipient gs) (objectRefRecipients legal resolving controller source gs (ObjectRef.InSlot slot)))
+      (Maybe.mapMaybe (Damage.watchedRecipient gs) (objectRefRecipients legal resolving controller source gs (ObjectRef.InSlot slot)))
 
 -- CR 609.7a: choose the SOURCE a prevention or redirection effect names, and
 -- answer the pair installDamageRow bakes -- the printed properties beside the id
@@ -4485,13 +4489,10 @@ effectIsImpossible asked resolving source controller legal gs effect =
    in case effect of
         -- Every clause names recipients, none of which can be dealt damage now:
         -- Channel Harm's optional rider, its target gone or no longer a
-        -- creature since the shield was made (CR 120.1a, Damage.damageRecipient's
-        -- read of the object now, not of its tag from when it was targeted). A
-        -- player always takes damage, so one named keeps it possible.
+        -- creature since the shield was made (CR 120.1a). A player always takes
+        -- damage, so one named keeps it possible.
         Effect.DealDamage payload ->
-          let undamageable recipient = case Recipient.objectOf recipient of
-                Nothing -> False
-                Just oid -> Foldable.null (frozenAffected gs [oid]) || Maybe.isNothing (Damage.damageRecipient gs (Recipient.ToObject oid))
+          let undamageable = Maybe.isNothing . Damage.damageRecipient gs
               onlyUndamageable part =
                 let named = objectRefRecipients legal resolving controller source gs (DamagePart.ref part)
                  in not (Foldable.null named) && Foldable.all undamageable named

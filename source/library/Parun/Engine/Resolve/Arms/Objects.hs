@@ -1506,14 +1506,14 @@ laterPayment resolving source controller legal (LaterPayment.MkLaterPayment dura
               }
        in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.laterPayments = StoredEffects.laterPayments (GameState.stored g1) <> [row]}}
 
-preventNextDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventNextDamage.PreventNextDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-preventNextDamage resolving source controller legal chosen (PreventNextDamage.MkPreventNextDamage duration kind ref whatRecipient whoRecipient sourceFilter printedSource quantity riderEffects) = do
+preventNextDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventNextDamage.PreventNextDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+preventNextDamage resolving source controller legal (PreventNextDamage.MkPreventNextDamage duration kind ref whatRecipient whoRecipient sourceFilter printedSource quantity riderEffects) = do
   -- CR 615.3 / 615.7: install a floating prevention shield, consulted at the
   -- damage funnel until it is spent or the duration expires. Its own opcode
   -- rather than an Effect.Replace carrying a DamageR, because the pattern has
   -- to name the shielded permanent or player by id, which card data cannot.
-  -- Through Damage.damageRecipient, so the baked recipient is in the same
-  -- vocabulary a DamageEvent's target arrives in (CR 120.1a).
+  -- Through Damage.watchedRecipient, so a permanent that can be dealt no damage
+  -- now is shielded if it can be later.
   --
   -- ONE ROW PER NAMED RECIPIENT, which is CR 615.11: a shield over "each of a
   -- number of untargeted creatures" is a separate shield per creature, created
@@ -1530,13 +1530,13 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       describedRecipient = (whatRecipient, whoRecipient)
       described = Maybe.isJust whatRecipient || Maybe.isJust whoRecipient
-      recipients = Maybe.mapMaybe (Damage.damageRecipient gs) (foldMap (Common.objectRefRecipients legal resolving controller source gs) ref)
+      recipients = Maybe.mapMaybe (Damage.watchedRecipient gs) (foldMap (Common.objectRefRecipients legal resolving controller source gs) ref)
       -- The recipient each row this resolution installs bakes: one row naming
       -- nobody for a described shield, and one per named recipient otherwise.
       rows = if described then [Nothing] else fmap Just recipients
       -- CR 615.5: the additional effect, BAKED onto the row with this
-      -- resolution's chosen targets and CR 109.5's "you".
-      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) RiderObligation.Mandatory riderEffects
+      -- resolution's legal targets and CR 109.5's "you".
+      rider = Common.preventionRider legal controller source (Common.onStackKind resolving gs) RiderObligation.Mandatory riderEffects
       -- HOW MUCH, read once per row, so a named row is handed its recipient's
       -- part of CR 601.2d's division (Quantity.Share), DealDamage's posture. A
       -- target CR 608.2b found illegal has no row, so its part shields nobody:
@@ -1569,14 +1569,14 @@ preventNextDamage resolving source controller legal chosen (PreventNextDamage.Mk
         State.modify' $ \g0 ->
           Foldable.foldl' (\g (row, amount) -> Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind (DamageRewrite.PreventNext amount) False Uses.Unlimited rider printedSource describedRecipient g (row, sourceChoice)) g0 shields
 
-preventAllDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventAllDamage.PreventAllDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects riderObligation) = do
+preventAllDamage :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PreventAllDamage.PreventAllDamage (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+preventAllDamage resolving source controller legal (PreventAllDamage.MkPreventAllDamage duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects riderObligation) = do
   -- CR 615.1 / 615.3: one floating shield per object the ref names, with no
   -- amount to count down. PreventNextDamage's row but for its rewrite, hence
   -- the shared `installDamageRow`; CR 615.7's "reduced to 0" terminator does
   -- not exist here, so only the duration ends it. The recipient side goes
-  -- through Damage.damageRecipient for PreventNextDamage's reason (CR
-  -- 120.1a); the source side is an ObjectId and needs no such translation.
+  -- through Damage.watchedRecipient for PreventNextDamage's reason; the source
+  -- side is an ObjectId and needs no such reading.
   --
   -- ONE ROW ALTOGETHER for a card that DESCRIBES its recipients instead (Pack
   -- Leader's "to Dogs you control", Comeuppance's "to you and planeswalkers you
@@ -1594,7 +1594,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
       -- candidates are narrowed against this resolution's own slot bindings
       -- and CR 109.5's "you" rather than against an empty slot map.
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      recipients = Maybe.mapMaybe (Damage.damageRecipient gs) named
+      recipients = Maybe.mapMaybe (Damage.watchedRecipient gs) named
       -- The recipient each row this resolution installs bakes: one per named
       -- recipient, and one row naming nobody for a shield whose card names
       -- none -- a described one, or Pay No Heed's "prevent all damage a source
@@ -1605,7 +1605,7 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
       rows = maybe [Nothing] (const (fmap Just recipients)) ref
       -- CR 615.5's additional effect. With no amount to count down, "this way"
       -- is what THIS application prevented, which Prevention.amounts carries.
-      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) riderObligation riderEffects
+      rider = Common.preventionRider legal controller source (Common.onStackKind resolving gs) riderObligation riderEffects
   -- Which SIDE of the damage event the ref's objects sit on, and which
   -- question the source half of the row answers.
   case direction of
@@ -1656,8 +1656,8 @@ preventAllDamage resolving source controller legal chosen (PreventAllDamage.MkPr
           (Just _, Nothing) -> pure ()
           _ -> State.modify' $ \g0 -> Foldable.foldl' (Common.installDamageRow resolving legal (Filter.slotObjects context) controller source duration kind DamageRewrite.PreventAll False Uses.Unlimited rider printedSource (whatRecipient, whoRecipient)) g0 (fmap (\recipient -> (recipient, sourceChoice)) rows)
 
-nextDamageInstance :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NextDamageInstance.NextDamageInstance (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
-nextDamageInstance resolving source controller legal chosen (NextDamageInstance.MkNextDamageInstance duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects outcome) = do
+nextDamageInstance :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> NextDamageInstance.NextDamageInstance (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
+nextDamageInstance resolving source controller legal (NextDamageInstance.MkNextDamageInstance duration kind ref whatRecipient whoRecipient direction sourceFilter printedSource riderEffects outcome) = do
   -- CR 615.8: install a shield over ONE instance of damage from one source,
   -- chosen, targeted or described (CR 609.7b). Preventing it, the rewrite is PreventAll -- "regardless
   -- of how much damage that is", which is the whole event and never CR 615.7's
@@ -1687,11 +1687,11 @@ nextDamageInstance resolving source controller legal chosen (NextDamageInstance.
       describedRecipient = (whatRecipient, whoRecipient)
       described = Maybe.isJust whatRecipient || Maybe.isJust whoRecipient
       -- The recipient each DealtTo row bakes: nobody for a described shield.
-      rows = if described then [Nothing] else fmap Just (Maybe.mapMaybe (Damage.damageRecipient gs) named)
+      rows = if described then [Nothing] else fmap Just (Maybe.mapMaybe (Damage.watchedRecipient gs) named)
       -- CR 615.5's additional effect, run as part of the prevention rather
       -- than put on the stack: Reverse Damage's life, Deflecting Palm's damage
       -- back.
-      rider = Common.preventionRider chosen controller source (Common.onStackKind resolving gs) RiderObligation.Mandatory riderEffects
+      rider = Common.preventionRider legal controller source (Common.onStackKind resolving gs) RiderObligation.Mandatory riderEffects
       rewrite = case outcome of
         NextDamageOutcome.Prevented -> DamageRewrite.PreventAll
         -- CR 615.1's partial prevention of the one instance: Forcefield's
@@ -1734,7 +1734,7 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
   -- CR 614.9: install a floating redirection effect. BOTH sides are baked here,
   -- both being known only at resolution: `from` into
   -- DamagePattern.whichRecipient (whichSource beside DealtBy), the destination
-  -- into the rewrite, a recipient through Damage.damageRecipient (CR 120.1a).
+  -- into the rewrite, each recipient through Damage.watchedRecipient.
   -- The rule's own guard is re-asked at redirect time, in Event.apply, the
   -- destination being able to leave.
   --
@@ -1748,7 +1748,7 @@ redirectDamage resolving source controller legal (RedirectDamage.MkRedirectDamag
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       namedOf = Common.objectRefRecipients legal resolving controller source gs
-      recipientsOf = Maybe.mapMaybe (Damage.damageRecipient gs) . namedOf
+      recipientsOf = Maybe.mapMaybe (Damage.watchedRecipient gs) . namedOf
       -- Through effectContext rather than Filter.contextFor, for
       -- PreventAllDamage's reason: CR 609.7a's candidates are narrowed against
       -- this resolution's own slot bindings and CR 109.5's "you".

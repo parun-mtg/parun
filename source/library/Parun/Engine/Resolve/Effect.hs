@@ -875,10 +875,10 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.ChangeTargets payload -> Objects.changeTargets resolving source controller legal payload
   Effect.ArmDelayedTrigger payload -> Objects.armDelayedTrigger resolving source controller legal payload
   Effect.Replace payload -> Objects.replace resolving source controller legal payload
-  Effect.PreventNextDamage payload -> Objects.preventNextDamage resolving source controller legal chosen payload
+  Effect.PreventNextDamage payload -> Objects.preventNextDamage resolving source controller legal payload
   Effect.LaterPayment payload -> Objects.laterPayment resolving source controller legal payload
-  Effect.PreventAllDamage payload -> Objects.preventAllDamage resolving source controller legal chosen payload
-  Effect.NextDamageInstance payload -> Objects.nextDamageInstance resolving source controller legal chosen payload
+  Effect.PreventAllDamage payload -> Objects.preventAllDamage resolving source controller legal payload
+  Effect.NextDamageInstance payload -> Objects.nextDamageInstance resolving source controller legal payload
   Effect.RedirectDamage payload -> Objects.redirectDamage resolving source controller legal payload
   Effect.SkipPhase payload -> Objects.skipPhase resolving source controller legal payload
   Effect.AffectPlayers payload -> Objects.affectPlayers resolving source controller legal payload
@@ -1011,8 +1011,9 @@ runPreventionRiders runSubgame = do
 -- so this cannot clobber an outer amount.
 --
 -- `resolving` and `source` are both the rider's own source (CR 113.7). Every slot
--- the rider names is treated as a LEGAL target, CR 608.2b having been applied
--- when the installing spell resolved. Run as runRider says.
+-- the rider names is treated as a LEGAL target, Common.preventionRider having
+-- stored only those CR 608.2b left as the installing spell resolved. Run as
+-- runRider says.
 --
 -- An optional rider (PreventionRider.obligation) asks its controller before
 -- each run (CR 608.2d), unless its instructions cannot be carried out at all
