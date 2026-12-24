@@ -1821,7 +1821,7 @@ learn settle resolving source controller = Learn.learn settle controller resolvi
 -- An EMPTY LIBRARY cloaks nothing: CR 701.58a names a
 -- card, and CR 609.3 leaves the rest of the effect to do as much as it can.
 cloak :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Cloak.Type.Cloak -> Game.Type.Game ()
-cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who cards shuffled mSlot) = do
+cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who cards shuffled tapped mSlot) = do
   gs <- State.get
   let inApnapOrder ref = Common.apnapPlayersOf ref legal resolving source controller gs
   asked <- traverse (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) cards
@@ -1837,8 +1837,8 @@ cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who ca
         apart <- State.gets (oneLibrary ready)
         if apart || Foldable.length ready < 2
           then cloakEach cloaker ready
-          else Cloak.cloakTogether settle cloaker ready <* State.modify' Trigger.fileBoards
-      cloakEach cloaker = fmap Foldable.concat . traverse (\card -> State.gets (uncloaked card) >>= \ok -> if ok then Cloak.cloak settle cloaker card <* State.modify' Trigger.fileBoards else pure [])
+          else Cloak.cloakTogether settle tapped cloaker ready <* State.modify' Trigger.fileBoards
+      cloakEach cloaker = fmap Foldable.concat . traverse (\card -> State.gets (uncloaked card) >>= \ok -> if ok then Cloak.cloak settle tapped cloaker card <* State.modify' Trigger.fileBoards else pure [])
   cloaked <- Traversable.for (inApnapOrder who) $ \cloaker -> case ordered of
     Nothing -> State.gets (take 1 . Game.cardsIn Zone.Library cloaker) >>= cloakEach cloaker
     Just named -> cloakNamed cloaker named
