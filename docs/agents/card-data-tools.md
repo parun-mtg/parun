@@ -54,7 +54,8 @@ throughout. Rules only: the incidents behind them are in git history.
 - A card is read from its Oracle text before it is hand-written: `parun read
   CANDIDATES (NAME | @FILE | --set CODE)...`, CANDIDATES being the
   `candidates.jq` output. It writes only cards whose every passage is read,
-  and one way, naming every other on stderr with the passage it stopped at;
+  and one way, naming every other on stderr, a line for each passage not read
+  with `>>>` where it stops; `script/ingest/stops.sh` ranks those stops;
   `--out DIR` writes the pool's own cards too, for comparison. A count or a dry
   run passes `--no-sharing`, which skips wording the whole pool; one command
   reads every name on all cores, so never split the names. An accepted

@@ -15,6 +15,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Ord as Ord
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 
 -- | Text that says an @a@, given and changing an @s@: what the words so far
 -- have named. Both directions answer every reading, the preferred first, and
@@ -25,7 +26,7 @@ data Grammar s a = MkGrammar
     opens :: Opening,
     -- | The readings of a prefix of the text, which is in lower case, each with
     -- the rest of it.
-    parse :: s -> Text.Text -> [(a, s, Text.Text)],
+    parse :: s -> Text.Text -> Attempt.Attempt (a, s, Text.Text),
     -- | The wordings of a value, cased as they read in the middle of a sentence.
     render :: s -> a -> [(Text.Text, s)]
   }
@@ -55,10 +56,16 @@ followed first second = case first of
 
 -- | The readings of the whole text.
 readings :: Grammar s a -> s -> Text.Text -> [(a, s)]
-readings g s t = do
-  (a, s1, rest) <- parse g s t
-  Monad.guard (Text.null rest)
-  pure (a, s1)
+readings g s = fst . stopping g s
+
+-- | 'readings', and what is left of the text at the furthest place words, or the
+-- end of the text, were looked for: where text with no reading stops.
+stopping :: Grammar s a -> s -> Text.Text -> ([(a, s)], Text.Text)
+stopping g s t =
+  let tried = do
+        (a, s1, rest) <- parse g s t
+        Attempt.at rest (Monad.guard (Text.null rest) *> [(a, s1)])
+   in (Attempt.readings tried, Text.takeEnd (Attempt.left tried) t)
 
 -- | Exactly these words.
 word :: String -> Grammar s ()
@@ -67,7 +74,7 @@ word literal =
       lower = Text.toLower text
    in MkGrammar
         { opens = starting [literal],
-          parse = \s t -> foldMap (\rest -> [((), s, rest)]) (Text.stripPrefix lower t),
+          parse = \s t -> fmap (\rest -> ((), s, rest)) (Attempt.strip lower t),
           render = \s () -> [(text, s)]
         }
 
@@ -118,7 +125,7 @@ choice gs =
       rest = filter (maybe True fst . opens) gs
    in MkGrammar
         { opens = anyOf (fmap opens gs),
-          parse = \s t -> Foldable.concatMap (\g -> parse g s t) (maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t)),
+          parse = \s t -> Attempt.at t [] <> foldMap (\g -> parse g s t) (maybe rest (\(letter, _) -> Map.findWithDefault rest letter byLetter) (Text.uncons t)),
           render = \s a -> Foldable.concatMap (\g -> render g s a) gs
         }
 
@@ -126,7 +133,7 @@ choice gs =
 -- and each wording once, which would otherwise multiply with those of what
 -- comes after.
 distinct :: (Ord a, Ord s) => Grammar s a -> Grammar s a
-distinct g = MkGrammar {opens = opens g, parse = \s t -> ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
+distinct g = MkGrammar {opens = opens g, parse = \s t -> Attempt.among ListUtils.nubOrd (parse g s t), render = \s a -> ListUtils.nubOrd (render g s a)}
 
 -- | A grammar read and never written, for words another says better.
 heard :: Grammar s a -> Grammar s a
@@ -152,7 +159,7 @@ partials ways g =
     { opens = opens g,
       parse = \s t -> do
         (a, s1, rest) <- parse g s t
-        b <- Foldable.concatMap (\(make, _) -> foldMap pure (make a)) ways
+        b <- foldMap (\(make, _) -> foldMap pure (make a)) ways
         pure (b, s1, rest),
       render = \s b -> Foldable.concatMap (\(_, match) -> foldMap (render g s) (match b)) ways
     }
@@ -162,7 +169,7 @@ admitting :: (s -> a -> Bool) -> Grammar s a -> Grammar s a
 admitting admits g =
   MkGrammar
     { opens = opens g,
-      parse = \s t -> filter (\(a, _, _) -> admits s a) (parse g s t),
+      parse = \s t -> Monad.mfilter (\(a, _, _) -> admits s a) (parse g s t),
       render = \s a -> Monad.guard (admits s a) *> render g s a
     }
 
@@ -195,8 +202,8 @@ spelled entries =
    in MkGrammar
         { opens = starting (fmap (Text.unpack . fst) entries),
           parse = \s t -> do
-            (values, rest) <- take 1 (found t)
-            a <- values
+            (values, rest) <- Attempt.at t (take 1 (found t))
+            a <- Attempt.each values
             pure (a, s, rest),
           render = \s a -> fmap (\t -> (t, s)) (Map.findWithDefault [] a wordings)
         }
@@ -212,7 +219,7 @@ separated separator g =
                   ((), s1, t1) <- parse separator s t
                   parse (separated separator g) s1 t1
               )
-                <> [([], s, t)],
+                <> pure ([], s, t),
             render = \s as ->
               if Foldable.null as
                 then [(Text.empty, s)]
@@ -274,7 +281,7 @@ listedBy conjunctions g =
       spaced c = if comma c then c <> " " else " " <> c <> " "
       closing c = if comma c then c <> " " else ", " <> c <> " "
       lowered = Text.toLower . Text.pack
-      opening t = foldMap (\c -> foldMap pure (Text.stripPrefix (lowered c) t))
+      opening t = foldMap (\c -> Attempt.strip (lowered c) t)
       -- The items so far, last first, each prefix of the text read once.
       from s t as =
         let final literal = do
@@ -282,11 +289,11 @@ listedBy conjunctions g =
               (a, s1, end) <- parse g s rest
               pure (reverse (a : as), s1, end)
             more = do
-              rest <- foldMap pure (Text.stripPrefix (Text.pack ", ") t)
+              rest <- Attempt.strip (Text.pack ", ") t
               (a, s1, end) <- parse g s rest
               from s1 end (a : as)
          in case as of
-              [_] -> more <> final spaced <> [(as, s, t)]
+              [_] -> more <> final spaced <> pure (as, s, t)
               _ -> final closing <> more
    in MkGrammar
         { opens = opens g,
@@ -315,7 +322,8 @@ digits =
     { opens = starting (fmap show [0 .. 9 :: Int]),
       parse = \s t ->
         let (number, rest) = Text.span Char.isDigit t
-         in Monad.guard (not (Text.null number) && (number == Text.pack "0" || not (Text.isPrefixOf (Text.pack "0") number)))
-              *> [(Text.foldl' (\n c -> n * 10 + toInteger (Char.digitToInt c)) 0 number, s, rest)],
+         in Attempt.at t $
+              Monad.guard (not (Text.null number) && (number == Text.pack "0" || not (Text.isPrefixOf (Text.pack "0") number)))
+                *> [(Text.foldl' (\n c -> n * 10 + toInteger (Char.digitToInt c)) 0 number, s, rest)],
       render = \s n -> Monad.guard (n >= 0) *> [(Text.pack (show n), s)]
     }

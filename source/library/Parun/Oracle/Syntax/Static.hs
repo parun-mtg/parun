@@ -18,6 +18,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -684,7 +685,7 @@ host =
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.starting (fmap Text.unpack openings),
           Grammar.parse = \s t -> do
-            rest <- foldMap (\w -> foldMap pure (Text.stripPrefix w t)) openings
+            rest <- foldMap (\w -> Attempt.strip w t) openings
             Grammar.parse described s rest,
           Grammar.render = \s f -> do
             named <- take 1 (filter (\w -> Foldable.any (Text.isPrefixOf w) (Scope.host s)) openings)

@@ -24,6 +24,7 @@ import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.SharedAmount as SharedAmount
+import qualified Parun.Oracle.Syntax.Attempt as Attempt
 import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
@@ -724,7 +725,7 @@ picking g make =
             (i, n) <- foldMap pure (Scope.picked s)
             (choices, after, rest) <- Grammar.parse options s t
             Monad.guard (List.genericLength choices == n)
-            kind <- take 1 (List.genericDrop i choices)
+            kind <- Attempt.each (take 1 (List.genericDrop i choices))
             pure (fmap make kind, after, rest),
           Grammar.render = \s es -> do
             Monad.guard (Foldable.elem es (fmap (fmap make) (Scope.offered s)))
@@ -1050,7 +1051,7 @@ units place =
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
    in [ MkUnit {size = 1, bare = True, closing = False, grammar = only plain},
         MkUnit {size = 1, bare = False, closing = False, grammar = only optional},
-        MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Grammar.parse gated s t)) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
+        MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
         MkUnit {size = 1, bare = False, closing = False, grammar = only gated},
         MkUnit {size = 1, bare = False, closing = True, grammar = only reflexive},
         MkUnit {size = 1, bare = False, closing = False, grammar = only unless},
@@ -1155,10 +1156,10 @@ ofMana =
   let whole = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory
       parsing s t = do
         Monad.guard (Foldable.any (\w -> Text.isInfixOf (Text.pack w) t) ["} or {", "}, or {", "} or one mana of the chosen color"])
-        n <- [2 .. 5]
+        n <- Attempt.each [2 .. 5]
         let reading i = Grammar.parse mode s {Scope.picked = Just (i, n)} t
         (first, after, rest) <- reading 0
-        others <- traverse (take 1 . Foldable.concatMap (\(m, _, end) -> Monad.guard (end == rest) *> [m]) . reading) [1 .. n - 1]
+        others <- traverse (Attempt.among (take 1 . Foldable.concatMap (\(m, _, end) -> Monad.guard (end == rest) *> [m])) . reading) [1 .. n - 1]
         pure (whole (first : others), after {Scope.picked = Nothing}, rest)
       kinds m = foldMap (takeWhile (not . Foldable.null) . fmap symbolOf . Foldable.toList . Clause.effects) (take 1 (Foldable.toList (Mode.clauses m)))
       symbolOf e = case e of
@@ -1175,7 +1176,7 @@ ofMana =
             Monad.guard (Foldable.length modes > 1 && m == whole modes)
             (t, after) <- foldMap (Grammar.render mode s {Scope.offered = fmap (Foldable.concat . kinds) modes}) (take 1 modes)
             -- Only the first mode is written, so the rest must be read out of it.
-            Monad.guard (Foldable.any (\(read_, _, rest) -> read_ == m && Text.null rest) (parsing s (Text.toLower t)))
+            Monad.guard (Foldable.any (\(read_, _, rest) -> read_ == m && Text.null rest) (Attempt.readings (parsing s (Text.toLower t))))
             pure (t, after {Scope.offered = []})
         }
 
@@ -1198,16 +1199,16 @@ chosen =
       among s =
         let restored after = s {Scope.supply = Scope.supply after}
          in \t -> do
-              rest <- foldMap pure (Text.stripPrefix (Text.pack "\8226 ") t)
+              rest <- Attempt.strip (Text.pack "\8226 ") t
               (m, after, end) <- Grammar.parse mode s rest
               case Text.stripPrefix (Text.pack " ") end of
                 Just next | Text.isPrefixOf (Text.pack "\8226 ") next -> fmap (\(ms, final, last_) -> (m : ms, final, last_)) (among (restored after) next)
-                _ -> [([m], restored after, end)]
+                _ -> pure ([m], restored after, end)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.anything,
           Grammar.parse = \s t -> do
-            (header, memory, select) <- headers
-            rest <- foldMap pure (Text.stripPrefix header t)
+            (header, memory, select) <- Attempt.each headers
+            rest <- Attempt.strip header t
             (modes, after, end) <- among s rest
             selection <- foldMap pure (select (List.genericLength modes))
             pure (payload selection memory modes, after, end),

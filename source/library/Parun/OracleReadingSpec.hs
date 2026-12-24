@@ -12,6 +12,7 @@ import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
@@ -31,6 +32,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
@@ -478,7 +480,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   Spec.it s "reads a cost for targets as of those the spell chooses" $ do
     let sorcery text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Sorcery) []) Nothing Nothing Map.empty
         costs text = fmap (Foldable.concatMap (\f -> fmap Pricing.counted (CastingCosts.costReductions (Face.castingCosts f)) <> fmap Just (Foldable.concatMap (Map.keys . Mode.targetSlots) (Modal.modes (Face.spell f)))) . Card.faces) (Reading.card [(sorcery text, Nothing, Nothing)])
-        refused = Left (Text.pack "text: a cost for targets the spell does not choose")
+        refused = Left (NonEmpty.singleton (Text.pack "text: a cost for targets the spell does not choose"))
         slot = Just (SlotName.MkSlotName (Text.pack "target"))
     Spec.assertEqWith s "one slot" (costs "This spell costs {1} more to cast for each target beyond the first.\nDestroy any number of target creatures.") (Right [slot, slot])
     Spec.assertEqWith s "none" (costs "This spell costs {1} more to cast for each target beyond the first.\nDraw a card.") refused
@@ -518,7 +520,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         face = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just text) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.singleton CardType.Creature) []) Nothing Nothing Map.empty
         number = Just (Text.pack "1")
     case Reading.card [(face, number, number)] of
-      Left why -> Spec.assertBool s False (Text.unpack why)
+      Left why -> Spec.assertBool s False (show why)
       Right card -> do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
@@ -563,20 +565,41 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
           [Destroy.ref d]
     Spec.assertEq s refs [ObjectRef.InSlot Target.becameSlot]
 
+  -- The furthest place any words were looked for, whichever reading got there.
+  Spec.it s "says where text with no reading stops" $ do
+    Foldable.for_
+      [ ("win a coin toss.", "win a coin toss."),
+        ("when ~ enters, win a coin toss.", "win a coin toss."),
+        ("destroy target creature with a hat.", "a hat."),
+        ("{t}: draw a card. win a coin toss.", "win a coin toss."),
+        ("choose one \8212 \8226 draw a card. \8226 win a coin toss.", "win a coin toss."),
+        -- What is missing is the period.
+        ("draw a card", "")
+      ]
+      (\(text, rest) -> Spec.assertEqWith s text (Ability.stopping Scope.empty [] (Text.pack text)) ([], Text.pack rest))
+    -- Grammars small enough that nothing else looks at the same place.
+    let stop g = Text.unpack . snd . Grammar.stopping g () . Text.pack
+    Spec.assertEqWith s "a letter no choice opens with" (stop (Grammar.before "draw " (Grammar.choice [Grammar.word "a card", Grammar.word "two cards"])) "draw cards") "cards"
+    Spec.assertEqWith s "words after a whole reading" (stop (Grammar.word "draw a card") "draw a card twice") " twice"
+
   Spec.it s "reads no card with something left unread" $ do
     let alone types text = Oracle.Face.bare (CardName.MkCardName (Text.pack "X")) (Just (Text.pack text)) Nothing Set.empty (TypeLine.MkTypeLine Set.empty (Set.fromList types) []) Nothing Nothing Map.empty
-        refused types power text = either Just (const Nothing) (Reading.card [(alone types text, fmap Text.pack power, Nothing)])
-    Spec.assertEqWith s "a passage not read" (refused [CardType.Instant] Nothing "Draw a card.\nWin a coin toss.") (Just (Text.pack "not read: draw a card. win a coin toss."))
-    Spec.assertEqWith s "a loyalty the record lacks" (refused [CardType.Planeswalker] Nothing "") (Just (Text.pack "type: loyalty or defense"))
-    Spec.assertEqWith s "text a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nFlying") (Just (Text.pack "text: a level, a station symbol or a solution"))
-    Spec.assertEqWith s "a star nothing defines" (refused [CardType.Creature] (Just "*") "Flying") (Just (Text.pack "power/toughness: a star no ability defines, or a number one does"))
-    Spec.assertEqWith s "a spell's instructions on a permanent" (refused [CardType.Artifact] Nothing "Draw a card.") (Just (Text.pack "text: an ability a card of its types does not have"))
-    Spec.assertEqWith s "a static ability on a spell" (refused [CardType.Sorcery] Nothing "Creatures you control get +1/+1.") (Just (Text.pack "text: an ability a card of its types does not have"))
-    Spec.assertEqWith s "text overload changes" (refused [CardType.Sorcery] Nothing "Target player discards two cards.\nOverload {1}{B}") (Just (Text.pack "text: overload changes it"))
+        refused types power text = either Foldable.toList (const []) (Reading.card [(alone types text, fmap Text.pack power, Nothing)])
+    Spec.assertEqWith s "a passage not read" (refused [CardType.Instant] Nothing "Draw a card.\nWin a coin toss.") [Text.pack "not read: draw a card. >>>win a coin toss."]
+    Spec.assertEqWith s "a loyalty the record lacks" (refused [CardType.Planeswalker] Nothing "") [Text.pack "type: loyalty or defense"]
+    Spec.assertEqWith s "text a level qualifies" (refused [CardType.Creature] Nothing "LEVEL 1-4\n2/2\nFlying") [Text.pack "text: a level, a station symbol or a solution"]
+    Spec.assertEqWith s "a star nothing defines" (refused [CardType.Creature] (Just "*") "Flying") [Text.pack "power/toughness: a star no ability defines, or a number one does"]
+    Spec.assertEqWith s "a spell's instructions on a permanent" (refused [CardType.Artifact] Nothing "Draw a card.") [Text.pack "text: an ability a card of its types does not have"]
+    Spec.assertEqWith s "a static ability on a spell" (refused [CardType.Sorcery] Nothing "Creatures you control get +1/+1.") [Text.pack "text: an ability a card of its types does not have"]
+    Spec.assertEqWith s "text overload changes" (refused [CardType.Sorcery] Nothing "Target player discards two cards.\nOverload {1}{B}") [Text.pack "text: overload changes it"]
+    Spec.assertEqWith s "every passage not read" (refused [CardType.Creature] Nothing "Win a coin toss.\nFlying\nWhen X dies, win a coin toss.") [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: when ~ dies, >>>win a coin toss."]
+    let own = (alone [CardType.Creature] "Win a coin toss.", Nothing, Nothing)
+        spell = (alone [CardType.Sorcery] "Lose a coin toss.", Nothing, Nothing)
+    Spec.assertEqWith s "on every face" (either Foldable.toList (const []) (Reading.card [own, spell])) [Text.pack "not read: >>>win a coin toss.", Text.pack "not read: >>>lose a coin toss."]
     let flying = Ability.Keywords [Keyword.Flying]
         haste = Ability.Keywords [Keyword.Haste]
-    Spec.assertEqWith s "a passage read two ways" (Reading.one (Text.pack "x", [flying, haste])) (Left (Text.pack "read two ways: x"))
-    Spec.assertEqWith s "one meaning read twice" (Reading.one (Text.pack "x", [flying, flying])) (Right flying)
+    Spec.assertEqWith s "a passage read two ways" (Reading.one ((Text.pack "x", [flying, haste]), Text.empty)) (Left (Text.pack "read two ways: x"))
+    Spec.assertEqWith s "one meaning read twice" (Reading.one ((Text.pack "x", [flying, flying]), Text.empty)) (Right flying)
 
 -- | What is printed on a face, as 'Ingest.printed' gives it.
 printed :: Face.Face Card.Card -> (Face.Face Card.Card, Maybe Text.Text, Maybe Text.Text)
