@@ -924,9 +924,9 @@ removalAdmitted admits removal = case admits of
 --   Devoted Assistant's grant), which only eventTriggers' look-back offers.
 -- - Matching reads its Filter off CR 608.2h's last known information: the card
 --   is no longer in the zone it left by the time CR 603.10 checks. A bearer
---   absent from the board sees the move only where all players could see it
---   (Moved.seenLeaving), CR 603.10a's look-back reaching such a move only then
---   (standsThrough). Parun.LeavesTriggerSpec's "CR 603.10a an exiled Kithkin
+--   that did not stand through the move (standsThrough) sees it only where all
+--   players could see it (Moved.seenLeaving), CR 603.10a's look-back reaching
+--   such a move only then. Parun.LeavesTriggerSpec's "CR 603.10a an exiled Kithkin
 --   Brinefarer" cases are the proof.
 --
 -- The turn comes from the GAME STATE: no characteristic of the departing card
@@ -939,11 +939,11 @@ removalAdmitted admits removal = case admits of
 -- leaving with its owner is no such crossing (Game.leftItsZone).
 --
 -- Batching is not read here, `leaves`' reason.
-leavesZone :: Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
-leavesZone before board atEvent gs bearer you admitsTurn t event =
+leavesZone :: Bool -> Maybe GameState.GameState -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (LeavesZoneTrigger.LeavesZoneTrigger -> Bool) -> LeavesZoneTrigger.LeavesZoneTrigger -> GameEvent.GameEvent -> Bool
+leavesZone delayed before board atEvent gs bearer you admitsTurn t event =
   let seen revealed = case LeavesZoneTrigger.card t of
         ActingPermanent.Self -> True
-        ActingPermanent.Matching _ -> standsThrough board atEvent bearer || revealed
+        ActingPermanent.Matching _ -> standsThrough delayed board atEvent bearer || revealed
    in case event of
         GameEvent.Moved m
           | ZoneChange.from (Moved.change m) == LeavesZoneTrigger.from t,
@@ -1002,7 +1002,10 @@ leavesZone before board atEvent gs bearer you admitsTurn t event =
 -- battlefield: by CR 603.10's first sentence the bearer is not among the
 -- objects that exist immediately after the event, though eventTriggers offers
 -- it its own move, and `Not IsSource` (Planar Void's "another") cannot exclude
--- it, CR 400.7 having minted the arrival a fresh id.
+-- it, CR 400.7 having minted the arrival a fresh id. A `delayed` ability sees
+-- both, its bearer being only its source (CR 603.7e): scenario
+-- cr-603-7e-duskmantle-guildmages-life-loss-counts-the-guildmage-itself proves
+-- the second.
 --
 -- "For the first time each turn" narrows the EVENT (Parun.Types.TriggerFrequency):
 -- the turn's first arrival in the zones and of the card the trigger names,
@@ -1011,8 +1014,8 @@ leavesZone before board atEvent gs bearer you admitsTurn t event =
 -- proves it.
 --
 -- Batching is not read here, `leaves`' reason.
-putIntoZone :: Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent.GameEvent -> Bool
-putIntoZone context board atEvent before groupEvents gs bearer you admitsTurn t event =
+putIntoZone :: Bool -> Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent.GameEvent -> Bool
+putIntoZone delayed context board atEvent before groupEvents gs bearer you admitsTurn t event =
   let origins = PutIntoZoneTrigger.from t
       reaches duringResolution zc =
         ZoneChange.to zc == PutIntoZoneTrigger.to t
@@ -1038,8 +1041,8 @@ putIntoZone context board atEvent before groupEvents gs bearer you admitsTurn t 
       witnessed revealed zc = case PutIntoZoneTrigger.card t of
         ActingPermanent.Self -> True
         ActingPermanent.Matching _ ->
-          (standsThrough board atEvent bearer || revealed)
-            && (putIntoZoneLooksBack t || ZoneChange.departed zc /= bearer)
+          (standsThrough delayed board atEvent bearer || revealed)
+            && (delayed || putIntoZoneLooksBack t || ZoneChange.departed zc /= bearer)
       arrives logged = case logged of
         GameEvent.Moved m -> reaches (Moved.duringResolution m) (Moved.change m)
         GameEvent.CardArrived zc -> reaches False zc
@@ -1052,13 +1055,21 @@ putIntoZone context board atEvent before groupEvents gs bearer you admitsTurn t 
         TriggerFrequency.EveryTime -> True
         TriggerFrequency.FirstTimeEachTurn -> firstThisTurn arrives groupEvents event atEvent
 
--- CR 603.10 / 113.6p: did the bearer stand through the event -- on the board
--- immediately after it, or in the command zone of `atEvent`, the game filed
--- after it, with abilities that function there (PlayerEffect.commandCarrier)?
+-- CR 603.10 / 113.6: did the bearer stand through the event -- on the board
+-- immediately after it, or in another zone of `atEvent`, the game filed after
+-- it? Whether its ability functions in that zone is the gather's question
+-- (Event.Trigger.functionsIn), which offers no bearer from a zone it doesn't.
 -- data/scenarios/planechase/the-dark-barony-sees-a-discarded-nonblack-card.json
--- is the proof of the second.
-standsThrough :: Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Bool
-standsThrough board atEvent bearer = Map.member bearer board || PlayerEffect.commandCarrier bearer atEvent
+-- proves the command zone, and
+-- data/scenarios/nihilith-loses-a-time-counter-for-each-card-an-opponent-discards-or-mills.json
+-- exile.
+--
+-- CR 603.7e: a `delayed` ability only has the bearer for its source, so it
+-- sees the event wherever that is.
+-- data/scenarios/cr-603-7e-duskmantle-guildmages-life-loss-outlives-the-guildmage.json
+-- proves it.
+standsThrough :: Bool -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> ObjectId.ObjectId -> Bool
+standsThrough delayed board atEvent bearer = delayed || Map.member bearer board || Foldable.any (/= Zone.Battlefield) (Game.zoneOf bearer atEvent)
 
 -- CR 603.10a's third and fourth families for a card leaving a zone: a card
 -- leaving a graveyard, or one put into a hand or library (CR 400.2's hidden
@@ -1792,8 +1803,8 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           blocks bearerContext board atEvent gs t event
             && maybe True (Condition.holds (Projection.viewWithLastKnownAnywhere atEvent) bearerContext atEvent bearer) (BlockTrigger.while t)
         TriggerCondition.Leaves t -> leaves bindings bearerContext beforeEvent gs bearer you t event
-        TriggerCondition.LeavesZone t -> leavesZone beforeEvent board atEvent gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
-        TriggerCondition.PutIntoZone t -> putIntoZone bearerContext board atEvent beforeEvent groupEvents gs bearer you (admitsTurn . PutIntoZoneTrigger.scope) t event
+        TriggerCondition.LeavesZone t -> leavesZone (Maybe.isJust frozen) beforeEvent board atEvent gs bearer you (admitsTurn . LeavesZoneTrigger.scope) t event
+        TriggerCondition.PutIntoZone t -> putIntoZone (Maybe.isJust frozen) bearerContext board atEvent beforeEvent groupEvents gs bearer you (admitsTurn . PutIntoZoneTrigger.scope) t event
         -- CR 603.2c's batch reading of DealsDamage's damage to a player (Pia Nalaar,
         -- Chief Mechanic's "whenever ONE OR MORE artifact creatures you control deal
         -- combat damage to a player"), delegated because which
