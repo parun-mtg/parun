@@ -3429,8 +3429,9 @@ namedGrantedActivationCriteria face = Set.unions (fmap grantedActivationCriteria
 
 -- Every AbilityName a face narrows to through ActivationCriteria.whichAbility:
 -- a printed cost modifier's, Sanctum of Tranquil Light's "this ability costs {1}
--- less", and an activated ability's clause condition's count, Initiates of the
--- Ebon Hand's "this ability has been activated four or more times".
+-- less", and a count in an activated ability's clause condition, Initiates of
+-- the Ebon Hand's "this ability has been activated four or more times", or in
+-- its restriction, Withering Wisps' "no more times each turn than".
 namedActivationCriteria :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
 namedActivationCriteria face =
   Set.fromList
@@ -3442,7 +3443,7 @@ namedActivationCriteria face =
       )
         <> do
           ability <- Face.activatedAbilities face
-          Condition.Type.Compares compares <- CardSpec.modalClauseConditions (ActivatedAbility.modal ability)
+          Condition.Type.Compares compares <- CardSpec.modalClauseConditions (ActivatedAbility.modal ability) <> Foldable.concatMap CardSpec.restrictionConditions (ActivatedAbility.restrictions ability)
           Quantity.Type.ActivationsThisTurn tally <- [Compares.measured compares]
           Just name <- [ActivationCriteria.whichAbility (ActivationsThisTurn.criteria tally)]
           pure name

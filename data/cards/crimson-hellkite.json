@@ -53,12 +53,15 @@
           },
           "restrictions": [
             {
-              "type": "SpendOnly",
+              "type": "SpendOnlyOnX",
               "value": {
-                "type": "OfType",
+                "type": "EachAs",
                 "value": {
-                  "type": "Colored",
-                  "value": "Red"
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Red"
+                  }
                 }
               }
             }

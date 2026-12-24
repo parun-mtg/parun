@@ -511,9 +511,9 @@ rewriteCastingRestriction pairs restriction = case restriction of
   CastingRestriction.NotDuringFirstTurns _ -> restriction
   CastingRestriction.OnlyFrom _ -> restriction
 
--- CR 612.2 over "spend only black mana on X", whose colour words the
--- confinement holds as a symbol. A mana symbol a card prints is no word, and
--- never comes here.
+-- CR 612.2 over "spend only black mana on X", a spell's or an activation's,
+-- whose colour words the confinement holds as a symbol. A mana symbol a card
+-- prints is no word, and never comes here.
 rewriteXConfinement :: [(TextWord.TextWord, TextWord.TextWord)] -> XConfinement.XConfinement -> XConfinement.XConfinement
 rewriteXConfinement pairs confinement = case confinement of
   XConfinement.OneOfEachColor -> confinement
@@ -873,6 +873,7 @@ permissionRewrites pairs =
       Children.permissionCost = Identity.Identity . WordSwap.rewriteComponent pairs,
       Children.permissionTurn = pure,
       Children.permissionMana = Identity.Identity . rewriteManaSpecification pairs,
+      Children.permissionConfinement = Identity.Identity . rewriteXConfinement pairs,
       Children.permissionLooksBack = const (pure ())
     }
 
@@ -913,15 +914,14 @@ rewriteCondition pairs =
 
 -- CR 612.1 through ONE clause of an activated ability's CR 602.5 "activate only
 -- ..." rider, which is printed text like the rest of the ability. Only the
--- board condition and SpendOnly's printed colour hold a word -- every other arm
--- names a phase, a turn, the combat record, or a count of activations, and CR
--- 612.1's swap finds nothing in one to act on.
+-- board condition and the printed colours of SpendOnly and SpendOnlyOnX hold a
+-- word -- every other arm names a phase, a turn, the combat record, or a count
+-- of activations, and CR 612.1's swap finds nothing in one to act on.
 rewriteRestriction :: [(TextWord.TextWord, TextWord.TextWord)] -> ActivationRestriction.ActivationRestriction -> ActivationRestriction.ActivationRestriction
 rewriteRestriction pairs = Identity.runIdentity . Children.activationRestrictionChildren (permissionRewrites pairs)
 
--- CR 612.2 over a printed colour of mana (Crimson Hellkite's "Spend only red
--- mana"); a regression fence, no test changing its text. Colorless names no
--- colour (CR 105.1), so it stays.
+-- CR 612.2 over a printed colour of mana; a regression fence, no test changing
+-- its text. Colorless names no colour (CR 105.1), so it stays.
 rewriteManaSpecification :: [(TextWord.TextWord, TextWord.TextWord)] -> ManaSpecification.ManaSpecification -> ManaSpecification.ManaSpecification
 rewriteManaSpecification pairs specified = case specified of
   ManaSpecification.AnyMana -> specified

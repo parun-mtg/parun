@@ -8,6 +8,7 @@ import qualified Parun.Codec.DuringPhase as DuringPhase
 import qualified Parun.Codec.ManaSpecification as ManaSpecification
 import qualified Parun.Codec.Phase as Phase
 import qualified Parun.Codec.TurnScope as TurnScope
+import qualified Parun.Codec.XConfinement as XConfinement
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -36,7 +37,8 @@ codec =
       Arm.payload "TimesEachTurn" Common.natural ActivationRestriction.TimesEachTurn (\x -> case x of ActivationRestriction.TimesEachTurn y -> Just y; _ -> Nothing),
       Arm.nullary "DuringThrow" ActivationRestriction.DuringThrow,
       Arm.nullary "InstantSpeed" ActivationRestriction.InstantSpeed,
-      Arm.payload "SpendOnly" ManaSpecification.codec ActivationRestriction.SpendOnly (\x -> case x of ActivationRestriction.SpendOnly y -> Just y; _ -> Nothing)
+      Arm.payload "SpendOnly" ManaSpecification.codec ActivationRestriction.SpendOnly (\x -> case x of ActivationRestriction.SpendOnly y -> Just y; _ -> Nothing),
+      Arm.payload "SpendOnlyOnX" XConfinement.codec ActivationRestriction.SpendOnlyOnX (\x -> case x of ActivationRestriction.SpendOnlyOnX y -> Just y; _ -> Nothing)
     ]
 
 tagOf :: ActivationRestriction.ActivationRestriction -> String
@@ -54,3 +56,4 @@ tagOf x = case x of
   ActivationRestriction.DuringThrow {} -> "DuringThrow"
   ActivationRestriction.InstantSpeed {} -> "InstantSpeed"
   ActivationRestriction.SpendOnly {} -> "SpendOnly"
+  ActivationRestriction.SpendOnlyOnX {} -> "SpendOnlyOnX"

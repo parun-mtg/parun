@@ -2537,7 +2537,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       gathered = Cost.activationAdjustments Set.empty (AbilityWasActivated.facts activation) pid oid before
       paying = Cost.announcing cost (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   State.modify' (Event.nowActivating activation)
-  announced <- Cost.announceNonManaActivation paying pid oid ability gathered before cost
+  announced <- Cost.announceNonManaActivation paying 0 pid oid ability gathered before cost
   adjustments <- Cost.announceReductions pid oid before announced gathered
   (payment, _) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of

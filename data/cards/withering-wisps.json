@@ -61,6 +61,7 @@
               }
             ]
           },
+          "name": "ping",
           "restrictions": [
             {
               "type": "OnlyIf",
@@ -75,7 +76,9 @@
                         "type": "Relative",
                         "value": "AnyPlayer"
                       },
-                      "criteria": {},
+                      "criteria": {
+                        "whichAbility": "ping"
+                      },
                       "source": {
                         "type": "IsSource"
                       }

@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -18,6 +19,8 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.ManaSpecification as ManaSpecification
+import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -25,6 +28,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -172,4 +176,11 @@ spec s = Spec.describe s "Parun.Codec.ActivationRestriction" $ do
       ActivationRestriction.codec
       (ActivationRestriction.SpendOnly ManaSpecification.ChosenColor)
       " {\"type\":\"SpendOnly\",\"value\":{\"type\":\"ChosenColor\"}} "
+  -- Crypt Rats' "Spend only black mana on X".
+  Spec.it s "SpendOnlyOnX" $
+    CommonSpec.assertCodec
+      s
+      ActivationRestriction.codec
+      (ActivationRestriction.SpendOnlyOnX (XConfinement.EachAs (ManaSymbol.OfType (ManaType.Colored Color.Black))))
+      " {\"type\":\"SpendOnlyOnX\",\"value\":{\"type\":\"EachAs\",\"value\":{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ActivationRestriction.codec

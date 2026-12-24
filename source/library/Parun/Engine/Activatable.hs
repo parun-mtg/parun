@@ -478,7 +478,7 @@ graceUsed pid srcId gs =
         first : _ | first == pid -> theirs - 1
         _ -> theirs
 
--- CR 602.2b's routing of an activation cost through CR 601.2b, at X=0. An
+-- CR 602.2b's routing of an activation cost through CR 601.2b, at one X. An
 -- ability is affordable when its activation cost is payable at the least X its
 -- activator may announce -- 0, or CR 101.1's printed floor
 -- (Cost.variableFloor) -- which is this predicate at that value;
@@ -488,12 +488,8 @@ graceUsed pid srcId gs =
 -- The substitution is not decoration. A ManaSymbol.Variable that reaches payment
 -- demands nothing at all (Mana.waysOf), so leaving it in place would answer the
 -- same as X=0 by accident rather than by rule -- the accident that made the {X}
--- free (#544).
-payableCost :: [(Map.Map SlotName.SlotName (Natural.Type.Natural, Natural.Type.Natural), Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId))] -> AbilityFacts.AbilityFacts -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
-payableCost aimable = payableCostAt aimable 0
-
--- The same question asked at some OTHER value of X -- `activatable` asks it at
--- the ability's floor and `affordableX` climbs it.
+-- free (#544). The X is given even once the cost has it substituted, since a
+-- "spend only" clause confines that much of the total (Cost.confineX).
 --
 -- CR 601.2f's TOTALLING against the ACTIVATION adjustments (CR 602.2b routes an
 -- activation cost through rule 601.2b-i), which is Heartstone and Training
@@ -525,7 +521,7 @@ payableCostAtGiven :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] ->
 payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs cost =
   let subject = PaymentSubject.Activating srcId AbilityKind.NonManaAbility (AbilityFacts.name facts) (AbilityFacts.keyword facts) (Cost.announcing cost spendable)
       costClauses = Mana.costClausesFor ManaSpending.AsProduced (Mana.sourceClauses sources) pid subject gs
-   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (Cost.totalManas adjustments) (const (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs)) totalled gs)
+   in aimingSomewhere effects (\adjustments -> Cost.plusComponents adjustments (Cost.substituteX x cost)) aimable facts pid srcId gs (\slots adjustments -> let totalled = Cost.plusComponents adjustments (Cost.substituteX x cost) in Cost.canPaySomeCompletionGiven slots subject ManaSpending.AsProduced costClauses sources board pid srcId (fmap (fmap snd) (Cost.resolvedTotals (ManaNarrowing.onX spendable) x adjustments)) (const (Cost.statedSubstitutions (Cost.Type.components totalled) slots pid srcId gs)) totalled gs)
 
 -- CR 601.2f's totalling asked where CR 601.2c's targets do not exist yet: the
 -- predicate holds if SOME aiming this activation could still take leaves the
