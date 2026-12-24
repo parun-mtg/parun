@@ -807,7 +807,7 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
     Binding.setCrewedOrSaddled (Crewing.vehicle ev) Map.empty
   (TriggerCondition.Crews (CrewRole.Crewer KeywordFamily.Saddle), GameEvent.Saddled ev) ->
     Binding.setCrewedOrSaddled (Saddling.mount ev) Map.empty
-  -- CR 702.154c's enlisted creature, under enlist's own reflexive slot for "the
+  -- CR 702.154c's enlisted creature, under enlist's own slot for "the
   -- tapped creature". Unconditional given a match: every GameEvent.Enlisted
   -- carries it.
   (TriggerCondition.Crews CrewRole.Enlister, GameEvent.Enlisted ev) ->
