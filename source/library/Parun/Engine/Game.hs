@@ -389,6 +389,16 @@ asSpell pid oid gs
             }
   | otherwise = gs
 
+-- CR 109.5: the board with `pid` the would-be controller of a card they would
+-- cast, which is still where it lies; the board unchanged where it already
+-- answers to them. The scenarios a-stolen-crashing-tide-has-* prove it.
+underCaster :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+underCaster pid oid gs = case lookupObject oid gs of
+  Just object
+    | Maybe.fromMaybe (Object.owner object) (Object.enteredUnder object) /= pid ->
+        gs {GameState.objects = Map.insert oid object {Object.enteredUnder = Just pid} (GameState.objects gs)}
+  _ -> gs
+
 objectCount :: GameState.GameState -> Int
 objectCount gs = Map.size (GameState.objects gs)
 

@@ -1,46 +1,6 @@
 {
   "faces": [
     {
-      "castingPermissions": [
-        {
-          "type": "CastAsThoughItHadFlash",
-          "value": {
-            "condition": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "Count",
-                  "value": {
-                    "aggregation": {
-                      "type": "Distinct",
-                      "value": "ManaValues"
-                    },
-                    "filter": {
-                      "type": "And",
-                      "value": []
-                    },
-                    "scope": {
-                      "type": "InZone",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "You"
-                        },
-                        "zone": "Graveyard"
-                      }
-                    }
-                  }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 5
-                }
-              }
-            }
-          }
-        }
-      ],
       "manaCost": [
         {
           "type": "Generic",
@@ -95,6 +55,65 @@
           }
         ]
       },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingAnywhere",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Distinct",
+                    "value": "ManaValues"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "You"
+                      },
+                      "zone": "Graveyard"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 5
+              }
+            }
+          },
+          "functionsFrom": [
+            "Library",
+            "Hand",
+            "Graveyard",
+            "Stack",
+            "Exile",
+            "Command"
+          ],
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Flash"
+              }
+            }
+          ]
+        }
+      ],
       "typeLine": {
         "types": [
           "Sorcery"
