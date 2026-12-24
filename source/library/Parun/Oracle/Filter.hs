@@ -136,6 +136,7 @@ phraseJoining joining f named = case f of
     pure (Foldable.foldl' merge empty parts)
   Filter.Or fs
     | outlaw fs -> [noun (Text.pack "outlaw") (Just (Text.pack "outlaws"))]
+    | historic fs -> [adjective (Text.pack "historic")]
     | Just ts <- traverse cardTypeOf fs, Just p <- permanentCard (Set.fromList ts) -> [p]
     -- Free: the five names listed (Spoils of Victory) or "a basic land type"
     -- (Perilous Forays).
@@ -154,6 +155,7 @@ phraseJoining joining f named = case f of
   -- Ruinous Blast).
   Filter.Not (Filter.HasSupertype s) -> [adjective (Text.pack "non" <> supertype s), qualifier (Text.pack "that isn't " <> supertype s) (Text.pack "that aren't " <> supertype s)]
   Filter.Not (Filter.Or fs) | outlaw fs -> [adjective (Text.pack "non-outlaw")]
+  Filter.Not (Filter.Or fs) | historic fs -> [qualifier (Text.pack "that's not historic") (Text.pack "that aren't historic")]
   Filter.Not (Filter.HasSubtype s) -> do
     name <- subtype s
     [adjective (Text.pack "non-" <> name)]
@@ -313,6 +315,24 @@ cardTypeOf f = case f of
 -- "outlaw".
 outlaw :: [Filter.Filter k] -> Bool
 outlaw fs = fmap Set.fromList (traverse subtypeOf fs) == Just (Set.fromList [Subtype.Assassin, Subtype.Mercenary, Subtype.Pirate, Subtype.Rogue, Subtype.Warlock])
+
+-- | CR 700.6's "historic": legendary, artifact or Saga.
+historicFilter :: Filter.Filter k
+historicFilter = Filter.Or [Filter.HasCardType CardType.Artifact, Filter.HasSupertype Supertype.Legendary, Filter.HasSubtype Subtype.Saga]
+
+-- | Whether a disjunction is 'historicFilter', in any order.
+historic :: [Filter.Filter k] -> Bool
+historic fs =
+  let isArtifact f = case f of
+        Filter.HasCardType CardType.Artifact -> True
+        _ -> False
+      isLegendary f = case f of
+        Filter.HasSupertype Supertype.Legendary -> True
+        _ -> False
+      isSaga f = case f of
+        Filter.HasSubtype Subtype.Saga -> True
+        _ -> False
+   in Foldable.length fs == 3 && Foldable.all (\p -> Foldable.any p fs) [isArtifact, isLegendary, isSaga]
 
 -- | Whether a disjunction names every basic land type, CR 305.6's "a basic
 -- land type" (Perilous Forays).

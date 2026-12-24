@@ -119,6 +119,7 @@ import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnedFaceUpTrigger as TurnedFaceUpTrigger
 import qualified Parun.Types.TypeLine as TypeLine
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
 import qualified Parun.Types.Ward as Ward
 import qualified Parun.Types.Zone as Zone
@@ -576,12 +577,12 @@ dutifulKnowledgeSeekerSpec s registry =
         Spec.it s "CR 603.10a an exiled Seeker looks back at a beheld Dragon card put into a library from a hand" $ do
           (dragonId, cast, settled) <- exhaleBoard True
           Spec.assertEqWith s "CR 603.10a the Seeker's trigger joined the Exhale on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 2
-          Spec.assertEqWith s "CR 701.20a the Exhale was waiting with the Dragon card revealed to bob" (Visibility.sees S.bob dragonId cast) Visibility.Type.Visible
+          Spec.assertEqWith s "CR 701.20a the Exhale was waiting with the Dragon card revealed to bob" (Visibility.sees (Viewpoint.Seat S.bob) dragonId cast) Visibility.Type.Visible
           Spec.assertEqWith s "and the Dragon card is in alice's library" (Foldable.length (Game.zoneMembers Zone.Library S.alice settled)) 1
         Spec.it s "CR 603.10a an exiled Seeker does not see the same Dragon card put there unrevealed" $ do
           (dragonId, cast, settled) <- exhaleBoard False
           Spec.assertEqWith s "CR 603.10a the Exhale is alone on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-          Spec.assertEqWith s "CR 400.2 paying the {1} left the Dragon card hidden from bob" (Visibility.sees S.bob dragonId cast) Visibility.Type.Obscured
+          Spec.assertEqWith s "CR 400.2 paying the {1} left the Dragon card hidden from bob" (Visibility.sees (Viewpoint.Seat S.bob) dragonId cast) Visibility.Type.Obscured
           Spec.assertEqWith s "off the same move: the Dragon card is in alice's library" (Foldable.length (Game.zoneMembers Zone.Library S.alice settled)) 1
         -- The momentary reveal (CR 701.20a) of a replacement rather than a
         -- lasting one: Nexus of Fate {5}{U}{U} Instant, "Take an extra turn after
@@ -682,7 +683,7 @@ dutifulKnowledgeSeekerSpec s registry =
                   resolved = S.runPure aiming (S.runPure aiming staged (S.cast S.alice spellId)) Stack.resolveTop
                   (_, after) = settleAfter (pure ()) resolved
                   libraryNames = fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x after) (Game.zoneMembers Zone.Library S.alice after))
-              pure (fmap (\ravenId -> Visibility.sees S.bob ravenId staged) (Set.toList (GameState.exile staged)), after, libraryNames, S.printingName raven)
+              pure (fmap (\ravenId -> Visibility.sees (Viewpoint.Seat S.bob) ravenId staged) (Set.toList (GameState.exile staged)), after, libraryNames, S.printingName raven)
         Spec.it s "CR 603.10a a Wan Shi Tong token shuffled away looks back at a face-up exiled card shuffled beside it" $ do
           (seen, after, libraryNames, raven) <- recallBoard False
           Spec.assertEqWith s "CR 603.10a the look-back made two Spirit tokens" (Foldable.length (S.tokensOf after)) 2
@@ -711,7 +712,7 @@ dutifulKnowledgeSeekerSpec s registry =
             [faceDownId] -> do
               let (settled, _) = settleAfter (Event.simultaneously (Event.changeZone Settle.none seekerId Zone.Exile >> Event.changeZone Settle.none faceDownId Zone.Library)) gs
               Spec.assertEqWith s "CR 603.10a the look-back put the Seeker's trigger on the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
-              Spec.assertEqWith s "CR 708.5 alice could not see the face-down permanent before it left" (Visibility.sees S.alice faceDownId gs) Visibility.Type.Obscured
+              Spec.assertEqWith s "CR 708.5 alice could not see the face-down permanent before it left" (Visibility.sees (Viewpoint.Seat S.alice) faceDownId gs) Visibility.Type.Obscured
               Spec.assertEqWith s "off the same move: the Island card is in bob's library" (Foldable.length (Game.zoneMembers Zone.Library S.bob settled)) 1
             _ -> Spec.assertFailure s "setup: the Island card did not enter face down"
 
@@ -790,7 +791,7 @@ handArrivalSpec s registry =
                   withSight = if revealing then snd (S.addPermanent sight S.alice withBrinefarer) else withBrinefarer
                   (tenderId, gs) = S.addLibraryCard tender S.alice withSight
                   (settled, after) = settleAfter (Event.simultaneously (Event.changeZone Settle.none brinefarerId Zone.Exile >> Event.changeZone Settle.none tenderId Zone.Hand)) gs
-              pure (S.printingName tender, Visibility.sees S.bob tenderId gs, settled, after)
+              pure (S.printingName tender, Visibility.sees (Viewpoint.Seat S.bob) tenderId gs, settled, after)
         Spec.it s "CR 603.10a an exiled Kithkin Brinefarer looks back at a revealed Kithkin card put into alice's hand" $ do
           (name, seen, settled, after) <- exiledBeside True
           Spec.assertEqWith s "CR 603.10a alice holds the Forge-Tender and its duplicate" (handNames S.alice after) [name, name]
@@ -843,8 +844,8 @@ handArrivalSpec s registry =
               resolved = S.runPure aiming (S.runPure aiming gs (S.cast S.alice spellId)) Stack.resolveTop
               (settled, after) = settleAfter (pure ()) resolved
           Spec.assertEqWith s "CR 603.10a alice holds the Brinefarer, the Knight, the Forge-Tender and the Forge-Tender's duplicate alone" (handNames S.alice after) (List.sort [S.printingName brinefarer, S.printingName knight, S.printingName tender, S.printingName tender])
-          Spec.assertEqWith s "CR 401.5 Future Sight showed bob the Forge-Tender" (Visibility.sees S.bob tenderId gs) Visibility.Type.Visible
-          Spec.assertEqWith s "CR 401.5 and not the Knight beneath it" (Visibility.sees S.bob knightId gs) Visibility.Type.Obscured
+          Spec.assertEqWith s "CR 401.5 Future Sight showed bob the Forge-Tender" (Visibility.sees (Viewpoint.Seat S.bob) tenderId gs) Visibility.Type.Visible
+          Spec.assertEqWith s "CR 401.5 and not the Knight beneath it" (Visibility.sees (Viewpoint.Seat S.bob) knightId gs) Visibility.Type.Obscured
           Spec.assertEqWith s "one trigger reached the stack" (Foldable.length (TurnRegisters.stack (GameState.turn settled))) 1
 
 -- What a bystander return to hand's bindings are FOR -- Warped Devotion {2}{B}

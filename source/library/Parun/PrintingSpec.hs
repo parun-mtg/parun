@@ -73,6 +73,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.SeatView as SeatView
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Violation as Violation
 import qualified Parun.Web.Board as Board
 import qualified Parun.Web.Card as Web.Card
@@ -95,7 +96,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
       deckOf text = DeckList.parse registry (Text.pack text) >>= either (S.brokenCorpus s) (either (Spec.assertFailure s . show) pure . DeckList.sound)
       printingAt name identity = (\p -> p {Printing.identity = Just identity}) <$> S.printingOf s registry name
       lookUpIn printings n = Right (Foldable.find (Foldable.any ((== n) . Face.name) . Card.faces) (fmap Printing.card printings)) :: Either () (Maybe Card.Card)
-      viewOf seat oid gs = maybe (Spec.assertFailure s "not in view") pure (Wording.recalled (PlayerView.viewFor seat gs) oid)
+      viewOf seat oid gs = maybe (Spec.assertFailure s "not in view") pure (Wording.recalled (PlayerView.viewFor (Viewpoint.Seat seat) gs) oid)
       sidesIn texts printings o = either (Spec.assertFailure s . show) pure (Web.Card.sidesOf texts (lookUpIn printings) o)
       -- The printed view's sides, each its name and text.
       printedIn = Maybe.mapMaybe (\side -> fmap ((,) (Text.unpack (Side.name side)) . fmap Text.unpack) (Side.textIn Side.MkPrinted side))
@@ -173,7 +174,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     new <- printingAt "Mountain" (at "A25" "247")
     let tiled printings =
           let gs = Foldable.foldl' (\g p -> snd (S.addPermanent p S.alice g)) empty printings
-           in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed Web.Replay.readOnly Map.empty (PlayerView.viewFor S.alice gs)))
+           in Text.isInfixOf (Text.pack "\x00d7\&2") (Html.toText (Board.view Wording.unnamed Web.Replay.readOnly Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs)))
     Spec.assertEqWith s "two of one, one of each" (tiled [old, old], tiled [old, new]) (True, False)
 
   Spec.it s "CR 100.2a four of a card counts it across its printings" $ do
@@ -199,9 +200,9 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     inHand <- viewOf S.alice held gs
     Spec.assertEqWith s "alice" (ObjectView.printed mine, ObjectView.printed inHand) (Seq.singleton (physical "Ainok Tracker" (at "KTK" "96")), Seq.singleton (physical "Lightning Bolt" lea))
     Spec.assertEqWith s "bob" (ObjectView.printed theirs) Seq.empty
-    let sent = Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor S.bob gs))
+    let sent = Common.render (Codec.encode Codec.PlayerView.codec (PlayerView.viewFor (Viewpoint.Seat S.bob) gs))
     Spec.assertBool s (not (Foldable.any (\x -> Text.isInfixOf (Text.pack x) sent) ["KTK", "LEA"])) "no part of bob's view says either"
-    Spec.assertEqWith s "nor his view of her hand" (fmap SeatView.hand (Foldable.find ((== S.alice) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor S.bob gs)))) (Just [])
+    Spec.assertEqWith s "nor his view of her hand" (fmap SeatView.hand (Foldable.find ((== S.alice) . SeatView.player) (PlayerView.Type.seats (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)))) (Just [])
 
   Spec.it s "CR 707.2 a Clone copying Serra Angel is Clone's cardboard, and a token is none" $ do
     (_, decoded) <- Load.loadFile (Load.rootIn dataRoot <> "/mirrormind-crown-on-a-clone-makes-copies-of-what-the-clone-copies.json")
@@ -210,7 +211,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     -- The scenario makes its cards by name; say which printing each is.
     let bookkeeping = GameState.bookkeeping final
         gs = final {GameState.bookkeeping = bookkeeping {Bookkeeping.printings = fmap (\p -> if S.nameOf (Printing.card p) == CardName.MkCardName (Text.pack "Clone") then p {Printing.identity = Just (at "10E" "73")} else p) (Bookkeeping.printings bookkeeping)}}
-        permanents = PlayerView.Type.battlefield (PlayerView.viewFor S.bob gs)
+        permanents = PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)
         clones = filter ((== Just (CardName.MkCardName (Text.pack "Clone"))) . ObjectView.beneathCopy) permanents
         tokens = filter (\o -> maybe False (isToken . Object.source) (Game.lookupObject (ObjectView.object o) gs)) permanents
         texts = Printed.MkHeld (PrintedTexts.Type.MkPrintedTexts Text.empty (Map.singleton (Text.pack "10E") (Map.singleton (Text.pack "73") [Just 0])) (Seq.singleton (Text.pack "As Clone comes into play")))
@@ -252,7 +253,7 @@ spec s dataRoot registry = Spec.describe s "Printing" $ do
     Spec.assertEqWith s "coming" (printedIn coming) [("Lightning Bolt", ["Loading the printed text\x2026"])]
     Spec.assertEqWith s "failed" (printedIn failed) [("Lightning Bolt", ["The printed text didn't load. Choose Printed again to retry."])]
     let reading = Web.Card.MkReading oid coming True (Just Side.MkPrinted)
-        html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor S.alice gs) o reading [] Just Nothing)
+        html = Html.toText (Web.Card.sheet Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) gs) o reading [] Just Nothing)
         has needle = Text.isInfixOf (Text.pack needle) html
     Spec.assertBool s (has "aria-pressed=\"true\">Printed</button>") "the third button"
     Spec.assertBool s (has ">LEA 161</p>") ("its printing: " <> Text.unpack html)

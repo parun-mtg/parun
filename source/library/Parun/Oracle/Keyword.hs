@@ -504,6 +504,8 @@ quality self f =
         Filter.Type.OfChosenPlayer -> [Text.pack "the chosen player"]
         -- CR 702.16j.
         Filter.Type.And [] -> [Text.pack "everything"]
+        -- CR 700.6: Banish to Another Universe.
+        Filter.Type.Or fs | Filter.historic fs -> [Text.pack "historic permanents"]
         -- CR 109.2b: Devoted Caretaker's "from instant spells and from sorcery
         -- spells".
         Filter.Type.And [Filter.Type.IsInZone Zone.Stack, Filter.Type.HasCardType t] | Foldable.elem t [CardType.Instant, CardType.Sorcery] -> [Text.toLower (Filter.cardTypeWord t) <> Text.pack " spells"]

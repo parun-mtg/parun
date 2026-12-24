@@ -1,7 +1,6 @@
 {
   "faces": [
     {
-      "manaCost": [],
       "name": "Targeting Rocket",
       "oracleText": "Whenever you crank this Contraption, target creature blocks this turn if able.",
       "triggeredAbilities": [

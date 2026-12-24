@@ -26,7 +26,7 @@ codec :: Codec.Codec PlayerView.PlayerView
 codec =
   Fields.object $
     PlayerView.MkPlayerView
-      <$> Fields.required "viewer" PlayerId.codec PlayerView.viewer
+      <$> Fields.required "viewer" (Common.maybe PlayerId.codec) PlayerView.viewer
       <*> Fields.required "game" Common.natural PlayerView.game
       <*> Fields.required "turn" Common.natural PlayerView.turn
       <*> Fields.defaulted "begun" True Common.boolean PlayerView.begun

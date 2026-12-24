@@ -13,11 +13,12 @@ import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerDesignation as PlayerDesignation
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.Status as Status
 import qualified Parun.Types.TeamId as TeamId
 
--- | CR 400.2: one player's zones and totals as one seat sees them, a hidden
--- zone by its size and only the members that seat may see.
+-- | CR 400.2: one player's zones and totals as one viewpoint sees them, a
+-- hidden zone by its size and only the members it may see.
 data SeatView = MkSeatView
   { player :: PlayerId.PlayerId,
     -- | CR 800.4a: whether the player is still in the game or has left it.
@@ -35,10 +36,15 @@ data SeatView = MkSeatView
     handSize :: Natural.Natural,
     hand :: [ObjectView.ObjectView],
     -- | CR 400.2: the unseen cards of `handSize` the viewer saw earlier and
-    -- can still be sure are in the hand (Parun.Engine.PlayerView.knownHand).
+    -- can still be sure are in the hand (Parun.Engine.PlayerView.knownHand); none for no seat.
     knownHand :: [ObjectView.ObjectView],
     librarySize :: Natural.Natural,
     library :: [ObjectView.ObjectView],
+    -- | The whole library by its cards' names, top first, for
+    -- Viewpoint.Everything alone.
+    libraryNames :: [CardName.CardName],
+    -- | CR 718.2 / 901.3 / 904.3: the player's supplementary decks likewise.
+    sideDeckNames :: Map.Map SideDeck.SideDeck [CardName.CardName],
     graveyard :: [ObjectView.ObjectView],
     exile :: [ObjectView.ObjectView],
     -- | CR 407.2: the player's cards in the ante, which any player may examine.

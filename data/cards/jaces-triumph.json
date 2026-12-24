@@ -21,47 +21,61 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Planeswalker"
+                              },
+                              {
+                                "type": "HasSubtype",
+                                "value": "Jace"
+                              },
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "You"
+                                }
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              },
+                              "zone": "Battlefield"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "jaces"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Jace"
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "jaces"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -91,42 +105,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
-                            },
-                            {
-                              "type": "HasSubtype",
-                              "value": "Jace"
-                            },
-                            {
-                              "type": "HeldBy",
-                              "value": {
-                                "holder": "Controller",
-                                "relation": "You"
-                              }
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "jaces"
                     },
                     "threshold": {
                       "type": "Literal",

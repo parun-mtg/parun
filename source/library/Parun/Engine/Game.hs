@@ -370,17 +370,22 @@ withoutBeingCast gs =
 
 -- CR 601.2a / 601.2f: a card whose cast is being proposed (beingCast) is
 -- still in its old zone on a gate's board, but its total is determined with it
--- on the stack under its caster, so its abilities are projected there: an
--- effect confined to the old zone no longer reaches it. Parun.CostSpec's "CR
--- 601.2f undaunted the graveyard card lost applies to the spell" (Yixlid
--- Jailer) proves it, and Parun.Engine.Mana.admitsUnder reads a cast's
--- restricted mana off it. Every other board, the payment's among them, is
--- returned unchanged.
+-- on the stack under its caster (CR 112.2), so its abilities are projected
+-- there: an effect confined to the old zone no longer reaches it.
+-- Parun.CostSpec's "CR 601.2f undaunted the graveyard card lost applies to the
+-- spell" (Yixlid Jailer) proves it. Parun.Engine.Mana.admitsUnder reads a cast's
+-- restricted mana off it, Parun.Engine.Cost.spellAdjustments what changes the
+-- total, and Parun.Engine.Cast.castSources the mana that would pay it. Every
+-- other board, the payment's among them, is returned unchanged.
 asSpell :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 asSpell pid oid gs
   | beingCast gs oid =
       let moved = withoutBeingCast gs
-       in moved {GameState.objects = Map.adjust (\o -> o {Object.zone = Zone.Stack, Object.enteredUnder = Just pid}) oid (GameState.objects moved)}
+          turn = GameState.turn moved
+       in moved
+            { GameState.objects = Map.adjust (\o -> o {Object.zone = Zone.Stack, Object.enteredUnder = Just pid}) oid (GameState.objects moved),
+              GameState.turn = turn {TurnRegisters.stack = oid : TurnRegisters.stack turn}
+            }
   | otherwise = gs
 
 objectCount :: GameState.GameState -> Int
@@ -2221,12 +2226,6 @@ landFacesOf obj card = case copyStampOf obj of
   Just stamp
     | Set.member CardType.Land (PC.cardTypes stamp) -> [(Nothing, castingFaceOf obj card (Card.frontFace card))]
     | otherwise -> []
-
--- CR 201.1 / 707.2: the names a card shows off the battlefield -- its copy
--- stamp's when it has one, CR 709.4's combined names otherwise. What CR 101.2's
--- land-play prohibitions are asked of.
-copiableNamesOf :: Object.Object -> Card.Type.Card -> Set.Set CardName.CardName
-copiableNamesOf obj card = maybe (Card.combinedNames card) PC.names (copyStampOf obj)
 
 -- castableFacesOf above for a caller that holds only the id, asked of the
 -- object as layer 1a leaves it (`lookupLayerOne`): the scenario

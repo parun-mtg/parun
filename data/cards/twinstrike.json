@@ -28,31 +28,45 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "zone": "Hand"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "hellbent"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Hand"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "hellbent"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -86,26 +100,8 @@
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Hand"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "hellbent"
                     },
                     "threshold": {
                       "type": "Literal",

@@ -1,0 +1,79 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Walking Corpse",
+            "label": "corpse",
+            "ready": true
+          },
+          {
+            "card": "Corrupted Grafstone",
+            "label": "grafstone",
+            "ready": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Gravecrawler",
+            "label": "crawler"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2a / 605.3b: Corrupted Grafstone does not add the color of the Gravecrawler being cast from the graveyard",
+  "note": "Gravecrawler is the graveyard's one card and on the stack before a mana ability is activated, so the Grafstone would add nothing and it is not offered; the pair adds a second black card.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $grafstone"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

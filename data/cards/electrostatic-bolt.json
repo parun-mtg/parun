@@ -17,34 +17,48 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Artifact"
+                              },
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "OverBound",
+                            "value": "target"
+                          }
+                        }
+                      },
+                      "slot": "artifact"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "Exactly",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Artifact"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "target"
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "artifact"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -78,29 +92,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Artifact"
-                            },
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "OverBound",
-                          "value": "target"
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "artifact"
                     },
                     "threshold": {
                       "type": "Literal",

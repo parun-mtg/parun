@@ -34,6 +34,7 @@ import qualified Parun.Types.PlayerView as PlayerView.Type
 import qualified Parun.Types.Program as Program
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Viewpoint as Viewpoint
 
 -- | A prompt whose seat has an answerer goes to it; every other prompt, chance
 -- included, goes to the fallback.
@@ -48,7 +49,7 @@ bySeat seats fallback = Answerer.MkAnswerer $ \asked ->
 -- answers from its own view" is the proof.
 seated :: Answerer.Answerer (Asked.Asked PlayerView.Type.PlayerView) m -> Answerer.Answerer (Asked.Asked GameState.GameState) m -> Answerer.Answerer (Asked.Asked GameState.GameState) m
 seated answerer fallback = Answerer.MkAnswerer $ \asked -> case deciderOf (Asked.prompt asked) of
-  Just seat -> Answerer.unwrap answerer (Asked.mapGames (PlayerView.viewFor seat) asked)
+  Just seat -> Answerer.unwrap answerer (Asked.mapGames (PlayerView.viewFor (Viewpoint.Seat seat)) asked)
   Nothing -> Answerer.unwrap fallback asked
 
 -- | Every observer's before, in order, then the answer, then every observer's

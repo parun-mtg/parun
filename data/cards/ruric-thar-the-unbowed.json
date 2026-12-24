@@ -114,6 +114,9 @@
           "Ogre",
           "Warrior"
         ],
+        "supertypes": [
+          "Legendary"
+        ],
         "types": [
           "Creature"
         ]

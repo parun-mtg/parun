@@ -21,49 +21,63 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "IsBound",
+                                "value": "target"
+                              },
+                              {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "HasColor",
+                                    "value": "White"
+                                  },
+                                  {
+                                    "type": "HasColor",
+                                    "value": "Blue"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "AnyPlayer"
+                              },
+                              "zone": "Battlefield"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "whiteOrBlue"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "LessThan",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "target"
-                            },
-                            {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "HasColor",
-                                  "value": "White"
-                                },
-                                {
-                                  "type": "HasColor",
-                                  "value": "Blue"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "whiteOrBlue"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -97,44 +111,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "IsBound",
-                              "value": "target"
-                            },
-                            {
-                              "type": "Or",
-                              "value": [
-                                {
-                                  "type": "HasColor",
-                                  "value": "White"
-                                },
-                                {
-                                  "type": "HasColor",
-                                  "value": "Blue"
-                                }
-                              ]
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "whiteOrBlue"
                     },
                     "threshold": {
                       "type": "Literal",

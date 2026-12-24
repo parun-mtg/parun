@@ -30,6 +30,7 @@ import qualified Parun.Scenario.Load as Load
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Scenario as Scenario.Type
 import qualified Parun.Types.Stop as Stop
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Web.Card as Web.Card
 import qualified Parun.Web.History as History
 import qualified Parun.Web.Question as Web.Question
@@ -142,7 +143,7 @@ viewer page moved registry name played scenario given = do
           Just through -> pure through
           Nothing -> do
             state <- stateAt s
-            let through = maybe logged (Web.Replay.readOn called logged . pure . PlayerView.Engine.viewFor viewing) state
+            let through = maybe logged (Web.Replay.readOn called logged . pure . PlayerView.Engine.viewFor (Viewpoint.Seat viewing)) state
             through <$ IORef.modifyIORef' logs (Map.insert (viewing, s) through)
       go playing at stop viewing before = do
         earlier <- earlierOf viewing at

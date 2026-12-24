@@ -270,57 +270,71 @@
               {
                 "clauses": [
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "IsBound",
+                                    "value": "target"
+                                  },
+                                  {
+                                    "type": "Or",
+                                    "value": [
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Kraken"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Leviathan"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Octopus"
+                                      },
+                                      {
+                                        "type": "HasSubtype",
+                                        "value": "Serpent"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "AnyPlayer"
+                                  },
+                                  "zone": "Battlefield"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "deep"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
                         "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Kraken"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Leviathan"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Octopus"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Serpent"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "deep"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -355,52 +369,8 @@
                       "value": {
                         "comparison": "AtLeast",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "target"
-                                },
-                                {
-                                  "type": "Or",
-                                  "value": [
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Kraken"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Leviathan"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Octopus"
-                                    },
-                                    {
-                                      "type": "HasSubtype",
-                                      "value": "Serpent"
-                                    }
-                                  ]
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Battlefield"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "deep"
                         },
                         "threshold": {
                           "type": "Literal",

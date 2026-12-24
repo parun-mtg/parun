@@ -2337,7 +2337,7 @@ ofBoundCounts :: CardSpec.Surveyed -> (Int, Int)
 ofBoundCounts card
   | CardSpec.surveyedAtoms ofBoundTag card == 0 = (0, 0)
   | otherwise =
-      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
+      let total wanted = Foldable.sum (fmap (\(_, f) -> filterAtoms ofBoundTag f) (filter (\(framing, _) -> Foldable.elem framing [CardSpec.SourceHostFramed, CardSpec.ClauseGateFramed, CardSpec.SearchFramed, CardSpec.ResolvedMatchFramed, CardSpec.ResolutionAmountFramed, CardSpec.HandSweepFramed, CardSpec.AttachingHostFramed, CardSpec.StoredPlayerEffectFramed, CardSpec.InTargetSlot] == wanted) (CardSpec.surveyedFilters card)))
        in (total True, total False)
 
 -- The atom outside those positions, or the traversal and the codec disagreeing
@@ -3798,6 +3798,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "Living Breakthrough's one atom is in its stored player effect, baked as it resolves" (ofBoundCounts (CardSpec.survey (NonEmpty.last (Card.Type.faces (Printing.card breakthrough))))) (1, 0)
     baral <- S.printingOf s registry "Baral and Kari Zev"
     Spec.assertEqWith s "Baral and Kari Zev's one atom is in its offer's restriction" (ofBoundCounts (CardSpec.survey (S.combinedFace baral))) (1, 0)
+    thrall <- S.printingOf s registry "Evil's Thrall"
+    Spec.assertEqWith s "Evil's Thrall's one atom is in the number it binds" (ofBoundCounts (CardSpec.survey (S.combinedFace thrall))) (1, 0)
     -- The lint's own proof, the pair differing in one position: the same atom in
     -- a static restriction's affected set, read through a bare contextFor.
     Spec.assertBool s (ofBoundOffends (CardSpec.survey restricted)) "the atom in an affected set offends"

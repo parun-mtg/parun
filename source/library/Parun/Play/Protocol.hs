@@ -58,6 +58,7 @@ import qualified Parun.Types.Reference as Reference
 import qualified Parun.Types.Reply as R
 import qualified Parun.Types.Request as Request
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Text.Read as Read
@@ -193,7 +194,7 @@ readReply line = Common.parse line >>= Codec.Reply.fromValue
 requestFor :: Asked.Asked GameState.GameState r -> Maybe Request.Request
 requestFor asked =
   fmap
-    (\question -> Request.MkRequest (Just (PlayerView.viewFor (Question.seat question) (Asked.game asked))) question Nothing (depthOf asked))
+    (\question -> Request.MkRequest (Just (PlayerView.viewFor (Viewpoint.Seat (Question.seat question)) (Asked.game asked))) question Nothing (depthOf asked))
     (questionOf (Asked.game asked) (Asked.prompt asked))
 
 -- | CR 730.1a: how many games the question's game is nested inside, 0 for the

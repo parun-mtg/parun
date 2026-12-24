@@ -117,7 +117,7 @@ pausedOn naming decks board = case board of
       ( do
           s <- PlayerView.seats b
           let p = SeatView.player s
-          pure (if p == PlayerView.viewer b then Text.pack "You" else Wording.player naming p, Maybe.listToMaybe (List.genericDrop (PlayerId.unwrap p) decks), SeatView.life s)
+          pure (if Just p == PlayerView.viewer b then Text.pack "You" else Wording.player naming p, Maybe.listToMaybe (List.genericDrop (PlayerId.unwrap p) decks), SeatView.life s)
       )
 
 -- | What a tap on the top bar's section means here.

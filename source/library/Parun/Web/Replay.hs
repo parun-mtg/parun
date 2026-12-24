@@ -238,7 +238,7 @@ view naming frame =
         $ foldMap (\b -> [Board.turnBar naming [] (Web.Question.subgameChip (depth frame) <> [Bar.settingsButton Icon.MkMenu "Menu" Nothing Nothing]) b]) (board frame)
           <> [Element.el "div" ["play-area"] [] (foldMap (\b -> [Board.view naming readOnly (written frame) b]) (board frame))]
           <> foldMap (Board.hand naming readOnly) (board frame)
-          <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (viewer frame) Web.Question.blank {Web.Question.logged = logged}))
+          <> Web.Question.side (Text.pack "Replay") (controls naming frame <> stop naming frame asked) (reading frame) (sheet naming frame) (fmap (fmap MkTable) (Web.Question.logView naming (board frame) (Just (viewer frame)) Web.Question.blank {Web.Question.logged = logged}))
 
 -- | The log through the last of these views, oldest first, as the live
 -- game's keeps it (Parun.Browser.Hotseat): each turn's entries under its
@@ -248,7 +248,7 @@ logOf naming = snd . readOn naming unread
 
 -- | A log read: how far the seat has read each game's (Log.unseen), and its
 -- entries, oldest first.
-type Logged = (Map.Map (PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), Seq.Seq Log.Entry)
+type Logged = (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), Seq.Seq Log.Entry)
 
 -- | Nothing read yet.
 unread :: Logged

@@ -638,12 +638,9 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
         | verb == PermissionVerb.Play && Cast.landDropOpen (PlayerEffect.applying caster gs) caster gs =
             do
               oid <- named
-              -- CR 406.3a: judged on the card turned up, as Cast.asProposed does
-              -- for a cast, so a land exiled face down shows its name.
-              Monad.guard (not (PlayerEffect.prohibitsPlayingLand (Cast.playedRows (PlayerEffect.applying caster gs) caster oid Nothing gs) caster oid (Cast.asPlayed oid Nothing gs)))
               Just obj <- [Game.lookupLayerOne oid gs]
               Just card <- [Game.cardOf oid gs]
-              (mName, face) <- Game.landFacesOf obj card
+              (mName, face) <- Cast.playableFaces (PlayerEffect.applying caster gs) caster oid obj card gs
               pure (oid, mName, Face.name face)
         | otherwise = []
       everything = fmap Left landOffers <> fmap Right offers

@@ -41,6 +41,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Log as Log
 
@@ -107,9 +108,9 @@ spec s registry = Spec.describe s "Conspiracy" $ do
       let (gs, _) = started 0 ((S.alice, deckOf mountain []) :| [(S.bob, deckOf mountain [action])])
           restart board = S.runPure renaming board (Setup.restartGame S.performer Set.empty S.alice)
           told board =
-            let (marks, _) = Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor S.alice board)
+            let (marks, _) = Log.unseen Wording.unnamed Map.empty (PlayerView.viewFor (Viewpoint.Seat S.alice) board)
              in do
-                  Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed marks (PlayerView.viewFor S.alice (restart board)))
+                  Log.MkEvent _ line <- snd (Log.unseen Wording.unnamed marks (PlayerView.viewFor (Viewpoint.Seat S.alice) (restart board)))
                   pure line
       Spec.assertBool s (Foldable.any (Text.isInfixOf (Text.pack "Immediate Action")) (told gs)) "her web log tells the reveal"
 

@@ -1015,6 +1015,16 @@ zoneHolder context ref = case ref of
   PlayerRef.Relative relation | Filter.youIsTeam context -> PlayerRef.Relative (PlayerRelation.asPlanarTeam relation)
   _ -> ref
 
+-- | CR 801.11: the player whose range of influence bounds what an ability read
+-- in `context` sees: its controller, which is Filter.ranger where the
+-- perspective is somebody else (a cast ban's caster,
+-- PlayerEffect.castBanContext). Nothing, for no bound, for a planar source (CR
+-- 801.18) and for a context naming no player.
+reachOf :: Filter.Context -> GameState.GameState -> Maybe PlayerId.PlayerId
+reachOf context gs = do
+  you <- Filter.ranger context Applicative.<|> Filter.perspective context
+  maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
+
 -- CR 800.4i: playersFor for a tally of what HAPPENED to players, judged over
 -- every seat that began the game rather than over those still in it: a player
 -- who lost life and then left still lost it (Skewer the Critics' ruling,
@@ -1026,7 +1036,7 @@ zoneHolder context ref = case ref of
 -- docs/decisions/which-range-a-tally-of-what-happened-reads-through.md.
 historyPlayersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 historyPlayersFor viewOf context gs =
-  let reach = Filter.perspective context >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
+  let reach = reachOf context gs
    in Players.named
         Players.MkReads
           { Players.perspective = Filter.perspective context,
@@ -1107,15 +1117,14 @@ slotPlayers context gs name = case Map.lookup name (Filter.slotPlayers context) 
 -- prototyped spell has its prototype's
 -- (data/scenarios/mana-maze-reads-a-prototyped-spells-colours-from-its-prototype-cost.json).
 --
--- CR 801.11: only casts by a player within range of the SOURCE's controller,
--- not the context's perspective, which a cast ban frames as the caster
--- (PlayerEffect.castBanContext); a caster who left this turn is judged by
--- their seat (Game.wasInRangeOf), and CR 801.18 lifts the cut for a planar
--- source. data/scenarios/cr-801-11-mana-maze-sees-only-spells-cast-within-range-of-influence*.
+-- CR 801.11: only casts by a player within the ability's reach (reachOf); a
+-- caster who left this turn is judged by their seat (Game.wasInRangeOf).
+-- data/scenarios/cr-801-11-mana-maze-sees-only-spells-cast-within-range-of-influence*
+-- prove it for a cast ban, and range-of-influence/cr-801-11-a-stolen-twinning-glass-*
+-- for an ability whose source changed controllers (CR 113.8).
 castViewsThisTurn :: ViewOf -> Filter.Context -> GameState.GameState -> Seq.Seq Filter.View
 castViewsThisTurn viewOf context gs =
-  let reader = maybe (Filter.perspective context) (\source -> (viewOf source >>= Filter.controller) Applicative.<|> Filter.perspective context) (Filter.source context)
-      reach = reader >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
+  let reach = reachOf context gs
       castView event = case event of
         GameEvent.SpellCast cast
           | Foldable.all (\you -> Game.wasInRangeOf you (SpellWasCast.player cast) gs) reach ->

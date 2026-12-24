@@ -85,7 +85,7 @@
       },
       "toughness": {
         "type": "Literal",
-        "value": 4
+        "value": 5
       },
       "typeLine": {
         "subtypes": [

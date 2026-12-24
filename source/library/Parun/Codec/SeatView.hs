@@ -11,6 +11,7 @@ import qualified Parun.Codec.ObjectView as ObjectView
 import qualified Parun.Codec.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Codec.PlayerDesignation as PlayerDesignation
 import qualified Parun.Codec.PlayerId as PlayerId
+import qualified Parun.Codec.SideDeck as SideDeck
 import qualified Parun.Codec.Status as Status
 import qualified Parun.Codec.TeamId as TeamId
 import qualified Parun.JsonCodec.Codec as Codec
@@ -36,6 +37,8 @@ codec =
       <*> Fields.defaulted "knownHand" [] (Common.list ObjectView.codec) SeatView.knownHand
       <*> Fields.required "librarySize" Common.natural SeatView.librarySize
       <*> Fields.required "library" (Common.list ObjectView.codec) SeatView.library
+      <*> Fields.defaulted "libraryNames" [] (Common.list CardName.codec) SeatView.libraryNames
+      <*> Fields.defaulted "sideDeckNames" Map.empty (Common.keyedList (Common.keyValue SideDeck.codec (Common.list CardName.codec))) SeatView.sideDeckNames
       <*> Fields.required "graveyard" (Common.list ObjectView.codec) SeatView.graveyard
       <*> Fields.required "exile" (Common.list ObjectView.codec) SeatView.exile
       <*> Fields.defaulted "ante" [] (Common.list ObjectView.codec) SeatView.ante

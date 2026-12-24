@@ -75,11 +75,11 @@ spec s =
 
         Spec.describe s "view" $ do
           Spec.it s "calls the viewer's clock You unless the screen names its seat, marking the running and the low" $ do
-            let shown = Html.toText (Element.el "div" [] [] (Clock.view Wording.unnamed one False [Clock.MkFace one 30 (Just 5), Clock.MkFace two 600 Nothing]))
-                named = Html.toText (Element.el "div" [] [] (Clock.view Wording.unnamed one True [Clock.MkFace one 30 Nothing]))
+            let shown = Html.toText (Element.el "div" [] [] (Clock.view Wording.unnamed (Just one) False [Clock.MkFace one 30 (Just 5), Clock.MkFace two 600 Nothing]))
+                named = Html.toText (Element.el "div" [] [] (Clock.view Wording.unnamed (Just one) True [Clock.MkFace one 30 Nothing]))
             Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"clock running low\" role=\"timer\" title=\"Your clock\" data-ends=\"5\"") shown) ("yours, running and low: " <> Text.unpack shown)
             Spec.assertBool s (Text.isInfixOf (Text.pack ">You</span><span class=\"clock-time\">0:30<") shown) "You"
             Spec.assertBool s (Text.isInfixOf (Text.pack "class=\"clock\" role=\"timer\" title=\"Player 2's clock\"><span class=\"clock-who\">Player 2</span><span class=\"clock-time\">10:00<") shown) "the other's, stopped"
             Spec.assertBool s (Text.isInfixOf (Text.pack ">Player 1</span>") named) "named"
-            let called = Html.toText (Element.el "div" [] [] (Clock.view (Naming.MkNaming (Map.singleton two (Text.pack "Maya"))) one False [Clock.MkFace two 600 Nothing]))
+            let called = Html.toText (Element.el "div" [] [] (Clock.view (Naming.MkNaming (Map.singleton two (Text.pack "Maya"))) (Just one) False [Clock.MkFace two 600 Nothing]))
             Spec.assertBool s (Text.isInfixOf (Text.pack "title=\"Maya's clock\"><span class=\"clock-who\">Maya</span>") called) "the other's by its name"

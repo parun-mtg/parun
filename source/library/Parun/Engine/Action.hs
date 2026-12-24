@@ -89,17 +89,9 @@ import qualified Parun.Types.Zone as Zone
 -- the player and settle the whole list at once, while Null Chamber's is about
 -- the land's name and stops one card while leaving the rest playable.
 --
--- Asked against the name of the CARD IN THE ZONE it is played from, and not
--- against the face chosen to be played: CR 712.6a gives a double-faced card
--- "only the characteristics of its front face" while it is anywhere but the
--- battlefield or the stack -- which is every zone this list draws from -- so the
--- land a player is playing is named by that face while they play it. CR 712.16
--- does let the chooser name the OTHER face -- "the player may choose the name of
--- either face of a double-faced card but not both" -- and naming it prohibits
--- nothing here, which is the same reading from the other side rather than a
--- second decision. A land with SEVERAL names is asked as a set, CR 709.4a's "one
--- of its names": no printed land has two, but the prohibition is a membership
--- test rather than a comparison all the same.
+-- Asked per land FACE, against the one the player chooses (CR 712.9,
+-- Cast.playableFaces): a face's ban leaves the other one playable, as CR 712.16
+-- has the chooser name one of the two.
 --
 -- Both are one Filter read against the OBJECT as this zone shows it
 -- (Filter.HasChosenName for Null Chamber, City in a Bottle's names beside it),
@@ -116,10 +108,7 @@ landPlays :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> [(RowSourc
 landPlays offBoard effects pid gs =
   let playable oid = case (Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
         (Just obj, Just card) ->
-          let native =
-                if PlayerEffect.prohibitsPlayingLand (Cast.playedRows effects pid oid Nothing gs) pid oid (Cast.asPlayed oid Nothing gs)
-                  then []
-                  else fmap (\(mName, _) -> (oid, mName, False)) (filter (\(mName, _) -> Set.member oid open || permitted oid mName) (Game.landFacesOf obj card))
+          let native = fmap (\(mName, _) -> (oid, mName, False)) (filter (\(mName, _) -> Set.member oid open || permitted oid mName) (Cast.playableFaces effects pid oid obj card gs))
               -- CR 305.1 / 707.2: a card a play-as-copy permission opens
               -- (Dakkon Blackblade Avatar), played as no face of its own, and
               -- only while some card it could be a copy of may be played now,

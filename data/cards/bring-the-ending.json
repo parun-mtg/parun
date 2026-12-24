@@ -21,23 +21,37 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "PlayerCounters",
+                        "value": {
+                          "kind": "Poison",
+                          "player": {
+                            "type": "HolderOfBound",
+                            "value": {
+                              "holder": "Controller",
+                              "hop": "Itself",
+                              "slot": "spell"
+                            }
+                          }
+                        }
+                      },
+                      "slot": "poison"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "PlayerCounters",
-                      "value": {
-                        "kind": "Poison",
-                        "player": {
-                          "type": "HolderOfBound",
-                          "value": {
-                            "holder": "Controller",
-                            "hop": "Itself",
-                            "slot": "spell"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "poison"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -82,18 +96,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "PlayerCounters",
-                      "value": {
-                        "kind": "Poison",
-                        "player": {
-                          "type": "HolderOfBound",
-                          "value": {
-                            "holder": "Controller",
-                            "hop": "Itself",
-                            "slot": "spell"
-                          }
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "poison"
                     },
                     "threshold": {
                       "type": "Literal",

@@ -21,18 +21,32 @@
           {
             "clauses": [
               {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "CardsDrawn",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
+                        }
+                      },
+                      "slot": "drawn"
+                    }
+                  }
+                ]
+              },
+              {
                 "condition": {
                   "type": "Compares",
                   "value": {
                     "comparison": "AtMost",
                     "measured": {
-                      "type": "CardsDrawn",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "You"
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "drawn"
                     },
                     "threshold": {
                       "type": "Literal",
@@ -66,13 +80,8 @@
                   "value": {
                     "comparison": "AtLeast",
                     "measured": {
-                      "type": "CardsDrawn",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "You"
-                        }
-                      }
+                      "type": "InSlot",
+                      "value": "drawn"
                     },
                     "threshold": {
                       "type": "Literal",

@@ -122,6 +122,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Trait as Trait
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Zone as Zone
 
 -- alice, four untapped lands of one printing, one wish in hand, and the given
@@ -284,7 +285,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event (CR 400.11)" $ do
                 Prompt.ChooseAction _ _ actions -> Action.Play plainsId Nothing <$ State.put actions
                 _ -> pure (S.identityAnswer p)
               ((_, played), offered) = State.runState (Engine.runGame answer wished (Engine.priorityDecision Nothing LoopTrail.empty)) []
-           in ( fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor S.bob played)),
+           in ( fmap ObjectView.object (PlayerView.Type.battlefield (PlayerView.viewFor (Viewpoint.Seat S.bob) played)),
                 Foldable.length
                   ( do
                       Action.Play {} <- offered

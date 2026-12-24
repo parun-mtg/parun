@@ -2700,11 +2700,16 @@ spendOnlyOnXWithoutX face =
    in Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
         && Foldable.notElem ManaSymbol.Variable (foldMap ManaCost.unwrap (Face.manaCost face) <> foldMap (foldMap ManaCost.unwrap . Cost.Type.mana) kickers)
 
--- A land face whose mana cost is {0}, by Filter.manaCostKey.
-landCostsZero :: Face.Face Card.Type.Card -> Bool
-landCostsZero face =
-  Set.member CardType.Land (TypeLine.types (Face.typeLine face))
-    && maybe False ((== Filter.manaCostKey (ManaCost.MkManaCost [])) . Filter.manaCostKey) (Face.manaCost face)
+-- A land, Attraction or Contraption face whose mana cost is {0}, by
+-- Filter.manaCostKey.
+costlessCostsZero :: Face.Face Card.Type.Card -> Bool
+costlessCostsZero face =
+  let typeLine = Face.typeLine face
+      costless =
+        Set.member CardType.Land (TypeLine.types typeLine)
+          || Foldable.any (\subtype -> Foldable.elem subtype (TypeLine.subtypes typeLine)) [Subtype.Attraction, Subtype.Contraption]
+   in costless
+        && maybe False ((== Filter.manaCostKey (ManaCost.MkManaCost [])) . Filter.manaCostKey) (Face.manaCost face)
 
 -- A clause's mana additions, in printed order.
 clauseAdditions :: Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> [ManaAddition.ManaAddition]
@@ -5774,8 +5779,10 @@ blockPermissionFilters permission =
 --     arm reads per recipient (Curse of Thirst), CR 119.3's gain, which the
 --     Effect.GainLife arm reads per gainer (Aven Shrine), CR 701.9a's, which
 --     Discard.Counted reads per discarder (Cabal Shrine), CR 111.1's, which the
---     Effect.Create arm reads per creator (Nantuko Shrine), and a PayGate.x,
---     which Resolve.Common.gateCostOf reads (CR 107.3, Cephalid Shrine); and the quantities an Effect.ModifyTarget's modification
+--     Effect.Create arm reads per creator (Nantuko Shrine), a PayGate.x,
+--     which Resolve.Common.gateCostOf reads (CR 107.3, Cephalid Shrine), and
+--     CR 608.2h's bound number, which the Effect.BindAmount arm reads (Evil's
+--     Thrall); and the quantities an Effect.ModifyTarget's modification
 --     carries, which CR 608.2h locks as it resolves
 --     (Parun.Engine.Projection.freezeQuantities), so CR 205.3m's
 --     Filter.Shares CreatureType Bound answers there (Shared Animosity).
@@ -6109,7 +6116,7 @@ sweptForSingularSlots framing = case framing of
   -- SWEPT for ResolvedMatchFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: the LoseLife, GainLife, Draw, Mill,
-  -- DealDamage, Discard, Create and ModifyTarget arms and gateCostOf read
+  -- DealDamage, Discard, Create, BindAmount and ModifyTarget arms and gateCostOf read
   -- effectContext.
   ResolutionAmountFramed -> True
   -- SWEPT, as all three were while they were Unframed: the split is about CR
@@ -6619,7 +6626,7 @@ effectFilters effect = case effect of
   Effect.RemovePlayerCounters removal -> frame Unframed (quantityFilters (RemovePlayerCounters.quantity removal))
   Effect.PayAny payload -> frame Unframed (foldMap quantityFilters (PayAny.upTo payload))
   Effect.ChooseNumber number -> frame Unframed (foldMap quantityFilters (ChooseNumber.upTo number))
-  Effect.BindAmount payload -> frame Unframed (quantityFilters (BindAmount.quantity payload))
+  Effect.BindAmount payload -> frame ResolutionAmountFramed (quantityFilters (BindAmount.quantity payload))
   Effect.BindPlayers _ -> []
   Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload))
   Effect.BindLeaders _ -> []
@@ -8736,19 +8743,24 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (ordinalTriggerAlternative triggering face)) "Thick-Skinned Goblin's echo alternative is accepted"
     Spec.assertBool s (ordinalTriggerAlternative triggering doctored) "the same with an ordinal is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace (ordinalTriggerAlternative triggering) . Printing.card) ps)) []
-  -- A land face writing {0} for CR 202.1b's absent mana cost: no printed land
-  -- costs {0} (MTGJSON, 2026-11-26), and Filter.HasManaCost would match it.
-  Spec.it s "CR 202.1b no land face writes the mana cost {0}" $ do
+  -- A land, Attraction or Contraption face writing {0} for CR 202.1b's absent
+  -- mana cost: no printed one costs {0} (MTGJSON, 2026-12-23), and
+  -- Filter.HasManaCost would match it.
+  Spec.it s "CR 202.1b no land, Attraction or Contraption face writes the mana cost {0}" $ do
     ps <- S.allPrintings s corpus
-    Spec.assertEqWith s "no land costing {0}" (fmap (S.nameOf . Printing.card) (filter (anyFace landCostsZero . Printing.card) ps)) []
-  -- And the rejecting direction, against Forgotten Cave misauthored on purpose.
-  Spec.it s "the lint itself catches a land face costing {0}" $ do
+    Spec.assertEqWith s "none costing {0}" (fmap (S.nameOf . Printing.card) (filter (anyFace costlessCostsZero . Printing.card) ps)) []
+  -- And the rejecting direction, against one card of each misauthored on purpose.
+  Spec.it s "the lint itself catches a land, Attraction or Contraption face costing {0}" $ do
     cave <- S.printingOf s registry "Forgotten Cave"
     ornithopter <- S.printingOf s registry "Ornithopter"
     let face = S.combinedFace cave
-    Spec.assertBool s (not (landCostsZero face)) "Forgotten Cave, with no mana cost, is accepted"
-    Spec.assertBool s (not (landCostsZero (S.combinedFace ornithopter))) "Ornithopter's {0}, not a land's, is accepted"
-    Spec.assertBool s (landCostsZero face {Face.manaCost = Just (ManaCost.MkManaCost [])}) "Forgotten Cave costing {0} is rejected"
+    Spec.assertBool s (not (costlessCostsZero face)) "Forgotten Cave, with no mana cost, is accepted"
+    Spec.assertBool s (not (costlessCostsZero (S.combinedFace ornithopter))) "Ornithopter's {0}, not a land's, is accepted"
+    Spec.assertBool s (costlessCostsZero face {Face.manaCost = Just (ManaCost.MkManaCost [])}) "Forgotten Cave costing {0} is rejected"
+    Foldable.for_ ["Bumper Cars", "Arms Depot"] $ \name -> do
+      card <- fmap S.combinedFace (S.printingOf s registry name)
+      Spec.assertBool s (not (costlessCostsZero card)) (name <> ", with no mana cost, is accepted")
+      Spec.assertBool s (costlessCostsZero card {Face.manaCost = Just (ManaCost.MkManaCost [])}) (name <> " costing {0} is rejected")
   -- Zenith Flare once carried SpendOnlyOnX on a spell with no {X} (#12369).
   Spec.it s "CR 107.3 no face spends only on X without an {X} in its cost" $ do
     ps <- S.allPrintings s corpus

@@ -58,8 +58,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "Maelstrom Archangel Avatar copies a {0} card for a {0} creature, never a land",
-  "note": "Memnite's {0} connects. Randomness naming Forgotten Cave, which has no mana cost, is refused; Tormod's Crypt's {0} is named. Alice pays {3} and creates a token of it.",
+  "description": "Maelstrom Archangel Avatar copies a {0} card for a {0} creature, never a land or a Contraption",
+  "note": "Memnite's {0} connects. Randomness naming Forgotten Cave or Arms Depot, neither of which has a mana cost (CR 202.1b), is refused; Tormod's Crypt's {0} is named. Alice pays {3} and creates a token of it.",
   "timeline": [
     {
       "do": {
@@ -96,6 +96,17 @@
         "Answer": {
           "prompt": "RandomCard",
           "with": "Forgotten Cave"
+        }
+      },
+      "step": "EndOfCombat",
+      "turn": 1
+    },
+    {
+      "player": "alice",
+      "refuse": {
+        "Answer": {
+          "prompt": "RandomCard",
+          "with": "Arms Depot"
         }
       },
       "step": "EndOfCombat",

@@ -111,6 +111,7 @@ import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Web.Board as Web.Board
 import qualified Parun.Web.Card as Web.Card
@@ -309,7 +310,7 @@ numberedPiles s registry = Spec.describe s "Numbered piles" $ do
   Spec.it s "CR 406.4 the exile zone lists its face-up cards, then Colfenor's Plans's pile and each of Bomat Courier's under its heading" $ do
     after <- courierAndPlans s registry ["Colfenor's Plans"] 3
     Foldable.for_ [S.alice, S.bob] $ \pid -> do
-      let view = PlayerView.viewFor pid after
+      let view = PlayerView.viewFor (Viewpoint.Seat pid) after
           exiled = foldMap SeatView.exile (PlayerView.Type.seats view)
           keys picks = fmap (Text.pack . show . ObjectId.unwrap . ObjectView.object) (filter ((== picks) . ObjectView.faceDownPile) exiled)
           sheets = fmap (filter (Text.isPrefixOf (Text.pack "In face-down")) . Web.Card.status Wording.unnamed Map.empty view) exiled
@@ -340,12 +341,12 @@ seatIn pid = Text.unpack (Wording.player Wording.unnamed pid) <> ": "
 -- by owner and then in the order the view lists them.
 numbersIn :: PlayerId.PlayerId -> GameState.GameState -> [(String, Maybe Natural.Natural)]
 numbersIn pid gs = do
-  o <- foldMap SeatView.exile (PlayerView.Type.seats (PlayerView.viewFor pid gs))
+  o <- foldMap SeatView.exile (PlayerView.Type.seats (PlayerView.viewFor (Viewpoint.Seat pid) gs))
   pure (foldMap (Text.unpack . CardName.unwrap . S.nameOf) (Game.cardOf (ObjectView.object o) gs), ObjectView.faceDownPile o)
 
 -- The face-down piles' headings on the board as this seat is drawn it.
 headingsFor :: PlayerId.PlayerId -> GameState.GameState -> [Text.Text]
-headingsFor pid gs = fmap Html.spoken (Html.elements (Text.pack "h4") (Web.Board.view Wording.unnamed plainMarks Map.empty (PlayerView.viewFor pid gs)))
+headingsFor pid gs = fmap Html.spoken (Html.elements (Text.pack "h4") (Web.Board.view Wording.unnamed plainMarks Map.empty (PlayerView.viewFor (Viewpoint.Seat pid) gs)))
 
 plainMarks :: Web.Board.Marks ObjectId.ObjectId
 plainMarks = Web.Board.MkMarks (\o -> Web.Card.MkCue [] (ObjectView.object o) Nothing []) (const Nothing)
@@ -417,7 +418,7 @@ offeredTo s registry pid gs = do
         prompt@(Prompt.ChooseTargets {}) -> do
           let offer = PromptOffer.offerOf Protocol.namer (Asked.game asked) prompt
               question = Question.MkQuestion pid (Text.pack "ChooseTargets") offer Nothing Nothing
-              view = PlayerView.viewFor pid (Asked.game asked)
+              view = PlayerView.viewFor (Viewpoint.Seat pid) (Asked.game asked)
           State.modify' (Set.union (Set.fromList (do (_, slots) <- Maybe.maybeToList (Offer.slotsOf question); (_, _, legal) <- slots; fmap (Offer.targetName Wording.unnamed view offer) legal)))
           pure (S.identityAnswer prompt)
         prompt -> pure (S.identityAnswer prompt)
@@ -856,7 +857,7 @@ facesShown :: PlayerId.PlayerId -> GameState.GameState -> Set.Set ObjectId.Objec
 facesShown pid gs =
   Set.fromList
     ( do
-        seat <- PlayerView.Type.seats (PlayerView.viewFor pid gs)
+        seat <- PlayerView.Type.seats (PlayerView.viewFor (Viewpoint.Seat pid) gs)
         view <- SeatView.exile seat
         Monad.guard (Maybe.isJust (ObjectView.face view))
         pure (ObjectView.object view)
@@ -893,7 +894,7 @@ revealedOncePaid s drawn other before after seen = do
 revealsWitnessed :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 revealsWitnessed pid gs =
   do
-    GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor pid gs))
+    GameEvent.Revealed r <- fmap LoggedEvent.event (PlayerView.Type.witnessed (PlayerView.viewFor (Viewpoint.Seat pid) gs))
     pure (Revealed.card r)
 
 -- The first draw a slot may name out of a pile, which is the only one a

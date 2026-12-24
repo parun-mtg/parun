@@ -1797,9 +1797,17 @@ total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs
 --
 -- `spell` is asSpellProjected's answer on `gs`, which a caller reading the spell
 -- several times on one board projects once (#9713).
+--
+-- What changes the cost is judged with the spell on the stack (CR 601.2a,
+-- Game.asSpell), so a gate one step ahead of the move answers as the total
+-- does: the scenarios cr-601-2f-under-locket-of-yesterdays-*,
+-- cr-601-2f-molderhulk-cast-from-the-graveyard-*, cr-601-2f-risen-executioner-*
+-- and cr-112-2-defense-grid-* prove it. The commander tax and the permission's
+-- own increase are read off `gs`, both turning on the zone the card leaves.
 spellAdjustments :: PC.ProjectedCharacteristics -> Cost.Cost Keyword.Type.Keyword -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
 spellAdjustments spell cost aiming pid oid gs =
-  let adjustments = PlayerEffect.spellCostAdjustments (Set.unions (Map.elems aiming)) pid oid gs
+  let onStack = Game.asSpell pid oid gs
+      adjustments = PlayerEffect.spellCostAdjustments (Set.unions (Map.elems aiming)) pid oid onStack
       self = selfReductions spell (announcedRecords cost) aiming pid oid gs
       -- CR 107.3a: the X announced is the X of the keyword's cost.
       castUsing = Object.castUsing =<< Game.lookupObject oid gs
@@ -1828,7 +1836,7 @@ spellAdjustments spell cost aiming pid oid gs =
                 <> do
                   (CostDirection.More, _, components) <- self
                   fmap ((,) CostScale.Once) components,
-            CostAdjustments.keywordCost = PlayerEffect.keywordCostChange (PlayerEffect.applying pid) castUsing beside pid oid gs
+            CostAdjustments.keywordCost = PlayerEffect.keywordCostChange (PlayerEffect.applying pid) castUsing beside pid oid onStack
           }
    in case commanderTax spell pid oid gs of
         Nothing -> withSelf
@@ -1945,21 +1953,24 @@ castPermission zones pid oid gs = case Game.lookupObject oid gs of
 -- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
 selfReductions :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(CostDirection.CostDirection, ManaCost.ManaCost, [CostComponent.CostComponent Keyword.Type.Keyword])]
 selfReductions spell announced aiming pid oid gs =
-  let -- CR 109.5: the perspective is the would-be controller, `pid` -- not
+  let -- CR 601.2a: the counts and conditions are read with the spell on the
+      -- stack; its sentences off `gs`, where the permission it is cast under is.
+      onStack = Game.asSpell pid oid gs
+      -- CR 109.5: the perspective is the would-be controller, `pid` -- not
       -- Projection.controllerOf, which answers Nothing for a card in a hand.
       -- The source is the spell itself, the reduction being printed on it.
-      framed = Projection.framedBySlots gs aiming (Projection.sourceContext gs (Just pid) oid)
+      framed = Projection.framedBySlots onStack aiming (Projection.sourceContext onStack (Just pid) oid)
       -- Presence alone, all Quantity.WasBound asks, so the amount is a stand-in.
       -- CR 106.7 as the total is determined (Obsidian Charmaw).
-      context = framed {Filter.boundAmounts = Map.union (Filter.boundAmounts framed) (Map.fromSet (const 0) announced), Filter.couldProduce = Production.couldProduce gs}
+      context = framed {Filter.boundAmounts = Map.union (Filter.boundAmounts framed) (Map.fromSet (const 0) announced), Filter.couldProduce = Production.couldProduce onStack}
       targets = Set.fromList (Maybe.mapMaybe Recipient.objectOf (Set.toList (Set.unions (Map.elems aiming))))
       -- CR 601.2f: a conditional reduction is asked here, as the total is
       -- determined, against the same perspective as its count.
       applies reduction =
-        Foldable.all (Condition.holds (Projection.fullView gs) context gs oid) (CostReduction.condition reduction)
-          && Foldable.all (\wanted -> CostReduction.noneTargeted reduction /= Foldable.any (\target -> Filter.matches context (Projection.viewOfObject target gs) wanted) (Set.toList targets)) (CostReduction.whichTargets reduction)
+        Foldable.all (Condition.holds (Projection.fullView onStack) context onStack oid) (CostReduction.condition reduction)
+          && Foldable.all (\wanted -> CostReduction.noneTargeted reduction /= Foldable.any (\target -> Filter.matches context (Projection.viewOfObject target onStack) wanted) (Set.toList targets)) (CostReduction.whichTargets reduction)
       scaled reduction =
-        let copies = Quantity.evaluate (Projection.fullView gs) context gs oid (CostReduction.perEach reduction)
+        let copies = Quantity.evaluate (Projection.fullView onStack) context onStack oid (CostReduction.perEach reduction)
             -- Saturating rather than partial: an Int cannot hold every Integer.
             -- A negative saturates to 0, the floor the header states.
             times n = Foldable.concat . replicate (max 0 (Integer.toIntSaturating n))
@@ -6448,9 +6459,10 @@ payLifeForMana perform pid life manaType = do
 -- ahead of the move (Game.beingCast), and the move reaches the sweep only
 -- through a rider read after it (ActivationRestriction.readsCastMove), a
 -- cost drawing on the card being cast (drawsOnCards), a yield priced on
--- cards revealed from the hand (Mana.pricedEffectSlot), or what a land could
--- produce, where some permanent's turns on the cards in a hand, a library or a
--- graveyard (Production.producesByCards). True where no route of
+-- cards revealed from the hand (Mana.pricedEffectSlot) or reading the cards in a
+-- zone (Production.yieldsByCards), or what a land could produce, where some
+-- permanent's turns on the cards in a hand, a library or a graveyard
+-- (Production.producesByCards). True where no route of
 -- any of Mana.candidatesGiven's carries any, the components effects add
 -- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
 -- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
@@ -6463,6 +6475,7 @@ castMoveQuiet effects grants pcs off pid gs =
               ( Foldable.any ActivationRestriction.readsCastMove restrictions
                   || Foldable.any drawsOnCards (Cost.components (plusComponents adjustments cost))
                   || Maybe.isJust (Mana.pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) steps))
+                  || Foldable.any (uncurry Production.yieldsByCards) steps
                   || (Foldable.any (Foldable.any (asksOthers . ManaAddition.production) . snd) steps && byCards)
               )
       asksOthers production = case production of
@@ -6627,7 +6640,8 @@ canPaySomeCompletionGiven slots subject spending costClauses sources board pid o
       completed = fmap (\(symbols, life) -> (total_ (ManaCost.MkManaCost symbols), life)) (foldMap (Mana.completions . ManaCost.unwrap) (Cost.mana stated))
       totals = Foldable.concatMap fst completed
       owesLife = lifeOwedBy pid oid gs (Cost.components stated) > 0 || Foldable.any ((> 0) . snd) completed || Mana.sourcePayingLife sources
-      sweeping state = let (pcs, off) = Projection.projectBoard state in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid state))) (Projection.controlGrants state) pcs off pid state
+      -- Swept with the spell on the stack, as Parun.Engine.Cast.castSources is.
+      sweeping state = let onStack = Game.asSpell pid oid state; (pcs, off) = Projection.projectBoard onStack in Mana.supplySourcesGiven (stackedManaActivations (manaActivationsGiven (PlayerEffect.applying pid onStack))) (Projection.controlGrants onStack) pcs off pid onStack
       -- Delve reads the graveyard a sacrifice for mana would first fill, with a
       -- card and no token (CR 111.7). What exiles the card now may be sacrificed
       -- before it (`diverters`).
