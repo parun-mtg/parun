@@ -1,48 +1,18 @@
 {
-  "description": "CR 903.9b, 903.9c: one offer sends both commanders Brisela is melded from to the command zone",
-  "note": "CR 903.9c sends to the hand only the components that aren't commanders, and Brisela has none.",
   "board": {
     "active": "alice",
-    "step": "PostcombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
         "battlefield": [
           {
             "card": "Gisela, the Broken Blade",
-            "label": "gisela",
-            "commander": true
+            "commander": true,
+            "label": "gisela"
           },
           {
             "card": "Bruna, the Fading Light",
-            "label": "bruna",
-            "commander": true
+            "commander": true,
+            "label": "bruna"
           },
           {
             "card": "Island",
@@ -54,10 +24,7 @@
             "card": "Unsummon",
             "label": "unsummon"
           }
-        ]
-      },
-      {
-        "name": "bob",
+        ],
         "library": [
           {
             "card": "Island"
@@ -83,112 +50,128 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PostcombatMain"
   },
+  "description": "CR 903.9b, 903.9c: one offer sends both commanders Brisela is melded from to the command zone",
+  "note": "CR 903.9c sends to the hand only the components that aren't commanders, and Brisela has none.",
   "timeline": [
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PostcombatMain",
-      "player": "alice",
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$unsummon",
           "mana": [
             "$i1"
-          ]
+          ],
+          "object": "$unsummon"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ReturnCommander",
           "with": "Returns"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Command",
           "card": "Gisela, the Broken Blade",
-          "count": 1
+          "count": 1,
+          "player": "alice",
+          "zone": "Command"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Command",
           "card": "Bruna, the Fading Light",
-          "count": 1
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
-      "check": {
-        "Count": {
+          "count": 1,
           "player": "alice",
-          "zone": "Hand",
-          "card": "Gisela, the Broken Blade",
-          "count": 0
+          "zone": "Command"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
-      "check": {
-        "Count": {
-          "player": "alice",
-          "zone": "Hand",
-          "card": "Bruna, the Fading Light",
-          "count": 0
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "EndStep",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Asked",
+          "is": [],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
           "is": [
             [
               "alice",
@@ -198,9 +181,13 @@
               "alice",
               "ReturnCommander"
             ]
-          ]
+          ],
+          "of": "Asked"
         }
-      }
+      },
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
     }
   ]
 }
