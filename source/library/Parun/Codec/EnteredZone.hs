@@ -22,12 +22,13 @@ import qualified Parun.Types.Zone as Zone.Type
 -- controller it entered under to any, and the discard to none required.
 --
 -- Unprinted: an @under@ beside a zone other than the battlefield or a window
--- other than this turn, and a @discarded@ beside a zone other than the
--- graveyard or a window other than this turn. Both are refused, and
--- Parun.Codec.EnteredZoneSpec's "rejects" cases prove the refusals.
+-- other than this turn, a @discarded@ beside a zone other than the graveyard
+-- or a window other than this turn, and a hand beside a window other than this
+-- turn. Each is refused, and Parun.Codec.EnteredZoneSpec's "rejects" cases
+-- prove the refusals.
 codec :: Codec.Codec EnteredZone.EnteredZone
 codec =
-  Fields.objectWith (discardIsPrinted <=< underIsPrinted) $
+  Fields.objectWith (handIsPrinted <=< discardIsPrinted <=< underIsPrinted) $
     EnteredZone.MkEnteredZone
       <$> Fields.required "to" Zone.codec EnteredZone.to
       <*> Fields.defaulted "from" Set.empty (Common.set Zone.codec) EnteredZone.from
@@ -44,3 +45,10 @@ discardIsPrinted :: EnteredZone.EnteredZone -> Either Text.Text EnteredZone.Ente
 discardIsPrinted entered
   | not (EnteredZone.discarded entered) || (EnteredZone.to entered == Zone.Type.Graveyard && EnteredZone.window entered == EntryWindow.Type.ThisTurn) = Right entered
   | otherwise = Left (Text.pack "EnteredZone: discarded beside a zone other than Graveyard or a window other than ThisTurn is unprinted and not supported")
+
+-- Parun.Engine.Interchangeable.alike rests on this: it leaves such an arrival
+-- uncompared.
+handIsPrinted :: EnteredZone.EnteredZone -> Either Text.Text EnteredZone.EnteredZone
+handIsPrinted entered
+  | EnteredZone.to entered /= Zone.Type.Hand || EnteredZone.window entered == EntryWindow.Type.ThisTurn = Right entered
+  | otherwise = Left (Text.pack "EnteredZone: a hand beside a window other than ThisTurn is unprinted and not supported")

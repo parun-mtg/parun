@@ -21,6 +21,9 @@ data EnteredZone = MkEnteredZone
     -- | The zones it may have come from; empty admits any.
     from :: Set.Set Zone.Zone,
     -- | The turns the arrival may have happened in.
+    --
+    -- Unprinted: a hand beside a window other than this turn.
+    -- Parun.Codec.EnteredZone refuses it.
     window :: EntryWindow.EntryWindow,
     -- | CR 110.2: how the player it entered the battlefield under stands to
     -- the perspective; Nothing admits any.

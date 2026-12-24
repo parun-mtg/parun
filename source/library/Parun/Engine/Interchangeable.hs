@@ -93,6 +93,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MeldSource as MeldSource
 import qualified Parun.Types.MergeComponent as MergeComponent
 import qualified Parun.Types.MonarchWatch as MonarchWatch
+import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
@@ -336,7 +337,14 @@ alike pcs stamps gs x y =
               Filter.Engine.actedThisTurn view,
               -- Paired: the tuple is at its Eq instance's width.
               (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view, Filter.Engine.discardedThisTurn view),
-              (Filter.Engine.arrivalSinceOwnLastTurn view, Filter.Engine.arrivalThisCombat view),
+              -- Less a hand's: a card reads only what reached a hand this turn
+              -- (Quicksilver Servitor), which arrivalThisTurn above compares, and
+              -- Parun.Codec.EnteredZone refuses any other window. The scenario
+              -- cr-400-7-guides-drawn-on-different-earlier-turns-are-one-source-offered
+              -- (data/scenarios/mana-source/) proves it, and its --control that
+              -- one drawn this turn is its own offer.
+              let beyondHand moved = MovedBetween.to moved /= Zone.Hand
+               in (Map.filter beyondHand (Filter.Engine.arrivalSinceOwnLastTurn view), Monad.mfilter beyondHand (Filter.Engine.arrivalThisCombat view)),
               Filter.Engine.actedOnThisTurn view,
               Filter.Engine.convokedThisTurn view,
               Filter.Engine.tappedToPayThisTurn view,

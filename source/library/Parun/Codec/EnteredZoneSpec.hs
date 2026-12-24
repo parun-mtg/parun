@@ -3,6 +3,7 @@
 module Parun.Codec.EnteredZoneSpec where
 
 import qualified Data.Either as Either
+import qualified Data.Foldable as Foldable
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
@@ -70,4 +71,17 @@ spec s = Spec.describe s "Parun.Codec.EnteredZone" $ do
       s
       (Either.isLeft (Codec.decode EnteredZone.codec =<< Common.parse (Text.pack "{\"discarded\":true,\"to\":\"Graveyard\",\"window\":\"SinceOwnLastTurn\"}")))
       "expected a decode failure"
+  Spec.it s "MkEnteredZone, a hand" $
+    CommonSpec.assertCodec
+      s
+      EnteredZone.codec
+      (EnteredZone.MkEnteredZone {EnteredZone.to = Zone.Hand, EnteredZone.from = Set.empty, EnteredZone.window = EntryWindow.ThisTurn, EnteredZone.under = Nothing, EnteredZone.discarded = False})
+      " {\"to\":\"Hand\"} "
+  Spec.it s "rejects a hand beside another window"
+    . Foldable.for_ ["SinceOwnLastTurn", "ThisCombat"]
+    $ \window ->
+      Spec.assertBool
+        s
+        (Either.isLeft (Codec.decode EnteredZone.codec =<< Common.parse (Text.pack ("{\"to\":\"Hand\",\"window\":\"" <> window <> "\"}"))))
+        ("expected a decode failure: " <> window)
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s EnteredZone.codec
