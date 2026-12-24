@@ -319,7 +319,16 @@ put manner =
           (putting ref)
           (\e -> case e of Effect.MoveToZone m -> Just (MoveToZone.zone m, (EntryRiders.tapped (MoveToZone.riders m), MoveToZone.placement m)); _ -> Nothing)
           (destination number)
-      placed subjects = Grammar.depending (Grammar.choice subjects) told place
+      -- What is left on top is there already, and is arranged where it is.
+      topmost = LibraryPlacement.ArrangedBy ArrangedArrival.MkArrangedArrival {ArrangedArrival.position = LibraryPosition.Top, ArrangedArrival.chooser = Reference.you}
+      left ref = putting ref (Zone.Library, (TapState.Untapped, topmost))
+      settle e = case e of
+        Effect.MoveToZone m | MoveToZone.ref m == ObjectRef.InSlot lookedSlot, e == left (MoveToZone.ref m) -> arranging (MoveToZone.ref m)
+        _ -> e
+      unsettle e = case e of
+        Effect.Arrange a | e == arranging (Arrange.ref a) -> Just (left (Arrange.ref a))
+        _ -> Monad.guard (settle e == e) *> Just e
+      placed subjects = Grammar.embed settle unsettle (Grammar.depending (Grammar.choice subjects) told place)
       first = placed (picked manner : (if manner == Allowed then [] else [held]) <> (Monad.guard (manner == Told) *> [rest_]))
       more = Grammar.before " and " (placed [picked Told, rest_])
       one = Grammar.partial (Just . pure) (\es -> case es of [e] -> Just e; _ -> Nothing) first
@@ -361,12 +370,14 @@ exile manner =
       forms = fmap (\number -> Grammar.partial (\(n, e) -> Monad.guard (n == number) *> Just e) (Just . (,) number) numbered) [Oracle.Filter.Singular, Oracle.Filter.Plural]
    in Grammar.before "exile " (Grammar.choice forms)
 
+arranging :: ObjectRef.ObjectRef -> Effect
+arranging ref = Effect.Arrange Arrange.MkArrange {Arrange.ref = ref, Arrange.chooser = Reference.you, Arrange.end = Nothing, Arrange.slot = Nothing, Arrange.selection = CardSelection.ByChoice, Arrange.shuffleFirst = Nothing}
+
 -- | "Put them back in any order", "put the rest back on top of your library in
 -- any order" (CR 401.4).
 arrange :: Manner -> Grammar Effect
 arrange manner =
-  let arranging ref = Effect.Arrange Arrange.MkArrange {Arrange.ref = ref, Arrange.chooser = Reference.you, Arrange.end = Nothing, Arrange.slot = Nothing, Arrange.selection = CardSelection.ByChoice, Arrange.shuffleFirst = Nothing}
-      whole pile = Monad.guard (Scope.left pile /= Just 0) *> Just (ObjectRef.InSlot (Scope.cards pile))
+  let whole pile = Monad.guard (Scope.left pile /= Just 0) *> Just (ObjectRef.InSlot (Scope.cards pile))
       back parted literal agrees =
         let admits pile = Monad.guard (Scope.parted pile == parted && agrees (Scope.whose pile == Reference.you)) *> whole pile
          in from (\pile () -> admits pile) (\pile r -> Monad.guard (Just r == admits pile)) (\_ pile -> pile {Scope.left = Just 0}) (Grammar.word literal)

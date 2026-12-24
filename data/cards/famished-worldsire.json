@@ -85,14 +85,8 @@
                             "type": "TopOfLibrary",
                             "value": {
                               "count": {
-                                "type": "AgainstSlot",
-                                "value": {
-                                  "quantity": {
-                                    "type": "Measure",
-                                    "value": "Power"
-                                  },
-                                  "slot": "self"
-                                }
+                                "type": "Measure",
+                                "value": "Power"
                               },
                               "player": {
                                 "type": "Relative",
