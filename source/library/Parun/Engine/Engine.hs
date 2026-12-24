@@ -121,6 +121,8 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.DiscardCause as DiscardCause
+import qualified Parun.Types.DiscardSubject as DiscardSubject
+import qualified Parun.Types.DiscardTrigger as DiscardTrigger
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EndTurnSignal as EndTurnSignal
 import qualified Parun.Types.EndingStep as EndingStep
@@ -1166,9 +1168,15 @@ placeBorne srcId pending = do
       -- instance of X on the spell itself, so it reads the X the spell
       -- announced (Genesis Hydra), off the spell's own bindings since the
       -- spell is still on the stack as the ability triggers.
+      --
+      -- CR 107.3e is the fourth: a "when you cycle this card" ability reads
+      -- the X announced for the cycling cost, which
+      -- Parun.Engine.Event.Binding.eventBindings binds off the discard.
+      -- data/scenarios/rampaging-war-mammoth-* are the proof.
       inheritedX = case TriggeredAbility.condition ability of
         TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) -> Game.announcedXOf srcId gs
         TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger ActingPermanent.Self _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
+        TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self _ _ _) -> Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX bound)
         TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Maybe.fromMaybe 0 (Game.lookupObject srcId gs >>= Binding.amountOf Binding.variableX . Object.bindings)
         _ -> 0
       -- CR 107.3m: an enters-the-battlefield triggered ability's effects read

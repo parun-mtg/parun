@@ -44,8 +44,9 @@ data SlotCount
 -- instead (Parun.Engine.Target.countAt). A TRIGGERED ability makes no
 -- announcement of its own, so its value comes from where a rule gives it one --
 -- CR 107.3m's X of the spell that became the permanent, for that permanent's
--- enters-the-battlefield ability, and CR 702.37f / 702.168e's X chosen for the
--- morph or disguise cost, for its turned-face-up ability
+-- enters-the-battlefield ability, CR 702.37f / 702.168e's X chosen for the
+-- morph or disguise cost, for its turned-face-up ability, and CR 107.3e's X
+-- announced for the cycling cost, for a "when you cycle this card" ability
 -- (Parun.Engine.Engine.placeBorne) -- and is zero otherwise.
 --
 -- `evaluate` answers the computed arm, and is the caller's because a Quantity is
