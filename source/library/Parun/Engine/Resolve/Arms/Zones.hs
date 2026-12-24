@@ -631,8 +631,7 @@ exchangeZones :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> Play
 exchangeZones settle resolving source controller legal (ExchangeZones.MkExchangeZones player pair) = do
   before <- State.get
   let (one, other) = ZonePair.zones pair
-      named = Slots.playerRefPlayers legal resolving source controller before player
-      exchanging = filter (\x -> Foldable.elem x named) (Game.apnapOrder before)
+      exchanging = Common.apnapPlayersOf player legal resolving source controller before
       moves =
         Foldable.concatMap
           (\pid -> fmap (\oid -> (oid, other)) (Game.zoneMembers one pid before) <> fmap (\oid -> (oid, one)) (Game.zoneMembers other pid before))
@@ -842,8 +841,7 @@ putSticker resolving source controller legal chosen (PutSticker.MkPutSticker pla
 shuffle :: Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerRef.PlayerRef -> Game.Type.Game ()
 shuffle leftOut resolving source controller legal ref = do
   gs <- State.get
-  let named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-  Foldable.for_ (filter (\x -> Set.member x named) (Game.apnapOrder gs)) (Event.shuffleLibraryExcept leftOut)
+  Foldable.for_ (Common.apnapPlayersOf ref legal resolving source controller gs) (Event.shuffleLibraryExcept leftOut)
 
 -- Not implemented: a card filter's mana value judged at a defined X the cast
 -- would give the spell (#13719).
@@ -888,7 +886,7 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
       theirs pid oid = case caster of
         PlayerRef.OwnersOfExiledBy _ _ -> fmap Object.owner (Game.lookupObject oid gs) == Just pid
         _ -> True
-      casters = Slots.playerRefPlayers legal resolving source controller gs caster
+      casters = Common.apnapPlayersOf caster legal resolving source controller gs
   -- CR 608.2g names "a player", and a reference resolving to nobody offers the
   -- cast to nobody. CR 400.11: the cards outside the game are the caster's own,
   -- each stood in by an object (Event.holdOwned) the cast brings in.
@@ -896,7 +894,7 @@ offerCastArm offerCast runSubgame resolving source controller legal chosen (Offe
   spells <-
     Foldable.concat
       <$> Traversable.for
-        (filter (\pid -> Foldable.elem pid casters) (Game.apnapOrder gs))
+        casters
         ( \pid -> do
             outside <- if outsideTheGame then Event.holdOwned source pid else pure []
             live <- State.get
@@ -1650,8 +1648,7 @@ discover :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.Objec
 discover applyLoopBody runSubgame resolving source controller legal chosen (Discover.Type.MkDiscover ref quantity mSlot) = do
   gs0 <- State.get
   -- An illegal slot (CR 608.2b) or a reference naming nobody discovers nothing.
-  let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
-  Foldable.for_ (filter (\x -> Foldable.elem x named) (Game.apnapOrder gs0)) $ \discoverer -> do
+  Foldable.for_ (Common.apnapPlayersOf ref legal resolving source controller gs0) $ \discoverer -> do
     gs1 <- State.get
     let viewOf = Slots.effectViewOf resolving source legal gs1
         context = Slots.effectContext gs1 resolving controller source legal (Slots.slotBindings resolving gs1)
@@ -1924,7 +1921,7 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- A card that landed hidden and unrevealed answers no characteristic
   -- (Count.answersOf): gorging-vulture-gains-nothing-for-cards-yawgmoths-testament-hid.
   --
-  -- Bound onto this effect's SOURCE, so a later effect reads it as
+  -- Bound onto the resolving object, so a later effect reads it as
   -- Quantity.InSlot; bound even at zero, since zero is an answer. ONE number
   -- across every miller, as no Quantity has a per-player reader.
   Foldable.for_ mTally $ \tally -> do
@@ -2105,10 +2102,8 @@ scry settle resolving source controller legal (PlayerQuantity.MkPlayerQuantity r
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- An illegal slot (CR 608.2b) or a reference naming nobody scries nothing.
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      -- CR 701.22c: players scrying at once decide in APNAP order -- apnapOrder
-      -- supplies the ORDER, `named` the MEMBERSHIP.
-      scryers = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+      -- CR 701.22c: players scrying at once decide in APNAP order.
+      scryers = Common.apnapPlayersOf ref legal resolving source controller gs
   -- CR 701.22c's two phases: every scryer decides, and only then do the cards
   -- move, so no decider is asked over a board an earlier one already changed.
   -- Parun.LibraryOrderSpec's "CR 701.22c Eager Construct" case proves it.
@@ -2131,8 +2126,7 @@ surveil settle resolving source controller legal (Surveil.MkSurveil ref quantity
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- Scry's arm in every respect, APNAP and both phases included (CR
       -- 101.4, rule 701.25 stating no order of its own).
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      surveillers = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+      surveillers = Common.apnapPlayersOf ref legal resolving source controller gs
   -- The split is a regression fence rather than a proven behaviour: no card
   -- in data/cards/ names two surveillers, and MTGJSON's 2026-08-23 dump has no
   -- printing whose text puts "each player", "each opponent" or "target
@@ -2171,8 +2165,7 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- The players who FATESEAL, not the ones fatesealed (CR 701.29a); whose
       -- library is looked at is fatesealOne's separate choice.
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      fatesealers = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+      fatesealers = Common.apnapPlayersOf ref legal resolving source controller gs
   -- One fatesealer at a time, unlike Scry's two phases: MTGJSON's 2026-08-23
   -- dump has no printing whose text puts "each player", "each opponent" or
   -- "target players" before "fateseal", so no card makes two players
@@ -2313,10 +2306,8 @@ pickDiscards resolving source controller legal discarding = case discarding of
         context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
     let -- Every player the reference names, in APNAP order (CR 101.4): a slot
         -- that is unfilled, illegal (CR 608.2b) or names an object contributes
-        -- nobody, and apnapOrder supplies the ORDER while `named` supplies the
-        -- MEMBERSHIP.
-        named = Slots.playerRefPlayers legal resolving source controller gs ref
-        victims = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+        -- nobody.
+        victims = Common.apnapPlayersOf ref legal resolving source controller gs
         -- Read against the VICTIM, not the controller, so "cards equal to the
         -- number of creatures they control" is answered per discarding player.
         pickFor victim =
@@ -2374,8 +2365,7 @@ pickDiscards resolving source controller legal discarding = case discarding of
     gs <- State.get
     let viewOf = Slots.effectViewOf resolving source legal gs
         context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-        named = Slots.playerRefPlayers legal resolving source controller gs ref
-        victims = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+        victims = Common.apnapPlayersOf ref legal resolving source controller gs
         pickFor victim = do
           let -- CR 101.2: none a victim this resolution can't cause to discard
               -- holds (Tamiyo, Collector of Tales).
@@ -2822,8 +2812,7 @@ pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacri
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
       -- Every player the reference names and the `who` filter admits, read
       -- once as the effect begins (CR 608.2h), in APNAP order.
-      named = Common.playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
-      victims = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+      victims = Common.playersWho viewOf context gs who (Common.apnapPlayersOf players legal resolving source controller gs)
       -- `made` is every earlier victim's pick, which CR 101.4b lets a later
       -- victim know.
       pickFor made victim = fmap (made |>) $
@@ -3026,7 +3015,7 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       let offered = fmap BallotChoice.ForWord (NonEmpty.toList voteWords)
       ballots <- cast (\x -> ballotAmong x offered)
       -- The aspect rule 701.38a's vote determines here is a NUMBER per word,
-      -- bound on the SOURCE as Effect.FlipCoin's tallies are, for the clause
+      -- bound on `resolving` as Effect.FlipCoin's tallies are, for the clause
       -- rule 701.38b connects to that word to read as Quantity.InSlot.
       --
       -- Every word, including the ones nobody voted for: Plea for Power's "if

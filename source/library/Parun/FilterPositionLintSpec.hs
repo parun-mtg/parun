@@ -4693,7 +4693,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Mystic Restraints", 1), -- Claustrophobia's wording
         ("Paralyze", 1), -- the entering tap
         ("Chromatic Armor", 1), -- the recipient of its damage prevention
-        ("Dance of the Dead", 2), -- Animate Dead's return and a paid untap
+        ("Dance of the Dead", 1), -- Animate Dead's return
         ("Mark of Eviction", 2), -- an upkeep trigger's return of its host and the Auras attached to it
         ("Cooped Up", 1), -- an activated exile of its host
         ("Flickerform", 1), -- a ForEach over its host, in an activated exile

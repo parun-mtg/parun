@@ -894,7 +894,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- ruling). data/scenarios/curse-of-echoes-* and the scenario "CR 805.6 the
         -- active team names which teammate copies first for Curse of Echoes" prove
         -- it.
-        let copiers = let named = Slots.playerRefPlayers legal resolving source controller gs copierRef in filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)
+        let copiers = Common.apnapPlayersOf copierRef legal resolving source controller gs
             originals = Common.copyStackSubjects legal resolving controller source gs ref
             copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
             overCopiers act = Event.inActiveTeamOrder (\_ _ -> True) copiers act []

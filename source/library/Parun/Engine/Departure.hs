@@ -447,7 +447,7 @@ objectsLeaveWith asOf pid gs =
 -- guard still stands.
 -- docs/decisions/whether-a-player-leaving-ends-a-control-on-entry-replacement.md.
 --
--- Control has a FOURTH source that is deliberately absent from that list: a
+-- Control has a FIFTH source that is deliberately absent from that list: a
 -- layer-2 control-granting STATIC ability (Control Magic's
 -- Modification.SetControllerToSource, CR 613.1b), which
 -- Projection.controlGrants re-derives from the battlefield at every projection

@@ -1675,8 +1675,7 @@ chosenCardsInGraveyard offered legal resolving controller source (ChosenCardInGr
 -- CR 101.3 ignores that share (CR 608.2b).
 handChoosers :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> [PlayerId.PlayerId]
 handChoosers legal resolving source controller gs player =
-  let named = Slots.playerRefPlayers legal resolving source controller gs player
-   in filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)
+  apnapPlayersOf player legal resolving source controller gs
 
 -- CR 608.2d and CR 401.4: turn the effect's LibraryPlacement into the END each
 -- moving object arrives at, and hand back the batch in the order the moves must
@@ -2585,7 +2584,7 @@ sourceObjectOf src = case src of
 -- creatures refers to both of them, and CR 609.7a asks for every object
 -- referred to. Player recipients drop out, the rule's classes all being objects.
 --
--- TWO SLOTS ARE DROPPED, by NAME rather than by comparing ids. Binding.thisAbility
+-- THREE SLOTS ARE DROPPED, by NAME rather than by comparing ids. Binding.thisAbility
 -- holds the ability's OWN id (CR 602.2a, 603.3), which parun stamps so a card can
 -- read the ability's own record -- the mana that paid for an activation, and how
 -- many times it has resolved this turn -- not because any printed text names the ability as
@@ -2601,11 +2600,11 @@ sourceObjectOf src = case src of
 -- never sees this one unless a card writes it -- and then the card really does name
 -- it. Parun.ReplacementSpec proves both binding carriers, one case each.
 --
--- Binding.announcedTargets is dropped too: it repeats the targets the target
+-- Binding.announcedTargets is the SECOND: it repeats the targets the target
 -- slots already name.
 --
--- Binding.collectedEvidence is the SECOND slot dropped, for the same kind of
--- reason: it records whether evidence was collected, which is all CR 701.59c's
+-- Binding.collectedEvidence is the THIRD: it records whether evidence was
+-- collected, which is all CR 701.59c's
 -- linked text asks, and no text names the exiled cards through it. The scenario
 -- cr-609-7a-the-evidence-the-inspector-collected-is-not-a-source-it-refers-to
 -- proves it. The other paid-cost slots stay, whether or not the effect reads
@@ -5858,12 +5857,13 @@ differing axes gs = Event.differingKept (Target.objectDiffering axes gs)
 sharingKept :: Maybe Trait.Trait -> GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 sharingKept sharing gs oids = case (sharing, oids) of
   (Just trait, first : rest) ->
-    let go held remaining = case remaining of
+    let valuesOf = Cost.sharedValuesOf trait gs
+        go held remaining = case remaining of
           [] -> []
           oid : more ->
-            let common = Set.intersection held (Cost.sharedValuesOf trait oid gs)
+            let common = Set.intersection held (valuesOf oid)
              in if Set.null common then go held more else oid : go common more
-     in first : go (Cost.sharedValuesOf trait first gs) rest
+     in first : go (valuesOf first) rest
   _ -> oids
 
 -- Search.descriptions (CR 701.23h): the cards, in order, that can each answer

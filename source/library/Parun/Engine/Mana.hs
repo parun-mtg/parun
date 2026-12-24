@@ -786,8 +786,6 @@ mayDrawMidPayment gs =
    in Foldable.any (Foldable.any (Foldable.any (draws . snd) . snd)) (watchedSources (Trigger.battlefieldCandidates gs) (Trigger.standingOf gs))
         || Foldable.any (draws . DelayedTrigger.ability) (StoredEffects.delayedTriggers (GameState.stored gs))
 
--- Whether one clause of a mana option adds mana by CR 701.10f's doubling
--- (ManaProduction.Pooled), whose yield is the pool it is added to.
 -- CR 605.4a: each way the triggered mana abilities one activation of this
 -- route fires could add mana to the payer's pool, the empty run where none
 -- fires. Floating first and paying after is the player's order (CR 601.2g), so
@@ -930,6 +928,8 @@ pricedCostSlots cost =
         _ -> []
    in Set.fromList (chosen <> counted)
 
+-- Whether one clause of a mana option adds mana by CR 701.10f's doubling
+-- (ManaProduction.Pooled), whose yield is the pool it is added to.
 readsPool :: (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), a) -> Bool
 readsPool (clause, _) =
   let poolProduction production = case production of
@@ -3006,6 +3006,75 @@ activatingNothing pid committed committedEnergy committedCounters claimed gs =
     && committedEnergy <= Game.energyOf pid gs
     && Event.lifePayable pid gs committed
 
+-- ONE option a group offers a board: the mana it would add, the mana its own
+-- activations would eat (CR 602.2b), and what those activations spend besides.
+--
+-- The demands and the supplies are ONE record because they are one fact -- k
+-- activations of one route -- and separating them would let a board take the
+-- yield of an activation whose cost it never served.
+data SourceOption = MkSourceOption
+  { optionSupplies :: [Supply],
+    optionDemands :: [Demand],
+    optionClaims :: [Claim.Type.Claim],
+    optionLife :: Natural.Type.Natural,
+    -- | The life their effects then take, where the sources keep it (`Kept`).
+    optionHarm :: Natural.Type.Natural,
+    optionEnergy :: Natural.Type.Natural,
+    -- | The counters these activations remove, where another group or the cost
+    -- could take one of them; `optionTimes` already holds any others.
+    optionCounters :: [CounterClaim.CounterClaim Keyword.Keyword],
+    -- | How many activations this is.
+    optionTimes :: Natural.Type.Natural,
+    -- | CR 701.10f: one entry per activation that doubles the pool, each saying
+    -- what one unit of a type in the pool becomes, in activation order.
+    optionDoublings :: [Map.Map ManaType.ManaType [Supply]],
+    -- | Two or more activations taking objects out of a zone, or sharing their
+    -- source's counters, one by one: a board may put them at different
+    -- positions. Empty for any other option.
+    optionEach :: [SourceOption],
+    -- | Whether one of these activations is the one a reduction of only the nth
+    -- in a turn reaches (Activations.chargesNext).
+    optionNext :: Bool,
+    -- | Whether they need their source where it is (Activations.rooted).
+    optionRooted :: Bool,
+    -- | The permanents what they make counts on (Activations.needs).
+    optionNeeds :: Set.Set ObjectId.ObjectId
+  }
+  deriving (Eq, Ord, Show)
+
+-- An option's activations, one by one where it says them (`optionEach`).
+activationsOf :: SourceOption -> [SourceOption]
+activationsOf option = if Foldable.null (optionEach option) then [option] else optionEach option
+
+-- Activations of one group as the option taking them all.
+together :: [SourceOption] -> SourceOption
+together each =
+  MkSourceOption
+    { optionSupplies = Foldable.concatMap optionSupplies each,
+      optionDemands = Foldable.concatMap optionDemands each,
+      optionClaims = Foldable.concatMap optionClaims each,
+      optionLife = Foldable.sum (fmap optionLife each),
+      optionHarm = Foldable.sum (fmap optionHarm each),
+      optionEnergy = Foldable.sum (fmap optionEnergy each),
+      optionCounters = Foldable.concatMap optionCounters each,
+      optionTimes = Foldable.sum (fmap optionTimes each),
+      optionDoublings = Foldable.concatMap optionDoublings each,
+      optionEach = if Foldable.null (drop 1 each) then [] else each,
+      optionNext = Foldable.any optionNext each,
+      optionRooted = Foldable.any optionRooted each,
+      optionNeeds = foldMap optionNeeds each
+    }
+
+-- Whether a claim takes its objects out of their zone, their abilities with them.
+removes :: Claim.Type.Claim -> Bool
+removes claim = case Claim.Type.axis claim of
+  ClaimAxis.Removal _ -> True
+  ClaimAxis.Tapping -> False
+  ClaimAxis.Untapping -> False
+  ClaimAxis.Unattaching -> False
+  ClaimAxis.Controlling -> False
+  ClaimAxis.Staying -> False
+
 -- One source's contribution to the supply side, as the OPTIONS each of its
 -- GROUPS of mana abilities offers (see the collapse below): each option is that
 -- group -- read as one supply per mana it adds -- repeated as many times as it is
@@ -3086,75 +3155,6 @@ activatingNothing pid committed committedEnergy committedCounters claimed gs =
 -- The TAGS mix by union, and there too the union is exact: manaOptionsOfGiven
 -- stamps one tag set on every unit of every yield of a source, because CR 106.3
 -- makes them all facts about that one source.
--- ONE option a group offers a board: the mana it would add, the mana its own
--- activations would eat (CR 602.2b), and what those activations spend besides.
---
--- The demands and the supplies are ONE record because they are one fact -- k
--- activations of one route -- and separating them would let a board take the
--- yield of an activation whose cost it never served.
-data SourceOption = MkSourceOption
-  { optionSupplies :: [Supply],
-    optionDemands :: [Demand],
-    optionClaims :: [Claim.Type.Claim],
-    optionLife :: Natural.Type.Natural,
-    -- | The life their effects then take, where the sources keep it (`Kept`).
-    optionHarm :: Natural.Type.Natural,
-    optionEnergy :: Natural.Type.Natural,
-    -- | The counters these activations remove, where another group or the cost
-    -- could take one of them; `optionTimes` already holds any others.
-    optionCounters :: [CounterClaim.CounterClaim Keyword.Keyword],
-    -- | How many activations this is.
-    optionTimes :: Natural.Type.Natural,
-    -- | CR 701.10f: one entry per activation that doubles the pool, each saying
-    -- what one unit of a type in the pool becomes, in activation order.
-    optionDoublings :: [Map.Map ManaType.ManaType [Supply]],
-    -- | Two or more activations taking objects out of a zone, or sharing their
-    -- source's counters, one by one: a board may put them at different
-    -- positions. Empty for any other option.
-    optionEach :: [SourceOption],
-    -- | Whether one of these activations is the one a reduction of only the nth
-    -- in a turn reaches (Activations.chargesNext).
-    optionNext :: Bool,
-    -- | Whether they need their source where it is (Activations.rooted).
-    optionRooted :: Bool,
-    -- | The permanents what they make counts on (Activations.needs).
-    optionNeeds :: Set.Set ObjectId.ObjectId
-  }
-  deriving (Eq, Ord, Show)
-
--- An option's activations, one by one where it says them (`optionEach`).
-activationsOf :: SourceOption -> [SourceOption]
-activationsOf option = if Foldable.null (optionEach option) then [option] else optionEach option
-
--- Activations of one group as the option taking them all.
-together :: [SourceOption] -> SourceOption
-together each =
-  MkSourceOption
-    { optionSupplies = Foldable.concatMap optionSupplies each,
-      optionDemands = Foldable.concatMap optionDemands each,
-      optionClaims = Foldable.concatMap optionClaims each,
-      optionLife = Foldable.sum (fmap optionLife each),
-      optionHarm = Foldable.sum (fmap optionHarm each),
-      optionEnergy = Foldable.sum (fmap optionEnergy each),
-      optionCounters = Foldable.concatMap optionCounters each,
-      optionTimes = Foldable.sum (fmap optionTimes each),
-      optionDoublings = Foldable.concatMap optionDoublings each,
-      optionEach = if Foldable.null (drop 1 each) then [] else each,
-      optionNext = Foldable.any optionNext each,
-      optionRooted = Foldable.any optionRooted each,
-      optionNeeds = foldMap optionNeeds each
-    }
-
--- Whether a claim takes its objects out of their zone, their abilities with them.
-removes :: Claim.Type.Claim -> Bool
-removes claim = case Claim.Type.axis claim of
-  ClaimAxis.Removal _ -> True
-  ClaimAxis.Tapping -> False
-  ClaimAxis.Untapping -> False
-  ClaimAxis.Unattaching -> False
-  ClaimAxis.Controlling -> False
-  ClaimAxis.Staying -> False
-
 --
 -- `board` is every group's claims on the board, each under its shape
 -- (`boardClaims`), which the cover below reads.

@@ -35,7 +35,6 @@ import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Types.AbilityKind as AbilityKind
-import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Announcement as Announcement
@@ -53,13 +52,10 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
-import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Payment as Payment
-import qualified Parun.Types.PaymentMoment as PaymentMoment
-import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Prompt as Prompt
@@ -202,7 +198,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       spendable = ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs
       -- CR 602.2b / 601.2i: the activation as it is recorded once activated,
       -- and as a move made while it is under way records it (Market Gnome).
-      activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Just abilId, AbilityWasActivated.source = srcId, AbilityWasActivated.facts = facts, AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
+      activation = Game.activationBy AbilityKind.NonManaAbility pid (Just abilId) srcId (Just ability)
   State.put (Event.nowActivating activation onStack)
   -- Stamped before the cost is paid, so every prompt from here on is asked with
   -- the card revealed. Inside the rollback: every rejection restores `before`.
@@ -473,8 +469,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
           -- measures through, Cast.castSpellWith's posture and for its reason
           -- (Cost.substitutedManas): a half this offer makes payable is a half
           -- CR 601.2b leaves to the payer rather than to the fallback.
-          let totalledCost = Cost.plusComponents gathered announcedAtX
-          (announcedCost, _, _) <- Cost.announce (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) ManaSpending.AsProduced pid srcId (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalledCost) Map.empty pid srcId gs) (Cost.totalManas gathered)) totalledCost
+          announcedCost <- Cost.announceNonManaActivation paying pid srcId ability gathered gs announcedAtX
           (chosen, drawn, seats) <- maybe (Target.chooseTargets (ActivatedAbility.name ability) pid abilId srcId seed (Maybe.fromMaybe 0 mAmount) slots sets) pure earlyTargets
           if not (Target.selectionLegal StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) seed srcId (Maybe.fromMaybe 0 mAmount) slots sets chosen gs)
             then reject -- the whole activation is a no-op
@@ -586,7 +581,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                   -- (Cost.paySubstituting). The bindings the substitution makes are
                   -- dropped -- no printing reads back which permanents a waterbend
                   -- cost tapped, where CR 702.51c's convoke does.
-                  (payment, _, manaPayment) <- Cost.paySubstituting (refused . completedBy) (Resolve.performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp paying) (Just abilId) ManaSpending.AsProduced pid srcId (Cost.announceSubstitutions Cost.statedSubstitutions pid srcId) (Cost.substitutesOffered Cost.statedSubstitutions pid srcId paidCost) Set.empty (Cost.addedPast announcedAtX) paidCost
+                  (payment, manaPayment) <- Cost.payNonManaActivation (refused . completedBy) (Resolve.performManaAbility runSubgame) before (Just abilId) paying pid srcId ability announcedAtX paidCost
                   completed <- State.gets completedBy
                   case payment of
                     -- CR 602.2b / 601.2i: record that the ability has become

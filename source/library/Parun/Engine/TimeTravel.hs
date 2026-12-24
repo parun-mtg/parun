@@ -26,6 +26,7 @@ import qualified Data.Maybe as Maybe
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Counters as Event
+import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Projection as Projection
@@ -128,7 +129,8 @@ timeTravel pid resolving = do
   let offered = candidates pid gs
   Monad.unless (Foldable.null offered) $ do
     answer <- Game.choose (Prompt.ChooseTimeTravel (Decide.deciderFor pid gs) pid resolving offered)
-    Foldable.for_ offered $ \oid -> case Map.lookup oid answer of
+    -- One action on several objects (CR 608.2f), so one event.
+    Event.simultaneously . Foldable.for_ offered $ \oid -> case Map.lookup oid answer of
       Nothing -> pure ()
       Just TimeTravelChoice.Add -> Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid CounterKind.Time 1)
       Just TimeTravelChoice.Remove -> Event.removeCounters (Just pid) oid CounterKind.Time 1

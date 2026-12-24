@@ -250,7 +250,7 @@ counter settle resolving source controller legal (Counter.MkCounter ref mSlot mS
   moved <- Event.counterReturning settle destinationOf resolving source controller named
   let countered = fmap fst moved
   -- CR 701.6a's "countered this way" is what the funnel COUNTERED, never what
-  -- the sweep named. Bound onto this effect's SOURCE, and bound even at zero.
+  -- the sweep named. Bound onto `resolving`, and bound even at zero.
   --
   -- The same slot's OBJECTS are the countered stack ids, merged onto
   -- `resolving` beside the count, for Psychic Rebuttal's "copy the spell
@@ -1347,7 +1347,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
     [] -> pure 0
   -- "Counters moved this way", for a later effect of the same resolution to read
   -- as Quantity.InSlot -- Destroy's `slot` above in every respect, bound onto
-  -- this effect's SOURCE and bound even when nothing moved, since zero is an
+  -- `resolving` and bound even when nothing moved, since zero is an
   -- answer where an unbound slot would leave the rider's gate unevaluable.
   Foldable.for_ mSlot $ \slot -> State.modify' (Common.bindAmountSlot resolving slot moved)
 
@@ -1632,8 +1632,7 @@ amass settle resolving source controller legal (Amass.Type.MkAmass ref quantity 
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      amassers = filter (\x -> Foldable.elem x named) (Game.apnapOrder gs)
+      amassers = Common.apnapPlayersOf ref legal resolving source controller gs
   case Quantity.evaluateFor viewOf context gs resolving source quantity of
     Nothing -> pure () -- unevaluable quantity: no-op (the powerOf posture)
     Just n -> do
@@ -1682,8 +1681,7 @@ blight resolving source controller legal (Blight.Type.MkBlight ref quantity mSlo
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Slots.playerRefPlayers legal resolving source controller gs ref
-      blighters = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs)
+      blighters = Common.apnapPlayersOf ref legal resolving source controller gs
       pool = if Scratch.payingOnResolution (GameState.scratch gs) then Blight.payable else Blight.instructed
   blightedCreatures <- Event.simultaneously . fmap Maybe.catMaybes . Traversable.for blighters $ \pid ->
     case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
@@ -1825,9 +1823,7 @@ learn settle resolving source controller = Learn.learn settle controller resolvi
 cloak :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Cloak.Type.Cloak -> Game.Type.Game ()
 cloak settle resolving source controller legal chosen (Cloak.Type.MkCloak who cards shuffled mSlot) = do
   gs <- State.get
-  let inApnapOrder ref =
-        let named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-         in filter (\x -> Set.member x named) (Game.apnapOrder gs)
+  let inApnapOrder ref = Common.apnapPlayersOf ref legal resolving source controller gs
   asked <- traverse (Common.askingObjects Common.Present Nothing resolving source controller legal chosen) cards
   ordered <- case asked of
     Just batch@(_ : _ : _) | shuffled -> Just . Game.honourShuffle batch <$> Game.ask (Prompt.Shuffle batch)
@@ -1863,8 +1859,7 @@ manifestDread settle resolving source controller legal (ManifestDread.Type.MkMan
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
-      named = Set.fromList (Slots.playerRefPlayers legal resolving source controller gs ref)
-  manifested <- Traversable.for (filter (\x -> Set.member x named) (Game.apnapOrder gs)) $ \pid ->
+  manifested <- Traversable.for (Common.apnapPlayersOf ref legal resolving source controller gs) $ \pid ->
     case Common.evaluateForRecipient viewOf context gs resolving source pid quantity of
       Nothing -> pure [] -- unevaluable quantity: no-op (the powerOf posture)
       Just n -> Foldable.concat <$> Monad.replicateM (Integer.toIntSaturating (max 0 n)) (ManifestDread.manifestDread settle source pid <* State.modify' Trigger.fileBoards)
@@ -1998,7 +1993,7 @@ payAny settle payMana resolving source controller legal (PayAny.MkPayAny resourc
                 (went, answered) <- payMana payer unit chosen
                 Common.payAgain failed (chosen, answered) (if went then Just chosen else Nothing) (Maybe.fromMaybe 0) offer
        in offer Set.empty
-  -- Bound onto this effect's SOURCE even when nothing was paid, Effect.Destroy's
+  -- Bound onto `resolving` even when nothing was paid, Effect.Destroy's
   -- count for its reason: zero is an answer, where an unbound slot would leave a
   -- later clause's quantity unevaluable instead.
   State.modify' (Common.bindAmountSlot resolving slot paid)
@@ -2317,7 +2312,7 @@ phaseOut resolving source controller legal payload = do
       -- a declined phase-out counts 0.
       phased oid = Set.member oid (GameState.battlefield gs) && Map.member oid (GameState.phasedOut after)
       tally = Natural.length (Set.filter phased named)
-  -- Bound on `source`, Destroy's `slot`.
+  -- Bound on `resolving`, Destroy's `slot`.
   State.put (maybe after (\slot -> Common.bindAmountSlot resolving slot tally after) (PhaseOut.slot payload))
 
 -- CR 500.8: add the phases directly after the specified phase
@@ -2613,11 +2608,8 @@ takeExtraTurnArm resolving source controller legal takeExtraTurn = do
       -- before it bound. CR 107.2's posture for a quantity that cannot be
       -- evaluated: no turns at all.
       turns = Integer.toNaturalSaturating (Maybe.fromMaybe 0 (Quantity.evaluateFor viewOf context gs resolving source (TakeExtraTurn.count takeExtraTurn)))
-      named = Slots.playerRefPlayers legal resolving source controller gs (TakeExtraTurn.player takeExtraTurn)
       -- CR 500.7: extra turns are added one at a time in APNAP order (CR
-      -- 101.4). apnapOrder supplies the ORDER and `named` the MEMBERSHIP, so a
-      -- departed player gets no turn; one named through a TARGET slot can still
-      -- get an entry, and CR 800.4k catches it at the handoff.
+      -- 101.4). A departed player gets none: the reference no longer names one.
       --
       -- Observable: APNAP order decides which of two players takes their extra
       -- turn first.
@@ -2627,7 +2619,7 @@ takeExtraTurnArm resolving source controller legal takeExtraTurn = do
       -- first player in APNAP order takes the entry, as Effect.SkipPhase's
       -- arm keeps one skip. Proved by Parun.TeamSpec's "CR 805.8 one effect
       -- gives a team one extra turn".
-      takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs))
+      takers = Foldable.foldl' (\kept pid -> if Foldable.any (Turn.sharesTurn gs pid) kept then kept else kept <> [pid]) [] (Common.apnapPlayersOf (TakeExtraTurn.player takeExtraTurn) legal resolving source controller gs)
   -- CR 500.7: the most recently created turn is taken first, so each taker is
   -- pushed onto the head and the last pushed is the first popped -- a stack.
   --

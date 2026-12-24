@@ -349,7 +349,8 @@ arrivingTogether body = do
 -- Prompt.ArrangeGraveyardCards -- and the cards are rewritten into the slots
 -- they already hold. A lone move is one order -- a melded permanent's two cards
 -- were arranged by CR 713.8a as they moved. Only CARDS are arranged (CR
--- 404.3's "two or more cards"): a token in the group keeps its slot.
+-- 404.3's "two or more cards"): a token or a copy of a spell (CR 108.2) in the
+-- group keeps its slot.
 --
 -- A graveyard batch is asked only of an owner whose Player.graveyardOrder is
 -- Matters. Otherwise it keeps the order it moved in, which is the owner's own
@@ -380,7 +381,7 @@ arrangeArrivals = do
           ArrivalEnd.IntoLibrary position -> do
             gs <- State.get
             let pile = Map.findWithDefault Seq.empty owner (GameState.library gs)
-                held = fmap fst (filter (\(_, oid) -> Set.member oid members && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile)))
+                held = fmap fst (filter (\(_, oid) -> Set.member oid members && Game.isCardObject oid gs) (zip [0 :: Int ..] (Foldable.toList pile)))
                 -- From the arrival end inward, the prompt's reading. A library's
                 -- top is its first member.
                 slots = case position of
@@ -397,8 +398,8 @@ arrangeArrivals = do
 -- top down (Prompt.ArrangeGraveyardCards, whose AnyOrder keeps the order they
 -- lie in); Nothing for a random order nobody states (Prompt.Shuffle). A
 -- rewrite and no zone change, so CR 400.7 mints no new incarnation. Only CARDS
--- are arranged (CR 404.3's "two or more cards"): a token keeps its slot. Asked
--- at two or more, as Parun.Engine.Resolve.Common.arrangeInLibrary is. The
+-- are arranged, arrangeArrivals' reading. Asked at two or more, as
+-- Parun.Engine.Resolve.Common.arrangeInLibrary is. The
 -- owner's Parun.Types.GraveyardOrder gates only arrangeArrivals' CR 404.3
 -- batches, not an instruction to reorder.
 --
@@ -409,7 +410,7 @@ arrangeGraveyard decider owner members = do
   gs <- State.get
   let pile = Map.findWithDefault Seq.empty owner (GameState.graveyard gs)
       -- A graveyard's top is its last member (Game.topOfGraveyard).
-      slots = reverse (fmap fst (filter (\(_, oid) -> Set.member oid members && not (Game.isToken oid gs)) (zip [0 :: Int ..] (Foldable.toList pile))))
+      slots = reverse (fmap fst (filter (\(_, oid) -> Set.member oid members && Game.isCardObject oid gs) (zip [0 :: Int ..] (Foldable.toList pile))))
       batch = fmap (Seq.index pile) slots
       rewrite arranged = State.modify' (\g -> g {GameState.graveyard = Map.adjust (\zone -> Foldable.foldl' (\acc (slot, oid) -> Seq.update slot oid acc) zone (zip slots arranged)) owner (GameState.graveyard g)})
   Monad.when (Foldable.length batch >= 2) $ case decider of

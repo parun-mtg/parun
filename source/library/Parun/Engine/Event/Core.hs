@@ -755,7 +755,29 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
         ProposedEvent.WouldDealDamage _ | Maybe.isNothing asOf -> Game.withDeparted gs
         ProposedEvent.WouldPutCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
         ProposedEvent.WouldPutPlayerCounters {} | Maybe.isNothing asOf -> Game.withDeparted gs
-        _ -> asOf
+        -- No wildcard, so a new event has to say which board its rows are read
+        -- off.
+        ProposedEvent.WouldChangeZone {} -> asOf
+        ProposedEvent.WouldDealDamage {} -> asOf
+        ProposedEvent.WouldBeDestroyed {} -> asOf
+        ProposedEvent.WouldPutCounters {} -> asOf
+        ProposedEvent.WouldLoseCountersToDamage {} -> asOf
+        ProposedEvent.WouldPutPlayerCounters {} -> asOf
+        ProposedEvent.WouldCreateTokens {} -> asOf
+        ProposedEvent.WouldBeginPhase {} -> asOf
+        ProposedEvent.WouldTurnFaceUp {} -> asOf
+        ProposedEvent.WouldBecomeAttached {} -> asOf
+        ProposedEvent.WouldTransform {} -> asOf
+        ProposedEvent.WouldSetInMotion {} -> asOf
+        ProposedEvent.WouldUntap {} -> asOf
+        ProposedEvent.WouldLoseLife {} -> asOf
+        ProposedEvent.WouldGainLife {} -> asOf
+        ProposedEvent.WouldDraw {} -> asOf
+        ProposedEvent.WouldPerform {} -> asOf
+        ProposedEvent.WouldThrow {} -> asOf
+        ProposedEvent.WouldLoseGame {} -> asOf
+        ProposedEvent.WouldCounter {} -> asOf
+        ProposedEvent.WouldPlaneswalk {} -> asOf
       -- One walk of the board's rows for both collections below when they
       -- read the same board; see #11568.
       here = case event of
