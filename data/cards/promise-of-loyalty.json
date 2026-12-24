@@ -29,6 +29,12 @@
                         {
                           "type": "ChoosePermanents",
                           "value": {
+                            "act": {
+                              "PutCounter": {
+                                "type": "Named",
+                                "value": "vow"
+                              }
+                            },
                             "permanents": {
                               "chooser": {
                                 "type": "InSlot",

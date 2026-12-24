@@ -3272,12 +3272,14 @@ mayBeActedOn act resolving source controller oid gs =
 
 -- CR 608.2d: can what a later instruction does with a chosen permanent be done
 -- to `oid`? An attach is judged by Event.attach's Attach.moveFor (CR 701.3b),
--- over the executing arms' own destinations.
+-- over the executing arms' own destinations. A counter nothing can take is put on
+-- nothing: docs/decisions/whether-promise-of-loyalty-spares-a-creature-that-cant-take-its-counter.md.
 mayBePickedFor :: PickedAct.PickedAct -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 mayBePickedFor act legal resolving source controller oid gs = case act of
   PickedAct.Caused caused -> mayBeActedOn caused resolving source controller oid gs
   PickedAct.AttachTo slot -> anyMoves Attach.attachmentFor [oid] (Slots.attachDestinations slot resolving legal gs) gs
   PickedAct.AttachSource -> anyMoves Attach.attachmentFor [source] [Recipient.ToObject oid] gs
+  PickedAct.PutCounter kind -> takesAnyOf gs [kind] oid
 
 -- CR 701.3b: would attaching some mover to some destination do anything?
 anyMoves :: (ObjectId.ObjectId -> Recipient.Recipient -> GameState.GameState -> Maybe Recipient.Recipient) -> [ObjectId.ObjectId] -> [Recipient.Recipient] -> GameState.GameState -> Bool
@@ -4462,7 +4464,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         _ -> False
       -- The subject named, and no host Objects.attachTarget could choose moves it.
       hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot legal >>= Recipient.objectOf of
-        Just subject -> Foldable.all (\host -> Maybe.isNothing (Attach.moveFor Attach.attachmentFor subject (Recipient.ToObject host) gs)) (Attach.hostsFor context subject filter_ gs)
+        Just subject -> Foldable.null (Attach.movable subject (Attach.hostsFor context subject filter_ gs) gs)
         Nothing -> False
       -- No pairing moves anything, there being none where either side names
       -- nothing: a target gone illegal, a token an earlier clause didn't make.
@@ -4577,7 +4579,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
           movesNothing Attach.attachmentFor [source] (Slots.attachDestinations slot resolving legal gs)
         Effect.AttachAsThoughCreature slot -> movesNothing Attach.attachmentAsThoughCreature [source] (Maybe.maybeToList (Slots.legalOne slot legal))
         -- CR 701.3b with the destination chosen on resolution: the subject named and
-        -- no candidate the executing arm offers (Attach.hostsFor) moves it, none at
+        -- no candidate the executing arm offers (Attach.movable) moves it, none at
         -- all being CR 609.3's nothing. The scenario
         -- auriok-survivors-destroyed-in-response-offers-no-attach proves
         -- AttachTarget; AttachTargetToEach is a regression fence, no printed "may"

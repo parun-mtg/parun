@@ -225,6 +225,11 @@ moveFor legality subject destination gs = do
     then Nothing
     else Just attachment
 
+-- CR 608.2d: those of `candidates` attaching `subject` to would move it, the
+-- only ones a choice of destination may offer.
+movable :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
+movable subject candidates gs = filter (\oid -> Maybe.isJust (moveFor attachmentFor subject (Recipient.ToObject oid) gs)) candidates
+
 -- CR 701.3a through CR 608.2h: could `src` be attached to `host` -- as `host` is
 -- now, or, once `host` no longer exists, as it MOST RECENTLY existed? Auratouched
 -- Mage's "an Aura card that could enchant it" asked of a Mage that was killed
@@ -468,12 +473,7 @@ groupHostsFor context subjects filter_ gs =
 -- conjunct, added HERE rather than written into the card. Gift of Doom says only
 -- "a creature"; rule 303.4k, not the card, supplies the enchant-ability
 -- narrowing -- and, through attachmentFor, the destination's own limits (CR
--- 303.4, Parun.Engine.AttachRestriction) -- which is the difference from
--- Effect.AttachTarget -- there a card
--- that does not say "it can enchant" gets every destination its text admits and
--- CR 303.4j refuses the illegal move afterwards. Rule 303.4k leaves no such
--- backstop open, so an offer that had to be refused would be this engine
--- inventing one.
+-- 303.4, Parun.Engine.AttachRestriction).
 --
 -- CR 303.4f -- changeZoneAttaching's Aura entry -- is that same narrowing with NO
 -- card text to intersect, since there the enchant ability IS the whole restriction.
@@ -515,7 +515,7 @@ chooseHost controller subject =
 -- controller to hostsFor -- CR 109.5's "you" on the destination filter is still
 -- the asking ability's card text.
 --
--- Only a destination the subject would move to is offered (moveFor): CR 701.3a
+-- Only a destination the subject would move to is offered (movable): CR 701.3a
 -- keeps it off what it couldn't enchant or equip, so such a member of the group
 -- is no part of the choice. The scenario
 -- cr-301-5c-field-tested-frying-pan-under-peregrin-took-skips-the-food proves it.
@@ -530,5 +530,4 @@ chooseHost controller subject =
 arbitrate :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> Game.Type.Game (Maybe ObjectId.ObjectId)
 arbitrate subject candidates = do
   gs <- State.get
-  let movesTo oid = Maybe.isJust (moveFor attachmentFor subject (Recipient.ToObject oid) gs)
-  Maybe.maybe (pure Nothing) (\chooser -> chooseHost chooser subject (filter movesTo candidates)) (Projection.controllerOf subject gs)
+  Maybe.maybe (pure Nothing) (\chooser -> chooseHost chooser subject (movable subject candidates gs)) (Projection.controllerOf subject gs)

@@ -2541,11 +2541,13 @@ attachTarget resolving source controller legal (AttachTarget.MkAttachTarget slot
       Nothing -> pure () -- a player recipient: nothing on the battlefield moves
       Just subject -> do
         gs <- State.get
-        -- The destinations the card's own TEXT admits, narrowed to legal ones
-        -- only when the card SAYS so (Filter.CanHostSubject); narrowing
-        -- otherwise would answer CR 303.4j on the player's behalf. CR 609.3
-        -- when Attach.hostsFor is empty. The elision at one candidate is
-        -- Attach.chooseHost's, not re-derived for an optional attach.
+        -- The destinations the card's own text admits that the subject would
+        -- move to (CR 608.2d, 701.3a; Simic Guildmage's ruling of 2006-05-01,
+        -- the permanent "must be able to be enchanted by the Aura"); CR 609.3 where there
+        -- is none. Proved by the scenario
+        -- cr-608-2d-stonehewer-giant-offers-no-creature-the-equipment-can-t-equip.
+        -- The elision at one candidate is Attach.chooseHost's, not re-derived
+        -- for an optional attach.
         --
         -- Through effectContext and NOT Filter.contextFor, so this
         -- resolution's own reads answer here as they do at its other
@@ -2553,11 +2555,10 @@ attachTarget resolving source controller legal (AttachTarget.MkAttachTarget slot
         -- controls the permanent its TARGET slot's Aura is attached to
         -- (Filter.ControllerRelatesToBound under Hop.Host), which a bare context could
         -- not answer.
-        destination <- Attach.chooseHost controller subject (Attach.hostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) subject filter_ gs)
+        destination <- Attach.chooseHost controller subject (Attach.movable subject (Attach.hostsFor (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) subject filter_ gs) gs)
         -- Proposed as a bare ToObject; Event.attach re-tags it the way the
-        -- subject's own enchant slot references it, and applies CR 303.4j's
-        -- refusal. Always a different object than the current host, so CR
-        -- 701.3c's restamp is always earned.
+        -- subject's own enchant slot references it. Always a different object
+        -- than the current host, so CR 701.3c's restamp is always earned.
         Foldable.traverse_ (Event.attach subject . Recipient.ToObject) destination
     _ -> pure ()
 

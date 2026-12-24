@@ -4026,12 +4026,13 @@ onePerChildren visitFilter visitQuantity per = case per of
           _ -> per
      in back <$> visitQuantity (Quantity.Count (Count.MkCount within filter_ Aggregation.Members))
 
--- A picked act's one child: the slot an attach names.
+-- A picked act's one child: the slot an attach names, or the kind a counter is.
 pickedActChildren :: (Applicative f) => EffectChildren card ability f -> PickedAct.PickedAct -> f PickedAct.PickedAct
 pickedActChildren c act = case act of
   PickedAct.Caused _ -> pure act
   PickedAct.AttachTo named -> PickedAct.AttachTo <$> onSlot c named
   PickedAct.AttachSource -> pure act
+  PickedAct.PutCounter kind -> PickedAct.PutCounter <$> onCounterKind c kind
 
 -- | A battlefield choice's children (CR 608.2d): what it picks among, who
 -- picks, how many and within what total.

@@ -60,7 +60,7 @@ import qualified Parun.Support as S
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
-import qualified Parun.Types.AttachTarget as AttachTarget
+import qualified Parun.Types.AttachBound as AttachBound
 import qualified Parun.Types.CandidateCost as CandidateCost
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -442,15 +442,6 @@ spec s registry = Spec.describe s "Parun.Engine.Aura" $ do
   groupAttachSpec s registry
   auraSwapSpec s registry
 
--- Answers Prompt.ChooseAttachment with one fixed object -- the destination an
--- attach-moving effect picks on resolution (CR 701.3a). Discriminating where
--- S.identityAnswer's head-of-candidates would not be: these boards deliberately
--- offer several.
-destination :: ObjectId.ObjectId -> Prompt.Prompt r -> r
-destination oid p = case p of
-  Prompt.ChooseAttachment {} -> oid
-  _ -> S.identityAnswer p
-
 -- What every attached battlefield permanent is attached to. The whole-board read
 -- an Aura test wants when the id it would look up is not the one it holds: CR
 -- 400.7 mints a fresh id for the battlefield incarnation of a resolved Aura
@@ -537,15 +528,9 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
   -- did not happen is the move.
   --
   -- The case where the destination is not a CREATURE at all, which no card in
-  -- the pool reaches. Crown of the Ages' destination filter is HasCardType
-  -- Creature, so every destination it can offer is at least a creature; Aura
-  -- Graft's is Filter.CanHostSubject, so every destination IT can offer is one
-  -- the Aura may legally enchant, and this rule's refusal never fires for it.
-  -- The opcode is driven directly with a wider, hand-made filter instead -- the
-  -- same way the Effect.Attach cases in the Equipment group above drive that
-  -- opcode -- and that synthetic filter is the labeled crutch (#431). The
-  -- rule's other case, a destination the Aura's own enchant restriction
-  -- rejects, is data/scenarios/aura's Setessan Training pair.
+  -- the pool reaches. A destination chosen on resolution is only ever one the
+  -- Aura may enchant (CR 608.2d), so the destination is a slot's, driven
+  -- directly the way the Effect.Attach cases in the Equipment group above are.
   Spec.it s "CR 303.4j attaching an Aura to something it cannot enchant leaves it where it was" $ do
     mountain <- S.printingOf s registry "Mountain"
     piker <- S.printingOf s registry "Goblin Piker"
@@ -558,17 +543,17 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
         (crownObj, g4) = S.addPermanent crown S.alice g3
         gs = S.attach aura first g4
         slot = SlotName.MkSlotName (Text.pack "target")
+        host = SlotName.MkSlotName (Text.pack "host")
+        slots = Map.fromList [(slot, Set.singleton (Recipient.ToObject aura)), (host, Set.singleton (Recipient.ToObject land))]
         after =
-          S.runPure (destination land) gs $
+          S.runPure S.identityAnswer gs $
             Resolve.applyEffect
               crownObj
               crownObj
               S.alice
-              (Map.singleton slot (Set.singleton (Recipient.ToObject aura)))
-              (Map.singleton slot (Set.singleton (Recipient.ToObject aura)))
-              -- `And []` matches everything, so the land is offered as a
-              -- destination and CR 303.4j is what rejects it.
-              (Effect.AttachTarget (AttachTarget.MkAttachTarget slot (Filter.Type.And [])))
+              slots
+              slots
+              (Effect.AttachBound (AttachBound.MkAttachBound slot host))
         stampOf g = fmap Object.timestamp (Game.lookupObject aura g)
         settled = S.settleSba (S.settleSba after)
     Spec.assertEqWith s "the Aura did not move onto the land" (fmap Object.attachedTo (Game.lookupObject aura after)) (Just (Just (Recipient.ToCreature first)))
@@ -591,9 +576,7 @@ reattachSpec s registry = Spec.describe s "Reattach" $ do
 -- "another permanent IT CAN ENCHANT" is a destination restriction the card states
 -- in its own text, and it asks about the SUBJECT's enchant ability rather than
 -- about the candidate -- Filter.CanHostSubject. Not the same thing as CR 303.4j,
--- which is the backstop for a card that does NOT say it: the Crown offers a
--- creature its Aura may not enchant and the move then fails, where Aura Graft may
--- not offer one at all. The pair of cards is what keeps the two apart.
+-- which is the backstop for a destination nobody chooses on resolution.
 auraGraftSpec :: (Stack.HasCallStack, Monad m) => Spec.Spec m n -> Registry.Registry m -> n ()
 auraGraftSpec s registry = Spec.describe s "AuraGraft" $ do
   -- The window CR 704.3 leaves open between a host leaving and the pass that

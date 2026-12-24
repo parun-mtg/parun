@@ -9,6 +9,7 @@ import qualified Parun.Codec.PickedAct as PickedAct
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CausedAct as CausedAct.Type
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.PickedAct as PickedAct.Type
 import qualified Parun.Types.SlotName as SlotName
 
@@ -22,4 +23,6 @@ spec s = Spec.describe s "Parun.Codec.PickedAct" $ do
     CommonSpec.assertCodec s PickedAct.codec PickedAct.Type.AttachSource " \"AttachSource\" "
   Spec.it s "round trips every caused act" $
     CommonSpec.assertValuesCodec s PickedAct.codec (fmap PickedAct.Type.Caused CausedAct.values)
+  Spec.it s "PutCounter" $
+    CommonSpec.assertCodec s PickedAct.codec (PickedAct.Type.PutCounter CounterKind.PlusOnePlusOne) " {\"PutCounter\":{\"type\":\"PlusOnePlusOne\"}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PickedAct.codec

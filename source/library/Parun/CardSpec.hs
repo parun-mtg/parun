@@ -501,6 +501,7 @@ import qualified Parun.Types.PhaseOut as PhaseOut
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PickedAct as PickedAct
 import qualified Parun.Types.PlacesSticker as PlacesSticker
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
@@ -3545,6 +3546,14 @@ whichCountersFilters :: WhichCounters.WhichCounters Keyword.Keyword -> [(Framing
 whichCountersFilters which = case which of
   WhichCounters.OfKind kind -> counterKindFilters kind
   WhichCounters.OfAnyKind -> []
+
+-- counterKindFilters over the kind a picked act puts, where it puts one.
+pickedActFilters :: PickedAct.PickedAct -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+pickedActFilters act = case act of
+  PickedAct.Caused _ -> []
+  PickedAct.AttachTo _ -> []
+  PickedAct.AttachSource -> []
+  PickedAct.PutCounter kind -> counterKindFilters kind
 
 counterKindFilters :: CounterKind.CounterKind Keyword.Keyword -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 counterKindFilters kind = case kind of
@@ -6710,7 +6719,7 @@ effectFilters effect = case effect of
   -- CR 608.2i: matched against each cast's snapshot in the resolution's own
   -- context, ChoosePermanents' posture.
   Effect.ChooseCastSpell choice -> unframed [ChooseCastSpell.filter choice]
-  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ _ _) -> [(SlotPoolFramed, ChosenPermanents.filter choice)] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice))
+  Effect.ChoosePermanents (ChoosePermanents.MkChoosePermanents choice _ _ _ _ act _) -> [(SlotPoolFramed, ChosenPermanents.filter choice)] <> frame Unframed (foldMap quantityFilters (Resolve.chosenPermanentsQuantities choice)) <> foldMap pickedActFilters act
   -- CR 706.2's modifier is a Quantity, so its filters are reachable here.
   Effect.RollDie rollDie -> frame Unframed (quantityFilters (RollDie.count rollDie) <> foldMap quantityFilters (RollDie.modifier rollDie))
   -- CR 705.1's number of coins is a Quantity, so its filters are reachable here.
