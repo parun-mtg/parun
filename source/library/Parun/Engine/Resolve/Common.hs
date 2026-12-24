@@ -4518,11 +4518,11 @@ effectIsImpossible asked resolving source controller legal gs effect =
         --
         -- Naming no library, it is a card's "put" from a hand or graveyard
         -- rather than a search (CR 701.23b), so one that must take a card is
-        -- impossible where none matches. Not judged where the filter reads a
-        -- slot a sibling instruction has yet to bind (Nissa of Shadowed Boughs'
-        -- number of lands). The scenario
+        -- impossible where none matches. The scenario
         -- cr-608-2d-nahiri-the-lithomancer-offers-no-equipment-from-an-empty-hand-and-graveyard
-        -- proves it.
+        -- proves it. Not judged where the filter reads a slot a sibling
+        -- instruction has yet to bind, a regression fence: Nissa of Shadowed
+        -- Boughs binds her number of lands a clause ahead.
         Effect.Search payload ->
           let named = Slots.playerRefPlayers legal resolving source controller gs
               pairs = do
