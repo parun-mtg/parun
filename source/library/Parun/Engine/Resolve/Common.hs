@@ -84,7 +84,7 @@ import qualified Parun.Engine.Sba as Sba
 import qualified Parun.Engine.Soulbond as Soulbond
 import qualified Parun.Engine.SourceContext as SourceContext
 import qualified Parun.Engine.Star as Star
-import qualified Parun.Engine.Sticker as Sticker
+import qualified Parun.Engine.StickerSupply as StickerSupply
 import qualified Parun.Engine.Summoning as Summoning
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Engine.Turn as Turn
@@ -4976,7 +4976,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
                   Chooser.TheControllerInEach -> graveyardCards context legal source controller gs scope filter_
                 _ -> Slots.objectRefObjects legal resolving controller source gs ref
               owns pid oid = fmap Object.owner (Game.lookupObject oid gs) == Just pid
-              placeable pid = Foldable.any (\oid -> owns pid oid && not (Foldable.null (Sticker.offered pid oid kinds (ticketCapOf resolving source controller legal gs cap) free gs))) named
+              placeable pid = Foldable.any (\oid -> owns pid oid && not (Foldable.null (StickerSupply.offered pid oid kinds (ticketCapOf resolving source controller legal gs cap) free gs))) named
            in not (Foldable.null placers) && not (Foldable.any placeable placers)
         Effect.Shuffle {} -> False
         Effect.OfferCast {} -> False

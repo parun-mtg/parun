@@ -43,7 +43,9 @@ import qualified Parun.Types.AnyNumberMatching as AnyNumberMatching
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
+import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
+import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureDestination as ConjureDestination
@@ -83,6 +85,7 @@ import qualified Parun.Types.RepeatIf as RepeatIf
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
+import qualified Parun.Types.Settled as Settled
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapForTotalPower as TapForTotalPower
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
@@ -894,19 +897,17 @@ playerChoice effect = case effect of
   Effect.ChooseNewTargets _ -> Nothing
   Effect.ChangeTargets _ -> Nothing
 
--- CR 608.2c / 608.2d: what does this effect settle a slot to? Right is exactly
--- the objects an ObjectRef names, and whether it reveals them (CR 701.20a); Left
--- is a number, at most what a quantity measures. Read by
--- Mana.manaSuppliesGiven, which prices a mana ability's yield reading that slot
--- before the ability is activated (Sacellum Godspeaker's "Add {G} for each card
--- revealed this way"), and by Production.settledCaps, for CR 106.7.
+-- CR 608.2c / 608.2d: what does this effect settle that a later mana addition of
+-- its ability can read (Parun.Types.Settled)? Read by Production's Foresight for
+-- CR 106.7, and through slotSettled by Mana.manaSuppliesGiven.
 --
--- `playerChoice`'s posture, over objects rather than players. Nothing where
--- the effect binds no slot, or settles it another way, so a yield reading such
--- a slot is supplied as offered, which only ever refuses a payment.
+-- `playerChoice`'s posture, over what is settled rather than who chooses. Nothing
+-- where the effect settles nothing a mana addition in the pool reads, or settles
+-- it another way, so a yield reading such a slot is supplied as offered, which
+-- only ever refuses a payment.
 -- Exhaustive, not over Parun.Engine.Children: a classification, every arm judged by someone reading it.
-slotSettled :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (SlotName.SlotName, Either Quantity.Quantity (ObjectRef.ObjectRef, Bool))
-slotSettled effect = case effect of
+settles :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe Settled.Settled
+settles effect = case effect of
   Effect.AddMana _ -> Nothing
   Effect.Firebend _ -> Nothing
   Effect.ActivateManaAbilities {} -> Nothing
@@ -921,7 +922,17 @@ slotSettled effect = case effect of
   Effect.Rethrow -> Nothing
   Effect.RerollStoredResults _ -> Nothing
   Effect.ChooseCardName _ -> Nothing
-  Effect.ChooseQuality _ -> Nothing
+  Effect.ChooseQuality choice -> case ChooseQuality.quality choice of
+    ChosenQuality.Colors range _ among -> Just (Settled.Colors range among)
+    -- No mana addition in the pool reads a quality of these.
+    ChosenQuality.Subtype {} -> Nothing
+    ChosenQuality.CardType {} -> Nothing
+    ChosenQuality.Number {} -> Nothing
+    ChosenQuality.Parity -> Nothing
+    ChosenQuality.Word {} -> Nothing
+    ChosenQuality.Letter -> Nothing
+    ChosenQuality.ExiledCard {} -> Nothing
+    ChosenQuality.CardName {} -> Nothing
   Effect.FromOutsideTheGame _ -> Nothing
   Effect.ExileThisSpell -> Nothing
   Effect.Bolster _ -> Nothing
@@ -971,8 +982,8 @@ slotSettled effect = case effect of
   Effect.MoveToZone {} -> Nothing
   Effect.Draw {} -> Nothing
   Effect.Mill {} -> Nothing
-  Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> (named, Right (ref, True))) slot
-  Effect.LookAt (LookAt.MkLookAt ref slot _) -> Just (slot, Right (ref, False))
+  Effect.Reveal (Reveal.MkReveal ref slot _) -> fmap (\named -> Settled.Objects named ref True) slot
+  Effect.LookAt (LookAt.MkLookAt ref slot _) -> Just (Settled.Objects slot ref False)
   Effect.Arrange {} -> Nothing
   Effect.Scry {} -> Nothing
   Effect.Surveil {} -> Nothing
@@ -986,7 +997,7 @@ slotSettled effect = case effect of
   Effect.Connive {} -> Nothing
   Effect.Discard subject -> case subject of
     Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard player (AnyNumberMatching.MkAnyNumberMatching filter_ atMost) discarded) ->
-      fmap (\named -> (named, Right (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ (HowMany.UpTo atMost) Nothing), False))) discarded
+      fmap (\named -> Settled.Objects named (ObjectRef.ChosenCardInHand (ChosenCardInHand.MkChosenCardInHand player filter_ (HowMany.UpTo atMost) Nothing)) False) discarded
     -- No mana addition in the pool reads a slot either of these binds.
     Discard.Counted {} -> Nothing
     Discard.These {} -> Nothing
@@ -1018,11 +1029,11 @@ slotSettled effect = case effect of
   Effect.NextDamageInstance {} -> Nothing
   Effect.RedirectDamage {} -> Nothing
   Effect.Counter {} -> Nothing
-  Effect.PutCounters {} -> Nothing
+  Effect.PutCounters put -> Just (Settled.CountersPut put)
   Effect.Divide {} -> Nothing
   Effect.PutCountersFrom {} -> Nothing
   Effect.PutCounterOfEachKind {} -> Nothing
-  Effect.RemoveCounters removal -> fmap (\named -> (named, Left (RemoveCounters.quantity removal))) (RemoveCounters.tally removal)
+  Effect.RemoveCounters removal -> Just (Settled.CountersRemoved removal)
   Effect.RemoveCountersAmong {} -> Nothing
   Effect.MoveCounters {} -> Nothing
   Effect.GainPlayerCounters {} -> Nothing
@@ -1031,7 +1042,7 @@ slotSettled effect = case effect of
   Effect.ChooseNumber _ -> Nothing
   Effect.BindAmount _ -> Nothing
   Effect.BindPlayers _ -> Nothing
-  Effect.BindObjects payload -> Just (BindObjects.slot payload, Right (BindObjects.objects payload, False))
+  Effect.BindObjects payload -> Just (Settled.Objects (BindObjects.slot payload) (BindObjects.objects payload) False)
   Effect.BindLeaders _ -> Nothing
   Effect.Tap _ -> Nothing
   Effect.Untap _ -> Nothing
@@ -1097,7 +1108,7 @@ slotSettled effect = case effect of
   Effect.TakeExtraTurn {} -> Nothing
   Effect.ShuffleIntoLibrary {} -> Nothing
   Effect.Ante {} -> Nothing
-  Effect.PutSticker {} -> Nothing
+  Effect.PutSticker put -> Just (Settled.StickerPut put)
   Effect.SetOwner {} -> Nothing
   Effect.ExchangeOwnership {} -> Nothing
   Effect.Shuffle {} -> Nothing
@@ -1113,6 +1124,21 @@ slotSettled effect = case effect of
   Effect.Heal _ -> Nothing
   Effect.ChooseNewTargets _ -> Nothing
   Effect.ChangeTargets _ -> Nothing
+
+-- The slot an effect settles (settles): Right is exactly the objects an
+-- ObjectRef names, and whether it reveals them (CR 701.20a); Left is a number,
+-- at most what a quantity measures. Read by Mana.manaSuppliesGiven, which prices
+-- a mana ability's yield reading that slot before the ability is activated
+-- (Sacellum Godspeaker's "Add {G} for each card revealed this way"), and by
+-- Production.settledCaps, for CR 106.7.
+slotSettled :: Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (SlotName.SlotName, Either Quantity.Quantity (ObjectRef.ObjectRef, Bool))
+slotSettled effect = case settles effect of
+  Just (Settled.Objects slot ref revealed) -> Just (slot, Right (ref, revealed))
+  Just (Settled.CountersRemoved removal) -> fmap (\named -> (named, Left (RemoveCounters.quantity removal))) (RemoveCounters.tally removal)
+  Just (Settled.Colors _ _) -> Nothing
+  Just (Settled.CountersPut _) -> Nothing
+  Just (Settled.StickerPut _) -> Nothing
+  Nothing -> Nothing
 
 -- CR 119.3: could this effect of a mana ability raise a life total
 -- (Pristine Talisman)?

@@ -17,7 +17,8 @@
   whether Break the Ice may target Metalworker would then reveal a hidden hand.
   Assuming every outcome possible, which has Ozai alone produce {R}, though CR
   106.7 ignores only costs.
-- **Site**: `Parun.Engine.Production.settledCaps` and `gatePayable`, proved by
+- **Site**: `Parun.Engine.Production.settledCaps` and `gatePayable`, and
+  `Parun.Engine.Foresight.foresee` for what is settled outside a slot, proved by
   the scenarios
   `reflecting-pool-taps-for-red-beside-a-land-fire-lord-ozai-with-a-creature-to-sacrifice`,
   `reflecting-pool-taps-for-colorless-beside-a-land-metalworker-with-only-a-nonartifact-card`

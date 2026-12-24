@@ -32,6 +32,7 @@ import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.IfTaken as IfTaken.Engine
 import qualified Parun.Engine.InstructionLimit as InstructionLimit
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Keyword as Keyword.Engine
@@ -408,7 +409,7 @@ resolveSpellWith runSubgame oid = do
                               then
                                 mayAndGate
                                   limb
-                                  (exercises (namedByCouldnt indexedClauses limbIdx) (namedAsCost indexedClauses limbIdx) oid oid effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
+                                  (exercises (namedByCouldnt indexedClauses limbIdx) (IfTaken.Engine.namedAsCost indexedClauses limbIdx) oid oid effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
                                   Seq.empty
                                   (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView (Map.mapWithKey legalSlot (Binding.targetsOf (Object.bindings obj)))) (Just facing) Set.empty answers act limb)
                                   answers
@@ -427,7 +428,7 @@ resolveSpellWith runSubgame oid = do
                         -- CR 118.12's "If you do" first: a clause hanging off one
                         -- the fold has not recorded is skipped entirely, so no
                         -- later gate raises a prompt whose answer cannot matter.
-                        let hangs = ifTakenHolds ran clause
+                        let hangs = IfTaken.Engine.holds ran clause
                         -- CR 701.46a's printed "if" next, against the LIVE
                         -- bindings (CR 608.2c): a slot an earlier clause DEFINED
                         -- is part of the state this one is read against, and the
@@ -483,7 +484,7 @@ resolveSpellWith runSubgame oid = do
                                         let chosenAtStart = Binding.targetsOf (Object.bindings obj)
                                          in mayAndGate
                                               clause
-                                              (exercises (namedByCouldnt indexedClauses cIdx) (namedAsCost indexedClauses cIdx) oid oid effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
+                                              (exercises (namedByCouldnt indexedClauses cIdx) (IfTaken.Engine.namedAsCost indexedClauses cIdx) oid oid effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
                                               prior
                                               ( payGateAdmits
                                                   runSubgame
@@ -933,7 +934,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                           then
                             mayAndGate
                               limb
-                              (exercises (namedByCouldnt indexedClauses limbIdx) (namedAsCost indexedClauses limbIdx) stackId srcId effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
+                              (exercises (namedByCouldnt indexedClauses limbIdx) (IfTaken.Engine.namedAsCost indexedClauses limbIdx) stackId srcId effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
                               Seq.empty
                               (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView legal) (Just facing) Set.empty answers act limb)
                               answers
@@ -952,7 +953,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                         -- and Parun.CombatEffectSpec's "declining to return
                         -- Aetherplasm skips the clause its 'If you do' hangs on"
                         -- reddens when this conjunct is defeated.
-                        let hangs = ifTakenHolds ran clause
+                        let hangs = IfTaken.Engine.holds ran clause
                         -- CR 701.46a's printed "if" next, read against `srcId` --
                         -- the rule says "this permanent", which is also why
                         -- `payGatePaid` is given `srcId`. Off the LIVE bindings of
@@ -1008,7 +1009,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                       then
                                         mayAndGate
                                           clause
-                                          (exercises (namedByCouldnt indexedClauses cIdx) (namedAsCost indexedClauses cIdx) stackId srcId effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
+                                          (exercises (namedByCouldnt indexedClauses cIdx) (IfTaken.Engine.namedAsCost indexedClauses cIdx) stackId srcId effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
                                           prior
                                           (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView legal) seats committed answersIn act clause)
                                           answersIn
@@ -1103,37 +1104,6 @@ recordAbilityFinished controller obj = case Object.source obj of
       )
   _ -> pure ()
 
--- CR 118.12: does this clause's printed "If you do" hold? A clause naming no
--- earlier one always happens; one that names an earlier clause of this mode
--- instance happens only if that clause's instructions ran -- Tweeze's "you may
--- discard a card. If you do, draw a card".
---
--- Off the fold's record of what ran, so the answer is the one the named clause's
--- own riders gave (Clause.ifTaken says why that rather than the board), and a
--- name the fold has not reached -- a later clause, or one that does not exist --
--- has not run. ANY of the names is enough, which is what Worms of the Earth's "if
--- a player does either" prints over the two halves of an either-or pair; the
--- negative, Browbeat's "if no one does", holds when NONE of them ran. Lich's
--- "if you can't" holds when one did not run: CR 118.12 makes that instruction a
--- cost, and CR 118.3 refuses to start a cost that cannot be paid in full
--- (`exercises`; Egon, God of Death's ruling of 2021-02-05). Asked BEFORE the
--- other three, so a skipped clause raises no prompt.
---
--- A pure function rather than a Game action: it reads nothing but the fold.
-ifTakenHolds :: Set.Set ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-ifTakenHolds ran clause = case Clause.ifTaken clause of
-  Nothing -> True
-  Just (IfTaken.AnyTaken names) -> Foldable.any (\x -> Set.member x ran) names
-  Just (IfTaken.NoneTaken names) -> not (Foldable.any (\x -> Set.member x ran) names)
-  Just (IfTaken.Couldnt names) -> not (Foldable.all (\x -> Set.member x ran) names)
-
--- The clauses an IfTaken names, whichever way it reads them.
-namedByIfTaken :: IfTaken.IfTaken -> [ClauseIndex.ClauseIndex]
-namedByIfTaken ifTaken = case ifTaken of
-  IfTaken.AnyTaken named -> Foldable.toList named
-  IfTaken.NoneTaken named -> Foldable.toList named
-  IfTaken.Couldnt named -> Foldable.toList named
-
 -- CR 118.12 / 118.3: is this clause the "[do something]" of some clause's "If
 -- you can't", so that it is not started unless it can be done in full?
 namedByCouldnt :: [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> ClauseIndex.ClauseIndex -> Bool
@@ -1153,11 +1123,7 @@ namedByCouldnt indexed cIdx =
 -- and "costs aren't effects".
 asCostWhenNamed :: [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> ClauseIndex.ClauseIndex -> Game.Type.Game a -> Game.Type.Game a
 asCostWhenNamed indexed cIdx body =
-  if namedAsCost indexed cIdx then Event.payingOnResolution True body else body
-
--- CR 118.12: is this clause such a "[do something]"?
-namedAsCost :: [(ClauseIndex.ClauseIndex, Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> ClauseIndex.ClauseIndex -> Bool
-namedAsCost indexed cIdx = Foldable.any (Foldable.elem cIdx . foldMap namedByIfTaken . Clause.ifTaken . snd) indexed
+  if IfTaken.Engine.namedAsCost indexed cIdx then Event.payingOnResolution True body else body
 
 -- The other end of the same fold: a clause's ordinal is recorded exactly when
 -- its instructions ran, which is what CR 118.12's "If you do" asks about. One
@@ -1272,7 +1238,7 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
 -- Asked ONCE per group, at whichever branch the fold reaches first, and the
 -- answer carried in `picked` under the group's LOWEST ordinal -- the key every
 -- branch computes, so a loser's arrival raises no second prompt. A separate
--- fold component and not `ifTakenHolds`' `ran`: that set records which clauses'
+-- fold component and not `IfTaken.holds`' `ran`: that set records which clauses'
 -- instructions RAN, which `condition` and `payGate` can pull apart from which
 -- branch was CHOSEN (Clause.ifTaken says why it is keyed that way), and an
 -- either-or must exclude its sibling even when the winner then does nothing.

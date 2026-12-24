@@ -272,6 +272,7 @@ exist and on an entry the index misses.
 - [Two "that mana becomes" replacements are chosen between once for the pool](two-that-mana-becomes-replacements-are-chosen-between-once-for-the-pool.md)
 - [What Word of Command leaves of mana spent in part](what-word-of-command-leaves-of-mana-spent-in-part.md)
 - [Whether False Dawn retypes the mana Drain Power moves](whether-false-dawn-retypes-the-mana-drain-power-moves.md)
+- [What a land could produce by a library's top card](what-a-land-could-produce-by-a-librarys-top-card.md)
 - [What a land could produce by a spell nobody cast](what-a-land-could-produce-by-a-spell-nobody-cast.md)
 - [What a land could produce by its own resolution's choices](what-a-land-could-produce-by-its-own-resolutions-choices.md)
 - [When what a departed land could produce is measured](when-a-departed-lands-could-produce-is-measured.md)

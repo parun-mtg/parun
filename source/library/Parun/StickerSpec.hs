@@ -5,7 +5,7 @@
 
 -- Covers CR 107.17's ticket counters, CR 103.2d's sheet draw
 -- (Parun.Engine.Setup), and CR 123's stickers: Parun.Engine.Sticker,
--- Effect.PutSticker (Parun.Engine.Resolve.Effect), the CR 123.5 write-back in
+-- Parun.Engine.StickerSupply, Effect.PutSticker (Parun.Engine.Resolve.Effect), the CR 123.5 write-back in
 -- Parun.Engine.Event.Core, Filter.HasSticker and Filter.Stickered,
 -- TriggerCondition.PlacesSticker, and the name, ability and P/T stickers'
 -- layers (Parun.Engine.Projection.stickerGathered).
@@ -39,6 +39,7 @@ import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Engine.Sticker as Sticker
+import qualified Parun.Engine.StickerSupply as StickerSupply
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
@@ -197,7 +198,7 @@ withSheets sheets gs =
 
 -- alice's first available art sticker on `oid`.
 stickerOn :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-stickerOn oid gs = case Sticker.available S.alice (Set.singleton StickerKind.Art) gs of
+stickerOn oid gs = case StickerSupply.available S.alice (Set.singleton StickerKind.Art) gs of
   ref : _ -> Sticker.put S.alice oid ref Nothing gs
   [] -> gs
 
@@ -493,8 +494,8 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = stickerOn pikerId parent
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
         sub = S.runPure S.identityAnswer (Setup.subgameStateFrom S.alice stickered) (Setup.startGameFromCards S.performer Set.empty)
-    Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art stickered)) placed) [False]
-    Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art sub)) placed) [True]
+    Spec.assertEqWith s "the main game has one sticker on the Piker, used up" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art stickered)) placed) [False]
+    Spec.assertEqWith s "CR 730.4 the subgame offers it again" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art sub)) placed) [True]
   Spec.it s "CR 123.3 a stickered card changing owners frees its sticker for its first owner" $ do
     sheets <- committedSheets dataRoot
     piker <- S.printingOf s registry "Goblin Piker"
@@ -503,9 +504,9 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         stickered = stickerOn pikerId board
         placed = foldMap (Foldable.toList . fmap StickerPlacement.sticker . Object.stickers) (Game.lookupObject pikerId stickered)
         changed = Game.setOwner pikerId S.bob stickered
-    Spec.assertEqWith s "on alice's card, it is used up" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art stickered)) placed) [False]
+    Spec.assertEqWith s "on alice's card, it is used up" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art stickered)) placed) [False]
     Spec.assertEqWith s "the Piker keeps it" (stickerKindsOn pikerId changed) [StickerKind.Art]
-    Spec.assertEqWith s "CR 123.3 on bob's card, alice may choose it again" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art changed)) placed) [True]
+    Spec.assertEqWith s "CR 123.3 on bob's card, alice may choose it again" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art changed)) placed) [True]
   -- Tug of War's rulings (2022-10-07) over CR 123.5: its owner "removes all
   -- stickers from it" going in, and "No counters, stickers, or other effects
   -- from the subgame move back into the main game".
@@ -527,7 +528,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         Spec.assertEqWith s "the commander took a sticker in the main game" (stickerKindsOn commander stickered) [StickerKind.Art]
         Spec.assertEqWith s "CR 730.2c it is in the subgame's command zone" (Set.toList (GameState.command sub)) [commander]
         Spec.assertEqWith s "with no sticker" (stickerKindsOn commander sub) []
-        Spec.assertEqWith s "CR 123.3 which is free to use again there" (fmap (\x -> Foldable.elem x (Sticker.available S.alice art sub)) placed) [True]
+        Spec.assertEqWith s "CR 123.3 which is free to use again there" (fmap (\x -> Foldable.elem x (StickerSupply.available S.alice art sub)) placed) [True]
         Spec.assertEqWith s "it took a sticker in the subgame" (stickerKindsOn commander stickeredInSub) [StickerKind.Art]
         Spec.assertEqWith s "CR 730.5c it is back in the main game's command zone" (Set.toList (GameState.command back)) [commander]
         Spec.assertEqWith s "with neither game's sticker" (stickerKindsOn commander back) []
@@ -545,7 +546,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
         (pikerId, board) = S.addExiledCard piker S.alice started
         stickered = Sticker.put S.alice pikerId otter (Just 0) (Sticker.put S.alice pikerId night (Just 0) (board {GameState.players = Map.adjust (\p -> p {Player.chosenStickerSheets = Set.fromList [0, 2]}) S.alice (GameState.players board)}))
         ((_, restarted), _) = State.runState (Engine.runGame sheetDraws stickered (Setup.restartGame S.performer (Set.singleton pikerId) S.alice)) []
-        words' = Sticker.available S.alice (Set.singleton StickerKind.Name) restarted
+        words' = StickerSupply.available S.alice (Set.singleton StickerKind.Name) restarted
     Spec.assertEqWith s "the draw left out sheet 0 and took sheet 2" (chosenOf S.alice restarted) (Set.fromList [1, 2, 3])
     Spec.assertEqWith s "CR 728.5 it stayed in exile" (Set.member pikerId (GameState.exile restarted)) True
     Spec.assertEqWith s "with both stickers" (stickerKindsOn pikerId restarted) [StickerKind.Name, StickerKind.Name]
@@ -685,7 +686,7 @@ spec s dataRoot registry = Spec.describe s "Sticker" $ do
     sheets <- withJuggler dataRoot
     let gs = withSheets sheets (Setup.gameWith GameSettings.plain S.bothPlayers)
     Spec.assertEqWith s "the five sheets load" (Foldable.length sheets) 5
-    Spec.assertEqWith s "CR 123.3c four, two, none and none" (fmap (\ref -> Sticker.ticketCost ref gs) [jugglerIndestructible, otterFiveOne, night, aliceSticker 2 StickerKind.Art 0]) [4, 2, 0, 0]
+    Spec.assertEqWith s "CR 123.3c four, two, none and none" (fmap (\ref -> StickerSupply.ticketCost ref gs) [jugglerIndestructible, otterFiveOne, night, aliceSticker 2 StickerKind.Art 0]) [4, 2, 0, 0]
     Spec.assertEqWith s "CR 123.8 Otter's sticker is a 5/1" (Game.stickerContent otterFiveOne gs) (Just (StickerContent.PowerToughness PowerToughnessSticker.MkPowerToughnessSticker {PowerToughnessSticker.tickets = 2, PowerToughnessSticker.power = 5, PowerToughnessSticker.toughness = 1}))
     Spec.assertEqWith
       s
