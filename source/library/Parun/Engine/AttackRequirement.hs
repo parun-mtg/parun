@@ -92,9 +92,10 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- The GROUP half is Parun.Types.RequirementArity.AnySubject -- "each opponent
 -- must attack with at least one creature each combat if able", one requirement
 -- per opponent, obeyed by any single announcement in that player's set. Its
--- atoms are announcements and not creatures because CR 508.1d is obeyed by an ANNOUNCEMENT rather than by
--- attacking as such -- the object axis narrows which announcements count, so a
--- group narrowed on that axis is a set of pairs and not a set of creatures.
+-- atoms are announcements and not creatures because CR 508.1d is obeyed by an
+-- ANNOUNCEMENT rather than by attacking as such -- the object axis narrows
+-- which announcements count, so a group narrowed on that axis is a set of pairs
+-- and not a set of creatures.
 -- Trove of Temptation is the printing that is both at once, and
 -- data/scenarios/combat-cost/cr-508-1d-trove-of-temptation-is-obeyed-by-attacking-its-controller-s-planeswalker-not-carol.json proves it.
 --
