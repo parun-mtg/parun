@@ -1,57 +1,6 @@
 {
   "faces": [
     {
-      "castingPermissions": [
-        {
-          "type": "CastAsThoughItHadFlash",
-          "value": {
-            "condition": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "Count",
-                  "value": {
-                    "aggregation": {
-                      "type": "Members"
-                    },
-                    "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasSubtype",
-                          "value": "Spirit"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        }
-                      ]
-                    },
-                    "scope": {
-                      "type": "InZone",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "AnyPlayer"
-                        },
-                        "zone": "Battlefield"
-                      }
-                    }
-                  }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 1
-                }
-              }
-            }
-          }
-        }
-      ],
       "enchant": [
         {
           "filter": {
@@ -82,6 +31,74 @@
       "name": "Supernatural Rescue",
       "oracleText": "This spell has flash as long as you control a Spirit.\nWhen you cast this spell, tap up to two target creatures you don't control.\nEnchant creature you control\nEnchanted creature gets +1/+2.",
       "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingAnywhere",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Spirit"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "functionsFrom": [
+            "Library",
+            "Hand",
+            "Graveyard",
+            "Stack",
+            "Exile",
+            "Command"
+          ],
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Flash"
+              }
+            }
+          ]
+        },
         {
           "affected": {
             "type": "Matching",

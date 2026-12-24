@@ -1,57 +1,6 @@
 {
   "faces": [
     {
-      "castingPermissions": [
-        {
-          "type": "CastAsThoughItHadFlash",
-          "value": {
-            "condition": {
-              "type": "Compares",
-              "value": {
-                "comparison": "AtLeast",
-                "measured": {
-                  "type": "Count",
-                  "value": {
-                    "aggregation": {
-                      "type": "Members"
-                    },
-                    "filter": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HasSubtype",
-                          "value": "Merfolk"
-                        },
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        }
-                      ]
-                    },
-                    "scope": {
-                      "type": "InZone",
-                      "value": {
-                        "player": {
-                          "type": "Relative",
-                          "value": "AnyPlayer"
-                        },
-                        "zone": "Battlefield"
-                      }
-                    }
-                  }
-                },
-                "threshold": {
-                  "type": "Literal",
-                  "value": 1
-                }
-              }
-            }
-          }
-        }
-      ],
       "manaCost": [
         {
           "type": "Generic",
@@ -109,6 +58,76 @@
           }
         ]
       },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "MatchingAnywhere",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "condition": {
+            "type": "Compares",
+            "value": {
+              "comparison": "AtLeast",
+              "measured": {
+                "type": "Count",
+                "value": {
+                  "aggregation": {
+                    "type": "Members"
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Merfolk"
+                      },
+                      {
+                        "type": "HeldBy",
+                        "value": {
+                          "holder": "Controller",
+                          "relation": "You"
+                        }
+                      }
+                    ]
+                  },
+                  "scope": {
+                    "type": "InZone",
+                    "value": {
+                      "player": {
+                        "type": "Relative",
+                        "value": "AnyPlayer"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                }
+              },
+              "threshold": {
+                "type": "Literal",
+                "value": 1
+              }
+            }
+          },
+          "functionsFrom": [
+            "Library",
+            "Hand",
+            "Graveyard",
+            "Stack",
+            "Exile",
+            "Command"
+          ],
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Flash"
+              }
+            }
+          ]
+        }
+      ],
       "typeLine": {
         "types": [
           "Sorcery"

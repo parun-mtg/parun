@@ -450,7 +450,7 @@ instantSpeed here face = Card.isInstant face || flashOn here (Just face)
 -- evaluated); the other is the OBJECT's post-layer keywords, where an effect
 -- granting flash to a card off the battlefield lands (CR 613.1f) -- Teferi, Mage
 -- of Zhalfir's "creature cards you own that aren't on the battlefield have
--- flash". Read wherever the play is being proposed from, which is CR 702.8a's
+-- flash", and Crashing Tide's own "has flash as long as". Read wherever the play is being proposed from, which is CR 702.8a's
 -- "functions in any zone from which you could play the card it's on".
 --
 -- The two limbs are disjoined rather than merged because they answer about
@@ -2972,14 +2972,15 @@ couldBeginToCast pid oid name gs =
 
 -- A board's reads of the card being proposed, which that board's gates and
 -- payability readers share (#10803, #10847), each a thunk until a reader
--- forces it: the card's projection where it lies (Projection.project), the
--- spell's on the stack (Cost.asSpellProjected), and the caster's CR 613.10
--- rows (PlayerEffect.applying). Built by proposalReads alone, so all three
--- are of one board.
+-- forces it: the card's projection where it lies, the caster its
+-- would-be controller (Game.underCaster), the spell's on the stack
+-- (Cost.asSpellProjected), and the caster's CR 613.10 rows
+-- (PlayerEffect.applying). Built by proposalReads alone, so all three are of
+-- one board.
 data ProposalReads = MkProposalReads PC.ProjectedCharacteristics PC.ProjectedCharacteristics [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)]
 
 proposalReads :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ProposalReads
-proposalReads pid oid proposed = MkProposalReads (Projection.project oid proposed) (Cost.asSpellProjected pid oid proposed) (PlayerEffect.applying pid proposed)
+proposalReads pid oid proposed = MkProposalReads (Projection.project oid (Game.underCaster pid oid proposed)) (Cost.asSpellProjected pid oid proposed) (PlayerEffect.applying pid proposed)
 
 -- CR 601.2b's candidates on a proposal board, narrowed by their own windows
 -- (windowedCandidates), as castableUnderHeld and couldBeginToCast both ask
