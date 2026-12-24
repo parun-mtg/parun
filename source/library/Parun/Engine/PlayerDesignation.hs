@@ -118,8 +118,7 @@ gaining pcs gs =
         )
           <> planar
       counted matches pid =
-        Foldable.length
-          (fmap (\(_, _) -> ()) (filter (\(oid, c) -> (c == pid) && maybe False matches (Map.lookup oid pcs)) controlled))
+        Foldable.length (filter (\(oid, c) -> c == pid && maybe False matches (Map.lookup oid pcs)) controlled)
       holds pid mark = maybe False (Set.member mark . Player.designations) (Map.lookup pid (GameState.players gs))
       owed :: Keyword.Keyword -> PlayerDesignation.PlayerDesignation -> Int -> (PC.ProjectedCharacteristics -> Bool) -> [(PlayerId.PlayerId, PlayerDesignation.PlayerDesignation)]
       owed kw mark threshold matches =

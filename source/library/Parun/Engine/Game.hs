@@ -35,6 +35,7 @@ import qualified Parun.Extra.Word64 as Word64
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -3432,6 +3433,18 @@ abilityFacts kind ability =
       AbilityFacts.kind = kind,
       AbilityFacts.loyalty = maybe LoyaltyKind.NonLoyaltyAbility (Loyalty.loyaltyKindOf . ActivatedAbility.cost) ability,
       AbilityFacts.costs = costsReaching (maybe True (Foldable.elem CostComponent.TapThis . Cost.components . ActivatedAbility.cost) ability)
+    }
+
+-- CR 602.2b / 601.2i: the activation of an ability of `srcId` by `pid` as it is
+-- recorded, naming its stack object where it has one (CR 605.3b).
+activationBy :: AbilityKind.AbilityKind -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe (ActivatedAbility.ActivatedAbility card ability) -> AbilityWasActivated.AbilityWasActivated
+activationBy kind pid onStack srcId ability =
+  AbilityWasActivated.MkAbilityWasActivated
+    { AbilityWasActivated.player = pid,
+      AbilityWasActivated.ability = onStack,
+      AbilityWasActivated.source = srcId,
+      AbilityWasActivated.facts = abilityFacts kind ability,
+      AbilityWasActivated.activationCost = Cost.mana . ActivatedAbility.cost =<< ability
     }
 
 -- | Every ProhibitedCost reaching a printed activation cost with or without

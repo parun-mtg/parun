@@ -447,7 +447,7 @@ objectsLeaveWith asOf pid gs =
 -- guard still stands.
 -- docs/decisions/whether-a-player-leaving-ends-a-control-on-entry-replacement.md.
 --
--- Control has a FOURTH source that is deliberately absent from that list: a
+-- Control has a FIFTH source that is deliberately absent from that list: a
 -- layer-2 control-granting STATIC ability (Control Magic's
 -- Modification.SetControllerToSource, CR 613.1b), which
 -- Projection.controlGrants re-derives from the battlefield at every projection
@@ -461,7 +461,7 @@ objectsLeaveWith asOf pid gs =
 -- ended. One naming a designation (Fealty to the Realm) hands the object to
 -- its next holder as the crown passes (CR 726.4).
 --
--- Object.enteredUnder is a FIFTH place a player's name is recorded against an
+-- Object.enteredUnder is a SIXTH place a player's name is recorded against an
 -- object, and it is not a carrier at all -- it must never be swept here, however
 -- much it looks like one. CR 110.2a's entry controller is the player who
 -- controls the permanent BY DEFAULT (CR 110.2), which is the other side of the

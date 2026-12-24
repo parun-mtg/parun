@@ -14,6 +14,7 @@ module Parun.Engine.Defender where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -161,6 +162,13 @@ playerOfAttacker :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.Vi
 playerOfAttacker viewOf attacker gs =
   (\target -> defenderOfAttack viewOf attacker target gs)
     =<< Map.lookup attacker (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))
+
+-- playerOfAttacker, or the first defending player where the attack names none
+-- (its permanent gone with no record of it), for an event that has to say who
+-- was defending.
+playerOfAttackerOrFirst :: (GameState.GameState -> ObjectId.ObjectId -> Maybe Filter.View) -> ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
+playerOfAttackerOrFirst viewOf attacker gs =
+  Foldable.asum [playerOfAttacker viewOf attacker gs, Maybe.listToMaybe (defendingPlayers gs)]
 
 -- CR 508.5 whole: playerOfAttacker while the creature is attacking, and once it
 -- has been removed from combat, the player it was attacking before that

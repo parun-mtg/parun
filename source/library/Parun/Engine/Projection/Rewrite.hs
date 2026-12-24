@@ -49,7 +49,6 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.ManaAddition as ManaAddition
-import qualified Parun.Types.ManaCount as ManaCount
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
 import qualified Parun.Types.ManaSpecification as ManaSpecification
@@ -979,9 +978,6 @@ rewritePlacement pairs = Identity.runIdentity . Children.libraryPlacementChildre
 -- not reach.
 rewriteQuantity :: [(TextWord.TextWord, TextWord.TextWord)] -> Quantity.Type.Quantity -> Quantity.Type.Quantity
 rewriteQuantity pairs quantity = case quantity of
-  -- Omnath, Locus of Mana's "each unspent green mana": rewriteManaFilter's
-  -- reading.
-  Quantity.Type.ManaCount count -> Quantity.Type.ManaCount count {ManaCount.filter = rewriteManaFilter pairs (ManaCount.filter count)}
   -- CR 700.5's "devotion to black": a colour word used as one (CR 612.2).
   Quantity.Type.Devotion devotion -> case Devotion.colors devotion of
     DevotionColors.Listed colors -> Quantity.Type.Devotion devotion {Devotion.colors = DevotionColors.Listed (Set.map (TextWord.Engine.colorAfter pairs) colors)}

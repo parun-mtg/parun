@@ -4173,12 +4173,13 @@ delayedPending grouped gs =
       -- question is raised. The three gates are firedBy's own, read through this
       -- one predicate rather than restated -- a duration other than a one-shot
       -- one lifts the rule entirely, a isReflexive entry never reaches firedBy,
-      -- and one candidate is no choice.
+      -- and one candidate is no choice. Nor is a controller who has left asked:
+      -- CR 800.4d never puts that ability on the stack.
       asks entry =
         not (isReflexive entry)
           && once entry
           && case eventGroups (occurrences entry) of
-            block : _ -> not (Foldable.null (NonEmpty.tail block))
+            block : _ -> not (Foldable.null (NonEmpty.tail block)) && Foldable.elem (DelayedTrigger.controller entry) (Game.stillPlaying gs)
             [] -> False
       -- CR 603.7b's exception, read through CR 603.2c. A stated duration lifts the
       -- one shot, and 603.2c then applies unmodified -- "it can trigger repeatedly

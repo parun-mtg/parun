@@ -109,7 +109,6 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
-import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
@@ -4508,15 +4507,19 @@ tapPowerGiven keyword pcs pid oid candidate gs =
 
 -- A cost candidate's values of a trait, off its projection -- so a changeling
 -- holds every creature type (CR 702.73a) and a land type none.
-sharedValuesOf :: Trait.Trait -> ObjectId.ObjectId -> GameState.GameState -> Set.Set DifferingValue.DifferingValue
-sharedValuesOf trait candidate gs = Filter.traitValues trait (Projection.viewsOf gs candidate)
+--
+-- Bind the partial application outside a loop, as Projection.viewsOf's.
+sharedValuesOf :: Trait.Trait -> GameState.GameState -> ObjectId.ObjectId -> Set.Set DifferingValue.DifferingValue
+sharedValuesOf trait gs =
+  let viewOf = Projection.viewsOf gs
+   in Filter.traitValues trait . viewOf
 
 -- Do these objects hold one value of the trait in common (CR 205.3m, 201.2a)?
 -- False for none at all, since no value is held; True where no trait is asked.
 sharesOne :: Maybe Trait.Trait -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
 sharesOne sharing chosen gs = case sharing of
   Nothing -> True
-  Just trait -> case fmap (\x -> sharedValuesOf trait x gs) chosen of
+  Just trait -> case fmap (sharedValuesOf trait gs) chosen of
     [] -> False
     first : rest -> not (Set.null (Foldable.foldl' Set.intersection first rest))
 
@@ -4527,17 +4530,18 @@ sharingCount :: Maybe Trait.Trait -> [ObjectId.ObjectId] -> GameState.GameState 
 sharingCount sharing candidates gs = case sharing of
   Nothing -> Natural.length candidates
   Just trait ->
-    Foldable.foldl'
-      max
-      0
-      ( Map.fromListWith
-          (+)
-          ( do
-              candidate <- candidates
-              value <- Set.toList (sharedValuesOf trait candidate gs)
-              pure (value, 1)
+    let valuesOf = sharedValuesOf trait gs
+     in Foldable.foldl'
+          max
+          0
+          ( Map.fromListWith
+              (+)
+              ( do
+                  candidate <- candidates
+                  value <- Set.toList (valuesOf candidate)
+                  pure (value, 1)
+              )
           )
-      )
 
 -- The candidates a selection of `n` sharing one value can include: every one
 -- where no trait is asked, else those holding a value at least `n` of them
@@ -4546,7 +4550,7 @@ sharingAtLeast :: Maybe Trait.Trait -> Natural.Type.Natural -> [ObjectId.ObjectI
 sharingAtLeast sharing n candidates gs = case sharing of
   Nothing -> candidates
   Just trait ->
-    let valuesOf candidate = sharedValuesOf trait candidate gs
+    let valuesOf = sharedValuesOf trait gs
         tally = Map.fromListWith (+) (fmap (\value -> (value, 1 :: Natural.Type.Natural)) (foldMap (Set.toList . valuesOf) candidates))
      in filter (Foldable.any (\value -> Map.findWithDefault 0 value tally >= n) . valuesOf) candidates
 
@@ -4556,6 +4560,31 @@ sharingAtLeast sharing n candidates gs = case sharing of
 -- gave all of them the event for one call. The payer is the tapper.
 tapObject :: PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
 tapObject = Event.tap TapCause.OtherTap
+
+-- CR 602.2b: what paying for an activation of this non-mana ability is, asked
+-- by every step below that prices or pays it.
+activatingSubject :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ManaNarrowing.ManaNarrowing -> PaymentSubject.PaymentSubject
+activatingSubject srcId ability =
+  PaymentSubject.Activating srcId AbilityKind.NonManaAbility (ActivatedAbility.name ability) (ActivatedAbility.keyword ability)
+
+-- CR 601.2b through CR 602.2b: `announce` for a non-mana ability's activation
+-- cost, CR 601.2f's `gathered` components on it. Shared by the road through the
+-- stack (Parun.Engine.Activate) and the one that skips it
+-- (Parun.Engine.Resolve.Effect.activateWhileRolling), as payNonManaActivation is.
+announceNonManaActivation :: ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> CostAdjustments.CostAdjustments -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Cost.Cost Keyword.Type.Keyword)
+announceNonManaActivation paying pid srcId ability gathered gs cost = do
+  let totalled = plusComponents gathered cost
+  (announced, _, _) <- announce (activatingSubject srcId ability paying) ManaSpending.AsProduced pid srcId (substitutedManas (statedSubstitutions (Cost.components totalled) Map.empty pid srcId gs) (totalManas gathered)) totalled
+  pure announced
+
+-- CR 601.2g/h through CR 602.2b: `paySubstituting` for a non-mana ability's
+-- activation. `before` is the state an unpaid cost reverses to (CR 734.1),
+-- `onStack` the ability object where there is one, `stated` the cost before CR
+-- 601.2f and `charged` the cost after it.
+payNonManaActivation :: (GameState.GameState -> Bool) -> ManaAbilityPerformer.ManaAbilityPerformer -> GameState.GameState -> Maybe ObjectId.ObjectId -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword -> Game.Type.Game (Payment.Payment, Maybe ManaPayment.ManaPayment)
+payNonManaActivation refused perform before onStack paying pid srcId ability stated charged = do
+  (payment, _, manaPayment) <- paySubstituting refused perform before [] PaymentMoment.OutsideResolution (activatingSubject srcId ability paying) onStack ManaSpending.AsProduced pid srcId (announceSubstitutions statedSubstitutions pid srcId) (substitutesOffered statedSubstitutions pid srcId charged) Set.empty (addedPast stated) charged
+  pure (payment, manaPayment)
 
 -- What this component SPENDS out of a pool of objects: which resource it draws
 -- on (Parun.Types.ClaimAxis), which objects are in that pool, and how many it
@@ -4625,10 +4654,9 @@ claimOfGiven board slots pid oid component gs =
         -- The same battlefield pool SacrificeThis draws on -- a permanent returned to
         -- hand is as gone from the battlefield as one sacrificed.
         --
-        -- A FENCE and not proven behaviour: Grinning Ignus is the one card printing
-        -- this component, its cost states one component, so `repeatsOf` answers 1 off a
-        -- pool of itself on any axis. Keying it ClaimAxis.Tapping
-        -- instead leaves the suite green.
+        -- On the Removal axis, so Ovinomancer's {T} beside it claims another:
+        -- ovinomancer-returns-itself-to-destroy-a-creature-whose-controller-gets-a-sheep
+        -- proves it.
         CostComponent.ReturnThis -> claim (ClaimAxis.Removal Zone.Battlefield) itself 1
         -- One selection of `n` holding a value in common where the cards must share
         -- one (CR 201.2a), TapPermanents' grouping below. Redundant with
@@ -4637,7 +4665,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ sharing) ->
           let candidates = discardCandidates slots pid oid criterion gs
            in case sharing of
-                Just trait -> grouped (ClaimAxis.Removal Zone.Hand) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
+                Just trait -> grouped (ClaimAxis.Removal Zone.Hand) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Hand) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's posture.
         CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _) -> Nothing
@@ -4675,7 +4703,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly (CostAmount.Fixed n)) criterion _ scope sharing) ->
           let candidates = exileCandidatesGiven board slots pid oid scope criterion gs
            in case sharing of
-                Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
+                Just trait -> grouped (ClaimAxis.Removal Zone.Graveyard) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (ClaimAxis.Removal Zone.Graveyard) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
         CostComponent.MoveCardsFromGraveyard (MoveCardsFromGraveyard.MkMoveCardsFromGraveyard (ObjectCount.Exactly _) _ _ _ _) -> Nothing
@@ -4798,7 +4826,7 @@ claimOfGiven board slots pid oid component gs =
         CostComponent.TapPermanents tap@(TapPermanents.MkTapPermanents (CostAmount.Fixed n) _ sharing becoming) ->
           let candidates = turnCandidatesGiven board slots pid oid tap gs
            in case sharing of
-                Just trait -> grouped (turnAxis becoming) Selection.SharingOne n (\candidate -> Just (sharedValuesOf trait candidate gs)) candidates
+                Just trait -> grouped (turnAxis becoming) Selection.SharingOne n (Just . sharedValuesOf trait gs) candidates
                 Nothing -> claim (turnAxis becoming) (Set.fromList candidates) n
         -- Nothing until CR 601.2b fixes the count, Sacrifice's arm.
         CostComponent.TapPermanents _ -> Nothing
@@ -7806,7 +7834,7 @@ criteriaOf component = case component of
   CostComponent.AddMana _ -> []
   CostComponent.GainControl criterion -> [criterion]
   CostComponent.ChooseQuality _ -> []
-  -- The criterion the licence leads to is MINTED by `waterbendSubstitute` from
+  -- The criterion the licence leads to is MINTED by `waterbendCriterion` from
   -- rule 701.67a's own words rather than printed, `manaSubstitutesFor`'s posture:
   -- no word of a card's is in it, so CR 612.2 has nothing to swap.
   CostComponent.Waterbend _ -> []
@@ -8173,7 +8201,7 @@ composeReversal before windows keeps = case NonEmpty.nonEmpty windows of
 -- stands. A MoveTopOfLibrary cost never reaches this: CR 601.2h pays it in a second pass
 -- that nothing can refuse after (`pay`), and a combat toll whose LATER tag
 -- refuses keeps it by composition instead (`unreversibleStretch`).
-
+--
 -- `events` keeps only the reveals and looks (`shownCard`) `since` gained past
 -- `snapshot`'s own length whose card is in a library on BOTH sides, not the
 -- whole suffix: a tap or a mana addition the window performed is exactly what
@@ -9413,15 +9441,13 @@ orderSensitive :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
 orderSensitive component = case component of
   CostComponent.Sacrifice {} -> True
   CostComponent.SacrificeThis -> True
-  -- A FENCE rather than proven behaviour: Grinning Ignus is the one card that
-  -- prints this component and its cost has no second order-sensitive part, so
-  -- `orderObservable` is False whichever way this answers.
+  -- Blighted Nightmare pays this beside a blight:
+  -- activate/cr-101-1-601-2c-whole-card-blighted-nightmare-at-x-3-returns-the-mana-value-3-ca
+  -- proves it.
   CostComponent.ReturnThis -> True
-  -- A FENCE rather than proven behaviour, ReturnThis' above and for its reason:
-  -- Meloku the Clouded Mirror is the one card that PRINTS this component, and its
-  -- cost has no second order-sensitive part. Nor has any cost that MINTS one --
-  -- CR 702.49a's ninjutsu, CR 702.188a's web-slinging and CR 702.190a's sneak,
-  -- which each append exactly this component to a mana cost and nothing else.
+  -- Master Transmuter pays this beside its {T}:
+  -- master-transmuter-returns-an-artifact-to-put-an-artifact-card-from-hand-onto-the-battlefield
+  -- proves it.
   CostComponent.ReturnPermanents {} -> True
   CostComponent.ExilePermanents {} -> True
   CostComponent.Unattach _ -> True
@@ -10341,7 +10367,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   State.modify' (ActivationRestriction.logActivation gs controller oid (ManaOption.ability chosen) AbilityKind.ManaAbility Set.empty)
                   -- CR 602.2b / 605.3b: the activation, at the same moment and for
                   -- the same reason, with no stack object to name.
-                  State.modify' (Event.recordEvent (GameEvent.AbilityActivated AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = controller, AbilityWasActivated.ability = Nothing, AbilityWasActivated.source = oid, AbilityWasActivated.facts = Game.abilityFacts AbilityKind.ManaAbility (ManaOption.ability chosen), AbilityWasActivated.activationCost = Cost.mana . ActivatedAbility.cost =<< ManaOption.ability chosen}))
+                  State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen))))
                   -- CR 107.3a / 608.2h: the other effects read the amounts the cost
                   -- paid, as the yield does -- Springjack Pasture's "You gain X
                   -- life" (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).

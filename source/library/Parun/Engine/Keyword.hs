@@ -1124,58 +1124,16 @@ expansionOf keyword = case keyword of
       { -- CR 702.123b: each instance triggers separately.
         KeywordExpansion.triggered = perInstance [fabricate n]
       }
-  Keyword.Partner ->
-    mempty
-      { -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.triggered = const [],
-        -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.fromHand = [],
-        -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.onBattlefield = const [],
-        -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.permissions = const [],
-        -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.replacements = const [],
-        -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.combatRestrictions = [],
-        -- CR 702.124a: deck-construction abilities, which function before the game
-        -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
-        KeywordExpansion.attachRestrictions = []
-      }
+  -- CR 702.124a: deck-construction abilities, which function before the game
+  -- begins and mint nothing in it. Parun.Engine.Commander.designations reads them.
+  Keyword.Partner -> mempty
   Keyword.PartnerText _ -> mempty
   Keyword.PartnerWith name ->
     mempty
       { -- CR 702.124j is the odd one of the five: it "represents two abilities",
         -- and the second functions in the game rather than before it. CR 113.2c gives
         -- one ability per instance, rule 702.124j stating no clause of its own.
-        KeywordExpansion.triggered = perInstance [partnerWith name],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.fromHand = [],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.fromGraveyard = [],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.onBattlefield = const [],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.permissions = const [],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.replacements = const [],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.combatRestrictions = [],
-        -- CR 702.124j's second ability is a TRIGGERED ability, which `abilitiesFor`
-        -- mints; no part of it belongs to this roster.
-        KeywordExpansion.attachRestrictions = []
+        KeywordExpansion.triggered = perInstance [partnerWith name]
       }
   Keyword.ChooseABackground -> mempty
   Keyword.DoctorsCompanion -> mempty
@@ -1985,7 +1943,8 @@ transmute cost = searchForSameManaValue (cost {Cost.components = Cost.components
 -- by the time the materials are chosen the crafted permanent has left the
 -- battlefield. Its own exile is what binds Binding.exiledCard, which is the name
 -- rule 702.167a's "this card" has -- CR 400.7 makes it a new object the ability
--- could not otherwise refer to -- and the materials component binds nothing.
+-- could not otherwise refer to -- and the materials component binds theirs
+-- (Binding.craftMaterials).
 --
 -- THE RETURN names Zone.Exile as its origin (CR 113.6m) and rides
 -- EntryRiders.transformed and EntryRiders.under's stated owner's control,
@@ -3554,6 +3513,11 @@ hasJumpStart = Set.member Keyword.JumpStart
 hasRetrace :: Set.Set Keyword.Keyword -> Bool
 hasRetrace = Set.member Keyword.Retrace
 
+-- What `pick` reads off each keyword, in ascending Set order: the shape every
+-- reader below of one named constructor's payload shares.
+payloadsOf :: (Keyword.Keyword -> Maybe a) -> Set.Set Keyword.Keyword -> [a]
+payloadsOf pick = Maybe.mapMaybe pick . Set.toAscList
+
 -- CR 702.187b: every cost this card may be cast from the graveyard for under its
 -- mayhem ability, in ascending Set order. Read by
 -- Parun.Engine.Cost.candidateCostsGiven, which offers them only while the object
@@ -3567,11 +3531,8 @@ hasRetrace = Set.member Keyword.Retrace
 -- mayhem (CR 702.187c) states no cost and contributes none; hasCostlessMayhem
 -- below is its reader.
 mayhemCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-mayhemCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Mayhem cost -> cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+mayhemCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Mayhem cost -> cost; _ -> Nothing)
 
 -- | CR 702.187c: does this card have mayhem WITHOUT a cost, "you may play this
 -- card from your graveyard if you discarded it this turn"? Membership rather
@@ -3597,11 +3558,8 @@ hasCostlessMayhem = Set.member (Keyword.Mayhem Nothing)
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 warpCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-warpCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Warp cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+warpCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Warp cost -> Just cost; _ -> Nothing)
 
 -- CR 702.35a: every cost this card may be cast for under its madness ability, in
 -- ascending Set order. mayhemCosts' shape above, read by
@@ -3614,11 +3572,8 @@ warpCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 madnessCosts :: Set.Set Keyword.Keyword -> [KeywordCost.KeywordCost Keyword.Keyword]
-madnessCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Madness cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+madnessCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Madness cost -> Just cost; _ -> Nothing)
 
 -- A keyword's cost settled against the mana cost of the face being cast -- the
 -- stated cost as printed, or that mana cost reduced (CR 118.7). Nothing for a
@@ -3713,11 +3668,8 @@ hasFuse = Set.member Keyword.Fuse
 -- A wildcard rather than an exhaustive case: this asks about ONE named
 -- constructor rather than classifying every keyword.
 flashbackCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-flashbackCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Flashback cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+flashbackCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Flashback cost -> Just cost; _ -> Nothing)
 
 -- CR 702.138a: every cost this card may be cast from the graveyard for by escaping,
 -- in ascending Set order, and empty when it has no escape. Read by
@@ -3730,11 +3682,8 @@ flashbackCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 escapeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-escapeCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Escape cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+escapeCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Escape cost -> Just cost; _ -> Nothing)
 
 -- CR 702.146a: every cost this card may be cast TRANSFORMED from the graveyard
 -- for, in ascending Set order, and empty when it has no disturb. escapeCosts'
@@ -3748,11 +3697,8 @@ escapeCosts keywords =
 -- Both read that face where the card lies, through
 -- Parun.Engine.Cost.frontFaceKeywords, so a granted disturb is priced and offered.
 disturbCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-disturbCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Disturb cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+disturbCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Disturb cost -> Just cost; _ -> Nothing)
 
 -- CR 702.180a: every cost this card may be cast from the graveyard for by
 -- harmonizing, in ascending Set order, and empty when it has no harmonize.
@@ -3765,21 +3711,15 @@ disturbCosts keywords =
 -- before the tap happens. Parun.Engine.Cost.candidateCostsGiven is where that is
 -- assembled, emerge's shape one characteristic over.
 harmonizeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-harmonizeCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Harmonize cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+harmonizeCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Harmonize cost -> Just cost; _ -> Nothing)
 
 -- CR 702.196a: every beam me up ability this card has, flashbackCosts' shape and
 -- for its reason. The BARE payload: rule 702.196a's return of a creature rides
 -- in the candidate Parun.Engine.Cost.candidateCostsGiven assembles.
 beamMeUpCosts :: Set.Set Keyword.Keyword -> [BeamMeUp.BeamMeUp Keyword.Keyword]
-beamMeUpCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.BeamMeUp beamMeUp -> Just beamMeUp
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+beamMeUpCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.BeamMeUp beamMeUp -> Just beamMeUp; _ -> Nothing)
 
 -- CR 707.10: what a COPY of a spell keeps of Object.castUsing. The copy copies
 -- the alternative cost decision, so CR 702.74a's "if its evoke cost was paid"
@@ -3954,11 +3894,8 @@ hasSneak = Foldable.any (sneakWindowed . Just) . Set.toList
 --
 -- A list and a wildcard for flashbackCosts' reasons.
 surgeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-surgeCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Surge cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+surgeCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Surge cost -> Just cost; _ -> Nothing)
 
 -- CR 702.119a and CR 702.119b: surgeCosts' twin over emerge -- the MANA half of
 -- rule 702.119a's alternative cost and rule 702.119b's [quality], which is all
@@ -3973,21 +3910,15 @@ surgeCosts keywords =
 --
 -- A list and a wildcard for flashbackCosts' reasons.
 emergeCosts :: Set.Set Keyword.Keyword -> [Emerge.Emerge Keyword.Keyword]
-emergeCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Emerge emerge -> Just emerge
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+emergeCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Emerge emerge -> Just emerge; _ -> Nothing)
 
 -- CR 702.48a: the quality of each offering this card has, in ascending Set
 -- order. Parun.Engine.Cost.candidateCostsGiven draws the sacrifice from it and
 -- Parun.Engine.Cast.cardTimingOk asks whether it is empty.
 offeringQualities :: Set.Set Keyword.Keyword -> [Filter.Filter Keyword.Keyword]
-offeringQualities keywords =
-  let qualityOf keyword = case keyword of
-        Keyword.Offering quality -> Just quality
-        _ -> Nothing
-   in Maybe.mapMaybe qualityOf (Set.toAscList keywords)
+offeringQualities =
+  payloadsOf (\keyword -> case keyword of Keyword.Offering quality -> Just quality; _ -> Nothing)
 
 -- CR 702.137a: surgeCosts' twin over spectacle, whose static ability "functions
 -- on the stack" and whose gate is rule 702.137a's "if an opponent lost life this
@@ -3996,11 +3927,8 @@ offeringQualities keywords =
 --
 -- A list and a wildcard for flashbackCosts' reasons.
 spectacleCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-spectacleCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Spectacle cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+spectacleCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Spectacle cost -> Just cost; _ -> Nothing)
 
 -- CR 702.76a: surgeCosts' twin over prowl, whose static ability "functions on
 -- the stack" and whose gate is rule 702.76a's combat-damage clause
@@ -4009,22 +3937,16 @@ spectacleCosts keywords =
 --
 -- A list and a wildcard for flashbackCosts' reasons.
 prowlCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-prowlCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Prowl cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+prowlCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Prowl cost -> Just cost; _ -> Nothing)
 
 -- CR 702.173a: prowlCosts' twin over freerunning, whose gate is rule 702.173a's
 -- own combat-damage clause (Parun.Engine.Game.freerunningDamageThisTurn).
 --
 -- A list and a wildcard for flashbackCosts' reasons.
 freerunningCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-freerunningCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Freerunning cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+freerunningCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Freerunning cost -> Just cost; _ -> Nothing)
 
 -- CR 702.103a: the BESTOW costs -- "you pay [cost] rather than its mana cost" --
 -- offered by Parun.Engine.Cost.candidateCostsFor beside the printed cost. A LIST
@@ -4035,11 +3957,8 @@ freerunningCosts keywords =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 bestowCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-bestowCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Bestow cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+bestowCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Bestow cost -> Just cost; _ -> Nothing)
 
 -- CR 601.2f: the reductions a spell's own KEYWORDS apply to its own cost, in
 -- ascending keyword order -- the keyword-borne half of what Parun.Types.CostReduction
@@ -4124,11 +4043,8 @@ oneLessPerEach count =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 prototypes :: Set.Set Keyword.Keyword -> [Prototype.Prototype]
-prototypes keywords =
-  let inset keyword = case keyword of
-        Keyword.Prototype prototype -> Just prototype
-        _ -> Nothing
-   in Maybe.mapMaybe inset (Set.toAscList keywords)
+prototypes =
+  payloadsOf (\keyword -> case keyword of Keyword.Prototype prototype -> Just prototype; _ -> Nothing)
 
 -- CR 702.162a: the MORE THAN MEETS THE EYE costs -- "you may cast this card
 -- converted by paying [cost] rather than its mana cost" -- offered by
@@ -4143,11 +4059,8 @@ prototypes keywords =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 moreThanMeetsTheEyeCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-moreThanMeetsTheEyeCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.MoreThanMeetsTheEye cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+moreThanMeetsTheEyeCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.MoreThanMeetsTheEye cost -> Just cost; _ -> Nothing)
 
 -- CR 702.103b: the enchant ability a spell cast bestowed gains -- always exactly
 -- "enchant creature", so the RULE states it and no card has to. Minted here for
@@ -4190,11 +4103,8 @@ bestowModifications =
 --
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason.
 mutateCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-mutateCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Mutate cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+mutateCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Mutate cost -> Just cost; _ -> Nothing)
 
 -- CR 702.140a: what a mutating creature spell targets -- "a non-Human creature
 -- with the same owner as this spell". Always exactly that, so the RULE states
@@ -4241,10 +4151,7 @@ mutateTarget =
 -- only: two abilities at one cost are one price to pay.
 morphCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 morphCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Morph (Morph.MkMorph cost _) -> Just cost
-        _ -> Nothing
-   in Set.toAscList (Set.fromList (Maybe.mapMaybe costOf (Set.toAscList keywords)))
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Morph (Morph.MkMorph cost _) -> Just cost; _ -> Nothing) keywords))
 
 -- CR 702.168a / 702.168d: the DISGUISE costs -- what a face-down permanent's
 -- controller may pay to turn it face up as CR 116.2b's special action -- empty
@@ -4266,10 +4173,7 @@ morphCosts keywords =
 -- only.
 disguiseCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 disguiseCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Disguise cost -> Just cost
-        _ -> Nothing
-   in Set.toAscList (Set.fromList (Maybe.mapMaybe costOf (Set.toAscList keywords)))
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Disguise cost -> Just cost; _ -> Nothing) keywords))
 
 -- CR 601.2b: the OPTIONAL additional cost this keyword ability lets its spell's
 -- controller pay as they cast it, its limit how many times its rule lets ONE
@@ -4503,11 +4407,8 @@ optionalCosts = filter (Maybe.isJust . optionalCost) . Set.toAscList
 -- A wildcard rather than an exhaustive case, flashbackCosts' reason: this asks
 -- about ONE named constructor rather than classifying every keyword.
 entwineCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-entwineCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Entwine cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+entwineCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Entwine cost -> Just cost; _ -> Nothing)
 
 -- CR 702.120a: every ADDITIONAL cost this card charges for each mode chosen
 -- beyond the first, in ascending Set order, and empty when it has no escalate.
@@ -4523,11 +4424,8 @@ entwineCosts keywords =
 -- A wildcard rather than an exhaustive case, entwineCosts' reason: this asks
 -- about ONE named constructor rather than classifying every keyword.
 escalateCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
-escalateCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Escalate cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+escalateCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Escalate cost -> Just cost; _ -> Nothing)
 
 -- CR 702.27a: the ADDITIONAL cost this card's controller may pay as they cast
 -- it to have the spell go to their hand rather than to their graveyard, or
@@ -4542,19 +4440,13 @@ escalateCosts keywords =
 -- printing reaches.
 buybackCost :: Set.Set Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword)
 buybackCost keywords =
-  let costOf keyword = case keyword of
-        Keyword.Buyback cost -> Just cost
-        _ -> Nothing
-   in Maybe.listToMaybe (Maybe.mapMaybe costOf (Set.toAscList keywords))
+  Maybe.listToMaybe (payloadsOf (\keyword -> case keyword of Keyword.Buyback cost -> Just cost; _ -> Nothing) keywords)
 
 -- CR 702.47a: every splice ability a card prints, which Parun.Engine.Cast offers
 -- as the card sits in its owner's hand.
 splices :: Set.Set Keyword.Keyword -> [Splice.Splice Keyword.Keyword]
-splices keywords =
-  let spliceOf keyword = case keyword of
-        Keyword.Splice splicing -> Just splicing
-        _ -> Nothing
-   in Maybe.mapMaybe spliceOf (Set.toAscList keywords)
+splices =
+  payloadsOf (\keyword -> case keyword of Keyword.Splice splicing -> Just splicing; _ -> Nothing)
 
 -- CR 702.62a: the suspend ability this card prints -- the N and the cost of CR
 -- 116.2f's special action together -- or Nothing when the card has no suspend.
@@ -4569,10 +4461,7 @@ splices keywords =
 -- (Parun.Types.InsteadCost).
 suspend :: Set.Set Keyword.Keyword -> Maybe (Suspend.Suspend Keyword.Keyword)
 suspend keywords =
-  let abilityOf keyword = case keyword of
-        Keyword.Suspend ability -> ability
-        _ -> Nothing
-   in Maybe.listToMaybe (Maybe.mapMaybe abilityOf (Set.toAscList keywords))
+  Maybe.listToMaybe (payloadsOf (\keyword -> case keyword of Keyword.Suspend ability -> ability; _ -> Nothing) keywords)
 
 -- CR 702.62b's "has suspend": any suspend at all, printed or granted, which is
 -- what the two triggered abilities and "suspended" ask. The keyword itself is
@@ -4594,10 +4483,7 @@ suspendKeyword keywords =
 -- special action at its own cost (Synthetic Twice-Wanted Outlaw).
 plotCosts :: Set.Set Keyword.Keyword -> [Cost.Cost Keyword.Keyword]
 plotCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Plot cost -> Just cost
-        _ -> Nothing
-   in Set.toAscList (Set.fromList (Maybe.mapMaybe costOf (Set.toAscList keywords)))
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Plot cost -> Just cost; _ -> Nothing) keywords))
 
 -- CR 702.143a: what a card's own foretell keywords say it may be CAST for, empty
 -- when the card has no foretell. The cost of the CAST and never of the special
@@ -4615,10 +4501,7 @@ plotCosts keywords =
 -- it has" (Synthetic Twice-Foretold Omen). Distinct payloads only.
 foretellCosts :: Set.Set Keyword.Keyword -> [KeywordCost.KeywordCost Keyword.Keyword]
 foretellCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Foretell cost -> Just cost
-        _ -> Nothing
-   in Set.toAscList (Set.fromList (Maybe.mapMaybe costOf (Set.toAscList keywords)))
+  Set.toAscList (Set.fromList (payloadsOf (\keyword -> case keyword of Keyword.Foretell cost -> Just cost; _ -> Nothing) keywords))
 
 -- | What CR 702.51a, CR 702.66a and CR 702.126a let a caster spend rather than
 -- pay one stated mana of a spell's total cost. A CLASSIFICATION of the payment,
@@ -4811,11 +4694,8 @@ handReplacementsOf keywords = Monad.guard (not (Foldable.null (madnessCosts keyw
 -- Parun.Engine.Replacement.applies reads the relation off the candidate's
 -- controller, which for a graveyard card is that owner.
 graveyardReplacementsOf :: Set.Set Keyword.Keyword -> [ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card))]
-graveyardReplacementsOf keywords =
-  let rowFor keyword = case keyword of
-        Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n)))
-        _ -> Nothing
-   in Maybe.mapMaybe rowFor (Set.toAscList keywords)
+graveyardReplacementsOf =
+  payloadsOf (\keyword -> case keyword of Keyword.Dredge n -> Just (ReplacementEffect.DrawR (DrawR.MkDrawR (ControllerRelation.Related PlayerRelation.You) False False Nothing Nothing (DrawRewrite.Dredge n))); _ -> Nothing)
 
 -- CR 702.35a's FIRST ability: "if a player would discard this card, that player
 -- discards it, but exiles it instead of putting it into their graveyard".
@@ -6518,27 +6398,6 @@ graft =
         )
         (Mint.oneModeOf Map.empty (Seq.singleton (Mint.youMay (Seq.singleton effect))))
 
--- CR 702.100a. The bearer is NOT excluded from the condition's Filter, which is
--- the rule rather
--- than an omission: a creature entering compares itself against itself, which no
--- comparison below can answer true.
--- The comparison rides the intervening "if" (CR 603.4) and not the Filter, where
--- training's lives, because rule 702.100a prints "if": CR 608.2a re-checks it as
--- the ability resolves, so pumping the bearer in response takes the counter away.
--- It reaches the entrant -- neither the bearer nor a target -- through
--- Quantity.AgainstSlot at Binding.became, and through CR 608.2h, so one killed
--- while the trigger waits is compared at its last known power and toughness.
---
--- Condition.Any because rule 702.100a's "and/or" compares two DIFFERENT
--- characteristics. STRICTLY greater, spelled as "at least one more" since CR
--- 107.1's numbers are integers and Comparison has no strict arm.
--- CR 702.100c then falls out: a permanent that is not a creature has no power or
--- toughness (CR 208.3), and Condition.holds reads an unanswerable side as False.
---
--- Effect.CounterAndMark rather than Effect.PutCounters, which is rule 702.100b:
--- one opcode is what ties the "evolves" marker to the placement. Renegade Krasis
--- reads it.
-
 -- CR 702.95a: soulbond, two triggered abilities. Bushido's shape -- one keyword,
 -- two conditions, and a TriggeredAbility carries one each -- with the pair of
 -- them minted together so that the roster arm reads as one keyword.
@@ -6652,10 +6511,29 @@ soulbondOtherEnters =
         )
         (Mint.oneModeOf Map.empty (Seq.singleton clause))
 
--- CR 702.100a, with CR 702.100c's bearer that is no creature asked for
--- explicitly: Condition.holds reads its missing power and toughness as CR
--- 107.2's 0, which a creature entering would exceed.
--- data/scenarios/condition's One with the Stars Raptor pair proves it.
+-- CR 702.100a. The bearer is NOT excluded from the condition's Filter, which is
+-- the rule rather than an omission: a creature entering compares itself against
+-- itself, which no comparison below can answer true.
+--
+-- The comparison rides the intervening "if" (CR 603.4) and not the Filter, where
+-- training's lives, because rule 702.100a prints "if": CR 608.2a re-checks it as
+-- the ability resolves, so pumping the bearer in response takes the counter away.
+-- It reaches the entrant -- neither the bearer nor a target -- through
+-- Quantity.AgainstSlot at Binding.became, and through CR 608.2h, so one killed
+-- while the trigger waits is compared at its last known power and toughness.
+--
+-- Condition.Any because rule 702.100a's "and/or" compares two DIFFERENT
+-- characteristics. STRICTLY greater, spelled as "at least one more" since CR
+-- 107.1's numbers are integers and Comparison has no strict arm.
+--
+-- CR 702.100c's bearer that is no creature is asked for explicitly:
+-- Condition.holds reads its missing power and toughness as CR 107.2's 0, which a
+-- creature entering would exceed. data/scenarios/condition's One with the Stars
+-- Raptor pair proves it.
+--
+-- Effect.CounterAndMark rather than Effect.PutCounters, which is rule 702.100b:
+-- one opcode is what ties the "evolves" marker to the placement. Renegade Krasis
+-- reads it.
 evolve :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evolve =
   let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () () ())
@@ -7601,83 +7479,9 @@ afterlife n =
 -- token already takes.
 spiritToken :: Card.Card
 spiritToken =
-  Card.MkCard
-    { Card.layout = Layout.Normal,
-      Card.synthetic = False,
-      Card.faces =
-        NonEmpty.singleton
-          Face.MkFace
-            { Face.name = CardName.MkCardName (Text.pack "Spirit Token"),
-              Face.oracleText = Nothing,
-              Face.manaCost = Nothing,
-              Face.typeLine =
-                TypeLine.MkTypeLine
-                  Set.empty
-                  (Set.singleton CardType.Creature)
-                  [Subtype.Spirit],
-              Face.power = Just (Power.MkPower (Quantity.Literal 1)),
-              Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1)),
-              Face.loyalty = Nothing,
-              Face.defense = Nothing,
-              Face.startingIntensity = Nothing,
-              Face.vanguard = Nothing,
-              Face.canBeYourCommander = False,
-              Face.claimsStartingPlayer = False,
-              Face.additionalHand = Nothing,
-              Face.anteOnly = False,
-              Face.circlesTwo = False,
-              Face.deckLimit = Nothing,
-              Face.commanderDeckRules = Set.empty,
-              Face.pregameExile = Nothing,
-              Face.countsAsNamedFor = Set.empty,
-              Face.keywords = Map.singleton Keyword.Flying 1,
-              Face.colorIndicator = Set.fromList [Color.White, Color.Black],
-              Face.characteristicPT = Nothing,
-              Face.characteristicColors = Nothing,
-              Face.staticAbilities = [],
-              Face.spell = Face.defaultSpell,
-              Face.activatedAbilities = [],
-              Face.replacementEffects = [],
-              Face.triggeredAbilities = [],
-              Face.delayedAbilities = Map.empty,
-              Face.lentKeywords = [],
-              Face.rooms = Seq.empty,
-              Face.dungeonEntryQuality = Nothing,
-              Face.castingPermissions = [],
-              Face.castingRestrictions = [],
-              Face.enchant = [],
-              Face.counterability = Counterability.Counterable,
-              Face.copyability = Copyability.Copyable,
-              Face.castingCosts = CastingCosts.none,
-              Face.modeCosts = Map.empty,
-              Face.modeChooser = PlayerRelation.You,
-              Face.maximumX = [],
-              Face.minimumX = 0,
-              Face.definedX = Nothing,
-              Face.chosenPlayer = Nothing,
-              Face.playerAbilities = [],
-              Face.blockRequirements = [],
-              Face.blockPermissions = [],
-              Face.attackRequirements = [],
-              Face.combatRestrictions = [],
-              Face.objectRestrictions = [],
-              Face.untapRestrictions = [],
-              Face.attachRestrictions = [],
-              Face.counterRestrictions = [],
-              Face.keywordCostRestrictions = [],
-              Face.targetRestrictions = [],
-              Face.rulePermissions = [],
-              Face.activationProhibitions = [],
-              Face.entryRestrictions = [],
-              Face.attackCosts = [],
-              Face.blockCosts = [],
-              Face.counterLimits = [],
-              Face.mulliganActions = [],
-              Face.openingHandActions = [],
-              Face.gameStartActions = [],
-              Face.specialActions = []
-            }
-    }
+  let withFlying face = face {Face.keywords = Map.singleton Keyword.Flying 1}
+      plain = creatureToken (Text.pack "Spirit Token") [Subtype.Spirit] (Set.fromList [Color.White, Color.Black]) 1 1
+   in plain {Card.faces = fmap withFlying (Card.faces plain)}
 
 -- CR 702.156a's second half: "When this permanent enters, if X is 5 or more, draw
 -- a card." Fabricate's mint over CR 603.6a's entry event; Jacked Rabbit is the
@@ -7857,83 +7661,12 @@ exploit =
 -- the name.
 servoToken :: Card.Card
 servoToken =
-  Card.MkCard
-    { Card.layout = Layout.Normal,
-      Card.synthetic = False,
-      Card.faces =
-        NonEmpty.singleton
-          Face.MkFace
-            { Face.name = CardName.MkCardName (Text.pack "Servo Token"),
-              Face.oracleText = Nothing,
-              Face.manaCost = Nothing,
-              Face.typeLine =
-                TypeLine.MkTypeLine
-                  Set.empty
-                  (Set.fromList [CardType.Artifact, CardType.Creature])
-                  [Subtype.Servo],
-              Face.power = Just (Power.MkPower (Quantity.Literal 1)),
-              Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 1)),
-              Face.loyalty = Nothing,
-              Face.defense = Nothing,
-              Face.startingIntensity = Nothing,
-              Face.vanguard = Nothing,
-              Face.canBeYourCommander = False,
-              Face.claimsStartingPlayer = False,
-              Face.additionalHand = Nothing,
-              Face.anteOnly = False,
-              Face.circlesTwo = False,
-              Face.deckLimit = Nothing,
-              Face.commanderDeckRules = Set.empty,
-              Face.pregameExile = Nothing,
-              Face.countsAsNamedFor = Set.empty,
-              Face.keywords = Map.empty,
-              Face.colorIndicator = Set.empty,
-              Face.characteristicPT = Nothing,
-              Face.characteristicColors = Nothing,
-              Face.staticAbilities = [],
-              Face.spell = Face.defaultSpell,
-              Face.activatedAbilities = [],
-              Face.replacementEffects = [],
-              Face.triggeredAbilities = [],
-              Face.delayedAbilities = Map.empty,
-              Face.lentKeywords = [],
-              Face.rooms = Seq.empty,
-              Face.dungeonEntryQuality = Nothing,
-              Face.castingPermissions = [],
-              Face.castingRestrictions = [],
-              Face.enchant = [],
-              Face.counterability = Counterability.Counterable,
-              Face.copyability = Copyability.Copyable,
-              Face.castingCosts = CastingCosts.none,
-              Face.modeCosts = Map.empty,
-              Face.modeChooser = PlayerRelation.You,
-              Face.maximumX = [],
-              Face.minimumX = 0,
-              Face.definedX = Nothing,
-              Face.chosenPlayer = Nothing,
-              Face.playerAbilities = [],
-              Face.blockRequirements = [],
-              Face.blockPermissions = [],
-              Face.attackRequirements = [],
-              Face.combatRestrictions = [],
-              Face.objectRestrictions = [],
-              Face.untapRestrictions = [],
-              Face.attachRestrictions = [],
-              Face.counterRestrictions = [],
-              Face.keywordCostRestrictions = [],
-              Face.targetRestrictions = [],
-              Face.rulePermissions = [],
-              Face.activationProhibitions = [],
-              Face.entryRestrictions = [],
-              Face.attackCosts = [],
-              Face.blockCosts = [],
-              Face.counterLimits = [],
-              Face.mulliganActions = [],
-              Face.openingHandActions = [],
-              Face.gameStartActions = [],
-              Face.specialActions = []
-            }
-    }
+  tokenCard
+    (Text.pack "Servo Token")
+    (TypeLine.MkTypeLine Set.empty (Set.fromList [CardType.Artifact, CardType.Creature]) [Subtype.Servo])
+    Set.empty
+    (Just (1, 1))
+    []
 
 -- CR 702.92a / CR 702.163a / CR 702.182a: living weapon, for Mirrodin! and job
 -- select are ONE sentence three times over -- "When this Equipment enters,
@@ -8444,11 +8177,8 @@ miracle cost =
 -- 702.94a's abilities function in the hand (CR 113.6b), where an effect may
 -- grant one (Molecule Man).
 miracleCosts :: Set.Set Keyword.Keyword -> [KeywordCost.KeywordCost Keyword.Keyword]
-miracleCosts keywords =
-  let costOf keyword = case keyword of
-        Keyword.Miracle cost -> Just cost
-        _ -> Nothing
-   in Maybe.mapMaybe costOf (Set.toAscList keywords)
+miracleCosts =
+  payloadsOf (\keyword -> case keyword of Keyword.Miracle cost -> Just cost; _ -> Nothing)
 
 -- The keywords a reveal for the miracle ability with this cost leaves live: every
 -- other miracle ability's linked trigger refers only to its own reveal (CR
@@ -8520,11 +8250,8 @@ exileTriggeredAbilitiesOf =
 -- over the same card -- unreachable, no printing carrying two.
 graveyardTriggeredAbilitiesOf :: Set.Set CardType.CardType -> Set.Set Keyword.Keyword -> [TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)]
 graveyardTriggeredAbilitiesOf types keywords =
-  let costOf keyword = case keyword of
-        Keyword.Recover cost -> Just cost
-        _ -> Nothing
-   in fmap recover (Maybe.mapMaybe costOf (Set.toAscList keywords))
-        <> (Monad.guard (Set.member Keyword.Haunt keywords && isSpellCard types) *> [hauntSpell])
+  fmap recover (payloadsOf (\keyword -> case keyword of Keyword.Recover cost -> Just cost; _ -> Nothing) keywords)
+    <> (Monad.guard (Set.member Keyword.Haunt keywords && isSpellCard types) *> [hauntSpell])
 
 -- CR 702.55a's own division of its two sentences: the second governs an INSTANT
 -- OR SORCERY spell and the first every other object with haunt. A classification
@@ -8544,9 +8271,8 @@ isSpellCard types = Set.member CardType.Instant types || Set.member CardType.Sor
 -- 113.8's second clause makes its owner the "you" the filter is read against.
 -- Not narrowed by Not IsSource, which is rule 702.59a's own wording -- "a
 -- creature", with no exception for the card the ability is on. Garza's Assassin
--- is the one printed creature with recover and its Oracle reminder text says
--- "another" instead; that card is not in data/cards/, so nothing here reads the
--- difference and the rule's wording is what this follows.
+-- is the one printed creature with recover, and its Oracle reminder text says
+-- "another" instead; the rule's wording is what this follows.
 --
 -- TWO CLAUSES over ONE offer (CR 118.12, Parun.Types.PayGate.offeredAt): the
 -- return is the PayBranch.IfPaid branch and the exile the IfNotPaid branch of

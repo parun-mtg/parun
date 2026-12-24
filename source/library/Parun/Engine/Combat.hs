@@ -1475,9 +1475,6 @@ legalBlockersGiven board pid gs =
 -- creature with flying CAN block a creature with or without flying, so flying
 -- restricts being blocked, never blocking. The question is asked of the ATTACKER
 -- first, and only then of the blocker.
-evasionAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-evasionAllows = evasionAllowsGiven Map.empty
-
 evasionAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 evasionAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Flying attacker gs)
@@ -1487,12 +1484,10 @@ evasionAllowsGiven pcs blocker attacker gs =
 -- CR 702.36b: a creature with fear can't be blocked except by artifact creatures
 -- and/or black creatures.
 --
--- evasionAllows' asymmetry. Both halves of the exception read the PROJECTION: a
+-- evasionAllowsGiven's asymmetry. Both halves of the exception read the
+-- PROJECTION: a
 -- creature made black by a CR 613 layer-5 effect blocks legally, and a devoid
 -- creature with a black mana cost does not.
-fearAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-fearAllows = fearAllowsGiven Map.empty
-
 fearAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 fearAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Fear attacker gs)
@@ -1504,15 +1499,12 @@ fearAllowsGiven pcs blocker attacker gs =
 --
 -- Fear's shape with the colour half generalised to an OVERLAP, since 702.13b
 -- compares the two creatures where 702.36b names a fixed colour. Both sides
--- projected, for fearAllowsGiven's reason; evasionAllows' asymmetry; membership
+-- projected, for fearAllowsGiven's reason; evasionAllowsGiven's asymmetry; membership
 -- and never a count (CR 702.13c).
 --
 -- The overlap test is what gets a COLOURLESS attacker right: CR 105.2c says a
 -- colourless object has no color, so such an intimidator shares a colour with
 -- nobody and only artifact creatures may block it.
-intimidateAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-intimidateAllows = intimidateAllowsGiven Map.empty
-
 intimidateAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 intimidateAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Intimidate attacker gs)
@@ -1527,7 +1519,7 @@ intimidateAllowsGiven pcs blocker attacker gs =
 -- shadow, and a creature without shadow can't be blocked by creatures with
 -- shadow.
 --
--- The ONE evasion gate that is not evasionAllows' asymmetry: 702.28b's second
+-- The ONE evasion gate that is not evasionAllowsGiven's asymmetry: 702.28b's second
 -- sentence restricts BLOCKING, so the two sentences together are exactly "the two
 -- agree", written as an equality that cannot drift into stating only one of them.
 -- A separate conjunct in pairAllowedGiven rather than folded into
@@ -1540,9 +1532,6 @@ intimidateAllowsGiven pcs blocker attacker gs =
 -- (Aether Web's ruling, 2006-09-25; the aether-web-on-heartwood-dryad-*
 -- scenarios). Blocker reads the blocker as having it, and only against an
 -- attacker with shadow, so it bars nothing (Heartwood Dryad).
-shadowAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-shadowAllows = shadowAllowsGiven Map.empty Set.empty
-
 shadowAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Set.Set BlockRole.BlockRole -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 shadowAllowsGiven pcs pretended blocker attacker gs =
   let shadowed = Projection.hasKeywordGiven pcs Keyword.Shadow attacker gs && not (Set.member BlockRole.Attacker pretended)
@@ -1561,12 +1550,9 @@ shadowWaived waiver = case waiver of
 --
 -- Shadow's first sentence without shadow's second, the omission being the rule's
 -- own: 702.31b's second sentence permits blocking either way. So this is
--- evasionAllows' asymmetry, and shadow's equality would be wrong here, barring a
+-- evasionAllowsGiven's asymmetry, and shadow's equality would be wrong here, barring a
 -- horseman from blocking a groundling -- the falsifier in Parun.CombatSpec.
 -- Membership and never a count (CR 702.31c).
-horsemanshipAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-horsemanshipAllows = horsemanshipAllowsGiven Map.empty
-
 horsemanshipAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 horsemanshipAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Horsemanship attacker gs)
@@ -1575,14 +1561,11 @@ horsemanshipAllowsGiven pcs blocker attacker gs =
 -- CR 702.118b: a creature with skulk can't be blocked by creatures with GREATER
 -- POWER.
 --
--- evasionAllows' asymmetry; membership and never a count (CR 702.118c).
+-- evasionAllowsGiven's asymmetry; membership and never a count (CR 702.118c).
 --
 -- Both powers come off the PROJECTION (CR 613.4c layer 7c), read at declaration
 -- time; nothing re-checks them, and CR 509.1h keeps the attacker blocked whatever
 -- happens to the blocker later.
-skulkAllows :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-skulkAllows = skulkAllowsGiven Map.empty
-
 skulkAllowsGiven :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
 skulkAllowsGiven pcs blocker attacker gs =
   not (Projection.hasKeywordGiven pcs Keyword.Skulk attacker gs)
@@ -1600,7 +1583,7 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- abilities don't cancel one another, so a player who controls a snow Forest AND a
 -- creature with snow forestwalk still may not block a snow-forestwalker.
 --
--- evasionAllows' asymmetry; membership over the keyword map and never its counts
+-- evasionAllowsGiven's asymmetry; membership over the keyword map and never its counts
 -- (CR 702.14e). The MAP rather than hasKeywordGiven, because CR 702.14a's [type]
 -- rides the constructor, so there is no single Keyword value to ask about. All
 -- four of CR 702.14c's clauses, the keyword carrying a Filter. `waived` is what
@@ -1608,9 +1591,6 @@ skulkAllowsGiven pcs blocker attacker gs =
 -- (Street Savvy), Just a criterion every kind of that one (Gosta Dirk's
 -- islandwalk; Keyword.landwalkIsKindOf), so an attacker's other landwalk still
 -- counts.
-landwalkAllows :: ObjectId.ObjectId -> GameState.GameState -> Bool
-landwalkAllows attacker gs = landwalkAllowsGiven (Snapshot.onDemand gs) Set.empty attacker gs
-
 landwalkAllowsGiven :: Snapshot.Snapshot -> Set.Set (Maybe (Filter.Type.Filter Keyword.Keyword)) -> ObjectId.ObjectId -> GameState.GameState -> Bool
 landwalkAllowsGiven (Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.grants = grants}) waived attacker gs =
   let -- A wildcard rather than an exhaustive case: this asks about ONE named
@@ -1666,7 +1646,7 @@ landwalkWaived waiver = case waiver of
 -- nobody blocked is not blocked at all, which is why this folds over the attackers
 -- the declaration MENTIONS rather than over every attacker in combat.
 --
--- evasionAllows' asymmetry, so a creature with menace blocking alone is legal.
+-- evasionAllowsGiven's asymmetry, so a creature with menace blocking alone is legal.
 -- Membership rather than a per-keyword count (CR 702.111c), so a creature with two
 -- instances still needs two blockers rather than four.
 blockerCountsAllowedGiven :: Map.Map ObjectId.ObjectId CombatRestriction.Counted -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
@@ -2225,7 +2205,7 @@ becomeBlockedAlone oid gs =
            in -- The status is conferred either way: with no defending player
               -- there is nobody for a CR 509.3c trigger to bind, and CR 509.1h
               -- still says the creature is blocked.
-              case Foldable.asum [Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid gs, Maybe.listToMaybe (Defender.defendingPlayers gs)] of
+              case Defender.playerOfAttackerOrFirst Projection.viewWithLastKnownAnywhere oid gs of
                 Nothing -> blocked
                 -- Blocked by NO creature, which is this road's whole point:
                 -- CR 509.3e's count triggers ask how many creatures block it,
@@ -4141,8 +4121,7 @@ declareBlockers perform = do
     State.modify' $ \g ->
       let c = TurnRegisters.combat (GameState.turn g)
           unblocked = filter (\oid -> not (Map.member oid (Combat.blockers c))) (Map.keys (Combat.attackers c))
-          defendingFor oid = Foldable.asum [Defender.playerOfAttacker Projection.viewWithLastKnownAnywhere oid g, Maybe.listToMaybe (Defender.defendingPlayers g)]
-          record h oid = case defendingFor oid of
+          record h oid = case Defender.playerOfAttackerOrFirst Projection.viewWithLastKnownAnywhere oid g of
             Nothing -> h
             Just defending -> Event.recordEvent (GameEvent.AttackerUnblocked (AttackerUnblocked.MkAttackerUnblocked oid defending)) h
        in Event.simultaneouslyPure (\g1 -> Foldable.foldl' record g1 unblocked) g

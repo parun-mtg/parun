@@ -739,11 +739,14 @@ runTurnBasedActions phase = do
 -- though it DOES double the lore counter CR 715.3a's replacement gives it as it
 -- enters. The player it carries is rule 715.3c's "that player", which is
 -- load-bearing: a clause naming a PLAYER (Vorinclex) does reach this placement.
+--
+-- One event over the player's Sagas: CR 703.4f is one action.
 advanceSagas :: Phase.Phase -> PlayerId.PlayerId -> Game.Type.Game ()
 advanceSagas phase pid = do
   gs <- State.get
   let pcs = Projection.projectAll gs
-  Foldable.traverse_ (\oid -> Event.putCounters (CounterCause.ByRule pid) oid CounterKind.Lore 1) (Saga.advancing phase (\oid -> Projection.controllerOf oid gs) pid pcs gs)
+  Event.simultaneously $
+    Foldable.traverse_ (\oid -> Event.putCounters (CounterCause.ByRule pid) oid CounterKind.Lore 1) (Saga.advancing phase (\oid -> Projection.controllerOf oid gs) pid pcs gs)
 
 -- CR 603.3: put each triggered ability that fired since the last placement on the
 -- stack, in APNAP order (CR 603.3b), with each controller choosing the order
@@ -1217,7 +1220,7 @@ placeBorne srcId pending = do
       selection =
         Modal.settle
           (Condition.holds (Projection.fullView gs) (Target.slotContext (TriggeredAbility.name ability) (Just controller) False seed (Game.acquisitionFor (TriggeredAbility.name ability) srcId gs) srcId Nothing gs) gs srcId)
-          (Just . Target.countingBy Nothing (Just controller) seed srcId gs)
+          (Just . Target.countingBy (TriggeredAbility.name ability) (Just controller) seed srcId gs)
           (Modal.Type.selection modal)
       obj =
         Object.newSettled

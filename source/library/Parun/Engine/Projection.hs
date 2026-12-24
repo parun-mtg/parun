@@ -4194,20 +4194,11 @@ abilityRemoval gs = namedAbilityRemoval gs Nothing
 -- Synthetic Hushed Warden groups prove it.
 namedAbilityRemoval :: GameState.GameState -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> Bool
 namedAbilityRemoval gs =
-  let (gated, applied) = removalsApplied gs
-      wiped = Foldable.any (\c -> wipesAbilities (gModification c) && applied c) gated
-      named =
-        Set.fromList
-          ( do
-              c <- gated
-              Monad.guard (applied c)
-              Modification.LoseNamedAbility n <- [gModification c]
-              pure n
-          )
+  let (gated, applied, reached) = removalsReaching gs
    in -- Almost every board has no ability-removing effect, and then no projection
       -- is spent on the question.
       \name ->
-        if wiped || maybe False (\x -> Set.member x named) name
+        if reached name
           then abilitiesRemovedBy name applied gated gs
           else const False
 
@@ -4232,6 +4223,22 @@ removalsApplied gs =
           let gated = gatedFrom (conditionHolds ungated gs) ungated gs
            in (gated, notWaited (removerWaits gated gs))
         else ([], const True)
+
+-- removalsApplied, and whether any of those removals could take an ability
+-- carrying `name`: a wipe takes every one, a removal of a name that name's.
+removalsReaching :: GameState.GameState -> ([Gathered], Gathered -> Bool, Maybe AbilityName.AbilityName -> Bool)
+removalsReaching gs =
+  let (gated, applied) = removalsApplied gs
+      wiped = Foldable.any (\c -> wipesAbilities (gModification c) && applied c) gated
+      named =
+        Set.fromList
+          ( do
+              c <- gated
+              Monad.guard (applied c)
+              Modification.LoseNamedAbility n <- [gModification c]
+              pure n
+          )
+   in (gated, applied, \name -> wiped || maybe False (\x -> Set.member x named) name)
 
 -- removalsApplied's gated list given gather's seed list and its "as long as"
 -- gate, so gather's own strip gate reads the list the outside-the-fold readers
@@ -4265,18 +4272,9 @@ abilityRemovalAfter gs = namedAbilityRemovalAfter gs Nothing
 -- namedAbilityRemoval asks abilityRemoval's question.
 namedAbilityRemovalAfter :: GameState.GameState -> Maybe AbilityName.AbilityName -> Timestamp.Timestamp -> ObjectId.ObjectId -> Bool
 namedAbilityRemovalAfter gs =
-  let (gated, applied) = removalsApplied gs
-      wiped = Foldable.any (\c -> wipesAbilities (gModification c) && applied c) gated
-      named =
-        Set.fromList
-          ( do
-              c <- gated
-              Monad.guard (applied c)
-              Modification.LoseNamedAbility n <- [gModification c]
-              pure n
-          )
+  let (gated, applied, reached) = removalsReaching gs
    in \name ->
-        if wiped || maybe False (\x -> Set.member x named) name
+        if reached name
           then \ts -> abilitiesRemovedBy name (\c -> gTimestamp c > ts && applied c) gated gs
           else \_ _ -> False
 

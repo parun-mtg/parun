@@ -660,7 +660,8 @@ data Children keyword f = MkChildren
     -- | A player reference, whole.
     player :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
     -- | A colour a node states as a colour word (CR 612.2): the mana symbols it
-    -- looks for (CR 107.4), the mana spent it counts (CR 601.2h).
+    -- looks for (CR 107.4), the mana spent it counts (CR 601.2h), the unspent
+    -- mana it counts (CR 106.4).
     colorWord :: Color.Color -> f Color.Color
   }
 
@@ -1038,7 +1039,7 @@ quantityChildren children quantity =
         Quantity.Arithmetic arithmetic -> fmap Quantity.Arithmetic (traverse (term children) arithmetic)
         Quantity.AtMost atMost -> fmap Quantity.AtMost (traverse (term children) atMost)
         Quantity.Count c -> fmap Quantity.Count (countChildren children c)
-        Quantity.ManaCount (ManaCount.MkManaCount ref manaFilter) -> fmap (\renamed -> Quantity.ManaCount (ManaCount.MkManaCount renamed manaFilter)) (player children ref)
+        Quantity.ManaCount (ManaCount.MkManaCount ref manaFilter) -> fmap Quantity.ManaCount (ManaCount.MkManaCount <$> player children ref <*> manaFilterChildren (colorWord children) manaFilter)
         Quantity.LifeTotal ref -> fmap Quantity.LifeTotal (player children ref)
         Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal ref start) -> fmap (\renamed -> Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal renamed start)) (player children ref)
         Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)

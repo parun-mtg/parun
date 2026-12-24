@@ -637,6 +637,10 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
       choose manaTypes =
         Monad.when choosesColor $
           State.modify' (Game.recordChoice Chosen.Colors (Game.readingAcquisition resolving source gs0 source) (const (Just (Mana.colorsAmong manaTypes))) source)
+      -- Who is asked CR 105.4's or CR 106.8's question, in APNAP order (CR
+      -- 101.4). Not Common.apnapPlayersOf: a recipient outside the turn order
+      -- goes last rather than losing the mana CR 106.4 puts in their pool.
+      choosers = ListUtils.nubOrd (Replacement.bySeat gs0 Just (Slots.playerRefPlayers legal resolving source controller gs0 ref))
   case Production.produced (Just controller) legal (Game.readingAcquisition resolving source gs0 source) source gs0 production of
     -- A settled run needs no question; the COUNT is how many times this one
     -- instruction adds it, and a clause adding mana of two DIFFERENT types
@@ -656,9 +660,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
     -- Several types is CR 105.4's choice, and it is the RECIPIENT's: CR 106.3
     -- has the effect instruct a player to add the mana, and CR 106.4 puts it in
     -- that player's pool. CR 101.4: several recipients are asked in APNAP
-    -- order, with apnapOrder supplying the ORDER and the ref the MEMBERSHIP; a
-    -- recipient apnapOrder does not name keeps its place at the end rather than
-    -- losing the mana CR 106.4 puts in their pool.
+    -- order (`choosers`).
     --
     -- CR 105.4's choice is made ONCE for the whole instruction, which is what
     -- "two mana of any one color they choose" says (Stadium Vendors): the
@@ -669,41 +671,35 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
     -- colours not yet picked: Open the Omenpaths
     -- (data/scenarios/open-the-omenpaths-adds-two-mana-of-two-colors.json).
     Production.Offers spread offered ->
-      let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
-          ordered = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs0)
-          recipients = ordered <> filter (\pid -> Foldable.notElem pid ordered) named
-       in Foldable.for_ recipients $ \pid -> do
-            -- Through Game.chooseAmong, the instruction being mandatory.
-            -- Production.produced answers Offers only for two or more types.
-            let pickAmong = Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who resolving) pid
-                pick = fmap (Maybe.fromMaybe (NonEmpty.head offered)) (pickAmong (NonEmpty.toList offered))
-                -- "Of different colors": each pick drops out of the next
-                -- offer, the last one left taken unasked.
-                pickDistinct runs candidates = case runs of
-                  [] -> pure []
-                  run : rest -> pickAmong candidates >>= maybe (pure []) (\picked -> (replicate run picked <>) <$> pickDistinct rest (filter (/= picked) candidates))
-            manaTypes <-
-              fmap final <$> case spread of
-                ColorSpread.OneColor -> fmap (replicate howMany) pick
-                ColorSpread.AnyCombination -> Monad.replicateM howMany pick
-                ColorSpread.DifferentColors perColor -> pickDistinct (Production.colorRuns perColor howMany) (NonEmpty.toList offered)
-            State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
-            recordAdded pid (Set.fromList manaTypes)
-            choose manaTypes
+      Foldable.for_ choosers $ \pid -> do
+        -- Through Game.chooseAmong, the instruction being mandatory.
+        -- Production.produced answers Offers only for two or more types.
+        let pickAmong = Game.chooseAmong (\decider who -> Prompt.ChooseManaType decider who resolving) pid
+            pick = fmap (Maybe.fromMaybe (NonEmpty.head offered)) (pickAmong (NonEmpty.toList offered))
+            -- "Of different colors": each pick drops out of the next
+            -- offer, the last one left taken unasked.
+            pickDistinct runs candidates = case runs of
+              [] -> pure []
+              run : rest -> pickAmong candidates >>= maybe (pure []) (\picked -> (replicate run picked <>) <$> pickDistinct rest (filter (/= picked) candidates))
+        manaTypes <-
+          fmap final <$> case spread of
+            ColorSpread.OneColor -> fmap (replicate howMany) pick
+            ColorSpread.AnyCombination -> Monad.replicateM howMany pick
+            ColorSpread.DifferentColors perColor -> pickDistinct (Production.colorRuns perColor howMany) (NonEmpty.toList offered)
+        State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
+        recordAdded pid (Set.fromList manaTypes)
+        choose manaTypes
     -- CR 106.8: each hybrid symbol asks the recipient which half it adds, once
     -- per unit of the count, in printed order; Elemental Resonance's ruling
     -- (2006-05-01) lets {W/U}{W/U} add {W}{U}. The recipients are asked as
     -- Offers' are.
     Production.PerSymbol symbols ->
-      let named = Slots.playerRefPlayers legal resolving source controller gs0 ref
-          ordered = filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs0)
-          recipients = ordered <> filter (\pid -> Foldable.notElem pid ordered) named
-          added pid (symbol, halves@(first :| others)) = case others of
+      let added pid (symbol, halves@(first :| others)) = case others of
             [] -> pure (snd first)
             _ -> do
               half <- Maybe.fromMaybe (fst first) <$> Game.chooseAmong (\decider who -> Prompt.ChooseHybridHalf decider who resolving symbol) pid (fmap fst (NonEmpty.toList halves))
               pure (maybe (snd first) snd (Foldable.find ((==) half . fst) (NonEmpty.toList halves)))
-       in Foldable.for_ recipients $ \pid -> do
+       in Foldable.for_ choosers $ \pid -> do
             manaTypes <- fmap final . Foldable.concat <$> Monad.replicateM howMany (Foldable.concat <$> traverse (added pid) symbols)
             Monad.unless (Foldable.null manaTypes) $ do
               State.modify' (Mana.addMana pid (fmap unitOf manaTypes))
@@ -881,17 +877,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         -- Search.searcher names who searches; Search.owner names whose zones
         -- are read and whose library is shuffled. The searcher is prompted and
         -- offered CR 601.3's cast. Neither is `controller` except where a ref
-        -- says so. CR 701.23i supplies the order: apnapOrder supplies the ORDER
-        -- and the ref the MEMBERSHIP, for searchers and owners alike.
+        -- says so. CR 701.23i supplies the order, for searchers and owners alike.
         --
         -- CR 701.23i and CR 101.4: every searcher looks at the same cards and
         -- decides in APNAP order, and only then does anything move. So the
         -- first pass below only decides; the finds are put and the libraries
         -- shuffled after the last decision, and a later searcher of the same
         -- library is offered what an earlier one found.
-        let inApnapOrder r =
-              let named = Slots.playerRefPlayers legal resolving source controller gs0 r
-               in filter (\pid -> Foldable.elem pid named) (Game.apnapOrder gs0)
+        let inApnapOrder r = Common.apnapPlayersOf r legal resolving source controller gs0
             searchers = inApnapOrder searcherRef
             -- "Each player searches THEIR library" (Jungle Wayfinder) is ONE
             -- instruction applied per player, not the cross product of two
@@ -1921,8 +1914,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
       -- CR 801.10's table: a roller is one the instruction names, which
       -- playerRefPlayers cuts to the controller's range, in APNAP order (CR
       -- 101.4).
-      named' = Slots.playerRefPlayers legal resolving source controller before (RollDie.roller rollDie)
-      rollers = filter (\x -> Foldable.elem x named') (Game.apnapOrder before)
+      rollers = Common.apnapPlayersOf (RollDie.roller rollDie) legal resolving source controller before
       -- CR 608.2f: these players' dice are thrown at once, each roll recorded as
       -- its number is fixed
       -- (docs/decisions/which-board-a-rolls-trigger-is-checked-against.md).
@@ -2368,8 +2360,8 @@ destroy settle resolving source controller legal chosen (Destroy.MkDestroy ref r
   victims <- Common.askingObjects (Common.Possible State.get (Common.mayBeActedOn CausedAct.Destroy resolving source controller)) Nothing resolving source controller legal chosen ref
   destroyed <- Event.destroyReturning settle regenerability victims
   -- CR 701.8b: "destroyed this way" is what the funnel DESTROYED, never what
-  -- the sweep named. Bound onto this effect's SOURCE so a later effect of the
-  -- same resolution reads it as Quantity.InSlot, through live GameState rather
+  -- the sweep named. Bound onto `resolving` so a later effect of the same
+  -- resolution reads it as Quantity.InSlot, through live GameState rather
   -- than through `chosen`, which carries recipients rather than amounts. Bound
   -- even when nothing was destroyed: zero is an answer, where an unbound slot
   -- would make the rider's quantity unevaluable instead.
@@ -2525,7 +2517,9 @@ turnFaceDown resolving source controller legal (TurnFaceDown.MkTurnFaceDown ref 
   -- the earlier stamp to go to the permanent CR 613.7m put first.
   gs0 <- State.get
   let alreadyDown target = maybe False (Facing.isFaceDown . Object.facing) (Map.lookup target (GameState.objects gs0))
-      turnable target = not (alreadyDown target || Game.isDoubleFacedPermanent target gs0)
+      -- CR 708.2: only a permanent is turned face down, so a slot naming one that
+      -- has left turns nothing and records nothing.
+      turnable target = Set.member target (GameState.battlefield gs0) && not (alreadyDown target || Game.isDoubleFacedPermanent target gs0)
       faceUp = filter turnable (Slots.objectRefObjects legal resolving controller source gs0 ref)
   ordered <- Restamp.order faceUp
   State.modify'

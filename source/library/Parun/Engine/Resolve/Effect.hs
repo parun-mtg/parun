@@ -2507,8 +2507,10 @@ rollerWindow runSubgame roller payer cost =
     Monad.void (Cost.payManaWindow (performManaAbility runSubgame) Set.empty Nothing (PaymentSubject.ForNeither Nothing ManaNarrowing.none) ManaSpending.AsProduced roller Nothing (\mc -> pure (mc, [])) (ManaCost.MkManaCost []))
 
 -- Activate an ability inside throwDice's or reflipWindow's window and resolve
--- it at once, answering whether it was paid for. The payment is Parun.Engine.Activate's
--- activateAbility without the stack object: CR 602.2b's cost, with CR 601.2f's
+-- it at once, answering whether it was paid for. The payment is
+-- Parun.Engine.Activate.activateAbilityWith's, without the stack object
+-- (Cost.announceNonManaActivation, Cost.payNonManaActivation): CR 602.2b's
+-- cost, with CR 601.2f's
 -- adjustments, charged against the activator's own mana window. Parun.CardSpec
 -- keeps these abilities to one untargeted mode and no X, so there is no mode,
 -- target or X to announce.
@@ -2523,15 +2525,14 @@ activateWhileRolling :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Obj
 activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing . Common.withEnteringHeldOff . Event.activating $ do
   before <- State.get
   -- CR 602.2b: recorded with no stack object to name, and under way as such.
-  let activation = AbilityWasActivated.MkAbilityWasActivated {AbilityWasActivated.player = pid, AbilityWasActivated.ability = Nothing, AbilityWasActivated.source = oid, AbilityWasActivated.facts = Game.abilityFacts AbilityKind.NonManaAbility (Just ability), AbilityWasActivated.activationCost = Cost.Type.mana (ActivatedAbility.cost ability)}
+  let activation = Game.activationBy AbilityKind.NonManaAbility pid Nothing oid (Just ability)
+      cost = ActivatedAbility.cost ability
+      gathered = Cost.activationAdjustments Set.empty (AbilityWasActivated.facts activation) pid oid before
+      paying = Cost.announcing cost (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
   State.modify' (Event.nowActivating activation)
-  let stamp = ActivatedAbility.keyword ability
-      gathered = Cost.activationAdjustments Set.empty (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) pid oid before
-      totalled = Cost.plusComponents gathered (ActivatedAbility.cost ability)
-      spendable = Cost.announcing (ActivatedAbility.cost ability) (ActivationRestriction.spendable oid (ActivatedAbility.restrictions ability) before)
-  (announced, _, _) <- Cost.announce (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) ManaSpending.AsProduced pid oid (Cost.substitutedManas (Cost.statedSubstitutions (Cost.Type.components totalled) Map.empty pid oid before) (Cost.totalManas gathered)) totalled
+  announced <- Cost.announceNonManaActivation paying pid oid ability gathered before cost
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _, _) <- Cost.paySubstituting (const False) (performManaAbility runSubgame) before [] PaymentMoment.OutsideResolution (PaymentSubject.Activating oid AbilityKind.NonManaAbility (ActivatedAbility.name ability) stamp spendable) Nothing ManaSpending.AsProduced pid oid (Cost.announceSubstitutions Cost.statedSubstitutions pid oid) (Cost.substitutesOffered Cost.statedSubstitutions pid oid (Cost.totalWith adjustments announced)) Set.empty (Cost.addedPast (ActivatedAbility.cost ability)) (Cost.totalWith adjustments announced)
+  (payment, _) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
