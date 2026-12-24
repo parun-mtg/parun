@@ -18,6 +18,42 @@
                   {
                     "effects": [
                       {
+                        "type": "ChooseQuality",
+                        "value": {
+                          "chooser": {
+                            "type": "Player",
+                            "value": {
+                              "type": "InSlot",
+                              "value": "target"
+                            }
+                          },
+                          "quality": {
+                            "type": "Word",
+                            "value": [
+                              "self",
+                              "others"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "ChosenNumber"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
                         "type": "PlayerSacrifices",
                         "value": {
                           "filter": {
@@ -34,18 +70,22 @@
                           }
                         }
                       }
-                    ],
-                    "orElse": {
-                      "chooser": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
-                      "siblings": [
-                        1
-                      ]
-                    }
+                    ]
                   },
                   {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "Exactly",
+                        "measured": {
+                          "type": "ChosenNumber"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 2
+                        }
+                      }
+                    },
                     "effects": [
                       {
                         "type": "PlayerSacrifices",
@@ -64,16 +104,7 @@
                           }
                         }
                       }
-                    ],
-                    "orElse": {
-                      "chooser": {
-                        "type": "InSlot",
-                        "value": "target"
-                      },
-                      "siblings": [
-                        0
-                      ]
-                    }
+                    ]
                   }
                 ],
                 "targetSlots": {

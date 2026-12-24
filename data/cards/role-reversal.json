@@ -47,6 +47,28 @@
             ],
             "targetSlots": {
               "first": {
+                "filter": {
+                  "type": "Shares",
+                  "value": {
+                    "anchor": {
+                      "type": "Bound",
+                      "value": {
+                        "slot": "second"
+                      }
+                    },
+                    "trait": {
+                      "type": "CardType",
+                      "value": [
+                        "Artifact",
+                        "Battle",
+                        "Creature",
+                        "Enchantment",
+                        "Land",
+                        "Planeswalker"
+                      ]
+                    }
+                  }
+                },
                 "pool": {
                   "type": "Permanents"
                 }

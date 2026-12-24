@@ -116,11 +116,20 @@
             "targetSlots": {
               "target": {
                 "filter": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "Opponent"
-                  }
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "Opponent"
+                      }
+                    },
+                    {
+                      "type": "ControlledByRole",
+                      "value": "Active"
+                    }
+                  ]
                 },
                 "pool": {
                   "type": "Creatures"
