@@ -280,6 +280,7 @@ import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.SpeedDecrease as SpeedDecrease
 import qualified Parun.Types.StickerKind as StickerKind
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
@@ -2812,7 +2813,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] Nothing) False False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType)) False False (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.AnyPlayer) ChoiceDistinct.MayRepeat) Nothing))
       " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Subtype\",\"value\":{\"family\":\"CreatureType\"}}}} "
   -- Volo's Journal: one of the cast spell's creature types not noted yet.
   Spec.it s "ChooseQuality of a subtype among a slot's" $
@@ -2820,7 +2821,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype ChoiceOrdinal.Latest ChoiceDistinct.Distinct SubtypeFamily.CreatureType [] Nothing) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SlotName.MkSlotName (Text.pack "thatSpell")))))
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.ordinal = ChoiceOrdinal.Latest, SubtypeChoice.distinct = ChoiceDistinct.Distinct}) True False (QualityChooser.Player (PlayerRef.Relative PlayerRelation.You)) (Just (SlotName.MkSlotName (Text.pack "thatSpell")))))
       " {\"type\":\"ChooseQuality\",\"value\":{\"among\":\"thatSpell\",\"linked\":true,\"quality\":{\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"CreatureType\",\"ordinal\":\"Latest\"}}}} "
   Spec.it s "ChooseQuality refuses a slot confining another quality" $
     Spec.assertBool

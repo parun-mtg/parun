@@ -1107,7 +1107,7 @@ printedAlternativeCost = SlotName.MkSlotName (Text.pack "thatAlternativeCost")
 
 -- CR 118.8b / 601.2b: the reserved slot under which Parun.Engine.Cast binds,
 -- as an amount, how many times the face's printed optional cost at this index
--- into Face.optionalCosts was paid -- what Taste of Paradise's "for each
+-- into CastingCosts.optionalCosts was paid -- what Taste of Paradise's "for each
 -- additional {1}{G} you paid" and Undergrowth's "if this spell's additional cost
 -- was paid" read. Bound, zero included, for every cast of a face printing one,
 -- and copied with the rest of the bindings by a copy of the spell (CR 707.10).
@@ -1119,7 +1119,7 @@ optionalCostPaid index = SlotName.MkSlotName (Text.pack ("thatOptionalCost" <> s
 
 -- CR 118.8 / 601.2b / 607.2i: the reserved slot under which Parun.Engine.Cast
 -- binds, as an amount, the index of the option chosen for the face's printed
--- cost choice at this index into Face.additionalCostChoices -- what Lethal
+-- cost choice at this index into CastingCosts.additionalCostChoices -- what Lethal
 -- Throwdown's "if the modified creature was sacrificed" reads, the choice and
 -- not the creature deciding it. Bound for every cast of a face printing one,
 -- and copied with the rest of the bindings by a copy of the spell (CR 707.10).

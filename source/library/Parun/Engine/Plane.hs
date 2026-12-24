@@ -173,7 +173,8 @@ exemptFromRange oid gs = not (isGrandMelee gs) && maybe False isPlanarFace (Game
 -- table. Asked by trigger detection (Event.Trigger's eventWithinRange), a
 -- resolution's player reads (Resolve.Slots' resolutionReads), its
 -- battlefield sweep (battlefieldMatching), and targeting's CR 801.4 and CR
--- 801.5a cuts (Target's legalRecipientsGiven and askChooser), a per-player
+-- 801.5a cuts (Target's legalRecipientsGiven and askChooser), a resolution's
+-- chosen objects (Resolve.Common's pickByChooser), a per-player
 -- slot's roster (Target's announcedSlots), the graveyards a zone scope names
 -- (Target's zoneScopePlayers), a tally of what happened
 -- (Count.historyPlayersFor), and Resolve.Effect's table-wide reads -- its voters

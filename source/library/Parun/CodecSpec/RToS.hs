@@ -133,6 +133,7 @@ import qualified Parun.Codec.StepOfSeatsSpec
 import qualified Parun.Codec.StickerKindSpec
 import qualified Parun.Codec.StickerSheetSpec
 import qualified Parun.Codec.StoredResultSpec
+import qualified Parun.Codec.SubtypeChoiceSpec
 import qualified Parun.Codec.SubtypeFamilySpec
 import qualified Parun.Codec.SubtypeSpec
 import qualified Parun.Codec.SubtypesAreSpec
@@ -156,6 +157,7 @@ spec s = do
   Parun.Codec.SeatViewSpec.spec s
   Parun.Codec.RequestSpec.spec s
   Parun.Codec.SpellTallySpec.spec s
+  Parun.Codec.SubtypeChoiceSpec.spec s
   Parun.Codec.SuperlativeSpec.spec s
   Parun.Codec.RangeOfInfluenceSpec.spec s
   Parun.Codec.ReachSpec.spec s

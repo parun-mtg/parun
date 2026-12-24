@@ -7,6 +7,7 @@ import qualified Parun.Types.AppliedReduction as AppliedReduction
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.ManaCost as ManaCost
 
 -- | CR 601.2f's adjustments to one cost: the increases that apply to it, the
@@ -71,6 +72,9 @@ data CostAdjustments = MkCostAdjustments
     -- Parun.Types.CostChange.AtLeast floors, applied once every increase and
     -- reduction has (Trinisphere's ruling). Unlike a reduction's own floor this
     -- RAISES a cost below it, so it is not an AppliedReduction.atLeast.
-    floors :: [Natural.Natural]
+    floors :: [Natural.Natural],
+    -- | What effects do to the keyword's cost within the cost adjusted, applied
+    -- ahead of every field above (Catalyst Stone, Auriok Steelshaper).
+    keywordCost :: KeywordCostChange.KeywordCostChange
   }
   deriving (Eq, Ord, Show)

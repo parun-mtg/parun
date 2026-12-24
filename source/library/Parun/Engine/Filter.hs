@@ -79,6 +79,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
@@ -1635,9 +1636,9 @@ data Context = MkContext
     -- CR 800.5 / 103.1: the players still in the game in seating order, each
     -- seated to the left of the one before and the first to the left of the
     -- last, for ControllerRelation.Neighbor. Filled by contextIn, uncut
-    -- by range: what an out-of-range neighbor controls is itself out of range
-    -- (CR 801.2d), which the filter's reader cuts. Empty, every Neighbor names
-    -- nobody.
+    -- by range: the filter's reader cuts the object matched, which an
+    -- out-of-range neighbor controls in range only as a battle a player in
+    -- range protects (CR 801.2d). Empty, every Neighbor names nobody.
     seated :: [PlayerId.PlayerId],
     -- The player the surrounding effect is CURRENTLY BEING APPLIED TO, for the
     -- atom that asks (HeldByRecipient) --
@@ -4024,8 +4025,8 @@ matches context view predicate = case predicate of
   -- everything nothing was ever paid for -- `manaSpentTagColors` is empty there.
   Filter.TagWasSpent tag -> Map.member tag (manaSpentTagColors view)
   -- CR 601.2b either way: an optional additional cost declared, or the
-  -- alternative cost the candidate was cast for (Henzie "Toolbox" Torre's
-  -- "blitz costs you pay").
+  -- alternative cost the candidate was cast for (Unblinking Observer's "to pay a
+  -- disturb cost").
   Filter.Paid designator -> Keyword.timesPaid designator (paidCosts view) > 0 || Foldable.any (Keyword.designatesCast designator) (castUsing view)
   -- CR 400.7: a stamp written as the object arrived, so it answers the same way
   -- for as long as the object lasts, and off LastKnown once it has left.
@@ -4420,7 +4421,7 @@ manaValueThresholds predicate = case predicate of
   Filter.CardsInZone _ _ f -> manaValueThresholds f
   Filter.HasLife _ -> []
   Filter.FromPerspective _ f -> manaValueThresholds f
-  Filter.HoldsBoundAtLeast _ _ _ _ f -> manaValueThresholds f
+  Filter.HoldsBoundAtLeast held -> manaValueThresholds (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> manaValueThresholds f
   Filter.IsAttackedBy f -> manaValueThresholds f
   Filter.IsAttacking _ -> []
@@ -4843,7 +4844,7 @@ readsSourceValues predicate = case predicate of
   Filter.CardsInZone _ _ f -> readsSourceValues f
   Filter.HasLife _ -> False
   Filter.FromPerspective _ f -> readsSourceValues f
-  Filter.HoldsBoundAtLeast _ _ _ _ f -> readsSourceValues f
+  Filter.HoldsBoundAtLeast held -> readsSourceValues (HoldsBound.filter held)
   Filter.TappedForManaThisTurn f -> readsSourceValues f
   Filter.IsAttackedBy f -> readsSourceValues f
   Filter.IsAttacking _ -> False

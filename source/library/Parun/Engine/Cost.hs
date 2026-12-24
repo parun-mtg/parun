@@ -62,6 +62,8 @@ import qualified Parun.Engine.Event.Create as Event.Create
 import qualified Parun.Engine.Event.Damage as Event
 import qualified Parun.Engine.Event.Deal as Event
 import qualified Parun.Engine.Event.Delayed as Event
+import qualified Parun.Engine.Event.Entry as Entry
+import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
 import qualified Parun.Engine.Event.Limit as Event
 import qualified Parun.Engine.Event.Propose as Event
@@ -128,6 +130,7 @@ import qualified Parun.Types.CardTally as CardTally
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CardsFromHand as CardsFromHand
 import qualified Parun.Types.CarryOver as CarryOver
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedAct as CausedAct
@@ -191,6 +194,7 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.FlashPermission as FlashPermission
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -201,6 +205,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
+import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -291,6 +296,7 @@ import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SpendManaAsThough as SpendManaAsThough
 import qualified Parun.Types.SpendTrigger as SpendTrigger
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -316,6 +322,7 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 
 -- CR 118.6: the cost of an object with no mana cost. Also the ChooseCost
 -- fallback's answer when no candidate was offered.
@@ -334,7 +341,7 @@ insteadOfManaCost mana face =
   fixedXUnlessPaid face $
     Cost.MkCost
       { Cost.mana = Just mana,
-        Cost.components = Face.additionalCosts face
+        Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)
       }
 
 -- CR 107.3b: `cost`, laid in place of the face's mana cost, with the X its kept
@@ -365,7 +372,7 @@ fixedXUnlessPaid face cost
 -- spoils-of-war-from-bolas-s-citadel-pays-life-equal-to-its-defined-mana-value
 -- and spoils-of-war-exiled-by-hama-waterbends-its-defined-mana-value prove it.
 permissionCost :: PermissionCost.PermissionCost -> Face.Face card -> Cost.Cost Keyword.Type.Keyword
-permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = Face.additionalCosts face}
+permissionCost alternative face = paidInstead alternative face Cost.MkCost {Cost.mana = Nothing, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
 
 -- permissionCost laid over `cost`, the printed cost a candidate already priced:
 -- its mana replaced, its components kept (CR 118.9d), so a choice cost
@@ -515,7 +522,7 @@ permissionsOf pid projected oid face gs =
 -- the cast, and offers nothing where the permission admits nothing.
 permitsFromZone :: Zone.Zone -> CastingPermission.CastingPermission -> Bool
 permitsFromZone zone permission = case permission of
-  CastingPermission.CastFrom from _ _ _ _ _ _ -> from == zone
+  CastingPermission.CastFrom own -> ZonePermission.from own == zone
   CastingPermission.PlayFromGraveyard -> zone == Zone.Graveyard
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -535,7 +542,7 @@ ownPermissionOpens zone pid oid face gs =
 -- (Parun.Engine.Cast.ownGraveyardWays).
 addsToItsCast :: CastingPermission.CastingPermission -> Bool
 addsToItsCast permission = case permission of
-  CastingPermission.CastFrom _ _ _ additional entersWith alternative exiled -> not (Foldable.null additional) || Maybe.isJust entersWith || Maybe.isJust alternative || Maybe.isJust exiled
+  CastingPermission.CastFrom own -> not (Foldable.null (ZonePermission.additionalCosts own)) || Maybe.isJust (ZonePermission.entersWith own) || Maybe.isJust (ZonePermission.alternativeCost own) || Maybe.isJust (ZonePermission.exiledInstead own)
   CastingPermission.PlayFromGraveyard -> False
   CastingPermission.CastFromLibraryWhileSearching -> False
   CastingPermission.CastAsThoughItHadFlash {} -> False
@@ -594,7 +601,7 @@ withSpendRules face candidate =
 -- slot the option's own payment bound instead (Binding.beheldObject).
 choiceVariants :: Face.Face card -> CandidateCost.CandidateCost -> [CandidateCost.CandidateCost]
 choiceVariants face candidate =
-  fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (Face.additionalCostChoices face) (CandidateCost.cost candidate))
+  fmap (\(chosen, cost) -> candidate {CandidateCost.cost = cost, CandidateCost.printedChoices = chosen}) (indexedChoices (CastingCosts.additionalCostChoices (Face.castingCosts face)) (CandidateCost.cost candidate))
 
 -- | One cost per way of paying these choices beside `cost`, the product over
 -- them in printed order. A spell's (`choiceVariants`) and an activated
@@ -677,7 +684,7 @@ withOptionalAdditions pid oid gs candidate =
         _ -> gs
       paying sofar (addition, reduction) =
         sofar
-          { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) []) (CandidateCost.cost sofar),
+          { CandidateCost.cost = plusComponents (CostAdjustments.MkCostAdjustments [] [] (fmap (\component -> (CostAddition.scale addition, component)) (CostAddition.components addition)) [] KeywordCostChange.none) (CandidateCost.cost sofar),
             CandidateCost.reductions = CandidateCost.reductions sofar <> [reduction],
             CandidateCost.entersWith = CandidateCost.entersWith sofar <> Maybe.maybeToList (CostAddition.entersWith addition)
           }
@@ -766,27 +773,27 @@ withFlashPermission :: PC.ProjectedCharacteristics -> Set.Set Keyword.Type.Keywo
 withFlashPermission projected onStack pid oid face gs =
   let holds condition = namesTargetSlot oid gs condition || Foldable.any (\paid -> flashConditionHolds Map.empty pid oid face (stampPaidCosts paid oid gs) condition) (gateDeclarations onStack)
       permitted = do
-        CastingPermission.CastAsThoughItHadFlash condition additional components arms alternative <- permissionsOf pid projected oid face gs
-        Monad.guard (Foldable.all holds condition)
-        pure (((additional, components), arms, alternative), condition)
-      unpaid = ((Nothing, []), Nothing, Nothing)
+        CastingPermission.CastAsThoughItHadFlash permission <- permissionsOf pid projected oid face gs
+        Monad.guard (Foldable.all holds (FlashPermission.condition permission))
+        -- The route a cast takes, whatever condition opened it.
+        pure (permission {FlashPermission.condition = Nothing}, FlashPermission.condition permission)
       -- An absent mana part adds {0}, not CR 118.6's unpayable Nothing.
-      addition (additional, components) cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) additional), Cost.components = components}
+      addition route cost = plus cost Cost.MkCost {Cost.mana = Just (Maybe.fromMaybe (ManaCost.MkManaCost []) (FlashPermission.additionalMana route)), Cost.components = FlashPermission.additionalCosts route}
    in \candidate ->
         Foldable.foldl'
           (flip CandidateCost.widened)
           candidate
-          (fmap snd (filter (\(route, _) -> route == unpaid) permitted))
+          (fmap snd (filter (\(route, _) -> route == FlashPermission.plain) permitted))
           : do
-            (route@(additional, arms, alternative), condition) <- permitted
-            Monad.guard (route /= unpaid)
-            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) alternative
+            (route, condition) <- permitted
+            Monad.guard (route /= FlashPermission.plain)
+            priced <- maybe (pure (CandidateCost.cost candidate)) (\paid -> Maybe.maybeToList (overPrinted paid face candidate)) (FlashPermission.alternativeCost route)
             pure
               ( CandidateCost.widened
                   condition
                   candidate
-                    { CandidateCost.cost = addition additional priced,
-                      CandidateCost.arms = arms
+                    { CandidateCost.cost = addition route priced,
+                      CandidateCost.arms = FlashPermission.outsideSorceryTiming route
                     }
               )
 
@@ -1020,7 +1027,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
         [] -> False
         permission : _ -> Maybe.isNothing (ExilePlayPermission.alternativeCost permission)
       namesNoFamily permission = case permission of
-        CastingPermission.CastFrom Zone.Graveyard _ Nothing _ _ _ _ -> True
+        CastingPermission.CastFrom own -> ZonePermission.from own == Zone.Graveyard && Maybe.isNothing (ZonePermission.using own)
         _ -> False
       -- CR 702.81a, 702.127a and 702.133a: retrace, aftermath and jump-start let
       -- the card be cast from a graveyard for any cost it could be cast for,
@@ -1064,12 +1071,12 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- (Game.castingFaceOf).
               -- As the spell states them on the stack (Projection.faceAsCast).
               face = framed (Projection.faceAsCast spell (Game.castingFaceNamed obj card name))
-              printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = Face.additionalCosts face}
+              printed = Cost.MkCost {Cost.mana = Face.manaCost face, Cost.components = CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 118.9d: an alternative replaces only the MANA cost; every
               -- additional cost still applies. CR 702.34a's last sentence sends
               -- flashback through the same rules, so its cost is wrapped the same.
               withAdditional alternative =
-                alternative {Cost.components = Cost.components alternative <> Face.additionalCosts face}
+                alternative {Cost.components = Cost.components alternative <> CastingCosts.additionalCosts (Face.castingCosts face)}
               -- CR 611.3a: an alternative cost whose "as long as" clause does
               -- not hold is not offered at all.
               --
@@ -1100,7 +1107,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
               -- records which printed cost was paid; a granted one is not. Either
               -- carries its spend rule (CR 601.2h).
               alternatives =
-                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (Face.alternativeCosts face) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
+                fmap (\(index, alternative) -> ((untagged (withAdditional (AlternativeCost.cost alternative))) {CandidateCost.printedAlternative = index, CandidateCost.spendOnly = Maybe.maybeToList (AlternativeCost.spendOnly alternative)})) (filter (\(_, alternative) -> available alternative) (zip (fmap Just [0 ..]) (CastingCosts.alternativeCosts (Face.castingCosts face)) <> fmap ((,) Nothing) (PC.grantedAlternativeCosts spell)))
               -- CR 702.103a: bestow, offered from EVERY zone the printed cost is
               -- -- "a static ability that functions in any zone from which you
               -- could play the card it's on" -- so it joins `ordinary` below
@@ -1581,8 +1588,9 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
                       -- Parun.CastSpec's "Blitz from a graveyard" group proves
                       -- both halves.
                       usingFamilies = do
-                        CastingPermission.CastFrom Zone.Graveyard _ (Just family) _ _ _ _ <- permissionsOf pid projected oid face gs
-                        pure family
+                        CastingPermission.CastFrom own <- permissionsOf pid projected oid face gs
+                        Monad.guard (ZonePermission.from own == Zone.Graveyard)
+                        Maybe.maybeToList (ZonePermission.using own)
                       usingPermitted candidate = Foldable.any (\family -> (CandidateCost.keyword candidate >>= Keyword.familyOf) == Just family) usingFamilies
                       -- CR 118.9b: the price the first open held permission states.
                       heldCost = case openHeld of
@@ -1758,7 +1766,7 @@ candidateCostsOn framed permitted projected spell pid name oid gs =
 -- additional cost is the cost reducer, so a re-read after CR 601.2h's sacrifice
 -- costs a mana more.
 total :: PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword
-total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs) (announcedRecords cost) Map.empty pid oid gs) cost
+total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs) cost Map.empty pid oid gs) cost
 
 -- CR 601.2f's increases and reductions for a SPELL being cast: the ones CARDS
 -- generate (Parun.Engine.PlayerEffect, plus the spell's own text and its
@@ -1774,16 +1782,26 @@ total pid oid cost gs = totalWith (spellAdjustments (asSpellProjected pid oid gs
 -- change (PlayerEffect.perTargetCount); empty for a caller standing before CR
 -- 601.2c, where neither applies.
 --
--- `announced` is the records the cost being totalled will bind
--- (announcedRecords), which the spell's own sentence may also read
--- (selfReductions).
+-- `cost` is the cost being totalled, its hybrid symbols as printed and its X
+-- bound on the spell once announced:
+-- the records it will bind (announcedRecords) are what the spell's own sentence
+-- may also read (selfReductions), and its generic mana past the cast-for
+-- keyword's own cost is what a change to that cost leaves alone
+-- (PlayerEffect.keywordCostChange). The scenarios
+-- catalyst-stone-takes-nothing-off-a-kicker and henzie-s-discount-reaches-*
+-- prove the latter.
 --
 -- `spell` is asSpellProjected's answer on `gs`, which a caller reading the spell
 -- several times on one board projects once (#9713).
-spellAdjustments :: PC.ProjectedCharacteristics -> Set.Set SlotName.SlotName -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
-spellAdjustments spell announced aiming pid oid gs =
+spellAdjustments :: PC.ProjectedCharacteristics -> Cost.Cost Keyword.Type.Keyword -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> CostAdjustments.CostAdjustments
+spellAdjustments spell cost aiming pid oid gs =
   let adjustments = PlayerEffect.spellCostAdjustments (Set.unions (Map.elems aiming)) pid oid gs
-      self = selfReductions spell announced aiming pid oid gs
+      self = selfReductions spell (announcedRecords cost) aiming pid oid gs
+      -- CR 107.3a: the X announced is the X of the keyword's cost.
+      castUsing = Object.castUsing =<< Game.lookupObject oid gs
+      announcedX = Maybe.fromMaybe 0 (Binding.amountOf Binding.variableX . Object.bindings =<< Game.lookupObject oid gs)
+      genericIn = maybe 0 (CostAdjustments.Engine.genericIn . Mana.substituteX announcedX) . Cost.mana
+      beside = Natural.minusSaturating (genericIn cost) (maybe 0 genericIn (Keyword.alternativeCostOf =<< castUsing))
       withSelf =
         adjustments
           { CostAdjustments.reductions =
@@ -1805,7 +1823,8 @@ spellAdjustments spell announced aiming pid oid gs =
               CostAdjustments.components adjustments
                 <> do
                   (CostDirection.More, _, components) <- self
-                  fmap ((,) CostScale.Once) components
+                  fmap ((,) CostScale.Once) components,
+            CostAdjustments.keywordCost = PlayerEffect.keywordCostChange (PlayerEffect.applying pid) castUsing beside pid oid gs
           }
    in case commanderTax spell pid oid gs of
         Nothing -> withSelf
@@ -1954,7 +1973,7 @@ selfSentences :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.Ob
 selfSentences spell pid oid gs =
   let own = case (Game.lookupLayerOne oid gs, Game.cardOf oid gs, Game.faceOf oid gs) of
         (Just obj, Just card, Just printedFace) ->
-          let printed = Face.costReductions (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace))
+          let printed = CastingCosts.costReductions (Face.castingCosts (Projection.faceAsCast spell (Game.castingFaceOf obj card printedFace)))
            in printed <> PC.grantedCostReductions spell <> Keyword.selfCostReductionsOf (PC.keywords spell)
         _ -> []
       -- The permission's own, off the card before the move or the spell after
@@ -2283,11 +2302,11 @@ confinedTypes = foldMap (\(demand, _, _) -> foldMap Mana.demandTypes demand) . M
 -- proves it.
 splitX :: Maybe XConfinement.XConfinement -> Natural.Type.Natural -> CostAdjustments.CostAdjustments -> ManaCost.ManaCost -> ManaCost.ManaCost -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 splitX confinement x adjustments untotalled totalled =
-  let generic = Foldable.sum . fmap genericOf . ManaCost.unwrap
+  let generic = CostAdjustments.Engine.genericIn
       -- Both without the floors: Trinisphere's "additional mana" is paid with
       -- any mana, so it is no part of X.
       unfloored = adjustments {CostAdjustments.floors = []}
-      increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = []} untotalled
+      increased = CostAdjustments.Engine.applyAdjustments unfloored {CostAdjustments.reductions = [], CostAdjustments.keywordCost = (CostAdjustments.keywordCost unfloored) {KeywordCostChange.less = 0}} untotalled
       reduced = Natural.minusSaturating (generic increased) (generic (CostAdjustments.Engine.applyAdjustments unfloored untotalled))
       onX = min (generic totalled) (Natural.minusSaturating x reduced)
       ways = case confinement of
@@ -2318,7 +2337,7 @@ paidSplits paid (rest, onX) =
   let isConfined symbol = case symbol of
         ManaSymbol.ConfinedX _ -> True
         _ -> False
-      generic = Foldable.sum . fmap genericOf . ManaCost.unwrap
+      generic = CostAdjustments.Engine.genericIn
       (confined, others) = List.partition isConfined (ManaCost.unwrap paid)
       substituted = Natural.minusSaturating (generic rest + generic onX) (generic paid)
       unconfined n = (withoutMana (ManaSymbol.Generic 0) n paid, ManaCost.MkManaCost [ManaSymbol.Generic n])
@@ -4080,10 +4099,10 @@ printedCastCost :: ObjectId.ObjectId -> CostComponent.CostComponent Keyword.Type
 printedCastCost oid component gs =
   let keywordCosts = Const.getConst . Children.keywordChildren Children.keywordLeaves {Children.keywordCost = \c -> Const.Const [c]}
       printed face =
-        Face.additionalCosts face
-          <> foldMap (foldMap Cost.components . CostChoice.unwrap) (Face.additionalCostChoices face)
-          <> foldMap (Cost.components . OptionalCost.cost) (Face.optionalCosts face)
-          <> foldMap (Cost.components . AlternativeCost.cost) (Face.alternativeCosts face)
+        CastingCosts.additionalCosts (Face.castingCosts face)
+          <> foldMap (foldMap Cost.components . CostChoice.unwrap) (CastingCosts.additionalCostChoices (Face.castingCosts face))
+          <> foldMap (Cost.components . OptionalCost.cost) (CastingCosts.optionalCosts (Face.castingCosts face))
+          <> foldMap (Cost.components . AlternativeCost.cost) (CastingCosts.alternativeCosts (Face.castingCosts face))
           <> foldMap (foldMap Cost.components . keywordCosts) (Map.keys (Face.keywords face))
       changes = Projection.textChangesAffecting oid gs
    in Foldable.any (Foldable.elem (withoutAmounts component) . fmap (withoutAmounts . WordSwap.rewriteComponent changes) . printed) (faceCast oid gs)
@@ -5067,6 +5086,18 @@ harmOf pid oid ability gs =
         Just ((), after) -> Integer.toNaturalSaturating (life gs - life after)
         Nothing -> 0
 
+-- Which of these permanents carry an effect that could keep a mana source from
+-- adding all it otherwise would, for as long as they stay (CR 604.2): one
+-- prohibiting activations (CR 602.5), setting a land's type (CR 305.7),
+-- removing abilities (CR 613.1f) or replacing the mana made (CR 106.12b).
+shackles :: Set.Set ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+shackles candidates gs =
+  let holdsBack static = Foldable.any (\modification -> Projection.setsLandSubtype modification || Projection.removesAbilities modification) (StaticAbility.modifications static)
+      stating oid = Foldable.any holdsBack (Projection.staticAbilitiesOf oid gs <> fmap snd (Projection.grantedStaticAbilitiesOf oid gs))
+      standing = Set.intersection candidates (GameState.battlefield gs)
+      ruling = Set.union (Set.fromList (fmap (\(source, _, _) -> source) (ActivationProhibition.gathered gs))) (Replacement.manaReplacers gs)
+   in if Set.null standing then Set.empty else Set.filter (\oid -> Set.member oid ruling || stating oid) standing
+
 -- CR 601.2g / 605.3b: the boards activating some mana abilities before the rest
 -- could leave, nearest first, their mana in the pool, where that could make a
 -- cost payable that is not as the board stands:
@@ -5079,6 +5110,9 @@ harmOf pid oid ability gs =
 --     payment walk keeps ahead of every sacrifice it could count
 --     (Mana.sourceSpoiled): Three Tree City beside Ashnod's Altar, measured
 --     again on the board that leaves;
+--   * one sacrificing what holds a source back (`shackles`), where that frees
+--     the source or another such permanent is left to take (Cursed Totem beside
+--     Llanowar Elves), and a tap for a type of mana that would end with it;
 --   * one paid for with mana (`eating`): ahead of such a sacrifice where that
 --     could take it or what it counts (Selvala, Heart of the Wilds), and a
 --     tapped permanent's own untap ahead of its next tap (Pili-Pala); and
@@ -5105,9 +5139,15 @@ madeFirst :: PaymentSubject.PaymentSubject -> (GameState.GameState -> Mana.Sourc
 madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs =
   let reading = Mana.sourceReading swept
       gainers = if owesLife || not (Set.null reading) then Mana.sourceGaining swept else Set.empty
+      shacklesOf (board, from) = shackles (Mana.takeable from) board
+      shackled = shacklesOf (gs, swept)
       lifeOf = maybe 0 Player.life . Map.lookup pid . GameState.players
       lifeBarred = PlayerEffect.prohibitsPayingLife subject pid gs
-      outputs from = fmap Mana.outputOf (Map.restrictKeys (Map.fromList (zip (Mana.sourceIds from) (Mana.sourceSupplies from))) reading)
+      -- Losing what holds a source back makes any of them more, not only one
+      -- reading the board.
+      outputs from =
+        let every = Map.fromList (zip (Mana.sourceIds from) (Mana.sourceRoutes from))
+         in fmap Mana.outputOf (if Set.null shackled then Map.restrictKeys every reading else every)
       improves before after = Foldable.or (Map.mapWithKey (\source output -> Mana.exceeds output (Map.findWithDefault Map.empty source before)) after)
       floating board = Production.unitsOf (Game.poolOf pid board)
       -- The mana made here: what floated already may be wanted elsewhere.
@@ -5133,26 +5173,38 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
       -- tapped on.
       waking board source activations = Activations.untaps activations && Foldable.elem source (GameState.battlefield board)
       -- The sources worth activating with mana here, and the most each eats
-      -- past what Mana.sourceEndless pays: the ones untapping themselves,
-      -- whatever they eat, and, where a sacrifice makes another add
+      -- past what Mana.sourceEndless pays: the ones untapping themselves and the
+      -- ones that could take what holds a source back, whatever they eat, and,
+      -- where a sacrifice makes another add
       -- more (`ahead`), the ones it could take or make add less.
       eatersOf ahead (board, from) =
-        Map.fromListWith
-          max
-          ( do
+        let shackling = shacklesOf (board, from)
+            takesShackle own = Foldable.any (\claim -> Mana.removes claim && not (Set.disjoint (Claim.Type.pool claim) shackling)) (Activations.claims own)
+         in Map.fromListWith max $ do
               (source, supplies) <- zip (Mana.sourceIds from) (Mana.sourceSupplies from)
-              (activations, _, _, _) <- supplies
-              Monad.guard (waking board source activations || Mana.eatsMana activations && ahead && (Map.member source (Mana.sourceSpoiled from) || Set.member source (Mana.takeable from)))
+              (activations, _, _, own) <- supplies
+              Monad.guard (waking board source activations || takesShackle own || Mana.eatsMana activations && ahead && (Map.member source (Mana.sourceSpoiled from) || Set.member source (Mana.takeable from)))
               pure (source, Foldable.maximum (0 : fmap Mana.demandSize (Mana.eatenWays (Activations.charges activations))))
-          )
       -- Each board one activation on from this one, and whether a sacrifice or
       -- discard there made some other ability add more.
       stepsFrom ahead (board, from) =
         let (pcs, _) = Projection.projectBoard board
             standing = outputs from
+            shackling = shacklesOf (board, from)
+            -- The sources making a type here that one could no longer make once
+            -- what holds another back has left.
+            typesOf = Set.intersection named . Set.unions . Map.keys
+            telling = Map.filter (not . Set.null) (fmap typesOf standing)
+            fading = Set.fromList $ do
+              shackle <- if Map.null telling || added board >= most then [] else ListUtils.nubOrdOn (\oid -> Map.lookup oid pcs) (Set.toList shackling)
+              let freed = outputs (sweep (Entry.endLapsed (Leave.leaveTheGame board board shackle)))
+              Monad.guard (improves standing freed)
+              (source, types) <- Map.toList telling
+              Monad.guard (source /= shackle && not (Set.isSubsetOf types (typesOf (Map.findWithDefault Map.empty source freed))))
+              pure source
             supplied = zip (Mana.sourceIds from) (Mana.sourceSupplies from)
             eaters = eatersOf ahead (board, from)
-            hungry source = added board < Foldable.foldl' max 0 eaters || Set.member source (Mana.sourceTurning from) && not (Set.null (Set.delete source (Mana.takeable from)))
+            hungry source = Set.member source fading || added board < Foldable.foldl' max 0 eaters || Set.member source (Mana.sourceTurning from) && not (Set.null (Set.delete source (Mana.takeable from)))
             -- The mana the abilities a sacrifice would spoil could still want.
             -- One nothing could spoil is fed by the payment walk itself.
             wanting = Foldable.sum (Map.restrictKeys (eatersOf True (board, from)) (Map.keysSet (Map.filter (not . Set.null) (Mana.sourceSpoiled from))))
@@ -5175,7 +5227,9 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
               let components = Cost.components (ManaOption.cost route)
                   variants = filter (\option -> ManaOption.cost option == ManaOption.cost route && ManaOption.ability option == ManaOption.ability route) options
                   gaining = Set.member source gainers && Foldable.any (Foldable.any ManaAbility.gainsLife . Clause.effects . fst) (ManaOption.steps route)
-                  spending_ = not (Set.null reading) && Foldable.any ManaAbility.costFillsGraveyard components
+                  filling = Foldable.any ManaAbility.costFillsGraveyard components
+                  spending_ = not (Set.null reading) && filling
+                  freeing = not (Set.null shackling) && filling
                   printed = foldMap ManaCost.unwrap (Cost.mana (ManaOption.cost route))
                   eating = not (Foldable.null printed)
                   -- The objects one activation could sacrifice or discard, and its X.
@@ -5199,12 +5253,14 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
                     Just Zone.Hand -> Monad.void (Event.discardReturning Settle.none DiscardCause.Ordinary Nothing pid candidate)
                     _ -> Event.sacrifice Settle.none pid candidate
               Monad.guard (Maybe.isJust (Cost.mana (ManaOption.cost route)) && Maybe.isNothing (ManaOption.chooser route) && Foldable.notElem ManaSymbol.Variable printed)
-              Monad.guard (if eating then Map.member source eaters else gaining || spending_ || hungry source && components == [CostComponent.TapThis])
+              Monad.guard (if eating then Map.member source eaters else gaining || spending_ || freeing || hungry source && components == [CostComponent.TapThis])
               let measured = Mana.sourceCapacity from Mana.ForSupply pcs pid source (ManaOption.cost route) (ManaOption.restrictions route) (ManaOption.ability route) board
               Monad.guard (Activations.times measured > 0)
-              Monad.guard (not eating || Activations.untaps measured || ahead)
               ways <- Maybe.maybeToList (traverse spends components)
               way <- sequenceA ways
+              let releasing = Foldable.any (\oid -> Set.member oid shackling) (Foldable.concatMap fst way)
+              Monad.guard (eating || gaining || spending_ || releasing || components == [CostComponent.TapThis])
+              Monad.guard (not eating || Activations.untaps measured || releasing || ahead)
               charged <- if eating then Mana.paidFromPool source (Binding.acquiredSource =<< ActivatedAbility.name =<< ManaOption.ability route) from (Activations.charges measured) pid board else [board]
               let taken = Foldable.concatMap fst way
                   announcedX = Foldable.asum (fmap snd way)
@@ -5238,12 +5294,12 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
               let results = Foldable.concatMap (made paid) variants
               -- Which type it makes changes nothing asked here.
               (after, next) <- take 1 results
-              let improved = spending_ && improves standing (outputs next)
+              let improved = (spending_ || releasing) && improves standing (outputs next)
                   gained = lifeOf after > lifeOf board
                   worthwhile
                     | eating = True
                     | components == [CostComponent.TapThis] && hungry source = True
-                    | otherwise = owesLife && gained || improves standing (outputs next) || spending_ && feeds
+                    | otherwise = owesLife && gained || improves standing (outputs next) || spending_ && feeds || releasing && not (Set.null (shacklesOf (after, next)))
               Monad.guard worthwhile
               fmap ((,) improved) results
       onward ahead n seen level =
@@ -5254,9 +5310,9 @@ madeFirst subject sweep reaches owesLife named most claimed paidFor swept pid gs
       plainly = stepsFrom False start
       -- What pays for an activation here is made by others.
       spare = Foldable.sum (fmap (+ 1) (eatersOf ahead_ start))
-   in if Set.null reading && Set.null gainers && Map.null (eatersOf False start) && Set.null (Mana.sourceTurning swept)
+   in if Set.null reading && Set.null gainers && Map.null (eatersOf False start) && Set.null (Mana.sourceTurning swept) && Set.null shackled
         then []
-        else onward ahead_ (most + spare) Set.empty (fmap snd (if ahead_ then stepsFrom True start else plainly))
+        else onward ahead_ (most + spare + Natural.length shackled) Set.empty (fmap snd (if ahead_ then stepsFrom True start else plainly))
 
 -- `madeFirst` for a payment made mid-announcement: whether one of these totals
 -- of a cost, paid beside these components with this much life committed, is
@@ -9118,8 +9174,8 @@ lentBy sid gs candidate paid =
   let applied = grantedComponents (CandidateCost.granted candidate) <> CandidateCost.stated candidate
       whole = Cost.components (CandidateCost.cost candidate)
       own face =
-        Face.additionalCosts face
-          <> Foldable.concatMap (\(index, choice) -> foldMap Cost.components (take 1 (List.genericDrop index (NonEmpty.toList (CostChoice.unwrap choice))))) (zip (CandidateCost.printedChoices candidate) (Face.additionalCostChoices face))
+        CastingCosts.additionalCosts (Face.castingCosts face)
+          <> Foldable.concatMap (\(index, choice) -> foldMap Cost.components (take 1 (List.genericDrop index (NonEmpty.toList (CostChoice.unwrap choice))))) (zip (CandidateCost.printedChoices candidate) (CastingCosts.additionalCostChoices (Face.castingCosts face)))
       cast = faceCast sid gs
       printed keyword = Foldable.any (Map.member keyword . Face.keywords) cast
       offered = case (CandidateCost.keyword candidate, cast) of
@@ -9811,31 +9867,7 @@ chooseSource covered cost pid candidates withdrawn gs = do
 -- is one symbol two mana pay rather than a generic component, and rule 702.132a
 -- names the component.
 genericMana :: Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-genericMana cost = Foldable.sum (fmap genericOf (foldMap ManaCost.unwrap (Cost.mana cost)))
-
--- genericMana's per-symbol half, enumerated rather than defaulted so that a new
--- CR 107.4 symbol has to say whether it is generic.
-genericOf :: ManaSymbol.ManaSymbol -> Natural.Type.Natural
-genericOf symbol = case symbol of
-  ManaSymbol.Generic n -> n
-  ManaSymbol.OfType _ -> 0
-  ManaSymbol.Hybrid _ -> 0
-  ManaSymbol.MonocoloredHybrid _ -> 0
-  ManaSymbol.Phyrexian _ -> 0
-  ManaSymbol.HybridPhyrexian _ -> 0
-  -- CR 107.4h's {S} demands mana from a snow source, which is a fact about
-  -- where the mana came from rather than a generic component.
-  ManaSymbol.Snow -> 0
-  -- CR 107.3: {X} is already the announced value by the time a total cost is
-  -- read (`substituteX`), so this arm is the UNannounced symbol and counts for
-  -- nothing rather than guessing one.
-  ManaSymbol.Variable -> 0
-  -- Unprinted: assist (CR 702.132a) beside a confined X, which would let the
-  -- chosen player pay it; Parun.CardSpec's "no card has assist and spends only
-  -- some mana on X" keeps it out of card data.
-  ManaSymbol.ConfinedX _ -> 0
-  -- No amount: `assistable` reads it for itself.
-  ManaSymbol.Endless _ -> 0
+genericMana = maybe 0 CostAdjustments.Engine.genericIn . Cost.mana
 
 -- CR 702.132a's first three sentences: before the caster activates mana
 -- abilities they may choose another player, and that player then has a chance to
@@ -9898,7 +9930,7 @@ assistable :: PC.ProjectedCharacteristics -> PaymentSubject.PaymentSubject -> Pl
 assistable spell subject pid oid gs manaCost
   | not (Map.member Keyword.Type.Assist (PC.keywords spell)) = manaCost
   | otherwise =
-      let generic = Foldable.sum (fmap genericOf (ManaCost.unwrap manaCost))
+      let generic = CostAdjustments.Engine.genericIn manaCost
           pays helper symbol = canPaySomeCompletion Map.empty subject ManaSpending.AsProduced helper oid pure (\_ mc -> [(mc, [])]) (Cost.MkCost (Just (ManaCost.MkManaCost [symbol])) []) gs
           capacity helper = Natural.length (takeWhile (pays helper . ManaSymbol.Generic) [1 .. generic])
           helpers = filter (/= pid) (Game.stillPlaying gs)

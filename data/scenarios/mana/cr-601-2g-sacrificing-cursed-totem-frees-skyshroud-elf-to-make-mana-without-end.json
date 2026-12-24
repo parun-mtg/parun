@@ -1,0 +1,108 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Skyshroud Elf",
+            "label": "elf",
+            "tapped": true
+          },
+          {
+            "card": "Ashaya, Soul of the Wild",
+            "tapped": true
+          },
+          {
+            "card": "Blossoming Tortoise",
+            "tapped": true
+          },
+          {
+            "card": "Cursed Totem",
+            "label": "totem"
+          },
+          {
+            "card": "Krark-Clan Ironworks",
+            "label": "ironworks",
+            "tapped": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shivan Devastator",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2g / 605.3a: sacrificing Cursed Totem frees Skyshroud Elf to make red mana without end",
+  "note": "Cursed Totem holds every creature's ability back, the Elf's free one included; Krark-Clan Ironworks sacrifices it for {C}{C}, which pays no {R}.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseX",
+            "offer": {
+              "source": "Shivan Devastator",
+              "variable": "X",
+              "least": 0
+            }
+          }
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "refuse": {
+        "Cast": {
+          "object": "$spell",
+          "mana": [
+            null
+          ],
+          "x": 1
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

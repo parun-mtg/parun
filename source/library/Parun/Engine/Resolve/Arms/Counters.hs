@@ -191,6 +191,7 @@ import qualified Parun.Types.SlotStep as SlotStep
 import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TapCause as TapCause
@@ -581,11 +582,11 @@ chooseQuality resolving source controller legal choice = do
   -- objects have, a spell that has left the stack answering as it last was;
   -- where they have none there is nothing to choose (CR 609.3).
   confined <- case (ChooseQuality.among choice, ChooseQuality.quality choice) of
-    (Just slot, ChosenQuality.Subtype ordinal distinct family except among) -> do
+    (Just slot, ChosenQuality.Subtype subtypes) -> do
       members <- Common.fromAmongMembers legal resolving legal slot
-      let offered subtype = Subtype.Engine.inFamily family subtype && maybe True (Foldable.elem subtype) among
+      let offered subtype = Subtype.Engine.inFamily (SubtypeChoice.family subtypes) subtype && maybe True (Foldable.elem subtype) (SubtypeChoice.among subtypes)
           had = foldMap Filter.subtypes (Maybe.mapMaybe (Slots.effectViewOf resolving source legal gs) members)
-      pure (fmap (ChosenQuality.Subtype ordinal distinct family except . Just) (NonEmpty.nonEmpty (Set.toList (Set.filter offered had))))
+      pure (fmap (\offers -> ChosenQuality.Subtype subtypes {SubtypeChoice.among = Just offers}) (NonEmpty.nonEmpty (Set.toList (Set.filter offered had))))
     (_, quality) -> pure (Just quality)
   let acquisition = Game.readingAcquisition resolving source gs source
       seats ref = Common.apnapDecidersOf ref legal resolving source controller gs

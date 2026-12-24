@@ -80,6 +80,7 @@ import qualified Parun.Types.CastAs as CastAs
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.ChangeMode as ChangeMode
@@ -201,6 +202,7 @@ import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- CR 117.1a's second sentence: the window a NONINSTANT spell is cast in -- a
@@ -941,7 +943,7 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
         if unbound && (x > 0 || readsAnnouncedX spell pid oid cost gs)
           then let bound = gs {GameState.objects = Map.adjust withX oid (GameState.objects gs)} in (bound, Cost.asSpellProjected pid oid bound)
           else (gs, spell)
-      adjustmentsFor aiming = CostAdjustments.Engine.plusReductions extra (Cost.spellAdjustments pricedSpell (Cost.announcedRecords cost) aiming pid oid priced)
+      adjustmentsFor aiming = CostAdjustments.Engine.plusReductions extra (Cost.spellAdjustments pricedSpell cost aiming pid oid priced)
       -- The X CR 601.2h's "Spend only black mana on X" confines: `x` while the
       -- cost still carries its {X}, and the X announced on the spell once
       -- castSpell has substituted it (its `announcedBoard`).
@@ -1272,7 +1274,7 @@ announcementNarrows pid oid candidates proposed =
       face = Game.faceOf oid proposed
       asked = fmap (addsMana . CandidateCost.cost) candidates
       splices cid = Foldable.any (addsMana . Splice.cost) (Keyword.splices (Map.keysSet (Projection.keywordsOf cid proposed)))
-   in Foldable.any addsMana (Keyword.entwineCosts keywords <> Keyword.escalateCosts keywords <> Foldable.toList (Keyword.buybackCost keywords) <> fmap OptionalCost.cost (foldMap Face.optionalCosts face) <> foldMap (Map.elems . Face.modeCosts) face)
+   in Foldable.any addsMana (Keyword.entwineCosts keywords <> Keyword.escalateCosts keywords <> Foldable.toList (Keyword.buybackCost keywords) <> fmap OptionalCost.cost (foldMap (CastingCosts.optionalCosts . Face.castingCosts) face) <> foldMap (Map.elems . Face.modeCosts) face)
         || (Foldable.or asked && not (Foldable.and asked))
         || Foldable.any splices (Game.zoneMembers Zone.Hand pid proposed)
         || not (Foldable.null (Keyword.optionalCosts keywords))
@@ -1344,11 +1346,13 @@ withOptionalPayments paid candidate =
 --
 -- Two conditions per cost, and each is entwineOffer's above:
 --
---   1. The spell HAS that keyword: `questions` is optionalQuestions over its
---      keywords (Cost.spellKeywords), handed in rather than re-read here so the
---      announcement and castProposed's limit check cannot disagree about them.
---      Each rule's first ability is a static ability of the spell itself (CR
---      702.33a, CR 702.157a).
+--   1. The spell HAS that keyword, as some candidate's announcement makes it:
+--      `questions` is optionalQuestions over the candidates' boards, and one is
+--      asked only where a candidate `allows` it beside what is declared. CR
+--      702.103b's bestowed spell is no creature spell, so an effect may give it
+--      a cost its other candidates lack, or the reverse. Each rule's first
+--      ability is a static ability of the spell itself (CR 702.33a, CR
+--      702.157a).
 --   2. Some candidate cost plus this one is payable -- CR 601.2f's "plus all
 --      additional costs", at the X values gateXs names and with the same payableCost
 --      predicate castability was gated on. An option the player cannot take is not
@@ -1381,13 +1385,17 @@ withOptionalPayments paid candidate =
 -- declared can still make a complete announcement, given the questions left. A
 -- cost no such announcement pays is not offered, and one every such announcement
 -- pays is declared unasked, there being nothing left to choose.
-announceOptionalCosts :: (key -> GameState.GameState) -> Seq.Seq ModeIndex.ModeIndex -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(key, (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural], ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Type.Keyword)))] -> Maybe ([OptionalQuestion] -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> [OptionalQuestion] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
-announceOptionalCosts boardOf modes pid sid candidates reaches questions gs =
+announceOptionalCosts :: (key -> GameState.GameState) -> (key -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> Seq.Seq ModeIndex.ModeIndex -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(key, (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural], ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Type.Keyword)))] -> Maybe ([OptionalQuestion] -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> [OptionalQuestion] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
+announceOptionalCosts boardOf allows modes pid sid candidates reaches questions gs =
   let -- Priced on the board this one more declaration and the candidate would
       -- make (CR 601.2c's slots, castAimable).
-      payable question paid =
+      --
+      -- `lawful` is `paid` with each answer held to its limit: an answer past one
+      -- rejects the cast once every question is answered (allowsPaid, in
+      -- castProposed) and closes none of the questions after it.
+      payable question (paid, lawful) =
         let declared = declareOptional question paid
-         in Foldable.any (\(key, (among, (extra, narrowing, spending, candidate))) -> let board = Cost.stampPaidCosts declared sid (boardOf key) in payableCost (among declared) (Just modes) Nothing extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) (questionCost question))) candidates
+         in Foldable.any (\(key, (among, (extra, narrowing, spending, candidate))) -> allows key (declareOptional question lawful) && let board = Cost.stampPaidCosts declared sid (boardOf key) in payableCost (among declared) (Just modes) Nothing extra spending narrowing (proposalReads pid sid board) pid sid board (Cost.plus (withOptionalPayments paid candidate) (questionCost question))) candidates
       -- What `times` payments record. A once-each cost's count is that many of
       -- the object's own instances paid once; an unlimited one asked together is
       -- one combined count. An instance asked apart is its own entry, which
@@ -1397,21 +1405,22 @@ announceOptionalCosts boardOf modes pid sid candidates reaches questions gs =
         (Nothing, Just _) -> Map.insert (questionKeyword question) (Map.fromList (fmap (\i -> (KeywordInstance.Own i, 1)) [1 .. times])) paid
         (Nothing, Nothing) -> Map.insert (questionKeyword question) (Map.singleton (KeywordInstance.Own 1) times) paid
       ask announced asking = case (announced, asking) of
-        (Just paid, question : later) ->
+        (Just answered@(paid, lawful), question : later) ->
           let possible = maybe (const True) ($ later) reaches
               declared = declareOptional question paid
+              answering times = (recorded question times paid, recorded question (maybe times (min times) (questionLimit question)) lawful)
               result
                 -- An instance asked nothing still holds its place.
-                | not (payable question paid && possible declared) = pure (Just (if Maybe.isJust (questionInstance question) then recorded question 0 paid else paid))
-                | questionLimit question == Just 1 && not (possible paid) = pure (Just declared)
+                | not (payable question answered && possible declared) = pure (Just (if Maybe.isJust (questionInstance question) then answering 0 else answered))
+                | questionLimit question == Just 1 && not (possible paid) = pure (Just (declared, declareOptional question lawful))
                 | otherwise = do
                     decision <- Game.choose (Prompt.ChooseKicker (Decide.deciderFor pid gs) pid sid (OptionalCostSource.OfKeyword (questionKeyword question)) (questionInstance question) (questionLimit question))
                     pure $ case decision of
-                      KickerDecision.Pays times -> Just (recorded question times paid)
+                      KickerDecision.Pays times -> Just (answering times)
                       KickerDecision.Withdraws -> Nothing
            in result
         _ -> pure announced
-   in fmap (Map.filter (Foldable.any (> 0))) <$> Foldable.foldlM ask (Just Map.empty) (List.tails questions)
+   in fmap (Map.filter (Foldable.any (> 0)) . fst) <$> Foldable.foldlM ask (Just (Map.empty, Map.empty)) (List.tails questions)
 
 -- CR 601.2b: one question announceOptionalCosts may ask about an optional
 -- cost -- the instance it is about where each is asked apart
@@ -1432,6 +1441,31 @@ optionalQuestions instances pid sid gs = do
   if Keyword.paidPerInstance keyword
     then fmap (\which -> MkOptionalQuestion keyword (Just which) limit cost) (Projection.keywordInstances keyword sid (Game.asSpell pid sid gs))
     else [MkOptionalQuestion keyword Nothing (Keyword.paymentLimit (Map.findWithDefault 1 keyword instances) keyword) cost]
+
+-- The questions of every board, each asked once, at the most any board lets it
+-- be paid.
+mergedQuestions :: [[OptionalQuestion]] -> [OptionalQuestion]
+mergedQuestions boards =
+  let named question = (questionKeyword question, questionInstance question)
+      every = Foldable.concat boards
+      widest question = question {questionLimit = fmap Foldable.maximum (traverse questionLimit (filter ((== named question) . named) every))}
+   in fmap widest (ListUtils.nubOrdOn named every)
+
+-- CR 601.2b: does a spell whose optional costs make these questions have every
+-- cost `paid` declares, each no more times than it may be paid?
+allowsPaid :: [OptionalQuestion] -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool
+allowsPaid questions paid =
+  let within keyword entries question =
+        questionKeyword question == keyword && case questionInstance question of
+          Nothing -> atMost question (Foldable.sum entries)
+          Just which -> Map.keysSet entries == Set.singleton which && atMost question (Foldable.sum entries)
+      atMost question times = maybe True (times <=) (questionLimit question)
+      -- One entry per instance where each is asked apart.
+      parts keyword entries
+        | Keyword.paidPerInstance keyword = fmap (uncurry Map.singleton) (Map.toList entries)
+        | otherwise = [entries]
+      allowed (keyword, entries) = Foldable.all (\part -> Foldable.any (within keyword part) questions) (parts keyword (Map.filter (> 0) entries))
+   in Foldable.all allowed (filter (Foldable.any (> 0) . snd) (Map.toList paid))
 
 -- `paid` with this question's cost declared once more, for the instance asked
 -- about or, for a cost asked once, the next of the object's own.
@@ -4271,8 +4305,9 @@ castWays rides pid oid origin face gs castFor =
 ownGraveyardWays :: PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Maybe KeywordFamily.KeywordFamily -> [(Maybe ObjectId.ObjectId, CastFromZone.CastFromZone)]
 ownGraveyardWays pid oid face gs family =
   do
-    permission@(CastingPermission.CastFrom Zone.Graveyard _ using additional entersWith alternative exiled) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
-    Monad.guard (maybe (Cost.addsToItsCast permission) (\named -> family == Just named) using)
+    permission@(CastingPermission.CastFrom own) <- Cost.permissionsOf pid (Projection.project oid gs) oid face gs
+    Monad.guard (ZonePermission.from own == Zone.Graveyard)
+    Monad.guard (maybe (Cost.addsToItsCast permission) (\named -> family == Just named) (ZonePermission.using own))
     pure
       ( Just oid,
         CastFromZone.MkCastFromZone
@@ -4281,13 +4316,13 @@ ownGraveyardWays pid oid face gs family =
             CastFromZone.limit = PermissionLimit.Unlimited,
             CastFromZone.verb = PermissionVerb.Cast,
             CastFromZone.pool = PermissionPool.EveryCard,
-            CastFromZone.additionalCosts = additional,
+            CastFromZone.additionalCosts = ZonePermission.additionalCosts own,
             CastFromZone.reduction = 0,
             CastFromZone.spending = ManaSpending.AsProduced,
-            CastFromZone.alternativeCost = alternative,
-            CastFromZone.entersWith = entersWith,
+            CastFromZone.alternativeCost = ZonePermission.alternativeCost own,
+            CastFromZone.entersWith = ZonePermission.entersWith own,
             CastFromZone.spellEnters = TapState.Untapped,
-            CastFromZone.exiledInstead = exiled,
+            CastFromZone.exiledInstead = ZonePermission.exiledInstead own,
             CastFromZone.amount = Nothing,
             CastFromZone.creatureTypes = Set.empty,
             CastFromZone.outsideTheGame = False,
@@ -4729,7 +4764,7 @@ candidateQuantity castFor paid q = case q of
   _ -> Nothing
 
 -- CR 601.2c before CR 601.2b: each printed optional cost of the face
--- (Face.optionalCosts) bound under Binding.optionalCostPaid as declined, so a
+-- (CastingCosts.optionalCosts) bound under Binding.optionalCostPaid as declined, so a
 -- count reading them is read: unbound, Primitive Justice's "target artifact"
 -- plus one per payment reads no number and the cast is offered with no artifact
 -- to target. Proved by
@@ -4739,7 +4774,7 @@ candidateQuantity castFor paid q = case q of
 -- does not would be a declaration to price beside the keywords'
 -- (Cost.gateDeclarations).
 unpaidPrinted :: Face.Face Card.Type.Card -> Map.Map SlotName.SlotName Binding.Type.Binding
-unpaidPrinted face = Map.fromList (zipWith (\index _ -> (Binding.optionalCostPaid index, Binding.toAmount 0)) [0 ..] (Face.optionalCosts face))
+unpaidPrinted face = Map.fromList (zipWith (\index _ -> (Binding.optionalCostPaid index, Binding.toAmount 0)) [0 ..] (CastingCosts.optionalCosts (Face.castingCosts face)))
 
 -- clauseAppliesAt's pre-announcement twin: a clause applies to a CANDIDATE when
 -- its condition either names nothing, or is answerable from that candidate
@@ -4985,9 +5020,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       candidates = fmap (fmap (\(_, candidate) -> (CandidateCost.reductions candidate, candidateNarrowing sid gs candidate, manaCostSpending pid sid (Just face) candidate gs permitted, CandidateCost.cost candidate))) offeredCosts
       decider = Decide.deciderFor pid gs
       -- CR 601.2a: the spell's keywords as it stands on the stack, printed and
-      -- granted (Cost.spellKeywords), which every announcement below reads.
-      instances = Cost.spellKeywords pid sid gs
-      keywords = Map.keysSet instances
+      -- granted (Cost.spellKeywords), which every announcement below reads but
+      -- the optional costs' (optionalUnder).
+      keywords = Map.keysSet (Cost.spellKeywords pid sid gs)
       modal = Face.spell face
       -- CR 115.1: everything the spell could target, in every mode.
       requirements = Target.requirementsOf (Card.enchantSlotMap face) modal
@@ -5137,8 +5172,15 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
          in case underAlternative allowed face alternative candidate of
               Nothing -> False
               Just cost ->
-                settledAs paid laden modes candidate cost && payableAmong (xsAiming (Set.fromList (Foldable.toList modes)) [way] candidate paid) (pricing (CandidateCost.castAs candidate, own)) (Just modes) (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (laden cost))
-      questions = optionalQuestions instances pid sid gs
+                allowsPaid (optionalUnder (CandidateCost.castAs candidate, own)) paid && settledAs paid laden modes candidate cost && payableAmong (xsAiming (Set.fromList (Foldable.toList modes)) [way] candidate paid) (pricing (CandidateCost.castAs candidate, own)) (Just modes) (windowAt candidate) (CandidateCost.reductions candidate <> less) (manaCostSpending pid sid (Just face) candidate {CandidateCost.cost = cost} gs (widerSpending (spendingUnder own) wayGives)) (candidateNarrowing sid gs candidate) pid sid (withPermissionCosts extra (laden cost))
+      -- CR 702.103b: the optional costs each candidate's own spell has, read off
+      -- the board it is priced on: a bestowed Boon Satyr has the conspire Raiding
+      -- Schemes gives and not the offspring Zinnia, Valley's Voice does. The
+      -- scenarios boon-satyr-bestowed-under-* prove both.
+      optionalUnder key = Maybe.fromMaybe (optionalAsked key) (Map.lookup key optionalBoards)
+      optionalBoards = Map.fromList (fmap (\key -> (key, optionalAsked key)) (ListUtils.nubOrd (fmap fst offeredCosts)))
+      optionalAsked key = let board = termsBoard key in optionalQuestions (Cost.spellKeywords pid sid board) pid sid board
+      questions = mergedQuestions (fmap (optionalUnder . fst) offeredCosts)
       -- CR 601.2: can the spell be cast for `modes` with exactly `paid` declared,
       -- every slot fillable and no mana ability activated (CR 118.3c)?
       completes modes paid =
@@ -5233,11 +5275,6 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
           aimedHere = xsAiming (Set.fromList (Foldable.toList chosenModes))
           -- Each beside the keyword that offered it, so a gate pricing it reads
           -- the board that candidate makes (proposedFor).
-          -- CR 702.33a/b/c's, CR 702.157a's and CR 702.175a's costs, read ONCE off
-          -- the spell's keywords: the announcement below and the limit it is
-          -- judged against are the same list. Each with how many instances the
-          -- spell holds, so two offspring {2} are two payments (CR 702.175b).
-          optionalOffers = fmap (\keyword -> (keyword, Map.findWithDefault 1 keyword instances)) (Keyword.optionalCosts keywords)
           -- CR 601.2b: a `bare` cast that can be completed for these modes is
           -- asked what leaves it so, and any other is asked about no added mana.
           -- The scenarios wild-evocation-casts-into-the-flood-maw-*,
@@ -5265,7 +5302,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- reason: the candidate costs below and the CR 702.33d stamp read one value.
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-      announcedOptional <- announceOptionalCosts termsBoard chosenModes pid sid keyedCandidates reaching asked gs
+      announcedOptional <- announceOptionalCosts termsBoard (allowsPaid . optionalUnder) chosenModes pid sid keyedCandidates reaching asked gs
       let paid = Maybe.fromMaybe Map.empty announcedOptional
           -- The board each candidate's key and the declarations make, priced
           -- once for the buyback, splice and cost offers below, which all ask it.
@@ -5273,13 +5310,15 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
           pricedBoards = Map.fromList (fmap (\key -> (key, pricedFor key)) (ListUtils.nubOrd (fmap fst offeredCosts)))
           pricedUnder key = Maybe.fromMaybe (pricedFor key) (Map.lookup key pricedBoards)
           kickerWithdrawn = Maybe.isNothing announcedOptional
+          -- The candidates whose spell has every cost declared.
+          payingCandidates = filter (\(key, _) -> allowsPaid (optionalUnder key) paid) keyedCandidates
           -- CR 118.8b: the face's printed optional costs announced so far, each
           -- with how many times it is paid, folded on top of a candidate as the
           -- keywords' are (withOptionalPayments).
           withPrinted sofar cost = Foldable.foldl' (\acc (optional, times) -> Foldable.foldl' Cost.plus acc (List.genericReplicate times (OptionalCost.cost optional))) cost sofar
           withAnnounced sofar = withPrinted sofar . withOptionalPayments paid
           printedAffordable sofar extra =
-            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) keyedCandidates
+            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withAnnounced sofar candidate) extra)) payingCandidates
           -- Asked only where some candidate pays it beside what is already
           -- announced, kicker's posture; one asked nothing holds its place at 0.
           askPrinted announced (index, optional) = case announced of
@@ -5296,7 +5335,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- the keywords' and for their reason, in printed order. It is no kicker
       -- cost, so it stamps nothing CR 702.33d reads: each count is bound
       -- under Binding.optionalCostPaid once the cost is chosen (paidOptional).
-      printedAnswer <- if kickerWithdrawn then pure Nothing else Foldable.foldlM askPrinted (Just []) (zip [0 ..] (Face.optionalCosts face))
+      printedAnswer <- if kickerWithdrawn then pure Nothing else Foldable.foldlM askPrinted (Just []) (zip [0 ..] (CastingCosts.optionalCosts (Face.castingCosts face)))
       let printedPaid = Maybe.fromMaybe [] printedAnswer
           printedWithdrawn = Maybe.isNothing printedAnswer
       --
@@ -5330,7 +5369,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- Collusion's discard), as the Crystal's rulings say.
       let buybackOffer = fmap (\extra -> extra {Cost.Type.mana = fmap (CostAdjustments.Engine.applyAdjustments (PlayerEffect.keywordCostAdjustments KeywordFamily.Buyback pid sid gs)) (Cost.Type.mana extra)}) (Keyword.buybackCost keywords)
           buybackAffordable extra =
-            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) keyedCandidates
+            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withAnnounced printedPaid candidate) extra)) payingCandidates
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
       buybackAnswer <- traverse (\extra -> (,) extra <$> Game.choose (Prompt.ChooseBuyback decider pid sid extra)) (Monad.mfilter (\extra -> not (kickerWithdrawn || printedWithdrawn) && offers extra && buybackAffordable extra) buybackOffer)
@@ -5354,7 +5393,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- is offered, and where one is, the player answers.
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
           spliceAffordable extra =
-            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) keyedCandidates
+            Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (pricedUnder key) (Just chosenModes) Nothing reduced spending narrowing pid sid (Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) extra)) payingCandidates
           spliceOffers = filter (\(_, extra) -> offers extra && spliceAffordable extra) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
       spliced <- if Foldable.null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
@@ -5362,17 +5401,12 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- cast below rather than being repaired.
       let spliceCosts = Maybe.mapMaybe (\y -> lookup y spliceOffers) spliced
           spliceValid = Set.size (Set.fromList spliced) == Foldable.length spliced && Foldable.length spliceCosts == Foldable.length spliced
-      -- CR 702.33a's and CR 702.175a's additional costs are payable ONCE per
-      -- instance (Keyword.paymentLimit), where rule 702.33c's multikicker and
-      -- rule 702.157a's squad state no limit. An answer past a stated limit is
-      -- text the card does not have, so it rejects the cast below rather than
-      -- being clamped -- Prompt.ChooseX's reject-not-repair posture, and for its
-      -- reason.
-      let overKickerLimit =
-            Foldable.any
-              (\(keyword, count) -> let entries = Map.findWithDefault Map.empty keyword paid in maybe False (Foldable.sum entries >) (Keyword.paymentLimit count keyword) || (Keyword.paidPerInstance keyword && maybe False (\each -> Foldable.any (> each) entries) (OptionalCost.limit =<< Keyword.optionalCost keyword)))
-              optionalOffers
-              || Foldable.any (\(optional, times) -> maybe False (times >) (OptionalCost.limit optional)) printedPaid
+      -- A cost paid past the limit it states is text the card does not have, so
+      -- the answer rejects the cast below rather than being clamped --
+      -- Prompt.ChooseX's reject-not-repair posture, and for its reason. A
+      -- keyword's limit (CR 702.33a, 702.175a) is allowsPaid's: past it no
+      -- candidate is payable.
+      let overPrintedLimit = Foldable.any (\(optional, times) -> maybe False (times >) (OptionalCost.limit optional)) printedPaid
           withKicker = withAnnounced printedPaid
           -- CR 702.27a's cost is additional too, so it rides the same fold.
           withBuyback candidate = maybe candidate (Cost.plus candidate) boughtBack
@@ -5424,7 +5458,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
             offered -> offered
           payableOnes =
             fmap fst (filter (\(_, candidate) -> Foldable.any (payableUnder candidate) (wayCosts (permissions (CandidateCost.castAs candidate)))) withFolded)
-      if withdrawn || Foldable.null payableCandidates || overKickerLimit || not spliceValid
+      if withdrawn || Foldable.null payableCandidates || overPrintedLimit || not spliceValid
         then reject
         else do
           -- CR 702.47a's reveal and CR 702.47c's gained text, stamped once the
@@ -5783,7 +5817,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- 601.2f Dismember under Hinata offers both mana routes" proves
                   -- it.
                   let aimedSets = Target.legalSets StackObjectKind.Spell Nothing requirements (Just pid) False announcedX sid slots announcedBoard
-                      gatheredFor targets = CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments announcedSpell (Cost.announcedRecords announcedAtX) targets pid sid announcedBoard)
+                      gatheredFor targets = CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments announcedSpell announcedAtX targets pid sid announcedBoard)
                       gathered = gatheredFor Map.empty
                       -- Merged by value: aimings counting alike total alike. The
                       -- empty aiming is among them only where every slot may take
@@ -5954,7 +5988,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                           pricedGs <- State.get
                           -- CR 601.2c's targets are fixed by now, so an adjustment
                           -- reading them (Bury in Books, Hinata) is asked here.
-                          (adjustments, chosenTotal) <- Cost.announceTotal confinement (Maybe.fromMaybe 0 mAmount) pid sid pricedGs announcedCost (CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments (Cost.asSpellProjected pid sid pricedGs) (Cost.announcedRecords announcedCost) chosen pid sid pricedGs))
+                          (adjustments, chosenTotal) <- Cost.announceTotal confinement (Maybe.fromMaybe 0 mAmount) pid sid pricedGs announcedCost (CostAdjustments.Engine.plusReductions chosenReductions (Cost.spellAdjustments (Cost.asSpellProjected pid sid pricedGs) announcedCost {Cost.Type.mana = Cost.Type.mana announcedAtX} chosen pid sid pricedGs))
                           -- CR 601.2f's "plus all additional costs", gathered NOW
                           -- that the targets are fixed, where `gathered` at CR
                           -- 601.2b above could not see them: a component read off

@@ -82,6 +82,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChosenAhead as ChosenAhead
@@ -531,7 +532,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
               | Just payment <- CastOffer.payingManaValue offer = Just (CandidateCost.plain (CastOffer.offeredBy offer) (Cost.permissionCost (PermissionCost.PayManaValue payment) priced))
               -- What a keyword offers is lent only where the card does not print
               -- it, which Cost.lentBy reads off the keyword.
-              | otherwise = fmap (\c -> (CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> Face.additionalCosts priced})) {CandidateCost.stated = if Maybe.isNothing (CastOffer.offeredBy offer) then Cost.Type.components c else []}) (CastOffer.payingInstead offer >>= insteadOn board priced)
+              | otherwise = fmap (\c -> (CandidateCost.plain (CastOffer.offeredBy offer) (c {Cost.Type.components = Cost.Type.components c <> CastingCosts.additionalCosts (Face.castingCosts priced)})) {CandidateCost.stated = if Maybe.isNothing (CastOffer.offeredBy offer) then Cost.Type.components c else []}) (CastOffer.payingInstead offer >>= insteadOn board priced)
             appliedOn board priced = fmap (Cost.withSpendRules priced) . Foldable.concatMap (Cost.withOptionalAdditions caster oid board) . Foldable.concatMap (Cost.withOffering (Map.keysSet (Cost.spellKeywords caster oid board)) caster oid board) $ Foldable.concatMap (Cost.choiceVariants priced) (Maybe.maybeToList (appliedOne board priced))
             applied =
               appliedOn proposed (pricedOn proposed)
@@ -616,7 +617,7 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
                 -- Cost.plusComponents, the funnel Cast.payableCostAt measures
                 -- through. Parun.InvestigateSpec's "CR 118.8c an additional cost
                 -- another effect applies excuses the cast too" proves it.
-                let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) (Cost.announcedRecords cost) Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
+                let excused = Foldable.any ((\cost -> Cost.statesHiddenQuality (Cost.plusComponents (Cost.spellAdjustments (Cost.asSpellProjected caster oid proposed) cost Map.empty caster oid proposed) cost)) . CandidateCost.cost) candidates
                  in Just (oid, name, facing, candidates, excused, admitsAtValue, Cast.announcementNarrows caster oid candidates proposed)
               else Nothing
       -- EVERY object the reference names, each contributing one entry per

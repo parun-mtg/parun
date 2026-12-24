@@ -14,6 +14,7 @@ import qualified Parun.Codec.FacingSpec
 import qualified Parun.Codec.FightSpec
 import qualified Parun.Codec.FilterPerspectiveSpec
 import qualified Parun.Codec.FilterSpec
+import qualified Parun.Codec.FlashPermissionSpec
 import qualified Parun.Codec.FlipCoinSpec
 import qualified Parun.Codec.FlipCountSpec
 import qualified Parun.Codec.FlipOutcomeSpec
@@ -57,6 +58,7 @@ import qualified Parun.Codec.HappeningSpec
 import qualified Parun.Codec.HexproofExemptionSpec
 import qualified Parun.Codec.HiddenZoneSpec
 import qualified Parun.Codec.HolderSpec
+import qualified Parun.Codec.HoldsBoundSpec
 import qualified Parun.Codec.HopSpec
 import qualified Parun.Codec.HostOfBoundSpec
 import qualified Parun.Codec.HybridSpec
@@ -141,6 +143,8 @@ import qualified Parun.Spec as Spec
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
 spec s = do
+  Parun.Codec.FlashPermissionSpec.spec s
+  Parun.Codec.HoldsBoundSpec.spec s
   Parun.Codec.KindStepSpec.spec s
   Parun.Codec.LeavesTriggerSpec.spec s
   Parun.Codec.LeavingPermanentSpec.spec s

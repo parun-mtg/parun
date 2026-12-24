@@ -22,7 +22,6 @@ import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Affected as Affected
-import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.AttachRestriction as AttachRestriction
 import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackRequirement as AttackRequirement
@@ -30,6 +29,7 @@ import qualified Parun.Types.BlockCost as BlockCost
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CharacteristicColors as CharacteristicColors
@@ -39,9 +39,6 @@ import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Types.Copyability as Copyability
 import qualified Parun.Types.Cost as Cost
-import qualified Parun.Types.CostChoice as CostChoice
-import qualified Parun.Types.CostComponent as CostComponent
-import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterRestriction as CounterRestriction
 import qualified Parun.Types.Counterability as Counterability
@@ -63,7 +60,6 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.ObjectRestriction as ObjectRestriction
-import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
@@ -370,47 +366,8 @@ data Face card = MkFace
     -- Sparks). Seeds ProjectedCharacteristics.copyability, as counterability
     -- above does.
     copyability :: Copyability.Copyability,
-    -- | CR 118.8: this face's printed additional costs, paid at the same time as
-    -- the spell's mana cost (Village Rites). Read off the card, or the copy
-    -- stamp's values where it carries one (Game.castingFaceOf), as the spell
-    -- states it on the stack (Parun.Engine.Projection.View.faceAsCast). CR 118.8d: this does not
-    -- change the card's mana cost, so 'manaCost' above and every reader of mana
-    -- value is unaffected.
-    --
-    -- CR 118.8c reads these through Parun.Engine.Cost.statesHiddenQuality, which is
-    -- why a cost naming cards of a stated quality in a hidden zone (Magmatic
-    -- Insight's discarded land) excuses a cast an effect instructs "if able".
-    --
-    -- MANDATORY, every one of them: an additional cost whose payment offers the
-    -- caster a choice, or one that pays mana, rides 'additionalCostChoices'
-    -- below, and an optional one paid a counted number of times
-    -- 'optionalCosts'.
-    additionalCosts :: [CostComponent.CostComponent Keyword.Keyword],
-    -- | CR 118.8 / 601.2b: this face's printed additional costs whose payment
-    -- offers the caster a CHOICE -- Caustic Exhale's "behold a Dragon or pay
-    -- {1}". Read off the card beside 'additionalCosts' above and for its
-    -- reasons.
-    --
-    -- A SECOND field rather than a shape on the one above, because an option can
-    -- be MANA: CR 601.2f splits a cost into a mana part and the non-mana
-    -- components, a CostComponent is the second half alone, and "or pay {1}" is
-    -- the first. Parun.Types.CostChoice carries the argument, and it is why a
-    -- MANDATORY additional cost paying mana is a choice of one option here --
-    -- Water Whip's "waterbend {5}" (CR 701.67b).
-    --
-    -- Every option applies on top of whichever candidate cost the caster
-    -- announced, exactly as 'additionalCosts' does (CR 118.9d), which is why
-    -- Parun.Engine.Cost.candidateCostsGiven expands the whole candidate list
-    -- rather than the printed cost alone.
-    additionalCostChoices :: [CostChoice.CostChoice],
-    -- | CR 118.8b / 601.2b: this face's printed optional additional costs
-    -- announced as a count -- Taste of Paradise's "you may pay {1}{G} any
-    -- number of times", Undergrowth's "you may pay {2}{R}". Parun.Engine.Cast
-    -- binds each count under Binding.optionalCostPaid, which "for each
-    -- additional {1}{G} you paid" and "if this spell's additional cost was
-    -- paid" read; no keyword offers them, so they never make a spell kicked
-    -- (CR 702.33d).
-    optionalCosts :: [OptionalCost.OptionalCost],
+    -- | CR 118.8 / 118.9 / 601.2f: what its text says about its own cost to cast.
+    castingCosts :: CastingCosts.CastingCosts,
     -- | CR 700.2h: the additional cost printed before a mode's effect, keyed by
     -- that mode's index into 'spell' -- CR 702.172a's spree and CR 702.183a's
     -- tiered are the two keywords that print them. Absent for a mode that lists
@@ -419,7 +376,7 @@ data Face card = MkFace
     -- On the FACE and not on Parun.Types.Mode, because rule 700.2h scopes itself
     -- to modal SPELLS: the same Mode type carries an activated or triggered
     -- ability's modes, where no such cost can be printed, and this is cast-time
-    -- cost data of the additionalCosts family above. Paid at CR 601.2f-h with
+    -- cost data of the castingCosts family above. Paid at CR 601.2f-h with
     -- them, once the modes are announced -- Parun.Engine.Cast.modeCostTotal, which
     -- charges a mode chosen twice twice (CR 700.2d).
     --
@@ -499,54 +456,6 @@ data Face card = MkFace
     -- Unprinted: a spell whose targets or effects read the chosen player;
     -- Parun.CardSpec's "no dangling or unused slots" refuses the slot there.
     chosenPlayer :: Maybe PlayerSlot.PlayerSlot,
-    -- | CR 118.9: this face's printed alternative costs, which its controller MAY
-    -- pay rather than the spell's mana cost (Fireblast). CR 118.9c: this does not
-    -- change the card's mana cost.
-    --
-    -- A LIST because a card may print more than one, not because more than one may
-    -- be paid: CR 118.9a applies only one alternative cost to any one spell, which
-    -- is what makes Parun.Engine.Cost.costsFor's list a list of CANDIDATES the
-    -- caster picks from. Each carries its OWN mana part, which is how CR 118.6a's
-    -- second sentence falls out of the shape -- Fireblast's is Just [], a real,
-    -- taxable {0}, not Nothing, and Asmoranomardicadaistinaculdacar pays a {B/R}
-    -- for a printed cost that is Nothing.
-    --
-    -- Printed-only, and deliberately so: an effect that APPLIES an alternative
-    -- cost to a spell carries it elsewhere -- one-shot in Parun.Types.CastOffer,
-    -- standing in Parun.Types.PlayerEffect's PayRatherThanManaCost --
-    -- and one that GRANTS the card one rides the projection
-    -- (ProjectedCharacteristics.grantedAlternativeCosts, Mine Security), and
-    -- Parun.Engine.Cost.candidateCostsFor offers them all side by side. CR
-    -- 118.9 is about SPELLS, so this lives on a face and never on
-    -- ActivatedAbility -- a rules fact, not an elision.
-    --
-    -- An ability (CR 113.6d), so Parun.Engine.Cost.candidateCostsGiven offers
-    -- none once a layer-6 wipe is in force on the card where it lies (CR
-    -- 613.1f).
-    --
-    -- CONDITIONED only where the card states a condition (CR 611.3a), which is
-    -- Parun.Types.AlternativeCost's own field. Rule 702.34a's flashback cost is
-    -- still deliberately NOT one of these: its gate is a ZONE rather than a
-    -- condition over game state, so it rides its keyword and
-    -- Parun.Engine.Cost.costsFor offers it by zone.
-    alternativeCosts :: [AlternativeCost.AlternativeCost],
-    -- | CR 601.2f / 113.6d: this face's printed reductions of ITS OWN cost to
-    -- cast -- Thrasta, Tempest's Roar's "This spell costs {3} less to cast for
-    -- each other spell cast this turn". Parun.Types.CostReduction argues why
-    -- playerAbilities below cannot hold one.
-    --
-    -- The third member of the additionalCosts/alternativeCosts family above, and
-    -- read the way they are: straight off the card or its copy stamp
-    -- (Game.castingFaceOf), and dropped when a layer-6 wipe is in force on the
-    -- object (CR 113.6d, 613.1f). A GRANTED one is read off the projection
-    -- instead (ProjectedCharacteristics.grantedCostReductions).
-    -- Parun.Engine.Cost.selfReductions is the one reader, and it folds both in
-    -- alongside the CR 613.11 reductions other permanents generate, so CR
-    -- 601.2f's "minus all cost reductions" is applied once over all of them.
-    --
-    -- A LIST because nothing in CR 601.2f caps how many such lines a face may
-    -- print; every one of them applies (Edgewalker's ruling, one type over).
-    costReductions :: [CostReduction.CostReduction],
     -- | CR 604.1/604.2 / 611.1: this face's printed PLAYER and RULES-modifying
     -- static abilities (Rule of Law, Thalia, Sapphire Medallion, Reliquary Tower).
     -- The sibling of staticAbilities on the axis CR 613.10/613.11 put OUTSIDE the

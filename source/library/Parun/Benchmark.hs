@@ -565,6 +565,12 @@ main = do
   alarm <- fetchOrThrow registry "Intruder Alarm"
   gond <- fetchOrThrow registry "Presence of Gond"
   bears <- fetchOrThrow registry "Grizzly Bears"
+  ironworks <- fetchOrThrow registry "Krark-Clan Ironworks"
+  stone <- fetchOrThrow registry "Mind Stone"
+  sphere <- fetchOrThrow registry "Damping Sphere"
+  ashnod <- fetchOrThrow registry "Ashnod's Altar"
+  magus <- fetchOrThrow registry "Magus of the Moon"
+  tropical <- fetchOrThrow registry "Tropical Island"
   Harness.defaultMain
     config
     [ Harness.whnf "playouts random 8" (playouts reference decided Playout.Random) 8,
@@ -643,6 +649,12 @@ main = do
       Harness.whnf "legal actions 4 signet plain" (legalActionCountOf [shade, swamp, signet] []) 4,
       Harness.whnf "legal actions 8 signet plain" (legalActionCountOf [shade, swamp, signet] []) 8,
       Harness.whnf "legal actions 40 signet plain" (legalActionCountOf [shade, swamp, signet] []) 40,
+      -- #15224: an unpayable {B} beside a sacrifice for mana, which
+      -- Cost.madeFirst walks where what it could take holds a source back: no
+      -- such permanent, one, and one whose loss changes what every land makes.
+      Harness.whnf "legal actions 4 outlet" (legalActionCountOf [shade, mountain, ironworks, stone] []) 4,
+      Harness.whnf "legal actions 4 outlet sphere" (legalActionCountOf [shade, mountain, ironworks, sphere] []) 4,
+      Harness.whnf "legal actions 4 outlet magus" (legalActionCountOf [shade, tropical, ashnod, magus] []) 4,
       -- A jointly judged mode: Simic Guildmage's "another target creature with
       -- the same controller", beside two Forests apiece.
       Harness.whnf "legal actions 40 joint modes" (legalActionCountOf [guildmage, forest, forest] []) 40,

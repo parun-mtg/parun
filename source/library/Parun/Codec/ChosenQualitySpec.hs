@@ -23,6 +23,7 @@ import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -89,25 +90,25 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.PlaneswalkerType [] Nothing)
+      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.PlaneswalkerType))
       " {\"type\":\"Subtype\",\"value\":{\"family\":\"PlaneswalkerType\"}} "
   Spec.it s "Subtype among a printed list (Eclipsed Realms)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [] (Just (Subtype.Elf :| [Subtype.Goblin])))
+      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.among = Just (Subtype.Elf :| [Subtype.Goblin])})
       " {\"type\":\"Subtype\",\"value\":{\"among\":[\"Elf\",\"Goblin\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype other than the listed ones (Imagecrafter)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.CreatureType [Subtype.Wall] Nothing)
+      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.CreatureType) {SubtypeChoice.except = [Subtype.Wall]})
       " {\"type\":\"Subtype\",\"value\":{\"except\":[\"Wall\"],\"family\":\"CreatureType\"}} "
   Spec.it s "Subtype second and distinct (Illusionary Terrain)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.Subtype ChoiceOrdinal.Second ChoiceDistinct.Distinct SubtypeFamily.BasicLandType [] Nothing)
+      (ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType) {SubtypeChoice.ordinal = ChoiceOrdinal.Second, SubtypeChoice.distinct = ChoiceDistinct.Distinct})
       " {\"type\":\"Subtype\",\"value\":{\"distinct\":\"Distinct\",\"family\":\"BasicLandType\",\"ordinal\":\"Second\"}} "
   Spec.it s "CardType (Umori, the Collector)" $
     CommonSpec.assertCodec

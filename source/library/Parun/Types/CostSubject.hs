@@ -17,7 +17,7 @@ data CostSubject
     Activations (ActivationCriteria.ActivationCriteria Keyword.Keyword)
   | -- | CR 116.2: paying the cost of this special action.
     SpecialActions CostedSpecialAction.CostedSpecialAction
-  | -- | CR 601.2f: the cost this keyword of a spell being cast offers (Memory
-    -- Crystal's buyback costs).
+  | -- | CR 601.2f / 602.2b: the cost this keyword offers, and no other part of
+    -- the total (Memory Crystal's buyback costs, Auriok Steelshaper's equip).
     KeywordCosts KeywordFamily.KeywordFamily
   deriving (Eq, Ord, Show)

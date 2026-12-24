@@ -99,6 +99,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOffer as CastOffer
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
@@ -301,6 +302,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
@@ -1686,7 +1688,7 @@ chosenValueCounts admitted answers tag card
   | otherwise =
       let total keep pairs = Foldable.sum (fmap (\(_, f) -> filterAtoms tag f) (filter (keep . fst) pairs))
           spellPairs = CardSpec.modalFilters (Face.spell (CardSpec.surveyedFace card))
-          paying = filter (Foldable.any (\family -> answers (ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat family [] Nothing)) . Behold.chosenType) (castBeholds (CardSpec.surveyedFace card))
+          paying = filter (Foldable.any (answers . ChosenQuality.Subtype . SubtypeChoice.plain) . Behold.chosenType) (castBeholds (CardSpec.surveyedFace card))
           untargeted modal = modal {Modal.modes = fmap (\mode -> Mode.MkMode (Mode.clauses mode) Map.empty) (Modal.modes modal)}
           answered =
             if Foldable.null paying
@@ -1718,7 +1720,7 @@ enteringChoice answers replacement = case replacement of
 castBeholds :: Face.Face Card.Type.Card -> [Behold.Behold Keyword.Keyword]
 castBeholds face =
   do
-    CostComponent.Behold behold <- Face.additionalCosts face <> Foldable.concatMap (Foldable.concatMap Cost.Type.components . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices face)
+    CostComponent.Behold behold <- CastingCosts.additionalCosts (Face.castingCosts face) <> Foldable.concatMap (Foldable.concatMap Cost.Type.components . NonEmpty.toList . CostChoice.unwrap) (CastingCosts.additionalCostChoices (Face.castingCosts face))
     pure behold
 
 -- The filters a spell's mode reads after its first `Effect.ChooseQuality q`
@@ -3022,7 +3024,7 @@ castOnlySpendRuleOffends face =
       spendRule restriction = case restriction of
         CastingRestriction.SpendOnly _ -> True
         _ -> False
-   in go (CardSpec.encodeFace face {Face.alternativeCosts = [], Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
+   in go (CardSpec.encodeFace face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.alternativeCosts = []}, Face.castingRestrictions = filter (not . spendRule) (Face.castingRestrictions face)})
 
 -- A face asking about mana from a supertype, subtype or card type
 -- Parun.Engine.Production.productionTagsGiven never stamps, which would answer 0
@@ -3246,7 +3248,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     charmaw <- S.printingOf s registry "Obsidian Charmaw"
     let own = S.combinedFace charmaw
         colorless = Filter.Type.CouldProduceTypeOf (ProducedType.OfType ManaType.Colorless)
-        aimed = own {Face.costReductions = fmap (\reduction -> reduction {CostReduction.whichTargets = Just colorless}) (Face.costReductions own)}
+        aimed = own {Face.castingCosts = (Face.castingCosts own) {CastingCosts.costReductions = fmap (\reduction -> reduction {CostReduction.whichTargets = Just colorless}) (CastingCosts.costReductions (Face.castingCosts own))}}
     Spec.assertEqWith s "a reduction's target test is counted outside" (couldProduceTypeOfCounts (CardSpec.survey aimed)) (1, 1)
   -- CR 201.4's chosen name is CR 701.3a's atom in nearly the same frame:
   -- answerable only where the resolution's own context is built
@@ -5140,10 +5142,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let sacrificing = [CostComponent.Sacrifice (Sacrifice.MkSacrifice (ObjectCount.Exactly (CostAmount.Fixed 1)) buried Set.empty)]
         sacrificeCost = Cost.Type.MkCost (Just (ManaCost.MkManaCost [])) sacrificing
         -- CR 601.2f, paid as the cast is announced -- after CR 601.2c.
-        added = base {Face.additionalCosts = sacrificing}
+        added = base {Face.castingCosts = (Face.castingCosts base) {CastingCosts.additionalCosts = sacrificing}}
         -- CR 118.9, the cost half only -- the CR 604.2 condition an alternative
         -- may carry is a separate question and is not tagged with it.
-        alternatively = base {Face.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing sacrificeCost Nothing]}
+        alternatively = base {Face.castingCosts = (Face.castingCosts base) {CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing sacrificeCost Nothing]}}
         -- CR 602.2b, paid as the ability is activated -- after CR 601.2c too.
         activating = base {Face.activatedAbilities = [ActivatedAbility.MkActivatedAbility sacrificeCost [] [] Nothing (spellOf []) [] (Activator.Related PlayerRelation.You) Nothing Nothing Nothing Copyability.Copyable Nothing]}
         -- CR 116.2d: a special action uses no stack (CR 116.1), so no
@@ -7170,7 +7172,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.Behold behold -> CostComponent.Behold behold {Behold.chosenType = Nothing}
           other -> other
         untypedCost cost = cost {Cost.Type.components = fmap untyped (Cost.Type.components cost)}
-        stripped = (S.combinedFace reunion) {Face.additionalCostChoices = fmap (CostChoice.MkCostChoice . fmap untypedCost . CostChoice.unwrap) (Face.additionalCostChoices (S.combinedFace reunion))}
+        costs = Face.castingCosts (S.combinedFace reunion)
+        stripped = (S.combinedFace reunion) {Face.castingCosts = costs {CastingCosts.additionalCostChoices = fmap (CostChoice.MkCostChoice . fmap untypedCost . CostChoice.unwrap) (CastingCosts.additionalCostChoices costs)}}
     Spec.assertEqWith s "a behold cost choosing no type answers nothing" (hasChosenSubtypeCounts (CardSpec.survey stripped)) (0, 3)
     -- Only a BARE granted card-type quality is baked: the same grant buried
     -- in an And is read off the host and rejected.
@@ -7251,7 +7254,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         scrying f = Effect.Scry (PlayerQuantity.MkPlayerQuantity (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) f Aggregation.Members)))
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
-        (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype ChoiceOrdinal.First ChoiceDistinct.MayRepeat SubtypeFamily.BasicLandType [] Nothing, hasChosenSubtypeCounts, hasChosenSubtypeTag),
+        (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
         (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]
       $ \(atom, quality, counts, tag) -> do

@@ -21,7 +21,6 @@ import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.ActivatedAbility as ActivatedAbility
 import qualified Parun.Codec.ActivationProhibition as ActivationProhibition
 import qualified Parun.Codec.Affected as Affected
-import qualified Parun.Codec.AlternativeCost as AlternativeCost
 import qualified Parun.Codec.AttachRestriction as AttachRestriction
 import qualified Parun.Codec.AttackCost as AttackCost
 import qualified Parun.Codec.AttackRequirement as AttackRequirement
@@ -29,6 +28,7 @@ import qualified Parun.Codec.BlockCost as BlockCost
 import qualified Parun.Codec.BlockPermission as BlockPermission
 import qualified Parun.Codec.BlockRequirement as BlockRequirement
 import qualified Parun.Codec.CardName as CardName
+import qualified Parun.Codec.CastingCosts as CastingCosts
 import qualified Parun.Codec.CastingPermission as CastingPermission
 import qualified Parun.Codec.CastingRestriction as CastingRestriction
 import qualified Parun.Codec.CharacteristicColors as CharacteristicColors
@@ -38,9 +38,6 @@ import qualified Parun.Codec.CombatRestriction as CombatRestriction
 import qualified Parun.Codec.CommanderDeckRule as CommanderDeckRule
 import qualified Parun.Codec.Copyability as Copyability
 import qualified Parun.Codec.Cost as Cost
-import qualified Parun.Codec.CostChoice as CostChoice
-import qualified Parun.Codec.CostComponent as CostComponent
-import qualified Parun.Codec.CostReduction as CostReduction
 import qualified Parun.Codec.CounterLimit as CounterLimit
 import qualified Parun.Codec.CounterRestriction as CounterRestriction
 import qualified Parun.Codec.Counterability as Counterability
@@ -59,7 +56,6 @@ import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.Modal as Modal
 import qualified Parun.Codec.ModeIndex as ModeIndex
 import qualified Parun.Codec.ObjectRestriction as ObjectRestriction
-import qualified Parun.Codec.OptionalCost as OptionalCost
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
 import qualified Parun.Codec.PlayerSlot as PlayerSlot
 import qualified Parun.Codec.PlayerStaticAbility as PlayerStaticAbility
@@ -181,14 +177,7 @@ codec cardCodec =
       <*> Fields.defaulted "counterability" Counterability.Type.Counterable Counterability.codec Face.counterability
       -- CR 113.6g: Copyable is the absence of a card stating it can't be copied.
       <*> Fields.defaulted "copyability" Copyability.Type.Copyable Copyability.codec Face.copyability
-      <*> Fields.defaulted "additionalCosts" [] (Common.list (CostComponent.codec Keyword.codec)) Face.additionalCosts
-      -- CR 118.8 / 601.2b: an additional cost whose payment offers the caster a
-      -- choice, each option a whole Cost because an option can be mana
-      -- (Parun.Types.CostChoice).
-      <*> Fields.defaulted "additionalCostChoices" [] (Common.list CostChoice.codec) Face.additionalCostChoices
-      -- CR 118.8b: an optional additional cost the face prints, paid up to its
-      -- limit (Parun.Types.OptionalCost).
-      <*> Fields.defaulted "optionalCosts" [] (Common.list OptionalCost.codec) Face.optionalCosts
+      <*> Fields.contramap Face.castingCosts CastingCosts.fields
       -- CR 700.2h: the cost printed before a mode's effect, keyed by that mode's
       -- index into `spell` -- an object rather than an array so a card lists only
       -- the modes that print one (Parun.Types.Face).
@@ -204,10 +193,6 @@ codec cardCodec =
       -- CR 107.3c: the X the face's text defines, and the player chosen before it.
       <*> Fields.defaulted "definedX" Nothing (Common.maybe Quantity.codec) Face.definedX
       <*> Fields.defaulted "chosenPlayer" Nothing (Common.maybe PlayerSlot.codec) Face.chosenPlayer
-      <*> Fields.defaulted "alternativeCosts" [] (Common.list AlternativeCost.codec) Face.alternativeCosts
-      -- CR 601.2f: the reductions this face applies to its own cost to cast
-      -- (Parun.Types.CostReduction).
-      <*> Fields.defaulted "costReductions" [] (Common.list CostReduction.codec) Face.costReductions
       <*> Fields.defaulted "playerAbilities" [] (Common.list PlayerStaticAbility.codec) Face.playerAbilities
       <*> Fields.defaulted "blockRequirements" [] (Common.list BlockRequirement.codec) Face.blockRequirements
       <*> Fields.defaulted "blockPermissions" [] (Common.list BlockPermission.codec) Face.blockPermissions

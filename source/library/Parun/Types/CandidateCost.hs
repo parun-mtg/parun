@@ -74,7 +74,7 @@ data CandidateCost = MkCandidateCost
     -- carrying CastingPermission.CastAsThoughItHadFlash offers.
     arms :: Maybe AbilityName.AbilityName,
     -- | CR 118.9 / 601.2b: which of the face's PRINTED alternative costs this
-    -- candidate is, by index into Face.alternativeCosts; Nothing for every other
+    -- candidate is, by index into CastingCosts.alternativeCosts; Nothing for every other
     -- candidate, a granted alternative included. Parun.Engine.Cast binds it under
     -- Binding.printedAlternativeCost, Baleful Mastery's "if the {1}{B} cost was
     -- paid".
@@ -103,7 +103,7 @@ data CandidateCost = MkCandidateCost
     -- is on the stack; Nothing otherwise.
     instanced :: Maybe KeywordInstance.KeywordInstance,
     -- | CR 118.8 / 601.2b: which option of each of the face's printed cost
-    -- choices this candidate pays, by index, in Face.additionalCostChoices'
+    -- choices this candidate pays, by index, in CastingCosts.additionalCostChoices'
     -- order. Parun.Engine.Cast binds each under Binding.additionalCostChosen.
     printedChoices :: [Natural.Natural],
     -- | CR 719.3: the inset frame this candidate casts the card as a prototyped

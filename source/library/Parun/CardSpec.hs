@@ -166,6 +166,7 @@ import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CastsCounted as CastsCounted
@@ -734,17 +735,13 @@ vanillaFace name typeLine =
       Face.openingHandActions = [],
       Face.gameStartActions = [],
       Face.specialActions = [],
-      Face.additionalCosts = [],
-      Face.additionalCostChoices = [],
-      Face.optionalCosts = [],
+      Face.castingCosts = CastingCosts.none,
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
       Face.definedX = Nothing,
       Face.chosenPlayer = Nothing,
-      Face.alternativeCosts = [],
-      Face.costReductions = [],
       Face.enchant = [],
       Face.counterability = Counterability.Counterable,
       Face.copyability = Copyability.Copyable
@@ -1510,7 +1507,7 @@ removesCountersAsCost =
 -- does. No printing puts an X in one.
 spellCostsOf :: Face.Face Card.Type.Card -> [Cost.Type.Cost Keyword.Keyword]
 spellCostsOf face =
-  (Cost.Type.MkCost (Face.manaCost face) (Face.additionalCosts face) : fmap AlternativeCost.cost (Face.alternativeCosts face))
+  (Cost.Type.MkCost (Face.manaCost face) (CastingCosts.additionalCosts (Face.castingCosts face)) : fmap AlternativeCost.cost (CastingCosts.alternativeCosts (Face.castingCosts face)))
     -- A keyword's alternative cost is the spell's too (CR 601.2b): Lantern
     -- Flare's cleave {X}{R}{W} declares the X its cleaved clause reads.
     <> fmap snd (KeywordEngine.plainAlternativeCosts (Face.keywordSet face))
@@ -1530,12 +1527,12 @@ spellCostsOf face =
     -- An optional additional cost too (CR 107.3a, 601.2b): Thieving
     -- Skydiver's kicker {X} declares the X its enters trigger reads.
     <> Maybe.mapMaybe (fmap OptionalCost.cost . KeywordEngine.optionalCost) (Set.toList (Face.keywordSet face))
-    <> fmap OptionalCost.cost (Face.optionalCosts face)
+    <> fmap OptionalCost.cost (CastingCosts.optionalCosts (Face.castingCosts face))
     <> Map.elems (Face.modeCosts face)
     -- CR 118.8's choice costs, each option on its own: they are additional costs
     -- of the same CR 601.2f total, so an X in one binds Binding.variableX as
     -- any other does (Waterbender's Restoration's "waterbend {X}").
-    <> Foldable.concatMap (NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices face)
+    <> Foldable.concatMap (NonEmpty.toList . CostChoice.unwrap) (CastingCosts.additionalCostChoices (Face.castingCosts face))
 
 -- The morph and disguise costs CR 702.37e and CR 702.168d turn the permanent face
 -- up for, whose X CR 702.37f and CR 702.168e hand to the permanent's
@@ -2541,7 +2538,7 @@ cardSplitsIndexedCosts :: Card.Type.Card -> Bool
 cardSplitsIndexedCosts card =
   let onBoth none = Foldable.length (filter (not . none) (Foldable.toList (Card.Type.faces card))) > 1
    in Card.Type.layout card == Layout.Split
-        && (onBoth (Foldable.null . Face.optionalCosts) || onBoth (Foldable.null . Face.additionalCostChoices))
+        && (onBoth (Foldable.null . CastingCosts.optionalCosts . Face.castingCosts) || onBoth (Foldable.null . CastingCosts.additionalCostChoices . Face.castingCosts))
 
 -- Unprinted: a cast limit counted from now anywhere but a resolution's "this
 -- turn" (CR 611.2a), or one card data bakes itself. Only a resolution begins
@@ -4039,7 +4036,7 @@ insteadFilters instead = case instead of
 -- CR 118.9: an alternative cost reaches a Filter through its components, as any
 -- Cost does, and through the Condition CR 604.2 may gate it with.
 --
--- The COST half is Unframed for Face.additionalCosts' reason: CR 118.9's
+-- The COST half is Unframed for CastingCosts.additionalCosts' reason: CR 118.9's
 -- alternative is paid at CR 601.2h, after CR 601.2c's targets exist, and
 -- Parun.Engine.Cost.pay reads them (Cost.announcedSlots). It was
 -- SlotlessCostFramed between #2883 and #2924. The CONDITION half is a separate
@@ -7158,14 +7155,14 @@ cardFilters card =
         -- targets, and Parun.Engine.Cost.pay reads them off the spell
         -- (Cost.announcedSlots), so a slot read here is answered -- Unframed's
         -- promise, kept. SlotlessCostFramed says which cost positions are not.
-        <> Foldable.concatMap (unframed . costComponentFilters) (Face.additionalCosts card)
+        <> Foldable.concatMap (unframed . costComponentFilters) (CastingCosts.additionalCosts (Face.castingCosts card))
         <> Foldable.concatMap (unframed . costComponentFilters) (Foldable.concatMap castingPermissionCosts (Face.castingPermissions card))
         -- CR 118.8's other carrier, Unframed for the line above's reason: a
         -- choice's options are paid at CR 601.2h like the components beside
         -- them, and each option is a whole Cost.
-        <> Foldable.concatMap (unframed . Foldable.concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (Face.additionalCostChoices card)
-        <> Foldable.concatMap (unframed . costFilters . OptionalCost.cost) (Face.optionalCosts card)
-        <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (Face.alternativeCosts card)
+        <> Foldable.concatMap (unframed . Foldable.concatMap costFilters . NonEmpty.toList . CostChoice.unwrap) (CastingCosts.additionalCostChoices (Face.castingCosts card))
+        <> Foldable.concatMap (unframed . costFilters . OptionalCost.cost) (CastingCosts.optionalCosts (Face.castingCosts card))
+        <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (CastingCosts.alternativeCosts (Face.castingCosts card))
         -- CR 601.3's rider, Unframed for activatedAbilityFilters' CR 602.5 reason:
         -- the cast gate reads no announcement.
         <> Foldable.concatMap (Foldable.concatMap conditionFilters . castingRestrictionConditions) (Face.castingRestrictions card)
@@ -7212,7 +7209,7 @@ cardFilters card =
     <> Foldable.concatMap (frame StandingHostFramed . Foldable.concatMap conditionFilters . Maybe.maybeToList . PlayerStaticAbility.condition) (grantedPlayerAbilities card)
     <> Foldable.concatMap (fmap ((,) PlayerEffectFramed) . playerEffectFilters . PlayerStaticAbility.effect) (grantedPlayerAbilities card)
     -- A spell's reductions of its own cost, printed and granted alike.
-    <> Foldable.concatMap selfReductionFilters (Face.costReductions card <> grantedCostReductions card)
+    <> Foldable.concatMap selfReductionFilters (CastingCosts.costReductions (Face.castingCosts card) <> grantedCostReductions card)
     -- A granted alternative cost, Unframed for the printed one's reason.
     <> Foldable.concatMap (frame Unframed . alternativeCostFilters) (grantedAlternativeCosts card)
     <> Foldable.concatMap triggeredAbilityFilters (Face.triggeredAbilities card)
@@ -7543,11 +7540,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         --     alternative cost: Parun.Engine.Cast binds it for a spell cast for
         --     one, so Baleful Mastery's "if the {1}{B} cost was paid" is an
         --     ordinary Quantity.WasBound read.
-        --   * Binding.optionalCostPaid at each index into Face.optionalCosts:
+        --   * Binding.optionalCostPaid at each index into CastingCosts.optionalCosts:
         --     Parun.Engine.Cast binds every one, so Taste of Paradise's "for
         --     each additional {1}{G} you paid" is an ordinary slot read.
         --   * Binding.additionalCostChosen at each index into
-        --     Face.additionalCostChoices, for the same reason: Lethal
+        --     CastingCosts.additionalCostChoices, for the same reason: Lethal
         --     Throwdown's "if the modified creature was sacrificed".
         --   * Binding.modeChooser, and only when the face names a chooser other
         --     than its caster (Face.modeChooser): Parun.Engine.Cast stamps CR
@@ -7589,11 +7586,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
                   then Set.singleton Binding.modeChooser
                   else Set.empty
               alternative =
-                if Foldable.null (Face.alternativeCosts card)
+                if Foldable.null (CastingCosts.alternativeCosts (Face.castingCosts card))
                   then Set.empty
                   else Set.singleton Binding.printedAlternativeCost
-              optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (Face.optionalCosts card))
-              choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (Face.additionalCostChoices card))
+              optional = Set.fromList (zipWith const (fmap Binding.optionalCostPaid [0 ..]) (CastingCosts.optionalCosts (Face.castingCosts card)))
+              choices = Set.fromList (zipWith const (fmap Binding.additionalCostChosen [0 ..]) (CastingCosts.additionalCostChoices (Face.castingCosts card)))
            in modalSlotsOffend (armedReads card) (Set.unions [Set.fromList [Binding.you, Binding.triggerSource], announcedX, revealed, sacrificed, discarded, exiled, exiledPermanents, tapped, convoking, recorded, chooser, alternative, optional, choices, payGateBound (Face.spell card)]) (Face.spell card)
         sweeps = anyFaceOrMinted cardOffends
         offenders = fmap fst (filter (anySurveyedOrMinted cardOffends . snd) pool)
@@ -7674,13 +7671,13 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.all (\sa -> mismatched sa {StaticAbility.functionsFrom = Set.empty}) abilities) "and a flagged one functioning on the battlefield alone is caught"
     Spec.assertBool s (Foldable.all (\sa -> mismatched sa {StaticAbility.characteristicDefining = False}) abilities) "and an unflagged one with the shape is caught"
   -- CR 118.8 / 601.2b: a choice with ONE option is a mandatory additional cost,
-  -- which Face.additionalCosts carries unless it holds MANA -- Water Whip's
+  -- which CastingCosts.additionalCosts carries unless it holds MANA -- Water Whip's
   -- waterbend {5}, a CostComponent list having no mana part. The empty choice is
   -- refused on the wire (Parun.Codec.CostChoice), so one option stating no mana
   -- is the mistranscription left for a lint to catch.
   Spec.it s "a choice cost offers more than one payment or pays mana" $ do
     ps <- S.allPrintings s corpus
-    let choicesOf = Foldable.concatMap Face.additionalCostChoices . Card.Type.faces . Printing.card
+    let choicesOf = Foldable.concatMap (CastingCosts.additionalCostChoices . Face.castingCosts) . Card.Type.faces . Printing.card
         paysMana cost = not (Foldable.null (foldMap ManaCost.unwrap (Cost.Type.mana cost)))
         misfiled choice = case CostChoice.unwrap choice of
           only :| [] -> not (paysMana only)
@@ -7690,7 +7687,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- (Caustic Exhale, Water Whip).
     Spec.assertBool s (Foldable.any (Foldable.any ((> 1) . Foldable.length . CostChoice.unwrap) . choicesOf) ps) "the pool prints a choice cost"
     Spec.assertBool s (Foldable.any (Foldable.any ((== 1) . Foldable.length . CostChoice.unwrap) . choicesOf) ps) "the pool prints a mandatory additional cost paying mana"
-    Spec.assertEqWith s "no one-option choice cost states a cost Face.additionalCosts could carry" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "no one-option choice cost states a cost CastingCosts.additionalCosts could carry" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 706.4's "the other result", which only a TWO-die instruction has: with
   -- any other count what the roller did not choose is not one number, and
   -- Parun.Engine.Resolve leaves the slot unbound rather than guessing which of
@@ -8316,9 +8313,9 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           CostComponent.ChooseQuality _ -> True
           _ -> False
         offending f = Card.isPermanent f && Foldable.any (Foldable.any uncarried . Cost.Type.components) (spellCostsOf f)
-        doctored = face {Face.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}
+        doctored = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCosts = [CostComponent.ChooseQuality (ChosenQuality.Number 0 (Just 5) CardSelection.ByChoice ChoiceDistinct.MayRepeat)]}}
         offenders = filter (anyFace offending . Printing.card) ps
-    Spec.assertBool s (not (Foldable.null (Face.additionalCosts face)) && not (offending face)) "Caller of the Hunt's creature type is accepted"
+    Spec.assertBool s (not (Foldable.null (CastingCosts.additionalCosts (Face.castingCosts face))) && not (offending face)) "Caller of the Hunt's creature type is accepted"
     Spec.assertBool s (offending doctored) "a number is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 118.1: CostComponent.OneInstruction groups what one printed verb names,
@@ -8736,7 +8733,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (writes (survey (doctored (ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black)))))) "its cost doctored to a confined X symbol is rejected"
     Spec.assertBool s (writes (survey (doctored (ManaSymbol.Endless ManaSymbol.Variable)))) "and to an endless one"
   -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
-  -- which would let the chosen player pay the confined X (Cost.genericOf).
+  -- which would let the chosen player pay the confined X (CostAdjustments.costGenericOf).
   Spec.it s "no card has assist and spends only some mana on X" $ do
     let offends face = Map.member Keyword.Assist (Face.keywords face) && Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
     Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends . surveyedFace) . snd) pool)) []
@@ -8855,8 +8852,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "the lint itself catches an optional cost or a cost choice on both halves of a split card" $ do
     card <- S.cardOf s registry "Alive"
     taste <- S.printingOf s registry "Taste of Paradise"
-    let optional = Face.optionalCosts (S.combinedFace taste)
-        costing face = face {Face.optionalCosts = optional}
+    let optional = CastingCosts.optionalCosts (Face.castingCosts (S.combinedFace taste))
+        costing face = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.optionalCosts = optional}}
         oneHalf = card {Card.Type.faces = NonEmpty.zipWith ($) (costing :| [id]) (Card.Type.faces card)}
         bothHalves = card {Card.Type.faces = fmap costing (Card.Type.faces card)}
     Spec.assertBool s (not (cardSplitsIndexedCosts card)) "Alive // Well, printing none, is accepted"
@@ -8864,7 +8861,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSplitsIndexedCosts bothHalves) "the {1}{G} on both halves is rejected"
     -- And a choice of additional costs, Lethal Throwdown's.
     throwdown <- S.printingOf s registry "Lethal Throwdown"
-    let choosing face = face {Face.additionalCostChoices = Face.additionalCostChoices (S.combinedFace throwdown)}
+    let choosing face = face {Face.castingCosts = (Face.castingCosts face) {CastingCosts.additionalCostChoices = CastingCosts.additionalCostChoices (Face.castingCosts (S.combinedFace throwdown))}}
     Spec.assertBool s (not (cardSplitsIndexedCosts card {Card.Type.faces = NonEmpty.zipWith ($) (choosing :| [id]) (Card.Type.faces card)})) "the choice on Alive alone is accepted"
     Spec.assertBool s (cardSplitsIndexedCosts card {Card.Type.faces = fmap choosing (Card.Type.faces card)}) "the choice on both halves is rejected"
   -- CR 701.13a: the engine takes an effect's controller for who exiles.
@@ -9449,7 +9446,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- CR 107.3c's reader: an additional cost whose X the face's own text
         -- defines (Face.definedX), which no effect need read: Tectonic Split's
         -- "sacrifice half the lands you control, rounded up".
-        costReadsDefinedX c = Maybe.isJust (Face.definedX c) && Foldable.any CostAmount.Engine.componentHasVariable (Face.additionalCosts c)
+        costReadsDefinedX c = Maybe.isJust (Face.definedX c) && Foldable.any CostAmount.Engine.componentHasVariable (CastingCosts.additionalCosts (Face.castingCosts c))
         -- A clause's own "if" reading X (Clause.condition), which Modal.allEffects
         -- drops: Multiple Choice's "If X is 1". The spell's own clauses only,
         -- filterReadsX's reason.
@@ -9462,7 +9459,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         -- CR 601.2f's reader: the spell's own reduction counting the X its
         -- additional cost announced (Torgaar, Famine Incarnate's "for each
         -- creature sacrificed this way").
-        selfReductionReadsX c = Foldable.any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (Face.costReductions c)
+        selfReductionReadsX c = Foldable.any (Quantity.hasRead StaticRead.ReadsX . CostReduction.perEach) (CastingCosts.costReductions (Face.castingCosts c))
         -- CR 702.37f / 702.168e's reader: a turned-face-up ability reading the X
         -- chosen for the morph or disguise cost, through its effects (Warbreak
         -- Trumpeter's X Goblins) or its target count (Aurelia's Vindicator). Its
@@ -9535,7 +9532,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     ps <- S.allPrintings s corpus
     let declared f = Set.fromList (Foldable.concatMap Cost.announcedCounts (spellCostsOf f))
         targeted f = foldMap (Map.keysSet . Mode.targetSlots) (Modal.modes (Face.spell f))
-        read_ f = Set.difference (Set.delete Binding.variableX (foldMap (QuantitySlot.slots . CostReduction.perEach) (Face.costReductions f))) (targeted f)
+        read_ f = Set.difference (Set.delete Binding.variableX (foldMap (QuantitySlot.slots . CostReduction.perEach) (CastingCosts.costReductions (Face.castingCosts f)))) (targeted f)
         grows f slot = Foldable.any (Foldable.any (Cost.componentDemandGrowsWith slot) . Cost.Type.components) (spellCostsOf f)
         activated f = Foldable.concatMap (Foldable.concatMap Cost.announcedCounts . activationCostsOf) (Face.activatedAbilities f)
         offends f =
@@ -9550,7 +9547,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     -- counters (CR 701.68b names no ceiling) would leave it asked only at 0.
     cobble <- S.combinedFace <$> S.printingOf s registry "Corpse Cobble"
     let count = SlotName.MkSlotName (Text.pack "sacrificeCount")
-        blighted = cobble {Face.additionalCosts = [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced count) Nothing)]}
+        blighted = cobble {Face.castingCosts = (Face.castingCosts cobble) {CastingCosts.additionalCosts = [CostComponent.Blight (BlightCost.MkBlightCost (CostAmount.Announced count) Nothing)]}}
     Spec.assertEqWith s "Corpse Cobble's unread count passes; blighted, it offends" (fmap offends [cobble, blighted]) [False, True]
   -- The ACTIVATED-ABILITY half, and it is a separate sweep because it is a
   -- separate cost: CR 602.2b makes "an activated ability's analog to a spell's

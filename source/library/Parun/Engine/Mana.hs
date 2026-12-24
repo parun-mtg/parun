@@ -4071,7 +4071,10 @@ data Sources = MkSources
     sourceWatch :: Watch,
     -- Each of `sourceIds`' supplies at X = 0, in the same order.
     sourceSupplies :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
-    -- One of them measured again, at every announced X up to this.
+    -- Each of `sourceIds`' routes, those in none of the lists here
+    -- (`sourceEndless`, `sourceBursts`) among them: all a source could make.
+    sourceRoutes :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
+    -- One of `sourceSupplies` measured again, at every announced X up to this.
     sourceSuppliesAt :: Natural.Type.Natural -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)],
     sourceClauses :: [SpendManaAsThough.SpendManaAsThough],
     -- PlayerEffect.spendManaAsThoughActivating of the board: the clauses about
@@ -4094,12 +4097,13 @@ data Sources = MkSources
     sourceCeiling :: Maybe Ceiling,
     -- CR 605.3a: the mana made any number of times for nothing (`endless`),
     -- one unit for each it could be made as. The routes making it are in none
-    -- of the lists above, and what it pays of another route's cost is off that
+    -- of the lists above but `sourceRoutes`, and what it pays of another route's cost is off that
     -- route's charges there.
     sourceEndless :: [ManaUnit.ManaUnit],
     -- One activation of each route announcing an X that mana could pay
     -- (Wizard's Rockets), what it spends beside the sources once its mana has
-    -- no end either. Its routes are in none of the lists above.
+    -- no end either. Its routes are in none of the lists above but
+    -- `sourceRoutes`.
     sourceBursts :: [(Activations.Activations, Sources)],
     -- How `sourceSupplies` counts the life an ability's effects take.
     sourceReckons :: Reckoning,
@@ -4542,6 +4546,7 @@ supplySourcesGiven capacity grants pcs off pid gs =
                 sourceCapacity = capacity,
                 sourceWatch = sweepWatch sweep,
                 sourceSupplies = supplies,
+                sourceRoutes = zipWith unspent ids raw,
                 sourceSuppliesAt = \limit oid -> settled oid (suppliesAt limit oid),
                 sourceClauses = clauses,
                 sourceActivating = \oid lender -> PlayerEffect.spendManaAsThoughActivating rows pid oid lender gs,

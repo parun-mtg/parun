@@ -60,6 +60,7 @@ import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastRepetition as CastRepetition
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CeilingSpan as CeilingSpan
@@ -310,6 +311,7 @@ import qualified Parun.Types.WithCounters as WithCounters
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
+import qualified Parun.Types.ZonePermission as ZonePermission
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- Rule 702 in its OTHER voice. Most keywords are read where they matter, the rule
@@ -1192,7 +1194,7 @@ expansionOf keyword = case keyword of
         -- rule 702.127a's own first sentence already confining aftermath to split cards.
         -- Its SECOND ability, "can't be cast from any zone other than a graveyard", is a
         -- PROHIBITION and so Parun.Engine.Cast's, at printedRestrictionsOk.
-        KeywordExpansion.permissions = const [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing]
+        KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)]
       }
   Keyword.Embalm cost ->
     mempty
@@ -1245,7 +1247,7 @@ expansionOf keyword = case keyword of
         -- permitted (Parun.CastSpec's "Escape" group). The cost half is
         -- Parun.Engine.Cost.candidateCostsFor's, and rule 702.138a grants no exile
         -- replacement, so castFromGraveyardReplacementsOf stays flashback's.
-        KeywordExpansion.permissions = const [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing],
+        KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)],
         -- CR 702.138a mints nothing: the exile-as-it-leaves-the-stack replacement is
         -- rule 702.34a's SECOND ability, and rule 702.138a prints no such sentence, so an
         -- escaped permanent spell becomes a permanent under CR 608.3a like any other, and
@@ -1573,7 +1575,7 @@ expansionOf keyword = case keyword of
         -- 702.34a's kind, so a card of any type with retrace may be cast from its
         -- owner's graveyard. What the rule ADDS is the land discard, and that half is
         -- Parun.Engine.Cost.candidateCostsGiven's.
-        KeywordExpansion.permissions = const [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing],
+        KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)],
         -- Neither rule 702.81a nor rule 702.187b prints CR 702.34a's second sentence:
         -- a spell cast with retrace or with mayhem goes wherever it would go, which is
         -- its owner's graveyard, and may be cast again on a later turn.
@@ -1596,7 +1598,7 @@ expansionOf keyword = case keyword of
         -- ordinary costs where the same discard gates them (candidateCostsGiven's
         -- graveyard arm); its land half is a play, not a cast
         -- (Parun.Engine.PlayerEffect.mayPlayByMayhem).
-        KeywordExpansion.permissions = const [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing],
+        KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)],
         -- Neither rule 702.81a nor rule 702.187b prints CR 702.34a's second sentence:
         -- a spell cast with retrace or with mayhem goes wherever it would go, which is
         -- its owner's graveyard, and may be cast again on a later turn.
@@ -1742,7 +1744,7 @@ expansionOf keyword = case keyword of
         -- names no card type. The cost half, tapped creature and reduction included,
         -- is Parun.Engine.Cost.candidateCostsGiven's; the third ability's exile is
         -- castFromGraveyardReplacementsOf's.
-        KeywordExpansion.permissions = const [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing],
+        KeywordExpansion.permissions = const [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)],
         -- CR 702.146a states no replacement. CR 702.180a's third static ability IS one
         -- -- "exile this card instead of putting it anywhere else any time it would
         -- leave the stack" -- but it is conditioned on the harmonize cost having been
@@ -1766,7 +1768,7 @@ perInstance minted = Foldable.concat . perPayment (const minted)
 -- cast from a graveyard, granted only when the face is an instant or sorcery.
 castFromGraveyardIfInstantOrSorcery :: Set.Set CardType.CardType -> [CastingPermission.CastingPermission]
 castFromGraveyardIfInstantOrSorcery cardTypes =
-  Monad.guard (Set.member CardType.Instant cardTypes || Set.member CardType.Sorcery cardTypes) *> [CastingPermission.CastFrom Zone.Graveyard Nothing Nothing [] Nothing Nothing Nothing]
+  Monad.guard (Set.member CardType.Instant cardTypes || Set.member CardType.Sorcery cardTypes) *> [CastingPermission.CastFrom (ZonePermission.plain Zone.Graveyard)]
 
 -- CR 702.70b: multiple instances of poisonous each trigger separately, so this
 -- returns one ability PER INSTANCE -- `Poisonous 1` twice is two abilities and two
@@ -3905,6 +3907,14 @@ plainAlternativeCosts keywords =
         _ -> Nothing
    in Maybe.mapMaybe costOf (Set.toAscList keywords)
 
+-- CR 118.9: the cost a spell cast for this keyword pays in place of its mana
+-- cost, of the keywords whose costs an effect changes (Catalyst Stone, Warbringer,
+-- Henzie "Toolbox" Torre; Parun.Codec.CostModifier's list).
+alternativeCostOf :: Keyword.Keyword -> Maybe (Cost.Cost Keyword.Keyword)
+alternativeCostOf keyword =
+  let alone = Set.singleton keyword
+   in Maybe.listToMaybe (flashbackCosts alone <> fmap snd (plainAlternativeCosts alone))
+
 -- CR 702.190a: does this CR 601.2b tag name the one alternative cost that brings
 -- a casting window of its own -- "any time you could cast an instant during your
 -- declare blockers step"? Parun.Engine.Cast.windowedCandidates asks it of each
@@ -4034,7 +4044,7 @@ bestowCosts keywords =
 -- CR 601.2f: the reductions a spell's own KEYWORDS apply to its own cost, in
 -- ascending keyword order -- the keyword-borne half of what Parun.Types.CostReduction
 -- carries for a card that prints the sentence out (Thrasta, Tempest's Roar).
--- Parun.Engine.Cost.selfReductions folds these in beside Face.costReductions and
+-- Parun.Engine.Cost.selfReductions folds these in beside CastingCosts.costReductions and
 -- evaluates each Quantity there, at CR 601.2f, which is what locks the count in.
 --
 -- Both arms are rule-702 sentences reduced to one shape -- {1} off once per thing
@@ -7638,17 +7648,13 @@ spiritToken =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],
@@ -7898,17 +7904,13 @@ servoToken =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],
@@ -8122,17 +8124,13 @@ tokenCard name typeLine colors stats abilities =
               Face.enchant = [],
               Face.counterability = Counterability.Counterable,
               Face.copyability = Copyability.Copyable,
-              Face.additionalCosts = [],
-              Face.additionalCostChoices = [],
-              Face.optionalCosts = [],
+              Face.castingCosts = CastingCosts.none,
               Face.modeCosts = Map.empty,
               Face.modeChooser = PlayerRelation.You,
               Face.maximumX = [],
               Face.minimumX = 0,
               Face.definedX = Nothing,
               Face.chosenPlayer = Nothing,
-              Face.alternativeCosts = [],
-              Face.costReductions = [],
               Face.playerAbilities = [],
               Face.blockRequirements = [],
               Face.blockPermissions = [],

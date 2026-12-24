@@ -5486,14 +5486,82 @@ questioned order tally gs threads =
 --
 -- Reading the live board instead is proved wrong by the scenario
 -- eye-for-an-eye-added-after-a-shared-shield-takes-what-is-left.
-askSeat :: (DamageThread -> Bool) -> [DamageThread] -> [Division] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> PlayerId.PlayerId -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+--
+-- CR 616.1 / 616.1e: where the order of the divisions shows (`contending`), the
+-- seat chooses which row is divided next, over the whole batch:
+-- docs/decisions/whether-two-shields-on-one-recipient-are-divided-together.md.
+-- Not raised for rows `interchangeable` over the same hits. Proved by the
+-- scenarios test-of-faith-divided-before-healing-salve-pays-three-counters and
+-- healing-salve-divided-before-test-of-faith-leaves-one-counter.
+askSeat :: (DamageThread -> Bool) -> [DamageThread] -> [Division] -> Divided -> PlayerId.PlayerId -> Game.Type.Game Divided
 askSeat asked batch divisions allowances pid = do
   gs <- State.gets Game.eventBoard
   let viewOf = Projection.viewsOf gs
       preventions = Set.fromList (fmap (\(candidate, _, _, _, _) -> ReplacementCandidate.identity candidate) (filter (\(candidate, _, _, _, _) -> Foldable.any prevents (damageRewriteOf candidate)) divisions))
       -- A share of damage that can't be prevented stops none of it (CR 615.12).
       stops event identity_ = Set.notMember identity_ preventions || preventable viewOf gs event
-  Foldable.foldlM (askAllocation stops asked batch) allowances (filter (\(_, _, chooser, _, _) -> chooser == pid) divisions)
+      rowOf (candidate, _, _, _, _) = candidate
+      positionsOf (_, _, _, positions, _) = positions
+      identityOf = ReplacementCandidate.identity . rowOf . NonEmpty.head
+      -- One entry per row, holding its divisions.
+      rows = Maybe.mapMaybe NonEmpty.nonEmpty (List.groupBy (\a b -> ReplacementCandidate.identity (rowOf a) == ReplacementCandidate.identity (rowOf b)) (filter (\(_, _, chooser, _, _) -> chooser == pid) divisions))
+      go divided waiting = case waiting of
+        [] -> pure divided
+        first : _ -> do
+          let offered = contending stops batch divided waiting
+              candidates = fmap (rowOf . NonEmpty.head) offered
+              alike = interchangeable gs candidates && Foldable.all (\row -> fmap positionsOf row == fmap positionsOf first) offered
+          next <-
+            if alike
+              then pure first
+              else do
+                answer <- Game.choose (Prompt.ChooseReplacement (Decide.deciderFor pid gs) pid (fmap entryOf candidates))
+                pure (at offered answer first)
+          after <- Foldable.foldlM (askAllocation stops asked batch) divided next
+          go after (filter ((/= identityOf next) . identityOf) waiting)
+  go allowances rows
+
+-- The rows, among those a seat has still to divide, whose order against the
+-- first one shows, itself included, in the order given: two that share a hit,
+-- one of them holding more than the others might leave it, and whatever
+-- contends with either in turn. Rows that together hold no more than the damage
+-- all spend what they hold whichever is divided first.
+contending :: (DamageEvent.DamageEvent -> CandidateId.CandidateId -> Bool) -> [DamageThread] -> Divided -> [NonEmpty.NonEmpty Division] -> [NonEmpty.NonEmpty Division]
+contending stops batch divided rows =
+  let indexed :: [(Natural.Type.Natural, NonEmpty.NonEmpty Division)]
+      indexed = zip [0 ..] rows
+      damage :: Map.Map Natural.Type.Natural DamageEvent.DamageEvent
+      damage = Map.fromList (zipWith (\i (event, _) -> (i, unstopped stops divided i event)) [0 ..] batch)
+      amountOver keep = Foldable.sum . fmap DamageEvent.amount . filter keep . Maybe.mapMaybe (\i -> Map.lookup i damage)
+      holds (candidate, left, _, _, pool) = uncommitted divided (ReplacementCandidate.identity candidate) left pool
+      -- The most `row` could stop of what `division` covers.
+      mayStop row (_, _, _, positions, _) =
+        Foldable.sum
+          ( fmap
+              (\other@(candidate, _, _, theirs, _) -> min (holds other) (amountOver (\event -> stops event (ReplacementCandidate.identity candidate)) (List.intersect positions theirs)))
+              row
+          )
+      -- Whether the rows but `i`, its own, could leave a division less than it holds.
+      squeezed i division@(_, _, _, positions, _) =
+        holds division + Foldable.sum (fmap (\(_, other) -> mayStop other division) (filter ((/= i) . fst) indexed)) > amountOver (const True) positions
+      squeezes (_, other) (i, row) = Foldable.any (\division -> holds division > 0 && mayStop other division > 0 && squeezed i division) row
+      contends a b = squeezes a b || squeezes b a
+      grow found waiting = case List.partition (\entry -> Foldable.any (contends entry) found) waiting of
+        ([], _) -> found
+        (joining, others) -> grow (found <> joining) others
+   in fmap snd (List.sortOn fst (grow (take 1 indexed) (drop 1 indexed)))
+
+-- A hit less what the divisions already made stop of it.
+unstopped :: (DamageEvent.DamageEvent -> CandidateId.CandidateId -> Bool) -> Divided -> Natural.Type.Natural -> DamageEvent.DamageEvent -> DamageEvent.DamageEvent
+unstopped stops divided i event =
+  let stopped = Foldable.sum (Map.filterWithKey (\row _ -> stops event row) (Map.findWithDefault Map.empty i divided))
+   in event {DamageEvent.amount = DamageEvent.amount event - min (DamageEvent.amount event) stopped}
+
+-- What a row's pool has left beyond what the divisions already made give it.
+uncommitted :: Divided -> CandidateId.CandidateId -> Natural.Type.Natural -> [Natural.Type.Natural] -> Natural.Type.Natural
+uncommitted divided row left pool =
+  let committed = Foldable.sum (fmap (\i -> Map.findWithDefault 0 row (Map.findWithDefault Map.empty i divided)) pool)
+   in left - min left committed
 
 -- `allocations`, narrowed to the questions touching a thread `asked` admits.
 batchQuestions :: Tally -> (DamageThread -> Bool) -> GameState.GameState -> [DamageThread] -> [Division]
@@ -5520,9 +5588,9 @@ batchQuestions tally asked gs batch =
 -- choice later makes of it:
 -- docs/decisions/whether-a-ceiling-divided-across-recipients-meets-damage-a-replacement-adds.md.
 --
--- Several rows' divisions over the same hits are made one after another, each of
--- what the earlier ones leave of the damage as proposed, so no two shields are
--- given the same damage:
+-- Several rows' divisions over the same hits are made one after another, in the
+-- order `askSeat` asks for, each of what the earlier ones leave of the damage as
+-- proposed, so no two shields are given the same damage:
 -- docs/decisions/whether-two-shields-on-one-recipient-are-divided-together.md.
 -- Proved by the scenarios two-healing-salves-on-one-player-stop-two-hill-giants
 -- and a-second-shield-divides-only-what-the-first-leaves. What a row's share
@@ -5539,23 +5607,18 @@ batchQuestions tally asked gs batch =
 -- Elided on the two readings the rule cannot tell apart: one hit, where the
 -- whole share is forced onto it, and a share large enough for every hit, where
 -- every division covers everything.
-askAllocation :: (DamageEvent.DamageEvent -> CandidateId.CandidateId -> Bool) -> (DamageThread -> Bool) -> [DamageThread] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural) -> Division -> Game.Type.Game (Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural))
+askAllocation :: (DamageEvent.DamageEvent -> CandidateId.CandidateId -> Bool) -> (DamageThread -> Bool) -> [DamageThread] -> Divided -> Division -> Game.Type.Game Divided
 askAllocation stops asked ordered allowances (candidate, left, pid, positions, pool) = do
   gs <- State.get
   let identity_ = ReplacementCandidate.identity candidate
       source = ReplacementCandidate.source candidate
       byPosition :: Map.Map Natural.Type.Natural DamageThread
       byPosition = Map.fromList (zip [0 ..] ordered)
-      -- Each hit less what earlier divisions stop of it.
-      unstopped i event =
-        let stopped = Foldable.sum (Map.filterWithKey (\row _ -> stops event row) (Map.findWithDefault Map.empty i allowances))
-         in event {DamageEvent.amount = DamageEvent.amount event - min (DamageEvent.amount event) stopped}
-      (covered, located) = List.partition ((== 0) . DamageEvent.amount . snd . snd) (Maybe.mapMaybe (\i -> fmap (\thread -> (i, (thread, unstopped i (fst thread)))) (Map.lookup i byPosition)) positions)
+      (covered, located) = List.partition ((== 0) . DamageEvent.amount . snd . snd) (Maybe.mapMaybe (\i -> fmap (\thread -> (i, (thread, unstopped stops allowances i (fst thread)))) (Map.lookup i byPosition)) positions)
       group = fmap (snd . snd) located
-      committed = Foldable.sum (fmap (\i -> Map.findWithDefault 0 identity_ (Map.findWithDefault Map.empty i allowances)) pool)
-      share = min (left - min left committed) (Foldable.sum (fmap DamageEvent.amount group))
+      share = min (uncommitted allowances identity_ left pool) (Foldable.sum (fmap DamageEvent.amount group))
       (now, later) = List.partition (asked . fst . snd) located
-      record :: [(Natural.Type.Natural, Natural.Type.Natural)] -> Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)
+      record :: [(Natural.Type.Natural, Natural.Type.Natural)] -> Divided
       record = Foldable.foldl' (\acc (i, n) -> Map.insertWith (<>) i (Map.singleton identity_ n) acc) (Foldable.foldl' (\acc (i, _) -> Map.insertWith (<>) i (Map.singleton identity_ 0) acc) allowances covered)
   if Foldable.length group < 2 || share >= Foldable.sum (fmap DamageEvent.amount group)
     then pure (record (zip (fmap fst located) (spendDown share group)))
@@ -5712,6 +5775,9 @@ spansRecipients :: Rewrite -> Bool
 spansRecipients rewrite = case rewrite of
   DamageRewrite.PreventUpTo span_ _ -> span_ == CeilingSpan.AcrossRecipients
   _ -> False
+
+-- What the divisions made so far give each counted row, by batch position.
+type Divided = Map.Map Natural.Type.Natural (Map.Map CandidateId.CandidateId Natural.Type.Natural)
 
 -- One division question: `allocations`' entry.
 type Division = (ReplacementCandidate.ReplacementCandidate, Natural.Type.Natural, PlayerId.PlayerId, [Natural.Type.Natural], [Natural.Type.Natural])

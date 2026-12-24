@@ -62,6 +62,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastWindow as CastWindow
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.Condition as Condition
@@ -95,6 +96,7 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HoldsBound as HoldsBound
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -686,7 +688,7 @@ bakePerspective viewOf context gs candidate predicate =
         -- controller is read BeforeMove, off CR 608.2h's last known information:
         -- Faerie Slumber Party's "each opponent who controlled a creature
         -- returned this way", proved by data/scenarios' faerie-slumber-party cases.
-        Filter.Type.HoldsBoundAtLeast holder reading n slot inner ->
+        Filter.Type.HoldsBoundAtLeast (HoldsBound.MkHoldsBound holder reading n slot inner) ->
           let held oid =
                 boundMember gs Aggregation.Members inner oid
                   && maybe False (\view -> Filter.heldBy holder view == Just candidate && Filter.matches context view inner) (orLastKnown viewOf gs oid)
@@ -2568,12 +2570,8 @@ characteristicsHaveAnyAbility activated pc =
                   || not (Foldable.null (PC.playerAbilities pc))
                   || PC.ruleAbilities pc /= mempty
                   || not (Foldable.null (PC.specialActions pc))
-                  || not (Foldable.null (PC.costReductions pc))
+                  || PC.castingCosts pc /= CastingCosts.none
                   || not (Foldable.null (PC.castingRestrictions pc))
-                  || not (Foldable.null (PC.alternativeCosts pc))
-                  || not (Foldable.null (PC.additionalCosts pc))
-                  || not (Foldable.null (PC.additionalCostChoices pc))
-                  || not (Foldable.null (PC.optionalCosts pc))
                   || Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Planeswalker, CardType.Battle]
                   || (Foldable.any (\x -> Set.member x (PC.cardTypes pc)) [CardType.Instant, CardType.Sorcery] && not (Foldable.null (Modal.modes (PC.spell pc))))
               )

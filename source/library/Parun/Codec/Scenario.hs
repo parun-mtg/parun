@@ -3,6 +3,7 @@
 module Parun.Codec.Scenario where
 
 import qualified Data.Foldable as Foldable
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Maybe as Maybe
 import qualified Data.Sequence as Seq
 import qualified Data.Text as Text
@@ -16,7 +17,11 @@ import qualified Parun.Codec.Timed as Timed
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.Board as Board.Type
+import qualified Parun.Types.Entrant as Entrant.Type
+import qualified Parun.Types.Format as Format.Type
 import qualified Parun.Types.GameSettings as GameSettings.Type
+import qualified Parun.Types.Label as Label.Type
 import qualified Parun.Types.Scenario as Scenario
 import qualified Parun.Types.Start as Start
 
@@ -59,24 +64,41 @@ startFields =
       pickedOf start = case start of
         Start.FromBoard _ -> Nothing
         Start.FromDecks _ _ _ p -> p
-   in let board = Fields.defaulted "board" Nothing (Common.maybe Board.codec) (boardOf . Scenario.start)
-          game = Fields.defaulted "game" Nothing (Common.maybe (Common.nonEmpty Entrant.codec)) (gameOf . Scenario.start)
-          format = Fields.defaulted "format" Nothing (Common.maybe Format.codec) (formatOf . Scenario.start)
-          settings = Fields.defaulted "settings" Nothing (Common.maybe GameSettings.codec) (settingsOf . Scenario.start)
-          first = Fields.defaulted "first" Nothing (Common.maybe Label.codec) (firstOf . Scenario.start)
-          picked = Fields.defaulted "picked" Nothing (Common.maybe Label.codec) (pickedOf . Scenario.start)
-          every = (,,,,,) <$> board <*> game <*> format <*> settings <*> first <*> picked
-       in every
-            { Fields.decode = \members -> do
-                found <- Fields.decode every members
-                case found of
-                  (Just b, Nothing, Nothing, Nothing, Nothing, Nothing) -> Right (Start.FromBoard b)
-                  (Just _, Nothing, Just _, _, _, _) -> Left (Text.pack "a format is a game's, not a board's")
-                  (Just _, Nothing, _, Just _, _, _) -> Left (Text.pack "settings are a game's, not a board's")
-                  (Just _, Nothing, _, _, Just _, _) -> Left (Text.pack "a starting player is a game's, not a board's")
-                  (Just _, Nothing, _, _, _, Just _) -> Left (Text.pack "a player picked to choose the starting player is a game's, not a board's")
-                  (Nothing, Just g, f, o, s, p)
-                    | Foldable.any (Maybe.isJust . GameSettings.Type.format) o -> Left (Text.pack "a game's format is under \"format\", not its settings")
-                    | otherwise -> Right (Start.FromDecks (Maybe.fromMaybe GameSettings.Type.plain o) {GameSettings.Type.format = f} g s p)
-                  _ -> Left (Text.pack "expected exactly one of board and game")
-            }
+      every =
+        MkStartKeys
+          <$> Fields.defaulted "board" Nothing (Common.maybe Board.codec) (boardOf . Scenario.start)
+          <*> Fields.defaulted "game" Nothing (Common.maybe (Common.nonEmpty Entrant.codec)) (gameOf . Scenario.start)
+          <*> Fields.defaulted "format" Nothing (Common.maybe Format.codec) (formatOf . Scenario.start)
+          <*> Fields.defaulted "settings" Nothing (Common.maybe GameSettings.codec) (settingsOf . Scenario.start)
+          <*> Fields.defaulted "first" Nothing (Common.maybe Label.codec) (firstOf . Scenario.start)
+          <*> Fields.defaulted "picked" Nothing (Common.maybe Label.codec) (pickedOf . Scenario.start)
+   in every
+        { Fields.decode = \members -> do
+            keys <- Fields.decode every members
+            startOf keys
+        }
+
+-- | The keys a scenario's start is written under, as decoded and before
+-- 'startOf' refuses the combinations no start has.
+data StartKeys = MkStartKeys
+  { board :: Maybe Board.Type.Board,
+    game :: Maybe (NonEmpty.NonEmpty Entrant.Type.Entrant),
+    format :: Maybe Format.Type.Format,
+    settings :: Maybe GameSettings.Type.GameSettings,
+    first :: Maybe Label.Type.Label,
+    picked :: Maybe Label.Type.Label
+  }
+  deriving (Eq, Show)
+
+startOf :: StartKeys -> Either Text.Text Start.Start
+startOf keys = case (board keys, game keys) of
+  (Just b, Nothing)
+    | Maybe.isJust (format keys) -> Left (Text.pack "a format is a game's, not a board's")
+    | Maybe.isJust (settings keys) -> Left (Text.pack "settings are a game's, not a board's")
+    | Maybe.isJust (first keys) -> Left (Text.pack "a starting player is a game's, not a board's")
+    | Maybe.isJust (picked keys) -> Left (Text.pack "a player picked to choose the starting player is a game's, not a board's")
+    | otherwise -> Right (Start.FromBoard b)
+  (Nothing, Just g)
+    | Foldable.any (Maybe.isJust . GameSettings.Type.format) (settings keys) -> Left (Text.pack "a game's format is under \"format\", not its settings")
+    | otherwise -> Right (Start.FromDecks (Maybe.fromMaybe GameSettings.Type.plain (settings keys)) {GameSettings.Type.format = format keys} g (first keys) (picked keys))
+  _ -> Left (Text.pack "expected exactly one of board and game")

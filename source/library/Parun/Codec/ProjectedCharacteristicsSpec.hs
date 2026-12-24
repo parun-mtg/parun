@@ -21,6 +21,7 @@ import qualified Parun.Types.AlternativeCost as AlternativeCost
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.CastingRestriction as CastingRestriction
 import qualified Parun.Types.CastsCounted as CastsCounted
@@ -146,11 +147,14 @@ testCharacteristics =
       PC.lethalDamage = Set.fromList [LethalDamage.MeasuredByPower, LethalDamage.DealtByOneSource],
       PC.notesExiled = True,
       -- Parun.Codec.FaceSpec's own values for the four cost fields.
-      PC.additionalCosts = [CostComponent.TapThis],
-      PC.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
-      PC.optionalCosts = [OptionalCost.MkOptionalCost (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Just 1)],
-      PC.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
-      PC.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
+      PC.castingCosts =
+        CastingCosts.MkCastingCosts
+          { CastingCosts.additionalCosts = [CostComponent.TapThis],
+            CastingCosts.additionalCostChoices = [CostChoice.MkCostChoice (Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.TapThis] :| [Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 1])) []])],
+            CastingCosts.optionalCosts = [OptionalCost.MkOptionalCost (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) (Just 1)],
+            CastingCosts.alternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [])) []) Nothing],
+            CastingCosts.costReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 3]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less]
+          },
       PC.castingRestrictions = [CastingRestriction.AttackedThisStep],
       PC.grantedCostReductions = [CostReduction.MkCostReduction (ManaCost.MkManaCost [ManaSymbol.Generic 1]) [] (Quantity.Literal 1) Nothing Nothing False CostDirection.Less],
       PC.grantedAlternativeCosts = [AlternativeCost.MkAlternativeCost Nothing (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []) Nothing],
@@ -307,11 +311,7 @@ minimalCharacteristics =
       PC.loyaltyIsToughness = False,
       PC.lethalDamage = Set.empty,
       PC.notesExiled = False,
-      PC.additionalCosts = [],
-      PC.additionalCostChoices = [],
-      PC.optionalCosts = [],
-      PC.alternativeCosts = [],
-      PC.costReductions = [],
+      PC.castingCosts = CastingCosts.none,
       PC.castingRestrictions = [],
       PC.grantedCostReductions = [],
       PC.grantedAlternativeCosts = [],

@@ -43,11 +43,8 @@
                 }
               },
               "matching": {
-                "type": "Paid",
-                "value": {
-                  "type": "OfFamily",
-                  "value": "Blitz"
-                }
+                "type": "And",
+                "value": []
               },
               "perEach": {
                 "type": "CommanderCasts",
@@ -57,7 +54,8 @@
                 }
               },
               "subject": {
-                "type": "Spells"
+                "type": "KeywordCosts",
+                "value": "Blitz"
               }
             }
           },

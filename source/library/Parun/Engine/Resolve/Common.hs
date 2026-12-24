@@ -124,6 +124,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CarryOver as CarryOver
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeCount as ChangeCount
@@ -1182,12 +1183,15 @@ withinTotal weighs amount (TotalCap.MkTotalCap weight most) taken oid =
 -- Game.pickCounted with the seat a chooser ref names, for chosenPermanents and
 -- chooseCardFromAmong. CR 801.5a under a limited range: the chooser names only
 -- what is in their own range, so the seat is settled FIRST and a permanent is
--- offered only where its controller is within the chooser's range (CR 801.2d).
+-- offered only where it is within the chooser's range (CR 801.2d), or anywhere
+-- for a planar source (CR 801.18, Plane.rangePerspective).
 -- A card nobody controls stays offered, CR 801.5c's own Fact or Fiction
 -- example. Under an unlimited range the seat is asked only where a real choice
 -- remains. The scenario
 -- range-of-influence/cr-801-5a-a-chooser-handed-the-choice-names-only-permanents-in-their-own-range
--- proves the cut.
+-- proves the cut, and
+-- planechase/cr-801-18-a-phenomenon-s-chooser-names-a-creature-outside-their-range
+-- the exemption.
 --
 -- CR 733.3 inside a RepeatIf (Bookkeeping.repeatPicks): the seat is settled first
 -- here too, and offered nothing it is refused; what an asked seat picks is
@@ -1218,7 +1222,7 @@ pickByChooser resolving source controller legal chooser one_ several amount coun
         seat <- if named then asked else pure Nothing
         now <- State.get
         let grants = Projection.controlGrants now
-            reachable who oid = unlimited || not (Set.member oid (GameState.battlefield now)) || Projection.objectInRangeGiven grants who oid now
+            reachable who oid = unlimited || not (Set.member oid (GameState.battlefield now)) || Foldable.all (\you -> Projection.objectInRangeGiven grants you oid now) (Plane.rangePerspective source who now)
             offered who oid = reachable who oid && not (Set.member oid (Map.findWithDefault Set.empty who refusals))
         case seat of
           Nothing -> pure (Nothing, [])
@@ -5304,7 +5308,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
              )
           <> fmap (Modification.GainAbility . GrantedAbility.Replacement) (PC.replacementEffects pc)
           <> fmap (Modification.GainAbility . GrantedAbility.Player) (PC.playerAbilities pc)
-          <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (PC.costReductions pc)
+          <> fmap (Modification.GainAbility . GrantedAbility.SelfCostReduction) (CastingCosts.costReductions (PC.castingCosts pc))
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of

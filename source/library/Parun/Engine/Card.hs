@@ -28,6 +28,7 @@ import qualified Parun.Engine.Star as Star
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Copyability as Copyability
@@ -169,21 +170,21 @@ faceDownFace listed =
           Face.enchant = [],
           Face.counterability = Counterability.Counterable,
           Face.copyability = Copyability.Copyable,
-          Face.additionalCosts = [],
-          Face.additionalCostChoices = [],
-          Face.optionalCosts = [],
+          Face.castingCosts =
+            CastingCosts.none
+              { CastingCosts.alternativeCosts = do
+                  GrantedAbility.SelfAlternativeCost a <- listedAbilities
+                  pure a,
+                CastingCosts.costReductions = do
+                  GrantedAbility.SelfCostReduction a <- listedAbilities
+                  pure a
+              },
           Face.modeCosts = Map.empty,
           Face.modeChooser = PlayerRelation.You,
           Face.maximumX = [],
           Face.minimumX = 0,
           Face.definedX = Nothing,
           Face.chosenPlayer = Nothing,
-          Face.alternativeCosts = do
-            GrantedAbility.SelfAlternativeCost a <- listedAbilities
-            pure a,
-          Face.costReductions = do
-            GrantedAbility.SelfCostReduction a <- listedAbilities
-            pure a,
           Face.playerAbilities = do
             GrantedAbility.Player a <- listedAbilities
             pure a,
@@ -534,22 +535,12 @@ merge2 l r =
           Face.dungeonEntryQuality = Foldable.asum [Face.dungeonEntryQuality l, Face.dungeonEntryQuality r],
           Face.castingPermissions = Face.castingPermissions l <> Face.castingPermissions r,
           Face.castingRestrictions = Face.castingRestrictions l <> Face.castingRestrictions r,
-          Face.additionalCosts = Face.additionalCosts l <> Face.additionalCosts r,
-          -- CR 702.102b: both halves' choice costs, additionalCosts' reason -- a
-          -- fused split spell owes every additional cost both halves print, and
-          -- two choices are two announcements rather than one (CR 118.8a).
-          --
-          -- Unprinted: a split card whose halves both print one, whose option
-          -- is bound per index into this list (Binding.additionalCostChosen);
-          -- Parun.CardSpec's cardSplitsIndexedCosts keeps it out of card data.
-          Face.additionalCostChoices = Face.additionalCostChoices l <> Face.additionalCostChoices r,
-          -- CR 702.102b: both halves' optional costs, for the same reason.
-          --
-          -- Unprinted: a split card whose halves both print one. Its count is
-          -- bound per index into this list (Binding.optionalCostPaid), so the
-          -- right half's first would read the left's; Parun.CardSpec's
-          -- cardSplitsIndexedCosts keeps it out of card data.
-          Face.optionalCosts = Face.optionalCosts l <> Face.optionalCosts r,
+          -- CR 709.4c / 702.102b: a cost line a half prints is an ability in that
+          -- half's text box, so the combined view and a fused split spell both
+          -- have each half's. Parun.Engine.Cost.selfReductions reads the
+          -- reductions off the face a proposal stamped, which for a fused cast is
+          -- `fusedFace` below.
+          Face.castingCosts = Face.castingCosts l <> Face.castingCosts r,
           -- Left-biased, with Face.spell, which merge2 also leaves as the left
           -- half's: CR 700.2h's costs index THAT half's modes, so the right
           -- half's keys would name modes this view does not have. Never a fused
@@ -558,15 +549,6 @@ merge2 l r =
           -- Left-biased with Face.spell, for modeCosts' reason: CR 700.2e's
           -- chooser chooses THAT half's modes.
           Face.modeChooser = Face.modeChooser l,
-          Face.alternativeCosts = Face.alternativeCosts l <> Face.alternativeCosts r,
-          -- CR 709.4c again: a cost reduction a half prints about itself is an
-          -- ability in that half's text box, so the combined view has both, and CR
-          -- 702.102b gives a fused split spell the same pair. Exercised since fuse
-          -- landed: Parun.Engine.Cost.selfReductions reads this list off the face a
-          -- proposal stamped, which for a fused cast is `fusedFace` below. Written
-          -- before there was any such cast for its neighbours' reason -- a record
-          -- UPDATE would otherwise keep the left half's silently.
-          Face.costReductions = Face.costReductions l <> Face.costReductions r,
           Face.playerAbilities = Face.playerAbilities l <> Face.playerAbilities r,
           Face.blockRequirements = Face.blockRequirements l <> Face.blockRequirements r,
           Face.blockPermissions = Face.blockPermissions l <> Face.blockPermissions r,
@@ -677,7 +659,7 @@ merge2 l r =
           -- unlike the printed boxes above: CR 101.2 makes each "can't" bind, so
           -- Parun.Engine.Cost.maximumX takes the least of them, which is the ceiling a
           -- fused cast is priced against. Reachable since fuse landed,
-          -- Face.costReductions' reason.
+          -- CastingCosts.costReductions' reason.
           Face.maximumX = Face.maximumX l <> Face.maximumX r,
           -- The floor's side of the same sentence: each binds, so the greater.
           Face.minimumX = max (Face.minimumX l) (Face.minimumX r),
@@ -1747,17 +1729,13 @@ subtractHalf face =
       Face.enchant = [],
       Face.counterability = Counterability.Counterable,
       Face.copyability = Copyability.Copyable,
-      Face.additionalCosts = [],
-      Face.additionalCostChoices = [],
-      Face.optionalCosts = [],
+      Face.castingCosts = CastingCosts.none,
       Face.modeCosts = Map.empty,
       Face.modeChooser = PlayerRelation.You,
       Face.maximumX = [],
       Face.minimumX = 0,
       Face.definedX = Nothing,
       Face.chosenPlayer = Nothing,
-      Face.alternativeCosts = [],
-      Face.costReductions = [],
       Face.playerAbilities = [],
       Face.blockRequirements = [],
       Face.blockPermissions = [],

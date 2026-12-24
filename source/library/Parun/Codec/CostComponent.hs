@@ -3,6 +3,8 @@
 module Parun.Codec.CostComponent where
 
 import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.Behold as Behold
@@ -42,6 +44,7 @@ import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Filter as Filter.Type
+import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 
 -- | Tagged rather than bare-nullary from the start: this family grows
 -- payload-carrying constructors (PayLife, Sacrifice), so it is built from
@@ -203,7 +206,7 @@ chosenQuality keywordCodec =
 -- exiled card a pile for Parun.Engine.Cost to read.
 unprintedAsCost :: ChosenQuality.Type.ChosenQuality keyword -> Either Text.Text (ChosenQuality.Type.ChosenQuality keyword)
 unprintedAsCost quality = case quality of
-  ChosenQuality.Type.Subtype _ _ _ [] Nothing -> Right quality
+  ChosenQuality.Type.Subtype subtype | Foldable.null (SubtypeChoice.except subtype), Maybe.isNothing (SubtypeChoice.among subtype) -> Right quality
   ChosenQuality.Type.Number _ (Just _) CardSelection.Type.ByChoice ChoiceDistinct.MayRepeat -> Right quality
   ChosenQuality.Type.Word _ -> Right quality
   _ -> Left (Text.pack "ChooseQuality: as a cost, only a subtype of a family, a number by choice up to a most, or a word is printed and supported")
