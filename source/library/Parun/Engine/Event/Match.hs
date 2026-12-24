@@ -1022,6 +1022,8 @@ leavesZone delayed before board atEvent gs bearer you admitsTurn t event =
 putIntoZone :: Bool -> Filter.Context -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> (PutIntoZoneTrigger.PutIntoZoneTrigger -> Bool) -> PutIntoZoneTrigger.PutIntoZoneTrigger -> GameEvent.GameEvent -> Bool
 putIntoZone delayed context board atEvent before groupEvents gs bearer you admitsTurn t event =
   let origins = PutIntoZoneTrigger.from t
+      -- docs/decisions/whether-conjuring-a-card-is-a-zone-change.md.
+      cameFrom m = PutIntoZoneTrigger.orFromNothing t || not (Moved.fromNothing m)
       reaches duringResolution zc =
         ZoneChange.to zc == PutIntoZoneTrigger.to t
           && (Set.null origins || Set.member (ZoneChange.from zc) origins)
@@ -1049,11 +1051,11 @@ putIntoZone delayed context board atEvent before groupEvents gs bearer you admit
           (standsThrough delayed board atEvent bearer || revealed)
             && (delayed || putIntoZoneLooksBack t || ZoneChange.departed zc /= bearer)
       arrives logged = case logged of
-        GameEvent.Moved m -> reaches (Moved.duringResolution m) (Moved.change m)
+        GameEvent.Moved m -> cameFrom m && reaches (Moved.duringResolution m) (Moved.change m)
         GameEvent.CardArrived zc -> reaches False zc
         _ -> False
       admitted = case event of
-        GameEvent.Moved m -> admits (Moved.seenLeaving m) (Moved.duringResolution m) (Moved.change m)
+        GameEvent.Moved m -> cameFrom m && admits (Moved.seenLeaving m) (Moved.duringResolution m) (Moved.change m)
         GameEvent.CardArrived zc -> admits True False zc
         _ -> False
    in admitted && case PutIntoZoneTrigger.frequency t of

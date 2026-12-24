@@ -23,6 +23,10 @@ data PutIntoZoneTrigger = MkPutIntoZoneTrigger
   { card :: ActingPermanent.ActingPermanent,
     -- | The zones it may have come from (CR 400.7); empty admits any.
     from :: Set.Set Zone.Zone,
+    -- | Admit too a card created in the zone, which came from nowhere
+    -- (Moved.fromNothing): Stonebinder's Familiar's "put into exile", where The
+    -- War Doctor's prints "from anywhere".
+    orFromNothing :: Bool,
     -- | The zone it was put into.
     to :: Zone.Zone,
     scope :: TurnScope.TurnScope,
@@ -43,6 +47,7 @@ self zone =
   MkPutIntoZoneTrigger
     { card = ActingPermanent.Self,
       from = Set.empty,
+      orFromNothing = False,
       to = zone,
       scope = TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer),
       duringResolution = False,

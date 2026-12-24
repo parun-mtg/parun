@@ -397,9 +397,18 @@ outsideOffer predicate source pid gs =
 -- where `reveal` says the instruction prints one, and answer the incarnations
 -- minted. Against the LIVE state, Parun.Engine.Dungeon.enter's care:
 -- the prompt that chose them wrote its answer into the transcript, and minting
--- off the state from before it would drop that.
+-- off the state from before it would drop that. A card exiled this way is logged
+-- (Record.recordExiled).
 bringChosen :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
-bringChosen arrival revealIt pid chosen =
+bringChosen arrival revealIt pid chosen = do
+  brought <- bringUnlogged arrival revealIt pid chosen
+  Record.recordExiled False (fst arrival) brought
+  pure brought
+
+-- `bringChosen` with no exile logged: Setup.exileBeforeShuffling's cards were put
+-- there before the game's first turn (CR 103.8), so in no turn.
+bringUnlogged :: (Zone.Zone, LibraryPosition.LibraryPosition) -> Bool -> PlayerId.PlayerId -> [OutsideCard.OutsideCard] -> Game.Type.Game [ObjectId.ObjectId]
+bringUnlogged arrival revealIt pid chosen =
   let showIt oid = Monad.when revealIt (Reveal.reveal RevealCause.Ordinary pid oid)
       bring card = case card of
         OutsideCard.InPool printingId -> do
@@ -415,10 +424,7 @@ bringChosen arrival revealIt pid chosen =
               State.put gs2
               Foldable.for_ oids showIt
               pure (NonEmpty.toList oids)
-   in do
-        brought <- Foldable.concat <$> traverse bring chosen
-        State.modify' (Record.noteMinted (fst arrival) brought)
-        pure brought
+   in Foldable.concat <$> traverse bring chosen
 
 -- CR 400.11 / 701.23j: an object standing for a card a search found outside
 -- the game, for a later clause of the same resolution to choose among and move

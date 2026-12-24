@@ -6463,7 +6463,8 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         -- player returns"). Proved by
                         -- data/scenarios/arboria/cr-110-2a-arboria-credits-each-owner-a-myr-servitor-returns.json.
                         Moved.putBy = if dest == Zone.Battlefield then Just (entryPutter putting under pid) else Nothing,
-                        Moved.enteredTransformed = turnedOver
+                        Moved.enteredTransformed = turnedOver,
+                        Moved.fromNothing = False
                       }
                   -- CR 713.8's second clause: "two cards are put into the
                   -- appropriate zone". One event per card AFTER the leading one,

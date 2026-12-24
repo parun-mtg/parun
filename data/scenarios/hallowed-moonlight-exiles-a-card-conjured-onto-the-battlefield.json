@@ -17,6 +17,10 @@
             "label": "ketramose"
           },
           {
+            "card": "The War Doctor",
+            "label": "doctor"
+          },
+          {
             "card": "Plains",
             "label": "p1"
           },
@@ -61,8 +65,8 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 614.6: under Hallowed Moonlight, the Slimy Dualleech Furgul, Quag Nurturer conjures onto the battlefield at end of turn is put into exile instead, which Stonebinder's Familiar sees and Ketramose, the New Dawn, naming an origin, does not",
-  "note": "A conjured card is a card, so unlike a token it does not cease to exist in exile, and its exile names no zone it left. Moonlight lasts until end of turn, so it still applies at the end step's trigger.",
+  "description": "CR 614.6: under Hallowed Moonlight, the Slimy Dualleech Furgul, Quag Nurturer conjures onto the battlefield at end of turn is put into exile instead, which Stonebinder's Familiar sees and Ketramose, the New Dawn, naming an origin, and The War Doctor, printing \"from anywhere\", do not",
+  "note": "A conjured card is a card, so unlike a token it does not cease to exist in exile, and its exile names no zone it left. Moonlight lasts until end of turn, so it still applies at the end step's trigger. It was created there, so it came from nowhere (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md).",
   "timeline": [
     {
       "do": {
@@ -140,6 +144,20 @@
       "player": "bob",
       "step": "Upkeep",
       "turn": 2
+    },
+    {
+      "turn": 2,
+      "step": "Upkeep",
+      "player": "bob",
+      "check": {
+        "Counters": {
+          "object": "$doctor",
+          "kind": {
+            "type": "Time"
+          },
+          "count": 0
+        }
+      }
     }
   ]
 }
