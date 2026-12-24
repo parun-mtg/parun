@@ -133,15 +133,14 @@ framedWith viewOf choices source gs context =
     }
 
 -- | CR 109.2 / 801.11: the permanents a reader sees -- every one but a batch
--- still entering (CR 614.12, Scratch.enteringBeside), within the range of
--- influence of the context's perspective, or of nobody for a planar source
--- (Plane.rangePerspective). `ctrl` answers each permanent's controller: the
--- layer fold's running one inside it. Filter.Context.battlefieldViews, so
--- every AnchorPool.Permanents reader; data/scenarios' cr-801-11 Barrin's
--- Unmaking and Heroic Defiance cases prove it.
+-- still entering (CR 614.12, Scratch.enteringBeside), within the ability's
+-- reach (Count.reachOf). `ctrl` answers each permanent's controller: the layer
+-- fold's running one inside it. Filter.Context.battlefieldViews, so every
+-- AnchorPool.Permanents reader; data/scenarios' cr-801-11 Barrin's Unmaking,
+-- Heroic Defiance and Cornered Market cases prove it.
 seenPermanents :: (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> Filter.Context -> GameState.GameState -> [ObjectId.ObjectId]
 seenPermanents ctrl context gs =
-  let reach = Filter.perspective context >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
+  let reach = Count.reachOf context gs
    in filter
         (\oid -> Foldable.all (\you -> Game.objectInRangeBy Game.inRangeOf ctrl (\o -> Battle.protectorOf o gs) you oid gs) reach)
         (Set.toList (Set.difference (GameState.battlefield gs) (Scratch.enteringBeside (GameState.scratch gs))))

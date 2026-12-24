@@ -2222,12 +2222,6 @@ landFacesOf obj card = case copyStampOf obj of
     | Set.member CardType.Land (PC.cardTypes stamp) -> [(Nothing, castingFaceOf obj card (Card.frontFace card))]
     | otherwise -> []
 
--- CR 201.1 / 707.2: the names a card shows off the battlefield -- its copy
--- stamp's when it has one, CR 709.4's combined names otherwise. What CR 101.2's
--- land-play prohibitions are asked of.
-copiableNamesOf :: Object.Object -> Card.Type.Card -> Set.Set CardName.CardName
-copiableNamesOf obj card = maybe (Card.combinedNames card) PC.names (copyStampOf obj)
-
 -- castableFacesOf above for a caller that holds only the id, asked of the
 -- object as layer 1a leaves it (`lookupLayerOne`): the scenario
 -- bombardment-leaves-a-split-card-no-half-to-cast-for-its-own-cost proves it.

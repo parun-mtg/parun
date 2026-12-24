@@ -1246,9 +1246,7 @@ abilityRecipients gs = Set.fromList (fmap Recipient.ToObject (filter (\oid -> Ga
 --     (Count.controllerWhenLastBlockedBy).
 graveyardRecipients :: Filter.Context -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ZoneScope.ZoneScope -> GameState.GameState -> Set.Set Recipient.Recipient
 graveyardRecipients context bindings scope gs =
-  let perspective = Filter.perspective context
-      reach = perspective >>= \you -> maybe (Just you) (\source -> Plane.rangePerspective source you gs) (Filter.source context)
-   in graveyardsOf (zoneScopePlayers reach perspective bindings scope gs) gs
+  graveyardsOf (zoneScopePlayers (Count.reachOf context gs) (Filter.perspective context) bindings scope gs) gs
 
 -- The players a ZoneScope names, and the WHOLE of what any reading of
 -- that type means: the arms are exactly the paragraphs above, and this is
