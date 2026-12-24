@@ -43,7 +43,7 @@ data Settle = MkSettle
     reflipWindow :: PlayerId.PlayerId -> NonEmpty.NonEmpty (Maybe Recipient.Recipient, CoinFace.CoinFace) -> [Natural.Natural] -> Game.Game (Maybe Natural.Natural),
     -- | CR 610.3 / 610.4: what the event just over ends or returns, observed
     -- before the next one (Resolve.Common.observeAction) -- as each part of a
-    -- cost paid outside a resolution is.
+    -- cost paid outside a resolution is, and the untap step's phasing.
     observed :: Game.Game ()
   }
 

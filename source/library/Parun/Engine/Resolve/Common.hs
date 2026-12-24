@@ -39,6 +39,7 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Damage as Damage
+import qualified Parun.Engine.Daytime as Daytime
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
@@ -6666,10 +6667,16 @@ observeAction settle resolving = do
         -- yet to begin, begun or held off the board likewise.
         swept <- Expiry.sweepConditional resolving
         State.modify' (WaitingPeriod.sample resolving)
+        -- CR 702.145c/d/f/g: "any time", so a daybound permanent the next action
+        -- removes has made it day; then CR 701.27i's "as this transforms"
+        -- effects. data/scenarios/daytime's Flash scenario proves it.
+        settling <- State.gets Projection.projectAll
+        dayNight <- Daytime.settle settling
+        Monad.when dayNight (Settle.queued settle)
         -- CR 702.131b / 702.195a: "any time you control", so the next action finds
         -- the mark this one earned. data/scenarios/player-designation's Ocelot
         -- Pride scenario proves it.
-        pcs <- State.gets Projection.projectAll
+        pcs <- if dayNight then State.gets Projection.projectAll else pure settling
         designated <- PlayerDesignation.settle pcs
         -- CR 704.5k: what became world by this action, ahead of what the returns
         -- below put down. The scenario
@@ -6696,7 +6703,7 @@ observeAction settle resolving = do
         -- samples above of the board that event left.
         returned <- MoveDuration.returnDue settle
         phasedIn <- State.state Phasing.phaseInDue
-        Monad.when (swept || designated || orphaned || unpaired || returned || phasedIn) observe
+        Monad.when (swept || dayNight || designated || orphaned || unpaired || returned || phasedIn) observe
   Monad.unless open (Event.causedBy Nothing observe)
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --
