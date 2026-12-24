@@ -77,6 +77,19 @@
                         }
                       },
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCounters",
+                            "value": {
+                              "type": "Named",
+                              "value": "death"
+                            }
+                          },
+                          "slot": "counters"
+                        }
+                      },
+                      {
                         "type": "Draw",
                         "value": {
                           "player": {
@@ -84,11 +97,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "ObjectCounters",
-                            "value": {
-                              "type": "Named",
-                              "value": "death"
-                            }
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       },
@@ -100,11 +110,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "ObjectCounters",
-                            "value": {
-                              "type": "Named",
-                              "value": "death"
-                            }
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       }

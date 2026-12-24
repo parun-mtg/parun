@@ -60,6 +60,19 @@
                   {
                     "effects": [
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCountersOfAnyKind"
+                          },
+                          "slot": "counters"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
                         "type": "Draw",
                         "value": {
                           "player": {
@@ -67,7 +80,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "ObjectCountersOfAnyKind"
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       }
@@ -86,7 +100,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "ObjectCountersOfAnyKind"
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       }
@@ -94,7 +109,7 @@
                     "ifTaken": {
                       "type": "AnyTaken",
                       "value": [
-                        0
+                        1
                       ]
                     }
                   }

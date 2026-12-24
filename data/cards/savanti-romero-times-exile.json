@@ -77,6 +77,15 @@
                         }
                       },
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCountersOfAnyKind"
+                          },
+                          "slot": "counters"
+                        }
+                      },
+                      {
                         "type": "Draw",
                         "value": {
                           "player": {
@@ -84,7 +93,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "ObjectCountersOfAnyKind"
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       },
@@ -96,7 +106,8 @@
                             "value": "You"
                           },
                           "quantity": {
-                            "type": "ObjectCountersOfAnyKind"
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       }
