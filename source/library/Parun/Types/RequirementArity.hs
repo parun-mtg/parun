@@ -15,8 +15,7 @@ data RequirementArity
     -- Nightly Hunt. CR 509.1c and CR 508.1d both check "each creature".
     EachSubject
   | -- | ONE requirement over the whole subject set, obeyed by any single member
-    -- -- Gaea's Protector's "this creature must be blocked if able", Seeker of
-    -- Slaanesh's "each opponent must attack with at least one creature each
-    -- combat if able".
+    -- (Gaea's Protector); on an attack, one per player controlling a member
+    -- (Seeker of Slaanesh).
     AnySubject
   deriving (Bounded, Enum, Eq, Ord, Show)

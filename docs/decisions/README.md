@@ -128,6 +128,7 @@ exist and on an entry the index misses.
 - [Attacks alone after a sacrificed co-attacker](attacks-alone-after-a-sacrificed-co-attacker.md)
 - [Which defending player Cunning Giant attacking nothing reads](which-defending-player-cunning-giant-attacking-nothing-reads.md)
 - [A quiet War's Toll obeys what an attack could](a-quiet-wars-toll-obeys-what-an-attack-could.md)
+- [A paid attack tax buys every attack costing no more](a-paid-attack-tax-buys-every-attack-costing-no-more.md)
 - [Who sends a trampler's excess past a banding blocker](who-sends-a-tramplers-excess-past-a-banding-blocker.md)
 - [Whether conjuring a card is a zone change](whether-conjuring-a-card-is-a-zone-change.md)
 - [Whether an entry's effects outlast what the same event removes](whether-an-entry-s-effects-outlast-what-the-same-event-removes.md)
