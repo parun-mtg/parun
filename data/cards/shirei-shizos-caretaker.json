@@ -71,7 +71,10 @@
                           "zone": "Battlefield"
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ]
               }
@@ -150,10 +153,7 @@
                           "name": "return that card"
                         }
                       }
-                    ],
-                    "optionality": {
-                      "type": "Optional"
-                    }
+                    ]
                   }
                 ]
               }

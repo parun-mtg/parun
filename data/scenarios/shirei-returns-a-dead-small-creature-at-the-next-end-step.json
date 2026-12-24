@@ -117,14 +117,6 @@
       "turn": 1
     },
     {
-      "do": {
-        "ChooseOptional": "Exercises"
-      },
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
@@ -151,6 +143,14 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
       "player": "alice",
       "step": "EndStep",
       "turn": 1
