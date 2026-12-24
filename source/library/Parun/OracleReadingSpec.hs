@@ -550,6 +550,14 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty)
 
+  -- The current wording is the first, and the card reference prints it.
+  Spec.it s "returns no card from a library to a hand" $ do
+    let text = "Look at the top card of your library. You may reveal that card and put it into your hand."
+        read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+        current = foldMap (take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_
+    Spec.assertEqWith s "one wording" (Foldable.length current) 1
+    Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "eturn")) current)) (show current)
+
   Spec.it s "reads nothing of cards that were not looked at" $
     Foldable.for_
       [ "Put one of them into your hand.",
