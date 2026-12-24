@@ -2707,6 +2707,15 @@ asProposed oid name facing gs =
 asPlayed :: ObjectId.ObjectId -> Maybe CardName.CardName -> GameState.GameState -> GameState.GameState
 asPlayed oid mName gs = maybe (turnedUpForPlay oid Facing.FaceUp gs) (\name -> asProposed oid name Facing.FaceUp gs) mName
 
+-- CR 712.9 / 101.2: the land faces of `oid` no effect prohibits `pid` from
+-- playing, each judged as the face being played (asPlayed): Conjurer's Ban
+-- naming Kazandu Valley leaves Kazandu Mammoth no land play. `effects` is
+-- `pid`'s PlayerEffect.applying list on `gs`, and `obj` is `oid` as layer 1a
+-- leaves it. The cast-prohibition scenarios naming cr-712-9 prove it.
+playableFaces :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> Object.Object -> Card.Type.Card -> GameState.GameState -> [(Maybe CardName.CardName, Face.Face Card.Type.Card)]
+playableFaces effects pid oid obj card gs =
+  filter (\(mName, _) -> not (PlayerEffect.prohibitsPlayingLand (playedRows effects pid oid mName gs) pid oid (asPlayed oid mName gs))) (Game.landFacesOf obj card)
+
 -- `pid`'s PlayerEffect.applying list on `asPlayed oid mName gs`, given
 -- `effects`, that list on `gs`: reused where the play names no face and the
 -- card is not exiled face down, since asPlayed then changes no field's value.
@@ -3910,7 +3919,7 @@ playedAsCopy offered pid oid = do
       candidates = playAsCopyCandidates effects pid oid gs
   case (offered, PlayerEffect.playAsCopyPermissions effects pid oid gs, Game.lookupLayerOne oid gs, Game.cardOfHandMember oid gs) of
     (False, (src, permission) : _, Just obj, Just card) -> do
-      let itself = not (Foldable.null (Game.landFacesOf obj card)) && not (PlayerEffect.prohibitsPlayingLand effects pid oid gs)
+      let itself = not (Foldable.null (playableFaces effects pid oid obj card gs))
       taken <-
         if itself
           then

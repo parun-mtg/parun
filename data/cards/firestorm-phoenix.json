@@ -126,6 +126,44 @@
                       }
                     }
                   }
+                },
+                {
+                  "type": "AffectPlayers",
+                  "value": {
+                    "duration": {
+                      "type": "UntilNextTurnOf",
+                      "value": {
+                        "type": "HoldersOfBound",
+                        "value": {
+                          "holder": "Owner",
+                          "hop": "Itself",
+                          "slots": [
+                            "handArrival"
+                          ]
+                        }
+                      }
+                    },
+                    "effect": {
+                      "type": "CantPlayLands",
+                      "value": {
+                        "type": "IsBound",
+                        "value": "handArrival"
+                      }
+                    },
+                    "players": {
+                      "type": "Named",
+                      "value": {
+                        "type": "HoldersOfBound",
+                        "value": {
+                          "holder": "Owner",
+                          "hop": "Itself",
+                          "slots": [
+                            "handArrival"
+                          ]
+                        }
+                      }
+                    }
+                  }
                 }
               ]
             }

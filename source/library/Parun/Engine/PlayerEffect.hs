@@ -943,10 +943,9 @@ prohibitsActivating facts srcId pid gs = prohibitsActivatingGiven facts srcId gs
 -- Takes the OBJECT, for the reason prohibitsCasting above does: CantPlayLands
 -- narrows by a quality a Filter states (City in a Bottle's "a name originally
 -- printed in the Arabian Nights expansion", Null Chamber's chosen names), and
--- that is a question about the card in the zone rather than about the player.
--- The Filter is read against the card AS THAT ZONE SHOWS IT: CR 712.6a's front
--- face, and CR 709.4's combined view, under which Filter.HasChosenName is CR
--- 709.4a's "one of its names".
+-- that is a question about the card rather than about the player.
+-- `gs` is the board the play is proposed on, Parun.Engine.Cast.asPlayed's: a
+-- modal double-faced card shows the land face being played (CR 712.9).
 --
 -- A DISJUNCTION for CR 101.2's reason. `effects` is `pid`'s `applying` list
 -- on `gs`.
@@ -2087,13 +2086,19 @@ contextFrom src oid gs = contextFor (Foldable.asum [RowSource.controller src, Pr
 -- A stored row's bound slots frame it as an ActiveReplacement's do
 -- (Parun.Engine.Replacement), so a Filter.IsBound in the row names what its
 -- resolution captured or Parun.Engine.Cast.bindUser bound.
+--
+-- CR 801.11: what the row sees is cut to its controller's range of influence,
+-- whoever `you` is (Filter.ranger): Cornered Market's, not the caster's. The
+-- scenario
+-- cr-801-11-cornered-market-sees-only-permanents-within-its-controllers-range-of-influence
+-- proves it.
 contextFor :: Maybe PlayerId.PlayerId -> RowSource.RowSource -> GameState.GameState -> Filter.Context
 contextFor you row gs =
   let src = RowSource.object row
       frame s = Projection.framedWith (Maybe.fromMaybe (SourceContext.choicesOf (Game.acquisitionOf s gs) s gs) (RowSource.choices row)) s gs
       bound = RowSource.slots row
       slotted = if Map.null bound then id else Projection.framedBySlots gs (fmap (Set.map Recipient.ToObject) bound)
-   in slotted (maybe id frame src (Filter.contextIn gs you src))
+   in slotted (maybe id frame src ((Filter.contextIn gs you src) {Filter.ranger = RowSource.controller row}))
 
 -- CR 601.3a's LOOKAHEAD: could a choice still to be made during this spell's
 -- proposal leave the criterion not naming it? A True here is the rule's "the
