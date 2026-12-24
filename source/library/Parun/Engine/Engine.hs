@@ -1616,20 +1616,23 @@ settlePasses = do
   --
   -- One whole-board projection serves it and the two passes after it, each
   -- reprojecting only once a pass before it has written; a pass reporting False
-  -- has written nothing.
-  board0 <- State.gets Projection.projectAll
-  dayNight <- Daytime.settle board0
+  -- has written nothing. The state-based action check reads it too, where
+  -- `projectsLike` holds up to there.
+  board0 <- State.gets Projection.projectBoard
+  dayNight <- Daytime.settle (fst board0)
   -- CR 701.27i: the sweep's "as this transforms" effects, before CR 704.5m.
   Monad.when dayNight (Resolve.runReplacementEffects playSubgame)
-  board1 <- if dayNight then State.gets Projection.projectAll else pure board0
+  board1 <- if dayNight then State.gets Projection.projectBoard else pure board0
   -- CR 702.131b / 702.195a, checked here for CR 704.3's reason and not because
   -- they are state-based actions -- rule 704.5 lists neither. Before the SBA pass,
   -- since a mark granted here turns on the "as long as you have" clauses that read
   -- it. CR 702.131d / 702.195c's trigger check is Trigger.battlefieldCandidates'.
-  designated <- PlayerDesignation.settle board1
+  designated <- PlayerDesignation.settle (fst board1)
   -- Also before the SBA pass: a permanent that just became world must be stamped
   -- before CR 704.5k reads the clock. No reason to loop.
-  Sba.sampleWorldSince =<< if designated then State.gets Projection.projectAll else pure board1
+  board2 <- if designated then State.gets Projection.projectBoard else pure board1
+  projected <- State.get
+  Sba.sampleWorldSince (fst board2)
   -- Before placePendingTriggers, whose CR 603.3b order is the turn order.
   -- Stamp-only, and a departure the SBA pass makes is seen on the pass it
   -- forces.
@@ -1662,7 +1665,9 @@ settlePasses = do
   -- a sculptor is still on the battlefield, and inside the recursion guard for
   -- Soulbond's reason.
   unsectored <- SpaceSculptor.settle
-  (acted, judged) <- Sba.performStateBasedActions (Resolve.runDamageRewriteEffect playSubgame)
+  checking <- State.get
+  let standing = not unpaired && not unsectored && projectsLike projected checking
+  (acted, judged) <- Sba.performStateBasedActionsGiven (if standing then Just board2 else Nothing) (Resolve.runDamageRewriteEffect playSubgame)
   -- CR 614.1a: a loss the pass replaced (Lich's Mirror) ran its effects inside
   -- the pass (its `instead`); anything else queued runs HERE, before the
   -- triggers are placed.
@@ -1708,6 +1713,35 @@ settlePasses = do
   if not ended && (swept || returned || phasedIn || orphaned || dayNight || designated || sampledControl || unpaired || unsectored || acted || placed)
     then (\(more, handedOn) -> (acted || placed || more, handedOn)) <$> settlePasses
     else pure (acted || placed, handed)
+
+-- Whether Projection.projectBoard reads `now` as it does `taken`, only
+-- settlePasses' samples lying between them. Of what those write, no module in
+-- Parun.Engine.Projection's import closure reads:
+--
+-- - Object.worldSince (Sba.sampleWorldSince), nor, in projecting, the
+--   Bookkeeping.nextTimestamp it is stamped from
+-- - Snapshots.boardAtControlSample (Event.sampleControl)
+-- - Object.exileLookers (Exile.accrueLookers)
+-- - Object.exposed and Snapshots.handSights (Event.settleShown)
+--
+-- What a projection can read is compared:
+--
+-- - Bookkeeping.turnOrderReversedByStatic (PlayerEffect.sampleTurnOrder)
+-- - Snapshots.controlBarred and Snapshots.controlSample (Event.sampleControl).
+--   An equal sample also means no Object.controlClock was opened and no
+--   GameEvent.ControlChanged logged, each taking a permanent whose sampled
+--   controller is new.
+-- - GameState.revealedTops (Event.settleShown), where a library card reminted
+--   under a new id always leaves a difference: it was recorded there, and is no
+--   longer the top card revealed.
+projectsLike :: GameState.GameState -> GameState.GameState -> Bool
+projectsLike taken now =
+  let alike :: (Eq a) => (GameState.GameState -> a) -> Bool
+      alike field = field taken == field now
+   in alike (Bookkeeping.turnOrderReversedByStatic . GameState.bookkeeping)
+        && alike (Snapshots.controlBarred . GameState.snapshots)
+        && alike (Snapshots.controlSample . GameState.snapshots)
+        && alike GameState.revealedTops
 
 -- Whether a Snapshot taken of `taken` reads `now` alike, a state-based action
 -- check that performed nothing (Sba.checkOnce) lying between them, and steps
