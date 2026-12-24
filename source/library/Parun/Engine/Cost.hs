@@ -6670,7 +6670,8 @@ payLifeForMana perform pid life manaType = do
 -- permanent's turns on the cards in a hand, a library or a graveyard
 -- (Production.producesByCards). True where no route of
 -- any of Mana.candidatesGiven's carries any, the components effects add
--- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
+-- included. The projection is taken as given: Projection.projectsByCards says
+-- whether the move changes it. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
 -- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
 castMoveQuiet :: [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> GameState.GameState -> Bool
 castMoveQuiet effects grants pcs off pid gs =

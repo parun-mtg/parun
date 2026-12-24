@@ -1,0 +1,99 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Viridian Joiner",
+            "label": "joiner",
+            "ready": true
+          },
+          {
+            "attached": "joiner",
+            "card": "Bonehoard",
+            "label": "bonehoard"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp1"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp2"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp3"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Risen Executioner",
+            "label": "executioner"
+          },
+          {
+            "card": "Festering Goblin",
+            "label": "goblin"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2a: control, with a third Swamp Risen Executioner is offered",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $executioner",
+            "Activate $bonehoard",
+            "ActivateManaAbility $joiner",
+            "ActivateManaAbility $swamp1",
+            "ActivateManaAbility $swamp2",
+            "ActivateManaAbility $swamp3"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

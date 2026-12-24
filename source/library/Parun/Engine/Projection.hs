@@ -136,6 +136,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.HoldsBound as HoldsBound
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -165,6 +166,8 @@ import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.OtherCandidates as OtherCandidates
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerMeasure as PlayerMeasure
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PowerToughnessSticker as PowerToughnessSticker
@@ -193,6 +196,7 @@ import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
+import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextBox as TextBox
@@ -3362,6 +3366,118 @@ anyConditional gs =
         || anyStatingCard stateable GameState.hand (staticStating Zone.Hand gs) (conditionalStating Zone.Hand) gs
         || anyStatingCard stateable GameState.library (staticStating Zone.Library gs) (conditionalStating Zone.Library) gs
         || Foldable.any (conditionalStating Zone.Exile (staticStating Zone.Exile gs)) (Set.toList (GameState.exile gs))
+
+-- CR 601.2a: can a permanent's projection turn on which cards lie off the
+-- battlefield, one of which a cast is about to put on the stack? `pcs` is
+-- projectBoard's first map of `gs`. Every gate open (gatherUngated), so a
+-- superset: Parun.Engine.Cast.castableSpellsGiven shares one projection among an
+-- enumeration's casts only where this is False.
+projectsByCards :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameState.GameState -> Bool
+projectsByCards pcs gs =
+  let -- A permanent's own CDA is no gathered part (projectDecidingFrom).
+      definedByCards cda = quantityReadsCards (CharacteristicPT.power cda) || quantityReadsCards (CharacteristicPT.toughness cda)
+      -- CR 113.6b: a static ability of the card itself, functioning where it is
+      -- cast from (Anger). A stored effect or a counter outlives its source's move.
+      stated part = Maybe.isJust (gEffect part) && Foldable.notElem (Game.zoneOf (gSource part) gs) [Just Zone.Battlefield, Just Zone.Stack] && Game.isCardObject (gSource part) gs
+      reaches part = case gAffected part of
+        Affected.MatchingOffBattlefield {} -> False
+        Affected.Matching criterion -> not (confinedToSource criterion && Game.zoneOf (gSource part) gs /= Just Zone.Battlefield)
+        Affected.MatchingAnywhere criterion -> not (confinedToSource criterion && Game.zoneOf (gSource part) gs /= Just Zone.Battlefield)
+        _ -> True
+      confinedToSource criterion = case criterion of
+        Filter.Type.IsSource -> True
+        Filter.Type.And conjuncts -> Foldable.any confinedToSource conjuncts
+        _ -> False
+      affectedReadsCards = Monoid.getAny . Const.getConst . Children.affectedChildren (Children.MkAffectedChildren {Children.affectedObjects = \_ -> Const.Const mempty, Children.affectedFilter = Const.Const . Monoid.Any . filterReadsCards, Children.affectedDuration = \_ -> Const.Const mempty, Children.affectedOrdinal = \_ -> Const.Const mempty, Children.affectedAmount = Const.Const . Monoid.Any . quantityReadsCards})
+      readsCards part = stated part || Foldable.any conditionReadsCards (gClause part) || affectedReadsCards (gAffected part) || modificationReadsCards (gModification part)
+   in Foldable.any (Foldable.any definedByCards . PC.characteristicPT) pcs || Foldable.any (\part -> reaches part && readsCards part) (gatherUngated gs)
+
+-- CR 400.1: does this scope list what a zone off the battlefield holds? One
+-- naming no zone counts as reading one.
+scopeReadsCards :: Scope.Scope keyword -> Bool
+scopeReadsCards scope = case scope of
+  Scope.InZone inZone -> InZone.zone inZone /= Zone.Battlefield
+  Scope.InPosition _ inZone -> InZone.zone inZone /= Zone.Battlefield
+  Scope.Anywhere -> True
+  Scope.InHistory _ -> False
+  Scope.OverPlayers _ -> False
+  Scope.OverBound _ _ -> False
+  Scope.AsTurnBegan _ -> False
+
+-- Does this quantity turn on which cards lie off the battlefield: a count's
+-- scope, a linked exile pile (CR 607.2a), or a player picked by their cards?
+quantityReadsCards :: Quantity.Type.Quantity -> Bool
+quantityReadsCards =
+  let measured measure = case measure of
+        PlayerMeasure.CardsInHand -> True
+        PlayerMeasure.TopCardOfLibrary _ -> True
+        PlayerMeasure.PermanentsControlled -> False
+        PlayerMeasure.CountersOf _ -> False
+        PlayerMeasure.LifeTotal -> False
+        PlayerMeasure.ChosenNumber -> False
+      named ref = case ref of
+        PlayerRef.Superlative superlative -> measured (Superlative.measure superlative)
+        PlayerRef.OwnersOfExiledBy {} -> True
+        PlayerRef.AtGrant inner -> named inner
+        PlayerRef.Together refs -> Foldable.any named refs
+        _ -> False
+      own quantity = case quantity of
+        Quantity.Type.AgainstExiledPile _ -> True
+        Quantity.Type.AgainstLastCardExiledWith _ -> True
+        _ -> False
+      nested =
+        (Children.descendingQuantities (Const.Const . Monoid.Any . quantityReadsCards))
+          { Children.nest = Const.Const . Monoid.Any . filterReadsCards,
+            Children.scope = Const.Const . Monoid.Any . scopeReadsCards,
+            Children.player = Const.Const . Monoid.Any . named
+          }
+   in \quantity -> own quantity || Monoid.getAny (Const.getConst (Children.quantityChildren nested quantity))
+
+-- quantityReadsCards of every quantity an "as long as" clause compares.
+conditionReadsCards :: Condition.Type.Condition -> Bool
+conditionReadsCards =
+  Monoid.getAny
+    . Const.getConst
+    . Children.conditionChildren
+      Children.conditionLeaves
+        { Children.conditionQuantity = Const.Const . Monoid.Any . quantityReadsCards,
+          Children.conditionNested = Const.Const . Monoid.Any . conditionReadsCards
+        }
+
+-- Does this filter judge its candidate against cards off the battlefield: a
+-- player by their zone (CR 400.1), or an object by a group of cards?
+filterReadsCards :: Filter.Type.Filter Keyword.Type.Keyword -> Bool
+filterReadsCards criterion =
+  let pooled pool = case pool of
+        AnchorPool.ExiledCards -> True
+        AnchorPool.GraveyardCards -> True
+        AnchorPool.LibraryTops -> True
+        AnchorPool.Permanents -> False
+        AnchorPool.SpellsCastThisTurn -> False
+        AnchorPool.BoundAt _ -> False
+      own = case criterion of
+        Filter.Type.CardsInZone zone _ _ -> zone /= Zone.Battlefield
+        Filter.Type.Shares _ (Anchor.AnyObject _ pool _ _) -> pooled pool
+        _ -> False
+   in own || Monoid.getAny (Const.getConst (Children.filterChildren (Children.descending (Const.Const . Monoid.Any . filterReadsCards)) criterion))
+
+-- Does what this modification gives turn on which cards lie off the
+-- battlefield: a number, a lender (Necrotic Ooze) or a text (CR 612.6)?
+modificationReadsCards :: Rewrite.Modification -> Bool
+modificationReadsCards modification =
+  let own = case modification of
+        Modification.GainKeywordsAmong _ zone _ -> zone /= Zone.Battlefield
+        Modification.GainCardAbilities lent -> case CardAbilities.from lent of
+          LentCards.InExile -> True
+          LentCards.TopOfYourLibrary -> True
+          LentCards.InGraveyards -> True
+          LentCards.OnTheBattlefield -> False
+          LentCards.Bound -> False
+        Modification.HasFullText _ -> True
+        Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> True
+        _ -> False
+      nested = Children.modificationLeaves {Children.modificationFilter = Const.Const . Monoid.Any . filterReadsCards, Children.modificationQuantity = Const.Const . Monoid.Any . quantityReadsCards}
+   in own || Monoid.getAny (Const.getConst (Children.modificationChildren nested modification))
 
 -- CR 611.3a: does this static ability carry an "as long as" clause, or grant a
 -- static ability that does? The granted one is gathered too (withStaticGrants),
