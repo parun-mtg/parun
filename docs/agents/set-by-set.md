@@ -268,8 +268,9 @@ card, sweep the corpus for its siblings.
 
 An "instead" or "otherwise" is decided once. Two clauses with opposite
 conditions ask twice: where the first can make the second's hold (a dredged
-draw, a card moved into the zone counted), bind the number first with
-`BindAmount` (Visions of Beyond). So is an X two instructions read
+draw, a card moved into the zone counted, damage with lifelink or prevented by
+Swans of Bryn Argoll, a permanent sacrificed for a payment), bind the number
+first with `BindAmount` (Visions of Beyond). So is an X two instructions read
 (Champion of Dusk; CR 608.2h). `NoneTaken` is not "otherwise": it asks
 whether the named clause's instructions ran, as a cost (CR 118.12).
 

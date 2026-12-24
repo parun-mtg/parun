@@ -5779,8 +5779,10 @@ blockPermissionFilters permission =
 --     arm reads per recipient (Curse of Thirst), CR 119.3's gain, which the
 --     Effect.GainLife arm reads per gainer (Aven Shrine), CR 701.9a's, which
 --     Discard.Counted reads per discarder (Cabal Shrine), CR 111.1's, which the
---     Effect.Create arm reads per creator (Nantuko Shrine), and a PayGate.x,
---     which Resolve.Common.gateCostOf reads (CR 107.3, Cephalid Shrine); and the quantities an Effect.ModifyTarget's modification
+--     Effect.Create arm reads per creator (Nantuko Shrine), a PayGate.x,
+--     which Resolve.Common.gateCostOf reads (CR 107.3, Cephalid Shrine), and
+--     CR 608.2h's bound number, which the Effect.BindAmount arm reads (Evil's
+--     Thrall); and the quantities an Effect.ModifyTarget's modification
 --     carries, which CR 608.2h locks as it resolves
 --     (Parun.Engine.Projection.freezeQuantities), so CR 205.3m's
 --     Filter.Shares CreatureType Bound answers there (Shared Animosity).
@@ -6114,7 +6116,7 @@ sweptForSingularSlots framing = case framing of
   -- SWEPT for ResolvedMatchFramed's reason: repeatIf's context carries the slots.
   RepeatGateFramed -> True
   -- SWEPT for ResolvedMatchFramed's reason: the LoseLife, GainLife, Draw, Mill,
-  -- DealDamage, Discard, Create and ModifyTarget arms and gateCostOf read
+  -- DealDamage, Discard, Create, BindAmount and ModifyTarget arms and gateCostOf read
   -- effectContext.
   ResolutionAmountFramed -> True
   -- SWEPT, as all three were while they were Unframed: the split is about CR
@@ -6624,7 +6626,7 @@ effectFilters effect = case effect of
   Effect.RemovePlayerCounters removal -> frame Unframed (quantityFilters (RemovePlayerCounters.quantity removal))
   Effect.PayAny payload -> frame Unframed (foldMap quantityFilters (PayAny.upTo payload))
   Effect.ChooseNumber number -> frame Unframed (foldMap quantityFilters (ChooseNumber.upTo number))
-  Effect.BindAmount payload -> frame Unframed (quantityFilters (BindAmount.quantity payload))
+  Effect.BindAmount payload -> frame ResolutionAmountFramed (quantityFilters (BindAmount.quantity payload))
   Effect.BindPlayers _ -> []
   Effect.BindObjects payload -> frame SourceHostFramed (objectRefFilters (BindObjects.objects payload))
   Effect.BindLeaders _ -> []
