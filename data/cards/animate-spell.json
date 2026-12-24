@@ -36,7 +36,7 @@
         }
       ],
       "name": "Animate Spell",
-      "oracleText": "Flash\nEnchant instant or sorcery spell on the stack\nWhen Animate Spell becomes attached to an instant or sorcery, put that card onto the battlefield under its owner's control. It's a creature in addition to its other types with power and toughness each equal to its mana value.\nWhen Animate Spell leaves the battlefield, enchanted card's owner sacrifices it unless they cast it.",
+      "oracleText": "Flash\nEnchant instant or sorcery spell on the stack\nWhen Animate Spell becomes attached to an instant or sorcery, put that card onto the battlefield under its owner's control. It's a creature in addition to its other types with power and toughness each equal to its converted mana cost.\nWhen Animate Spell leaves the battlefield, enchanted card's owner sacrifices it unless they cast it.",
       "triggeredAbilities": [
         {
           "condition": {
