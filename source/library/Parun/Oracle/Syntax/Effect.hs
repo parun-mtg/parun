@@ -173,10 +173,10 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let -- A pile's words come first, a card in a library not being returned.
-      commands = [only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
+  let commands = [only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
       statements = [only (damage mood), only (acts mood), change mood, players mood]
-   in Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
+   in -- A pile's words come first below, a card in a library not being returned.
+      Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
         Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing]) : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
         Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
