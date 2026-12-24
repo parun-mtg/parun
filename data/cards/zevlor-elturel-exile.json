@@ -86,11 +86,20 @@
                             "value": "Opponent"
                           },
                           {
-                            "type": "HeldBy",
-                            "value": {
-                              "holder": "Controller",
-                              "relation": "Opponent"
-                            }
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HeldBy",
+                                "value": {
+                                  "holder": "Controller",
+                                  "relation": "Opponent"
+                                }
+                              },
+                              {
+                                "type": "IsInZone",
+                                "value": "Battlefield"
+                              }
+                            ]
                           }
                         ]
                       }

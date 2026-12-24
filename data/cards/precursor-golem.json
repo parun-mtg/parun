@@ -101,8 +101,17 @@
                     {
                       "type": "TargetsOnlyOne",
                       "value": {
-                        "type": "HasSubtype",
-                        "value": "Golem"
+                        "type": "And",
+                        "value": [
+                          {
+                            "type": "HasSubtype",
+                            "value": "Golem"
+                          },
+                          {
+                            "type": "IsInZone",
+                            "value": "Battlefield"
+                          }
+                        ]
                       }
                     }
                   ]

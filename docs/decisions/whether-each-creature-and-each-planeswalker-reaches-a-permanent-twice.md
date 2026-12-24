@@ -8,8 +8,7 @@
   ("each Y and each Z") deals its amount once to each object matching either
   or both; two instructions ("Deal X to each Y. Deal X to each Z.") deal it
   twice. This governs any card dealing one amount to a union of descriptions,
-  such as Sarkhan's Unsealing, and any later card of this wording (Storm's
-  Wrath, Star of Extinction). No ruling
+  such as Sarkhan's Unsealing, Storm's Wrath and Star of Extinction. No ruling
   forces it; the counting rulings read a union the same way: Asari Captain ("A
   creature that is both a Samurai and a Warrior is only counted once"), Aysen
   Crusader ("A permanent with both creature types is counted only once"),
@@ -24,5 +23,7 @@
   filter. The scenario
   `magmaquake-deals-a-creature-planeswalker-without-flying-x-once` proves it
   on a Chandra Nalaar that Liquimetal Coating and March of the Machines
-  animate.
+  animate, and `dragonback-assault-deals-a-creature-planeswalker-three-once`
+  the unqualified wording on the same board. `Parun.EffectLintSpec`'s "no card
+  deals one amount to two card types as two parts" keeps the pool to it.
 - **Issue**: none.
