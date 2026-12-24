@@ -138,7 +138,7 @@ sigardasAidSpec s registry =
       Spec.assertBool s asked "the permission reaches it"
       Spec.assertBool s (not (Set.member Subtype.Aura (Filter.subtypes view))) "no Aura subtype"
       Spec.assertBool s (Set.member CardType.Creature (Filter.cardTypes view)) "still a creature card"
-      Spec.assertBool s (Set.member Subtype.Aura (Filter.subtypes (Projection.bestowedView oid board))) "which only the hypothetical carries"
+      Spec.assertBool s (Set.member Subtype.Aura (Filter.subtypes (Projection.viewOfObject oid (Game.stampBestowed oid board)))) "which only the reading carries"
 
 -- Synthetic Untimely Aluren {2}{G} Enchantment: "You may cast creature spells
 -- with mana value 4 or greater as though they had flash." Protean Hydra ({X}{G})

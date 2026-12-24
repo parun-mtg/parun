@@ -3145,9 +3145,8 @@ castFlashGrant effect = case effect of
 -- THREE choices can do it in parun. Bestow is one: CR 702.103b makes a
 -- spell cast bestowed an Aura enchantment with enchant creature, which is a card
 -- type and a subtype a criterion can read, and rule 601.3b's own example is that
--- card in that hand. Projection.bestowedView is what the choice would make of the
--- object, applied to no state -- nothing is stamped, since the player has not
--- chosen anything yet.
+-- card in that hand. announcedReadings stamps it onto a state that is only
+-- read, since the player has not chosen anything yet.
 --
 -- X is the other, CR 202.3e's: the card in hand counts X as zero, so a
 -- permission naming a mana value it lacks may still name the spell, sampled as
@@ -3159,7 +3158,7 @@ castFlashGrant effect = case effect of
 -- inset cost, and so its colour and mana value. The hypothetical stamps
 -- Object.prototyped onto a state that is only read, which is how
 -- Projection.View.withPrototype is asked, and only for a card whose projected
--- keywords offer rule 702.160a's choice (`bestowable`'s gate): Filter.IsPrototyped
+-- keywords offer rule 702.160a's choice: Filter.IsPrototyped
 -- reads the stamp itself, so ungated it would name any card. Parun.CastPermissionSpec's "CR 601.3b / 719.3b Yeva lets Rust
 -- Goliath begin prototyped on the opponent's turn" is the proof.
 --
@@ -3188,18 +3187,26 @@ castFlashGrant effect = case effect of
 -- offers rule 702.103a's choice as much as a printed one does.
 choiceCouldApply :: PlayerId.PlayerId -> RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Bool
 choiceCouldApply pid src criterion oid gs =
-  let here = Projection.project oid gs
-      bestowable = not (Foldable.null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))
-   in (bestowable && Filter.matches (contextFor (Just pid) src gs) (Projection.bestowedView oid gs) criterion)
-        || xCouldApply pid src criterion oid VariableChoice.Announced gs
-        || Foldable.any (matchesObjectFor pid src criterion oid) (prototypedReading here oid gs)
+  xCouldApply pid src criterion oid VariableChoice.Announced gs
+    || Foldable.any (matchesObjectFor pid src criterion oid) (announcedReadings (Projection.project oid gs) oid gs)
+
+-- CR 601.3e: the boards a cast of `oid` is judged on where announcing it gives
+-- the spell other characteristics than the card's: bestowed (CR 702.103d) and
+-- prototyped (CR 719.3a), each only where its projection has the keyword. A
+-- lookahead's boards, for choiceCouldApply above, couldCastFrom below and
+-- Parun.Engine.Cast.cardGatesOk: Parun.Engine.Cast.proposedFor writes the same
+-- stamps for the candidate that makes the choice. The scenarios
+-- danitha-new-benalia-s-light-casts-a-hopeful-eidolon-bestowed-from-the-graveyard
+-- and madame-web-casts-a-hopeful-eidolon-bestowed-from-the-top-of-the-library
+-- prove the bestowed one. `here` is the card's Projection.project on `gs`.
+announcedReadings :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
+announcedReadings here oid gs =
+  (Monad.guard (not (Foldable.null (Keyword.bestowCosts (Map.keysSet (PC.keywords here))))) *> [Game.stampBestowed oid gs])
+    <> prototypedReading here oid gs
 
 -- CR 601.3e / 719.3a: the board a cast of `oid` as a prototyped spell is judged
--- on, where its projection has prototype (CR 702.160a); none otherwise. A
--- lookahead's board, for choiceCouldApply above, couldCastFrom below and
--- Parun.Engine.Cast.cardGatesOk: Parun.Engine.Cast.proposedFor writes the same
--- stamp for the candidate that makes the choice. `here` is the card's
--- Projection.project on `gs`.
+-- on, where its projection has prototype (CR 702.160a); none otherwise. `here`
+-- is the card's Projection.project on `gs`.
 prototypedReading :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> [GameState.GameState]
 prototypedReading here oid gs =
   Monad.guard (not (Foldable.null (Keyword.prototypes (Map.keysSet (PC.keywords here))))) *> [Projection.stampPrototyped oid gs]
@@ -3365,12 +3372,12 @@ outsideGrants pid gs =
     Just sid <- [RowSource.object source]
     pure sid
 
--- CR 601.3e: mayCastFrom on the card as printed or as a prototyped spell
--- (prototypedReading), for a gate asked before the candidate is chosen.
+-- CR 601.3e: mayCastFrom on the card as printed or as an announcement could
+-- make it (announcedReadings), for a gate asked before the candidate is chosen.
 -- Parun.Engine.Cast.candidateInZone asks each candidate exactly, on its own
 -- board.
 couldCastFrom :: VariableChoice.VariableChoice -> PlayerId.PlayerId -> Zone.Zone -> ObjectId.ObjectId -> GameState.GameState -> Bool
-couldCastFrom variable pid zone oid gs = Foldable.any (mayCastFrom variable pid zone oid) (gs : prototypedReading (Projection.project oid gs) oid gs)
+couldCastFrom variable pid zone oid gs = Foldable.any (mayCastFrom variable pid zone oid) (gs : announcedReadings (Projection.project oid gs) oid gs)
 
 -- The CR 601.3 CastFrom grant a player effect is, if it is one: the one
 -- exhaustive list castPermissionsFrom and anyCastFromRow read.
