@@ -583,7 +583,9 @@ applyClauseEffects resolving source applyOne =
 -- A clause's instructions (applyClauseEffects), one CR 608.2f event where the
 -- clause says they are (Clause.simultaneous): a loop pass's bracket, board and
 -- aftermath (Parun.Engine.Resolve.Arms.Zones.forEach). The scenarios named for
--- Goblin Welder prove it.
+-- Goblin Welder prove it, and
+-- cr-608-2f-reins-of-power-leaves-purphoros-turned-on-by-the-creatures-it-takes
+-- for control.
 applyClause ::
   Settle.Settle ->
   ObjectId.ObjectId ->
@@ -597,6 +599,9 @@ applyClause settle resolving source applyOne clause =
         then do
           board <- State.get
           Event.simultaneously . Event.together $ Event.asPartOf board DestructionCause.ByEffect (run (\effect -> applyOne effect <* Event.noteDeparted))
+          -- A regression fence: no card tells Reins of Power's two control
+          -- effects at two timestamps from one.
+          State.modify' (asOneControlEffect board)
           Settle.entryEffects settle (const True)
           observeAction settle (Just resolving)
           State.modify' Trigger.fileBoards
@@ -673,25 +678,29 @@ choosesAnyNumber effect =
           RemovalCount.All -> False
         _ -> False
 
--- CR 608.2f: does this instruction's action reach the destroy, the sacrifice or
--- the MoveToZone funnel, each of which reads the board the action began on?
+-- CR 608.2f: does this instruction's action reach the destroy, the sacrifice,
+-- the MoveToZone or the control (installControl) funnel, each of which reads the
+-- board the action began on?
 readsOneBoard :: Effect.Effect card ability -> Bool
 readsOneBoard effect = case effect of
   Effect.Destroy {} -> True
+  Effect.GainControl {} -> True
   Effect.MoveToZone {} -> True
   Effect.Sacrifice {} -> True
   Effect.PlayerSacrifices {} -> True
   _ -> False
 
 -- CR 608.2f: run `act`, a loop's one action over all its members, against the
--- one board it began on, where it destroys, sacrifices or moves: each
--- permanent's last known information (CR 608.2h), the replacements and entry
+-- one board it began on, where it destroys, sacrifices, moves or gives control:
+-- each permanent's last known information (CR 608.2h), the replacements and entry
 -- prohibitions in force and the hosts an Aura may take are the ones from before
 -- any member's went, or from the start of the event the loop is itself part of
 -- (joinsPayments). The Giant Albatross and Oath of Lim-Dûl scenarios ending
 -- neither-was-alone and neither-attacker-was-alone prove it, and for a move
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
--- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
+-- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth,
+-- and for control
+-- cr-608-2f-guardian-beast-given-away-first-still-keeps-its-controllers-artifact.
 --
 -- A loss or gain of life, a loss of the game, a placement of counters or an
 -- attachment is pooled instead
@@ -742,9 +751,10 @@ poolFor effect = case effect of
   _ -> Nothing
 
 -- CR 608.2f: does a loop's pass over this instruction come out the same in any
--- order, since it happens for every member at once (poolFor) and asks nothing
--- as each part joins? An instruction whose reference might ask keeps the
--- order's prompt.
+-- order, since it happens for every member at once (poolFor, or a control
+-- change recording nothing for its own member: asOneControlEffect) and asks
+-- nothing as each part joins? An instruction whose reference might ask keeps
+-- the order's prompt.
 orderless :: Effect.Effect card ability -> Bool
 orderless effect =
   let swept ref = case ref of
@@ -760,7 +770,10 @@ orderless effect =
         Effect.AttachAll {} -> True
         Effect.AttachTarget {} -> True
         _ -> False
-   in Maybe.isJust (poolFor effect) && not asks && Foldable.all swept (Slots.effectObjectRefs effect)
+      together = case effect of
+        Effect.GainControl gain -> Maybe.isNothing (GainControl.slot gain)
+        _ -> Maybe.isJust (poolFor effect)
+   in together && not asks && Foldable.all swept (Slots.effectObjectRefs effect)
 
 -- Run `act` with `pool` open, then `settling` over what it put there, with the
 -- pool closed again.
@@ -850,8 +863,9 @@ settledParts parts settled =
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
 -- choices to agree with the funnel's (Event.sacrificeIn), for a move's
--- picks, hosts and entries (Arms.Zones.moveToZone), and for damage's amount and
--- source (Arms.Damage.dealDamage): the enclosing event's
+-- picks, hosts and entries (Arms.Zones.moveToZone), for damage's amount and
+-- source (Arms.Damage.dealDamage), and for what a control change takes
+-- (Arms.Counters.gainControl): the enclosing event's
 -- where one is open (onOneBoard), else the live one. What the resolution has
 -- bound since is read live, off the resolving object (bindAmountSlot). A permanent the action already took is still
 -- on it, so a caller offering a choice drops those (stillPresent). The scenarios
@@ -6665,15 +6679,15 @@ frozenAffected gs = filter (\oid -> Map.member oid (GameState.objects gs) && not
 -- CR 613.1b / 611.2c: install a layer-2 control effect giving `recipient` the
 -- objects `ref` names, for `duration` -- GainControl's arm. `mSlot` takes the
 -- objects the stored effect affects (CR 608.2c), `recipient`'s own among them
--- (the Mob Rule ruling of 2014-11-24).
--- data/scenarios/broadcast-takeover-steals-untaps-and-hastes-every-artifact-alices-opponents-control.json
--- and data/scenarios/mob-rule-untaps-and-hastes-every-big-creature-alices-own-included.json
--- are the proof.
-installControl :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Duration.Duration -> ObjectRef.ObjectRef -> Maybe SlotName.SlotName -> GameState.GameState -> GameState.GameState
-installControl legal resolving controller source recipient duration ref mSlot gs =
+-- (the Mob Rule ruling of 2014-11-24). `board` is the one the action began on
+-- (actionBoard), which names the objects and says what bars them (CR 608.2f).
+-- data/scenarios/mob-rule-untaps-and-hastes-every-big-creature-alices-own-included.json
+-- is the proof.
+installControl :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Duration.Duration -> ObjectRef.ObjectRef -> Maybe SlotName.SlotName -> GameState.GameState -> GameState.GameState -> GameState.GameState
+installControl legal resolving controller source recipient duration ref mSlot board gs =
   -- Enumerated ONCE by the shared sweep; a player recipient, an illegal slot
   -- (CR 608.2b) and a set that matched nothing all change nothing.
-  case controllable recipient gs (frozenAffected gs (Slots.objectRefObjects legal resolving controller source gs ref)) of
+  case controllable recipient board (frozenAffected gs (Slots.objectRefObjects legal resolving controller source board ref)) of
     [] -> gs
     targets
       -- CR 800.4b: an object doesn't change to the control of a player who has
