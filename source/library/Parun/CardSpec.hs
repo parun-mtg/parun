@@ -1524,6 +1524,13 @@ spellCostsOf face =
     -- A madness cost too (CR 702.35b), cast from exile: From Under the
     -- Floorboards' {X}{B}{B}.
     <> Maybe.mapMaybe (KeywordEngine.keywordCostFor (Face.manaCost face)) (KeywordEngine.madnessCosts (Face.keywordSet face))
+    -- The gated alternative costs too, offered outside plainAlternativeCosts:
+    -- freerunning (CR 702.173a), Monastery Raid's {X}{R}, and its siblings
+    -- surge (CR 702.117a), spectacle (CR 702.137a) and prowl (CR 702.76a).
+    <> KeywordEngine.freerunningCosts (Face.keywordSet face)
+    <> KeywordEngine.surgeCosts (Face.keywordSet face)
+    <> KeywordEngine.spectacleCosts (Face.keywordSet face)
+    <> KeywordEngine.prowlCosts (Face.keywordSet face)
     -- A warp cost (CR 702.185a) and a harmonize cost (CR 702.180a), each
     -- offered outside plainAlternativeCosts: Broodguard Elite's {X}{G} and
     -- Nature's Rhythm's {X}{G}{G}{G}{G}.

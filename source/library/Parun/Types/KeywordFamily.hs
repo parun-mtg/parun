@@ -239,13 +239,9 @@ data KeywordFamily
     -- surge" would name; no card in the pool asks yet, and it is owed at the
     -- keyword rather than at the first asker.
     Surge
-  | -- | CR 702.137a: spectacle [cost]. The family a card writing "a card with
-    -- spectacle" would name; no card in the pool asks yet, and it is owed at the
-    -- keyword rather than at the first asker.
+  | -- | CR 702.137a: spectacle [cost]; the family Quantity.CastUsing names.
     Spectacle
-  | -- | CR 702.173a: freerunning [cost]. The family a card writing "a card with
-    -- freerunning" would name; no card in the pool asks yet, and it is owed at
-    -- the keyword rather than at the first asker.
+  | -- | CR 702.173a: freerunning [cost]; the family Quantity.CastUsing names.
     Freerunning
   | -- | CR 702.170a: plot [cost].
     Plot
