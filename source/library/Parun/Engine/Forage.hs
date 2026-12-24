@@ -77,7 +77,8 @@ foodCandidates pid gs =
 --
 -- `admitted` says which Foods the sacrifice half may take, those CR 101.2 leaves
 -- sacrificeable: for an effect's forage Parun.Engine.Resolve.Common.sacrificeable,
--- for a cost's Parun.Engine.Cost.withoutForbiddenPayments' (Yasharn, Implacable
+-- for a cost's Parun.Engine.Cost.admitsFood, over the filter
+-- Parun.Engine.Cost.withoutForbiddenPayments narrows (Yasharn, Implacable
 -- Earth).
 canForage :: (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Bool
 canForage admitted pid gs = Foldable.length (exileCandidates pid gs) >= 3 || Foldable.any admitted (foodCandidates pid gs)

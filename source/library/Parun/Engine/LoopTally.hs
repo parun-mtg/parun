@@ -3,8 +3,9 @@
 -- | CR 104.4b's measure of a loop of mandatory actions, for
 -- Parun.Engine.Departure.checkMandatoryLoop to read: how far the game has run
 -- by itself since a player was last asked something. Two tallies are kept, one
--- any question restarts (Bookkeeping.sinceQuestion) and one a required
--- ordering does not (Bookkeeping.sinceChoice); every writer here writes both.
+-- any question restarts (Bookkeeping.sinceQuestion) and one that a required
+-- ordering or a declined "unless" payment does not (Bookkeeping.sinceChoice);
+-- every writer here writes both.
 --
 -- It measures repetition, never how much one event did: a chain is as long as
 -- the resolutions that led one to the next, so abilities put on the stack
@@ -35,8 +36,8 @@ mandatoryLoopLimit :: Natural.Natural
 mandatoryLoopLimit = 1000
 
 -- | mandatoryLoopLimit where the only questions asked were required orderings
--- (CR 603.3b, 613.7m, 401.4). Higher, since an order can decide whether a loop
--- goes on.
+-- (CR 603.3b, 613.7m, 401.4) or "unless" payments the player declined (CR
+-- 733.6). Higher, since either answer can decide whether a loop goes on.
 orderedLoopLimit :: Natural.Natural
 orderedLoopLimit = 5000
 
@@ -44,9 +45,21 @@ orderedLoopLimit = 5000
 restart :: Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
 restart bookkeeping = (restartOrdered bookkeeping) {Bookkeeping.sinceChoice = LoopTally.empty}
 
--- | A player was asked only for an order the rules require of them.
+-- | A player was asked only for an order the rules require of them, or declined
+-- an "unless" payment (CR 733.6).
 restartOrdered :: Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
 restartOrdered bookkeeping = bookkeeping {Bookkeeping.sinceQuestion = LoopTally.empty}
+
+-- | `into` with the tallies of `live`: being asked something is not undone with
+-- what followed it. Bookkeeping.nextTimestamp comes along, since the tallies'
+-- `halfway` is drawn from it.
+carriedFrom :: Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
+carriedFrom live into =
+  into
+    { Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion live,
+      Bookkeeping.sinceChoice = Bookkeeping.sinceChoice live,
+      Bookkeeping.nextTimestamp = max (Bookkeeping.nextTimestamp into) (Bookkeeping.nextTimestamp live)
+    }
 
 -- | An object was put on the stack: one link past what is resolving, or last
 -- did.

@@ -43,6 +43,7 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
+import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Arms.Damage as Arms.Damage
 import qualified Parun.Engine.Resolve.Common as Common
 import qualified Parun.Engine.Resolve.Effect as Resolve.Effect
@@ -56,6 +57,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.AnnouncedBranches as AnnouncedBranches
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Binding as Binding.Type
@@ -64,6 +66,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenAhead as ChosenAhead
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Crewing as Crewing
@@ -112,6 +115,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Response as Response
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SlotName as SlotName
@@ -468,9 +472,9 @@ resolveSpellWith runSubgame oid = do
                         case facedVillainously picked cIdx clause of
                           Just (orElse, limbs) | gated -> do
                             (answers2, ran2) <- villainousPass oid oid effectController idx legalNowForMay orElse limbs (limbSlots indexedClauses limbs) performLimb (answers, ran)
-                            pure (answers2, Map.insert (NonEmpty.head limbs) (False, Map.empty) picked, ran2)
+                            pure (answers2, Map.insert (NonEmpty.head limbs) (AnnouncedBranches.MkAnnouncedBranches False Map.empty Map.empty) picked, ran2)
                           _ -> do
-                            (announced, committed, picked2) <- if gated then chosenBranch oid oid effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
+                            (announced, committed, picked2) <- if gated then chosenBranch runSubgame oid oid effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
                                   -- CR 118.12: the "may" and the cost paid on resolution, in
@@ -480,7 +484,7 @@ resolveSpellWith runSubgame oid = do
                                   -- earlier clauses bound (CR 608.2c). Both maps are projected into THIS
                                   -- instance's view (CR 700.2d) after legality is decided,
                                   -- since deciding it after the rename would miss in `slots`.
-                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause)
+                                  let act = Replay.replaying (chosenAhead cIdx clause picked2) (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause))
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch
@@ -997,16 +1001,16 @@ resolveChosenModes runSubgame stackId srcId modes = do
                         case facedVillainously picked cIdx clause of
                           Just (orElse, limbs) | gated -> do
                             (answers2, ran2) <- villainousPass stackId srcId effectController idx legalNowForMay orElse limbs (limbSlots indexedClauses limbs) performLimb (answers, ran)
-                            pure (answers2, Map.insert (NonEmpty.head limbs) (False, Map.empty) picked, ran2)
+                            pure (answers2, Map.insert (NonEmpty.head limbs) (AnnouncedBranches.MkAnnouncedBranches False Map.empty Map.empty) picked, ran2)
                           _ -> do
-                            (announced, committed, picked2) <- if gated then chosenBranch stackId srcId effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
+                            (announced, committed, picked2) <- if gated then chosenBranch runSubgame stackId srcId effectController idx cIdx legalNowForMay eligible (\x -> lookup x indexedClauses) picked clause else pure (Just Set.empty, Set.empty, picked)
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
                                   -- CR 118.12: the "may" and the cost paid on resolution, in
                                   -- printed order (mayAndGate), the cost against the
                                   -- START-of-resolution slots, to which Common.gateCostOf
                                   -- adds those earlier clauses bound (CR 608.2c).
-                                  let act = asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause)
+                                  let act = Replay.replaying (chosenAhead cIdx clause picked2) (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause))
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch
@@ -1296,11 +1300,21 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
 -- target prompt takes: an answer not on offer reads as "neither" where that is
 -- offered, and as the first branch otherwise.
 --
--- CR 608.2d's impossibility is also asked PER SEAT, where a branch happens only
--- if that seat pays its cost (`gatesOnPayment`): a seat that cannot pay it (CR
--- 118.3) is not offered it, and a seat left one option and no "neither" is
--- forced with no prompt. Parun.ResolveSpec's "CR 608.2d a seat who cannot pay
--- the sacrifice is offered only the damage" proves it.
+-- CR 608.2d's impossibility is also asked PER SEAT: a seat that cannot pay the
+-- cost its branch hangs on (`gatesOnPayment`; CR 118.3), or for whom alone the
+-- branch would do nothing, is not offered it, and a seat left one option and no
+-- "neither" is forced with no prompt. Parun.ResolveSpec's "CR 608.2d a seat who
+-- cannot pay the sacrifice is offered only the damage" proves the first, and the
+-- scenario eumidian-wastewaker-offers-no-discard-to-an-empty-handed-defender the
+-- second.
+--
+-- CR 101.4: a seat makes ALL its choices before the next seat is asked, so what
+-- its branch asks of it (a card to discard, a permanent to sacrifice) is chosen
+-- with the announcement and undone (Common.announcing), and the branch is
+-- performed from those answers (`chosenAhead`). The next seat is told the public
+-- ones (CR 101.4b). The scenario
+-- cr-101-4-eumidian-wastewaker-s-controller-picks-a-sacrifice-before-the-defender-chooses
+-- proves both.
 --
 -- CR 608.2d's other half is `eligible`: "the player can't choose an option
 -- that's illegal or impossible", so the pair is FILTERED before it is offered
@@ -1323,14 +1337,16 @@ wouldDestroyOf gs oid = case (Game.lookupObject oid gs, Projection.spellFaceOf o
 -- sibling's own arrival is turned into the no-op above. Rule 608.2d's filter is
 -- therefore unconditional here, rule 701.55b's exemption from it living at that
 -- pass.
-chosenBranch :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (ClauseIndex.ClauseIndex -> Game.Type.Game Bool) -> (ClauseIndex.ClauseIndex -> Maybe (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Map.Map ClauseIndex.ClauseIndex (Bool, Map.Map PlayerId.PlayerId (Set.Set ClauseIndex.ClauseIndex)) -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Maybe (Set.Set PlayerId.PlayerId), Set.Set PlayerId.PlayerId, Map.Map ClauseIndex.ClauseIndex (Bool, Map.Map PlayerId.PlayerId (Set.Set ClauseIndex.ClauseIndex)))
-chosenBranch resolving source controller idx cIdx legal eligible limbOf picked clause = case Clause.orElse clause of
+chosenBranch :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> (ClauseIndex.ClauseIndex -> Game.Type.Game Bool) -> (ClauseIndex.ClauseIndex -> Maybe (Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))) -> Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Maybe (Set.Set PlayerId.PlayerId), Set.Set PlayerId.PlayerId, Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches)
+chosenBranch runSubgame resolving source controller idx cIdx legal eligible limbOf picked clause = case Clause.orElse clause of
   Nothing -> pure (Nothing, Set.empty, picked)
   Just orElse ->
     let branches = orElseLimbs cIdx orElse
         key = NonEmpty.head branches
         won answers = Map.keysSet (Map.filter (Set.member cIdx) answers)
-        settled (committing, answers) = (Just (won answers), if committing then won answers else Set.empty)
+        settled memo = let mine = won (AnnouncedBranches.branches memo) in (Just mine, if AnnouncedBranches.committing memo then mine else Set.empty)
+        -- An announcement that settles nothing further.
+        plainly answers = AnnouncedBranches.MkAnnouncedBranches False answers Map.empty
         -- The seats that announced THIS branch, bound under
         -- Binding.facingPlayers before its clause runs, which is how its
         -- instructions say "the players who chose it" (The Pit's "each player
@@ -1338,37 +1354,53 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
         -- `payGateAdmits` see the plain set instead.
         answer memo picked' = do
           let (announced, committed) = settled memo
-          State.modify' (bindPlayersSlot resolving Binding.facingPlayers (won (snd memo)))
+          State.modify' (bindPlayersSlot resolving Binding.facingPlayers (won (AnnouncedBranches.branches memo)))
           pure (announced, committed, picked')
         neither = Foldable.all (maybe False (declinesAlone (OrElse.chooser orElse)) . limbOf) branches
-        seatCanTake seat branch gsNow = case limbOf branch >>= Clause.payGate of
-          Just gate | gatesOnPayment (OrElse.chooser orElse) gate -> Common.gateAffordable resolving source controller legal seat gate gsNow
-          _ -> True
+        seatCanTake seat branch gsNow = case limbOf branch of
+          Nothing -> True
+          Just limb ->
+            ( case Clause.payGate limb of
+                Just gate | gatesOnPayment (OrElse.chooser orElse) gate -> Common.gateAffordable resolving source controller legal seat gate gsNow
+                _ -> True
+            )
+              && not (Common.clauseIsImpossibleFor Binding.facingPlayers seat Feasibility.AsOption resolving source controller legal gsNow limb)
+        -- The instruction whose choices each seat makes with its announcement:
+        -- a branch of a group foldActions performs as one event.
+        choosing branch = do
+          Monad.guard (Foldable.all (maybe False plainLimb . limbOf) branches)
+          limb <- limbOf branch
+          Monad.guard (Common.choosesAhead (Foldable.toList (Clause.effects limb)))
+          Maybe.listToMaybe (Foldable.toList (Clause.effects limb))
      in case Map.lookup key picked of
           Just memo -> answer memo picked
           Nothing -> do
             gs <- State.get
             offered <- Monad.filterM eligible (NonEmpty.toList branches)
             memo <- case offered of
-              [] -> pure (False, Map.empty)
-              [forced] -> pure (False, Map.fromList (fmap (\chooser -> (chooser, Set.singleton forced)) (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)))
+              [] -> pure (plainly Map.empty)
+              [forced] -> pure (plainly (Map.fromList (fmap (\chooser -> (chooser, Set.singleton forced)) (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs))))
               _ | OrElse.selection orElse == CardSelection.AtRandom -> do
                 -- Nobody chooses: OrElse.count distinct branches are drawn
                 -- among the ones on offer, and run for the chooser's seats as
                 -- a forced branch does.
                 drawn <- Set.fromList <$> Game.drawDistinct Prompt.RandomClause (OrElse.count orElse) offered
-                pure (False, Map.fromList (fmap (\chooser -> (chooser, drawn)) (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)))
-              _ ->
+                pure (plainly (Map.fromList (fmap (\chooser -> (chooser, drawn)) (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs))))
+              _ -> do
+                let choosers = Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs
+                    several = Foldable.length choosers > 1
+                    told made = fmap (\(who, _, objects) -> (who, objects)) (Seq.filter (\(_, _, objects) -> not (Set.null objects)) made)
                 -- CR 101.4b: each chooser is told the branches the choosers
                 -- before them announced. CR 800.4g: another player answers for
                 -- one who has left, and the branch is still that seat's. A
                 -- regression fence: Curse of Inertia is the one printing naming
                 -- a seat that can leave, and a permanent leaves it one branch.
-                fmap (\(_, answers) -> (neither, answers)) $
+                fmap (\(_, answers, ahead) -> AnnouncedBranches.MkAnnouncedBranches neither answers ahead) $
                   Foldable.foldlM
-                    ( \(made, answers) chooser -> do
+                    ( \(made, answers, ahead) chooser -> do
                         -- CR 608.2d per SEAT: a branch whose cost this seat
-                        -- cannot pay (CR 118.3) is not an option for them.
+                        -- cannot pay (CR 118.3), or which it cannot carry
+                        -- out, is not an option for them.
                         mine <- Monad.filterM (State.gets . seatCanTake chooser) offered
                         let fallback opts = if neither then Nothing else Just (NonEmpty.head opts)
                             filtered opts answered = case answered of
@@ -1382,11 +1414,28 @@ chosenBranch resolving source controller idx cIdx legal eligible limbOf picked c
                             gs2 <- State.get
                             let ask asked = (,) asked . filtered opts <$> Game.choose (Prompt.ChooseClause (Decide.deciderFor asked gs2) asked resolving idx Nothing opts neither made)
                             maybe (pure (chooser, Nothing)) ask answering
-                        pure (made |> (asked, announcedHere), maybe answers (\branch -> Map.insert chooser (Set.singleton branch) answers) announcedHere)
+                        -- CR 101.4: this seat makes every choice its branch
+                        -- needs before the next seat is asked anything.
+                        chose <- case announcedHere >>= choosing of
+                          Just effect
+                            | several -> Common.announcing gs (told made) (Resolve.Effect.announceWith runSubgame resolving source controller effect) [Map.insert Binding.facingPlayers (Set.singleton (Recipient.ToPlayer chooser)) legal]
+                          _ -> pure []
+                        pure
+                          ( made |> (asked, announcedHere, foldMap ChosenAhead.picked chose),
+                            maybe answers (\branch -> Map.insert chooser (Set.singleton branch) answers) announcedHere,
+                            maybe ahead (\branch -> Map.insertWith (flip (<>)) branch (foldMap ChosenAhead.answers chose) ahead) announcedHere
+                          )
                     )
-                    (Seq.empty, Map.empty)
-                    (Common.apnapDecidersOf (OrElse.chooser orElse) legal resolving source controller gs)
+                    (Seq.empty, Map.empty, Map.empty)
+                    choosers
             answer memo (Map.insert key memo picked)
+
+-- What the seats that announced this branch already chose for it (chosenBranch).
+chosenAhead :: ClauseIndex.ClauseIndex -> Clause.Clause card ability -> Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> [Response.Response]
+chosenAhead cIdx clause picked = Maybe.fromMaybe [] $ do
+  orElse <- Clause.orElse clause
+  memo <- Map.lookup (NonEmpty.head (orElseLimbs cIdx orElse)) picked
+  Map.lookup cIdx (AnnouncedBranches.ahead memo)
 
 -- CR 603.5 / 118.12: does this branch of a CR 608.2d pair carry a decline of its
 -- own, put to the pair's chooser? A "may" asked of that reference, or a cost
@@ -1453,19 +1502,22 @@ foldActions settle step =
             let limbs = NonEmpty.toList (orElseLimbs cIdx orElse)
                 (action, rest) = List.splitAt (Foldable.length limbs) clauses,
             fmap fst action == limbs,
-            Foldable.all (plain . snd) action -> do
+            Foldable.all (plainLimb . snd) action -> do
               acc2 <- Event.simultaneously (Event.together (Foldable.foldlM step acc action)) <* Common.observeAction settle Nothing <* State.modify' Trigger.fileBoards
               go acc2 rest
         next : rest -> step acc next >>= (\x -> go x rest)
-      plain limb =
-        Maybe.isNothing (Clause.ifTaken limb)
-          && Maybe.isNothing (Clause.condition limb)
-          && Maybe.isNothing (Clause.payGate limb)
-          && Foldable.length (Clause.effects limb) == 1
-          && case Clause.optionality limb of
-            Optionality.Mandatory -> True
-            Optionality.Optional _ _ -> False
    in go
+
+-- Is this branch one `foldActions` performs with its siblings as one event?
+plainLimb :: Clause.Clause card ability -> Bool
+plainLimb limb =
+  Maybe.isNothing (Clause.ifTaken limb)
+    && Maybe.isNothing (Clause.condition limb)
+    && Maybe.isNothing (Clause.payGate limb)
+    && Foldable.length (Clause.effects limb) == 1
+    && case Clause.optionality limb of
+      Optionality.Mandatory -> True
+      Optionality.Optional _ _ -> False
 
 -- `foldActions`, its answer discarded.
 foldActions_ :: Settle.Settle -> (acc -> (ClauseIndex.ClauseIndex, Clause.Clause card ability) -> Game.Type.Game acc) -> acc -> [(ClauseIndex.ClauseIndex, Clause.Clause card ability)] -> Game.Type.Game ()
@@ -1475,7 +1527,7 @@ foldActions_ settle step acc = Monad.void . foldActions settle step acc
 -- been performed? An empty answer map filed under the pair's ordinal is what
 -- `villainousPass` leaves behind, so the sibling's arrival answers Nothing here
 -- and falls through to chosenBranch's memo, which skips it.
-facedVillainously :: Map.Map ClauseIndex.ClauseIndex (Bool, Map.Map PlayerId.PlayerId (Set.Set ClauseIndex.ClauseIndex)) -> ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (OrElse.OrElse, NonEmpty.NonEmpty ClauseIndex.ClauseIndex)
+facedVillainously :: Map.Map ClauseIndex.ClauseIndex AnnouncedBranches.AnnouncedBranches -> ClauseIndex.ClauseIndex -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Maybe (OrElse.OrElse, NonEmpty.NonEmpty ClauseIndex.ClauseIndex)
 facedVillainously picked cIdx clause = case Clause.orElse clause of
   Just orElse
     | OrElse.villainous orElse,
@@ -1562,7 +1614,7 @@ villainousPass resolving source controller idx legal orElse limbs bound performL
               _ -> NonEmpty.head limbs
         State.modify' (bindPlayersSlot resolving Binding.facingPlayers (Set.singleton chooser))
         performed <- Common.scopedRun resolving bound gs0 (performLimb chosen (Set.singleton chooser) acc)
-        pure (performed, made |> (asked, Just chosen))
+        pure (performed, made |> (asked, Just chosen, Set.empty))
       -- One instruction to face the choice: every seat `chooser` names, in turn.
       instruct member legalHere acc = do
         gs <- State.get
@@ -1679,7 +1731,7 @@ exercises couldnt cost resolving source controller idx cIdx bound legal announce
               able pid =
                 Set.member pid committed
                   || (not cost || Foldable.elem pid (Game.stillPlaying gs))
-                    && not (Common.clauseIsImpossibleFor pid asked resolving source controller legal gs clause)
+                    && not (Common.clauseIsImpossibleFor Binding.mayPlayers pid asked resolving source controller legal gs clause)
           -- CR 101.4b: each seat is told the answers the seats before it gave.
           (answers, accepted) <-
             Foldable.foldlM

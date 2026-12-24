@@ -841,14 +841,25 @@ permute xs order =
 -- stopped at any prompt of one decision holds the same state (Parun.RecordSpec's
 -- "a game cut short replays to where it stopped").
 choose :: Prompt.Prompt a -> Game.Game a
-choose p = do
+choose p = flip chooseRestarting p . const $ case p of
+  Prompt.OrderTriggers {} -> LoopTally.restartOrdered
+  Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
+  Prompt.ArrangeLibraryArrivals {} -> LoopTally.restartOrdered
+  _ -> LoopTally.restart
+
+-- | `choose`, where the answer decides what restarts: an "unless" payment is an
+-- optional action only once it is made (CR 733.6,
+-- Parun.Engine.Resolve.Common.payGateAgreed).
+chooseRestarting :: (a -> Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping) -> Prompt.Prompt a -> Game.Game a
+chooseRestarting restarting p = do
   answer <- ask p
-  State.modify' . overBookkeeping $ case p of
-    Prompt.OrderTriggers {} -> LoopTally.restartOrdered
-    Prompt.OrderTimestamps {} -> LoopTally.restartOrdered
-    Prompt.ArrangeLibraryArrivals {} -> LoopTally.restartOrdered
-    _ -> LoopTally.restart
+  State.modify' (overBookkeeping (restarting answer))
   pure answer
+
+-- | Puts back an earlier state, except that what a player was asked since still
+-- counts (CR 104.4b).
+rollBackTo :: GameState.GameState -> Game.Game ()
+rollBackTo before = State.modify' (\live -> overBookkeeping (LoopTally.carriedFrom (GameState.bookkeeping live)) before)
 
 -- | CR 734.1: notes why `pid`'s action at priority or combat declaration was
 -- reversed, once the reversal has put back the state the action began in
@@ -3922,11 +3933,15 @@ wasInRangeOf you candidate gs =
 -- Battle.protectorOf for a live object, the record's for a departed one (CR
 -- 113.7a, Projection.departedDamageColors).
 objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectInRangeBy seated ctrl protector you oid gs =
-  let reaches = maybe False (\pid -> seated you pid gs)
-   in case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
-        Nothing -> True
-        Just _ -> reaches (ctrl oid) || reaches (protector oid)
+objectInRangeBy seated ctrl protector you oid = anyInRangeBy seated [ctrl oid, protector oid] you
+
+-- | CR 801.2d: is one of these players, an object's controller and protector,
+-- within @you@'s range by the seat check supplied? Always under an unlimited
+-- range, which looks at none of them.
+anyInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> [Maybe PlayerId.PlayerId] -> PlayerId.PlayerId -> GameState.GameState -> Bool
+anyInRangeBy seated holders you gs = case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
+  Nothing -> True
+  Just _ -> Foldable.any (\pid -> seated you pid gs) (Maybe.catMaybes holders)
 
 -- inRangeOf's seat count, with whether the candidate still counts as seated
 -- answered by the caller.

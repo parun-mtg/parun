@@ -16,7 +16,7 @@ import qualified Parun.Types.Keyword as Keyword
 -- this names it. Its effects read "that spell" as Parun.Engine.Binding.castSpell.
 data WhenSpent = MkWhenSpent
   { -- | Which spells spending the mana to cast fires it, matched against the spell
-    -- as Parun.Types.ManaRider's condition is.
+    -- as Parun.Types.ManaRider's condition is, but as it becomes cast (CR 601.2i).
     casts :: Filter.Filter Keyword.Keyword,
     ability :: AbilityName.AbilityName
   }

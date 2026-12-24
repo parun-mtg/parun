@@ -3953,13 +3953,15 @@ topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard 
    in if Natural.length top == n then Just top else Nothing
 
 -- The cards a PutExiledIntoGraveyard component may take: every card in exile
--- the criterion admits, ascending, whoever owns it. A face-down card has no
--- characteristics (CR 406.3a), so only a public fact admits one -- its owner,
--- or its link to the source (CR 607.2a).
+-- the criterion admits whose owner is in the payer's range of influence (CR
+-- 801.5a, 108.4a), ascending. A face-down card has no characteristics (CR
+-- 406.3a), so only a public fact admits one -- its owner, or its link to the
+-- source (CR 607.2a).
 exiledCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 exiledCandidatesGiven board slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
-   in filter (\candidate -> Filter.matches context (Snapshot.views board candidate) criterion) (Game.cardsInExile gs)
+      inRange candidate = Projection.objectInRangeGiven (Snapshot.grants board) pid candidate gs
+   in filter (\candidate -> inRange candidate && Filter.matches context (Snapshot.views board candidate) criterion) (Game.cardsInExile gs)
 
 -- CR 406.4's offer to the payer of a PutExiledIntoGraveyard component: each
 -- candidate they may look at as itself, and each face-down pile holding a
@@ -7051,9 +7053,11 @@ withoutForbiddenPayments slots subject pid oid gs cost =
             else (\allowed -> cost {Cost.components = allowed}) <$> traverse narrowed components
 
 -- Does a forage cost's Filter admit this Food, read from `oid`'s frame as
--- every other cost criterion is?
+-- every other cost criterion is? Not one that can't be sacrificed (CR 101.2,
+-- 118.3): Assault Suit's 2014-11-07 ruling. The cr-701-61a scenarios under
+-- data/scenarios/forage named for it prove both halves.
 admitsFood :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> ObjectId.ObjectId -> Bool
-admitsFood pid oid foods gs candidate = Filter.matches (Projection.sourceContext gs (Just pid) oid) (Projection.viewOfObject candidate gs) foods
+admitsFood pid oid foods gs candidate = Filter.matches (Projection.sourceContext gs (Just pid) oid) (Projection.viewOfObject candidate gs) foods && not (ObjectRestriction.cantBeSacrificed candidate gs)
 
 -- CR 601.2f: a computed life cost is fixed to a number once, against the board
 -- as the total cost is determined, so a CR 601.2g mana ability that pays life
@@ -8296,26 +8300,9 @@ reverseAmong among windows before =
         (_, Nothing) -> noActivations <$ restoreKeepingLibraryActions before
         (_, Just _) -> do
           -- The state the answers given so far leave, everything not yet
-          -- answered still standing, put with the live CR 104.4b tallies so
-          -- that no answer's restart is discarded. Their `halfway` is drawn
-          -- from the live Bookkeeping.nextTimestamp, so that supply comes
-          -- across with them; a fence, since the answer restarted both.
-          let settle reversed =
-                Foldable.for_
-                  (compose reversed)
-                  ( \composedState ->
-                      State.modify'
-                        ( \live ->
-                            composedState
-                              { GameState.bookkeeping =
-                                  (GameState.bookkeeping composedState)
-                                    { Bookkeeping.sinceQuestion = Bookkeeping.sinceQuestion (GameState.bookkeeping live),
-                                      Bookkeeping.sinceChoice = Bookkeeping.sinceChoice (GameState.bookkeeping live),
-                                      Bookkeeping.nextTimestamp = max (Bookkeeping.nextTimestamp (GameState.bookkeeping composedState)) (Bookkeeping.nextTimestamp (GameState.bookkeeping live))
-                                    }
-                              }
-                        )
-                  )
+          -- answered still standing, put so that no answer's restart of the CR
+          -- 104.4b tallies is discarded (Game.rollBackTo).
+          let settle = Foldable.traverse_ Game.rollBackTo . compose
           settle Set.empty
           cancelled <- State.get
           let rank (_, window, _) = List.elemIndex (ManaWindow.payer window) (Game.apnapOrder cancelled)
@@ -10166,8 +10153,7 @@ lifeForSymbols pid subject gs = PlayerEffect.lifeForSymbolsOf (PlayerEffect.life
 -- CR 106.6a's eagerly created effects go up beside the record and on the same
 -- state, since this is where the units spent are known:
 -- ManaRider.granted mints one continuous effect or entry row per unit whose
--- rider the paid-for object matches (Generator Servant, Guildmages' Forum),
--- and armSpendTriggers arms each unit's spend trigger (Pyromancer's Goggles).
+-- rider the paid-for object matches (Generator Servant, Guildmages' Forum).
 -- AFTER the record, so that the condition is matched on the board CR 400.7d
 -- has already described -- a rider clause reading the payment would otherwise
 -- see none.
@@ -10175,22 +10161,26 @@ recordPayment :: ObjectId.ObjectId -> Mana.Type.Mana -> GameState.GameState -> G
 recordPayment sid spent gs =
   let add o = o {Object.manaSpent = Mana.Type.MkMana (Mana.Type.unwrap (Object.manaSpent o) <> Mana.Type.unwrap spent)}
       recorded = gs {GameState.objects = Map.adjust add sid (GameState.objects gs)}
-   in armSpendTriggers sid spent (ManaRider.granted sid spent recorded)
+   in ManaRider.granted sid spent recorded
 
--- CR 106.6 / 603.7a: each spent unit's delayed ability triggers when the unit
--- pays for casting a spell its filter matches -- one per unit (CR 106.6a), with
--- "that spell" bound as Binding.castSpell. Armed as a reflexive entry, whose
--- existence is the trigger (Parun.Engine.Event.Trigger.isReflexive), so it goes
--- on the stack the next time a player would receive priority (CR 603.3).
+-- CR 106.6 / 603.7a: each delayed ability on the mana spent to cast `sid`
+-- (Object.manaSpent, an assisting player's included) triggers where its filter
+-- matches the spell -- one per unit (CR 106.6a), with "that spell" bound as
+-- Binding.castSpell. Armed as a reflexive entry, whose existence is the trigger
+-- (Parun.Engine.Event.Trigger.isReflexive), so it goes on the stack the next
+-- time a player would receive priority (CR 603.3).
 --
 -- The entry's creation moment is minted here rather than at production. Only
 -- CR 701.27g reads it, and no spend trigger in data/cards/ transforms anything.
 --
--- Game.isSpell is CR 601.2h's "to cast": an activation's payment names an
--- ability object, and nothing else is paid for with an object at all.
-armSpendTriggers :: ObjectId.ObjectId -> Mana.Type.Mana -> GameState.GameState -> GameState.GameState
-armSpendTriggers sid spent gs =
-  let fires trigger = Game.isSpell sid gs && ManaRider.spentOnMatches sid gs (SpendTrigger.casts trigger)
+-- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
+-- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
+-- types "immediately after you cast", when the whole cost is paid.
+-- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
+armSpendTriggers :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpendTriggers sid gs =
+  let spent = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
+      fires trigger = ManaRider.spentOnMatches sid gs (SpendTrigger.casts trigger)
       arm g trigger =
         Event.armDelayed
           DelayedKind.Ordinary
@@ -10204,7 +10194,7 @@ armSpendTriggers sid spent gs =
           (Just TurnWindow.AnyTurn)
           Nothing
           g
-   in Foldable.foldl' arm gs (filter fires (Maybe.mapMaybe ManaUnit.spendTrigger (Mana.Type.unwrap spent)))
+   in Foldable.foldl' arm gs (filter fires (Maybe.mapMaybe ManaUnit.spendTrigger spent))
 
 payMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
 payMana perform = payManaExcept perform Set.empty Nothing

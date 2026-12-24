@@ -2250,7 +2250,12 @@ switchBlockers first second gs =
       onFirst = blockersOf first gs
       onSecond = blockersOf second gs
       candidates = Set.toList (Set.union onFirst onSecond)
-      couldBlock blocker attacker = pairAllowed candidates [first, second] blocker attacker gs
+      -- canBlock is the blocker's own half, exchangeBlocks' reading:
+      -- data/scenarios/combat-cost/cr-509-1b-a-blocker-that-can-t-block-any-more-is-not-switched.json
+      -- proves it.
+      couldBlock blocker attacker =
+        maybe False (\pid -> canBlock pid blocker gs) (Projection.controllerOf blocker gs)
+          && pairAllowed candidates [first, second] blocker attacker gs
       board = Snapshot.whole gs
       most =
         Map.unionsWith
@@ -3449,8 +3454,9 @@ attemptAttackDeclaration perform pid asked forced rejected = do
               -- trigger from this declaration on the stack together.
               --
               -- One event group, the BecameAttacked batch's reason: CR 805.10b's
-              -- combined attack is the team's one declaration, which a team's
-              -- trigger reads once (Parun.Engine.Event.Binding.teamDeclaration).
+              -- combined attack is the team's one declaration, which a
+              -- trigger on the whole of it reads once
+              -- (Parun.Engine.Event.Binding.combinedDeclaration).
               State.modify'
                 ( Event.simultaneouslyPure
                     (\g -> Foldable.foldl' (\h p -> Event.recordEvent (GameEvent.AttackersDeclared p) h) g (filter (\p -> Foldable.any ((== p) . attackerOf) survivors) side))

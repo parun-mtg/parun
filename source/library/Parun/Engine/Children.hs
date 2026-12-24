@@ -473,6 +473,7 @@ import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerDesignationTally as PlayerDesignationTally
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerEffect as PlayerEffect
+import qualified Parun.Types.PlayerExpends as PlayerExpends
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1645,8 +1646,8 @@ effectChildren c effect = case effect of
   Effect.Cloak (Cloak.MkCloak who cards shuffled tapped named) -> fmap Effect.Cloak (Cloak.MkCloak <$> onPlayer c who <*> traverse (onObjectRef c) cards <*> pure shuffled <*> pure tapped <*> traverse (onSlot c) named)
   Effect.ManifestDread (ManifestDread.MkManifestDread who quantity named) -> fmap Effect.ManifestDread (ManifestDread.MkManifestDread <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Venture _ -> pure effect
-  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity permanents selection) ->
-    fmap Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices <$> onPlayer c players <*> traverse (onFilter c) who <*> onFilter c filter_ <*> traverse (onFilter c) also <*> onQuantity c quantity <*> traverse (onSlot c) permanents <*> pure selection)
+  Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity permanents buried selection) ->
+    fmap Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices <$> onPlayer c players <*> traverse (onFilter c) who <*> onFilter c filter_ <*> traverse (onFilter c) also <*> onQuantity c quantity <*> traverse (onSlot c) permanents <*> traverse (onSlot c) buried <*> pure selection)
   Effect.Vote (Vote.MkVote starter choices secret upToOne) -> fmap Effect.Vote (Vote.MkVote <$> onPlayer c starter <*> voteChoicesChildren c choices <*> pure secret <*> pure upToOne)
   Effect.Bid (Bid.MkBid opening bidders highBid highBidder) -> fmap Effect.Bid (Bid.MkBid <$> onQuantity c opening <*> onPlayer c bidders <*> onSlot c highBid <*> onSlot c highBidder)
   Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn who skips count after) -> fmap Effect.TakeExtraTurn (TakeExtraTurn.MkTakeExtraTurn <$> onPlayer c who <*> pure skips <*> onQuantity c count <*> pure after)
@@ -1914,7 +1915,8 @@ data TriggerChildren f = MkTriggerChildren
     triggerSlot :: SlotName.SlotName -> f SlotName.SlotName,
     -- | The turn an event must fall in (CR 102.1), whole.
     triggerTurn :: TurnScope.TurnScope -> f TurnScope.TurnScope,
-    -- | An "Nth time each turn" count, with the events it counts.
+    -- | An "Nth time each turn" count, or a total for the turn (CR 700.14),
+    -- with the events it counts.
     triggerOrdinal :: HistoryRead.HistoryRead -> Natural.Natural -> f Natural.Natural,
     -- | How often the event counts (CR 603.2c), with the events it counts.
     triggerFrequency :: HistoryRead.HistoryRead -> TriggerFrequency.TriggerFrequency -> f TriggerFrequency.TriggerFrequency,
@@ -2116,7 +2118,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.PlayerManifestsDread _ -> pure condition
   TriggerCondition.PlayerFacesDilemma _ -> pure condition
   TriggerCondition.PlayerCommitsCrime _ -> pure condition
-  TriggerCondition.PlayerExpends _ -> pure condition
+  TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends who amount) -> fmap (TriggerCondition.PlayerExpends . PlayerExpends.MkPlayerExpends who) (triggerOrdinal c HistoryRead.Expenditures amount)
   TriggerCondition.ChaosEnsues -> pure condition
   TriggerCondition.DaytimeChanges -> pure condition
   TriggerCondition.PlayersFinishVoting -> pure condition
@@ -2167,13 +2169,14 @@ attackTriggerChildren c trigger = case trigger of
               )
           <*> traverse (attackCountChildren c) attackers
       )
-  AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_) ->
+  AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger who attackers frequency while_ batching) ->
     fmap
       AttackTrigger.Declaration
       ( DeclarationTrigger.MkDeclarationTrigger who
           <$> traverse (attackCountChildren c) attackers
           <*> triggerFrequency c HistoryRead.Attacks frequency
           <*> traverse (triggerState c) while_
+          <*> pure batching
       )
   AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger creature batching) ->
     fmap AttackTrigger.Unblocked (UnblockedTrigger.MkUnblockedTrigger <$> triggerFilter c creature <*> pure batching)
@@ -4105,6 +4108,7 @@ sourcePlayerReads which = case which of
   SourcePlayer.Chosen -> Nothing
   SourcePlayer.LastChoseWord _ -> Nothing
   SourcePlayer.Defending -> Nothing
+  SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
 
 -- | A RuleAbilities' children (CR 613.11), row by row.

@@ -1330,10 +1330,10 @@ checkOnce given instead = do
       -- like every other action in this pass.
       undungeoned = Foldable.foldl' (flip Archenemy.toBottom) (Foldable.foldl' (flip Dungeon.remove) revved finishedDungeons) spentSchemes
       -- A state-based action was performed iff any of the classifications above
-      -- named something. A regenerated creature still counts as destroyed, which
-      -- the CR 704.3 settle loop re-checks and -- because the regen healed the
-      -- damage -- terminates.
-      acted = not (Foldable.null legendVictims) || not (Foldable.null worldLosers) || not (Foldable.null toGraveyard) || not (Foldable.null toDestroy) || not (Foldable.null leaving) || not (Foldable.null vanishing) || not (Foldable.null annihilations) || not (Foldable.null overLimit) || not (Foldable.null unattachedAuras) || not (Foldable.null unbestowing) || not (Foldable.null detaching) || not (Foldable.null revving) || not (Foldable.null told) || not (Foldable.null undefended) || not (Foldable.null returningCommanders) || not (Foldable.null finishedDungeons) || not (Foldable.null spentSchemes) || not (Foldable.null spentPhenomena) || not (Foldable.null routed) || sectored
+      -- named something, `buried` holding every put-into-graveyard. A regenerated
+      -- creature still counts as destroyed, which the CR 704.3 settle loop
+      -- re-checks and -- because the regen healed the damage -- terminates.
+      acted = not (Foldable.null buried) || not (Foldable.null toDestroy) || not (Foldable.null leaving) || not (Foldable.null vanishing) || not (Foldable.null annihilations) || not (Foldable.null overLimit) || not (Foldable.null unbestowing) || not (Foldable.null detaching) || not (Foldable.null revving) || not (Foldable.null told) || not (Foldable.null undefended) || not (Foldable.null returningCommanders) || not (Foldable.null finishedDungeons) || not (Foldable.null spentSchemes) || not (Foldable.null spentPhenomena) || sectored
   -- CR 104.1: a game ends the moment a result is reached, so a later pass may
   -- not replace one. The existing result therefore wins; this pass only settles
   -- an outcome when the game did not already have one. Departure.settle is

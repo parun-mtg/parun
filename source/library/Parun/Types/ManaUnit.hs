@@ -104,7 +104,7 @@ data ManaUnit = MkManaUnit
     -- a spell its filter matches -- Pyromancer's Goggles. Nothing for almost
     -- every mana. Stamped by both producers off the ADDITION's
     -- Parun.Types.WhenSpent, and read off the spent units by
-    -- Parun.Engine.Cost.recordPayment, which arms it.
+    -- Parun.Engine.Cost.armSpendTriggers.
     --
     -- A carrier of its own rather than a Parun.Types.ManaRiderEffect arm: it holds
     -- a whole ability, where that type is a closed word.

@@ -1279,9 +1279,9 @@ matchesPrinted viewOf gs event candidate =
         -- player's life total to less than 1, so Worship's effect is not
         -- applied." So a loss the row would leave alone never reaches CR 616.1's
         -- choice, is never spent under CR 614.5, and prompts nobody.
-        (ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR pat _), ProposedEvent.WouldLoseLife cause pid _) ->
+        (ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR pat rewrite), ProposedEvent.WouldLoseLife cause pid _) ->
           maybe True (== cause) (LifeLossPattern.whichCause pat)
-            && matchesPlayer gs candidate (LifeLossPattern.whose pat) pid
+            && Foldable.any (matchesPlayer gs candidate (LifeLossPattern.whose pat)) (lossSubjects rewrite pid gs)
         -- CR 614.1a / 120.4c: the kind and the permanent, matched as the damage
         -- is processed, and only a removal that would leave fewer counters than
         -- the floor: Deification's "would result in all loyalty counters on it
@@ -1494,6 +1494,23 @@ stocked gs rewrite pid = case rewrite of
   -- CR 614.11: an empty library still looks at nothing and then draws.
   DrawRewrite.KeepOneOfTopThenDraw _ -> True
   DrawRewrite.RunEffects _ _ -> True
+
+-- CR 810.9a: the players a LifeLossR row's "you" may be for this loss. A floor
+-- watches a life total, so it reaches a loss by anyone sharing it (Game.lifeSharers;
+-- Angel of Grace's ruling of 2019-01-25); every other rewrite watches the
+-- player losing the life (CR 810.9). The scenarios
+-- cr-810-9a-angel-of-grace-stops-a-teammate-s-damage-at-1-life and
+-- cr-120-4d-one-teammate-s-worship-cuts-both-teammates-combat-damage prove it.
+--
+-- Not implemented: a TransformSourceOrLose row, Enduring Angel's, watches the
+-- shared total too, but is asked only about its controller's own loss (#15758).
+lossSubjects :: LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+lossSubjects rewrite pid gs = case rewrite of
+  LifeLossRewrite.LeaveAtLeast _ -> Game.lifeSharers pid gs
+  LifeLossRewrite.Scaled _ -> [pid]
+  LifeLossRewrite.ExileFromTopOfYourLibrary -> [pid]
+  LifeLossRewrite.GainInstead -> [pid]
+  LifeLossRewrite.TransformSourceOrLose _ -> [pid]
 
 breaches :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
 breaches before gs candidate rewrite pid n = case rewrite of
@@ -2258,12 +2275,13 @@ graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Ty
 graveyardCandidates pid scope filter_ gs =
   zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing (Just pid) (Just pid) gs scope)) filter_ gs
 
--- CR 406.4 / 614.1c: graveyardCandidates' read of every player's exile, the
--- cards an EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
+-- CR 406.4 / 614.1c: graveyardCandidates' read of the exiled cards owned within
+-- this player's range of influence (CR 801.5a, 108.4a), the cards an
+-- EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
 -- cr-614-13a two-Despoilers scenario proves a card re-exiled in the batch is
 -- refused.
 exiledOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exiledOnEntry pid filter_ gs = zoneCandidatesOnEntry Zone.Exile pid (Game.apnapOrder gs) filter_ gs
+exiledOnEntry pid filter_ gs = zoneCandidatesOnEntry Zone.Exile pid (filter (\owner -> Game.inRangeOf pid owner gs) (Game.apnapOrder gs)) filter_ gs
 
 -- The cards `owners` own in `zone` that `filter_` matches from this player's
 -- perspective, less CR 614.13a's objects leaving at the same time: the read

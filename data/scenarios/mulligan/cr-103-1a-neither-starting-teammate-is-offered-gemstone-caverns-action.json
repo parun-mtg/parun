@@ -1,0 +1,307 @@
+{
+  "description": "CR 103.1a neither player on the starting team is offered Gemstone Caverns' action, and both players on the other team are",
+  "game": [
+    {
+      "deck": [
+        "Gemstone Caverns",
+        "20 Mountain"
+      ],
+      "name": "alice"
+    },
+    {
+      "deck": [
+        "Gemstone Caverns",
+        "20 Mountain"
+      ],
+      "name": "bob"
+    },
+    {
+      "deck": [
+        "Gemstone Caverns",
+        "20 Mountain"
+      ],
+      "name": "carol"
+    },
+    {
+      "deck": [
+        "Gemstone Caverns",
+        "20 Mountain"
+      ],
+      "name": "dave"
+    }
+  ],
+  "note": "A Two-Headed Giant game, every opening hand holding Gemstone Caverns. The starting team stands in for the starting player (docs/decisions/whether-a-starting-teammate-is-the-starting-player.md).",
+  "settings": {
+    "alternatingTeams": false,
+    "ante": false,
+    "attackOption": "MultiplePlayers",
+    "brawl": false,
+    "deployCreatures": false,
+    "emperors": {},
+    "format": null,
+    "grandMelee": false,
+    "rangeOfInfluence": {},
+    "sharedTeamLife": true,
+    "sharedTeamTurns": true,
+    "singlePlanarDeck": false,
+    "teams": {
+      "0": 1,
+      "1": 1,
+      "2": 2,
+      "3": 2
+    },
+    "twoHeadedGiant": true
+  },
+  "timeline": [
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Gemstone Caverns",
+            "Mountain",
+            "Mountain#2",
+            "Mountain#3",
+            "Mountain#4",
+            "Mountain#5",
+            "Mountain#6",
+            "Mountain#7",
+            "Mountain#8",
+            "Mountain#9",
+            "Mountain#10",
+            "Mountain#11",
+            "Mountain#12",
+            "Mountain#13",
+            "Mountain#14",
+            "Mountain#15",
+            "Mountain#16",
+            "Mountain#17",
+            "Mountain#18",
+            "Mountain#19",
+            "Mountain#20"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Gemstone Caverns#2",
+            "Mountain#21",
+            "Mountain#22",
+            "Mountain#23",
+            "Mountain#24",
+            "Mountain#25",
+            "Mountain#26",
+            "Mountain#27",
+            "Mountain#28",
+            "Mountain#29",
+            "Mountain#30",
+            "Mountain#31",
+            "Mountain#32",
+            "Mountain#33",
+            "Mountain#34",
+            "Mountain#35",
+            "Mountain#36",
+            "Mountain#37",
+            "Mountain#38",
+            "Mountain#39",
+            "Mountain#40"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Gemstone Caverns#3",
+            "Mountain#41",
+            "Mountain#42",
+            "Mountain#43",
+            "Mountain#44",
+            "Mountain#45",
+            "Mountain#46",
+            "Mountain#47",
+            "Mountain#48",
+            "Mountain#49",
+            "Mountain#50",
+            "Mountain#51",
+            "Mountain#52",
+            "Mountain#53",
+            "Mountain#54",
+            "Mountain#55",
+            "Mountain#56",
+            "Mountain#57",
+            "Mountain#58",
+            "Mountain#59",
+            "Mountain#60"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "Gemstone Caverns#4",
+            "Mountain#61",
+            "Mountain#62",
+            "Mountain#63",
+            "Mountain#64",
+            "Mountain#65",
+            "Mountain#66",
+            "Mountain#67",
+            "Mountain#68",
+            "Mountain#69",
+            "Mountain#70",
+            "Mountain#71",
+            "Mountain#72",
+            "Mountain#73",
+            "Mountain#74",
+            "Mountain#75",
+            "Mountain#76",
+            "Mountain#77",
+            "Mountain#78",
+            "Mountain#79",
+            "Mountain#80"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "alice",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "bob",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "carol",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "DeclareMulligan",
+          "with": "Keep"
+        }
+      },
+      "player": "dave",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": null
+        }
+      },
+      "player": "carol",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OpeningHandAction",
+          "with": null
+        }
+      },
+      "player": "dave",
+      "step": "Untap",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              null,
+              "Shuffle"
+            ],
+            [
+              "alice",
+              "DeclareMulligan"
+            ],
+            [
+              "bob",
+              "DeclareMulligan"
+            ],
+            [
+              "carol",
+              "DeclareMulligan"
+            ],
+            [
+              "dave",
+              "DeclareMulligan"
+            ],
+            [
+              "carol",
+              "OpeningHandAction"
+            ],
+            [
+              "dave",
+              "OpeningHandAction"
+            ]
+          ],
+          "of": "Asked"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

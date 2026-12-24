@@ -49,6 +49,8 @@ data HistoryRead
     Enlists
   | -- | Permanents that entered the battlefield (CR 603.6a).
     Entries
+  | -- | Mana spent to cast spells (CR 700.14).
+    Expenditures
   | -- | Permanents turned face up (CR 708.7).
     FaceUpTurns
   | -- | Lands played (CR 305.1).

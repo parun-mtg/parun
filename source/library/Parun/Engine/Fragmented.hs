@@ -614,6 +614,7 @@ records reading event = case reading of
   HistoryRead.Discards -> Maybe.isJust (Game.discardOf event)
   HistoryRead.Enlists -> enlisted event
   HistoryRead.Entries -> Maybe.isJust (Game.enteredBattlefieldChange event)
+  HistoryRead.Expenditures -> expended event
   HistoryRead.FaceUpTurns -> turnedFaceUp event
   HistoryRead.LandPlays -> landPlayed event
   HistoryRead.LifeGains -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Gained event)
@@ -644,6 +645,11 @@ moved event = case event of
   GameEvent.Moved {} -> True
   GameEvent.CardArrived {} -> True
   GameEvent.LeftTheGame {} -> True
+  _ -> False
+
+expended :: GameEvent.GameEvent -> Bool
+expended event = case event of
+  GameEvent.Expended {} -> True
   _ -> False
 
 landPlayed :: GameEvent.GameEvent -> Bool

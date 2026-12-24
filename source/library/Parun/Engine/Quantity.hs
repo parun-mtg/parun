@@ -43,6 +43,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
@@ -95,6 +96,7 @@ import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.Moved as Moved
+import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.NameStickerTest as NameStickerTest
 import qualified Parun.Types.NoteFold as NoteFold
 import qualified Parun.Types.NoteReading as NoteReading
@@ -654,9 +656,8 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.OnEventTeam (EventTeamTally.MkEventTeamTally ref team) -> case playersOf ref of
           Nothing -> Nothing
           Just pids -> Just (if Foldable.any (\pid -> maybe False ((== Just team) . Player.eventTeam) (Map.lookup pid (GameState.players gs))) pids then 1 else 0)
-        -- CR 103.1: is that player the starting player? IsMonarch's arm down to the
-        -- arity argument -- there is exactly one starting player, so a disjunction over
-        -- the named seats and a sum over them agree on every board.
+        -- CR 103.1: is that player the starting player? IsMonarch's
+        -- disjunction over the named seats.
         --
         -- The head of GameState.seating, which CR 103.1's last sentence defines as
         -- the starting player's seat, and which that field is documented to be rotated
@@ -664,12 +665,15 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- left still answers with them -- the seat is the rule's subject, not who is
         -- still playing.
         --
+        -- Under the shared team turns option every player on that seat's team is one
+        -- (CR 103.1a, docs/decisions/whether-a-starting-teammate-is-the-starting-player.md).
+        --
         -- An EMPTY roster answers 0 rather than Nothing, IsMonarch's posture: there is
         -- no starting player, which is a number, and Nothing stays reserved for a
         -- reference that could not be resolved at all.
         Quantity.IsStartingPlayer ref -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> Maybe.listToMaybe (GameState.seating gs) == Just pid) pids then 1 else 0)
+          Just pids -> Just (if Foldable.any (\pid -> Foldable.any (Turn.sharesTurn gs pid) (Maybe.listToMaybe (GameState.seating gs))) pids then 1 else 0)
         -- CR 102.1: is that player the active player? The two arms above's shape again,
         -- and the simplest of the three: TurnRegisters.activePlayer is a PlayerId rather
         -- than a Maybe, so there is no "no active player" board for this arm to have a
@@ -1317,7 +1321,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- Always a number, never Nothing: the fold answers for an evaluation aimed
         -- at no object at all, nothing here being read off one.
         Quantity.PermanentsDiedThisTurn ->
-          Just (toInteger (Foldable.length (Maybe.mapMaybe (Game.diedChange . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+          Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.MovedBetween (MovedBetween.MkMovedBetween Zone.Battlefield Zone.Graveyard)) (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs))))))
         -- CR 615.5: off the game-long tally, the log being cleared before a next
         -- end step on a later turn can read it. Nothing aimed at no source.
         Quantity.DamagePreventedThisWay ->
@@ -1333,8 +1337,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         --
         -- Always a number, never Nothing, for the arm above's reason.
         Quantity.SpellsCastUsingThisTurn family ->
-          let casts = Maybe.mapMaybe (Game.castOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))
-           in Just (toInteger (Foldable.length (filter (\c -> (Keyword.familyOf =<< SpellWasCast.castUsing c) == Just family) casts)))
+          let paidWith event = (Keyword.familyOf =<< SpellWasCast.castUsing =<< Game.castOf event) == Just family
+              casts = filter paidWith (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))
+           in Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) casts)))
         -- CR 500.1: how many times that step or phase has begun this turn, off
         -- the turn's log (Turn.phasesBegun). Always a number, never Nothing, for
         -- PermanentsDiedThisTurn's reason.

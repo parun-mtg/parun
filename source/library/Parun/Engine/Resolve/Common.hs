@@ -63,6 +63,7 @@ import qualified Parun.Engine.Forage as Forage
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
+import qualified Parun.Engine.LoopTally as LoopTally
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.MoveDuration as MoveDuration
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
@@ -1202,15 +1203,11 @@ withinTotal weighs amount (TotalCap.MkTotalCap weight most) taken oid =
   Foldable.sum (fmap (\pick -> Maybe.fromMaybe 0 (weighs pick weight)) (oid : taken)) <= toInteger (amount most)
 
 -- Game.pickCounted with the seat a chooser ref names, for chosenPermanents and
--- chooseCardFromAmong. CR 801.5a under a limited range: the chooser names only
--- what is in their own range, so the seat is settled FIRST and a permanent is
--- offered only where it is within the chooser's range (CR 801.2d), or anywhere
--- for a planar source (CR 801.18, Plane.rangePerspective).
--- A card nobody controls stays offered, CR 801.5c's own Fact or Fiction
--- example. Under an unlimited range the seat is asked only where a real choice
--- remains. The scenario
+-- chooseCardFromAmong. CR 801.5a under a limited range: the seat is settled
+-- FIRST and offered only what is `choosable` by it. Under an unlimited range the
+-- seat is asked only where a real choice remains. The scenario
 -- range-of-influence/cr-801-5a-a-chooser-handed-the-choice-names-only-permanents-in-their-own-range
--- proves the cut, and
+-- proves the cut on permanents, blight-herder's beside it the one on cards, and
 -- planechase/cr-801-18-a-phenomenon-s-chooser-names-a-creature-outside-their-range
 -- the exemption.
 --
@@ -1242,8 +1239,7 @@ pickByChooser resolving source controller legal chooser one_ several amount coun
       else do
         seat <- if named then asked else pure Nothing
         now <- State.get
-        let grants = Projection.controlGrants now
-            reachable who oid = unlimited || not (Set.member oid (GameState.battlefield now)) || Foldable.all (\you -> Projection.objectInRangeGiven grants you oid now) (Plane.rangePerspective source who now)
+        let reachable = choosable source controller now
             offered who oid = reachable who oid && not (Set.member oid (Map.findWithDefault Set.empty who refusals))
         case seat of
           Nothing -> pure (Nothing, [])
@@ -1253,6 +1249,22 @@ pickByChooser resolving source controller legal chooser one_ several amount coun
     Monad.unless (Foldable.null picked) $
       State.modify' (\g -> g {GameState.bookkeeping = (GameState.bookkeeping g) {Bookkeeping.repeatPicks = fmap (\picks -> picks {RepeatPicks.picked = Map.insertWith Set.union who (Set.fromList picked) (RepeatPicks.picked picks)}) (Bookkeeping.repeatPicks (GameState.bookkeeping g))}})
   pure (seat, picked)
+
+-- | CR 801.5a: may `who` be offered this object by an instruction of `controller`'s
+-- `source`? A permanent within the chooser's range (CR 801.2d). A card nobody
+-- controls where its owner is in the CONTROLLER's range instead (CR 801.10,
+-- 108.4a), whatever the chooser's: CR 801.5c's own Fact or Fiction example hands
+-- a chooser cards outside theirs
+-- (range-of-influence/cr-801-5c-an-opponent-out-of-range-of-fact-or-fiction-s-*). Anything for a planar source (CR 801.18), and
+-- an object that is gone, which has no zone or controller left to ask of (CR
+-- 608.2h).
+choosable :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool
+choosable source controller gs =
+  let grants = Projection.controlGrants gs
+      ranger who oid = if Set.member oid (GameState.battlefield gs) then who else controller
+   in \who oid ->
+        not (Map.member oid (GameState.objects gs))
+          || Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) (Plane.rangePerspective source (ranger who oid) gs)
 
 -- Whether a chooser ref names a seat to ask, askedChooser's test without its ask.
 namesChooser :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> PlayerRef.PlayerRef -> Bool
@@ -1485,6 +1497,8 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- Zack Fair" is the controller's pick instead (CR 608.2d), unasked at one,
         -- and a pool holding a face-down exiled card is offered by pile (Target.onePiled):
         -- the scenario "CR 406.4 Mind Raker names bob's face-down pile" proves it.
+        -- That pick is offered only what is `choosable`:
+        -- range-of-influence/cr-801-5a-ruin-processor-is-not-offered-an-exiled-card-owned-outside-the-range.
         --
         -- `offered` narrows the pool for a draw too: one instruction both picks and
         -- acts (Haphazard Bombardment's 2018-04-27 and Chaos Defiler's 2022-10-07
@@ -1496,7 +1510,9 @@ askingObjects offered forKind resolving source controller legal chosen ref =
           pool <- fmap (\gs -> possibleAmong offered gs named) (boardOf offered)
           Maybe.maybeToList <$> case selection of
             CardSelection.AtRandom -> Game.drawAmong Prompt.RandomObject pool
-            CardSelection.ByChoice -> Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller pool
+            CardSelection.ByChoice -> do
+              reachable <- State.gets (\gs -> choosable source controller gs controller)
+              Target.onePiled source Seq.empty (\decider who candidates -> Prompt.ChoosePermanent decider who source candidates Seq.empty forKind) controller (filter reachable pool)
         -- Tovolar's "any number of Human Werewolves you control", read off a board CR
         -- 702.145c has already turned him over on.
         ObjectRef.ChosenPermanents choice -> snd <$> chosenPermanents offered AnyNumberOf.Permanents legal resolving controller source choice
@@ -2942,7 +2958,8 @@ chooseNameAmong chooser source made names = case names of
 -- "overwrite" is the continuous-effect sense -- both effects exist and the later
 -- one works -- so a Word of Command cast at a player Mindslaver already controls
 -- layers over the CR 724.1 row, and Parun.Engine.Stack's lapse hands that row
--- back; see #3351.
+-- back; see #3351 and
+-- docs/decisions/whether-a-later-player-controlling-effect-ends-an-earlier-one.md.
 --
 -- The stack is kept in creation order, so appending is what "last created"
 -- means and Parun.Engine.Decide.effective reads the end of it.
@@ -4367,8 +4384,9 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 clauseIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseIsImpossible = clauseIsImpossibleBarring (const False)
 
--- clauseIsImpossible for one seat a "may" is put to, read with that seat alone
--- as its accepter. Where the seat has left the game, whoever answers for it (CR
+-- clauseIsImpossible for one seat a choice is put to, read with that seat alone
+-- bound at `asSlot`: Binding.mayPlayers for a "may"'s accepter,
+-- Binding.facingPlayers for an either-or's chooser. Where the seat has left the game, whoever answers for it (CR
 -- 800.4g) can't choose what only it could do -- its own draw, search or token --
 -- so an instruction for the departed to carry out is impossible too: the
 -- departure scenario
@@ -4376,9 +4394,9 @@ clauseIsImpossible = clauseIsImpossibleBarring (const False)
 --
 -- Not a tap, which falls to the controller
 -- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
-clauseIsImpossibleFor :: PlayerId.PlayerId -> Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-clauseIsImpossibleFor seat asked resolving source controller legal gs =
-  let accepting = Map.insert Binding.mayPlayers (Set.singleton (Recipient.ToPlayer seat)) legal
+clauseIsImpossibleFor :: SlotName.SlotName -> PlayerId.PlayerId -> Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+clauseIsImpossibleFor asSlot seat asked resolving source controller legal gs =
+  let accepting = Map.insert asSlot (Set.singleton (Recipient.ToPlayer seat)) legal
       departed pid = Foldable.notElem pid (Game.stillPlaying gs)
       doers effect = case effect of
         Effect.Tap _ -> []
@@ -5145,7 +5163,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- the pool here exactly as it does in the executing arm, and the amount is read
         -- per victim there too. Parun.ResolveSpec's "CR 608.2d Giant Opportunity's
         -- sacrifice of two Foods is not offered with one Food" proves the count.
-        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _) ->
+        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _ _) ->
           let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
               poolOf victim f = Set.fromList (causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) f gs))
               tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
@@ -5683,6 +5701,42 @@ bindSlot holder slot target = overHolderBindings holder (Map.insert slot (Bindin
 -- `target`, where bindSlot's SINGLE object lands.
 bindObjectsSlot :: ObjectId.ObjectId -> SlotName.SlotName -> Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 bindObjectsSlot holder slot targets = overHolderBindings holder (Map.insert slot (Binding.toObjects targets))
+
+-- What a destruction or an edict "put into a graveyard this way", bound for a
+-- later effect to name, off the funnel's pairs (Event.destroyReturning,
+-- Event.sacrificeAllReturning); Destroy's and PlayerSacrifices' `buried`. Bound
+-- onto `resolving` and as a GROUP, which is where and how MoveToZone binds its
+-- own arrivals (CR 400.7j) and the only shape every reader of a slot an
+-- instruction defines can see: slotGroup reads live GameState unconditionally,
+-- where a single binding would have to survive `chosen`.
+--
+-- Read off the board AFTER the funnel rather than off the funnel's answer,
+-- because the answer names the incarnation and not where it ended up: a CR 614
+-- replacement may send the permanent to exile instead (Rest in Peace), and then
+-- nothing was put into a graveyard this way. A cancelled move (CR 616.1) has no
+-- incarnation at all and is already Nothing.
+--
+-- A token is bound too: CR 701.8a and CR 701.21a move it to a graveyard, where
+-- only CR 111.7's state-based action ends it. A reader saying "card" is kept
+-- from it by CR 111.8, which refuses the token the move Come Back Wrong asks
+-- (data/scenarios/board-effect's CR 111.6 case), or by Filter.IsCard
+-- (Eumidian Wastewaker's count).
+--
+-- Nothing is bound when nothing arrives, MoveToZone's rule: no slot names an
+-- empty set, so the later clause finds an unbound slot and does nothing. What
+-- arrived is not tested here: "if a CREATURE card is put into a graveyard this
+-- way" is the reader's filter, on the card as it is there (CR 109.2a, 400.7;
+-- data/scenarios/come-back-wrong-leaves-a-destroyed-mutavault-in-its-owners-graveyard.json).
+--
+-- EVERY arrival of each permanent, not just the first: CR 713.8c gives an
+-- effect that finds what a melded permanent becomes both cards, and CR 713.8e
+-- counts a melded permanent as two CARDS put into a graveyard where Destroy's
+-- `slot` counts it as one OBJECT destroyed.
+bindBuried :: ObjectId.ObjectId -> SlotName.SlotName -> [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)] -> Game.Type.Game ()
+bindBuried resolving slot moved = do
+  after <- State.get
+  let arrivals = Foldable.concatMap (filter (\oid -> isInAGraveyard oid after) . Foldable.toList . snd) moved
+  Monad.unless (Foldable.null arrivals) (State.modify' (bindObjectsSlot resolving slot (Seq.fromList arrivals)))
 
 -- CR 701.21a: the permanents the sacrifice funnel SACRIFICED between two states
 -- of one resolution, under their battlefield ids, in log order -- never what an
@@ -6922,11 +6976,17 @@ announces gate effects =
   PayGate.branch gate == PayBranch.IfNotPaid
     && PayGate.grouping gate == PayerGrouping.Severally
     && PayGate.obligation gate == PayObligation.Optional
-    && case effects of
-      [Effect.PlayerSacrifices {}] -> True
-      [Effect.Discard {}] -> True
-      [effect] -> Children.choosesOnly effect
-      _ -> False
+    && choosesAhead effects
+
+-- CR 101.4: are these instructions one whose own player's choices can be made
+-- before it is performed? A gate's "unless" (`announces`) and the branch of an
+-- either-or (Resolve.chosenBranch) both ask it.
+choosesAhead :: [Effect.Effect card ability] -> Bool
+choosesAhead effects = case effects of
+  [Effect.PlayerSacrifices {}] -> True
+  [Effect.Discard {}] -> True
+  [effect] -> Children.choosesOnly effect
+  _ -> False
 
 -- What `effects`, an offer's consequence, is to that offer; `alone` False where
 -- it runs beside others and so after the payments. `looped` offers are a loop's.
@@ -7179,6 +7239,10 @@ payGateAgreed resolving source controller offer earlier payer gate slots owed op
   gs <- State.get
   let total cost = maybe cost (\x -> Cost.plus x cost) owed
       causing = asCausedBy resolving source controller gs
+      -- Picking an option pays nothing yet where the payer can still refuse.
+      unsettled = case PayGate.obligation gate of
+        PayObligation.Optional -> PaymentDecision.Declines
+        PayObligation.Mandatory -> PaymentDecision.Pays
       payable = filter (\cost -> Cost.canPayReading slots (gateSubject resolving gate gs) payer source (total cost) causing) (gateOptionsFor resolving source payer options gs)
   if Foldable.notElem payer (Game.stillPlaying gs)
     then pure Nothing
@@ -7187,15 +7251,26 @@ payGateAgreed resolving source controller offer earlier payer gate slots owed op
         [] -> pure Nothing
         [only] -> pure (Just only)
         _ -> do
-          answer <- Game.choose (Prompt.ChooseCost (Decide.deciderFor payer gs) payer resolving (fmap Cost.untagged payable) earlier CostStep.Elsewhere)
+          answer <- Game.chooseRestarting (const (restartingOffer gate unsettled)) (Prompt.ChooseCost (Decide.deciderFor payer gs) payer resolving (fmap Cost.untagged payable) earlier CostStep.Elsewhere)
           pure (Foldable.find ((== answer) . Cost.untagged) payable)
       case picked of
         Nothing -> pure Nothing
         Just cost -> do
           decision <- case PayGate.obligation gate of
             PayObligation.Mandatory -> pure PaymentDecision.Pays
-            PayObligation.Optional -> Game.choose (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer resolving offer cost earlier)
+            PayObligation.Optional -> Game.chooseRestarting (restartingOffer gate) (Prompt.ChooseToPay (Decide.deciderFor payer gs) payer resolving offer cost earlier)
           pure (if decision == PaymentDecision.Pays then Just cost else Nothing)
+
+-- CR 104.4b: what an answer to a gate's offer restarts. Paying is an optional
+-- action, and so is declining "you may pay. If you do", but declining "[A] unless
+-- [B]" lets a loop go on as though [A] were mandatory (CR 733.6). The branch of
+-- the clause making the offer tells them apart (CR 118.12a).
+-- docs/decisions/when-a-game-running-by-itself-is-a-mandatory-loop.md.
+restartingOffer :: PayGate.PayGate -> PaymentDecision.PaymentDecision -> Bookkeeping.Bookkeeping -> Bookkeeping.Bookkeeping
+restartingOffer gate decision = case (decision, PayGate.branch gate) of
+  (PaymentDecision.Declines, PayBranch.IfNotPaid) -> LoopTally.restartOrdered
+  (PaymentDecision.Declines, PayBranch.IfNonePaid) -> LoopTally.restartOrdered
+  _ -> LoopTally.restart
 
 -- CR 805.2: the one component a Jointly gate (Parun.Types.PayerGrouping)
 -- splits among the team, each sharer then paying from what they control: a

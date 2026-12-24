@@ -21,6 +21,7 @@ import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as ProjectionView
 import qualified Parun.Extra.Natural as Natural
@@ -1369,23 +1370,29 @@ admittedAttackers board atEvent gs bearer you f declaring =
 
 -- CR 508.3d / 805.10b: whose declared attackers a Declaration trigger reads off
 -- `attacker`'s GameEvent.AttackersDeclared: that player's, or, where the
--- trigger's player reads as a team ('teamDeclaration'), every member's, the
--- team's one combined attack.
-declaringPlayers :: Filter.Context -> PlayerRelation.PlayerRelation -> PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
-declaringPlayers context relation you attacker
-  | teamDeclaration context relation = Filter.relationHolds context relation you
-  | otherwise = (== attacker)
+-- trigger is on the one combined attack ('combinedDeclaration'), every player's
+-- its relation admits who is within its range (CR 801.7,
+-- docs/decisions/how-much-of-a-teams-attack-a-limited-range-sees.md).
+declaringPlayers :: GameState.GameState -> ObjectId.ObjectId -> Filter.Context -> DeclarationTrigger.DeclarationTrigger -> PlayerId.PlayerId -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
+declaringPlayers gs bearer context t you attacker declarer
+  | combinedDeclaration context t =
+      Filter.relationHolds context (DeclarationTrigger.player t) you declarer
+        && maybe True (\seat -> Game.wasInRangeOf seat declarer gs) (Plane.rangePerspective bearer you gs)
+  | otherwise = declarer == attacker
 
--- CR 102.4 / 805.10b: does a Declaration trigger's player read as the team,
--- "your team attacks" (Valor's Reach) or a planar "you" under CR 901.12c (City
--- of the Daleks)? The team's combined attack is then one occurrence, however
--- many of its members declared.
-teamDeclaration :: Filter.Context -> PlayerRelation.PlayerRelation -> Bool
-teamDeclaration context relation = Filter.readRelation context relation == PlayerRelation.YourTeam
+-- CR 102.4 / 805.10b: is a Declaration trigger on a team's combined attack, one
+-- occurrence however many of its members declared? Where its batching says so
+-- ("whenever one or more creatures attack", Lightmine Field), or its player
+-- reads as the team: "your team attacks" (Valor's Reach) or a planar "you" under
+-- CR 901.12c (City of the Daleks).
+combinedDeclaration :: Filter.Context -> DeclarationTrigger.DeclarationTrigger -> Bool
+combinedDeclaration context t =
+  DeclarationTrigger.batching t == Batching.OneOrMore
+    || Filter.readRelation context (DeclarationTrigger.player t) == PlayerRelation.YourTeam
 
 -- declaringPlayers framed by the bearer, admitsAttacker's context.
-declaringFor :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerRelation.PlayerRelation -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
-declaringFor gs bearer you relation = declaringPlayers (Projection.sourceContext gs (Just you) bearer) relation you
+declaringFor :: GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> DeclarationTrigger.DeclarationTrigger -> PlayerId.PlayerId -> PlayerId.PlayerId -> Bool
+declaringFor gs bearer you t = declaringPlayers gs bearer (Projection.sourceContext gs (Just you) bearer) t you
 
 -- Whether the Filter admits this declared attacker, viewed off `board`, the
 -- event's CR 603.10 sample (`postEventView`), and framed by the bearer:
@@ -1796,7 +1803,7 @@ attackBindings board atEvent gs bearer you trigger event = case (trigger, event)
      in attacking (attacked (Binding.setAttackingCreatures (attackedBy board atEvent gs bearer you t payload) Map.empty))
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) -> case DeclarationTrigger.attackers t of
     Nothing -> Binding.setAttackingPlayer attacker Map.empty
-    Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)) Map.empty)
+    Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you t attacker)) Map.empty)
   (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
     -- The controller off the sample the matcher read the Filter through,
@@ -1852,7 +1859,7 @@ attackCausers board atEvent gs bearer you condition event = case condition of
     (AttackTrigger.Attacker _, GameEvent.AttackerDeclared d) -> Set.singleton (AttackerDeclared.attacker d)
     (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) -> Set.fromList (Foldable.toList (attackedBy board atEvent gs bearer you t payload))
     (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) ->
-      Set.fromList (Foldable.toList (admittedAttackers board atEvent gs bearer you (maybe (Filter.Type.And []) AttackCount.filter (DeclarationTrigger.attackers t)) (declaringFor gs bearer you (DeclarationTrigger.player t) attacker)))
+      Set.fromList (Foldable.toList (admittedAttackers board atEvent gs bearer you (maybe (Filter.Type.And []) AttackCount.filter (DeclarationTrigger.attackers t)) (declaringFor gs bearer you t attacker)))
     _ -> Set.empty
   _ -> Set.empty
 

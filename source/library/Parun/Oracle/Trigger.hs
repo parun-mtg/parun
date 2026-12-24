@@ -273,7 +273,7 @@ event context creature c =
                       <> ["damage"]
                   )
           [other ("Whenever " <> one <> " is dealt " <> damage) [(becameSlot, "it")]]
-        TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger relation Nothing TriggerFrequency.EveryTime Nothing)) -> do
+        TriggerCondition.Attacks (AttackTrigger.Declaration (DeclarationTrigger.MkDeclarationTrigger relation Nothing TriggerFrequency.EveryTime Nothing Batching.EachOccurrence)) -> do
           who <- case relation of
             PlayerRelation.You -> ["you attack"]
             PlayerRelation.Opponent -> ["an opponent attacks"]

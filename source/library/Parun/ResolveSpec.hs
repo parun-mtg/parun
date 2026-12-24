@@ -1129,7 +1129,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the hand is refilled to the size it had" (S.handSize S.alice after) 2
     Spec.assertEqWith s "both old cards went to exile" (Foldable.length (Game.zoneMembers Zone.Exile S.alice after)) 2
     Spec.assertEqWith s "and the library is two shorter" (Foldable.length (Game.zoneMembers Zone.Library S.alice after)) 3
-  Spec.it s "CR 724.1a: a second player-controlling effect overwrites the first (last created wins)" $ do
+  Spec.it s "CR 724.1a: a second player-controlling effect waits after the first (last created wins)" $ do
     mindslaver <- S.printingOf s registry "Mindslaver"
     let base = Setup.emptyGame S.bothPlayers
         -- First: alice controls bob.
@@ -1137,7 +1137,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         -- Then: bob controls bob (CR 724.9 self-control), created LATER.
         afterBob = installControlBy mindslaver S.bob S.bob afterAlice
     Spec.assertEqWith s "the first effect installed alice as bob's decider" (fmap (fmap PlayerControl.decider . NonEmpty.toList) (Map.lookup S.bob (GameState.pendingControl afterAlice))) (Just [Decider.MkDecider S.alice])
-    Spec.assertEqWith s "CR 724.1a: the later effect overwrites — bob's own control wins" (fmap (fmap PlayerControl.decider . NonEmpty.toList) (Map.lookup S.bob (GameState.pendingControl afterBob))) (Just [Decider.MkDecider S.bob])
+    Spec.assertEqWith s "CR 724.1a: bob's own control waits last, the one that works, with alice's kept under it" (fmap (fmap PlayerControl.decider . NonEmpty.toList) (Map.lookup S.bob (GameState.pendingControl afterBob))) (Just [Decider.MkDecider S.alice, Decider.MkDecider S.bob])
   Spec.it s "CR 728.1a: resolving a RestartGame ability restarts with its controller as starting player" $ do
     mountain <- S.printingOf s registry "Mountain"
     let g0 = Setup.emptyGame S.bothPlayers
@@ -2028,7 +2028,7 @@ wormsSpec s registry =
                 else
                   if player == S.bob
                     then case Seq.viewr earlier of
-                      _ :> (_, previous) -> previous
+                      _ :> (_, previous, _) -> previous
                       Seq.EmptyR -> Nothing
                     else Nothing
         _ -> backingOut p
