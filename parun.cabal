@@ -4468,6 +4468,23 @@ executable parun
   hs-source-dirs: source/executable
   main-is: Main.hs
 
+-- Its own component, as the benchmark is, so that `parun` links neither: they
+-- are half the functions of a build, and a Wasm engine refuses a module of
+-- over a million.
+test-suite parun-test-suite
+  import: executable
+  build-depends: parun
+  hs-source-dirs: source/test-suite
+  main-is: Main.hs
+  type: exitcode-stdio-1.0
+
+benchmark parun-benchmark
+  import: executable
+  build-depends: parun
+  hs-source-dirs: source/benchmark
+  main-is: Main.hs
+  type: exitcode-stdio-1.0
+
 -- A reactor module: no Haskell main, only the exports the page calls.
 executable parun-web
   import: warnings

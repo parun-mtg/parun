@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 {-# OPTIONS_GHC -O0 #-}
 
--- | What `parun test`'s command line asks for, each flag's argument checked.
+-- | What `parun-test-suite`'s command line asks for, each flag's argument checked.
 module Parun.Test.Config where
 
 import qualified Control.Monad.Catch as Catch
@@ -11,8 +11,6 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
 import qualified Parun.CommandLine as CommandLine
-import qualified Parun.CommandLine.Completion.Command as Command
-import qualified Parun.CommandLine.Completion.Value as Value
 import qualified Parun.Exceptions.InvalidOption as InvalidOption
 import qualified Parun.Extra.Exception as Exception.Extra
 import qualified Parun.Play.Key as Key
@@ -74,8 +72,3 @@ duration s = do
     "h" -> Just 3600000000
     _ -> Nothing
   pure $ n * scale
-
--- | `parun test` as tab completion sees it.
-command :: Command.Command
-command =
-  (Command.new "test" Flag.flags) {Command.values = [("data", Value.MkFiles), ("json", Value.MkFiles)]}

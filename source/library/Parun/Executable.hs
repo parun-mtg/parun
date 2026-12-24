@@ -21,8 +21,6 @@ import qualified Data.Text.Encoding as Encoding
 import qualified Data.Text.IO as TextIO
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
-import qualified Parun.Benchmark
-import qualified Parun.Benchmark.Config
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.Schema as Codec.Schema
 import qualified Parun.Codec.StickerSheet as StickerSheet
@@ -68,8 +66,6 @@ import qualified Parun.Scenario.Load as Load
 import qualified Parun.Scenario.Perturb as Perturb
 import qualified Parun.Slug as Slug
 import qualified Parun.StickerSheets as StickerSheets
-import qualified Parun.Test
-import qualified Parun.Test.Config
 import qualified Parun.Trustworthy.Directory as Directory
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
@@ -85,14 +81,10 @@ import qualified System.Exit as Exit
 import qualified System.IO as IO
 import qualified Text.Read as Read
 
--- | Every entry point the package has, behind one dispatch through
--- 'subcommands'. The `parun` executable, the test suite and the benchmark are
--- all thin `Main.hs` wrappers around this module and the two it delegates to,
--- so importing this and calling 'main' is exactly the installed binary.
---
--- Both delegates parse their own arguments (the test runner and the benchmark harness each read
--- 'Environment.getArgs' themselves), so the subcommand is stripped with
--- 'Environment.withArgs' rather than passed along.
+-- | Every entry point a release ships, behind one dispatch through
+-- 'subcommands'. The `parun` executable is a thin `Main.hs` wrapper around it.
+-- The test suite (Parun.Test) and the benchmark (Parun.Benchmark) are
+-- executables of their own, which keeps them out of the released binary.
 --
 -- `__complete` is the hidden one, answering a shell's tab completion
 -- (Parun.CommandLine.Completion); the shims `parun completion` prints call it.
@@ -128,8 +120,6 @@ subcommands =
     MkSubcommand Parun.Play.Meta.command Parun.Play.Meta.main,
     MkSubcommand Parun.Play.Ab.Config.command Parun.Play.Ab.main,
     MkSubcommand Parun.Play.Fit.command Parun.Play.Fit.main,
-    MkSubcommand Parun.Benchmark.Config.command (\x -> Environment.withArgs x Parun.Benchmark.main),
-    MkSubcommand Parun.Test.Config.command (\x -> Environment.withArgs x Parun.Test.main),
     MkSubcommand ((Command.new "completion" Bare.Flag.flags) {Command.positionals = [Completion.Value.MkChoices (fmap fst Shim.shells)]}) completionCommand
   ]
 

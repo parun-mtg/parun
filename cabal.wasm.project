@@ -3,3 +3,6 @@
 --     --builddir=dist-wasm --project-file=cabal.wasm.project
 -- Int is 32 bits on wasm32, unlike every native target.
 import: cabal.project
+-- The test suite links more functions than a Wasm engine accepts.
+benchmarks: False
+tests: False

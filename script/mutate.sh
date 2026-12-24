@@ -66,7 +66,7 @@ Exit status is the outcome, not the test run's:
   3  the mutated source did not build, or the run produced no summary
   4  PATTERN matched no tests at all
 
-Run it from the repository root; it builds the `parun` target in
+Run it from the repository root; it builds the `parun-test-suite` target in
 `dist-newstyle/` like any other build, so it needs cabal.project.local in place
 for +pedantic, and it is slow wherever that file turns the optimizer on.
 EOF
@@ -124,7 +124,7 @@ fi
 
 log=$work/output
 
-cabal run -v0 "$@" parun -- test -p "$pattern" +RTS -M8G -RTS \
+cabal run -v0 "$@" parun-test-suite -- -p "$pattern" +RTS -M8G -RTS \
   >"$log" 2>&1 || true
 
 echo "MUTATION: $sed_expr"

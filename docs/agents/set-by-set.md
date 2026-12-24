@@ -47,7 +47,7 @@ already gates or orders.
 
 ### Running the suite
 
-    cabal run -v0 parun -- test -p PATTERN
+    cabal run -v0 parun-test-suite -- -p PATTERN
 
 `PATTERN` is a case-sensitive substring of a test's path, its `Spec.describe`
 group names and its own joined by dots, passed unsplit (`--test-options` splits
@@ -158,7 +158,7 @@ one is your judgement.
 
 - **A mutation of a data file needs no build.** A card or scenario is read
   at run time: copy the file aside, edit it, run its subtree with the
-  ordinary `cabal run -v0 parun -- test -p PATTERN`, and copy it back.
+  ordinary `cabal run -v0 parun-test-suite -- -p PATTERN`, and copy it back.
   `script/mutate.sh` is for Haskell.
 - **One mutation at a time, and read the failure.** It must go red for the
   intended reason in the intended place.

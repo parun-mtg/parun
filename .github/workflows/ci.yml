@@ -38,8 +38,8 @@ jobs:
             --ghc-options='-j +RTS -A64m -RTS'
       - run: $STATIC cabal build all
       # As build.yml checks the downloadable binary: no shared library, no GMP.
-      - run: '! ldd "$($STATIC cabal list-bin -v0 parun)"'
-      - run: '! grep --quiet __gmp "$($STATIC cabal list-bin -v0 parun)"'
+      - run: '! ldd "$($STATIC cabal list-bin -v0 exe:parun)"'
+      - run: '! grep --quiet __gmp "$($STATIC cabal list-bin -v0 exe:parun)"'
       # A push to main is a commit the queue already tested; it only feeds the cache.
       # Passing runs take under 8 minutes. A hang (#12755) fails at 20 with
       # every thread's backtrace, the step's timeout backing the watchdog.
@@ -48,7 +48,7 @@ jobs:
       - id: test
         if: github.event_name != 'push'
         timeout-minutes: 25
-        run: script/watchdog.sh 20 "$($STATIC cabal list-bin -v0 parun)" test --timeout=60s --json=test-results.json +RTS -A256m
+        run: script/watchdog.sh 20 "$($STATIC cabal list-bin -v0 parun-test-suite)" --timeout=60s --json=test-results.json +RTS -A256m
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7

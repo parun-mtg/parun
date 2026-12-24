@@ -3,7 +3,8 @@
 # into ARTIFACTS one directory each, into its assets in OUT: an archive per
 # platform holding the binary and the data directory it reads (`--data`, by
 # default `data` in the working directory), the sdist, the Wasm build with the web client, the
-# Manabrew engine as an npm package, and the schemas. GitHub publishes each asset's digest, so no checksum file.
+# Manabrew engine as an npm package, and the schemas. All JSON but the sdist's,
+# which is the source as written, is minified. GitHub publishes each asset's digest, so no checksum file.
 #   script/package-release.sh VERSION ARTIFACTS OUT
 set -euo pipefail
 version=$1
@@ -24,6 +25,7 @@ cp "$linux/parun-$version.tar.gz" "$linux/schema.json" "$out/"
 mkdir "$work/sdist"
 tar --extract --gzip --file "$linux/parun-$version.tar.gz" --directory "$work/sdist"
 data=$work/sdist/parun-$version/data
+node "$(dirname "$0")/minify-json.js" "$out/schema.json" "$data"
 mkdir "$work/stage"
 for dir in "$work/parun-$version"-*/; do
   platform=$(basename "$dir")
@@ -32,12 +34,12 @@ for dir in "$work/parun-$version"-*/; do
     asset=parun-$version-wasm
     mkdir "$work/stage/$asset"
     cp -R "$dir/artifact/web" "$dir/artifact/parun.wasm" "$work/stage/$asset/"
-    tar --create --gzip --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
+    tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
     # npm reads a package from the archive's one directory, and installs it by
     # the asset's URL.
     mkdir "$work/npm"
     cp -R "$dir/artifact/manabrew" "$work/npm/package"
-    tar --create --gzip --file "$out/parun-manabrew-$version.tgz" --directory "$work/npm" package
+    tar --create --use-compress-program='gzip -9' --file "$out/parun-manabrew-$version.tgz" --directory "$work/npm" package
     continue
   fi
   os=${platform%-*}
@@ -52,10 +54,8 @@ for dir in "$work/parun-$version"-*/; do
     if test -e "$dir/artifact/$binary"; then cp "$dir/artifact/$binary" "$work/stage/$asset/"; fi
   done
   cp -R "$data" "$work/stage/$asset/data"
-  if test "$os" = Windows; then
-    (cd "$work/stage" && zip --quiet --recurse-paths "$out/$asset.zip" "$asset")
-  else
-    tar --create --gzip --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
-  fi
+  # Windows too: a zip compresses each of the data's files alone, which
+  # triples the data's size.
+  tar --create --use-compress-program='gzip -9' --file "$out/$asset.tar.gz" --directory "$work/stage" "$asset"
 done
 ls -l "$out"

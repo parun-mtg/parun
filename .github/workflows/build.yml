@@ -78,10 +78,10 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-${{ inputs.ref }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ hashFiles('flake.lock') }}-
       - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
-      - run: cabal build all
+      - run: cabal build exe:parun
       - id: test
         if: inputs.test
-        run: cabal run parun -- test --timeout=60s --json=test-results.json
+        run: cabal run parun-test-suite -- --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -90,9 +90,16 @@ jobs:
           path: test-results.json
           if-no-files-found: warn
       - run: mkdir artifact
-      - run: cp "$(cabal list-bin -v0 parun)" artifact
+      - run: cp "$(cabal list-bin -v0 exe:parun)" artifact
         shell: bash
       - run: "! grep --quiet __gmp artifact/parun"
+      # A release's binary carries no symbol table. After the check for GMP,
+      # which reads it; run, since a bad strip can break a binary.
+      # Apple's strip signs the binary again, which arm64 requires.
+      - run: |
+          /usr/bin/strip artifact/parun
+          artifact/parun --help
+        shell: bash
       # A library outside /usr/lib is one a user's Mac may lack.
       - run: |
           otool -L artifact/parun
@@ -140,10 +147,10 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-${{ inputs.ref }}
           restore-keys: ${{ runner.os }}-${{ runner.arch }}-int_native-${{ env.GHC }}-
       - run: cabal configure --enable-optimization --flags=pedantic --jobs --semaphore
-      - run: cabal build all
+      - run: cabal build exe:parun
       - id: test
         if: inputs.test
-        run: cabal run parun -- test --timeout=60s --json=test-results.json
+        run: cabal run parun-test-suite -- --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -152,8 +159,13 @@ jobs:
           path: test-results.json
           if-no-files-found: warn
       - run: mkdir artifact
-      - run: cp "$(cabal list-bin -v0 parun)" artifact
+      - run: cp "$(cabal list-bin -v0 exe:parun)" artifact
       - run: "! grep --quiet __gmp artifact/parun.exe"
+      # A release's binary carries no symbol table. After the check for GMP,
+      # which reads it; run, since a bad strip can break a binary.
+      - run: |
+          "$RUNNER_TEMP/ghc-$GHC-x86_64-unknown-mingw32/mingw/bin/strip.exe" artifact/parun.exe
+          artifact/parun.exe --help
       # Tarred to match the other platforms' artifacts.
       - run: tar --create --file artifact.tar --verbose artifact
       - uses: actions/upload-artifact@v7
@@ -196,10 +208,10 @@ jobs:
       # GHC cannot open cabal's semaphore. Only parun builds, so GHC's own -j
       # parallelizes as much.
       - run: $STATIC cabal configure --enable-executable-static --enable-optimization --flags=pedantic --ghc-options=-j
-      - run: $STATIC cabal build all
+      - run: $STATIC cabal build exe:parun
       - id: test
         if: inputs.test
-        run: $STATIC cabal run parun -- test --timeout=60s --json=test-results.json
+        run: $STATIC cabal run parun-test-suite -- --timeout=60s --json=test-results.json
       # A failing run's report is the one most worth reading.
       - if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v7
@@ -208,10 +220,15 @@ jobs:
           path: test-results.json
           if-no-files-found: warn
       - run: mkdir artifact
-      - run: cp "$($STATIC cabal list-bin -v0 parun)" artifact
+      - run: cp "$($STATIC cabal list-bin -v0 exe:parun)" artifact
       # ldd exits nonzero on a binary that loads no shared library.
       - run: "! ldd artifact/parun"
       - run: "! grep --quiet __gmp artifact/parun"
+      # A release's binary carries no symbol table. After the check for GMP,
+      # which reads it; run, since a bad strip can break a binary.
+      - run: |
+          strip artifact/parun
+          artifact/parun --help
       # Platform-independent, so built once. A downloaded binary reads the
       # sdist's data directory (`--data`).
       - run: |
@@ -256,11 +273,14 @@ jobs:
             --enable-optimization \
             --flags=pedantic \
             --project-file=cabal.wasm.project
-          cp "$(nix develop .#wasm --command wasm32-wasi-cabal list-bin -v0 exe:parun \
+          wasm=$(nix develop .#wasm --command wasm32-wasi-cabal list-bin -v0 exe:parun \
             --builddir=dist-wasm \
             --enable-optimization \
             --flags=pedantic \
-            --project-file=cabal.wasm.project)" artifact/parun.wasm
+            --project-file=cabal.wasm.project)
+          nix develop .#wasm --command wasm-opt -Oz --strip-debug "$wasm" -o artifact/parun.wasm
+      # Engines refuse a module of over a million functions.
+      - run: nix develop .#wasm --command wasmtime run artifact/parun.wasm --help
       # The Wasm GHC uses the native big-integer backend (flake.nix), so
       # no module carries GMP (LGPL). grep exits 1 only when it read
       # every file and matched none.
