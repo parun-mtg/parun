@@ -5300,8 +5300,8 @@ logBallot secret ballot = do
 
 -- CR 701.34a: one proliferate by `controller`, for an ability of `source`. The
 -- Effect.Proliferate arm's body, once per proliferate its CR 614.1a
--- replacements left standing.
-proliferateOnce :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
+-- replacements left standing, answering the permanents that got a counter.
+proliferateOnce :: ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game [ObjectId.ObjectId]
 proliferateOnce source controller = do
   gs <- State.get
   let reach = Plane.rangePerspective source controller gs
@@ -5314,19 +5314,23 @@ proliferateOnce source controller = do
       -- 801.18's planar source.
       permanents = filter (\oid -> not (Foldable.null (objectKinds gs oid)) && Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach) onBattlefield
       players = filter (not . Foldable.null . playerKinds gs) everyone
-  Monad.unless (Foldable.null permanents && Foldable.null players) $ do
-    (pickedPermanents, pickedPlayers) <-
-      Game.choose (Prompt.ChooseProliferate (Decide.deciderFor controller gs) controller permanents players)
-    -- FILTERED, NOT TRUSTED: an answer naming something not offered is dropped.
-    giveAnotherOfEachKind
-      source
-      controller
-      gs
-      (filter (\oid -> Set.member oid pickedPermanents) permanents)
-      (filter (\pid -> Set.member pid pickedPlayers) players)
+  given <-
+    if Foldable.null permanents && Foldable.null players
+      then pure []
+      else do
+        (pickedPermanents, pickedPlayers) <-
+          Game.choose (Prompt.ChooseProliferate (Decide.deciderFor controller gs) controller permanents players)
+        -- FILTERED, NOT TRUSTED: an answer naming something not offered is dropped.
+        giveAnotherOfEachKind
+          source
+          controller
+          gs
+          (filter (\oid -> Set.member oid pickedPermanents) permanents)
+          (filter (\pid -> Set.member pid pickedPlayers) players)
   -- "Whenever you proliferate" fires even when nothing was chosen (Tekuthal,
   -- Inquiry Dominus's ruling), so the event is recorded outside the guard.
   State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Proliferate controller)))
+  pure given
 
 -- CR 122.1: the kinds of counter on a permanent, and on a player, in `gs`.
 objectKinds :: GameState.GameState -> ObjectId.ObjectId -> [CounterKind.CounterKind Keyword.Type.Keyword]
@@ -5338,8 +5342,9 @@ playerKinds gs pid = foldMap (Map.keys . Map.filter (> 0) . Player.counters) (Ma
 -- Give each permanent and player one more counter of each kind it bears in
 -- `before` (CR 608.2h: read before any lands), `controller`'s effect of
 -- `source` doing it: the Effect.Proliferate arm's placement, chosen (CR
--- 701.34a) or targeted.
-giveAnotherOfEachKind :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game ()
+-- 701.34a) or targeted. Answers the permanents the funnel settled at least one
+-- counter on, PutCounters.slot's reading.
+giveAnotherOfEachKind :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId] -> [PlayerId.PlayerId] -> Game.Type.Game [ObjectId.ObjectId]
 giveAnotherOfEachKind source controller before permanents players = do
   -- CR 701.34b: a kind a team shares (Game.counterSharers, Two-Headed Giant's
   -- poison) gets one additional counter however many of its members were
@@ -5370,8 +5375,9 @@ giveAnotherOfEachKind source controller before permanents players = do
   -- and data/scenarios/all-will-be-one-joins-a-players-counter-kinds-and-splits-players-under-urzas-armor.json
   -- prove it.
   Event.simultaneously $ do
-    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents))
+    landed <- Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\oid -> (oid, Map.fromList (fmap (\kind -> (kind, 1)) (objectKinds before oid)))) permanents)
     Event.putPlayerCounters (fmap (\pid -> (pid, Map.singleton (CounterCause.ByEffect controller) (Map.fromList (fmap (\(_, kind) -> (kind, 1)) (filter ((== pid) . fst) given))))) (ListUtils.nubOrd (fmap fst given)))
+    pure (fmap fst (filter ((> 0) . Foldable.sum . snd) (zip permanents landed)))
 
 -- CR 603.7c: stamp the land an earthbend animated onto the resolving object, so
 -- the environment the arming opcode captures next carries it. Parun.Engine.Earthbend's
@@ -6569,8 +6575,10 @@ exploreOne settle resolving oid = do
 -- 701.50c), the board filed between them for CR 603.4 and CR 603.8 --
 -- between-instructions' cr-701-* scenarios prove it. The last one's is filed as
 -- the instruction ends (Resolve.Effect.applyEffectWith).
-inTurn :: [Game.Type.Game ()] -> Game.Type.Game ()
-inTurn = Foldable.sequence_ . List.intersperse (State.modify' Trigger.fileBoards)
+inTurn :: [Game.Type.Game a] -> Game.Type.Game [a]
+inTurn steps = case steps of
+  [] -> pure []
+  first : rest -> (:) <$> first <*> traverse (State.modify' Trigger.fileBoards *>) rest
 
 -- CR 701.50d: one permanent's connive N. Rule 701.50a's bare connive is this
 -- with N of one, so there is no second road.

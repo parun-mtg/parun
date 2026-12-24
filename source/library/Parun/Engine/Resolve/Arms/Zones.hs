@@ -2251,7 +2251,7 @@ explore settle resolving source controller legal ref = do
   -- a departed permanent's last known controller, so it agrees with exploreOne
   -- about one that has left (CR 701.44c).
   ordered <- Common.forEachOrder resolving source Nothing id (Common.objectRefRecipients legal resolving controller source gs ref)
-  Common.inTurn (fmap (Common.exploreOne settle resolving) (Maybe.mapMaybe Recipient.objectOf ordered))
+  Monad.void (Common.inTurn (fmap (Common.exploreOne settle resolving) (Maybe.mapMaybe Recipient.objectOf ordered)))
 
 connive :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Connive.Type.Connive -> Game.Type.Game ()
 connive settle resolving source controller legal (Connive.Type.MkConnive quantity ref) = do
@@ -2267,7 +2267,7 @@ connive settle resolving source controller legal (Connive.Type.MkConnive quantit
   -- Amass's arm for the unevaluable case.
   case Quantity.evaluateFor viewOf context gs resolving source quantity of
     Nothing -> pure ()
-    Just n -> Common.inTurn (fmap (Common.conniveOne settle (Integer.toNaturalSaturating n)) (Maybe.mapMaybe Recipient.objectOf ordered))
+    Just n -> Monad.void (Common.inTurn (fmap (Common.conniveOne settle (Integer.toNaturalSaturating n)) (Maybe.mapMaybe Recipient.objectOf ordered)))
 
 -- The card names the set, so CR 701.9b's default choice -- the discarding
 -- player's -- does not arise and the discarding player is not prompted. Named
