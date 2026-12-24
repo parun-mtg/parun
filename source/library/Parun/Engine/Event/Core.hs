@@ -3183,9 +3183,12 @@ apply settle batch applied batchPrevented candidate event =
       -- didn't transform this way, you lose the game." The loss never happens.
       -- The turn is made here, where its outcome can be read; the life set and
       -- the loss queue behind it (FromGraveyardOrLose's road), so the set is
-      -- CR 119.5's gain or loss with every replacement of its own. A permanent
-      -- that is neither a double-faced card nor a double-faced token does not
-      -- turn (CR 701.27a) and its player loses; a token copy of the Angel is
+      -- CR 119.5's gain or loss with every replacement of its own. Both are
+      -- CR 109.5's "you", the row's controller, not the teammate whose loss it
+      -- replaced: the scenario
+      -- cr-810-9a-enduring-angel-replaces-its-controller-s-teammate-s-loss proves
+      -- it. A permanent that is neither a double-faced card nor a double-faced
+      -- token does not turn (CR 701.27a) and its player loses; a token copy of the Angel is
       -- double-faced (CR 707.8a) and turns to show its back face: data/scenarios'
       -- reflection-of-kiki-jiki-copy-of-enduring-angel-transforms-into-angelic-enforcer
       -- proves it.
@@ -3202,7 +3205,7 @@ apply settle batch applied batchPrevented candidate event =
                 { PendingReplacementEffect.effects = effects,
                   PendingReplacementEffect.ifCant = Seq.empty,
                   PendingReplacementEffect.targets = Map.empty,
-                  PendingReplacementEffect.controller = pid,
+                  PendingReplacementEffect.controller = Maybe.fromMaybe pid (ReplacementCandidate.controller candidate),
                   PendingReplacementEffect.source = ReplacementCandidate.source candidate,
                   PendingReplacementEffect.origin = PendingOrigin.Ordinary,
                   PendingReplacementEffect.replaced = replacedLoss,
@@ -3261,7 +3264,7 @@ apply settle batch applied batchPrevented candidate event =
       LifeGainRewrite.LoseInstead -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         Caused.causedBy (Caused.substitutedCause candidate cause) $ do
-          settled <- resolveLifeLossSpent settle Nothing (Step.spentWith candidate applied) LifeLossCause.ByEffect pid n
+          (settled, _) <- resolveLifeLossSpent settle Nothing (Step.spentWith candidate applied) LifeLossCause.ByEffect pid n
           Life.loseLifeTotal LifeLossCause.ByEffect pid settled
         pure Nothing
     -- Unreachable: `applies` admits LifeGainR only against WouldGainLife.
@@ -4600,7 +4603,7 @@ resolveCounters oid shares = do
 -- `settle` is drawSeries', for the draws Lich makes in place of the gain
 -- Strong, the Brutish Thespian makes in the loss's place.
 resolveLifeLoss :: Settle.Settle -> LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
-resolveLifeLoss settle = resolveLifeLossSpent settle Nothing Set.empty
+resolveLifeLoss settle cause pid n = fst <$> resolveLifeLossSpent settle Nothing Set.empty cause pid n
 
 -- A loss made in place of another event by a replacement (CR 614.5): `spent`
 -- holds the rows that already had their opportunity, drawSeries' reason.
@@ -4611,18 +4614,20 @@ resolveLifeLoss settle = resolveLifeLossSpent settle Nothing Set.empty
 -- event the loss is part of, where one is open (Caused.asPartOf): what a payment
 -- took at the same time still says whether life can be lost. The scenario
 -- rottenmouth-viper-s-life-loss-is-one-event-with-the-sacrifices proves it.
-resolveLifeLossSpent :: Settle.Settle -> Maybe GameState.GameState -> Set.Set CandidateId.CandidateId -> LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game Natural.Type.Natural
+--
+-- Answers the settled loss with the rows applied to it, `spent` included.
+resolveLifeLossSpent :: Settle.Settle -> Maybe GameState.GameState -> Set.Set CandidateId.CandidateId -> LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Natural.Type.Natural, Set.Set CandidateId.CandidateId)
 resolveLifeLossSpent settle asOf spent cause pid n =
   if n == 0
-    then pure 0
+    then pure (0, spent)
     else do
       live <- State.get
       let board = Foldable.asum [asOf, EnclosingEvent.board <$> Snapshots.enclosingEvent (GameState.snapshots live)]
       if PlayerEffect.prohibitsLosingLife cause pid (Maybe.fromMaybe live board)
-        then pure 0
+        then pure (0, spent)
         else do
-          outcome <- applyReplacementsIn settle board Set.empty spent (ProposedEvent.WouldLoseLife cause pid n)
-          pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss))
+          (outcome, _, _, _, _, _, _, applied) <- applyReplacementsFully settle board Set.empty Map.empty spent (ProposedEvent.WouldLoseLife cause pid n)
+          pure (maybe 0 snd (outcome >>= Replacement.asLifeLoss), applied)
 
 -- resolveLifeLossSpent's gain side, for a gain a replacement substitutes: its
 -- cause is substitutedCause's. A gain part of a wider event is judged on the
