@@ -8054,6 +8054,8 @@ type AffectingRow = (Bool, (ObjectId.ObjectId, ReplacementProvenance.Replacement
 -- emblems and vanguard cards CR 113.6p keeps working in the command zone, see the walk -- PAIRED
 -- WITH ITS SOURCE, since a ControllerRelation pattern (CR 109.5's "you") is
 -- unanswerable without it. Short-circuits when nothing in either place has one.
+-- A permanent whose only rows are on its own entry may be left out once it has
+-- entered (`offers`).
 --
 -- The short-circuit reads COPIABLE values while the result reads the PROJECTION,
 -- sound only because every route to an unprinted replacement effect is covered:
