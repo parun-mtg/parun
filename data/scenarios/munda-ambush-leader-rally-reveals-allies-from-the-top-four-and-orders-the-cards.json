@@ -138,8 +138,8 @@
             "Expedition Envoy#3",
             "Expedition Envoy#2",
             "$i5",
-            "Swamp",
-            "Forest#4"
+            "Forest#4",
+            "Swamp"
           ],
           "of": "Zone",
           "player": "alice",

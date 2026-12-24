@@ -68,7 +68,6 @@
                       "riders": {
                         "tapped": "Tapped"
                       },
-                      "slot": "lands",
                       "zone": "Battlefield"
                     }
                   }
@@ -84,17 +83,8 @@
                         "value": "Bottom"
                       },
                       "ref": {
-                        "type": "EachCardFromAmong",
-                        "value": {
-                          "filter": {
-                            "type": "Not",
-                            "value": {
-                              "type": "IsBound",
-                              "value": "lands"
-                            }
-                          },
-                          "slot": "looked"
-                        }
+                        "type": "InSlot",
+                        "value": "looked"
                       },
                       "zone": "Library"
                     }

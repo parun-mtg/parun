@@ -152,9 +152,11 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- exerting does, and damage dealt in the amount of an event; and costs that
   -- change: a spell's own for what it targets, by a total, a party and what was
   -- cast, other spells' in colored mana alone or the first of a turn, and
-  -- abilities'.
+  -- abilities'; and a hand looked at, and the top cards of a library: one put
+  -- onto the battlefield, one revealed, all put back, one exiled, one put into
+  -- a graveyard, and one asked about.
   Spec.it s "reads a card in full from what is printed on it" $ do
-    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind"]
+    let wanted = ["Adarkar Wastes", "Nightmare", "Glorious Anthem", "Raise the Alarm", "Pacifism", "Stormcarved Coast", "Crystal Rod", "Honorbound Page // Forum's Favor", "Char-Rumbler", "Carnage Tyrant", "Endless One", "Juggernaut", "Exploration", "Paralyzing Grasp", "Unstable Mutation", "Skyrider Elf", "Architect of the Untamed", "Glowing One", "Skyline Despot", "Aarakocra Sneak", "Feywild Caretaker", "Ancestral Vision", "Moonsnare Specialist", "Argivian Phalanx", "Saiba Cryptomancer", "Glacial Ray", "Chartooth Cougar", "Mockery of Nature", "Overlord of the Boilerbilges", "Nova Chaser", "Patron of the Akki", "Steelclaw Lance", "Caprichrome", "Guardian of the Guildpact", "Fling", "Skeletal Scrying", "Toxic Deluge", "Bone Shards", "Bogslither's Embrace", "Benevolent River Spirit", "Daring Buccaneer", "Skaab Goliath", "Stone Retrieval Unit", "Mintstrosity", "Glittermonger", "Forecasting Fortune Teller", "Cartographer's Companion", "Blood Servitor", "Sami's Curiosity", "Break Down", "Slithering Cryptid", "Wavesifter", "Cenote Scout", "Hypnotic Grifter", "Eyes of Gitaxias", "Relentless Advance", "Primordial Gnawer", "Skitter Eel", "Arbor Colossus", "Dromoka's Gift", "Earthbending Lesson", "Manifest Dread", "Azorius Arrester", "Wake the Reflections", "Gitaxian Anatomist", "Pop Quiz", "All of History, All at Once", "Lake-town Lookout", "Veteran Dungeoneer", "Deadbeat Attendant", "Line Cutter", "Claim the Precious", "Time Walk", "Revel in Riches", "Alloy Golem", "Order of the Stars", "Voice of All", "Coldsteel Heart", "Obelisk of Urd", "Thriving Bluff", "Meddling Mage", "Pithing Needle", "True-Name Nemesis", "Shared Triumph", "Cho-Manno's Blessing", "Benevolent Blessing", "Traveler's Cloak", "Sewer Nemesis", "Conspiracy", "Urza's Incubator", "Cloud Key", "Council of the Absolute", "Lurebound Scarecrow", "Pentarch Paladin", "Doom Cannon", "Iona, Shield of Emeria", "Xenograft", "Entropic Specter", "Curse of Wizardry", "Black Dragon Gate", "Canker Abomination", "Arrest", "Lithobraking", "Ahn-Crop Crasher", "Mogg Maniac", "Necropolis Regent", "Luminous Rebuke", "Edgewalker", "Heartstone", "Bureau Headmaster", "Ghalta, Primal Hunger", "Deadly Alliance", "Melek, Reforged Researcher", "Heartwood Storyteller Avatar", "Focus the Mind", "Walker of Secret Ways", "Mayael the Anima", "Silhana Wayfinder", "Descendant of Soramaro", "Natural Selection", "Thoughtpicker Witch", "Lurking Informant", "Risen Reef"]
         named name = filter ((== Text.pack name) . Ingest.cardKey) cards
     Foldable.for_ wanted $ \name -> do
       Spec.assertBool s (not (Foldable.null (named name))) (name <> ": no such card")
@@ -525,6 +527,42 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         let made = Foldable.toList (Card.faces card)
         Spec.assertEqWith s "the names" (fmap (fmap (Text.unpack . AbilityName.unwrap) . Map.keys . Face.delayedAbilities) made) [["when you do", "when you do 2"]]
         Spec.assertEqWith s "what each says" (Foldable.concatMap (\f -> misread (Reflexive.inlinedFace f) (Oracle.readings f)) made) []
+
+  -- CR 701.20e: the cards looked at, those taken and those left.
+  Spec.it s "reads what is done with cards looked at" $
+    Foldable.for_
+      [ "Look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library.",
+        "Look at the top four cards of your library. Put one of them into your hand and the rest into your graveyard.",
+        "Look at the top four cards of your library. Put two of them into your hand and the rest on the bottom of your library in a random order.",
+        "Look at the top three cards of your library, then put one of them into your hand and the rest on the bottom of your library in any order.",
+        "Look at the top three cards of your library. Put one of them into your hand, one of them into your graveyard, and the other on the bottom of your library.",
+        "Look at the top five cards of your library. Put up to two land cards from among them onto the battlefield tapped and the rest on the bottom of your library in a random order.",
+        "Look at the top five cards of your library. You may reveal any number of land cards from among them and put them into your hand. Put the rest on the bottom of your library in a random order.",
+        "Look at the top four cards of your library. You may reveal up to two instant or sorcery cards from among them and put them into your hand. Put the rest into your graveyard.",
+        "Look at the top X cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order.",
+        "Look at the top ten cards of your library, then exile any number of them and put the rest back in any order.",
+        "Look at the top five cards of target opponent's library. Put one of them into their graveyard and the rest on top of their library in any order.",
+        "Look at the top card of your library. If it's a creature card, you may reveal it and put it into your hand."
+      ]
+      (inWording Scope.empty)
+
+  Spec.it s "reads nothing of cards that were not looked at" $
+    Foldable.for_
+      [ "Put one of them into your hand.",
+        "Put them back in any order.",
+        "Look at target player's hand. Put one of them into your hand.",
+        -- Nothing is left where nothing was taken, nor taken where nothing is left.
+        "Look at the top four cards of your library. Put the rest into your graveyard.",
+        "Look at the top two cards of your library. Put one of them into your hand and the other on the bottom of your library. Put the rest into your graveyard.",
+        -- One card has no rest, and of several none is "it".
+        "Look at the top card of your library. Put the rest into your graveyard.",
+        "Look at the top two cards of your library. If it's a land card, you may put it onto the battlefield.",
+        -- A card is no creature (CR 109.2).
+        "Look at the top card of your library. Destroy that creature.",
+        -- Whose library it is.
+        "Look at the top four cards of target opponent's library. Put one of them into your hand and the rest into your graveyard."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
 
   -- "That much" and "that many" are the amount of the event.
   Spec.it s "reads the amount of an event" $

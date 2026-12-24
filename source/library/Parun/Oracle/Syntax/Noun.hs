@@ -347,7 +347,7 @@ nouns kind number =
             [ Grammar.exactly (Text.unpack (Text.pack "permanent " <> counted)) (if kind == Spell then permanentSpell else permanentCard),
               -- Spells a rule is about are "artifact and enchantment spells"
               -- (Aura of Silence).
-              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and"]) singular)) (" " <> plain),
+              Grammar.after (disjunction (Grammar.listedBy (case (kind, number) of (Spell, Oracle.Filter.Plural) -> ["and", "or"]; (_, Oracle.Filter.Singular) -> ["or", "and/or"]; _ -> ["or", "and", "and/or"]) singular)) (" " <> plain),
               Grammar.after leading plain
             ]
 

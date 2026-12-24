@@ -27,6 +27,18 @@ data Choice
   | Player
   deriving (Eq, Ord, Show)
 
+-- | Cards of a library looked at (CR 701.20e), which "the rest" are, some being
+-- taken from among them.
+data Pile = MkPile
+  { cards :: SlotName.SlotName,
+    whose :: PlayerRef.PlayerRef,
+    -- | How many are left, where the words say.
+    left :: Maybe Integer,
+    -- | Whether any has been taken, so that there is a rest.
+    parted :: Bool
+  }
+  deriving (Eq, Ord, Show)
+
 data Scope = MkScope
   { -- | Whether to read, after what the words mean, the other ways card data has
     -- of writing it, some of which are not quite the same.
@@ -101,10 +113,12 @@ data Scope = MkScope
     choices :: Set.Set Choice,
     -- | What "that much" and "that many" are: the amount of the event that
     -- triggered.
-    much :: Maybe Quantity.Quantity
+    much :: Maybe Quantity.Quantity,
+    -- | The cards looked at last.
+    pile :: Maybe Pile
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing}
