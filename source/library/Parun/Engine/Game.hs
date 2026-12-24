@@ -101,6 +101,7 @@ import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeChange as LifeChange
@@ -3321,6 +3322,28 @@ isFrontFaceUp oid gs = case lookupObject oid gs of
     Just (Just name, card) -> Face.name (NonEmpty.head (Card.Type.faces card)) == name
     _ -> True
 
+-- CR 701.27h: a "transformed permanent", back face up on the battlefield and
+-- represented by one card. Parun.Engine.Projection.View's Filter.transformed
+-- says what proves each conjunct.
+isTransformedPermanent :: ObjectId.ObjectId -> GameState.GameState -> Bool
+isTransformedPermanent oid gs =
+  Set.member oid (GameState.battlefield gs)
+    && not (isFrontFaceUp oid gs)
+    && maybe True (Seq.null . componentsOf . Object.source) (lookupObject oid gs)
+
+-- CR 712.11a: did this permanent, just arrived, "enter transformed"? `chosen` is
+-- the face it brought without being told to enter transformed: a modal
+-- double-faced card showing that one did not (CR 712.9, 712.10).
+-- docs/decisions/which-permanents-enter-transformed.md. The scenarios
+-- corruption-of-towashi-ignores-a-modal-double-faced-permanent-played-or-cast-back-face-up
+-- and corruption-of-towashi-draws-for-a-modal-double-faced-card-returned-transformed
+-- prove both ways.
+entersTransformed :: Maybe CardName.CardName -> ObjectId.ObjectId -> GameState.GameState -> Bool
+entersTransformed chosen oid gs =
+  let modal = fmap Card.Type.layout (cardOf oid gs) == Just Layout.ModalDoubleFaced
+      showing = Object.face =<< lookupObject oid gs
+   in isTransformedPermanent oid gs && not (modal && showing == chosen)
+
 -- CR 112.1: a spell is a card on the stack. Asks the object's zone AND its KIND
 -- (its Source) -- a classification, never the card's identity.
 isSpell :: ObjectId.ObjectId -> GameState.GameState -> Bool
@@ -4825,7 +4848,7 @@ hostAsLastExisted bearer gs = do
 -- new GameEvent constructor is classified once rather than in each of them.
 movedChange :: GameEvent.GameEvent -> Maybe ZoneChange.ZoneChange
 movedChange event = case event of
-  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _) -> Just change
+  GameEvent.Moved (Moved.MkMoved change _ _ _ _ _ _ _ _ _ _ _ _) -> Just change
   GameEvent.Discarded {} -> Nothing
   GameEvent.Drew {} -> Nothing
   GameEvent.SpellCast {} -> Nothing

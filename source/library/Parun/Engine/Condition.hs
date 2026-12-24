@@ -165,7 +165,7 @@ isNumber kind n = case kind of
 -- this.
 inheritedX :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Natural.Natural
 inheritedX condition oid gs = case condition of
-  TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _) ->
+  TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) ->
     Map.singleton Binding.variableX (Game.announcedXOf oid gs)
   _ -> Map.empty
 

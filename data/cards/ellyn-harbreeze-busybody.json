@@ -38,7 +38,7 @@
                                       {
                                         "type": "HeldBy",
                                         "value": {
-                                          "holder": "Controller",
+                                          "holder": "Owner",
                                           "relation": "You"
                                         }
                                       }

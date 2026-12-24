@@ -144,6 +144,9 @@
             "type": "Enters",
             "value": {
               "batching": "OneOrMore",
+              "excluding": [
+                "Stack"
+              ],
               "permanent": {
                 "type": "Matching",
                 "value": {

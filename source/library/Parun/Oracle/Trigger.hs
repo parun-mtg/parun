@@ -154,7 +154,7 @@ event context creature c =
         _ | own@(_ : _) <- selfEvent context creature c -> do
           (openings, happens, slots) <- own
           itself openings (Text.pack happens) slots (ownership c)
-        TriggerCondition.Enters t@(EntersTrigger.MkEntersTrigger (ActingPermanent.Matching f) _) | t == EntersTrigger.matching f -> do
+        TriggerCondition.Enters t@(EntersTrigger.MkEntersTrigger (ActingPermanent.Matching f) _ _ _) | t == EntersTrigger.matching f -> do
           (one, that) <- described context f
           -- Free: the entrant is "it" (Aether Flash) or "that creature" (Agent's
           -- Toolkit).

@@ -124,7 +124,7 @@
                               "reason": "Manifested"
                             },
                             "under": {
-                              "type": "Owner"
+                              "type": "EachOwner"
                             }
                           },
                           "slot": "manifested",

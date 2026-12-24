@@ -950,7 +950,7 @@ permanentsDieSpec s registry =
         Set.fromList
           ( Maybe.mapMaybe
               ( \logged -> case LoggedEvent.event logged of
-                  GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _)
+                  GameEvent.Moved (Moved.MkMoved zc _ _ _ _ _ _ _ _ _ _ _ _)
                     | ZoneChange.from zc == Zone.Battlefield && ZoneChange.to zc == Zone.Graveyard -> Just (LoggedEvent.group logged)
                   _ -> Nothing
               )
@@ -1462,7 +1462,9 @@ representativeEvents cond =
           ActingPermanent.Self ->
             noTable (moved Zone.Stack Zone.Battlefield)
               :| [noTable (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics))]
-          ActingPermanent.Matching _ -> one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant Zone.Stack Zone.Battlefield) S.emptyCharacteristics) {Moved.putBy = Just S.bob})
+          ActingPermanent.Matching _ ->
+            let from = if Set.member Zone.Stack (EntersTrigger.excluding t) then Zone.Exile else Zone.Stack
+             in one (GameEvent.Moved (Moved.moved (ZoneChange.MkZoneChange departed representativeEntrant from Zone.Battlefield) S.emptyCharacteristics) {Moved.putBy = Just S.bob, Moved.enteredTransformed = EntersTrigger.transformed t})
         TriggerCondition.StepBegins (StepBegins.MkStepBegins phase _ _) -> one (GameEvent.StepBegan (StepBegan.MkStepBegan phase S.alice))
         -- CR 603.8: a state trigger matches a game STATE, so no log entry fires
         -- it at all (Event.matchesTrigger's StateIs arm answers False for every

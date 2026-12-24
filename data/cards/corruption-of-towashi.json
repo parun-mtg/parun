@@ -151,21 +151,14 @@
                   "permanent": {
                     "type": "Matching",
                     "value": {
-                      "type": "And",
-                      "value": [
-                        {
-                          "type": "HeldBy",
-                          "value": {
-                            "holder": "Controller",
-                            "relation": "You"
-                          }
-                        },
-                        {
-                          "type": "Transformed"
-                        }
-                      ]
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
                     }
-                  }
+                  },
+                  "transformed": true
                 }
               }
             ]
