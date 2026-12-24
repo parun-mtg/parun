@@ -11,7 +11,9 @@
 - **Rejected**: One order named up front. Nothing in the rule asks the team
   to announce an order.
 - **Site**: `Parun.Engine.Event.Record.inActiveTeamOrder`, for draws
-  (`Parun.Engine.Event.Record.inDrawOrder`), under CR 805.6 a loop's choices
+  (`Parun.Engine.Event.Record.inDrawOrder`), those a replacement puts in place
+  of parts of one event included (`Parun.Engine.Event.Core.holdingDraws`),
+  under CR 805.6 a loop's choices
   and an individually processed loop's members
   (`Parun.Engine.Resolve.Arms.Zones.forEach`), and under CR 805.3b the
   starting team's opening-hand actions

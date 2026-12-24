@@ -26,7 +26,6 @@ import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
-import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Life as Event
@@ -1190,15 +1189,15 @@ keepsAtStepEnd gs pid unit = PlayerEffect.keepsUnspentMana pid gs unit || ManaUn
 -- ONE loss per player, of the whole amount, which is Yurlok's own ruling ("the
 -- loss of life happens at the same time the mana is lost") and why
 -- PlayerEffect.losesLifeForUnspentMana is a Bool: a second Yurlok charges
--- nothing more. Bracketed simultaneously, CR 608.2f's shape for one action taken
--- on several players -- a FENCE rather than a proved behaviour, no CR 603.2c
--- batch condition watching life loss.
+-- nothing more. Every player's is one event (CR 500.5), settled together
+-- (Event.loseTogether): the scenario
+-- cr-614-5-enduring-angel-replaces-both-teammates-losses-for-the-unspent-mana-one-step-takes
+-- proves it.
 --
 -- The state the effect is read on is the one the step ENDS in, as the sweep
--- reads it, so a Yurlok that left during the step charges nobody. Through
--- Event.resolveLifeLoss, CR 614.1's funnel, carrying CR 119.3's ByEffect: this
--- is an effect's loss and not a payment's, so a row scoped to a payment does not
--- reach it.
+-- reads it, so a Yurlok that left during the step charges nobody.
+-- Carrying CR 119.3's ByEffect: this is an effect's loss and not a payment's, so
+-- a row scoped to a payment does not reach it.
 emptyManaPools :: Settle.Settle -> Game.Type.Game ()
 emptyManaPools settle = do
   gs <- State.get
@@ -1215,10 +1214,8 @@ emptyManaPools settle = do
 -- a gain made in the loss's place.
 chargeForLostMana :: Settle.Settle -> GameState.GameState -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game ()
 chargeForLostMana settle gs losses =
-  Event.simultaneously . Foldable.for_ (Map.toList (Map.filter (/= 0) losses)) $ \(pid, lost) ->
-    Monad.when (PlayerEffect.losesLifeForUnspentMana pid gs) $ do
-      settled <- Event.resolveLifeLoss settle LifeLossCause.ByEffect pid lost
-      Event.loseLifeTotal LifeLossCause.ByEffect pid settled
+  let charged pid lost = lost /= 0 && PlayerEffect.losesLifeForUnspentMana pid gs
+   in Monad.void . Event.simultaneously $ Event.loseTogether settle LifeLossCause.ByEffect (Seq.singleton <$> Map.filterWithKey charged losses)
 
 -- CR 514.2: "all 'until end of turn' and 'this turn' effects end", during the
 -- cleanup step. A unit's retention is such an effect, so it ends here -- and the

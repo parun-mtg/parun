@@ -1558,8 +1558,8 @@ processDamage settle events = do
   -- SETTLED amount is what moves the total and what the record names.
   --
   -- Lich's draws in a gain's place wait for the rest of the event (CR 121.7,
-  -- Event.holdingDraws). `settle` then runs between them (CR 614.11a), and
-  -- drains the batch's own queued rewrites with the first. data/scenarios/replacement's
+  -- Event.holdingDraws), its own queued rewrites included. `settle` then runs
+  -- between them (CR 614.11a). data/scenarios/replacement's
   -- cr-614-11a-forbidden-crypt-s-loss-meets-lich-s-mirror-between-lifelink-draws
   -- and cr-120-4b-kill-suit-cultist-s-destruction-lands-before-lich-s-lifelink-draws
   -- prove both.

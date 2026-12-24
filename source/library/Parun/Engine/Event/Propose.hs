@@ -1,7 +1,7 @@
 {-# LANGUAGE Safe #-}
 
 -- Typed doors that settle one proposed event through the CR 616.1 loop and
--- answer what happened: untapping, a player's counters, a life gain, damage's
+-- answer what happened: untapping, a player's counters, a life gain or loss, damage's
 -- counter loss, a step or phase beginning, a die roll and an instruction's coin flips.
 module Parun.Engine.Event.Propose where
 
@@ -19,6 +19,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Coin as Coin
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Flip as Flip
+import qualified Parun.Engine.Event.Life as Life
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Status as Status
 import qualified Parun.Engine.Game as Game
@@ -32,6 +33,7 @@ import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.CoinReading as CoinReading
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
+import qualified Parun.Types.EnclosingEvent as EnclosingEvent
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -50,6 +52,7 @@ import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SkipWindow as SkipWindow
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
@@ -264,6 +267,49 @@ resolveLifeGain :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural ->
 resolveLifeGain settle pid n = do
   cause <- State.gets Game.gainOrDrawCause
   Core.resolveLifeGainSpent settle Set.empty cause pid n
+
+-- CR 119.3: each player's losses made at once, answering how much life was lost
+-- in all, settled together in APNAP order (settleLosses): the scenarios
+-- torment-of-hailfire-s-losses-meet-their-replacements-in-turn-order and
+-- torment-of-hailfire-s-loss-of-a-shared-life-total-meets-one-teammate-s-enduring-angel
+-- prove it. One proposal for a player's whole loss, since the losses are one event
+-- a replacement gets one opportunity to affect (CR 614.5), Damage.processDamage's
+-- posture: the scenario
+-- rottenmouth-viper-transforms-enduring-angel-once-for-two-blight-counters
+-- proves it. Each loss is still its own to a trigger where the settled whole
+-- divides into them: "loses 4 life the appropriate number of times" (Rottenmouth
+-- Viper's ruling of 2024-07-26), which
+-- exquisite-blood-triggers-for-each-of-rottenmouth-viper-s-losses proves.
+loseTogether :: Settle.Settle -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game Natural.Type.Natural
+loseTogether settle cause losses = do
+  board <- State.gets (\live -> maybe live EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live)))
+  settlements <- settleLosses settle board cause (fmap Foldable.sum losses)
+  Foldable.for_ settlements $ \(pid, settled) -> do
+    Foldable.for_ (settledParts (Map.findWithDefault Seq.empty pid losses) settled) $ \n ->
+      State.modify' (\gs -> Record.recordEvent (Life.lifeLost cause pid n gs) gs)
+  pure (Foldable.sum (fmap snd settlements))
+
+-- CR 119.3: loseTogether for gains, one proposal and then a gain apiece the same
+-- way (docs/decisions/whether-losses-of-life-at-one-moment-are-replaced-together.md),
+-- in APNAP order (CR 616.1): the scenario
+-- cr-616-1-two-players-life-gains-are-replaced-in-turn-order proves the order,
+-- seeds-of-innocence-under-leyline-of-hope-is-one-life-gain-for-three-artifacts
+-- the proposal, and ajani-s-pridemate-triggers-for-each-of-seeds-of-innocence-s-gains
+-- the gains.
+gainTogether :: Settle.Settle -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game ()
+gainTogether settle gains = do
+  gs <- State.get
+  Foldable.for_ (Replacement.bySeat gs (Just . fst) (Map.toList gains)) $ \(pid, parts) -> do
+    settled <- resolveLifeGain settle pid (Foldable.sum parts)
+    Foldable.for_ (settledParts parts settled) (Life.gainLifeTotal pid)
+
+-- A settled whole as the parts it was proposed as, where it still divides into
+-- them; else whole. No part is zero (CR 119.9, 119.10).
+settledParts :: Seq.Seq Natural.Type.Natural -> Natural.Type.Natural -> Seq.Seq Natural.Type.Natural
+settledParts parts settled =
+  let whole = Foldable.sum parts
+      (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
+   in Seq.filter (> 0) (if rest == 0 then fmap (* scale) parts else Seq.singleton settled)
 
 -- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every
 -- roll in the engine takes: Parun.Engine.Resolve.Effect.proposeDice calls it once per

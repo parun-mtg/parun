@@ -801,8 +801,8 @@ setPool pool gs = gs {GameState.scratch = (GameState.scratch gs) {Scratch.loopPo
 -- 104.4a's draw.
 settlePool :: Settle.Settle -> ([DamageEvent.DamageEvent] -> Game.Type.Game ()) -> LoopPool.LoopPool -> Game.Type.Game ()
 settlePool settle deal pool = case pool of
-  LoopPool.Losses cause losses -> Monad.void (loseTogether settle cause losses)
-  LoopPool.Gains gains -> Event.holdingDraws settle (gainTogether settle gains)
+  LoopPool.Losses cause losses -> Monad.void (Event.loseTogether settle cause losses)
+  LoopPool.Gains gains -> Event.holdingDraws settle (Event.gainTogether settle gains)
   LoopPool.Damage events -> deal (Replacement.oneEventPerRecipient (Foldable.toList events))
   LoopPool.Counters shares -> do
     let summed = Map.fromListWith (Map.unionWith (Map.unionWith (+))) (Foldable.toList shares)
@@ -818,49 +818,6 @@ loseGameTogether losers = do
   gs <- State.get
   let alive = Set.fromList (Game.stillPlaying gs)
   Departure.leaveGameTogether True Departure.Type.Lost (filter (\pid -> Set.member pid losers && Set.member pid alive) (Game.apnapOrder gs))
-
--- CR 119.3: each player's losses made at once, answering how much life was lost
--- in all, settled together in APNAP order (Event.settleLosses): the scenarios
--- torment-of-hailfire-s-losses-meet-their-replacements-in-turn-order and
--- torment-of-hailfire-s-loss-of-a-shared-life-total-meets-one-teammate-s-enduring-angel
--- prove it. One proposal for a player's whole loss, since the losses are one event
--- a replacement gets one opportunity to affect (CR 614.5), Damage.processDamage's
--- posture: the scenario
--- rottenmouth-viper-transforms-enduring-angel-once-for-two-blight-counters
--- proves it. Each loss is still its own to a trigger where the settled whole
--- divides into them: "loses 4 life the appropriate number of times" (Rottenmouth
--- Viper's ruling of 2024-07-26), which
--- exquisite-blood-triggers-for-each-of-rottenmouth-viper-s-losses proves.
-loseTogether :: Settle.Settle -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game Natural.Type.Natural
-loseTogether settle cause losses = do
-  board <- State.gets (\live -> maybe live EnclosingEvent.board (Snapshots.enclosingEvent (GameState.snapshots live)))
-  settlements <- Event.settleLosses settle board cause (fmap Foldable.sum losses)
-  Foldable.for_ settlements $ \(pid, settled) -> do
-    Foldable.for_ (settledParts (Map.findWithDefault Seq.empty pid losses) settled) $ \n ->
-      State.modify' (\gs -> Event.recordEvent (Event.lifeLost cause pid n gs) gs)
-  pure (Foldable.sum (fmap snd settlements))
-
--- CR 119.3: loseTogether for gains, one proposal and then a gain apiece the same
--- way (docs/decisions/whether-losses-of-life-at-one-moment-are-replaced-together.md),
--- in APNAP order (CR 616.1): the scenario
--- cr-616-1-two-players-life-gains-are-replaced-in-turn-order proves the order,
--- seeds-of-innocence-under-leyline-of-hope-is-one-life-gain-for-three-artifacts
--- the proposal, and ajani-s-pridemate-triggers-for-each-of-seeds-of-innocence-s-gains
--- the gains.
-gainTogether :: Settle.Settle -> Map.Map PlayerId.PlayerId (Seq.Seq Natural.Type.Natural) -> Game.Type.Game ()
-gainTogether settle gains = do
-  gs <- State.get
-  Foldable.for_ (Replacement.bySeat gs (Just . fst) (Map.toList gains)) $ \(pid, parts) -> do
-    settled <- Event.resolveLifeGain settle pid (Foldable.sum parts)
-    Foldable.for_ (settledParts parts settled) (Event.gainLifeTotal pid)
-
--- A settled whole as the parts it was proposed as, where it still divides into
--- them; else whole. No part is zero (CR 119.9, 119.10).
-settledParts :: Seq.Seq Natural.Type.Natural -> Natural.Type.Natural -> Seq.Seq Natural.Type.Natural
-settledParts parts settled =
-  let whole = Foldable.sum parts
-      (scale, rest) = if whole == 0 then (0, settled) else quotRem settled whole
-   in Seq.filter (> 0) (if rest == 0 then fmap (* scale) parts else Seq.singleton settled)
 
 -- CR 608.2f: the board the action now processed is judged on, for a sacrifice's
 -- choices to agree with the funnel's (Event.sacrificeIn), for a move's
@@ -6047,7 +6004,10 @@ lifeExchange controller legal gs sides = do
 -- Effect.SetLifeTotal, Effect.ExchangeLifeTotals and
 -- Effect.RedistributeLifeTotals.
 --
--- `settle` is Event.drawSeries', for the draws Lich makes in a gain's place.
+-- `settle` is Event.drawSeries', for the draws Lich makes in a gain's place. A
+-- caller holds them until its whole event has happened (CR 121.7,
+-- Event.holdingDraws), which data/scenarios/zone-change/cr-121-7-lich-s-draws-*
+-- prove for each.
 --
 -- Answers the signed change the player's total actually made, for
 -- Effect.ExchangeLifeTotals' tally: read off the total rather than the funnel's

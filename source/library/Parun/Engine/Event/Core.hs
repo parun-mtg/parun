@@ -30,6 +30,7 @@ module Parun.Engine.Event.Core where
 import Control.Monad ((>=>))
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
@@ -6794,16 +6795,22 @@ drawInstructionReturning settle first spent pid n = do
 
 -- CR 121.7: run `body`, one event, holding the draws a replacement puts in
 -- place of a part of it (oweDraw) until every other part has happened, then make
--- them in turn order (CR 121.2c). The OUTERMOST scope wins, `arrivingTogether`'s
--- posture. The board is filed first (Trigger.fileBoards), so an ability the
--- event triggered is judged before the draws change it: a regression fence, kept
+-- them in turn order (CR 121.2c), the active team's in the order it names (CR
+-- 121.2d, inDrawOrder). The OUTERMOST scope wins, `arrivingTogether`'s posture.
+--
+-- What the event queued in place of another part, damage's destruction say, goes
+-- ahead of the draws (CR 120.4b before 120.4c): the scenario
+-- cr-120-4b-kill-suit-cultist-destroys-psychosis-crawler-before-lich-s-lifelink-draws
+-- proves it. The board is filed first (Trigger.fileBoards), so an ability the
+-- event triggered is judged before either changes it: a regression fence, kept
 -- because CR 603.4 states it.
 --
 -- To go OUTSIDE the event's `simultaneously`, or the draws join its group. The
 -- scenario cr-121-7-lich-s-lifelink-draws-wait-for-the-same-damage-s-life-loss
 -- proves both, and
 -- cr-121-7-lich-s-draws-wait-for-a-teammate-s-life-gain-from-the-same-instruction
--- the hold for a gain.
+-- the hold for a gain. cr-121-2d-the-active-team-names-whose-lich-draws-for-lifelink-come-first
+-- proves the team's order.
 holdingDraws :: Settle.Settle -> Game.Type.Game a -> Game.Type.Game a
 holdingDraws settle body = do
   let hold owed g = g {GameState.scratch = (GameState.scratch g) {Scratch.owedDraws = owed}}
@@ -6817,8 +6824,10 @@ holdingDraws settle body = do
       State.modify' (hold Nothing)
       Monad.unless (Foldable.null owed) $ do
         State.modify' Trigger.fileBoards
+        Settle.queued settle
         gs <- State.get
-        Foldable.for_ (Replacement.bySeat gs (Just . OwedDraw.player) owed) (oweDraw settle)
+        let drawers = ListUtils.nubOrd (fmap OwedDraw.player (Replacement.bySeat gs (Just . OwedDraw.player) owed))
+        Monad.void (Record.inDrawOrder drawers (\pid -> Foldable.for_ (filter ((== pid) . OwedDraw.player) owed) (oweDraw settle)))
       pure result
 
 -- CR 121.7: make this draw, or hold it for the event under way (holdingDraws).
