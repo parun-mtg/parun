@@ -1240,8 +1240,8 @@ triggerReadsProducer =
 
 -- CR 607.2a's production-time capture, sourceChoicesOf's twin: the last
 -- card exiled with this source, where `restriction` asks for it, baked onto
--- every unit it adds (Parun.Types.ManaUnit.sourceLastExiled). Only a card the mana ability
--- named `reader`, come with `acquisition`, is linked to counts
+-- every unit it adds (Parun.Types.ManaUnit.sourceLastExiled). Only a card the
+-- mana ability named `reader`, come with `acquisition`, is linked to counts
 -- (Game.linkedPile), so one the source acquired with its exiling twin reads
 -- that twin's pile alone (CR 607.5).
 -- data/scenarios/mana-source/cr-607-5-myr-welder-s-acquired-ice-cauldron-mana-casts-what-its-pair-exiled.json

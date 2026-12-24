@@ -130,7 +130,8 @@ data ManaUnit = MkManaUnit
     -- | CR 607.2a: the last card exiled with this mana's SOURCE when the mana was
     -- produced, baked in for Filter.IsLastExiledWithSource to ask -- Ice
     -- Cauldron's "only to cast the last card exiled with this artifact". Nothing
-    -- for mana whose restriction doesn't ask, which is almost every mana. Stamped by both producers off
+    -- for mana whose restriction doesn't ask, which is almost every mana. Stamped
+    -- by both producers off
     -- Parun.Engine.Production.lastExiledWith, and read by Parun.Engine.Mana.admitsUnder.
     --
     -- The CARD's id and not the source's, so the dangling this type's haddock
