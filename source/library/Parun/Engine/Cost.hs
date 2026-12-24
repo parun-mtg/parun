@@ -50,7 +50,6 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
-import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -11204,8 +11203,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Bruvac the Grandiloquent sees a cost's mill exactly as it sees a
   -- resolution's.
   --
-  -- Binds Binding.milledCard off what ARRIVED, a card revealed on its way into a
-  -- library included, as Effect.Mill's slot does
+  -- Binds Binding.milledCard off what ARRIVED, a card put into a library
+  -- included, as Effect.Mill's slot does
   -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md):
   -- Charmed Pendant's "the milled card".
   --
@@ -11217,7 +11216,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.MoveTopOfLibrary move
     | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
         arrived <- Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move)
-        State.gets (\after -> bindArrivals Binding.milledCard (filter (Count.findableAfterMove after) arrived))
+        pure (bindArrivals Binding.milledCard arrived)
     | otherwise -> do
         gs <- State.get
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)

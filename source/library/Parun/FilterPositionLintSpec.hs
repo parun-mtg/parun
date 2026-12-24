@@ -3643,7 +3643,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Rat King, Verminister", 1), -- its return's object
         ("Echoing Return", 1), -- Rat King's object, returned to hand
         ("Bloodbond March", 1), -- its graveyard return's object, against its trigger's spell
-        ("Candles of Leng", 2), -- its two clauses' "if"'s Count filters, Name at AnyGraveyardCard against its revealed card
+        ("Candles of Leng", 1), -- its bound amount's Count filter, Name at AnyGraveyardCard against its revealed card
         ("Pattern Matcher", 1), -- its search's filter, at AnyPermanent
         ("Viridian Zealot Avatar", 1), -- its search's filter, against its sacrificed creature
         ("Remembrance", 1), -- its search's filter, against its died creature

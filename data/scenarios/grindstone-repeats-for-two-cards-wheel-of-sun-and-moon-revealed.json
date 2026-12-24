@@ -54,7 +54,7 @@
       }
     ]
   },
-  "description": "CR 701.17a / 701.9c: Grindstone repeats when two milled cards sharing a color were revealed on their way to the bottom of the library",
+  "description": "CR 701.17a: Grindstone repeats when two milled cards sharing a color were revealed on their way to the bottom of the library",
   "note": "docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md. Grizzly Bears and Giant Growth share green; Mountain and Plains, milled next, share none, which leaves the Swamp on top.",
   "timeline": [
     {

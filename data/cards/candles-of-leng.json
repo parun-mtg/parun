@@ -44,54 +44,68 @@
                     ]
                   },
                   {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "IsBound",
+                                    "value": "revealed"
+                                  },
+                                  {
+                                    "type": "Shares",
+                                    "value": {
+                                      "anchor": {
+                                        "type": "AnyGraveyardCard",
+                                        "value": {
+                                          "type": "HeldBy",
+                                          "value": {
+                                            "holder": "Owner",
+                                            "relation": "You"
+                                          }
+                                        }
+                                      },
+                                      "trait": {
+                                        "type": "Name"
+                                      }
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InZone",
+                                "value": {
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  },
+                                  "zone": "Library"
+                                }
+                              }
+                            }
+                          },
+                          "slot": "matches"
+                        }
+                      }
+                    ]
+                  },
+                  {
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "revealed"
-                                },
-                                {
-                                  "type": "Shares",
-                                  "value": {
-                                    "anchor": {
-                                      "type": "AnyGraveyardCard",
-                                      "value": {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Owner",
-                                          "relation": "You"
-                                        }
-                                      }
-                                    },
-                                    "trait": {
-                                      "type": "Name"
-                                    }
-                                  }
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Library"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "matches"
                         },
                         "threshold": {
                           "type": "Literal",
@@ -116,58 +130,14 @@
                     "condition": {
                       "type": "Compares",
                       "value": {
-                        "comparison": "AtLeast",
+                        "comparison": "Exactly",
                         "measured": {
-                          "type": "Count",
-                          "value": {
-                            "aggregation": {
-                              "type": "Members"
-                            },
-                            "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "revealed"
-                                },
-                                {
-                                  "type": "Not",
-                                  "value": {
-                                    "type": "Shares",
-                                    "value": {
-                                      "anchor": {
-                                        "type": "AnyGraveyardCard",
-                                        "value": {
-                                          "type": "HeldBy",
-                                          "value": {
-                                            "holder": "Owner",
-                                            "relation": "You"
-                                          }
-                                        }
-                                      },
-                                      "trait": {
-                                        "type": "Name"
-                                      }
-                                    }
-                                  }
-                                }
-                              ]
-                            },
-                            "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "You"
-                                },
-                                "zone": "Library"
-                              }
-                            }
-                          }
+                          "type": "InSlot",
+                          "value": "matches"
                         },
                         "threshold": {
                           "type": "Literal",
-                          "value": 1
+                          "value": 0
                         }
                       }
                     },

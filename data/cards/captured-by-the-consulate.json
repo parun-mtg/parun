@@ -117,10 +117,6 @@
                             "value": {
                               "type": "HostOfBound",
                               "value": {
-                                "filter": {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                },
                                 "slot": "self"
                               }
                             }

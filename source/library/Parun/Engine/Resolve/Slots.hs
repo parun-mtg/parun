@@ -3611,11 +3611,11 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- nothing but a copy, which Common.castableCopy makes from its last known
   -- information (CR 707.12). The scenario
   -- spellweaver-volute-copies-its-card-by-last-known-information-after-both-have-moved
-  -- proves it. The Filter reads the host as it is now (matchingFromAmong), not
-  -- as the Aura last saw it:
+  -- proves it. "Enchanted creature" asks no Filter of a host that is no
+  -- creature any more:
   -- docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md.
-  -- A departed host is a new object (CR 400.7) with no last known information
-  -- here, so it matches nothing and the target stays unchanged (CR 115.7a).
+  -- A Filter reads the host as it is now (matchingFromAmong), so a departed one
+  -- matches nothing.
   -- `leftFirst` keeps a host that left before the slot's object did:
   -- docs/decisions/whether-a-creature-that-left-before-its-aura-still-deals-the-damage-the-aura-gives-it.md.
   ObjectRef.HostOfBound (HostOfBound.MkHostOfBound slot filter_ leftFirst) ->

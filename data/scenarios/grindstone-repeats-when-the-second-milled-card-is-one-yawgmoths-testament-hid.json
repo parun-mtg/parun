@@ -1,11 +1,8 @@
 {
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "manaPool": "BBB",
         "battlefield": [
           {
             "card": "Forest",
@@ -48,10 +45,11 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "manaPool": "BBB",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "library": [
           {
             "card": "Island"
@@ -68,84 +66,83 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
-  "description": "CR 701.17a / 701.9c: Progenitus, revealed as it is shuffled in, shares no color with a Shock Yawgmoth's Testament puts on the bottom of the library unrevealed, so Grindstone does not repeat",
-  "note": "docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md. Both replacements apply to Progenitus and alice picks its own. A repeat would mill again.",
+  "description": "CR 701.17a: Progenitus, revealed as it is shuffled in, shares a color with the Shock Yawgmoth's Testament puts on the bottom of the library unrevealed, so Grindstone repeats",
+  "note": "docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md. Both replacements apply to Progenitus and alice picks its own. The repeat mills Island and Plains, which share no color.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$testament",
           "mana": [
             null
-          ]
+          ],
+          "object": "$testament"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$gs",
-          "targets": [
-            "$alice"
-          ],
           "mana": [
             "$f1",
             "$f2",
             "$s1",
             null
+          ],
+          "object": "$gs",
+          "targets": [
+            "$alice"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseReplacement",
           "with": 0
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "Shuffle",
@@ -157,26 +154,43 @@
             "Progenitus"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "check": {
-        "View": {
-          "of": "Zone",
-          "player": "alice",
-          "zone": "Library",
-          "is": [
-            "Island",
-            "Plains",
-            "Yawgmoth's Testament",
-            "Progenitus",
-            "Shock"
+      "do": {
+        "Answer": {
+          "prompt": "ArrangeLibraryArrivals",
+          "with": [
+            0,
+            1
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Yawgmoth's Testament",
+            "Progenitus",
+            "Shock",
+            "Island",
+            "Plains"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Library"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

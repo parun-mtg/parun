@@ -53,7 +53,7 @@
       }
     ]
   },
-  "description": "CR 701.17a / 701.9c: Charmed Pendant reads the mana cost of a milled Marhault Elsdragon revealed on its way to the bottom of the library",
+  "description": "CR 701.17a: Charmed Pendant reads the mana cost of a milled Marhault Elsdragon revealed on its way to the bottom of the library",
   "note": "docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md, for a mill paid as a cost.",
   "timeline": [
     {

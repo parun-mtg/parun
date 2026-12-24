@@ -136,7 +136,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2h, 115.7a: Captured by the Consulate whose host was no creature when it left redirects to that host once it is a creature again",
-  "note": "Bob casts Disenchant at alice's Opalescence; with the trigger on the stack he sacrifices Aura of Silence to destroy it, so Anthem stops being a creature and Captured goes to the graveyard (CR 704.5m). Alice flashes in a second Opalescence under Leyline of Anticipation: Anthem, still the object Captured last enchanted, is a creature again, so the trigger changes Disenchant's target to it. docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md",
+  "note": "Bob casts Disenchant at alice's Opalescence; with the trigger on the stack he sacrifices Aura of Silence to destroy it, so Anthem stops being a creature and Captured goes to the graveyard (CR 704.5m). Alice flashes in a second Opalescence under Leyline of Anticipation: Anthem, a creature again, is still the object Captured last enchanted, so the trigger changes Disenchant's target to it. docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md",
   "timeline": [
     {
       "player": "bob",

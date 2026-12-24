@@ -20,9 +20,8 @@ import qualified Parun.Types.SlotName as SlotName
 -- cards, so a card wanting both writes both.
 --
 -- The ids bound are the ones the move ARRIVED at (CR 400.7), since rule 701.17c
--- names the card in the zone it moved to, and only those that arrived in a
--- public zone or were revealed on their way to a hidden one, where they answer
--- a question but cannot be taken
+-- names the card in the zone it moved to; one in a hidden zone answers a
+-- question but cannot be taken
 -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md); the
 -- tally counts the pre-move ids instead, because it asks after characteristics
 -- the library card had. Absent for every mill nothing looks back at.

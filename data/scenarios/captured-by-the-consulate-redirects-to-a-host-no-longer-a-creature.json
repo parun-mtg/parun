@@ -114,13 +114,10 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 608.2h, 115.7a: Captured by the Consulate destroyed while its host was a creature redirects nothing once the host is no longer one",
-  "note": "Bob casts Disenchant at alice's Opalescence; with the trigger on the stack he sacrifices one Aura of Silence to destroy Captured while Anthem is still a creature, then the other to destroy Opalescence. Captured's last existence names Anthem, which is now no creature, so the target is unchanged and Disenchant fizzles. docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md",
+  "description": "CR 608.2h, 115.7a: Captured by the Consulate destroyed while its host was a creature redirects to that host though it is no longer one",
+  "note": "Bob casts Disenchant at alice's Opalescence; with the trigger on the stack he sacrifices one Aura of Silence to destroy Captured while Anthem is still a creature, then the other to destroy Opalescence. Anthem is the last permanent Captured was attached to, so Disenchant destroys it. docs/decisions/the-creature-captured-by-the-consulate-redirects-to-after-it-leaves.md",
   "timeline": [
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Cast": {
           "mana": [
@@ -132,12 +129,12 @@
             "$opal"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "do": {
         "Activate": {
           "ability": 0,
@@ -146,24 +143,24 @@
             "$captured"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "bob",
-      "step": "PrecombatMain",
-      "turn": 1,
       "do": {
         "Activate": {
           "ability": 0,
@@ -172,24 +169,24 @@
             "$opal"
           ]
         }
-      }
-    },
-    {
+      },
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Captured by the Consulate",
@@ -197,12 +194,12 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Opalescence",
@@ -210,36 +207,36 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
+      "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
-      "do": "Pass"
+      "turn": 1
     },
     {
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1,
       "check": {
         "Count": {
           "card": "Disenchant",
@@ -247,20 +244,23 @@
           "player": "bob",
           "zone": "Graveyard"
         }
-      }
-    },
-    {
+      },
       "player": "alice",
       "step": "PrecombatMain",
-      "turn": 1,
+      "turn": 1
+    },
+    {
       "check": {
         "Count": {
           "card": "Glorious Anthem",
           "count": 1,
           "player": "bob",
-          "zone": "Battlefield"
+          "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

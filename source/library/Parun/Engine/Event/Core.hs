@@ -4938,7 +4938,7 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
 --
 -- `millFromReturningTaken` answers each LIBRARY id taken beside its arrivals, for
 -- the tally CR 729.1 asks about: the pre-move id is the handle on what the card
--- was, and the arrival says whether it may be asked (Count.answersOf).
+-- was, and no arrival at all says its move was cancelled.
 millFrom :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
 millFrom settle pid n = fmap (Foldable.concatMap (Foldable.toList . snd)) (millFromReturningTaken settle pid n)
 
@@ -4966,15 +4966,11 @@ millFromReturningTaken settle pid n
           let cards = List.genericTake settled (Game.cardsIn Zone.Library miller gs)
           -- ONE event (CR 608.2f), whose cards the owner may arrange (CR 404.3).
           moved <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards)
-          logged <- State.gets (eventsSince gs)
           -- CR 701.17a: ONE Milled for the batch, holding every arrival even
           -- one a replacement diverted, and none where every move was
           -- cancelled.
           let arrived = Foldable.fold moved
-              shown = filter (revealedLeaving (PlayerEffect.printedRows gs) gs gs logged . fst) (zip cards moved)
-          -- Forced, so the log entry holds no thunk over the pre-move board.
-          revealed <- pure $! Set.fromList (Foldable.concatMap (Foldable.toList . snd) shown)
-          Monad.unless (Seq.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller arrived revealed))))
+          Monad.unless (Seq.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller arrived))))
           pure (zip cards moved)
 
 -- What this turn's log has gained since `before`.

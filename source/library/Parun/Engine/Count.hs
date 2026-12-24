@@ -447,8 +447,9 @@ boundMember gs aggregation predicate oid =
 -- classifies, or where it was REVEALED on the way into a hidden one. CR 701.9c
 -- undefines a discarded card's characteristics only when it reaches the hidden
 -- zone "without being revealed", so a revealed redirect leaves every Filter an
--- honest answer and an unrevealed one leaves none. A milled card is read the
--- same way:
+-- honest answer and an unrevealed one leaves none. A milled card answers
+-- wherever it went, though nothing takes it from a hidden zone
+-- (lostToHiddenZone):
 -- docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md.
 --
 -- The reveal is read off the log: the Moved entry that minted the incarnation
@@ -501,11 +502,19 @@ lostToHiddenZone gs oid =
 -- are the ids their slots bind.
 wasDiscardedOrMilled :: GameState.GameState -> ObjectId.ObjectId -> Bool
 wasDiscardedOrMilled gs oid =
-  let put event = case event of
+  let discarded event = case event of
         GameEvent.Discarded d -> Discarded.card d == oid
+        _ -> False
+   in wasMilled gs oid || Foldable.any (discarded . LoggedEvent.event) (Turn.eventsThisTurn gs)
+
+-- CR 701.17a: did a mill this turn put this incarnation where it is, a graveyard
+-- or wherever a replacement sent it?
+wasMilled :: GameState.GameState -> ObjectId.ObjectId -> Bool
+wasMilled gs oid =
+  let milled event = case event of
         GameEvent.Milled m -> Foldable.elem oid (Milled.cards m)
         _ -> False
-   in Foldable.any (put . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in Foldable.any (milled . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 701.9c / 109.3: does this count ask nothing of its members' characteristics,
 -- so that a member whose characteristics are undefined still answers it? A tally
@@ -533,7 +542,7 @@ identityOnly f = case f of
   Filter.Type.IsToken -> True
   _ -> False
 
--- CR 701.9c: may this Filter be asked of a discarded or milled card? One asking
+-- CR 701.9c: may this Filter be asked of a discarded card? One asking
 -- a characteristic of a card put unrevealed into a hidden zone has no
 -- answer, "nonland" no more than "land":
 -- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md. The waste-not-gives-nothing-*,
@@ -544,11 +553,13 @@ answersOf gs predicate oid = identityOnly predicate || findableAfterMove gs oid
 
 -- findableAfterMove's public-zone question about an id that is an ARRIVAL: the
 -- zone it is in or, once it has moved on, the zone its last known information
--- says it left, which is where it had landed (CR 400.7).
+-- says it left, which is where it had landed (CR 400.7). A milled card answers
+-- in any zone: the scenario
+-- old-rutstein-makes-an-insect-for-a-card-yawgmoths-testament-hid.
 arrivedFindable :: GameState.GameState -> ObjectId.ObjectId -> Bool
 arrivedFindable gs oid = case Game.liveOrLastKnown Object.zone LastKnown.zone oid gs of
   Nothing -> False
-  Just zone -> not (Game.isHiddenZone zone) || revealedArriving gs oid || revealedInPlace gs oid
+  Just zone -> not (Game.isHiddenZone zone) || wasMilled gs oid || revealedArriving gs oid || revealedInPlace gs oid
 
 -- Was this incarnation revealed where it lies (CR 701.20a)? A reveal moves
 -- nothing, so the slot binds the live id: Diviner's Lockbox's top card
@@ -561,8 +572,7 @@ revealedInPlace gs oid =
    in Foldable.any revealed (Turn.eventsThisTurn gs)
 
 -- Was the card revealed as it left the zone this incarnation arrived from (CR
--- 701.9c)? Off the Moved entry naming this id as its arrival, or the Milled one
--- where a mill put it back into its library, which moves nothing; not any Revealed
+-- 701.9c)? Off the Moved entry naming this id as its arrival; not any Revealed
 -- entry naming the departed id: a reveal ends (CR 701.20a), so one another
 -- spell made earlier in the turn says nothing of the move. The scenarios
 -- cr-701-20a-a-land-duress-revealed-is-discarded-into-a-library-unrevealed and
@@ -572,7 +582,6 @@ revealedArriving :: GameState.GameState -> ObjectId.ObjectId -> Bool
 revealedArriving gs oid =
   let revealed event = case LoggedEvent.event event of
         GameEvent.Moved m -> Moved.sightLeaving m == Sight.Revealed && Foldable.elem oid (Moved.arrivals m)
-        GameEvent.Milled m -> Set.member oid (Milled.revealed m)
         _ -> False
    in Foldable.any revealed (Turn.eventsThisTurn gs)
 
@@ -2084,10 +2093,7 @@ hadToAttackThisCombat oid gs = Set.member oid (Combat.hadToAttack (TurnRegisters
 -- is per player and in draw order, so its last entry is that player's latest.
 leftLibraryThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set LibraryDeparture.LibraryDeparture
 leftLibraryThisTurn oid gs =
-  let milledIt event = case event of
-        GameEvent.Milled (Milled.MkMilled _ cards _) -> Foldable.elem oid cards
-        _ -> False
-      milled = Foldable.any (milledIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
+  let milled = wasMilled gs oid
       drawn = Foldable.any (Foldable.elem oid) (Turn.drawsThisTurn gs)
       drawnLast = Foldable.any (\draws -> Seq.lookup (Seq.length draws - 1) draws == Just oid) (Turn.drawsThisTurn gs)
    in Set.fromList
