@@ -3622,11 +3622,15 @@ copyStackSubjects legal resolving controller source gs ref =
 -- player"), narrowed by the rule's "could target" -- Parun.Engine.Resolve.Slots.copyRetargets,
 -- whose test rule 707.10e shares.
 --
--- Less what the original already targets, which is the printed "OTHER": every
--- hit for Scryfall o:"could target" (2026-10-01) that copies per candidate reads
--- "for each other ...", and each gates on an original with a single target, so
+-- Less what the original targets, which is the printed "OTHER": every hit for
+-- Scryfall o:"could target" (2026-10-01) that copies per candidate reads "for
+-- each other ...", and each gates on an original with a single target, so
 -- "other" is that target. A printing without the "other" would refute this.
 -- Precursor Golem's "each other Golem" is where that target is not the source.
+-- A cast trigger means the target its spell was cast with
+-- (Binding.castSpellTargets), wherever the spell was redirected since
+-- (docs/decisions/which-objects-a-cast-triggers-those-creatures-names.md);
+-- Radiate and Radiant Performer, which watch no cast, the target it has now.
 --
 -- The ORDER is the whole of what CR 707.10d leaves to a player, and
 -- Prompt.OrderForEach is the question; the rule states no primary key, so the
@@ -3645,7 +3649,8 @@ copyForEachTargets controller copier resolving source legal original candidateRe
   live <- State.get
   let gs = Slots.lastKnownOriginal original live
       caster = fmap (\obj -> Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf original gs)) (Game.lookupObject original gs)
-      targeted = Foldable.fold (Slots.targetsOnStack original gs)
+      bound = Slots.slotBindings resolving live
+      targeted = Maybe.fromMaybe (Foldable.fold (Slots.targetsOnStack original gs)) (Map.lookup Binding.castSpellTargets (Binding.recipientsBySlot (Binding.targetsOf bound) bound))
       other candidate = not (Foldable.any (Recipient.sameReferent candidate) targeted)
       candidates = filter other (objectRefRecipients legal resolving controller source live candidateRef)
       picks = foldMap (\seat -> Slots.copyRetargets seat original gs candidates) caster

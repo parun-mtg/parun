@@ -1479,10 +1479,10 @@ playedLand = SlotName.MkSlotName (Text.pack "thatPlayedLand")
 castSpellTargets :: SlotName.SlotName
 castSpellTargets = SlotName.MkSlotName (Text.pack "thatSpellsTargets")
 
--- CR 107.3e: the reserved slot holding the X the spell under `castSpell` was
--- cast or copied with (CR 707.10), 0 where it has none -- Zaxara, the
--- Exemplary's "put X +1/+1 counters". Read off the stack object when the
--- trigger binds, so countering the spell first changes nothing (CR 601.2b).
+-- CR 107.3e: the reserved slot holding the X of the spell under `castSpell`,
+-- cast or copied (CR 707.10), 0 where it has none -- Zaxara, the Exemplary's
+-- "put X +1/+1 counters". Read off the stack object when the trigger binds, and
+-- again as the trigger resolves (Stack.rereadCastX, CR 608.2h).
 castSpellX :: SlotName.SlotName
 castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 

@@ -8450,6 +8450,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Target.playerChose answers once for a whole announcement, so a target drawn
+  -- at random beside a chosen one would count as chosen by a player. Scab-Clan
+  -- Giant doctored to choose a second target proves the lint is not vacuous.
+  Spec.it s "CR 601.2c no ability mixes a target drawn at random with a chosen one" $ do
+    giant <- S.combinedFace <$> S.printingOf s registry "Scab-Clan Giant"
+    let selections modal = foldMap (Set.fromList . fmap TargetSlot.selection . Map.elems . Mode.targetSlots) (Modal.modes modal)
+        offending = Foldable.any ((> 1) . Set.size . selections) . faceAndGrantedModals
+        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) (fmap (\slot -> slot {TargetSlot.selection = CardSelection.ByChoice}) slots))
+        doctored = giant {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.modal = (TriggeredAbility.modal a) {Modal.modes = fmap (\m -> m {Mode.targetSlots = beside (Mode.targetSlots m)}) (Modal.modes (TriggeredAbility.modal a))}}) (Face.triggeredAbilities giant)}
+        offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
+    Spec.assertBool s (Foldable.any (Set.member CardSelection.AtRandom . selections) (faceAndGrantedModals giant) && not (offending giant)) "Scab-Clan Giant draws its one target at random, and is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches a second, chosen target"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- CR 734.1 with CR 508.1g: a mana ability exerting an attacker exerted as it
   -- attacks writes Object.exertedBy the value the declaration did, which
   -- Reversal.objectWith cannot tell from no write. No printing exerts as it

@@ -39,6 +39,7 @@ import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
 import qualified Parun.Engine.SourceContext as SourceContext
+import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Card as Card.Type
@@ -75,7 +76,9 @@ import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Result as Result
+import qualified Parun.Types.Snapshots as Snapshots
 import qualified Parun.Types.Source as Source
+import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapState as TapState
@@ -164,6 +167,7 @@ outlivesResolution stack =
 -- that sinks the project.
 resolveOneWith :: Game.Type.Game Result.Result -> Game.Type.Game ()
 resolveOneWith runSubgame = do
+  State.modify' rereadCastX
   gs <- State.get
   case TurnRegisters.stack (GameState.turn gs) of
     [] -> pure ()
@@ -311,6 +315,27 @@ resolveOneWith runSubgame = do
               let chosen = Binding.modesOf (Object.bindings obj)
                   modal = TriggeredAbility.modal ability
                in Resolve.resolveModesWith runSubgame oid oid (Modal.chosenModes chosen modal)
+
+-- CR 107.3e / 107.3i / 608.2h: a cast trigger about to resolve reads the X its
+-- spell has now, or last had on the stack, not the one it was cast with: Unbound
+-- Flourishing may have doubled it since (Geometer's Arthropod's and Brass
+-- Infiniscope's rulings, 2026-03-20; Unbound Flourishing's, 2019-06-14). Both
+-- numbers its placement stored are read again: a "when you cast this spell"
+-- ability's own X, off its source (Engine.placeBorne's enteredX), and "that
+-- spell's X" (Binding.castSpellX), off the spell under Binding.castSpell. The
+-- scenarios unbound-flourishing-doubles-the-x-* prove each.
+rereadCastX :: GameState.GameState -> GameState.GameState
+rereadCastX gs = Maybe.fromMaybe gs $ do
+  oid <- Maybe.listToMaybe (TurnRegisters.stack (GameState.turn gs))
+  obj <- Game.lookupObject oid gs
+  Source.OfTrigger TriggeredAbilitySource.MkTriggeredAbilitySource {TriggeredAbilitySource.source = srcId, TriggeredAbilitySource.ability = ability} <- Just (Object.source obj)
+  (slot, spell) <- case TriggeredAbility.condition ability of
+    TriggerCondition.SpellCast (SpellCast.MkSpellCast ActingPermanent.Self _ _ _ _ _ _ _ _) -> Just (Binding.variableX, srcId)
+    _ -> fmap ((,) Binding.castSpellX) (Map.lookup Binding.castSpell (Binding.objectSlots (Object.bindings obj)))
+  cast <- Foldable.asum [Game.lookupObject spell gs, Map.lookup spell (Snapshots.stackArchive (GameState.snapshots gs))]
+  n <- Binding.amountOf Binding.variableX (Object.bindings cast)
+  let reread o = o {Object.bindings = Map.adjust (const (Binding.toAmount n)) slot (Object.bindings o)}
+  pure gs {GameState.objects = Map.adjust reread oid (GameState.objects gs)}
 
 -- CR 400.7k: after a madness trigger resolves, what its exiled card became, unless
 -- that is a spell ("wasn't cast") or in a hidden zone ("a public zone"). Only a

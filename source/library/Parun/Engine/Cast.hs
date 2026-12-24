@@ -6299,7 +6299,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- holds the trigger off the stack "until the spell has
                               -- finished being cast" anyway. The board it samples
                               -- is `pricedGs`, taken before CR 601.2g/h's payment.
-                              Event.becameTarget pricedGs sid StackObjectKind.Spell pid Nothing True chosen
+                              Event.becameTarget pricedGs sid StackObjectKind.Spell pid Nothing (Target.playerChose slots chosen) chosen
                               -- CR 700.13: and casting it may be a crime.
                               Event.committedCrime pricedGs sid pid chosen
                               -- CR 406.4: a target drawn out of a face-down
