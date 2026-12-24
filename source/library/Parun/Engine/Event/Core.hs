@@ -683,7 +683,9 @@ applyReplacements = applyReplacementsIn Settle.none Nothing Set.empty Set.empty
 --      time. Parun.ReplacementSpec's "a Wood Elemental reanimated beside Ashaya
 --      sacrifices nothing" is the proof: without it Ashaya, Soul of the Wild makes
 --      a bystanding Goblin Piker a Forest land, and the Wood Elemental arriving
---      beside it eats the Piker.
+--      beside it eats the Piker. The loop's own subject is not in it, its
+--      abilities applying to itself; an offer of bystanders is read off channel
+--      4's board (Replacement.sacrificeCandidatesOnEntry).
 --   4. Board membership -- a CARD-AUTHORED count, either in the clause that gates
 --      a row (Parun.Types.PrintedReplacement's, on a permanent's static ability,
 --      and Parun.Types.ActiveReplacement's, on the floating row a resolution
@@ -1546,17 +1548,17 @@ apply settle batch applied batchPrevented candidate event =
           Nothing -> pure (Just event)
           Just controller -> do
             -- The offer narrows the WHOLE battlefield by a Filter, so it is also
-            -- where CR 614.12's other half bites: a bystander is judged with the
-            -- batch's static abilities suppressed (Scratch.enteringBeside),
-            -- which is channel 3 of applyReplacementsIn's note and not this
-            -- exclusion.
+            -- where CR 614.12's other half bites: a bystander is judged without
+            -- the static abilities of the batch or of the entering permanent
+            -- itself (Replacement.sacrificeCandidatesOnEntry): channels 3 and 4
+            -- of applyReplacementsIn's note.
             let entering oid2 = oid2 == oid || Set.member oid2 batch
                 -- CR 614.12a: read before the choice, so what a removal takes is
                 -- what was there when it was offered. countersOnEntry's board
                 -- already leaves out the entering permanents.
                 carried = Replacement.countersOnEntry controller oid criterion gs
                 (purpose, offered) = case act of
-                  EntryAct.Sacrifice _ -> (AnyNumberOf.ToSacrifice, filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs))
+                  EntryAct.Sacrifice _ -> (AnyNumberOf.ToSacrifice, Replacement.sacrificeCandidatesOnEntry controller oid criterion gs)
                   EntryAct.RemoveCounters -> (AnyNumberOf.Permanents, Map.keys carried)
                 -- CR 614.12b: the members still to come, the PayToEnter
                 -- arm's reading. An answer is legal when their costs stay
@@ -1725,7 +1727,7 @@ apply settle batch applied batchPrevented candidate event =
           Just controller -> case by of
             PayToEnterBy.Sacrificing -> do
               let entering oid2 = oid2 == oid || Set.member oid2 batch || Map.member oid2 (Scratch.enteringSubjects (GameState.scratch gs))
-                  own = filter (not . entering) (Replacement.sacrificeCandidates (Just controller) Map.empty controller (Just oid) criterion gs)
+                  own = Replacement.sacrificeCandidatesOnEntry controller oid criterion gs
                   sets = Replacement.subsetsOf n own
                   joint = filter (\chosen -> Entry.pendingPayable entering controller (Entry.withoutPermanents (Set.fromList chosen) gs)) sets
                   allowed = if Foldable.null joint then sets else joint

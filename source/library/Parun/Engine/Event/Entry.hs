@@ -169,7 +169,7 @@ pendingSacrifices chooser gs = do
   Monad.guard (Filter.confinedToSource pattern_)
   Monad.guard (Filter.matches (Projection.sourceContext gs (Just controller) member) (Projection.viewOfObject member gs) pattern_)
   (count, criterion) <- Maybe.maybeToList (Replacement.entryCostOf rewrite)
-  pure (count, Replacement.sacrificeCandidates (Just chooser) Map.empty chooser (Just member) criterion gs)
+  pure (count, Replacement.sacrificeCandidatesOnEntry chooser member criterion gs)
 
 -- CR 614.12b: can `chooser`'s members still to come pay for their entries out of
 -- this board (pendingSacrifices), none of them with a permanent `entering`

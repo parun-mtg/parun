@@ -2237,6 +2237,18 @@ permanentContext gs you slots source =
 sacrificeCandidates :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 sacrificeCandidates you slots pid source filter_ gs = sacrificeCandidatesGiven (Snapshot.onDemand gs) you slots pid source filter_ gs
 
+-- CR 614.12a: the permanents an as-enters sacrifice may take, sacrificeCandidates
+-- read on Projection.boardAsEntering's board, since the choice is made before
+-- the permanent enters: no entering permanent is there (CR 614.13a), and none's
+-- static ability has made a bystander what the criterion asks. The scenario
+-- cr-614-12a-ambush-commander-on-jund-devours-none-of-the-forests-it-will-animate
+-- proves it. The criterion's own context is the live state's, which describes
+-- the entering permanent.
+sacrificeCandidatesOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
+sacrificeCandidatesOnEntry pid entering filter_ gs =
+  let board = Projection.boardAsEntering gs
+   in filter (\oid -> Set.member oid (GameState.battlefield board)) (sacrificeCandidatesGiven (Snapshot.onDemand board) (Just pid) Map.empty pid (Just entering) filter_ gs)
+
 -- The same pool read off a snapshot of `gs` the caller already took, which is
 -- what a gate asking it once per ability wants.
 sacrificeCandidatesGiven :: Snapshot.Snapshot -> Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
@@ -3772,7 +3784,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.RunEffects EntryRun.ThenByPutter _ -> mempty
       reading pools = mempty {records = Set.fromList pools}
       spending from to = mempty {removes = Set.fromList from, adds = Set.fromList to, shared = Set.fromList from}
-      sacrificing criterion = leaving InGraveyards (sacrificeCandidates (Just seat) Map.empty seat (Just oid) criterion gs)
+      sacrificing criterion = leaving InGraveyards (sacrificeCandidatesOnEntry seat oid criterion gs)
       -- A removal takes counters off any player's permanents, which can change
       -- what those permanents are, and what it can take depends on which are
       -- still there (Sin, Unending Cataclysm beside Thunder-Thrash Elder).
@@ -4563,20 +4575,23 @@ beholdableOnEntry pid entering filter_ gs = revealableFromHand CoEntering.Reveal
 -- exclusion, the entering object and its siblings not being on it (Rescuer
 -- Sphinx, WAR ruling: "You may choose only permanents that are already on the
 -- battlefield").
+-- Judging them there too, as sacrificeCandidatesOnEntry does, is a regression
+-- fence here and in countersOnEntry: no scenario sees it.
 controlledOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 controlledOnEntry pid filter_ gs =
-  let viewOf = Projection.viewsOf gs
+  let board = Projection.boardAsEntering gs
+      viewOf = Projection.viewsOf board
       matching oid = Filter.matches (Filter.contextIn gs Nothing Nothing) (viewOf oid) filter_
-      board = GameState.battlefield (Projection.boardAsEntering gs)
-   in filter (\oid -> Set.member oid board && matching oid) (List.sort (Projection.controls pid gs))
+   in filter matching (List.sort (Projection.controls pid board))
 
 -- The counters on each permanent matching a Filter, whoever controls it, that an
 -- as-enters removal may take (Sin, Unending Cataclysm), on controlledOnEntry's CR
 -- 614.12a board. One with no counters is left out: choosing it does nothing.
 countersOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 countersOnEntry pid entering filter_ gs =
-  let matching = matchesPermanent (Projection.viewsOf gs) gs (Just pid) Map.empty (Just entering) filter_
-      present = Map.restrictKeys (GameState.objects gs) (GameState.battlefield (Projection.boardAsEntering gs))
+  let board = Projection.boardAsEntering gs
+      matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
+      present = Map.restrictKeys (GameState.objects gs) (GameState.battlefield board)
       carried = Map.filter (not . Map.null) (fmap (Map.filter (> 0) . Object.counters) present)
    in Map.filterWithKey (\oid _ -> matching oid) carried
 
