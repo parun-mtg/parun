@@ -23,6 +23,7 @@ import qualified Parun.Engine.Attraction as Attraction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Record as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
@@ -53,12 +54,14 @@ import qualified Parun.Types.Subtype as Subtype
 -- Contraption deck and puts it face up onto one of their sprockets, chosen for
 -- each Contraption apart ("you choose individually for each one"). Proposed
 -- first as WouldPerform, so a row can change how many. An empty deck
--- assembles nothing and loses nobody the game.
+-- assembles nothing and loses nobody the game. Each is an event of its own, so
+-- an intervening "if" reads the board before the next (CR 603.4):
+-- cr-603-4-guardian-project-reads-the-first-of-two-assembled-arms-depots-before-the-second.
 assemble :: Settle.Settle -> Maybe ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game ()
 assemble settle assembler pid = do
   outcome <- Event.applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.Assemble assembler pid 1)
   Foldable.for_ (outcome >>= Replacement.asPerformed PlayerInstruction.Assemble) $ \(assembling, times) ->
-    Monad.replicateM_ (Natural.toIntSaturating times) (assembleOne settle assembling)
+    Monad.replicateM_ (Natural.toIntSaturating times) (assembleOne settle assembling *> State.modify' Trigger.fileBoards)
 
 -- One Contraption: onto the battlefield first, then onto the sprocket its
 -- controller picks, so the card is face up when the choice is put and an entry

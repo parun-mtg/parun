@@ -37,6 +37,7 @@ import qualified Parun.Engine.Event.Mint as Event
 import qualified Parun.Engine.Event.Move as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Status as Event
+import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
@@ -317,8 +318,13 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
       State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating)))
     -- What this round's entries made follow it before the next, as they follow
     -- a finished instruction (Resolve.Effect.runEntryEffects). A fence: no
-    -- scenario sees it.
-    Monad.when (investigate || individually) (Settle.entryEffects settle (const True))
+    -- scenario sees it. Then the board an intervening "if" reads for this round
+    -- (CR 603.4), without the next one's token:
+    -- cr-701-53a-portcullis-exiles-only-the-second-token-glistening-dawn-incubates
+    -- proves it.
+    Monad.when (investigate || individually) $ do
+      Settle.entryEffects settle (const True)
+      State.modify' Trigger.fileBoards
     pure made
   -- CR 607.2c / 607.5: `minted` were created with `source`.
   Monad.when linked (State.modify' (\g -> Foldable.foldr (Common.linkEntrant resolving source) g minted))
