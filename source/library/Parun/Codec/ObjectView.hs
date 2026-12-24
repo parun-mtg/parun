@@ -62,6 +62,8 @@ codec =
       <*> Fields.required "ability" (Common.maybe AbilityView.codec) ObjectView.ability
       <*> Fields.required "targets" (Common.list Recipient.codec) ObjectView.targets
       <*> Fields.defaulted "modes" Seq.empty (Common.seq ModeIndex.codec) ObjectView.modes
+      <*> Fields.defaulted "announcedX" Nothing (Common.maybe Common.natural) ObjectView.announcedX
+      <*> Fields.defaulted "divisions" Seq.empty (Common.seq (Common.multiset Recipient.codec)) ObjectView.divisions
       <*> Fields.defaulted "summoningSick" False Common.boolean ObjectView.summoningSick
       <*> Fields.defaulted "ringBearerFor" Nothing (Common.maybe PlayerId.codec) ObjectView.ringBearerFor
       <*> Fields.defaulted "protector" Nothing (Common.maybe PlayerId.codec) ObjectView.protector

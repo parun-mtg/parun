@@ -9,6 +9,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
@@ -55,6 +56,8 @@ data PlayerView = MkPlayerView
     attackers :: Map.Map ObjectId.ObjectId AttackTarget.AttackTarget,
     -- | CR 509.1a: each blocked attacker and the creatures blocking it, as Combat.blockers.
     blockers :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId),
+    -- | CR 508.1e / 702.22c: the attacking bands, each the two or more creatures of it still attacking (CR 702.22f).
+    bands :: [Set.Set ObjectId.ObjectId],
     -- | CR 807.5: each parked Grand Melee turn's stack, top first, by its
     -- marker's number (GameState.parkedTurns).
     parkedStacks :: Map.Map Natural.Natural [ObjectView.ObjectView],
@@ -63,6 +66,10 @@ data PlayerView = MkPlayerView
     -- | The previous turn's log entries the viewpoint witnessed, for a client that
     -- last looked before that turn ended (CR 514.1's discard, for one).
     witnessedLastTurn :: [LoggedEvent.LoggedEvent],
+    -- | CR 728.1 / 730.1a: the final turn, as the viewpoint witnessed it, of each
+    -- game that ended into this one this turn or last (Turn.lately), whose
+    -- end-of-game reveals (CR 708.9) it may have been asked nothing since.
+    endedGames :: Seq.Seq EndedGame.EndedGame,
     -- | CR 726.1: who holds each crown.
     crowns :: Map.Map Crown.Crown PlayerId.PlayerId,
     -- | CR 727.1: who has the initiative.

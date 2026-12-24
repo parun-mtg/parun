@@ -975,6 +975,8 @@ library
     Parun.Codec.EmperorsSpec
     Parun.Codec.EnclosingEvent
     Parun.Codec.EnclosingEventSpec
+    Parun.Codec.EndedGame
+    Parun.Codec.EndedGameSpec
     Parun.Codec.EndingStep
     Parun.Codec.EndingStepSpec
     Parun.Codec.EndTurnSignal
@@ -3446,6 +3448,7 @@ library
     Parun.Types.Emerge
     Parun.Types.Emperors
     Parun.Types.EnclosingEvent
+    Parun.Types.EndedGame
     Parun.Types.EndingStep
     Parun.Types.EndTurnSignal
     Parun.Types.Enlisted

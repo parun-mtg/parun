@@ -702,7 +702,7 @@ blankHistory =
       History.expiredLastTurns = Set.empty,
       History.triggeredThisGame = Seq.empty,
       History.resolvedNames = Map.empty,
-      History.restartedLastTurn = Seq.empty
+      History.endedGames = Map.empty
     }
 
 -- | Rewrite the turn being worked (GameState.turn).
@@ -1440,15 +1440,16 @@ blockingOf oid gs =
       blocked = Map.keysSet (Map.filter (Set.member oid) (Combat.blockers c))
    in if Set.null blocked && not (Set.member oid (Combat.blockingNothing c)) then Nothing else Just blocked
 
+-- CR 702.22f: each announced band's creatures still attacking.
+standingBands :: Combat.Combat -> [Set.Set ObjectId.ObjectId]
+standingBands c = fmap (Set.intersection (Map.keysSet (Combat.attackers c))) (Combat.bands c)
+
 -- CR 702.22c / 702.22f: the other creatures in this attacker's band that are
--- still attacking; empty when it is in none. The one fold: Parun.Engine.Combat's
--- blocks, Filter.View's `bandmates` and LastKnown.bandmates all read it.
+-- still attacking; empty when it is in none. Parun.Engine.Combat's blocks,
+-- Filter.View's `bandmates` and LastKnown.bandmates all read it.
 bandmatesOf :: ObjectId.ObjectId -> Combat.Combat -> Set.Set ObjectId.ObjectId
 bandmatesOf oid c =
-  let attacking = Map.keysSet (Combat.attackers c)
-   in if Set.member oid attacking
-        then Set.delete oid (Set.intersection attacking (Set.unions (filter (Set.member oid) (Combat.bands c))))
-        else Set.empty
+  Set.delete oid (Set.unions (filter (Set.member oid) (standingBands c)))
 
 -- CR 303.4b: WHICH object this one is attached to -- what an Aura "enchants".
 -- Nothing where it is attached to nothing, and where it is attached to a PLAYER

@@ -46,6 +46,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replay as Replay
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Setup as Setup
+import qualified Parun.Engine.Stack as Engine.Stack
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Visibility as Visibility
 import qualified Parun.Extra.Natural as Natural
@@ -154,6 +155,7 @@ import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.Viewpoint as Viewpoint
 import qualified Parun.Types.Visibility as Visibility.Type
+import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 import qualified Parun.Types.ZoneChange as ZoneChange
 import qualified Parun.Web.Board as Web.Board
@@ -458,6 +460,74 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "the modes" (fmap ObjectView.modes (PlayerView.Type.stack view)) [Seq.fromList (fmap ModeIndex.MkModeIndex [0, 1, 1])]
     Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack ("Fiery Confluence with modes \"" <> each <> "\", \"" <> opponents <> "\" and \"" <> opponents <> "\"")]
     Spec.assertEqWith s "the web client's sheet" (Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Mode")) . Web.Card.status Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) (fmap (Text.pack . ("Mode: " <>)) [each, opponents, opponents])
+  -- CR 602.2b / 601.2b: alice, with five Forests, activates Helix Pinnacle's
+  -- "{X}: Put X tower counters on this enchantment." with X = 3.
+  Spec.it s "CR 602.2b an ability on the stack shows every seat its X" $ do
+    pinnacle <- S.printingOf s registry "Helix Pinnacle"
+    card <- S.cardOf s registry "Helix Pinnacle"
+    forest <- S.printingOf s registry "Forest"
+    ability <- maybe (Spec.assertFailure s "Helix Pinnacle has no activated ability") pure (Maybe.listToMaybe (Foldable.concatMap Face.activatedAbilities (NonEmpty.toList (Card.faces card))))
+    let (source, placed) = S.addPermanent pinnacle S.alice (S.landsFor forest S.alice 5 (Setup.emptyGame S.bothPlayers))
+        announcing :: Prompt.Prompt r -> r
+        announcing p = case p of
+          Prompt.ChooseX {} -> XDecision.Announces 3
+          _ -> S.identityAnswer p
+        gs = S.runPure announcing (Game.overTurn (\registers -> registers {TurnRegisters.priority = Just S.alice}) placed) (Activate.activateAbility S.alice source ability)
+    Foldable.for_ [S.alice, S.bob] $ \pid -> do
+      let view = PlayerView.viewFor (Viewpoint.Seat pid) gs
+      Spec.assertEqWith s "X" (fmap ObjectView.announcedX (PlayerView.Type.stack view)) [Just 3]
+      Spec.assertBool s (Foldable.all (Text.isSuffixOf (Text.pack " with X = 3") . Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) "the text client's line"
+      Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack "X is 3") . Web.Card.stackDetail Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) "the web client's stack entry"
+  -- CR 603.3d: Elvish Visionary's trigger announces no X, though the 0 its
+  -- entering inherits (CR 107.3m) is bound on it.
+  Spec.it s "CR 603.3d a trigger on the stack shows no X" $ do
+    visionary <- S.printingOf s registry "Elvish Visionary"
+    forest <- S.printingOf s registry "Forest"
+    let (spell, staged) = S.addHandCard visionary S.alice (S.landsFor forest S.alice 2 (Setup.emptyGame S.bothPlayers))
+        gs = S.runPure S.identityAnswer staged (S.cast S.alice spell >> Engine.Stack.resolveTop >> Engine.placePendingTriggers)
+        stack = PlayerView.Type.stack (PlayerView.viewFor (Viewpoint.Seat S.bob) gs)
+    Spec.assertEqWith s "no X" (fmap (\o -> (Maybe.isJust (ObjectView.ability o), ObjectView.announcedX o)) stack) [(True, Nothing)]
+  -- CR 601.2d: alice's Forked Lightning gives bob's Goblin Piker 1 of its 4
+  -- damage and his Hill Giant 3.
+  Spec.it s "CR 601.2d a spell on the stack shows every seat how it is divided" $ do
+    mountain <- S.printingOf s registry "Mountain"
+    forked <- S.printingOf s registry "Forked Lightning"
+    piker <- S.printingOf s registry "Goblin Piker"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (first, onePlaced) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
+        (second, bothPlaced) = S.addPermanent giant S.bob onePlaced
+        (spell, staged) = S.addHandCard forked S.alice (S.landsFor mountain S.alice 4 bothPlaced)
+        shares = Map.fromList [(Recipient.ToCreature first, 1), (Recipient.ToCreature second, 3)]
+        dividing :: Prompt.Prompt r -> r
+        dividing p = case p of
+          Prompt.ChooseDivision {} -> shares
+          _ -> aimedAt (const True) p
+        gs = S.runPure dividing staged (S.cast S.alice spell)
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) gs
+    Spec.assertEqWith s "the division" (fmap ObjectView.divisions (PlayerView.Type.stack view)) [Seq.singleton shares]
+    Spec.assertEqWith s "no X" (fmap ObjectView.announcedX (PlayerView.Type.stack view)) [Nothing]
+    Spec.assertEqWith s "the text client's line" (fmap (Wording.describe Wording.unnamed view) (PlayerView.Type.stack view)) [Text.pack "Forked Lightning targeting Goblin Piker (1) and Hill Giant (3)"]
+    Spec.assertEqWith s "the web client's stack entry" (Foldable.concatMap (filter (Text.isPrefixOf (Text.pack "Targeting")) . Web.Card.stackDetail Wording.unnamed Map.empty view) (PlayerView.Type.stack view)) [Text.pack "Targeting Goblin Piker (1) and Hill Giant (3)"]
+  -- CR 508.1e / 702.22c: alice attacks with Benalish Hero and Grizzly Bears as a
+  -- band and Hill Giant alone; CR 702.22f, the Hero then leaves combat.
+  Spec.it s "CR 508.1e an attack shows every seat its bands" $ do
+    hero <- S.printingOf s registry "Benalish Hero"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    giant <- S.printingOf s registry "Hill Giant"
+    let (board, attackers, _) = S.combatBoardOf [hero, bears, giant] []
+        banded = Set.fromList (take 2 attackers)
+        banding :: Prompt.Prompt r -> r
+        banding p = case p of
+          Prompt.DeclareBands {} -> [banded]
+          _ -> S.aggressiveAnswer p
+        attacked = S.runPure banding board (Engine.Combat.declareAttackers S.manaPerformer S.alice)
+        view = PlayerView.viewFor (Viewpoint.Seat S.bob) attacked
+        bandLine = filter (Text.isPrefixOf (Text.pack "In a band")) . Web.Card.status Wording.unnamed Map.empty view
+    Spec.assertEqWith s "all three attack" (Map.keys (PlayerView.Type.attackers view)) attackers
+    Spec.assertEqWith s "the band" (PlayerView.Type.bands view) [banded]
+    Spec.assertEqWith s "the web client's sheets" (fmap bandLine (PlayerView.Type.battlefield view)) [[Text.pack "In a band with Grizzly Bears"], [Text.pack "In a band with Benalish Hero"], []]
+    Foldable.for_ (take 1 attackers) $ \gone ->
+      Spec.assertEqWith s "CR 702.22f the band is gone with the Hero" (PlayerView.Type.bands (PlayerView.viewFor (Viewpoint.Seat S.bob) (Game.removeFromCombat gone attacked))) []
   -- Archdruid's Charm's first mode does not render, so its card's bullet says
   -- it where the card data is to hand, and its number where it is not.
   Spec.it s "CR 700.2 a mode that does not render shows as its card's bullet, or its number" $ do

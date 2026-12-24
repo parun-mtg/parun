@@ -5,9 +5,10 @@ module Parun.Types.History where
 import qualified Data.Map.Strict as Map
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.CardName as CardName
-import qualified Parun.Types.LoggedEvent as LoggedEvent
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.PastTurn as PastTurn
 import qualified Parun.Types.PlayerId as PlayerId
 
@@ -40,10 +41,9 @@ data History = MkHistory
     -- resolved this game, as they resolved, written by
     -- Parun.Engine.Resolve.noteResolved.
     resolvedNames :: !(Map.Map PlayerId.PlayerId (Set.Set CardName.CardName)),
-    -- | CR 728.1: the final turn's log (Turn.eventsThisTurn) of the game this
-    -- one restarted, its CR 708.9 / 702.106e end-of-game reveals included, for
-    -- a seat's view of the turn before this game's first
-    -- (Parun.Engine.PlayerView.viewFor); no rule reads it.
-    restartedLastTurn :: !(Seq.Seq LoggedEvent.LoggedEvent)
+    -- | CR 728.1 / 730.1a: the games of the match that ended into this one, in
+    -- the order they ended, by the turn of this game each ended in, 0 for the
+    -- one it restarted. For a seat's view (Turn.lately); no rule reads it.
+    endedGames :: !(Map.Map Natural.Natural (Seq.Seq EndedGame.EndedGame))
   }
   deriving (Eq, Ord, Show)

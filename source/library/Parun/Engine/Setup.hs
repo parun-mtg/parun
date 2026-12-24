@@ -1263,7 +1263,7 @@ restartGame :: HandActionPerformer.HandActionPerformer -> Set.Set ObjectId.Objec
 restartGame perform exempt starter = do
   -- CR 728.1 / 104.1: the restarted game ends, so CR 708.9's end-of-game reveal
   -- is owed. The new game's log starts empty below, so the ended turn's log,
-  -- these reveals included, is kept for the seats as History.restartedLastTurn.
+  -- these reveals included, is kept for the seats as History.endedGames.
   State.modify' Event.endOfGameReveals
   State.modify' $ \gs ->
     -- CR 728.1: the rebuilt seating order is the players who were still in the
@@ -1293,7 +1293,7 @@ restartGame perform exempt starter = do
             -- game is still using. startGameFromCards numbers the new game.
             (blankGame (GameState.match gs) order first)
         )
-          { GameState.history = Game.blankHistory {History.restartedLastTurn = Turn.eventsThisTurn gs},
+          { GameState.history = Game.blankHistory {History.endedGames = Map.singleton 0 (Turn.endings gs)},
             -- CR 728.2: every card, startGameFromCards funnels them into the
             -- new libraries from here.
             GameState.objects = GameState.objects gs,
@@ -1914,6 +1914,11 @@ funnelBack finalSub parent =
           -- untouched: CR 730.2b and CR 730.2c moved only the vanguards and the
           -- commanders, so only they can come back.
           GameState.command = Set.union (Set.difference (GameState.command parent) oldCmdIds) (Map.keysSet toCommand),
+          -- CR 708.9 / 702.106e: the subgame's end-of-game reveals, for the seats.
+          GameState.history =
+            (GameState.history parent)
+              { History.endedGames = Map.insertWith (flip (<>)) (TurnRegisters.turnNumber (GameState.turn parent)) (Turn.endings finalSub) (History.endedGames (GameState.history parent))
+              },
           GameState.bookkeeping =
             (GameState.bookkeeping parent)
               { Bookkeeping.nextObjectId = nextId,

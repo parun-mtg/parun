@@ -346,8 +346,8 @@ withoutAnnouncement before entry between closed =
         damagePreventedBy <- mapOf GameState.damagePreventedBy
         expiredLastTurns <- setOf (History.expiredLastTurns . GameState.history)
         resolvedNames <- mapOf (History.resolvedNames . GameState.history)
-        -- Written only by a restart, which no announcement spans.
-        restartedLastTurn <- newest (History.restartedLastTurn . GameState.history)
+        -- Written only as another game ends, which no announcement spans.
+        endedGames <- newest (History.endedGames . GameState.history)
         movedUntil <- mapOf GameState.movedUntil
         haunting <- mapOf GameState.haunting
         encoded <- mapOf GameState.encoded
@@ -578,7 +578,7 @@ withoutAnnouncement before entry between closed =
                     History.pastTurns = pastTurns,
                     History.expiredLastTurns = expiredLastTurns,
                     History.resolvedNames = resolvedNames,
-                    History.restartedLastTurn = restartedLastTurn
+                    History.endedGames = endedGames
                   },
               GameState.pendingControl = pendingControl,
               GameState.control = control,

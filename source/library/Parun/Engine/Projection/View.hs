@@ -49,6 +49,7 @@ import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AttackTarget as AttackTarget
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockStatus as BlockStatus
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
@@ -2987,6 +2988,27 @@ modesOfStackObject gs oid = Maybe.fromMaybe Seq.empty $ do
   modal <- stackModal gs oid
   Monad.guard (Object.zone obj == Zone.Stack && Modal.modeCount modal >= 2)
   pure (Binding.modesOf (Object.bindings obj))
+
+-- | CR 601.2b / 602.2b: the X announced for a spell or activated ability on the
+-- stack, or defined for it (CR 107.3c), as it stands now; Nothing for one
+-- without an X. A triggered ability announces none (CR 603.3d), and the X it
+-- reads off its source (CR 107.3m) is bound as 0 where there is none.
+announcedXOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Maybe Natural.Type.Natural
+announcedXOfStackObject gs oid = do
+  obj <- Game.lookupObject oid gs
+  let announces = case Object.source obj of
+        Source.OfTrigger _ -> False
+        Source.OfInherentTrigger _ -> False
+        _ -> True
+  Monad.guard (Object.zone obj == Zone.Stack && announces)
+  Binding.amountOf Binding.variableX (Object.bindings obj)
+
+-- | CR 601.2d / 602.2b / 603.3d: the division announced among each divided
+-- target slot's targets, a slot apiece.
+divisionsOfStackObject :: GameState.GameState -> ObjectId.ObjectId -> Seq.Seq (Map.Map Recipient.Recipient Natural.Type.Natural)
+divisionsOfStackObject gs oid =
+  let bindings = foldMap Object.bindings (Game.lookupObject oid gs)
+   in Seq.fromList (Maybe.mapMaybe Binding.Type.division (Map.elems (Map.restrictKeys bindings (Map.keysSet (targetSlotsOfStackObject gs oid)))))
 
 -- CR 115.1 one indirection along: a VIEW of each thing the stack object above
 -- targets, which is what Filter.TargetsOnlyOne's and TargetsMatching's nests

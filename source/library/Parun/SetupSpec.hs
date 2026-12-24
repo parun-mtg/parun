@@ -82,6 +82,7 @@ import qualified Parun.Types.Format as Format
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.History as History
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -440,7 +441,7 @@ setupSpec s registry = Spec.describe s "Setup" $ do
             }
         restarted = S.runPure S.identityAnswer busy (Setup.restartGame S.performer Set.empty S.alice)
         subgame = Setup.subgameStateFrom S.alice busy
-    Spec.assertEqWith s "CR 728.1 a restart begins scratch and history again" (GameState.scratch restarted, GameState.history restarted) (Game.blankScratch, Game.blankHistory)
+    Spec.assertEqWith s "CR 728.1 a restart begins scratch and history again, but for the final turn of the game it ended" (GameState.scratch restarted, GameState.history restarted) (Game.blankScratch, Game.blankHistory {History.endedGames = Map.singleton 0 (Turn.endings busy)})
     Spec.assertEqWith s "CR 730.1a a subgame begins scratch and history again" (GameState.scratch subgame, GameState.history subgame) (Game.blankScratch, Game.blankHistory)
 
 -- One row in every stored carrier, each from `source`: the fixture the CR

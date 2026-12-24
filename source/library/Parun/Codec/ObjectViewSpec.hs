@@ -63,6 +63,10 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
       "{\"object\":7,\"owner\":0,\"controller\":1,\"tapped\":true,\"damage\":2,\"counters\":[],\"attachedTo\":null,\"characteristics\":null,\"face\":null,\"foretellCostReduction\":null,\"ability\":null,\"targets\":[{\"type\":\"ToCreature\",\"value\":3}]}"
   Spec.it s "CR 700.2d a modal spell on the stack with a mode chosen twice" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.modes = Seq.fromList (fmap ModeIndex.MkModeIndex [0, 2, 2])} (CommonSpec.withMembers hiddenJson "\"modes\":[0,2,2]")
+  Spec.it s "CR 601.2b an announced X" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.announcedX = Just 3} (CommonSpec.withMembers hiddenJson "\"announcedX\":3")
+  Spec.it s "CR 601.2d a division among two targets" $
+    CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.divisions = Seq.singleton (Map.fromList [(Recipient.ToCreature (ObjectId.MkObjectId 3), 1), (Recipient.ToCreature (ObjectId.MkObjectId 4), 2)])} (CommonSpec.withMembers hiddenJson "\"divisions\":[[{\"key\":{\"type\":\"ToCreature\",\"value\":3},\"value\":1},{\"key\":{\"type\":\"ToCreature\",\"value\":4},\"value\":2}]]")
   -- CR 302.6: a creature that came under its controller's control this turn.
   Spec.it s "a summoning-sick creature" $
     CommonSpec.assertCodec s ObjectView.codec hidden {ObjectView.summoningSick = True} (CommonSpec.withMembers hiddenJson "\"summoningSick\":true")
@@ -158,6 +162,8 @@ hidden =
       ObjectView.ability = Nothing,
       ObjectView.targets = [],
       ObjectView.modes = Seq.empty,
+      ObjectView.announcedX = Nothing,
+      ObjectView.divisions = Seq.empty,
       ObjectView.summoningSick = False,
       ObjectView.ringBearerFor = Nothing,
       ObjectView.protector = Nothing,

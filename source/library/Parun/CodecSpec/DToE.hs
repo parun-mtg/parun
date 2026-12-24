@@ -86,6 +86,7 @@ import qualified Parun.Codec.EmergeSpec
 import qualified Parun.Codec.EmperorsSpec
 import qualified Parun.Codec.EnclosingEventSpec
 import qualified Parun.Codec.EndTurnSignalSpec
+import qualified Parun.Codec.EndedGameSpec
 import qualified Parun.Codec.EndingStepSpec
 import qualified Parun.Codec.EnlistedSpec
 import qualified Parun.Codec.EnteredZoneSpec
@@ -238,6 +239,7 @@ spec s = do
   Parun.Codec.EffectSpec.spec s
   Parun.Codec.EmergeSpec.spec s
   Parun.Codec.EmperorsSpec.spec s
+  Parun.Codec.EndedGameSpec.spec s
   Parun.Codec.EndingStepSpec.spec s
   Parun.Codec.EndTurnSignalSpec.spec s
   Parun.Codec.EnteringTogetherSpec.spec s

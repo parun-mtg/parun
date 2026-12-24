@@ -60,6 +60,10 @@ data ObjectView = MkObjectView
     targets :: [Recipient.Recipient],
     -- | CR 700.2: the modes chosen for a modal spell or ability on the stack, in printed order, one chosen again (CR 700.2d) repeated, and empty for anything else.
     modes :: Seq.Seq ModeIndex.ModeIndex,
+    -- | CR 601.2b / 602.2b: the X announced for a spell or activated ability on the stack, Nothing for one without.
+    announcedX :: Maybe Natural.Natural,
+    -- | CR 601.2d / 602.2b / 603.3d: how a spell or ability on the stack is divided among its targets, one division for each divided instance of "target".
+    divisions :: Seq.Seq (Map.Map Recipient.Recipient Natural.Natural),
     -- | CR 302.6: a creature on the battlefield that can't attack or pay {T} or {Q} costs yet, its controller not having controlled it since their most recent turn began and it lacking haste.
     summoningSick :: Bool,
     -- | CR 701.54b: the player the permanent is the Ring-bearer for.

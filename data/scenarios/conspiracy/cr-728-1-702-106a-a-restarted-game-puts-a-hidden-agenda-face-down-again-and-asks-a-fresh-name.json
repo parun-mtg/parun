@@ -274,7 +274,7 @@
       "check": {
         "View": {
           "is": [],
-          "of": "WitnessedLastTurn",
+          "of": "WitnessedEndedGames",
           "player": "bob"
         }
       },

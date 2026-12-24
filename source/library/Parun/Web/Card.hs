@@ -1238,17 +1238,21 @@ heldBack source = do
   Monad.guard (not (Foldable.null held))
   [Element.el "details" ["held-types"] [] [Element.el "summary" [] [] [Element.text (Text.unwords (heldCount held))], Element.text (Text.unwords held)]]
 
--- | What the tile cannot fit: tapped, its designations and choices spelled
+-- | What the tile cannot fit: tapped, the band it attacks in (CR 702.22c), its designations and choices spelled
 -- out, what it is attached to, the face-down pile it is in (CR 406.4), its
 -- links (linked), the event that brings it back (awaited), what it was exiled
--- with before the game (CR 607.2n), what an ability says, the modes chosen for a
--- spell or ability and what it targets, and the card behind a face-down one.
+-- with before the game (CR 607.2n), what an ability says, the modes and X chosen
+-- for a spell or ability and what it targets, divided how, and the card behind a face-down one.
 status :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 status naming texts view o =
   (Monad.guard (ObjectView.tapped o == TapState.Tapped) *> [Text.pack "Tapped"])
     <> ( do
            Monad.guard (Map.member (ObjectView.object o) (PlayerView.attackers view))
            [Text.pack "Attacking"]
+       )
+    <> ( do
+           band <- filter (Set.member (ObjectView.object o)) (PlayerView.bands view)
+           [Text.pack "In a band with " <> Wording.listing (fmap (Wording.named view) (Set.toList (Set.delete (ObjectView.object o) band)))]
        )
     <> ( do
            Monad.guard (Foldable.any (Set.member (ObjectView.object o)) (PlayerView.blockers view))
@@ -1270,12 +1274,14 @@ status naming texts view o =
     <> fmap (\name -> Text.pack "Exiled before the game with cards named " <> CardName.unwrap name) (Maybe.maybeToList (ObjectView.exiledBeforeGame o))
     <> quoted texts view o
     <> moded texts view o
+    <> fmap (\x -> Text.pack ("X is " <> show x)) (Maybe.maybeToList (ObjectView.announcedX o))
     <> targeting naming view o
     <> faceDown o
 
 -- | A stack entry's detail, alike for a spell and an ability: what it says
 -- (a spell's text as `texts` holds it, else what its abilities say; an
--- ability's text), then the modes chosen for it, what it targets, and the card
+-- ability's text), then the modes and X chosen for it, what it targets,
+-- divided how, and the card
 -- behind a face-down spell.
 stackDetail :: Naming.Naming -> Map.Map ObjectId.ObjectId [Text.Text] -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
 stackDetail naming texts view o =
@@ -1285,6 +1291,7 @@ stackDetail naming texts view o =
       _ -> foldMap abilityLines (ObjectView.characteristics o)
   )
     <> moded texts view o
+    <> fmap (\x -> Text.pack ("X is " <> show x)) (Maybe.maybeToList (ObjectView.announcedX o))
     <> targeting naming view o
     <> faceDown o
 
@@ -1330,7 +1337,7 @@ moded texts view o =
    in fmap (\idx -> Text.pack "Mode: " <> worded idx) (Foldable.toList (ObjectView.modes o))
 
 targeting :: Naming.Naming -> PlayerView.PlayerView -> ObjectView.ObjectView -> [Text.Text]
-targeting naming view o = Monad.guard (not (Foldable.null (ObjectView.targets o))) *> [Text.pack "Targeting " <> Wording.listing (fmap (Wording.recipientName naming view) (ObjectView.targets o))]
+targeting naming view o = Monad.guard (not (Foldable.null (ObjectView.targets o))) *> [Text.pack "Targeting " <> Wording.listing (Wording.targetNames naming view o)]
 
 faceDown :: ObjectView.ObjectView -> [Text.Text]
 faceDown o = fmap (\f -> Text.pack "Face down; you may look at it: " <> PromptOffer.namesText (ProjectedCharacteristics.names f)) (Maybe.maybeToList (ObjectView.face o))

@@ -17,6 +17,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Play.Wording as Wording
+import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Moved as Moved
@@ -54,7 +55,8 @@ data Weight
 
 -- | The entries of the view the seat has not read yet, and its marks (how
 -- far it has read each game's log: the turn, and how many of that turn's
--- entries) moved past them: the rest of last turn's, where the seat last read during it,
+-- entries) moved past them: the rest of each game's that ended into this one,
+-- the rest of last turn's, where the seat last read during it,
 -- then a heading for this turn and its entries, those the turn's log holds
 -- from before the first turn (CR 103) under a heading of their own.
 unseen :: Naming.Naming -> Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural) -> PlayerView.PlayerView -> (Map.Map (Maybe PlayerId.PlayerId, Natural.Type.Natural) (Natural.Type.Natural, Natural.Type.Natural), [Entry])
@@ -78,17 +80,18 @@ unseen naming seen view =
             Just (t, n)
               | t == turn -> from n
               | t + 1 == turn -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view)) <> from 0
-            _ ->
-              ended
-                <> (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame])
-                <> from 0
-          -- CR 728.1: the rest of the final turn of the game a restart ended,
-          -- where the seat last read (every view is read, so its mark is in that
-          -- turn); its end-of-game reveals (CR 708.9) are there.
-          ended = case Map.lookup (PlayerView.viewer view, less (PlayerView.game view) 1) seen of
-            Just (_, n) | turn == 1 -> told naming view (List.genericDrop n (PlayerView.witnessedLastTurn view))
-            _ -> []
-       in (Map.insert mark (turn, Natural.length entries) seen, missed)
+            _ -> (Monad.guard (before > 0 || not (PlayerView.begun view)) *> [MkPregame]) <> from 0
+          -- CR 728.1 / 730.1a: the rest of the final turn of each game that
+          -- ended into this one, its end-of-game reveals (CR 708.9) there; all
+          -- of it for a seat that has read this game but never that one.
+          final ended =
+            let logged = Foldable.toList (EndedGame.events ended)
+             in case Map.lookup (PlayerView.viewer view, EndedGame.game ended) seen of
+                  Just (t, n) | t == EndedGame.turn ended -> List.genericDrop n logged
+                  Nothing | Map.notMember mark seen -> []
+                  _ -> logged
+          finals = Map.fromList (fmap (\ended -> ((PlayerView.viewer view, EndedGame.game ended), (EndedGame.turn ended, Natural.length (EndedGame.events ended)))) (Foldable.toList (PlayerView.endedGames view)))
+       in (Map.insert mark (turn, Natural.length entries) (Map.union finals seen), told naming view (foldMap final (PlayerView.endedGames view)) <> missed)
 
 -- | How many of the turn's entries are from before the first turn (CR 103.8,
 -- as Turn.pregame reads it): all of them until it begins, then those ahead
