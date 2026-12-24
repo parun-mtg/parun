@@ -2275,12 +2275,13 @@ graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Ty
 graveyardCandidates pid scope filter_ gs =
   zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing (Just pid) (Just pid) gs scope)) filter_ gs
 
--- CR 406.4 / 614.1c: graveyardCandidates' read of every player's exile, the
--- cards an EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
+-- CR 406.4 / 614.1c: graveyardCandidates' read of the exiled cards owned within
+-- this player's range of influence (CR 801.5a, 108.4a), the cards an
+-- EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
 -- cr-614-13a two-Despoilers scenario proves a card re-exiled in the batch is
 -- refused.
 exiledOnEntry :: PlayerId.PlayerId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
-exiledOnEntry pid filter_ gs = zoneCandidatesOnEntry Zone.Exile pid (Game.apnapOrder gs) filter_ gs
+exiledOnEntry pid filter_ gs = zoneCandidatesOnEntry Zone.Exile pid (filter (\owner -> Game.inRangeOf pid owner gs) (Game.apnapOrder gs)) filter_ gs
 
 -- The cards `owners` own in `zone` that `filter_` matches from this player's
 -- perspective, less CR 614.13a's objects leaving at the same time: the read

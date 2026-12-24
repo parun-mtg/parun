@@ -17,12 +17,16 @@
   turn is in nobody's range, so Feast on the Fallen does not see them. (b) The
   cut asks only about the player the tally names: "an opponent who was dealt
   damage" is information about that opponent, so an in-range opponent counts
-  whoever dealt it.
+  whoever dealt it, and "dealt damage by two or more creatures"
+  (Inferno Trap) counts creatures outside the range. Damage a tally counts by
+  its source alone is seen by the source's controller, and any other event
+  (a death, a cast) by the controller of the object it happened to.
 - **Rejected**: (a) the range when the event happened. The text allows it equally;
   it lost on cost, needing last turn's seats kept for a board needing both a
   limited range and a departure. (b) Requiring the whole event in range: that is
   CR 801.7's wording for a trigger event, and CR 801.11 does not repeat it.
-- **Site**: `Parun.Engine.Count.historyPlayersFor`; scenarios
-  `feast-on-the-fallen-does-not-see-a-seat-emptied-last-turn-under-a-range`
-  and `furious-spinesplitter-counts-damage-from-a-source-outside-range`.
-- **Issue**: #5878.
+- **Site**: `Parun.Engine.Count.historyPlayersFor` and `historyViews`; scenarios
+  `feast-on-the-fallen-does-not-see-a-seat-emptied-last-turn-under-a-range`,
+  `furious-spinesplitter-counts-damage-from-a-source-outside-range` and
+  `cr-801-11-inferno-trap-counts-creatures-outside-the-range-that-dealt-its-controller-damage`.
+- **Issue**: #5878, #15572.

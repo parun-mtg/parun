@@ -3953,13 +3953,15 @@ topExileCandidates slots pid oid (ExileTopFromGraveyard.MkExileTopFromGraveyard 
    in if Natural.length top == n then Just top else Nothing
 
 -- The cards a PutExiledIntoGraveyard component may take: every card in exile
--- the criterion admits, ascending, whoever owns it. A face-down card has no
--- characteristics (CR 406.3a), so only a public fact admits one -- its owner,
--- or its link to the source (CR 607.2a).
+-- the criterion admits whose owner is in the payer's range of influence (CR
+-- 801.5a, 108.4a), ascending. A face-down card has no characteristics (CR
+-- 406.3a), so only a public fact admits one -- its owner, or its link to the
+-- source (CR 607.2a).
 exiledCandidatesGiven :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 exiledCandidatesGiven board slots pid oid criterion gs =
   let context = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
-   in filter (\candidate -> Filter.matches context (Snapshot.views board candidate) criterion) (Game.cardsInExile gs)
+      inRange candidate = Projection.objectInRangeGiven (Snapshot.grants board) pid candidate gs
+   in filter (\candidate -> inRange candidate && Filter.matches context (Snapshot.views board candidate) criterion) (Game.cardsInExile gs)
 
 -- CR 406.4's offer to the payer of a PutExiledIntoGraveyard component: each
 -- candidate they may look at as itself, and each face-down pile holding a

@@ -3922,11 +3922,15 @@ wasInRangeOf you candidate gs =
 -- Battle.protectorOf for a live object, the record's for a departed one (CR
 -- 113.7a, Projection.departedDamageColors).
 objectInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> (ObjectId.ObjectId -> Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-objectInRangeBy seated ctrl protector you oid gs =
-  let reaches = maybe False (\pid -> seated you pid gs)
-   in case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
-        Nothing -> True
-        Just _ -> reaches (ctrl oid) || reaches (protector oid)
+objectInRangeBy seated ctrl protector you oid = anyInRangeBy seated [ctrl oid, protector oid] you
+
+-- | CR 801.2d: is one of these players, an object's controller and protector,
+-- within @you@'s range by the seat check supplied? Always under an unlimited
+-- range, which looks at none of them.
+anyInRangeBy :: (PlayerId.PlayerId -> PlayerId.PlayerId -> GameState.GameState -> Bool) -> [Maybe PlayerId.PlayerId] -> PlayerId.PlayerId -> GameState.GameState -> Bool
+anyInRangeBy seated holders you gs = case RangeOfInfluence.rangeOf (GameSettings.rangeOfInfluence (MatchScope.settings (GameState.match gs))) you of
+  Nothing -> True
+  Just _ -> Foldable.any (\pid -> seated you pid gs) (Maybe.catMaybes holders)
 
 -- inRangeOf's seat count, with whether the candidate still counts as seated
 -- answered by the caller.
