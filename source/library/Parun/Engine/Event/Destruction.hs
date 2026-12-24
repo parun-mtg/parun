@@ -13,6 +13,7 @@ import qualified Parun.Engine.Event.Caused as Caused
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Event.Damage as Damage
 import qualified Parun.Engine.Event.Record as Record
+import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Types.DestructionCause as DestructionCause
 import qualified Parun.Types.EnclosingEvent as EnclosingEvent
@@ -162,7 +163,11 @@ destroyIn settle asOf cause regenerability oids = Record.simultaneously $ do
   -- here; anything queued before waits for its own drain.
   before <- State.gets queue
   State.modify' (setQueue Seq.empty)
-  destroyed <- fmap Maybe.catMaybes . Traversable.for (Caused.doomedAmong live gs oids) $ \oid -> do
+  -- CR 616.1 / 101.4: the members ask what replaces them in APNAP order:
+  -- data/scenarios/cr-616-1-hex-s-destructions-are-replaced-in-turn-order.json.
+  let grants = Projection.controlGrants gs
+      doomed = Replacement.bySeat gs (\oid -> Projection.controllerOfGiven grants oid gs) (Caused.doomedAmong live gs oids)
+  destroyed <- fmap Maybe.catMaybes . Traversable.for doomed $ \oid -> do
     settled <- resolveDestruction (Just gs) cause regenerability oid
     case settled of
       -- CR 701.8c: a regeneration effect REPLACED the destruction, so nothing was

@@ -16,6 +16,7 @@ import Data.Sequence ((|>))
 import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Traversable as Traversable
+import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Filter as Filter
@@ -557,6 +558,27 @@ orderSeveral under arriving members = do
       runs team = observable (fmap fst (filter (\(_, s) -> Foldable.elem s team) carrying))
   queue <- inActiveTeamOrder (const runs) seats (\seat sofar -> (sofar <>) <$> ask seat) []
   pure (snd (Traversable.mapAccumL place queue members))
+
+-- CR 101.4 / 616.1: a batch's moves in the APNAP order of the player each one's
+-- questions are asked of, since a member is asked about as the fold reaches it:
+-- the owner for CR 903.9b's offer, else the controller for a CR 616.1 choice.
+-- A move onto the battlefield keeps its slot, its order being orderEntries'.
+--
+-- Every move to a library goes by owner, so the cards bound for one library
+-- keep the order they were arranged in (CR 401.4): the cr-401-4 scenario
+-- cards-two-players-control-reach-their-owner-s-library-in-the-order-arranged.
+-- data/scenarios/commander's cr-101-4 scenarios prove the rest.
+inAskingOrder :: GameState.GameState -> [(ObjectId.ObjectId, Zone.Zone)] -> [(ObjectId.ObjectId, Zone.Zone)]
+inAskingOrder gs moves =
+  let grants = Projection.controlGrants gs
+      enters (_, dest) = dest == Zone.Battlefield
+      seatOf (oid, dest)
+        | dest == Zone.Library || (dest == Zone.Hand && Commander.isCommander oid gs) = fmap Object.owner (Game.lookupObject oid gs)
+        | otherwise = Projection.controllerOfGiven grants oid gs
+      place queue move = case queue of
+        next : later | not (enters move) -> (later, next)
+        _ -> (queue, move)
+   in snd (Traversable.mapAccumL place (Replacement.bySeat gs seatOf (filter (not . enters) moves)) moves)
 
 together :: Game.Type.Game a -> Game.Type.Game a
 together body = do

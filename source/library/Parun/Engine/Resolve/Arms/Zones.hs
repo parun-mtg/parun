@@ -603,11 +603,12 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
                   let riders = Common.freezeRiders (Slots.effectViewOf resolving source legal now) (chooseContext now) now resolving source entry
                   fmap (reverse . snd) (Event.simultaneously (moveOne mover mAttack mBlocked riders now now (Set.empty, []) arrival) <* Settle.entryEffects settle (const True) <* State.modify' Trigger.fileBoards)
               | otherwise -> do
-                  -- CR 616.1 / 101.4c: the order the members' entries apply in.
+                  -- CR 616.1 / 101.4c: the order the members' entries apply in,
+                  -- or their other moves ask in.
                   ordered <-
                     if zone == Zone.Battlefield
                       then Event.orderEntries (fst . mover) (Set.fromList (fmap fst arrivals)) (fmap fst arrivals)
-                      else pure (fmap fst arrivals)
+                      else pure (fmap fst (Event.inAskingOrder before (fmap (\(oid, _) -> (oid, zone)) arrivals)))
                   let inOrder = Maybe.mapMaybe (\oid -> fmap ((,) oid) (lookup oid arrivals)) ordered
                   batch <- fmap (reverse . snd) (Event.simultaneously (Event.amongPending (fst . mover) (fmap fst arrivals) (Foldable.foldlM (moveOne mover mAttack mBlocked frozen before asOf) (Set.empty, []) inOrder)))
                   -- CR 613.7m: the members that entered the battlefield together

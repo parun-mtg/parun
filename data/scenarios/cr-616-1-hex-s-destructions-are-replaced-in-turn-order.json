@@ -1,0 +1,157 @@
+{
+  "description": "CR 616.1, 101.4: two players each choosing what replaces their creature's destruction by one spell choose in APNAP order",
+  "note": "Hex targets both War Mammoths, each with two umbra armors (CR 702.89a). Alice's is the older object and it is bob's turn, so the order the targets are held in is not turn order.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "War Mammoth",
+            "label": "am"
+          },
+          {
+            "attached": "am",
+            "card": "Hyena Umbra",
+            "label": "ah"
+          },
+          {
+            "attached": "am",
+            "card": "Lion Umbra",
+            "label": "al"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "manaPool": "BBBBBB",
+        "hand": [
+          {
+            "card": "Hex",
+            "label": "hex"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "War Mammoth",
+            "label": "bm"
+          },
+          {
+            "attached": "bm",
+            "card": "Hyena Umbra",
+            "label": "bh"
+          },
+          {
+            "attached": "bm",
+            "card": "Lion Umbra",
+            "label": "bl"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b1"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b2"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b3"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "b4"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Cast": {
+          "object": "$hex"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseReplacement",
+          "with": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "bob",
+      "check": {
+        "View": {
+          "of": "Asked",
+          "is": [
+            [
+              "bob",
+              "ChooseReplacement"
+            ],
+            [
+              "alice",
+              "ChooseReplacement"
+            ]
+          ]
+        }
+      }
+    }
+  ],
+  "final": [
+    {
+      "Count": {
+        "player": "alice",
+        "zone": "Battlefield",
+        "card": "War Mammoth",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Battlefield",
+        "card": "War Mammoth",
+        "count": 1
+      }
+    },
+    {
+      "Count": {
+        "player": "bob",
+        "zone": "Graveyard",
+        "card": "Grizzly Bears",
+        "count": 4
+      }
+    }
+  ]
+}
