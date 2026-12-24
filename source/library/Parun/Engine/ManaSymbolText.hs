@@ -105,6 +105,8 @@ symbolColors manaSymbol = case manaSymbol of
   ManaSymbol.Variable -> []
   -- Generic mana, however confined (CR 601.2h).
   ManaSymbol.ConfinedX _ -> []
+  -- Never on a printed cost.
+  ManaSymbol.Endless _ -> []
 
 -- CR 105.2c: colourless is not a colour, so a colourless hybrid half adds none.
 colorOfManaType :: ManaType.ManaType -> Maybe Color.Color

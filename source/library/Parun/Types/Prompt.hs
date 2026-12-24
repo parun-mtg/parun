@@ -611,13 +611,14 @@ data Prompt r where
   -- named by the SlotName it binds under. The Naturals are the least value the
   -- card permits (CR 101.1's "X can't be 0") and the greatest legally
   -- announceable now (Cast.affordableX, Activatable.affordableX; Cost.maximumX
-  -- for CR 101.1's card-stated ceiling).
+  -- for CR 101.1's card-stated ceiling), or Nothing where a mana ability costing
+  -- nothing pays for every value (CR 605.3a).
   --
   -- Advisory: the answer is filtered against neither. Announcing past what the
   -- player can pay is answered by CR 734.1's reversal of a failed CR 601.2h
   -- payment (#741); outside what the card permits, by the caller's own gate (CR
   -- 101.1, CR 101.2).
-  ChooseX :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> SlotName.SlotName -> Natural.Natural -> Natural.Natural -> Prompt XDecision.XDecision
+  ChooseX :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> SlotName.SlotName -> Natural.Natural -> Maybe Natural.Natural -> Prompt XDecision.XDecision
   -- | CR 702.42a: whether the modal spell is entwined, before ChooseModes; the
   -- Cost is what entwining adds (CR 601.2f).
   ChooseEntwine :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Cost Keyword.Keyword -> Prompt EntwineDecision.EntwineDecision

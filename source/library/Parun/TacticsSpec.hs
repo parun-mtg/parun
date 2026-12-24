@@ -15,6 +15,7 @@ import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Play.Tactics as Tactics
 import qualified Parun.Registry as Registry
@@ -30,6 +31,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Seat as Seat
 import qualified Parun.Types.Staged as Staged
+import qualified Parun.Types.XDecision as XDecision
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry =
@@ -85,6 +87,13 @@ spec s registry =
       Spec.assertEqWith s "the Forest" (discarding flooded) (Just (take 1 (drop 1 (snd flooded))))
       screwed <- holding s registry ["Forest"] ["Grizzly Bears", "Forest", "Craw Wurm"]
       Spec.assertEqWith s "the Craw Wurm" (discarding screwed) (Just (drop 2 (snd screwed)))
+
+    Spec.it s "CR 601.2b an X with no greatest value is as much as any player has life" $ do
+      (gs, mine, _) <- facing s registry ["Walking Ballista"] [] (12, 17)
+      ballista <- maybe (Spec.assertFailure s "no Ballista") pure (Maybe.listToMaybe mine)
+      let asking greatest = Tactics.judged (Asked.MkAsked [] gs (Prompt.ChooseX (Decider.MkDecider S.alice) S.alice ballista Binding.variableX 0 greatest))
+      Spec.assertEqWith s "no greatest" (asking Nothing) (Just (XDecision.Announces 17))
+      Spec.assertEqWith s "a greatest of 3" (asking (Just 3)) (Just (XDecision.Announces 3))
 
     Spec.it s "CR 701.22a a scry keeps a land with two and bottoms it with six, CR 701.21a a sacrifice gives up the creature worth least" $ do
       short <- holding s registry ["Forest"] ["Forest", "Craw Wurm"]

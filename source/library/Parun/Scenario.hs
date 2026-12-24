@@ -1584,7 +1584,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.ChooseRerolledDie _ _ _ objects -> Foldable.all (\y -> Foldable.elem y objects) chosen
   Prompt.Type.ChooseSearchZones _ _ places -> Foldable.all (\y -> Set.member y places) chosen
   Prompt.Type.ChooseX _ _ _ _ least greatest -> case chosen of
-    XDecision.Announces x -> least <= x && x <= greatest
+    XDecision.Announces x -> least <= x && Foldable.all (x <=) greatest
     XDecision.Withdraws -> True
   Prompt.Type.ChooseLearn _ _ _ modes -> Foldable.all (\y -> Foldable.elem y modes) chosen
   Prompt.Type.ChooseSplice _ _ _ offers -> Foldable.all (\y -> Foldable.elem y (fmap fst offers)) chosen
@@ -2000,7 +2000,7 @@ answerActionChoice key verb choices asked =
             Just x
               -- A refused move's out-of-range X goes to the engine, whose
               -- CR 101.1 gate and CR 601.2 reversal are what reverse it.
-              | (minimumX <= x && x <= maximumX) || Maybe.isJust undoing -> do
+              | (minimumX <= x && Foldable.all (x <=) maximumX) || Maybe.isJust undoing -> do
                   updateChoices (\current -> current {Choices.x = Nothing})
                   pure (XDecision.Announces x)
             _ -> unexpected

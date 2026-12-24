@@ -21,6 +21,7 @@ import qualified Data.Text as Text
 import qualified Data.Word as Word
 import qualified GHC.Stack as Stack
 import qualified Numeric.Natural as Natural
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Driver as Driver
 import qualified Parun.Engine.Engine as Engine
@@ -150,6 +151,7 @@ import qualified Parun.Types.TotalPowerAct as TotalPowerAct
 import qualified Parun.Types.TriggerEntry as TriggerEntry
 import qualified Parun.Types.TriggerSource as TriggerSource
 import qualified Parun.Types.WordFamily as WordFamily
+import qualified Parun.Types.XDecision as XDecision
 import qualified Parun.Types.Zone as Zone
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
@@ -441,6 +443,12 @@ spec s registry = Spec.describe s "Bot" $ do
 
   Spec.it s "guesses either way" $ do
     Spec.assertEqWith s "guesses" (drawn (Prompt.ChooseGuess decider S.alice oid (Filter.And []))) (Set.fromList [GuessAnswer.Holds, GuessAnswer.DoesNotHold])
+
+  -- CR 601.2b: an X with no greatest value is the least or one more.
+  Spec.it s "announces any X in range" $ do
+    let announced greatest = drawn (Prompt.ChooseX decider S.alice oid Binding.variableX 2 greatest)
+    Spec.assertEqWith s "bounded" (announced (Just 4)) (Set.fromList (fmap XDecision.Announces [2 .. 4]))
+    Spec.assertEqWith s "unbounded" (announced Nothing) (Set.fromList (fmap XDecision.Announces [2, 3]))
 
   -- CR 107.1c: a bounded number is any from its floor to its bound; an
   -- unbounded bid tops the high bid by one or declines.

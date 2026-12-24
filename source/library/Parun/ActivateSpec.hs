@@ -1036,7 +1036,7 @@ withdrawsAtX p = case p of
 -- WITH it is what proves the bound is payable rather than merely reported.
 answerAtBound :: PlayerId.PlayerId -> Prompt.Prompt r -> State.State [Natural.Natural] r
 answerAtBound who p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> do
+  Prompt.ChooseX _ _ _ _ _ (Just bound) -> do
     State.modify' (\seen -> seen <> [bound])
     pure (XDecision.Announces bound)
   _ -> pure (aimAt who p)
@@ -1045,7 +1045,7 @@ answerAtBound who p = case p of
 -- construction, whatever the board is.
 answerAboveBound :: PlayerId.PlayerId -> Prompt.Prompt r -> r
 answerAboveBound who p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> XDecision.Announces (bound + 1)
+  Prompt.ChooseX _ _ _ _ _ (Just bound) -> XDecision.Announces (bound + 1)
   _ -> aimAt who p
 
 -- answerAtBound and answerAboveBound in one, COUNTING the CR 601.2c target
@@ -1055,7 +1055,7 @@ answerAboveBound who p = case p of
 -- one reversed earlier.
 answerAtBoundOffsetCounting :: Natural.Natural -> PlayerId.PlayerId -> Prompt.Prompt r -> State.State Int r
 answerAtBoundOffsetCounting offset who p = case p of
-  Prompt.ChooseX _ _ _ _ _ bound -> pure (XDecision.Announces (bound + offset))
+  Prompt.ChooseX _ _ _ _ _ (Just bound) -> pure (XDecision.Announces (bound + offset))
   Prompt.ChooseTargets {} -> do
     State.modify' (+ 1)
     pure (aimAt who p)

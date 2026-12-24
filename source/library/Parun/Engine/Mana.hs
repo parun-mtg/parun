@@ -120,6 +120,7 @@ import qualified Parun.Types.PaymentSubject as PaymentSubject
 import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
+import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -1443,11 +1444,15 @@ mayTakeRoute controls pid oid gs activator
 -- types are what the mana must BE, not what it may be spent as, since CR
 -- 609.4b's spend-as-though leaves what was actually spent unchanged.
 -- docs/decisions/whether-spend-as-though-reaches-a-spend-only-on-x-restriction.md.
+--
+-- ENDLESS is the fifth, set by ManaSymbol.Endless alone: any number of this
+-- demand at once, which only `sourceEndless`'s mana serves (`owedPast`).
 data Demand = MkDemand
   { demandTypes :: Set.Set ManaType.ManaType,
     demandTags :: Set.Set ProductionTag.ProductionTag,
     demandGeneric :: Bool,
-    demandActual :: Bool
+    demandActual :: Bool,
+    demandEndless :: Bool
   }
   deriving (Eq, Ord, Show)
 
@@ -1515,6 +1520,7 @@ serves supply demand =
   Foldable.all (not . Set.disjoint (demandTypes demand)) (if demandActual demand then madeWays supply else supplyTypes supply)
     && Set.isSubsetOf (demandTags demand) (supplyTags supply)
     && (supplyGeneric supply || not (demandGeneric demand))
+    && not (demandEndless demand)
 
 -- `supplyMade`, one set for each pick another player has (`supplyTypes`'s
 -- shape).
@@ -1786,7 +1792,7 @@ rewriteSupply clauses supply = case clauses of
 -- TYPED symbol but CR 107.4h's {S}. A symbol demanding no particular mana
 -- (Generic, and either symbol's second way) builds no demand at all.
 ofTypes :: Set.Set ManaType.ManaType -> Demand
-ofTypes types = MkDemand {demandTypes = types, demandTags = Set.empty, demandGeneric = False, demandActual = False}
+ofTypes types = MkDemand {demandTypes = types, demandTags = Set.empty, demandGeneric = False, demandActual = False, demandEndless = False}
 
 -- A GENERIC symbol of a SOURCE's own activation cost, said as a demand: CR
 -- 106.1b's six types and no tag, so any supply's TYPE serves it, though not
@@ -1951,6 +1957,12 @@ waysOf symbol = case symbol of
   -- CR 601.2h / 609.4b: generic mana, which only mana actually of these types
   -- pays.
   ManaSymbol.ConfinedX types -> [(Just (ofTypes types) {demandGeneric = True, demandActual = True}, 0, 0)]
+  -- Any number of the symbol: each way one mana of it goes, marked. Life pays
+  -- for no endless number of anything (CR 119.4).
+  ManaSymbol.Endless each -> do
+    (demand, generic, life) <- waysOf (if each == ManaSymbol.Variable then ManaSymbol.Generic 1 else each)
+    Monad.guard (life == 0)
+    pure (fmap (\one -> one {demandEndless = True}) (if generic > 0 then Just anyTypeDemand else demand), 0, 0)
 
 -- CR 601.2b's "nonhybrid equivalent cost", enumerated: every way the whole cost
 -- resolves into typed demands, an amount of generic mana and an amount of life,
@@ -2732,7 +2744,9 @@ canPayCommittingGiven subject stated costClauses sources pcs pid committed commi
       spending = spendingWithLife colors stated
       ways = resolutions spending cost
       (owing, free) = List.partition (paysLife committed) ways
-      plainly swept asked = not (Foldable.null asked) && plainPayable subject costClauses swept pid committed committedEnergy committedCounters claimed cost asked gs
+      plainly swept asked =
+        let left = Maybe.mapMaybe (owedPast (admitsUnder subject cost pid gs) costClauses swept) asked
+         in not (Foldable.null left) && plainPayable subject costClauses swept pid committed committedEnergy committedCounters claimed cost left gs
       payable
         | committed > 0 && PlayerEffect.prohibitsPayingLife subject pid gs = False
         | Foldable.any demandsNothing ways = activatingNothing pid committed committedEnergy committedCounters claimed gs
@@ -2810,7 +2824,7 @@ plainSupplies clauses oid routes =
 -- walk's answer.
 --
 -- `costClauses` is costClausesFor's answer for the subject on `gs`, and `ways`
--- the resolutions of `cost` asked about.
+-- what `owedPast` leaves of the resolutions of `cost` asked about.
 plainPayable :: PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> GameState.GameState -> Bool
 plainPayable subject costClauses swept pid committed committedEnergy committedCounters claimed cost ways gs =
   let clauses = sourceClauses swept
@@ -2920,6 +2934,9 @@ ceilingOf clauses lifeForMana supplies atTwo = do
 -- decides nothing past it. Parun.ManaSpec's "mana ceiling" group pins this to
 -- the walk's answer.
 --
+-- Mana without an end (`sourceEndless`) is no part of the ceiling: what it pays
+-- is off each resolution first, its own restriction dropped too.
+--
 -- `costClauses` is costClausesFor's answer for the subject on `gs`.
 ceilingAdmits :: ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> PlayerId.PlayerId -> ManaCost.ManaCost -> GameState.GameState -> Bool
 ceilingAdmits spending costClauses swept pid cost gs =
@@ -2968,9 +2985,9 @@ ceilingAdmits spending costClauses swept pid cost gs =
               | converted subset = not (Foldable.null unbounded) || demandedIn subset <= made
               | otherwise = demandedIn subset <= couldServe subset
          in Foldable.all met (List.subsequences (Set.toList (Set.fromList wanted_)))
-   in case sourceCeiling swept of
-        Nothing -> True
-        Just ceiling_ -> Foldable.any (reachable ceiling_) (resolutions spending cost)
+      owed = Maybe.mapMaybe (owedPast (const True) costClauses swept) (resolutions spending cost)
+   in Foldable.any (maybe (const True) reachable (sourceCeiling swept)) owed
+        || Foldable.any (\(_, after) -> ceilingAdmits spending costClauses after pid cost gs) (sourceBursts swept)
 
 -- CR 118.3 asked of the board activating no mana ability: the claims, the
 -- counters, CR 107.14's energy and CR 119.4's life the rest of the cost spends,
@@ -3637,19 +3654,53 @@ sourceOptions clauses admitting contends board demanded needs supplies =
    in fmap (\group@((_, _, _, _, lender), _) -> (lender, case ListUtils.nubOrd (optionsFor group) of [] -> [none]; some -> some)) groups
 
 -- The count of an ability whose cost only its mana limits (Orochi Leafcaller's
--- {G}): a conversion's (`converts`), or cut by repeatsWithin to what a payment
--- could use.
+-- {G}): one costing nothing (`endless`), a conversion's (`converts`), or cut by
+-- repeatsWithin to what a payment could use.
 --
 -- No payment reaches it: the walk lists a cost's demands one by one.
 unlimitedRepeats :: Natural.Type.Natural
 unlimitedRepeats = 2 ^ (32 :: Natural.Type.Natural)
 
--- The count of an ability whose whole cost comes to nothing. Finite, since the
--- mana it makes is not: the search for the greatest payable X ends on a cost no
--- supply reaches (Cost.greatestPayableX). More activations than this in one
--- payment are not implemented (#14383).
-freeRepeats :: Natural.Type.Natural
-freeRepeats = 64
+-- CR 605.3a: whether a route can be activated any number of times for nothing
+-- at all (Skyshroud Elf's "{1}: Add {R} or {W}" a land's beside Blossoming
+-- Tortoise), so that its mana has no end.
+endless :: (Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations) -> Bool
+endless (activations, yield, _, own) =
+  let unspent each =
+        Activations.times each == unlimitedRepeats
+          && costsNoMana each
+          && Foldable.null (Activations.claims each)
+          && Activations.life each == 0
+          && Activations.harms each == 0
+          && Activations.energy each == 0
+          && Foldable.null (Activations.takes each)
+          && Activations.counters each == 0
+   in unspent activations && unspent own && Map.null (yieldDoubling yield) && Maybe.isNothing (yieldX yield)
+
+-- Could an activation be charged no mana, the payer picking among its totals?
+costsNoMana :: Activations.Activations -> Bool
+costsNoMana activations = Foldable.null (Activations.charges activations) || Foldable.any (Foldable.null . ManaCost.unwrap) (Activations.charges activations)
+
+-- Mana without an end as supplies, each paying any number of the demands it
+-- serves (`servesEndlessly`): these units, as `clauses` let them be spent.
+endlessSupplies :: [SpendManaAsThough.SpendManaAsThough] -> [ManaUnit.ManaUnit] -> [Supply]
+endlessSupplies clauses = fmap (rewriteSupply clauses . supplyOf (const Set.empty))
+
+-- `serves` for such a supply, which a demand for any number of mana takes too.
+servesEndlessly :: Supply -> Demand -> Bool
+servesEndlessly supply demand = serves supply demand {demandEndless = False}
+
+-- What one way to pay a cost still asks of the rest of the board once the mana
+-- without an end, of what `admits` allows, has paid all it can: that mana can
+-- all be made before any other ability is activated (CR 605.3a), so nothing is
+-- lost by it. Nothing where it leaves a demand for any number of mana, which
+-- nothing else pays. `costClauses` is costClausesFor's answer for the payment.
+owedPast :: (ManaUnit.ManaUnit -> Bool) -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> ([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Maybe ([Demand], Natural.Type.Natural, Natural.Type.Natural)
+owedPast admits costClauses swept (demands, generic, life) =
+  let supplies = fmap (rewriteSupply costClauses) (endlessSupplies (sourceClauses swept) (filter admits (sourceEndless swept)))
+      paid demand = Foldable.any (\supply -> servesEndlessly supply demand) supplies
+      left = filter (not . paid) demands
+   in if Foldable.any demandEndless left then Nothing else Just (left, if generic > 0 && paid anyTypeDemand then 0 else generic, life)
 
 -- Whether a route is a CONVERSION: limited by nothing but the one mana it eats,
 -- and adding one (Skyshroud Elf's "{1}: Add {R} or {W}"). Activated any number
@@ -4025,7 +4076,10 @@ data Sources = MkSources
     sourceWatch :: Watch,
     -- Each of `sourceIds`' supplies at X = 0, in the same order.
     sourceSupplies :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
-    -- One of them measured again, at every announced X up to this.
+    -- Each of `sourceIds`' routes, those in none of the lists here
+    -- (`sourceEndless`, `sourceBursts`) among them: all a source could make.
+    sourceRoutes :: [[(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)]],
+    -- One of `sourceSupplies` measured again, at every announced X up to this.
     sourceSuppliesAt :: Natural.Type.Natural -> ObjectId.ObjectId -> [(Activations.Activations, Yield, ManaCost.ManaCost, Activations.Activations)],
     sourceClauses :: [SpendManaAsThough.SpendManaAsThough],
     -- PlayerEffect.spendManaAsThoughActivating of the board: the clauses about
@@ -4046,6 +4100,16 @@ data Sources = MkSources
     sourcePlainTotal :: Map.Map Supply Natural.Type.Natural,
     -- The board's ceilingOf: what ceilingAdmits reads in place of the walk.
     sourceCeiling :: Maybe Ceiling,
+    -- CR 605.3a: the mana made any number of times for nothing (`endless`),
+    -- one unit for each it could be made as. The routes making it are in none
+    -- of the lists above but `sourceRoutes`, and what it pays of another route's cost is off that
+    -- route's charges there.
+    sourceEndless :: [ManaUnit.ManaUnit],
+    -- One activation of each route announcing an X that mana could pay
+    -- (Wizard's Rockets), what it spends beside the sources once its mana has
+    -- no end either. Its routes are in none of the lists above but
+    -- `sourceRoutes`.
+    sourceBursts :: [(Activations.Activations, Sources)],
     -- How `sourceSupplies` counts the life an ability's effects take.
     sourceReckons :: Reckoning,
     -- The same sources with that life counted as paid, what a cost paid with
@@ -4138,7 +4202,6 @@ turnsOf affords restricted takeable_ oid tapping untapping =
             limits =
               [Activations.turned tapped, Activations.turned untapped]
                 <> (if Foldable.null claims then [] else [Claim.repeats claims])
-                <> (if Foldable.null (ManaCost.unwrap charge) then [freeRepeats] else [])
             activations =
               tapped
                 { Activations.times = Foldable.foldl' min unlimitedRepeats limits,
@@ -4174,7 +4237,8 @@ foreseen act gs = case State.runStateT act gs of
   Program.Then _ _ -> Nothing
 
 -- The boards paying one of these totals of a mana ability of `oid`'s, lent by
--- `lender`, out of the mana in the pool alone, and with no life (CR 602.2b).
+-- `lender`, out of the mana in the pool and what `sourceEndless` makes alone,
+-- and with no life (CR 602.2b).
 paidFromPool :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> Sources -> [ManaCost.ManaCost] -> PlayerId.PlayerId -> GameState.GameState -> [GameState.GameState]
 paidFromPool oid lender swept charges pid gs =
   let clauses = sourceClauses swept <> sourceActivating swept oid lender
@@ -4185,7 +4249,7 @@ paidFromPool oid lender swept charges pid gs =
         Monad.guard (admits unit && serves (rewriteSupply clauses (supplyOf (const Set.empty) unit)) demand)
         pure (List.delete unit pool)
    in do
-        (demands, generic, life) <- eatenWays charges
+        (demands, generic, life) <- Maybe.mapMaybe (owedPast admits clauses swept) (eatenWays charges)
         Monad.guard (life == 0)
         fmap (\pool -> setPool pid (Mana.MkMana pool) gs) (Foldable.foldl' pay [List.sort (Production.unitsOf (Game.poolOf pid gs))] (demands <> List.genericReplicate generic anyTypeDemand))
 
@@ -4423,15 +4487,63 @@ supplySourcesGiven capacity grants pcs off pid gs =
                       lessens candidate = exceeds standing (outputOf (offeredOn (Entry.endLapsed (Leave.leaveTheGame gs gs candidate)) oid))
                   pure (oid, Set.filter lessens (Set.delete oid taken))
               )
-      build reckons raw =
-        let supplies = fmap (reckoned reckons) raw
+      -- What the life `pid` has bounds the count of a route costing them only
+      -- some of it as it resolves.
+      held (activations, yield, manaCost, own) =
+        let most = 1 + maybe 0 (Integer.toNaturalSaturating . Player.life) (Map.lookup pid (GameState.players gs))
+            limited each = if eatsMana each || Activations.times each /= unlimitedRepeats then each else each {Activations.times = most}
+         in (limited activations, yield, manaCost, limited own)
+      -- A route with what these units, had without end, pay taken off its
+      -- charges (CR 602.2b). One then charged nothing can go ahead of whatever
+      -- takes what its mana counts on (Activations.needs).
+      lessened units oid route@(activations, yield, manaCost, own)
+        | Set.null units || Foldable.null (Foldable.concatMap ManaCost.unwrap (everyCharge activations <> everyCharge own)) = route
+        | otherwise =
+            let narrowing = if announces route then ManaNarrowing.none {ManaNarrowing.announcedCost = manaCost} else ManaNarrowing.none
+                admitted = filter (admitsUnder (PaymentSubject.Activating oid AbilityKind.ManaAbility Nothing Nothing narrowing) (ManaCost.MkManaCost []) pid gs) (Set.toList units)
+                offered = endlessSupplies (clauses <> PlayerEffect.spendManaAsThoughActivating rows pid oid (yieldLender yield) gs) admitted
+                paid demand = Foldable.any (\supply -> servesEndlessly supply demand) offered
+                paidSymbol symbol = Foldable.any (\(demand, generic, life) -> life == 0 && Foldable.all paid demand && (generic == 0 || paid anyTypeDemand)) (waysOf symbol)
+                less = ListUtils.nubOrd . fmap (ManaCost.MkManaCost . filter (not . paidSymbol) . ManaCost.unwrap)
+                lessen each =
+                  let left = each {Activations.charges = less (Activations.charges each), Activations.chargesNext = less (Activations.chargesNext each)}
+                   in if costsNoMana left then left {Activations.charges = [ManaCost.MkManaCost []], Activations.chargesNext = [], Activations.needs = Set.empty} else left
+             in (lessen activations, yield, manaCost, lessen own)
+      announces (_, yield, _, _) = Maybe.isJust (yieldX yield)
+      burstOf oid (_, yield, manaCost, _) = (oid, yieldLender yield, manaCost)
+      unitsMade (_, yield, _, _) = Set.fromList (Production.unitsOf (yieldMana yield))
+      -- All the mana without an end, `units` among it: what some pays for can
+      -- leave another ability costing nothing.
+      endlessFrom units routes =
+        let made = Set.union units (Set.unions (Foldable.concat (zipWith (\oid -> fmap unitsMade . filter endless . fmap (lessened units oid)) ids routes)))
+         in if made == units then units else endlessFrom made routes
+      build = buildWith Set.empty Set.empty
+      -- `floating` is mana without an end that `spent`, each a route announcing
+      -- an X activated once, has made.
+      buildWith floating spent reckons raw =
+        let unspent oid = filter (\route -> not (announces route && Set.member (burstOf oid route) spent)) . reckoned reckons
+            units = endlessFrom floating (zipWith unspent ids raw)
+            -- The routes one activation of which makes as much as its X, paid
+            -- with mana that has no end.
+            bursts =
+              if Set.null units
+                then Map.empty
+                else Map.fromListWith Set.union $ do
+                  (oid, routes) <- zip ids raw
+                  Monad.guard (Foldable.any announces routes)
+                  route@(activations, yield, _, own) <- fmap (lessened units oid) (unspent oid (suppliesAt 1 oid))
+                  Monad.guard (yieldX yield == Just 1 && Foldable.all (\each -> costsNoMana each && Activations.times each > 0) [activations, own])
+                  pure ((burstOf oid route, own), unitsMade route)
+            burstable = Set.map fst (Map.keysSet bursts)
+            settled oid = fmap held . filter (\route -> not (endless route || announces route && Set.member (burstOf oid route) burstable)) . fmap (lessened units oid) . unspent oid
+            supplies = zipWith settled ids raw
             harmful = Foldable.any ((> 0) . Activations.harms) (eachRow raw)
             harmless (activations, _, _, own) = Activations.harms activations == 0 && Activations.harms own == 0
             plain =
               Map.fromList
                 ( do
-                    (oid, routes) <- zip ids (if reckons == Forgotten then supplies else fmap (filter harmless) raw)
-                    Just offered <- [plainSupplies clauses oid (reckoned reckons routes)]
+                    (oid, routes) <- zip ids (if reckons == Forgotten then supplies else zipWith (\oid -> settled oid . filter harmless) ids raw)
+                    Just offered <- [plainSupplies clauses oid routes]
                     pure (oid, offered)
                 )
          in MkSources
@@ -4439,7 +4551,8 @@ supplySourcesGiven capacity grants pcs off pid gs =
                 sourceCapacity = capacity,
                 sourceWatch = sweepWatch sweep,
                 sourceSupplies = supplies,
-                sourceSuppliesAt = suppliesAt,
+                sourceRoutes = zipWith unspent ids raw,
+                sourceSuppliesAt = \limit oid -> settled oid (suppliesAt limit oid),
                 sourceClauses = clauses,
                 sourceActivating = \oid lender -> PlayerEffect.spendManaAsThoughActivating rows pid oid lender gs,
                 sourcePlain = plain,
@@ -4449,11 +4562,16 @@ supplySourcesGiven capacity grants pcs off pid gs =
                     clauses
                     lifeForMana
                     supplies
-                    (fmap (reckoned reckons . suppliesAt 2 . fst) (filter (\(_, routes) -> Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
+                    (fmap ((\oid -> settled oid (suppliesAt 2 oid)) . fst) (filter (\(_, routes) -> Foldable.any (\(_, yield, _, _) -> Maybe.isJust (yieldX yield)) routes) (zip ids supplies))),
+                sourceEndless = Set.toList units,
+                sourceBursts = do
+                  ((key, own), made) <- Map.toList bursts
+                  Monad.guard (not (Set.isSubsetOf made units))
+                  pure (own, buildWith (Set.union units made) (Set.insert key spent) reckons raw),
                 sourceReckons = reckons,
-                sourceTold = build Paid raw,
-                sourceDrained = if harmful && Foldable.any eatsBoth (eachRow raw) then build Kept raw else build reckons raw,
-                sourceDecided = fmap (build reckons) (picks raw),
+                sourceTold = buildWith floating spent Paid raw,
+                sourceDrained = buildWith floating spent (if harmful && Foldable.any eatsBoth (eachRow raw) then Kept else reckons) raw,
+                sourceDecided = fmap (buildWith floating spent reckons) (picks raw),
                 sourceReading = reading,
                 sourceGaining = gaining,
                 sourcePayingLife = payingLife || not (Set.null colors) || not (Foldable.null lifeForMana),
@@ -4506,22 +4624,32 @@ supplySourcesGiven capacity grants pcs off pid gs =
 payableResolutionsGiven :: PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
 payableResolutionsGiven subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
   let ways = resolutions spending cost
-      asking asked sources = if Foldable.any asked ways then payableKeeping asked subject spending costClauses sources pcs pid committed committedEnergy committedCounters claimed cost gs else []
+      asking asked sources =
+        let left = do
+              way <- filter asked ways
+              owed <- Maybe.maybeToList (owedPast (admitsUnder subject cost pid gs) costClauses sources way)
+              pure (way, owed)
+            found = if Foldable.null left then [] else payableKeeping (ListUtils.nubOrd (fmap snd left)) subject costClauses sources pcs pid committed committedEnergy committedCounters claimed cost gs
+         in fmap fst (filter (\(_, owed) -> Foldable.elem owed found) left)
       owing = asking (paysLife committed) (sourceTold swept)
       free = asking (not . paysLife committed) (sourceDrained swept)
-   in filter (\way -> Foldable.elem way (if paysLife committed way then owing else free)) ways
+      -- CR 601.2b / 602.2b: with one activation of a route announcing any X
+      -- (`sourceBursts`), what that spends held beside the cost's own parts.
+      bursting = Foldable.concatMap (\(own, after) -> payableResolutionsGiven subject spending costClauses after pcs pid (committed + Activations.life own + Activations.harms own) (committedEnergy + Activations.energy own) (committedCounters <> Activations.takes own) (claimed <> Activations.claims own) cost gs) (sourceBursts swept)
+   in filter (\way -> Foldable.elem way (if paysLife committed way then owing else free) || Foldable.elem way bursting) ways
 
--- The same resolutions among those `sought`, the sources read as they are: the
--- caller says how the life their effects take is counted.
-payableKeeping :: (([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Bool) -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableKeeping sought subject spending costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
-  let walk = payableSparing sought False subject spending costClauses swept pcs pid committed committedEnergy
+-- The ones payable of these ways to pay the cost, each what `owedPast` left of
+-- one, the sources read as they are: the caller says how the life their effects
+-- take is counted.
+payableKeeping :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableKeeping asked subject costClauses swept pcs pid committed committedEnergy committedCounters claimed cost gs =
+  let walk = payableSparing asked False subject costClauses swept pcs pid committed committedEnergy
       keeping (kept, lost) = walk kept (losingCounters lost committedCounters) (losing lost claimed) cost gs
    in case keepings swept committedCounters claimed of
         [(kept, lost)] | Set.null kept, Set.null lost -> walk kept committedCounters claimed cost gs
         choices ->
           let found = fmap keeping choices
-           in filter (\resolution -> Foldable.any (Foldable.elem resolution) found) (resolutions spending cost)
+           in filter (\resolution -> Foldable.any (Foldable.elem resolution) found) asked
 
 -- The cost's claims with `lost` gone before it is paid: nothing but a removal
 -- is paid with what has left (CR 118.3), and those contend with the mana
@@ -4644,8 +4772,8 @@ keepings swept committedCounters claimed =
 -- The walk with `reserved` out of every mana ability's reach (`keepings`).
 -- `loosely`, a source taking objects for no mana may take them once it has left
 -- itself: a relaxation, which refuses nothing the walk would not.
-payableSparing :: (([Demand], Natural.Type.Natural, Natural.Type.Natural) -> Bool) -> Bool -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Set.Set ObjectId.ObjectId -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
-payableSparing sought loosely subject spending costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs =
+payableSparing :: [([Demand], Natural.Type.Natural, Natural.Type.Natural)] -> Bool -> PaymentSubject.PaymentSubject -> [SpendManaAsThough.SpendManaAsThough] -> Sources -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> PlayerId.PlayerId -> Natural.Type.Natural -> Natural.Type.Natural -> Set.Set ObjectId.ObjectId -> [CounterClaim.CounterClaim Keyword.Keyword] -> [Claim.Type.Claim] -> ManaCost.ManaCost -> GameState.GameState -> [([Demand], Natural.Type.Natural, Natural.Type.Natural)]
+payableSparing costResolutions loosely subject costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs =
   let swept = unspared {sourceSupplies = fmap (sparingKept reserved) (sourceSupplies unspared)}
       sources = sourceIds swept
       -- EVERY payment a board can hold, and not just the one this walk is for:
@@ -4878,7 +5006,7 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
       -- resolution, and each mana-eating group's largest taken as often as it
       -- can be. With the types its typed demands name, this is what bounds an
       -- exclusive group (sourceOptions).
-      costResolutions = resolutions spending cost
+      --
       -- A route announcing an X eats what it is charged at any X it is priced
       -- at.
       eatingOf per =
@@ -5950,9 +6078,9 @@ payableSparing sought loosely subject spending costClauses unspared pcs pid comm
       -- Two cheaper walks settle most costs, their orders being far the fewer:
       -- one with none of the sources at risk for what they take themselves ever
       -- taken, whose every payment is one here; and the relaxation (`loosely`).
-      simply = if Set.null takersAtRisk then [] else payableSparing sought False subject spending costClauses unspared pcs pid committed committedEnergy (Set.union reserved takersAtRisk) committedCounters claimed cost gs
-      possibly = if Set.null takersAtRisk then costResolutions else payableSparing sought True subject spending costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs
-   in filter (\resolution -> sought resolution && (Foldable.elem resolution simply || Foldable.elem resolution possibly && payable resolution)) costResolutions
+      simply = if Set.null takersAtRisk then [] else payableSparing costResolutions False subject costClauses unspared pcs pid committed committedEnergy (Set.union reserved takersAtRisk) committedCounters claimed cost gs
+      possibly = if Set.null takersAtRisk then costResolutions else payableSparing costResolutions True subject costClauses unspared pcs pid committed committedEnergy reserved committedCounters claimed cost gs
+   in filter (\resolution -> Foldable.elem resolution simply || Foldable.elem resolution possibly && payable resolution) costResolutions
 
 -- Whether some resolution of this cost pays life, which is the one thing
 -- `spend`'s and `plan`'s budget gates: where none does, every budget answers

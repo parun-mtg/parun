@@ -92,7 +92,8 @@ judged asked =
           Prompt.ChooseCardInGraveyard _ pid _ candidates _ -> Just (prized pid candidates gs)
           Prompt.ChooseCardFromAmong _ pid _ candidates -> Just (prized pid candidates gs)
           Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
-          Prompt.ChooseX _ _ oid _ _ greatest | paidInMana oid gs -> Just (XDecision.Announces greatest)
+          -- With no greatest, as much as any player has life.
+          Prompt.ChooseX _ _ oid _ least greatest | paidInMana oid gs -> Just (XDecision.Announces (Maybe.fromMaybe (Foldable.foldl' max least (fmap (Integer.toNaturalSaturating . Player.life) (GameState.players gs))) greatest))
           Prompt.OrderTriggers _ _ entries -> Just (resolving entries)
           Prompt.OrderCostComponents _ _ parts -> Just (movingLast (fmap snd parts))
           _ -> Nothing

@@ -88,5 +88,11 @@ spec s = Spec.describe s "Parun.Codec.ManaSymbol" $ do
       ManaSymbol.codec
       (ManaSymbol.ConfinedX (Set.fromList [ManaType.Colored Color.Black, ManaType.Colored Color.Red]))
       " {\"type\":\"ConfinedX\",\"value\":[{\"type\":\"Colored\",\"value\":\"Black\"},{\"type\":\"Colored\",\"value\":\"Red\"}]} "
+  Spec.it s "Endless" $
+    CommonSpec.assertCodec
+      s
+      ManaSymbol.codec
+      (ManaSymbol.Endless (ManaSymbol.Generic 1))
+      " {\"type\":\"Endless\",\"value\":{\"type\":\"Generic\",\"value\":1}} "
   Spec.it s "has a schema" $
     CommonSpec.assertHasSchema s ManaSymbol.codec

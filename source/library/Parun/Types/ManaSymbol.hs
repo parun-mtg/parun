@@ -114,6 +114,13 @@ data ManaSymbol
     -- only by mana actually of one of these types, if any (Parun.Engine.Cost.splitX).
     --
     -- Unprinted: a printed cost never says this, so Parun.CardSpec's "no card
-    -- writes a confined X symbol" keeps it out of card data.
+    -- writes a confined X symbol, or an endless one" keeps it out of card data.
     ConfinedX (Set.Set ManaType.ManaType)
+  | -- | CR 118.3 / 605.3a: any number of this symbol, which only a mana ability
+    -- costing nothing pays (Parun.Engine.Mana.sourceEndless): what asks whether an
+    -- amount of mana has a greatest payable value.
+    --
+    -- Unprinted: a printed cost never says this, so Parun.CardSpec's "no card
+    -- writes a confined X symbol, or an endless one" keeps it out of card data.
+    Endless ManaSymbol
   deriving (Eq, Ord, Show)

@@ -529,6 +529,7 @@ rewriteXConfinement pairs confinement = case confinement of
     ManaSymbol.Snow -> symbol
     ManaSymbol.Variable -> symbol
     ManaSymbol.ConfinedX _ -> symbol
+    ManaSymbol.Endless _ -> symbol
 
 -- A whole static ability under CR 612.1, for the defined-card walk above. A
 -- permanent's own statics are reached piecemeal instead, being read per layer.

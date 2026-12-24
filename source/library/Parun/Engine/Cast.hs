@@ -1108,8 +1108,8 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
           pure (aimingsOf (slotsOf trimmed chosen))
      in (ListUtils.nubOrd (Foldable.concatMap fst walks), Foldable.any snd walks)
 
--- CR 601.2b: the greatest value of X this player could actually pay for, which is
--- what Prompt.ChooseX carries -- measured on the cost the cast is measuring, with
+-- CR 601.2b: the greatest value of X this player could actually pay for, or
+-- Nothing where they could for any, which is what Prompt.ChooseX carries -- measured on the cost the cast is measuring, with
 -- the same predicate castability was gated on.
 --
 -- Advisory, and nothing here clamps: see Prompt.ChooseX for why announcing past
@@ -1132,8 +1132,9 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 --     past the mana values they name, which `pricedXs` runs past; and only
 --     Mana.canPay's leftover comparison reads the generic count -- on the
 --     demanding side of a >= whose supply side X cannot move, and which the
---     finite supplies must eventually fail. The one adjustment that DOES read the cost is a CostScale, and it
---     reads only CR 107.4a's coloured mana symbols: substituting X writes
+--     supplies must eventually fail, but where one has no end
+--     (Cost.endlessX). The one adjustment that DOES read the cost is a
+--     CostScale, and it reads only CR 107.4a's coloured mana symbols: substituting X writes
 --     generic mana, which carries no colour, so the count is the same at every
 --     X too.
 --
@@ -1172,32 +1173,37 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 -- criterion compares against it (Activatable.criterionReadsX), Nahiri's
 -- Sacrifice's being payable only at the mana values on the board. Those are the
 -- greatest payable X among `gateXs`.
-affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableX modes mCeiling extra spending narrowing pid oid gs cost =
   let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
       board = Snapshot.whole gs
       sources = castSources board effects pid gs
-      greatestOf = Maybe.fromMaybe 0 . Foldable.find payableAt . reverse
-      payableAt x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs cost
+      greatestOf = Maybe.fromMaybe 0 . Foldable.find (payableAt cost) . reverse
+      payableAt asked x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs asked
    in if readsAnnouncedX spell pid oid cost gs || Activatable.criterionReadsX cost || Cost.growthFeeds Binding.variableX (Cost.Type.components cost)
-        then greatestOf (gateXs boardReads pid oid gs cost)
+        then Just (greatestOf (gateXs boardReads pid oid gs cost))
         else Cost.greatestPayableX (greatestOf (pricedXs boardReads pid oid gs cost)) mCeiling payableAt cost
 
 -- CR 601.2b: the greatest amount of mana (Chorus of the Conclave) announceable
 -- under the slot, announced ahead of X: the greatest at any X a gate asks
--- (gateXs), each climbed in the amount alone, which only adds generic mana. Never
+-- (gateXs), each climbed in the amount alone, which only adds generic mana, or
+-- Nothing where any amount is payable (Cost.endlessX's question). Never
 -- through the cost's own {X}: a reduction reading X (Torgaar, Famine
 -- Incarnate's) would read the amount as X. The scenario
 -- cr-601-2b-chorus-of-the-conclave-s-amount-is-bounded-past-torgaar-s-dearer-least-x
 -- proves it.
-affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Natural.Type.Natural
+affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableAmount modes extra spending narrowing pid oid gs slot cost =
   let boardReads@(MkProposalReads _ _ effects) = proposalReads pid oid gs
       board = Snapshot.whole gs
       sources = castSources board effects pid gs
-      payableAt x n = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs (Cost.substituteCounts (Map.singleton slot n) cost)
+      payableWith symbols x n = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs (Cost.withManaBeside symbols (Cost.substituteCounts (Map.singleton slot n) cost))
+      payableAt = payableWith []
       climb x n = if payableAt x (n + 1) then climb x (n + 1) else n
-   in Foldable.maximum (0 : fmap (\x -> climb x 0) (filter (\x -> payableAt x 0) (gateXs boardReads pid oid gs cost)))
+      xs = filter (\x -> payableAt x 0) (gateXs boardReads pid oid gs cost)
+   in if Foldable.any (\x -> payableWith [ManaSymbol.Endless (ManaSymbol.Generic 1)] x 0) xs
+        then Nothing
+        else Just (Foldable.maximum (0 : fmap (\x -> climb x 0) xs))
 
 -- CR 118.8a: "Any number of additional costs may be applied to a spell as it's
 -- being cast", summed into the total by CR 601.2f. So a card printing two entwine
@@ -5607,7 +5613,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                     Just named -> do
                       let greatest
                             | Cost.paysManaAmount slot unannouncedCost = affordableAmount chosenModes chosenReductions chosenSpending chosenNarrowing pid sid gsCounting slot unannouncedCost
-                            | otherwise = Foldable.maximum (0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot)
+                            | otherwise = Just . Foldable.maximum $ 0 : countValues pid sid gsCounting (leastX (Just face) unannouncedCost) unannouncedCost slot
                       decision <- Game.choose (Prompt.ChooseX decider pid sid slot 0 greatest)
                       pure $ case decision of
                         XDecision.Announces n -> Just (Map.insert slot n named)

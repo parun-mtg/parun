@@ -239,6 +239,7 @@ import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaSpending as ManaSpending
+import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.MatchScope as MatchScope
 import qualified Parun.Types.Mill as Mill
@@ -6873,7 +6874,8 @@ gateAffordable resolving source controller legal payer gate gs =
 -- one seat names zero (CR 101.3), and so does a cap that will not evaluate
 -- (CR 107.2).
 --
--- The ascent ends because Parun.CardSpec's "CR 107.3f every triggered
+-- There is no greatest X where any is payable (Cost.endlessX). Otherwise the
+-- ascent ends because Parun.CardSpec's "CR 107.3f every triggered
 -- ability's resolution-time {X} is chosen, or inherited" keeps an X out of a
 -- gate whose cost prints none, so a larger X eventually outruns the board.
 --
@@ -6896,22 +6898,28 @@ chooseGateX resolving source controller legal gate = case PayGate.x gate of
                     context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
                     cap = maybe 0 Integer.toNaturalSaturating (Quantity.evaluateFor viewOf context gs resolving source quantity)
                  in takeWhile (<= cap)
-            most :: Natural.Type.Natural
-            most = List.genericLength (takeWhile payable (capped [1 ..]))
-        if most == 0
+            -- The gate with any number of its X's mana beside each cost of X.
+            unending = fmap (\costs -> (at (0 :: Natural.Type.Natural)) {PayGate.cost = CostChoice.MkCostChoice costs}) (NonEmpty.nonEmpty (Maybe.mapMaybe Cost.endlessX (Foldable.toList (CostChoice.unwrap (PayGate.cost gate)))))
+            most :: Maybe Natural.Type.Natural
+            most
+              | Maybe.isNothing upTo && Foldable.any (\each -> gateAffordable resolving source controller legal payer each gs) unending = Nothing
+              | otherwise = Just (List.genericLength (takeWhile payable (capped [1 ..])))
+        if most == Just 0
           then pure 0
-          else fmap (min most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least (Just most) Set.empty))
+          else fmap (\n -> maybe n (min n) most) (Game.choose (Prompt.ChooseNumber (Decide.deciderFor payer gs) payer resolving 0 NumberFloor.Least most Set.empty))
     State.modify' (bindAmountSlot resolving slot named)
   _ -> pure ()
 
 -- CR 118.3 for "pay any amount of mana" and "pay {1}{W} any number of times"
 -- (Effect.PayAny): the most units of `unit` `payer` can pay against the board
 -- as it stands, the greatest N whose manaUnitsCost Cost.canPayReading admits,
--- so the amount offered is one they can pay.
-mostManaPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaCost.ManaCost -> GameState.GameState -> Natural.Type.Natural
+-- so the amount offered is one they can pay; Nothing where it admits any number
+-- of them (ManaSymbol.Endless).
+mostManaPayable :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> ManaCost.ManaCost -> GameState.GameState -> Maybe Natural.Type.Natural
 mostManaPayable legal payer source unit gs =
-  let payable n = Cost.canPayReading legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source (manaUnitsCost unit n) gs
-   in List.genericLength (takeWhile payable [1 ..])
+  let payable cost = Cost.canPayReading legal (PaymentSubject.ForNeither Nothing ManaNarrowing.none) payer source cost gs
+      unending = manaUnitsCost (ManaCost.MkManaCost (fmap ManaSymbol.Endless (ManaCost.unwrap unit))) 1
+   in if payable unending then Nothing else Just (List.genericLength (takeWhile (payable . manaUnitsCost unit) [1 ..]))
 
 -- N units of PaidResource.Mana: the unit's mana cost N times (Cost.repeated),
 -- and nothing else.

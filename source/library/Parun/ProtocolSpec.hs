@@ -854,7 +854,7 @@ spec s registry = Spec.describe s "Protocol" $ do
     rockets <- S.printingOf s registry "Wizard's Rockets"
     let (oid, g1) = S.addPermanent rockets S.alice gs
         announcing = g1 {GameState.scratch = (GameState.scratch g1) {Scratch.keptFaceDown = Just Map.empty}}
-        prompt = Prompt.ChooseX (Decider.MkDecider S.alice) S.alice oid Binding.variableX 0 0
+        prompt = Prompt.ChooseX (Decider.MkDecider S.alice) S.alice oid Binding.variableX 0 (Just 0)
     Spec.assertEqWith s "a battlefield object's X" (fmap Question.withdraw (Protocol.questionOf announcing prompt)) (Just Nothing)
   Spec.it s "CR 734.1 no withdrawal is offered at a substitute its payment asks" $ do
     gs <- started s registry

@@ -8721,15 +8721,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     golem <- S.printingOf s registry "Emblazoned Golem"
     Spec.assertBool s (not (spendOnlyOnXWithoutX (S.combinedFace golem))) "Emblazoned Golem's restriction beside its kicker {X} is accepted"
   -- Unprinted: a cost holding a confined X's mana (ManaSymbol.ConfinedX),
-  -- which only Parun.Engine.Cost.splitX lays on a total cost.
-  Spec.it s "no card writes a confined X symbol" $ do
-    let writes = (> 0) . surveyedAtoms (Text.pack "ConfinedX")
-    Spec.assertEqWith s "no card writes a confined X symbol" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any writes . snd) pool)) []
+  -- which only Parun.Engine.Cost.splitX lays on a total cost, or any number of a
+  -- symbol (ManaSymbol.Endless), which only a payability question asks.
+  Spec.it s "no card writes a confined X symbol, or an endless one" $ do
+    let writes surveyed = Foldable.any (\tag -> surveyedAtoms (Text.pack tag) surveyed > 0) ["ConfinedX", "Endless"]
+    Spec.assertEqWith s "no card writes a confined X symbol, or an endless one" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any writes . snd) pool)) []
     drain <- S.printingOf s registry "Drain Life"
     let face = S.combinedFace drain
-        doctored = face {Face.manaCost = Just (ManaCost.MkManaCost [ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black))])}
+        doctored symbol = face {Face.manaCost = Just (ManaCost.MkManaCost [symbol])}
     Spec.assertBool s (not (writes (survey face))) "the real Drain Life is accepted"
-    Spec.assertBool s (writes (survey doctored)) "its cost doctored to a confined X symbol is rejected"
+    Spec.assertBool s (writes (survey (doctored (ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black)))))) "its cost doctored to a confined X symbol is rejected"
+    Spec.assertBool s (writes (survey (doctored (ManaSymbol.Endless ManaSymbol.Variable)))) "and to an endless one"
   -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
   -- which would let the chosen player pay the confined X (CostAdjustments.costGenericOf).
   Spec.it s "no card has assist and spends only some mana on X" $ do

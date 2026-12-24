@@ -364,6 +364,8 @@ manaCost cost =
         -- A confined X's mana, by the types it may actually be (CR 601.2h), or X where
         -- no mana may pay it.
         ManaSymbol.ConfinedX types -> if Set.null types then Text.pack "X" else Text.intercalate (Text.pack "/") (fmap manaType (Set.toList types))
+        -- Never shown: only ever asked of a payment.
+        ManaSymbol.Endless each -> inside each
    in case ManaCost.unwrap cost of
         [] -> Text.pack "{0}"
         symbols -> foldMap symbol symbols
