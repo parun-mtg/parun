@@ -5777,8 +5777,8 @@ blockPermissionFilters permission =
 --     lint, as SlotPoolFramed's.
 --   * RepeatGateFramed -- a RepeatIf's condition, read by
 --     Parun.Engine.Resolve.Arms.Zones.repeatIf through Resolve.Slots.effectContext
---     and a view filling Filter.View.hasEntryHost, which no other position does
---     (Thieves' Auction).
+--     and a view filling Filter.View.canEnterBattlefield (Thieves' Auction),
+--     which a ChosenCardFromAmong's own filter alone also has.
 --   * ResolutionAmountFramed -- an amount a resolution reads through
 --     Resolve.Slots.effectContext: CR 119.3's, which the Effect.LoseLife arm
 --     reads per recipient, so Filter.Context.slotNames is filled and CR

@@ -109,7 +109,7 @@
                                       "value": []
                                     },
                                     "scope": {
-                                      "type": "OverBound",
+                                      "type": "OverBoundBeforeMove",
                                       "value": "exiled"
                                     }
                                   }
@@ -129,7 +129,7 @@
                                       "value": []
                                     },
                                     "scope": {
-                                      "type": "OverBound",
+                                      "type": "OverBoundBeforeMove",
                                       "value": "exiled"
                                     }
                                   }

@@ -57,27 +57,12 @@
                               "type": "Members"
                             },
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "IsBound",
-                                  "value": "milled"
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                }
-                              ]
+                              "type": "HasCardType",
+                              "value": "Creature"
                             },
                             "scope": {
-                              "type": "InZone",
-                              "value": {
-                                "player": {
-                                  "type": "Relative",
-                                  "value": "AnyPlayer"
-                                },
-                                "zone": "Graveyard"
-                              }
+                              "type": "OverBound",
+                              "value": "milled"
                             }
                           }
                         },

@@ -2471,7 +2471,7 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- nor a search's candidate, so nothing framed it as either.
       Filter.canHostSubject = False,
       Filter.canAttachToSubject = False,
-      Filter.hasEntryHost = False,
+      Filter.canEnterBattlefield = False,
       -- CR 111.6: "A token isn't a card", which is a fact about the OBJECT and
       -- not a characteristic, so the arm supplies it above.
       Filter.token = isToken,

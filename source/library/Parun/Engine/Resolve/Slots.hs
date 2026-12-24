@@ -4182,10 +4182,14 @@ effectViewOf resolving source legal gs =
 -- 608.2c): Stronghold Gambit's "each creature card revealed this way with the
 -- lowest mana value", proved by data/scenarios/stronghold-gambit/.
 matchingFromAmong :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
-matchingFromAmong legal resolving controller source gs filter_ members =
+matchingFromAmong = matchingFromAmongWith (const id)
+
+-- matchingFromAmong with each member's view amended before the Filter reads it.
+matchingFromAmongWith :: (ObjectId.ObjectId -> Filter.View -> Filter.View) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
+matchingFromAmongWith amend legal resolving controller source gs filter_ members =
   let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
       viewOf = effectViewOf resolving source legal gs
-   in fmap fst (Filter.amongCandidates context snd filter_ (Maybe.mapMaybe (\oid -> fmap ((,) oid) (viewOf oid)) members))
+   in fmap fst (Filter.amongCandidates context snd filter_ (Maybe.mapMaybe (\oid -> fmap ((,) oid . amend oid) (viewOf oid)) members))
 
 -- Every slot ONE target slot reads: its pool's, its filter's, and its CR 202.3
 -- computed bound's. Its own name is not among them -- this is what the slot

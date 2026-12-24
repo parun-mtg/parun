@@ -1321,6 +1321,36 @@ canEnter resolving source controller legal entry target g =
       refused = asItself && EntryRestriction.prohibitedArrival chooser target shown
    in not barred && not staysPut && not refused && not hostless
 
+-- CR 608.2d: the view with Filter.View.canEnterBattlefield answered, canEnter
+-- asked with the default riders under each player still in the game.
+asEntrant ::
+  ObjectId.ObjectId ->
+  ObjectId.ObjectId ->
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  GameState.GameState ->
+  ObjectId.ObjectId ->
+  Filter.View ->
+  Filter.View
+asEntrant resolving source legal gs oid view =
+  view {Filter.canEnterBattlefield = Foldable.any (\pid -> canEnter resolving source pid legal EntryRiders.defaultValue oid gs) (Game.stillPlaying gs)}
+
+-- Slots.matchingFromAmong for a ChosenCardFromAmong's own filter, which may ask
+-- Filter.CanEnterBattlefield: Thieves' Auction's pick, which its 2004 ruling
+-- keeps from a card that can't be returned to the battlefield. Proved by the
+-- scenario
+-- thieves-auction-ends-with-a-land-worms-of-the-earth-bars-left-in-exile.
+choosableFromAmong ::
+  Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) ->
+  ObjectId.ObjectId ->
+  PlayerId.PlayerId ->
+  ObjectId.ObjectId ->
+  GameState.GameState ->
+  Filter.Type.Filter Keyword.Type.Keyword ->
+  [ObjectId.ObjectId] ->
+  [ObjectId.ObjectId]
+choosableFromAmong legal resolving controller source gs =
+  Slots.matchingFromAmongWith (asEntrant resolving source legal gs) legal resolving controller source gs
+
 -- CR 303.4f, 303.4i: those of `hosts` the riders let the entering permanent be
 -- attached to: every one where they name none, else those the effect's filter
 -- describes (which describes objects, never players) or the slot names. Shared
@@ -3034,7 +3064,7 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
         Present -> stillPresent gs members
         LastKnown -> members
         Possible _ _ -> stillPresent gs members
-      matching = Slots.matchingFromAmong legal resolving controller source gs filter_ candidates
+      matching = choosableFromAmong legal resolving controller source gs filter_ candidates
       weighs = Quantity.evaluateFor viewOf context gs resolving
       oneEach = onePerAdmits legal resolving source controller gs
       apart taken oid = Foldable.length (differing differentIn gs (oid : taken)) == Foldable.length taken + 1
@@ -4479,7 +4509,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
                 Chooser.TheControllerInEach -> eachScopedEmpty
                 Chooser.BoundInSlot _ -> False
         ObjectRef.ChosenCardFromAmong (ChosenCardFromAmong.MkChosenCardFromAmong slot filter_ count _ _ _ _ _ _ _ _) ->
-          mustPick count && maybe False (not . Foldable.any can . Slots.matchingFromAmong legal resolving controller source gs filter_ . stillPresent gs) (boundMembers legal resolving slot gs)
+          mustPick count && maybe False (not . Foldable.any can . choosableFromAmong legal resolving controller source gs filter_ . stillPresent gs) (boundMembers legal resolving slot gs)
         ObjectRef.ChosenPermanents choice -> mustPick (ChosenPermanents.count choice) && not (Foldable.any can (Slots.chosenCandidates legal resolving controller source gs choice))
         -- Only when no member names anything: a read always might.
         ObjectRef.AllOf refs -> Foldable.all (choosesFromNone can) refs

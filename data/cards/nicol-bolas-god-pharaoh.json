@@ -56,8 +56,17 @@
                             "type": "UntilEndOfTurn"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "exiled"
+                            "type": "EachCardFromAmong",
+                            "value": {
+                              "filter": {
+                                "type": "Not",
+                                "value": {
+                                  "type": "HasCardType",
+                                  "value": "Land"
+                                }
+                              },
+                              "slot": "exiled"
+                            }
                           },
                           "verb": "Cast"
                         }
