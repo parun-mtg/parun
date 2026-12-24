@@ -23,6 +23,7 @@ import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Status as Status
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Throwing as Throwing
 import qualified Parun.Engine.UntapRestriction as UntapRestriction
@@ -45,9 +46,11 @@ import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SkipWindow as SkipWindow
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
@@ -175,7 +178,7 @@ resolveCounterLoss settle asOf oid kind n =
 
 -- CR 119.3 / 608.2f: settle the losses of life several players have in one event,
 -- one proposal each, judged on `board`, the one the event began on; answer each
--- with the settled amount, in the order settled. The life totals are written
+-- who would lose any with the settled amount, in APNAP order. The life totals are written
 -- and the records left to the caller.
 --
 -- Teammates share a life total (CR 810.9), so each one's loss counts for the
@@ -185,16 +188,43 @@ resolveCounterLoss settle asOf oid kind n =
 -- never proposed: data/scenarios/team/cr-810-9-archon-of-coronation-* proves it.
 -- Players settle in APNAP order (CR 101.4):
 -- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
+--
+-- A row replacing the whole reduction (Replacement.replacesReduction) takes back
+-- every sharer's loss, settled or not, so none is left for it to meet again (CR
+-- 614.5): docs/decisions/whether-enduring-angel-replaces-both-teammates-losses.md.
+-- Where such a row is one of a CR 616.1 choice, whoever settles first makes it, so
+-- the active team names its order (CR 805.6): the scenarios
+-- cr-805-6-the-active-team-names-which-teammate-picks-between-their-enduring-angels
+-- and cr-805-6-one-enduring-angel-for-both-teammates-raises-no-order prove it.
 settleLosses :: Settle.Settle -> GameState.GameState -> LifeLossCause.LifeLossCause -> Map.Map PlayerId.PlayerId Natural.Type.Natural -> Game.Type.Game [(PlayerId.PlayerId, Natural.Type.Natural)]
 settleLosses settle board cause owed = do
   let lose pid n = State.modify' (Game.adjustLife pid (negate n))
-      proposed = Map.mapWithKey (\pid n -> if PlayerEffect.prohibitsLosingLife cause pid board then 0 else n) owed
+      proposed = Map.filterWithKey (\pid n -> n > 0 && not (PlayerEffect.prohibitsLosingLife cause pid board)) owed
+      seated = List.sortOn (Replacement.seatOf (Game.apnapOrder board)) (Map.keys proposed)
+      affecting = Projection.replacementsAffecting board
+      -- The rows of `board` replacing a whole reduction, applicable or not.
+      whole gs = Replacement.collect affecting Replacement.replacesReduction board (StoredEffects.replacements (GameState.stored gs))
+      contested gs pid =
+        let total = Map.findWithDefault 0 pid proposed
+            rows = Replacement.applicable affecting (Just board) (Game.adjustLife pid (toInteger total) gs) (ProposedEvent.WouldLoseLife cause pid total)
+         in Foldable.any Replacement.replacesReduction rows && not (Replacement.interchangeable gs rows)
+      -- `standing` is each player's loss as now written.
+      settleOne pid standing = do
+        let total = Map.findWithDefault 0 pid standing
+        lose pid (negate (toInteger total))
+        rows <- State.gets whole
+        (n, applied) <- Core.resolveLifeLossSpent settle (Just board) Set.empty cause pid total
+        lose pid (toInteger n)
+        let after = Map.insert pid n standing
+        if not (Set.null applied) && Foldable.any (\row -> Set.member (ReplacementCandidate.identity row) applied) rows
+          then do
+            let replaced = Map.restrictKeys after (Set.fromList (Game.lifeSharers pid board))
+            Foldable.for_ (Map.toList replaced) (\(sharer, loss) -> lose sharer (negate (toInteger loss)))
+            pure (Map.union (fmap (const 0) replaced) after)
+          else pure after
   Foldable.for_ (Map.toList proposed) (\(pid, total) -> lose pid (toInteger total))
-  Traversable.for (List.sortOn (Replacement.seatOf (Game.apnapOrder board) . fst) (Map.toList proposed)) $ \(pid, total) -> do
-    lose pid (negate (toInteger total))
-    n <- Core.resolveLifeLossSpent settle (Just board) Set.empty cause pid total
-    lose pid (toInteger n)
-    pure (pid, n)
+  settled <- Record.inActiveTeamOrder (Foldable.any . contested) seated settleOne proposed
+  pure (fmap (\pid -> (pid, Map.findWithDefault 0 pid settled)) seated)
 
 -- CR 119.3 / 119.10 / 120.3f: settle how much life a player actually gains, and
 -- answer with the settled amount. resolveLifeLoss the other direction, and the

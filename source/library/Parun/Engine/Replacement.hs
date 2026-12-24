@@ -1497,21 +1497,32 @@ stocked gs rewrite pid = case rewrite of
   DrawRewrite.RunEffects _ _ -> True
 
 -- CR 810.9a: the players a LifeLossR row's "you" may be for this loss. A floor
--- watches a life total, so it reaches a loss by anyone sharing it (Game.lifeSharers;
--- Angel of Grace's ruling of 2019-01-25); every other rewrite watches the
--- player losing the life (CR 810.9). The scenarios
--- cr-810-9a-angel-of-grace-stops-a-teammate-s-damage-at-1-life and
--- cr-120-4d-one-teammate-s-worship-cuts-both-teammates-combat-damage prove it.
---
--- Not implemented: a TransformSourceOrLose row, Enduring Angel's, watches the
--- shared total too, but is asked only about its controller's own loss (#15758).
+-- and Enduring Angel's row watch a life total, so they reach a loss by anyone
+-- sharing it (Game.lifeSharers; Angel of Grace's ruling of 2019-01-25); every
+-- other rewrite watches the player losing the life (CR 810.9). The scenarios
+-- cr-810-9a-angel-of-grace-stops-a-teammate-s-damage-at-1-life,
+-- cr-120-4d-one-teammate-s-worship-cuts-both-teammates-combat-damage and
+-- cr-810-9a-enduring-angel-replaces-its-controller-s-teammate-s-loss prove it.
 lossSubjects :: LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 lossSubjects rewrite pid gs = case rewrite of
   LifeLossRewrite.LeaveAtLeast _ -> Game.lifeSharers pid gs
   LifeLossRewrite.Scaled _ -> [pid]
   LifeLossRewrite.ExileFromTopOfYourLibrary -> [pid]
   LifeLossRewrite.GainInstead -> [pid]
-  LifeLossRewrite.TransformSourceOrLose _ -> [pid]
+  LifeLossRewrite.TransformSourceOrLose _ -> Game.lifeSharers pid gs
+
+-- CR 810.9a: whether this row replaces the whole reduction of a life total, every
+-- loss by a player sharing it, rather than one player's loss:
+-- docs/decisions/whether-enduring-angel-replaces-both-teammates-losses.md.
+replacesReduction :: ReplacementCandidate.ReplacementCandidate -> Bool
+replacesReduction candidate = case ReplacementCandidate.effect candidate of
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ rewrite) -> case rewrite of
+    LifeLossRewrite.LeaveAtLeast _ -> False
+    LifeLossRewrite.Scaled _ -> False
+    LifeLossRewrite.ExileFromTopOfYourLibrary -> False
+    LifeLossRewrite.GainInstead -> False
+    LifeLossRewrite.TransformSourceOrLose _ -> True
+  _ -> False
 
 breaches :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> LifeLossRewrite.LifeLossRewrite -> PlayerId.PlayerId -> Natural.Type.Natural -> Bool
 breaches before gs candidate rewrite pid n = case rewrite of
@@ -3029,9 +3040,10 @@ readsApplier re = case re of
   -- so two rows alike in `effect` gain the same player the same life whoever holds
   -- them -- the resizing arms' answer, not the exiling arm's.
   ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ LifeLossRewrite.GainInstead) -> False
-  -- The life set and the loss are the seat the EVENT named, FromGraveyardOrLose's
-  -- answer; what turns over is the source, readsSource's question.
-  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.TransformSourceOrLose _)) -> False
+  -- CR 109.5: the life set and the loss are the row's controller's, who may be a
+  -- teammate of the player losing life (lossSubjects). A FENCE: readsSource
+  -- already tells two such rows apart.
+  ReplacementEffect.LifeLossR (LifeLossR.MkLifeLossR _ (LifeLossRewrite.TransformSourceOrLose _)) -> True
   -- The gain side's whole rewrite sum, and the two resizing loss arms' answer:
   -- the scaling is the effect's own field and the player is the one the event
   -- named. Cased on the inner sum, LifeLossR's discipline above for its reason.

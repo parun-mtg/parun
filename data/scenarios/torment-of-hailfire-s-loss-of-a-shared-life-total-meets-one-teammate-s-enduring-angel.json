@@ -126,7 +126,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 608.2f / 810.9a: Bob's Enduring Angel sees his teammate Carol's simultaneous loss of life to Torment of Hailfire, so it transforms and their team is at 3",
-  "note": "A Two-Headed Giant game. X is 1, and Bob and Carol's team at 6 loses 3 for each of them. Bob is seated first, and his loss alone would leave the team at 3 (docs/decisions/how-teammates-life-floors-share-one-damage-event.md).",
+  "note": "A Two-Headed Giant game. X is 1, and Bob and Carol's team at 6 loses 3 for each of them. Bob is seated first, and his loss alone would leave the team at 3. The Angel replaces both losses (docs/decisions/whether-enduring-angel-replaces-both-teammates-losses.md).",
   "timeline": [
     {
       "do": {

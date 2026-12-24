@@ -4024,8 +4024,9 @@ opponentsOf you gs = filter (areOpponents gs you) (stillPlaying gs)
 -- (Event.inDrawOrder), simultaneous as-enters effects (Event.orderEntries), a
 -- damage batch's CR 616.1 choices (Event.settleThreads) and a state-based action
 -- check's questions (Parun.Engine.Sba.askInTurn) ask the team its order instead. Event.settleLosses' life losses settle in seat
--- order, a choice of no one's:
--- docs/decisions/how-teammates-life-floors-share-one-damage-event.md.
+-- order, a choice of no one's
+-- (docs/decisions/how-teammates-life-floors-share-one-damage-event.md), unless
+-- which teammate picks a row replacing both losses depends on it.
 --
 -- Every other caller takes a team's players in seat order from the active
 -- player's for CR 805.6's "in whatever order they like": no printed card's
