@@ -55,7 +55,11 @@
                         }
                       ]
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "Search",
                     "value": {
@@ -83,7 +87,10 @@
                       ]
                     }
                   }
-                ]
+                ],
+                "optionality": {
+                  "type": "Optional"
+                }
               }
             ],
             "targetSlots": {
