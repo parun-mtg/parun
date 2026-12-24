@@ -755,7 +755,7 @@ withinLimit limit size = case limit of
 -- stands.
 attackCeiling :: [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
 attackCeiling candidates gs =
-  attackCeilingGiven Map.empty (CombatRestriction.attackLimit gs) (aloneAnnouncements candidates gs) (barredAnnouncements candidates gs) candidates gs
+  attackCeilingGiven (CombatRestriction.attackLimit gs) (aloneAnnouncements candidates gs) (barredAnnouncements candidates gs) candidates gs Map.empty
 
 -- CR 508.1c through CR 802.3a: every ANNOUNCEMENT no legal declaration may
 -- contain -- each (creature, attack target) pair some restriction in force
@@ -879,33 +879,37 @@ barredAnnouncements candidates gs =
 -- `paid` is the announcements a declaration being judged makes: for a creature
 -- it has attacking at a cost, every announcement costing no more is searched too
 -- (docs/decisions/a-paid-attack-tax-buys-every-attack-costing-no-more.md).
--- Several for one creature admit only what each of them would. Map.empty is the
--- maximum with nothing paid.
-attackCeilingGiven :: Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
-attackCeilingGiven paid limits alone barred candidates gs =
-  let -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the
+-- Several for one creature admit only what each of them would. Map.empty, or
+-- announcements costing nothing, is the maximum with nothing paid.
+--
+-- `paid` comes last so that a caller judging many declarations of one board
+-- binds the rest once and shares the tolls, the instances and that maximum.
+attackCeilingGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
+attackCeilingGiven limits alone barred candidates gs =
+  let targets = declarableTargets gs
+      -- CR 508.1d's cost clause. AttackCost.costsOn is asked of the
       -- ANNOUNCEMENT, which is the question that rule's cards ask.
-      tolls = Map.mapWithKey (\oid -> fmap (\target -> AttackCost.costsOn oid target gs)) (Map.filter (not . Foldable.null) paid)
-      freely oid target =
-        let toll = AttackCost.costsOn oid target gs
-         in Foldable.null toll || Maybe.maybe False (Foldable.all (tollWithin toll)) (Map.lookup oid tolls)
-      -- A declaration a conditional requirement leaves quiet obeys as many of
-      -- its requirements as the best declaration `freely` admits could
-      -- (docs/decisions/a-quiet-wars-toll-obeys-what-an-attack-could.md), so a
-      -- creature kept home by an unpaid cost or a restriction requires nothing. Settled
-      -- once here, with the true `freely`, so couldAttack's narrowed searches
-      -- score against the same credits; Requirement.boosted weighs past them.
-      achievable these =
-        let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.exactly = Map.empty, Requirement.conditional = Map.empty}
-         in Requirement.met only (Set.fromList (Map.toList (snd (ceilingPlain freely only limits alone barred candidates gs))))
-   in ceilingUnder
-        freely
-        (Requirement.settled achievable (AttackRequirement.instances candidates (declarableTargets gs) gs))
-        limits
-        alone
-        barred
-        candidates
-        gs
+      tolls = Map.fromList (fmap (\(oid, target) -> ((oid, target), AttackCost.costsOn oid target gs)) ((,) <$> candidates <*> targets))
+      tollOf oid target = Map.findWithDefault [] (oid, target) tolls
+      required = AttackRequirement.instances candidates targets gs
+      under freely =
+        let -- A declaration a conditional requirement leaves quiet obeys as many of
+            -- its requirements as the best declaration `freely` admits could
+            -- (docs/decisions/a-quiet-wars-toll-obeys-what-an-attack-could.md), so a
+            -- creature kept home by an unpaid cost or a restriction requires nothing. Settled
+            -- once here, with the true `freely`, so couldAttack's narrowed searches
+            -- score against the same credits; Requirement.boosted weighs past them.
+            achievable these =
+              let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.exactly = Map.empty, Requirement.conditional = Map.empty}
+               in Requirement.met only (Set.fromList (Map.toList (snd (ceilingPlain freely only limits alone barred candidates gs))))
+         in ceilingUnder freely (Requirement.settled achievable required) limits alone barred candidates gs
+      unpaid = under (\oid target -> Foldable.null (tollOf oid target))
+      paying paid =
+        let owed = Map.filter (not . Foldable.any Foldable.null) (Map.mapWithKey (fmap . tollOf) (Map.filter (not . Foldable.null) paid))
+         in if Map.null owed
+              then unpaid
+              else under (\oid target -> let toll = tollOf oid target in Foldable.null toll || Maybe.maybe False (Foldable.all (tollWithin toll)) (Map.lookup oid owed))
+   in if Requirement.vacuous required then const unpaid else paying
 
 -- CR 508.1d / 509.1c: whether paying `dearer` would have paid `cheaper` too, both
 -- totalled (CR 508.1h, 509.1d): no more generic mana, no more of any other
@@ -928,13 +932,6 @@ tollSize charges = do
         _ -> Nothing
       others = fmap Left (filter (Maybe.isNothing . generic) symbols) <> Foldable.concatMap (\(tag, cost) -> fmap (Right . (,) tag) (Cost.Type.components cost)) charges
   pure (Foldable.sum (Maybe.mapMaybe generic symbols), Map.fromListWith (+) (fmap (\part -> (part, 1)) others))
-
--- The ceiling a declaration making `paid`'s announcements is judged against:
--- `free`, attackCeilingGiven's with nothing paid, unless one of them costs.
-attackCeilingPaying :: (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)
-attackCeilingPaying free paid limits alone barred candidates gs
-  | Requirement.vacuous (fst free) || Foldable.all (\(oid, targets) -> Foldable.any (\target -> Foldable.null (AttackCost.costsOn oid target gs)) targets) (Map.toList paid) = free
-  | otherwise = attackCeilingGiven paid limits alone barred candidates gs
 
 -- attackCeilingGiven's search over the announcements `freely` admits and the
 -- requirement instances given, so couldAttack can ask it with costs left to
@@ -1396,11 +1393,11 @@ attackersRequired pid gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
       limits = CombatRestriction.attackLimit gs
-      bound = attackCeilingGiven Map.empty limits alone barred candidates gs
-      required = fst bound
+      boundOf = attackCeilingGiven limits alone barred candidates gs
+      required = fst (boundOf Map.empty)
       named = Set.map fst (Map.keysSet (Map.unions (Requirement.pairs required : fmap snd (Map.elems (Requirement.conditional required)))))
       without oid = snd (ceilingUnder (\o _ -> o /= oid) required limits alone barred candidates gs)
-      allowed declaration = attackProposalAllowedGiven limits alone barred candidates bound declaration gs
+      allowed declaration = attackProposalAllowedGiven limits alone boundOf declaration gs
    in Set.filter (not . allowed . without) (Set.intersection named (Set.fromList candidates))
 
 -- CR 508.1: is this declaration one the active player may make? All three checks
@@ -1446,7 +1443,7 @@ legalAttackDeclarationGiven candidates chosen gs =
         -- with no legal announcement undeclarable, since every target it could
         -- have been given fails here.
         && Foldable.all (uncurry (attackTargetAllowed barred)) (Map.toList chosen)
-        && attackProposalAllowedGiven limits alone barred candidates (attackCeilingGiven Map.empty limits alone barred candidates gs) chosen gs
+        && attackProposalAllowedGiven limits alone (attackCeilingGiven limits alone barred candidates gs) chosen gs
 
 -- A declaration that is always legal: one attaining CR 508.1d's maximum, which
 -- with no requirement in force is the empty one (declining to attack). CR 508.1's
@@ -1961,12 +1958,13 @@ choicesUpTo n attackers =
 --
 -- `paid` is the declaration being judged, attackCeilingGiven's: a blocker it has
 -- blocking at a cost may make any block costing no more. Map.empty is the
--- maximum with nothing paid.
+-- maximum with nothing paid, and blockCeilingGiven shares one board's work
+-- between declarations as that does.
 blockCeiling :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
-blockCeiling paid pid gs = blockCeilingGiven (Snapshot.whole gs) paid pid gs
+blockCeiling paid pid gs = blockCeilingGiven (Snapshot.whole gs) pid gs paid
 
-blockCeilingGiven :: Snapshot.Snapshot -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> PlayerId.PlayerId -> GameState.GameState -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
-blockCeilingGiven board paid pid gs =
+blockCeilingGiven :: Snapshot.Snapshot -> PlayerId.PlayerId -> GameState.GameState -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))
+blockCeilingGiven board pid gs =
   let (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
       able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
@@ -1990,27 +1988,28 @@ blockCeilingGiven board paid pid gs =
       -- declare, never on the requirements: a block that costs something is
       -- never one the defending player must make, while the same creature's
       -- free blocks stay required (Hipparion).
+      tolls = Map.fromList (fmap (\(blocker, attacker) -> ((blocker, attacker), BlockCost.costsOn blocker (Set.singleton attacker) gs)) ((,) <$> candidates <*> attackers))
+      tollOf blocker blocked = case Set.toList blocked of
+        [attacker] | Just toll <- Map.lookup (blocker, attacker) tolls -> toll
+        _ -> BlockCost.costsOn blocker blocked gs
+      search freely budgeted = bestBlockDeclaration requirements limit most alone arity (Snapshot.projected board) (\blocker attacker -> able blocker attacker && freely blocker (Set.singleton attacker)) budgeted candidates attackers gs
+      unpaid = search (\blocker blocked -> Foldable.null (tollOf blocker blocked)) (const True)
       -- What `paid` pays for each blocker is a budget over all it blocks (CR
-      -- 509.1d), so the whole block is asked again at the leaf. The
-      -- Palace Guard scenario with two Awesome Presences proves it.
-      tolls = Map.filter (not . Foldable.null) (Map.mapWithKey (\blocker blocked -> BlockCost.costsOn blocker blocked gs) paid)
-      within blocker blocked =
-        let toll = BlockCost.costsOn blocker blocked gs
-         in Foldable.null toll || Maybe.maybe False (tollWithin toll) (Map.lookup blocker tolls)
-      freely blocker attacker = able blocker attacker && within blocker (Set.singleton attacker)
-      budgeted declaration = Map.null tolls || Foldable.all (uncurry within) (Map.toList declaration)
-   in ( requirements,
-        if Requirement.vacuous requirements
-          then Map.empty
-          else bestBlockDeclaration requirements limit most alone arity (Snapshot.projected board) freely budgeted candidates attackers gs
-      )
+      -- 509.1d), so the whole block is asked again at the leaf. The Palace
+      -- Guard scenario with two Awesome Presences proves it.
+      paying paid =
+        let owed = Map.filter (not . Foldable.null) (Map.mapWithKey tollOf paid)
+            within blocker blocked =
+              let toll = tollOf blocker blocked
+               in Foldable.null toll || Maybe.maybe False (tollWithin toll) (Map.lookup blocker owed)
+         in if Map.null owed then unpaid else search within (Foldable.all (uncurry within) . Map.toList)
+   in if Requirement.vacuous requirements then const (requirements, Map.empty) else (,) requirements . paying
 
 -- CR 509.1c: whether `declaration` obeys as many requirements as any costing its
--- blockers no more, given `bound`, blockCeilingGiven's with nothing paid.
-obeysBlockRequirements :: Snapshot.Snapshot -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId)) -> PlayerId.PlayerId -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> Bool
-obeysBlockRequirements board (requirements, free) pid declaration gs =
-  let untaxed = Foldable.all (\(blocker, blocked) -> Foldable.null (BlockCost.costsOn blocker blocked gs)) (Map.toList declaration)
-      best = if Requirement.vacuous requirements || untaxed then free else snd (blockCeilingGiven board declaration pid gs)
+-- blockers no more, given blockCeilingGiven's answer for its board.
+obeysBlockRequirements :: (Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> (Requirement.Instances (ObjectId.ObjectId, ObjectId.ObjectId), Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId))) -> Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> Bool
+obeysBlockRequirements boundOf declaration =
+  let (requirements, best) = boundOf declaration
    in requirementsMet requirements declaration >= requirementsMet requirements best
 
 -- CR 509.1a-c: the candidates some legal declaration contains, in
@@ -2044,10 +2043,10 @@ declarableBlockers pid gs =
       (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
       able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
-      bound = blockCeilingGiven board Map.empty pid gs
-      (requirements, best) = bound
+      boundOf = blockCeilingGiven board pid gs
+      (requirements, best) = boundOf Map.empty
       obeyed = requirementsMet requirements best
-      obeys declaration = obeysBlockRequirements board bound pid declaration gs
+      obeys = obeysBlockRequirements boundOf
       payable declaration = blockTollsPayable pid declaration gs
       blocking blocker = maybe False (not . Set.null) (Map.lookup blocker best)
       -- The requirements are asked again, since a block added can un-obey an
@@ -2102,10 +2101,10 @@ blockersRequired pid gs =
       (candidates, attackers, pairwise, (limit, most, alone)) = blockScopeGiven board pid gs
       able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
-      bound = blockCeilingGiven board Map.empty pid gs
-      requirements = fst bound
+      boundOf = blockCeilingGiven board pid gs
+      requirements = fst (boundOf Map.empty)
       without blocker = bestBlockDeclaration requirements limit most alone arity (Snapshot.projected board) (\b a -> b /= blocker && able b a) (const True) candidates attackers gs
-   in Set.filter (\blocker -> not (obeysBlockRequirements board bound pid (without blocker) gs)) (Set.intersection (blockersNamed requirements) (Set.fromList candidates))
+   in Set.filter (\blocker -> not (obeysBlockRequirements boundOf (without blocker))) (Set.intersection (blockersNamed requirements) (Set.fromList candidates))
 
 -- The blockers a requirement on that creature alone says block: a `pairs`
 -- instance (Lure), or a group whose pairs share one blocker (Razorgrass
@@ -2134,7 +2133,7 @@ legalBlockDeclaration pid declaration gs =
       able blocker attacker = pairAllowedGiven board pairwise candidates attackers blocker attacker gs
       arity = blockArityGiven candidates gs
    in blockDeclarationAllowed limit most alone arity (Snapshot.projected board) able declaration gs
-        && obeysBlockRequirements board (blockCeilingGiven board Map.empty pid gs) pid declaration gs
+        && obeysBlockRequirements (blockCeilingGiven board pid gs) declaration
 
 -- The pairs of this declaration CR 509.1b's pairwise restrictions forbid, or
 -- CR 509.1a's own conditions do: blockDeclarationAllowed's first conjunct, kept
@@ -2896,7 +2895,7 @@ attackProposalAllowed pid proposal gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
       limits = CombatRestriction.attackLimit gs
-   in attackProposalAllowedGiven limits alone barred candidates (attackCeilingGiven Map.empty limits alone barred candidates gs) proposal gs
+   in attackProposalAllowedGiven limits alone (attackCeilingGiven limits alone barred candidates gs) proposal gs
 
 -- CR 508.1b-d: whether some announcement for exactly `chosen`, each one
 -- `admits`, makes a declaration attackProposalAllowed lets stand, for a caller
@@ -2908,7 +2907,7 @@ attackProposalAllowed pid proposal gs =
 -- Jace Beleren and Alluring Siren cases are the proof.
 --
 -- That witness obeys the most, but one paying less is held to less
--- (attackCeilingPaying), so where it falls short the announcements are split by
+-- (attackCeilingGiven's `paid`), so where it falls short the announcements are split by
 -- what they cost and each part asked again. A part whose witness obeys fewer
 -- than the ceiling every declaration in it is held to at least has none; one of
 -- a single cost per creature is settled by that alone.
@@ -2917,19 +2916,19 @@ attackCreaturesAllowed pid admits chosen gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
       limits = CombatRestriction.attackLimit gs
-   in attackCreaturesAllowedGiven limits alone barred candidates (attackCeilingGiven Map.empty limits alone barred candidates gs) admits chosen gs
+   in attackCreaturesAllowedGiven limits alone barred candidates (attackCeilingGiven limits alone barred candidates gs) admits chosen gs
 
-attackCreaturesAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
-attackCreaturesAllowedGiven limits alone barred candidates bound admits chosen gs =
+attackCreaturesAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)) -> (ObjectId.ObjectId -> AttackTarget.AttackTarget -> Bool) -> [ObjectId.ObjectId] -> GameState.GameState -> Bool
+attackCreaturesAllowedGiven limits alone barred candidates boundOf admits chosen gs =
   let wanted = Set.fromList chosen
       targets = declarableTargets gs
-      (_, boosted) = Requirement.boosted ((,) <$> Set.toList wanted <*> targets) (fst bound)
+      (_, boosted) = Requirement.boosted ((,) <$> Set.toList wanted <*> targets) (fst (boundOf Map.empty))
       open = Map.fromSet (\oid -> filter (\target -> admits oid target && attackTargetAllowed barred oid target) targets) wanted
       reaches announcements =
         let (_, witness) = ceilingUnder (\oid target -> Foldable.elem target (Map.findWithDefault [] oid announcements)) boosted limits alone barred candidates gs
          in Map.keysSet witness == wanted
-              && ( attackProposalAllowedGiven limits alone barred candidates bound witness gs
-                     || (obeysAttackRequirements (attackCeilingPaying bound announcements limits alone barred candidates gs) witness && Foldable.any reaches (split announcements))
+              && ( attackProposalAllowedGiven limits alone boundOf witness gs
+                     || (obeysAttackRequirements (boundOf announcements) witness && Foldable.any reaches (split announcements))
                  )
       -- `announcements` divided by the cost of the first creature with two.
       split announcements =
@@ -2946,10 +2945,10 @@ attackCreaturesAllowedGiven limits alone barred candidates bound admits chosen g
           )
    in reaches open
 
--- attackProposalAllowed against `bound`, the ceiling with nothing paid.
-attackProposalAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> Set.Set (ObjectId.ObjectId, AttackTarget.AttackTarget) -> [ObjectId.ObjectId] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
-attackProposalAllowedGiven limits alone barred candidates bound proposal gs =
-  attackDeclarationAllowed limits alone proposal gs && obeysAttackRequirements (attackCeilingPaying bound (fmap pure proposal) limits alone barred candidates gs) proposal
+-- attackProposalAllowed against attackCeilingGiven's answer for its board.
+attackProposalAllowedGiven :: CombatRestriction.AttackLimits -> Map.Map (ObjectId.ObjectId, AttackTarget.AttackTarget) [CombatRestriction.Company] -> (Map.Map ObjectId.ObjectId [AttackTarget.AttackTarget] -> (Requirement.Instances (ObjectId.ObjectId, AttackTarget.AttackTarget), Map.Map ObjectId.ObjectId AttackTarget.AttackTarget)) -> Map.Map ObjectId.ObjectId AttackTarget.AttackTarget -> GameState.GameState -> Bool
+attackProposalAllowedGiven limits alone boundOf proposal gs =
+  attackDeclarationAllowed limits alone proposal gs && obeysAttackRequirements (boundOf (fmap pure proposal)) proposal
 
 -- CR 508.1a-d: the candidates some legal declaration contains -- Season of the
 -- Witch's ruling's "could have been declared as an attacker during that turn's
@@ -2960,7 +2959,7 @@ attackProposalAllowedGiven limits alone barred candidates bound proposal gs =
 -- declaration containing it whose CR 508.1h total its payers can pay once CR
 -- 508.1f has tapped its creatures (`affordable`). Payability only falls as
 -- announcements are added, and what a declaration is held to only rises with
--- what it pays for (attackCeilingPaying), so a declaration holding
+-- what it pays for (attackCeilingGiven's `paid`), so a declaration holding
 -- ceilingUnder's witness is no more payable or legal than it: `payableFrom`
 -- tries the witness, then partitions the other legal declarations by the first
 -- of its announcements each omits.
@@ -2984,8 +2983,8 @@ couldAttack pid gs =
   let (candidates, barred) = attackCandidates pid gs
       alone = aloneAnnouncements candidates gs
       limits = CombatRestriction.attackLimit gs
-      bound = attackCeilingGiven Map.empty limits alone barred candidates gs
-      (required, best) = bound
+      boundOf = attackCeilingGiven limits alone barred candidates gs
+      (required, best) = boundOf Map.empty
       most = Requirement.met required (Set.fromList (Map.toList best))
       targets = declarableTargets gs
       -- The legal declaration ceilingUnder settles on, costs aside and none of
@@ -3020,7 +3019,7 @@ couldAttack pid gs =
                 }
             owes p = AttackCost.totalCost (Map.filterWithKey (\oid _ -> attackerOf oid == p) declaration) after
          in Foldable.all (\p -> tollPayable p (owes p) after) (sideOf pid gs)
-      legal declaration = attackProposalAllowedGiven limits alone barred candidates bound declaration gs
+      legal declaration = attackProposalAllowedGiven limits alone boundOf declaration gs
       -- Whether some legal declaration holding every announcement in `forced`
       -- and none in `forbidden` is payable. `forced` itself bounds them all, so
       -- an unpayable one prunes the branch and a legal one is the answer.
@@ -3099,7 +3098,8 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- beside it cannot judge different boards.
     let alone = aloneAnnouncements candidates gs
         limits = CombatRestriction.attackLimit gs
-        bound = attackCeilingGiven Map.empty limits alone barred candidates gs
+        boundOf = attackCeilingGiven limits alone barred candidates gs
+        bound = boundOf Map.empty
     -- CR 613.11: an effect can hand CR 508.1a's choice to another player
     -- (Master Warcraft); CR 508.1b's announcements below stay `pid`'s, the
     -- 2008-04-01 ruling's "the active player chooses who or what it's going to
@@ -3159,7 +3159,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
                 [] -> pure (reverse earlier)
                 oid : later -> do
                   let open = Map.fromList (fmap (Bifunctor.second Set.singleton) earlier <> fmap (\o -> (o, Set.fromList (announceableFor o))) later)
-                      completes target = attackCreaturesAllowedGiven limits alone barred candidates bound (\o t -> maybe False (Set.member t) (Map.lookup o (Map.insert oid (Set.singleton target) open))) offered gs
+                      completes target = attackCreaturesAllowedGiven limits alone barred candidates boundOf (\o t -> maybe False (Set.member t) (Map.lookup o (Map.insert oid (Set.singleton target) open))) offered gs
                       own = announceableFor oid
                       -- One announcement is asked nothing either way, so not searched.
                       kept = if Foldable.null (drop 1 own) then own else filter completes own
@@ -3174,7 +3174,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
         -- Declining to attack is NOT always legal: under a CR 508.1d
         -- requirement (Curse of the Nightly Hunt) "no attacks" can itself be
         -- the illegal answer.
-        allowed = attackProposalAllowedGiven limits alone barred candidates bound proposal gs
+        allowed = attackProposalAllowedGiven limits alone boundOf proposal gs
         -- Whether the preamble's rewind still has a fresh declaration to ask
         -- for. False once this exact declaration has already been rewound,
         -- which is what makes the recursion terminate.
@@ -3183,7 +3183,7 @@ attemptAttackDeclaration perform pid asked forced rejected = do
     -- is the proof.
     -- The chooser asked again is told why (Bookkeeping.undone).
     if not allowed && again
-      then Foldable.for_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable (attackCeilingPaying bound (fmap pure proposal) limits alone barred candidates gs) proposal}))) >> attemptAttackDeclaration perform pid (Just parts) False (Set.insert proposal rejected)
+      then Foldable.for_ choosers (\chooser -> Game.noteUndoing chooser (Undoing.IllegalDeclaration (LeftOut.MkLeftOut {LeftOut.declaration = CombatDeclaration.Attackers, LeftOut.creatures = attackersLeftHome declarable (boundOf (fmap pure proposal)) proposal}))) >> attemptAttackDeclaration perform pid (Just parts) False (Set.insert proposal rejected)
       else do
         -- A declaration already rewound once and offered again degrades to
         -- forcedAttackDeclaration. The whole answer is replaced rather than

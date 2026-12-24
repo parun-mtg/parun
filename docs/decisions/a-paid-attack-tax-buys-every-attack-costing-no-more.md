@@ -24,8 +24,8 @@
   {3} or keep the creature home, which the cost clause denies. Comparing the
   taxing permanents instead of the amounts: two Propagandas asking the same {2}
   would excuse the requirement, though every attack costs that much.
-- **Site**: `Parun.Engine.Combat.attackCeilingPaying` and
-  `obeysBlockRequirements`, comparing by `tollWithin`; proved by the scenarios
+- **Site**: `Parun.Engine.Combat.attackCeilingGiven` and
+  `blockCeilingGiven`, comparing by `tollWithin`; proved by the scenarios
   `cr-508-1d-a-galactus-paying-brainwash-attacks-bob-and-not-his-jace`,
   `cr-508-1d-a-galactus-paying-brainwash-may-attack-carol-where-bobs-propaganda-costs-more`,
   `cr-508-1d-a-galactus-paying-carols-propaganda-attacks-bob-behind-his-own` and
