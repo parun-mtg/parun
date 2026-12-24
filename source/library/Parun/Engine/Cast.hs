@@ -519,28 +519,10 @@ landTimingOk effects pid oid face board =
 -- slot is measured against is the player CASTING the spell. Taken as a parameter
 -- rather than read off the card, which is in a hand and has no controller at all.
 --
--- MEASURED BEFORE THE MOVE, which castSpell no longer is, and that is structural
--- rather than an oversight: this is an OFFER, computed by Action.legalActions
--- while every card is still where it was. What survives of the difference is the
--- object's ZONE, and three capabilities parun LACKS are what keep that from being
--- observable -- not any claim about Magic:
---
---   * no target pool names a hidden zone at all. Parun.Types.Pool has Permanents,
---     Spells, CardsInGraveyard and CardsInExile, and no hand or library arm,
---     so no target set can be measured differently either side of it.
---   * nothing counts a hand. No Parun.Types.Count arm reaches a hand zone, so
---     hand size cannot enter a cost or a filter.
---   * a cost adjustment counts nothing in one. Parun.Types.CostChange's
---     Increase and Reduce hold a Natural or a ManaCost, repeated by the spell's
---     own targets (`perTarget`), which the first point keeps out of hidden
---     zones, or by a Quantity (`perEach`), which the second does -- and a count
---     is the only route a zone read could take into Cost.total.
---
--- The one object whose stack membership the move does change is the spell itself,
--- and CR 115.5 takes that one back out of every stack pool
--- (Target.legalRecipients). What the CHOSEN HALF changes is no longer part of
--- that argument: the slots come from `proposedFace`, and `castable` hands this a
--- state with that same half stamped onto the OBJECT (asProposed), so a filter
+-- This is an OFFER, computed by Action.legalActions while every card is still
+-- where it was, so candidateModes measures the targets as CR 601.2a's move would
+-- leave the board. The slots come from `proposedFace`, and `castable` hands this
+-- a state with that same half stamped onto the OBJECT (asProposed), so a filter
 -- that reads the spell's own characteristics reads the half being cast too.
 --
 -- CR 303.4a's enchant slot comes off the OBJECT's projection rather than off the
@@ -607,12 +589,18 @@ pricedSelections oid gs = case Game.faceOf oid gs of
 -- only. The candidate's own tag answers it, which is why this gate is
 -- asked per candidate (candidateFillable below); the MODES are still
 -- judged.
+--
+-- CR 601.2a: the card is on the stack before CR 601.2c chooses targets, so no
+-- candidate counts it in its old zone (Game.asSpell); CR 115.5 keeps it out of
+-- the stack pools. The scenario
+-- cr-601-2c-maro-does-not-count-the-spell-being-cast-as-its-target proves it.
 candidateModes :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe Keyword.Type.Keyword -> PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> GameState.GameState -> Set.Set ModeIndex.ModeIndex
 candidateModes seed castFor here pid oid face gs =
   let given = wholeSpellSlots here oid gs
-      pools = Target.wholePools gs
+      onStack = Game.asSpell pid oid gs
+      pools = Target.wholePools onStack
       paid = foldMap Object.paidCosts (Game.lookupObject oid gs)
-   in Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf given (Face.spell face)) pools (Just pid) (Map.union seed (unpaidPrinted face)) oid given (trimModalForCandidate castFor paid (Face.spell face)) gs
+   in Target.fillableModesGiven StackObjectKind.Spell Nothing (Target.requirementsOf given (Face.spell face)) pools (Just pid) (Map.union seed (unpaidPrinted face)) oid given (trimModalForCandidate castFor paid (Face.spell face)) onStack
 
 -- CR 303.4a / 702.140a: the target slots `oid` has whatever its modes, as the
 -- board a candidate's announcement makes leaves it: its projected enchant slot
@@ -680,7 +668,7 @@ chosenBy chooser face = case Face.modeChooser face of
 -- payableCostAt family below.
 payableCost :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCost among modes window extra spending narrowing boardReads@(MkProposalReads _ _ effects) pid oid gs =
-  let board = Snapshot.whole gs
+  let board = castSnapshot pid oid gs
    in payableCostGiven among modes window board (castSources board effects pid oid gs) extra spending narrowing boardReads pid oid gs
 
 -- `payableCost` with the board's snapshot and CR 601.2g supply sweep handed
@@ -689,8 +677,19 @@ payableCost among modes window extra spending narrowing boardReads@(MkProposalRe
 payableCostGiven :: (Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural]) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> Maybe Condition.Type.Condition -> Snapshot.Snapshot -> Mana.Sources -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableCostGiven among modes window board sources extra spending narrowing boardReads pid oid gs cost = Foldable.any (\x -> payableCostAt modes window board sources x extra spending narrowing boardReads pid oid gs cost) (among cost (gateXs boardReads pid oid gs cost))
 
+-- The snapshot `oid`'s cast is priced off, `gs` its board. CR 601.2a: the card is
+-- on the stack (Game.asSpell) before a cost is worked out or paid, so no
+-- permanent's projection counts it in its old zone. The scenarios
+-- cr-601-2a-anger-gives-no-haste-* prove it.
+castSnapshot :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Snapshot.Snapshot
+castSnapshot pid oid gs
+  | Game.beingCast gs oid =
+      let onStack = Game.asSpell pid oid gs
+       in Snapshot.given (Projection.projectAll onStack) (Projection.projectOffBoard gs) (Projection.controlGrants onStack) gs
+  | otherwise = Snapshot.whole gs
+
 -- CR 601.2g: the mana `pid` could activate for as `oid` is cast, swept off
--- `board`, a snapshot of `gs`. `effects` is `pid`'s PlayerEffect.applying on
+-- `board`, the castSnapshot of `gs`. `effects` is `pid`'s PlayerEffect.applying on
 -- `gs`. The spell is on the stack by then (CR 601.2a, Game.asSpell), so no yield
 -- counts its card: the scenarios cr-601-2a-deathbloom-ritualist-* and
 -- cr-601-2a-corrupted-grafstone-* prove it.
@@ -698,14 +697,14 @@ castSources :: Snapshot.Snapshot -> [(RowSource.RowSource, PlayerEffect.Type.Pla
 castSources board effects pid oid gs = Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven effects) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid (Game.asSpell pid oid gs)
 
 -- A board a cast's cost is priced on, with the reads every price asked of it
--- shares, each a thunk until read: its proposalReads, its Snapshot.whole, the
+-- shares, each a thunk until read: its proposalReads, its castSnapshot, the
 -- caster's castSources and the target pools off that snapshot
 -- (Target.poolsOf). Built by pricedBoard alone, so all are of one board.
 data PricedBoard = MkPricedBoard GameState.GameState ProposalReads Snapshot.Snapshot Mana.Sources Target.Pools
 
 pricedBoard :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> PricedBoard
 pricedBoard pid oid board =
-  let snapshot = Snapshot.whole board
+  let snapshot = castSnapshot pid oid board
       boardReads@(MkProposalReads _ _ effects) = proposalReads pid oid board
    in MkPricedBoard board boardReads snapshot (castSources snapshot effects pid oid board) (Target.poolsOf snapshot board)
 
@@ -1187,7 +1186,7 @@ castAimable key announced x pid oid gs = case Game.faceOf oid gs of
 affordableX :: Seq.Seq ModeIndex.ModeIndex -> Maybe Natural.Type.Natural -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableX modes mCeiling extra spending narrowing pid oid gs cost =
   let boardReads@(MkProposalReads _ spell effects) = proposalReads pid oid gs
-      board = Snapshot.whole gs
+      board = castSnapshot pid oid gs
       sources = castSources board effects pid oid gs
       greatestOf = Maybe.fromMaybe 0 . Foldable.find (payableAt cost) . reverse
       payableAt asked x = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs asked
@@ -1206,7 +1205,7 @@ affordableX modes mCeiling extra spending narrowing pid oid gs cost =
 affordableAmount :: Seq.Seq ModeIndex.ModeIndex -> [AppliedReduction.AppliedReduction] -> ManaSpending.ManaSpending -> ManaNarrowing.ManaNarrowing -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> SlotName.SlotName -> Cost.Type.Cost Keyword.Type.Keyword -> Maybe Natural.Type.Natural
 affordableAmount modes extra spending narrowing pid oid gs slot cost =
   let boardReads@(MkProposalReads _ _ effects) = proposalReads pid oid gs
-      board = Snapshot.whole gs
+      board = castSnapshot pid oid gs
       sources = castSources board effects pid oid gs
       payableWith symbols x n = payableCostAt (Just modes) Nothing board sources x extra spending narrowing boardReads pid oid gs (Cost.withManaBeside symbols (Cost.substituteCounts (Map.singleton slot n) cost))
       payableAt = payableWith []
@@ -1395,12 +1394,19 @@ withOptionalPayments face paid candidate =
 -- termsBoard), and each candidate comes with the X's it may be priced at under
 -- the costs declared (payableCost's `among`).
 --
+-- `splicings` are the sets of cards whose spliced targets could lower the total
+-- (loweringSplices), nothing spliced first: CR 702.47a's announcement comes
+-- after these, and the total after both (CR 601.2f). The scenario
+-- cr-601-2f-under-hinata-a-replicate-is-asked-for-the-target-torrent-of-stone-adds
+-- proves it. Unprinted: an Arcane spell with a buyback, an entwine or an
+-- optional cost its face prints would need them at those questions too.
+--
 -- `reaches`, given for a `bare` cast alone (castSpellWith), says whether what is
 -- declared can still make a complete announcement, given the questions left. A
 -- cost no such announcement pays is not offered, and one every such announcement
 -- pays is declared unasked, there being nothing left to choose.
-announceOptionalCosts :: (key -> GameState.GameState) -> (key -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> Seq.Seq ModeIndex.ModeIndex -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(key, (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural], ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Type.Keyword)))] -> Maybe ([OptionalQuestion] -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> [OptionalQuestion] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
-announceOptionalCosts boardOf allows modes pid sid candidates reaches questions gs =
+announceOptionalCosts :: (key -> GameState.GameState) -> (key -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> [[(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]] -> Seq.Seq ModeIndex.ModeIndex -> PlayerId.PlayerId -> ObjectId.ObjectId -> [(key, (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Cost.Type.Cost Keyword.Type.Keyword -> [Natural.Type.Natural] -> [Natural.Type.Natural], ([AppliedReduction.AppliedReduction], ManaNarrowing.ManaNarrowing, ManaSpending.ManaSpending, Cost.Type.Cost Keyword.Type.Keyword)))] -> Maybe ([OptionalQuestion] -> Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Bool) -> [OptionalQuestion] -> GameState.GameState -> Game.Type.Game (Maybe (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural)))
+announceOptionalCosts boardOf allows splicings modes pid sid candidates reaches questions gs =
   let -- Priced on the board this one more declaration and the candidate would
       -- make (CR 601.2c's slots, castAimable).
       --
@@ -1409,7 +1415,12 @@ announceOptionalCosts boardOf allows modes pid sid candidates reaches questions 
       -- castProposed) and closes none of the questions after it.
       payable question (paid, lawful) =
         let declared = declareOptional question paid
-         in Foldable.any (\(key, (among, (extra, narrowing, spending, candidate))) -> allows key (declareOptional question lawful) && let board = Cost.stampPaidCosts declared sid (boardOf key) in payableCost (among declared) (Just modes) Nothing extra spending narrowing (proposalReads pid sid board) pid sid board (let face = Game.faceOf sid board in Cost.plus (withOptionalPayments face paid candidate) (Cost.additionalAtX face candidate (questionCost question)))) candidates
+            pricedAt (key, (among, (extra, narrowing, spending, candidate))) cards =
+              let board = stampSpliced (fmap fst cards) sid (Cost.stampPaidCosts declared sid (boardOf key))
+                  face = Game.faceOf sid board
+                  owed = Cost.plus (withOptionalPayments face paid candidate) (Cost.additionalAtX face candidate (questionCost question))
+               in payableCost (among declared) (Just modes) Nothing extra spending narrowing (proposalReads pid sid board) pid sid board (Foldable.foldl' Cost.plus owed (fmap snd cards))
+         in Foldable.any (\priced -> allows (fst priced) (declareOptional question lawful) && Foldable.any (pricedAt priced) splicings) candidates
       -- What `times` payments record. A once-each cost's count is that many of
       -- the object's own instances paid once; an unlimited one asked together is
       -- one combined count. An instance asked apart is its own entry, which
@@ -1507,6 +1518,9 @@ declareOptional question paid =
 -- bloodchief-s-thirst-is-not-offered-* and
 -- phantom-interference-is-not-offered-on-three-islands-with-no-spell-to-counter
 -- prove it.
+--
+-- CR 702.47d / 601.2f: and with SOME of the splices whose targets could lower
+-- the total (loweringSplices).
 payableDeclaring :: (GameState.GameState -> Bool) -> (Map.Map Keyword.Type.Keyword (Map.Map KeywordInstance.KeywordInstance Natural.Type.Natural) -> Maybe (Seq.Seq ModeIndex.ModeIndex) -> ProposalReads -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool) -> ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Type.Cost Keyword.Type.Keyword -> Bool
 payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid board cost =
   let unpaid = maybe False (Map.null . Object.paidCosts) (Game.lookupObject oid board)
@@ -1516,7 +1530,11 @@ payableDeclaring admits payable boardReads@(MkProposalReads _ spell _) pid oid b
         let stamped = Cost.stampPaidCosts paid oid board
             asked = payable paid
             stampedReads = if Map.null paid && unpaid then boardReads else proposalReads pid oid stamped
-         in Foldable.any (\modes -> asked modes stampedReads stamped (withModes modes (withOptionalPayments (Game.faceOf oid board) paid cost))) (pricedSelections oid stamped)
+            -- Nothing spliced first, so no splice is looked for where the
+            -- spell is payable without one.
+            splicings = List.subsequences (loweringSplices spell pid oid stamped (spliceable pid oid (Target.poolsOf (Snapshot.whole stamped) stamped) stamped))
+            askedWith cards modes = asked modes stampedReads (stampSpliced (fmap fst cards) oid stamped) (Foldable.foldl' Cost.plus (withModes modes (withOptionalPayments (Game.faceOf oid board) paid cost)) (fmap snd cards))
+         in Foldable.any (\cards -> Foldable.any (askedWith cards) (pricedSelections oid stamped)) splicings
    in Foldable.any declaring (filter (\paid -> admits (Cost.stampPaidCosts paid oid board)) (Cost.gateDeclarations (Map.keysSet (PC.keywords spell))))
 
 -- CR 702.47c: the printings whose rules text the spell gains, in the order CR
@@ -1561,6 +1579,20 @@ spliceOffer pid sid pools gs cid = do
       every = List.genericTake (Modal.modeCount modal) (fmap ModeIndex.MkModeIndex [0 ..])
   Monad.guard (Foldable.all (\x -> Set.member x fillable) every)
   pure (cid, Splice.cost splicing)
+
+-- CR 702.47a: every splice the caster's hand offers the spell (spliceOffer),
+-- the spell's own card left out while it is still there (CR 601.2a).
+spliceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> Target.Pools -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
+spliceable pid sid pools gs = Maybe.mapMaybe (spliceOffer pid sid pools gs) (filter (/= sid) (Game.zoneMembers Zone.Hand pid gs))
+
+-- CR 702.47d / 601.2f: the splices among `offers` whose targets could lower the
+-- total: those adding one, where a cost change reads the targets. The scenario
+-- cr-601-2f-under-hinata-kodama-s-reach-is-offered-for-the-target-torrent-of-stone-adds
+-- proves it. `spell` is the spell's projection (Cost.asSpellProjected).
+loweringSplices :: PC.ProjectedCharacteristics -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)] -> [(ObjectId.ObjectId, Cost.Type.Cost Keyword.Type.Keyword)]
+loweringSplices spell pid sid gs offers
+  | Cost.readsTargets spell pid sid gs = filter (\(cid, _) -> not (Map.null (splicedSlots sid (stampSpliced [cid] sid gs)))) offers
+  | otherwise = []
 
 -- CR 702.27a's designation, written onto the spell's own stack incarnation: "if
 -- the buyback cost was paid". Read back by Parun.Engine.Resolve.finishSpell, which
@@ -2820,9 +2852,8 @@ castable = castableGiven Nothing Nothing
 -- The supply SWEEP is not shared: CR 601.2a's move is part of the proposal
 -- (Game.withoutBeingCast), and a mana ability's rider may read it --
 -- data/scenarios/mana's Synthetic Hollow Spring is the board -- so it is taken
--- on each proposal's board, off the shared projection, except where the third
--- element, the shared board's own sweep, is provably the same
--- (castableUnderHeld).
+-- on each proposal's board, off the shared projection, except where the
+-- shared board's own sweep is provably the same (castableUnderHeld).
 --
 -- CR 601.3: castable under SOME permission the card holds, each asked on a
 -- board narrowed to it (heldBoards), since a cast is made under one and that
@@ -2831,13 +2862,27 @@ castable = castableGiven Nothing Nothing
 -- `up` is proposalReads of `asProposed oid name Facing.FaceUp gs` where the
 -- caller already took them (castProposalReads), handed on to the one proposal
 -- made on that same board: face up, on `gs` itself.
-castableGiven :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> Maybe ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
+castableGiven :: Maybe SharedBoard -> Maybe ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableGiven shared up pid oid name facing gs =
   Foldable.any (\(narrowed, board) -> castableUnderHeld shared (if not narrowed && facing == Facing.FaceUp then up else Nothing) pid oid name facing board) (heldBoards pid oid gs)
 
+-- What an enumeration shares among its casts (#435): the board's control grants,
+-- its projection, and its supply sweep where CR 601.2a's move leaves that as it
+-- is (Cost.castMoveQuiet).
+data SharedBoard = MkSharedBoard [Projection.ControlGrant] (Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics) (Maybe Mana.Sources)
+
+-- CR 601.2a: Nothing where the card leaving its zone can change a permanent, so
+-- each cast is priced on its own board's projection (castSnapshot). The scenarios
+-- cr-601-2a-viridian-joiner-with-bonehoard-*, cr-601-2a-maro-*,
+-- cr-601-2a-necrotic-ooze-* and cr-601-2a-secretkeeper-* prove it.
+sharedBoard :: [Projection.ControlGrant] -> Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> Maybe Mana.Sources -> GameState.GameState -> Maybe SharedBoard
+sharedBoard grants pcs swept gs
+  | Projection.projectsByCards pcs gs = Nothing
+  | otherwise = Just (MkSharedBoard grants pcs swept)
+
 -- castableGiven on one board heldBoards narrowed. `given` is proposalReads of
 -- the proposal board, where the caller already took them.
-castableUnderHeld :: Maybe ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> Maybe ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
+castableUnderHeld :: Maybe SharedBoard -> Maybe ProposalReads -> PlayerId.PlayerId -> ObjectId.ObjectId -> CardName.CardName -> Facing.Facing -> GameState.GameState -> Bool
 castableUnderHeld shared given pid oid name facing gs =
   let proposed = asProposed oid name facing gs
       -- The proposal board's reads, each taken once for every reader below:
@@ -2854,13 +2899,9 @@ castableUnderHeld shared given pid oid name facing gs =
           && maybe False (\obj -> Maybe.isNothing (Game.copyStampOf obj) && not (Object.exiledFaceDown obj)) (Game.lookupObject oid gs)
           && maybe False (\card -> Foldable.length (Card.Type.faces card) == 1) (Game.cardOf oid gs)
       payable castAs among modes window extra spending narrowing boardReads@(MkProposalReads _ _ effects) board cost = case shared of
-        Just (grants, pcs, swept) ->
-          let snapshot = Snapshot.given pcs (Projection.projectOffBoard board) (Projection.controlGrants board) board
-              -- castSources off the shared grants and projection.
-              --
-              -- Not implemented: a yield reading a power, or an ability, that
-              -- itself counts the card being cast (#15686).
-              own = Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven effects) grants pcs (Snapshot.offBoard snapshot) pid (Game.asSpell pid oid board)
+        Just (MkSharedBoard grants pcs swept) ->
+          let snapshot = Snapshot.given pcs (Projection.projectOffBoard board) grants board
+              own = castSources snapshot effects pid oid board
            in payableCostGiven among modes window snapshot (if sharesSweep castAs then Maybe.fromMaybe own swept else own) extra spending narrowing boardReads pid oid board cost
         Nothing -> payableCost among modes window extra spending narrowing boardReads pid oid board cost
       -- The board one candidate's own choice produces (proposedFor) and its
@@ -3110,16 +3151,16 @@ castFacings up =
 -- AND ONE MORE FOR A HAND'S FUSE CARD, rule 702.102a's own permission, offered
 -- the same way for the same reason -- see `fusedProposals` below.
 castableSpells :: PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
-castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (Projection.controlGrants gs, Projection.projectAll gs, Nothing) pid gs
+castableSpells pid gs = castableSpellsGiven (PlayerEffect.printedRows gs) (sharedBoard (Projection.controlGrants gs) (Projection.projectAll gs) Nothing gs) pid gs
 
 -- castableSpells over ONE control-grant walk and one projection of `gs` for the
 -- whole enumeration (#435), which Action.legalActions shares with its other
 -- offers (#9709).
-castableSpellsGiven :: [PlayerEffect.PrintedRow] -> ([Projection.ControlGrant], Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics, Maybe Mana.Sources) -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
+castableSpellsGiven :: [PlayerEffect.PrintedRow] -> Maybe SharedBoard -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, CardName.CardName, Facing.Facing)]
 castableSpellsGiven printed shared pid gs =
   let buried = unpermittedInGraveyard printed gs
       rowGated = unpermittedRowGated printed pid gs
-   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven (Just shared) (Just up) pid oid name facing gs) (castProposalReads (\oid -> not (buried oid || rowGated oid)) pid gs))
+   in fmap fst (filter (\((oid, name, facing), up) -> castableGiven shared (Just up) pid oid name facing gs) (castProposalReads (\oid -> not (buried oid || rowGated oid)) pid gs))
 
 -- Every cast castableSpells asks `castable` about, in castZones' order: each
 -- castable face of each card `among` admits in a zone this player could cast
@@ -5348,7 +5389,10 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- reason: the candidate costs below and the CR 702.33d stamp read one value.
       --
       -- A withdrawal (CR 734.1) asks nothing further and rewinds the cast below.
-      announcedOptional <- announceOptionalCosts termsBoard (allowsPaid . optionalUnder) chosenModes pid sid keyedCandidates reaching asked gs
+      let splices = filter (offers . snd) (spliceable pid sid pools gs)
+          -- The cards whose targets could lower the total another cost is paid in.
+          lowering = loweringSplices hereSpell pid sid gs splices
+      announcedOptional <- announceOptionalCosts termsBoard (allowsPaid . optionalUnder) (List.subsequences lowering) chosenModes pid sid keyedCandidates reaching asked gs
       let paid = Maybe.fromMaybe Map.empty announcedOptional
           -- The board each candidate's key and the declarations make, priced
           -- once for the buyback, splice and cost offers below, which all ask it.
@@ -5446,12 +5490,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       let withBoughtBack candidate = maybe candidate (Cost.plus candidate) boughtBack
           spliceAffordable cards =
             Foldable.any (\(key, (among, (reduced, narrowing, spending, candidate))) -> payableAmong (among paid) (splicedUnder (fmap fst cards) sid (pricedUnder key)) (Just chosenModes) Nothing reduced spending narrowing pid sid (Foldable.foldl' Cost.plus (withBoughtBack (withAnnounced printedPaid candidate)) (fmap snd cards))) payingCandidates
-          spliceable = filter (offers . snd) (Maybe.mapMaybe (spliceOffer pid sid pools gs) (Game.zoneMembers Zone.Hand pid gs))
-          -- The cards whose targets could lower the total another is paid in.
-          lowering
-            | Cost.readsTargets hereSpell pid sid gs = filter (\(cid, _) -> not (Map.null (splicedSlots sid (stampSpliced [cid] sid gs)))) spliceable
-            | otherwise = []
-          spliceOffers = filter (\offer -> Foldable.any (spliceAffordable . (offer :)) (List.subsequences (filter ((/= fst offer) . fst) lowering))) spliceable
+          spliceOffers = filter (\offer -> Foldable.any (spliceAffordable . (offer :)) (List.subsequences (filter ((/= fst offer) . fst) lowering))) splices
       spliced <- if Foldable.null spliceOffers || withdrawn then pure [] else Game.choose (Prompt.ChooseSplice decider pid sid spliceOffers)
       -- CR 702.47b: "you can't splice any one card onto the same spell more than
       -- once". An answer naming a card twice, or one not offered, rejects the

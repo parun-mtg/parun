@@ -1,0 +1,94 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Viridian Joiner",
+            "label": "joiner",
+            "ready": true
+          },
+          {
+            "attached": "joiner",
+            "card": "Bonehoard",
+            "label": "bonehoard"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp1"
+          },
+          {
+            "card": "Swamp",
+            "label": "swamp2"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Risen Executioner",
+            "label": "executioner"
+          },
+          {
+            "card": "Festering Goblin",
+            "label": "goblin"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2a / 605.3b: Bonehoard does not count the Risen Executioner being cast from the graveyard toward the power Viridian Joiner makes mana with",
+  "note": "Cast from the graveyard beside one other creature card, Risen Executioner costs {3}{B}{B}. It is on the stack before a mana ability is activated, so the Joiner is 2/3 and makes {G}{G}: one short with two Swamps. The control adds a Swamp.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Activate $bonehoard",
+            "ActivateManaAbility $joiner",
+            "ActivateManaAbility $swamp1",
+            "ActivateManaAbility $swamp2"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
