@@ -297,14 +297,14 @@ playersInScope source reach perspective gs scope = case scope of
 -- than beside it so that Parun.Engine.Projection goes on never seeing
 -- Parun.Types.PlayerEffect; the one accessor both share is
 -- Projection.copiableSnapshotOf, which is also where CR 709.5's copied halves
--- are forked out for every reader at once. Read off Projection.textBoxHolderOf
+-- are forked out for every reader at once. Read off Game.textBoxHolderOf
 -- first, for CR 612.5, as staticAbilitiesOf is. CR 612.6's full text is the
 -- other way the list changes hands, read off Projection.fullTextOf as
 -- Projection.ruleAbilitiesOf reads it; Parun.ProjectionSpec's "CR 612.6 the
 -- Shapeshifter as Gnat Miser cuts bob's maximum hand size" proves it.
 playerAbilitiesOf :: ObjectId.ObjectId -> GameState.GameState -> [PlayerStaticAbility.PlayerStaticAbility]
 playerAbilitiesOf carrier gs =
-  let oid = Projection.textBoxHolderOf carrier gs
+  let oid = Game.textBoxHolderOf carrier gs
    in case Projection.fullTextOf carrier gs of
         Just pc -> PC.playerAbilities pc
         Nothing -> case Projection.carriedOrFaceOf carrier oid gs of
@@ -2535,7 +2535,7 @@ freeCastAdmits variable pid source grant oid gs =
 -- OncePerEffect lint keeps a card from writing one).
 freeCastBudget :: PlayerId.PlayerId -> RowSource.RowSource -> FreeCast.FreeCast -> GameState.GameState -> Maybe (Maybe (ObjectId.ObjectId, FreeCast.FreeCast))
 freeCastBudget pid source grant gs =
-  let spent sid = Set.member grant (Map.findWithDefault Set.empty sid (Turn.keyedThisTurn Set.union TurnRegisters.freeCastsUsedThisTurn gs))
+  let spent sid = Set.member (Game.acquisitionOf sid gs, grant) (Map.findWithDefault Set.empty sid (Turn.keyedThisTurn Set.union TurnRegisters.freeCastsUsedThisTurn gs))
       budgeted usable = case RowSource.object source of
         Just sid | usable && not (spent sid) -> Just (Just (sid, grant))
         _ -> Nothing
@@ -2556,7 +2556,7 @@ spendFreeCast spent gs = case spent of
     gs
       { GameState.turn =
           (GameState.turn gs)
-            { TurnRegisters.freeCastsUsedThisTurn = Map.insertWith Set.union sid (Set.singleton grant) (TurnRegisters.freeCastsUsedThisTurn (GameState.turn gs))
+            { TurnRegisters.freeCastsUsedThisTurn = Map.insertWith Set.union sid (Set.singleton (Game.acquisitionOf sid gs, grant)) (TurnRegisters.freeCastsUsedThisTurn (GameState.turn gs))
             }
       }
 
@@ -3575,7 +3575,7 @@ unspentPermission :: PlayerId.PlayerId -> RowSource.RowSource -> CastFromZone.Ca
 unspentPermission pid source grant gs =
   let unspent = case RowSource.object source of
         Nothing -> True
-        Just sid -> Set.notMember grant (Map.findWithDefault Set.empty sid (Turn.keyedThisTurn Set.union TurnRegisters.castPermissionsUsedThisTurn gs))
+        Just sid -> Set.notMember (Game.acquisitionOf sid gs, grant) (Map.findWithDefault Set.empty sid (Turn.keyedThisTurn Set.union TurnRegisters.castPermissionsUsedThisTurn gs))
    in case CastFromZone.limit grant of
         PermissionLimit.Unlimited -> True
         PermissionLimit.OnceEachTurn -> unspent
@@ -3720,7 +3720,7 @@ spendCastPermission pid spent gs = case spent of
         gs
           { GameState.turn =
               (GameState.turn gs)
-                { TurnRegisters.castPermissionsUsedThisTurn = Map.insertWith Set.union sid (Set.singleton grant) (TurnRegisters.castPermissionsUsedThisTurn (GameState.turn gs))
+                { TurnRegisters.castPermissionsUsedThisTurn = Map.insertWith Set.union sid (Set.singleton (Game.acquisitionOf sid gs, grant)) (TurnRegisters.castPermissionsUsedThisTurn (GameState.turn gs))
                 }
           }
 

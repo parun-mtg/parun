@@ -39,6 +39,7 @@ import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.AbilityKind as AbilityKind
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivationRestriction as ActivationRestriction
 import qualified Parun.Types.Bookkeeping as Bookkeeping
@@ -320,8 +321,10 @@ riderOk pid srcId ability printed grants gs =
 -- "fewer than `limit`" reading. The projection is asked only once `limit` is
 -- spent.
 --
--- Keyed by the ability as printed (Projection.printedActivatedAbility), since a
--- text change rewrites an ability's words, not which ability it is (CR 612.1).
+-- Keyed by the ability as printed and the acquisition it came with
+-- (Projection.activatedAbilityKey), since a text change rewrites an ability's
+-- words, not which ability it is (CR 612.1), and an ability copied again is a new
+-- one (Lazav, the Multifarious' ruling of 2018-10-05).
 --
 -- A grant of a rider ability is named for its granter (Binding.acquiredFrom),
 -- so a twin from another granter or card is unequal and counted apart;
@@ -331,8 +334,8 @@ riderOk pid srcId ability printed grants gs =
 -- is a REGRESSION FENCE: it is reached only by equal instances one granter or
 -- one printing repeats, and no card in data/cards/ grants a rider ability twice
 -- from one source.
-unspent :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Bool
-unspent limit srcId this spent gs = case Map.findWithDefault 0 (Projection.printedActivatedAbility srcId gs this) spent of
+unspent :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Bool
+unspent limit srcId this spent gs = case Map.findWithDefault 0 (Projection.activatedAbilityKey srcId gs this) spent of
   n
     | n < limit -> True
     | otherwise -> n < limit * max 1 (List.genericLength (filter (== this) (Projection.abilitiesOf srcId gs)))
@@ -366,14 +369,14 @@ activationsLeft srcId ability printed grants gs =
 
 -- `unspent`'s count rather than its answer: `limit` times the copies the source
 -- bears, less those spent.
-timesLeft :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Natural.Natural
+timesLeft :: Natural.Natural -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural -> GameState.GameState -> Natural.Natural
 timesLeft limit srcId this spent gs =
-  let used = Map.findWithDefault 0 (Projection.printedActivatedAbility srcId gs this) spent
+  let used = Map.findWithDefault 0 (Projection.activatedAbilityKey srcId gs this) spent
       allowed = limit * max 1 (List.genericLength (filter (== this) (Projection.abilitiesOf srcId gs)))
    in if used >= allowed then 0 else allowed - used
 
 -- CR 602.5b: this turn's activations of each of `srcId`'s counted abilities.
-spentThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural
+spentThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural
 spentThisTurn srcId gs = Map.findWithDefault Map.empty srcId (Turn.keyedThisTurn (Map.unionWith (+)) TurnRegisters.activatedThisTurn gs)
 
 -- CR 602.5b: record that THIS ability of this source has now been activated,
@@ -394,7 +397,7 @@ spentThisTurn srcId gs = Map.findWithDefault Map.empty srcId (Turn.keyedThisTurn
 -- ids are not reused, so it can name nothing else before the turn ends.
 recordActivation :: ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> GameState.GameState
 recordActivation srcId ability gs =
-  let key = Projection.printedActivatedAbility srcId gs ability
+  let key = Projection.activatedAbilityKey srcId gs ability
       perGameLimited r = case r of
         ActivationRestriction.TimesEver _ -> True
         _ -> False

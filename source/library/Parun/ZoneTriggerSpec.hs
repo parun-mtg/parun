@@ -48,6 +48,7 @@ import qualified Parun.Types.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
 import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 import qualified Parun.Types.AbilityWatch as AbilityWatch
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActingPermanent as ActingPermanent
 import qualified Parun.Types.AloneAmong as AloneAmong
 import qualified Parun.Types.AttachDirection as AttachDirection
@@ -1875,7 +1876,8 @@ representativeEvents cond =
                     AbilityTriggered.ability = bareAbility (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.Lore)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 3) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))),
                     AbilityTriggered.stackObject = Nothing,
                     AbilityTriggered.causers = Map.fromList [(TriggeringMove.Attacking, Set.singleton departed), (TriggeringMove.Entering, Set.singleton departed)],
-                    AbilityTriggered.printed = Nothing
+                    AbilityTriggered.printed = Nothing,
+                    AbilityTriggered.acquisition = Acquisition.Own
                   }
               triggering = GameEvent.AbilityTriggered record {AbilityTriggered.stackObject = Just (ObjectId.MkObjectId 9)}
            in one $ case AbilityWatch.ability watcher of

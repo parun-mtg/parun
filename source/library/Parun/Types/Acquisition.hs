@@ -19,8 +19,8 @@ data Acquisition
   = -- | CR 607.1: the abilities the object has of its own -- printed, or the
     -- copiable values it entered with (CR 707.5).
     Own
-  | -- | CR 607.5: the abilities a copy effect gave it after it entered, named by
-    -- that effect's timestamp (CR 613.7).
+  | -- | CR 607.5: the abilities a copy effect, or an exchange of text boxes (CR
+    -- 612.5), gave it after it entered, named by that effect's timestamp (CR 613.7).
     Copied Timestamp.Timestamp
   | -- | CR 607.5: abilities another object lends it, named by each lender, the last first (Parun.Engine.Binding.acquiredSources).
     Lent (NonEmpty.NonEmpty ObjectId.ObjectId)

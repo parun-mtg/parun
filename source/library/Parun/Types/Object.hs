@@ -963,16 +963,17 @@ data Object = MkObject
     -- may spend each once.
     -- Parun.Engine.ActivationRestriction's TimesEver arm compares the count with
     -- the copies the object bears. Keyed as printed before any text change (CR
-    -- 612.1, Parun.Engine.Projection.printedActivatedAbility).
-    activatedOnce :: Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural,
+    -- 612.1) and by the acquisition it came with, an ability copied again being a
+    -- new one (Parun.Engine.Projection.activatedAbilityKey).
+    activatedOnce :: Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural,
     -- | The modes each of this object's triggered and activated abilities has
     -- chosen, each with the turn (TurnRegisters.turnNumber) it was last chosen,
     -- for a remembering ModeMemory (CR 700.2b), keyed by the ability by value as
-    -- activatedOnce is, as printed before any text change (CR 612.1,
-    -- Parun.Engine.Projection.printedAbility). Written as the ability is put
+    -- activatedOnce is, as printed before any text change (CR 612.1) and under
+    -- the acquisition it came with (CR 607.1c, 607.5). Written as the ability is put
     -- on the stack, so a countered instance still counts; per-incarnation (CR
     -- 400.7).
-    chosenModes :: Map.Map StackedAbility.StackedAbility (Map.Map ModeIndex.ModeIndex Natural.Natural),
+    chosenModes :: Map.Map (Acquisition.Acquisition, StackedAbility.StackedAbility) (Map.Map ModeIndex.ModeIndex Natural.Natural),
     -- | CR 702.95b: the creature this one is paired with, and the seat the
     -- soulbond ability that paired them was controlled by; Nothing for every
     -- unpaired creature, which is nearly all of them.

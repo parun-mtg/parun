@@ -34,7 +34,8 @@ data PermissionLimit
   | -- | "Once each turn": one use per turn, reset at the turn handoff
     -- (Parun.Engine.Engine.beginTurnOf), which is the whole of "each turn". The
     -- memory is Parun.Types.TurnRegisters.castPermissionsUsedThisTurn, keyed by the
-    -- object granting the permission, so the budget survives a change of control
+    -- object granting the permission and the acquisition that brought it, so the
+    -- budget survives a change of control
     -- (docs/decisions/whether-a-once-each-turn-permission-is-fresh-for-a-new-controller.md).
     OnceEachTurn
   | -- | "Once during each of your turns" (Serra Paragon): OnceEachTurn, and only on your own turns.

@@ -12,10 +12,13 @@
 - **Decision**: No, the list starts over. A name is remembered for the
   acquisition the choosing ability came with, as a note or a choice is, so
   an ability a copy effect brings, or another object lends, has its own list.
+  The modes of a "choose one that hasn't been chosen" ability are remembered
+  the same way: a Silent Hallcreeper copying another has them all again.
 - **Rejected**: One list for the permanent, on CR 607.5 speaking of a pair.
   CR 607.1c makes the single ability one linked to itself, and the ruling
   says only what a new object forgets.
 - **Site**: `Parun.Engine.Resolve.Arms.Zones`'s `offerNamedCopy`. The scenario
   `cr-607-5-a-mirage-mirror-copying-garth-one-eye-again-may-choose-black-lotus-again`
-  proves it.
-- **Issue**: #14878.
+  proves it. For modes, `Parun.Engine.Target.rememberedModes` and
+  `cr-607-5-a-silent-hallcreeper-copying-another-has-every-mode-again`.
+- **Issue**: #14878, #15575.

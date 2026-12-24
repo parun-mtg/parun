@@ -869,7 +869,7 @@ activatableGiven pools sources pid srcId ability gs =
       (fillable, aimable) = announcement Map.empty
       -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
       -- an ability with too few left is not offered (Activate's `legal`).
-      remembered = Target.rememberedModes (StackedAbility.Activated (Projection.printedActivatedAbility srcId gs ability)) modal srcId gs
+      remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
       selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
       mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
       floorX = leastX pid srcId ability gs

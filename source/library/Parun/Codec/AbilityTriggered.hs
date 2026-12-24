@@ -3,6 +3,7 @@
 module Parun.Codec.AbilityTriggered where
 
 import qualified Data.Map.Strict as Map
+import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.Card as Card
 import qualified Parun.Codec.GrantedAbility as GrantedAbility
 import qualified Parun.Codec.ObjectId as ObjectId
@@ -14,6 +15,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.AbilityTriggered as AbilityTriggered
+import qualified Parun.Types.Acquisition as Acquisition.Type
 
 -- | A bare object keyed by the record's field names, replacing the positional
 -- array this payload used to be. Runtime-only: GameEvent serialises transcripts,
@@ -33,3 +35,4 @@ codec =
       <*> Fields.defaulted "stackObject" Nothing (Common.maybe ObjectId.codec) AbilityTriggered.stackObject
       <*> Fields.defaulted "causers" Map.empty (Common.keyedList (Common.keyValue TriggeringMove.codec (Common.set ObjectId.codec))) AbilityTriggered.causers
       <*> Fields.defaulted "printed" Nothing (Common.maybe (TriggeredAbility.codec Card.codec (GrantedAbility.codec Card.codec))) AbilityTriggered.printed
+      <*> Fields.defaulted "acquisition" Acquisition.Type.Own Acquisition.codec AbilityTriggered.acquisition

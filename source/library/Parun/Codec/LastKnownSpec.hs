@@ -151,7 +151,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.announcedX = Just 4,
           LastKnown.manaSpent = Mana.MkMana [greenUnit],
           LastKnown.manaSpentOnX = Just (Mana.MkMana [greenUnit]),
-          LastKnown.chosenModes = Map.singleton (StackedAbility.Triggered TriggeredAbilitySourceSpec.ability) (Map.singleton (ModeIndex.MkModeIndex 2) 3),
+          LastKnown.chosenModes = Map.singleton (Acquisition.Own, StackedAbility.Triggered TriggeredAbilitySourceSpec.ability) (Map.singleton (ModeIndex.MkModeIndex 2) 3),
           LastKnown.controlClock = Map.singleton (PlayerId.MkPlayerId 1) ControlClock.SinceLastUpkeep,
           LastKnown.zone = Zone.Battlefield,
           LastKnown.home = Zone.Command,
@@ -201,7 +201,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> "],\"manaSpentOnX\":["
           <> greenUnitJson
           <> "]"
-          <> ",\"chosenModes\":[{\"key\":{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},\"value\":{\"2\":3}}]"
+          <> ",\"chosenModes\":[{\"key\":[{\"type\":\"Own\"},{\"type\":\"Triggered\",\"value\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}}],\"value\":{\"2\":3}}]"
           <> ",\"controlClock\":[{\"player\":1,\"clock\":\"SinceLastUpkeep\"}]"
           <> ",\"zone\":\"Battlefield\",\"home\":\"Command\",\"pile\":6"
           <> ",\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"tapped\":true,\"faceDown\":true,\"designations\":[\"Monstrous\",\"Suspected\"],\"designationValues\":[{\"designation\":\"Monstrous\",\"value\":3}],\"goadedBy\":[2],\"commander\":true,\"record\":{\"thatDevoured\":{\"objects\":[14,15]}},\"couldProduce\":[{\"type\":\"Colorless\"}]"

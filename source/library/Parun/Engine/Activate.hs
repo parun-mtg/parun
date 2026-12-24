@@ -177,7 +177,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- 612.1), as Engine.placeBorne keys a trigger's. data/scenarios'
       -- three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen proves it.
       legal = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) Map.empty srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) srcId gs)
-      memoryKey = StackedAbility.Activated (Projection.printedActivatedAbility srcId gs ability)
+      memoryKey = fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)
       selection = Modal.Type.selection (ActivatedAbility.modal ability)
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
       reject = Nothing <$ (State.put before >> Game.noteUndoing pid Undoing.IllegalProposal)

@@ -62,6 +62,7 @@ import qualified Parun.Types.AbilityFacts as AbilityFacts
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AbilitySticker as AbilitySticker
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.ActivationCriteria as ActivationCriteria
@@ -1440,7 +1441,7 @@ exchangePartner oid a = case a of
 --
 -- The four ability lists no other layer writes move here too, though an
 -- exchange's are not read off the projection: each is gathered from the
--- copiable characteristics of Parun.Engine.Projection.View.textBoxHolderOf,
+-- copiable characteristics of Parun.Engine.Game.textBoxHolderOf,
 -- which answers the same exchange from the stored effects, so the record agrees
 -- with the gather.
 exchangeTextBoxFrom :: PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
@@ -1515,12 +1516,18 @@ fullTextFrom from pc =
 -- Volrath's Shapeshifter, and it gives it to itself.
 fullTextOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PC.ProjectedCharacteristics
 fullTextOf oid gs =
+  if mayHaveFullText oid gs
+    then let pc = project oid gs in if PC.hasFullText pc then Just pc else Nothing
+    else Nothing
+
+-- Does this object's own rules text hold CR 612.6's effect, whether or not its
+-- condition holds?
+mayHaveFullText :: ObjectId.ObjectId -> GameState.GameState -> Bool
+mayHaveFullText oid gs =
   let givesFullText m = case m of
         Modification.HasFullText _ -> True
         _ -> False
-   in if Foldable.any (Foldable.any givesFullText . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
-        then let pc = project oid gs in if PC.hasFullText pc then Just pc else Nothing
-        else Nothing
+   in Foldable.any (Foldable.any givesFullText . StaticAbility.modifications) (View.staticAbilitiesOf oid gs)
 
 -- CR 613.11: the rule-affecting abilities the object's rules text gives it --
 -- the copiable values' (View.copiableRuleAbilitiesOf), or CR 612.6's card's.
@@ -3097,33 +3104,59 @@ textChangesGiven statics oid gs =
           | Foldable.any exchanges candidates -> Rewrite.composeWordChanges carried
           | otherwise -> foldMap (pairsOf . swapsOf) swapping
 
--- CR 612.1: an ability of `oid` as its copiable values print it, before the
--- text changes affecting `oid` rewrote it -- the same ability under either
+-- CR 612.1: an ability of `oid` as the text box it carries prints it
+-- (printedTextOf), before the text changes affecting `oid` rewrote it -- the same ability under either
 -- text, so a memory keyed by it survives the change. An ability no printed one
 -- rewrites to (a layer-6 grant, CR 612.3) is its own key. A source that has left
 -- answers from its last known information (CR 113.7a), which data/scenarios'
 -- harvestrite-host-dying-before-its-trigger-is-placed-still-counts-its-earlier-resolution
 -- proves. `rewrite` and
--- `printed` pick the kind: printedTriggeredAbility and printedActivatedAbility.
+-- `printed` pick the kind: printedTriggeredAbility and activatedAbilityKey.
 printedAbility :: (Eq a) => ([(TextWord.TextWord, TextWord.TextWord)] -> a -> a) -> (PC.ProjectedCharacteristics -> [a]) -> ObjectId.ObjectId -> GameState.GameState -> a -> a
 printedAbility rewrite printed oid gs ability =
-  let (changes, prints) = case Game.lookupObject oid gs of
-        Just _ -> (textChangesAffecting oid gs, printed (View.copiableCharacteristics oid gs))
-        Nothing -> case Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) of
-          Just known -> (Rewrite.composeWordChanges (fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) (PC.wordChanges (LastKnown.characteristics known))), printed (LastKnown.copiable known))
-          Nothing -> ([], [])
-   in if Foldable.null changes then ability else Maybe.fromMaybe ability (Foldable.find (\candidate -> rewrite changes candidate == ability) prints)
+  let changes = case Game.lookupObject oid gs of
+        Just _ -> textChangesAffecting oid gs
+        Nothing -> foldMap (Rewrite.composeWordChanges . fmap (\c -> (ChangeWord.from c, ChangeWord.to c)) . PC.wordChanges . LastKnown.characteristics) (Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)))
+   in if Foldable.null changes then ability else Maybe.fromMaybe ability (Foldable.find (\candidate -> rewrite changes candidate == ability) (printed (printedTextOf oid gs)))
 
--- printedAbility for Object.chosenModes. data/scenarios'
+-- CR 612.1: the text box `oid` carries before any word in it was changed: its
+-- copiable values', or, where layer 3 replaced it (CR 612.5, 612.6), what that
+-- layer leaves with every word change dropped. The scenario
+-- data/scenarios/projection/cr-612-5-skinshifter-s-ability-exchanged-to-the-bears-stays-spent-through-a-text-change.json
+-- proves the exchange.
+printedTextOf :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
+printedTextOf oid gs =
+  let fullText = mayHaveFullText oid gs
+      keepsWords c = gLayer c == Layer.Text && Foldable.null (wordSwapsOf (gSource c) gs (gModification c))
+      candidates = filter keepsWords (if fullText then gather gs else storedTextCandidates gs)
+   in if fullText || Game.textBoxHolderOf oid gs /= oid
+        then fst (projectDecidingFrom View.controlGrants noncreaturePT textBoxSeed (<= Layer.Text) candidates oid gs)
+        else textBoxSeed oid gs
+
+-- CR 113.2c: which triggered ability a memory of one is kept under (its chosen
+-- modes): the acquisition it came with, since an ability copied again is a new
+-- one
+-- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md),
+-- and the ability as printed.
+triggeredAbilityKey :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> (Acquisition.Acquisition, TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+triggeredAbilityKey oid gs ability =
+  let name = TriggeredAbility.name ability
+   in (Game.rememberedUnder name (Game.acquisitionFor name oid gs), printedTriggeredAbility oid gs ability)
+
+-- printedAbility for a triggered ability. data/scenarios'
 -- captive-audience-remembers-its-modes-through-a-text-change proves it.
 printedTriggeredAbility :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 printedTriggeredAbility = printedAbility Rewrite.rewriteTriggeredAbility PC.triggeredAbilities
 
--- printedAbility for CR 602.5b's counted riders (Object.activatedOnce,
--- TurnRegisters.activatedThisTurn). data/scenarios' mild-mannered-librarian-* and
--- skinshifter-* text-change pairs prove it, spent before the change and after.
-printedActivatedAbility :: ObjectId.ObjectId -> GameState.GameState -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-printedActivatedAbility = printedAbility Rewrite.rewriteActivatedAbility PC.activatedAbilities
+-- triggeredAbilityKey for an activated ability: CR 602.5b's counted riders
+-- (Object.activatedOnce, TurnRegisters.activatedThisTurn) and Object.chosenModes.
+-- data/scenarios' mild-mannered-librarian-* and skinshifter-* text-change pairs
+-- prove the printed half, spent before the change and after, and
+-- lazav-copying-basking-rootwalla-again-* the acquisition.
+activatedAbilityKey :: ObjectId.ObjectId -> GameState.GameState -> ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
+activatedAbilityKey oid gs ability =
+  let name = ActivatedAbility.name ability
+   in (Game.rememberedUnder name (Game.acquisitionFor name oid gs), printedAbility Rewrite.rewriteActivatedAbility PC.activatedAbilities oid gs ability)
 
 -- printedTriggeredAbility where a text change rewrote the ability, and Nothing
 -- where none did, for the records that freeze it (TriggeredAbilitySource.printed,
@@ -4328,7 +4361,7 @@ namedAbilityRemovalAfter gs =
 -- passes are not asked: CR 305.7's strip "doesn't remove any abilities that were
 -- granted to the land by other effects", CR 612.3 keeps a text change affecting
 -- the host out of a granted ability, and it is read off `oid` itself rather
--- than textBoxHolderOf, for grantedStaticAbilitiesOf's reason.
+-- than Game.textBoxHolderOf, for grantedStaticAbilitiesOf's reason.
 -- data/scenarios/keyword-trigger/'s CR 613.1f cases prove the removal order and
 -- Parun.KeywordTriggerSpec's Backup group the CR 305.7 exemption, through the
 -- combat restriction; the other thirteen families

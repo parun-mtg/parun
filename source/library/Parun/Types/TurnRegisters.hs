@@ -114,9 +114,9 @@ data TurnRegisters = MkTurnRegisters
     -- handoff, which is the whole of "each turn". Keyed by the SOURCE object and
     -- then by the ability, since a permanent may print the rider on one of two
     -- abilities (Locust Swarm). The ability BY VALUE and counted, for CR
-    -- 602.5c's identically worded twins, and as printed (CR 612.1), as
-    -- Object.activatedOnce is.
-    activatedThisTurn :: Map.Map ObjectId.ObjectId (Map.Map (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural),
+    -- 602.5c's identically worded twins, as printed (CR 612.1) and under the
+    -- acquisition it came with, as Object.activatedOnce is.
+    activatedThisTurn :: Map.Map ObjectId.ObjectId (Map.Map (Acquisition.Acquisition, ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) Natural.Natural),
     -- | CR 602.2: every activated ability begun this turn, oldest first, as
     -- an activation's Parun.Types.CostModifier.onlyNth, Quantity.TimesHappened and
     -- Quantity.ActivationsThisTurn ask after it; cleared at turn handoff. Written by
@@ -128,7 +128,10 @@ data TurnRegisters = MkTurnRegisters
     -- a cast or (a Play-verb one) a land play, read only for a budgeted
     -- PermissionLimit; cleared at turn handoff, which is the whole of "each
     -- turn". Keyed by the object granting the
-    -- permission and then by the permission itself, so two copies of one
+    -- permission and then by the acquisition it came with, an ability copied
+    -- again being a new one
+    -- (docs/decisions/an-ability-copied-again-is-a-new-ability-for-what-is-remembered-of-it.md),
+    -- and the permission itself, so two copies of one
     -- enchantment grant two budgets and one permanent printing two permissions
     -- spends them separately -- the grain activatedThisTurn above uses for CR
     -- 602.5b's activation-side twin. The budget survives a change of control
@@ -139,17 +142,17 @@ data TurnRegisters = MkTurnRegisters
     -- the caveat activatedThisTurn's key carries too. No text change reaches
     -- one: Parun.Engine.Projection.Rewrite swaps subtype words, and no budgeted
     -- permission in data/cards/ names a subtype.
-    castPermissionsUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set CastFromZone.CastFromZone),
+    castPermissionsUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, CastFromZone.CastFromZone)),
     -- | CR 706.2: which budgeted die-roll modifiers have been taken this turn,
     -- read by a Parun.Types.ModifiedRoll whose limit is
     -- PermissionLimit.OnceEachTurn (Night Shift of the Living Dead); cleared at
     -- turn handoff. Keyed as castPermissionsUsedThisTurn above and for its reason.
-    rollModifiersUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set ModifiedRoll.ModifiedRoll),
+    rollModifiersUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, ModifiedRoll.ModifiedRoll)),
     -- | CR 118.9: which budgeted pay-rather-than grants a cast has paid this
     -- turn, read by a Parun.Types.FreeCast whose limit is
     -- PermissionLimit.OnceEachTurn (Warped Space); cleared at turn handoff.
     -- Keyed as castPermissionsUsedThisTurn above and for its reason.
-    freeCastsUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set FreeCast.FreeCast),
+    freeCastsUsedThisTurn :: Map.Map ObjectId.ObjectId (Set.Set (Acquisition.Acquisition, FreeCast.FreeCast)),
     -- | CR 603.2h: each resolution this turn of a triggered ability whose
     -- "Do this only once each turn" instruction was taken
     -- (Parun.Types.SpentOn's TakingInstruction), as the record CR 603.3b's log
