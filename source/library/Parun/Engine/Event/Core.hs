@@ -6801,10 +6801,9 @@ drawInstructionReturning settle first spent pid n = do
 -- What the event queued in place of another part, damage's destruction say, goes
 -- ahead of the draws (CR 120.4b before 120.4c): the scenario
 -- cr-120-4b-kill-suit-cultist-destroys-psychosis-crawler-before-lich-s-lifelink-draws
--- proves it. The board is filed on either side of that (Trigger.fileBoards), so
--- an ability the event triggered is judged before the queue or the draws change
--- it (CR 603.4): cr-603-4-slaughterhouse-bouncer-destroyed-before-lich-s-draws-is-still-hellbent
--- proves the second filing, and the first is a regression fence.
+-- proves it. The board is filed first (Trigger.fileBoards), so an ability the
+-- event triggered is judged before either changes it: a regression fence, kept
+-- because CR 603.4 states it.
 --
 -- To go OUTSIDE the event's `simultaneously`, or the draws join its group. The
 -- scenario cr-121-7-lich-s-lifelink-draws-wait-for-the-same-damage-s-life-loss
@@ -6826,7 +6825,6 @@ holdingDraws settle body = do
       Monad.unless (Foldable.null owed) $ do
         State.modify' Trigger.fileBoards
         Settle.queued settle
-        State.modify' Trigger.fileBoards
         gs <- State.get
         let drawers = ListUtils.nubOrd (fmap OwedDraw.player (Replacement.bySeat gs (Just . OwedDraw.player) owed))
         Monad.void (Record.inDrawOrder drawers (\pid -> Foldable.for_ (filter ((== pid) . OwedDraw.player) owed) (oweDraw settle)))
