@@ -3702,10 +3702,13 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- under Glimmervoid Basin, whose "spell" names it anyway.
   -- data/scenarios/static-discharge-intensifies.json proves the owner test (the
   -- Filter's HeldBy Owner) and the reach into a hand.
+  --
+  -- Less a phased-out permanent (CR 702.26b), which stays in the objects map:
+  -- data/scenarios/archenemy/i-am-never-alone-copies-no-phased-out-commander.json.
   ObjectRef.EachCard filter_ ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
         viewOf = Projection.viewsOf gs
-        admitted oid _ = Game.isCardObject oid gs && Filter.matches context (viewOf oid) filter_
+        admitted oid _ = Map.notMember oid (GameState.phasedOut gs) && Game.isCardObject oid gs && Filter.matches context (viewOf oid) filter_
      in Map.keys (Map.filterWithKey admitted (GameState.objects gs))
   -- CR 607.2a's linked set: the cards Game.linkedPile files against this
   -- effect's SOURCE, which a stated Filter then narrows. `source` and not

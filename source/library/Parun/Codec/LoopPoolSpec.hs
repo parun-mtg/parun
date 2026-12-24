@@ -36,4 +36,5 @@ spec s = Spec.describe s "Parun.Codec.LoopPool" $ do
       " {\"type\":\"Counters\",\"value\":[[1,[{\"key\":{\"type\":\"ByEffect\",\"value\":2},\"value\":[{\"key\":{\"type\":\"PlusOnePlusOne\"},\"value\":3}]}]]]} "
   Spec.it s "Losers" $
     CommonSpec.assertCodec s LoopPool.codec (LoopPool.Losers (Set.singleton (PlayerId.MkPlayerId 1))) " {\"type\":\"Losers\",\"value\":[1]} "
+  Spec.it s "Attachments" $ CommonSpec.assertCodec s LoopPool.codec (LoopPool.Attachments Seq.empty) " {\"type\":\"Attachments\",\"value\":[]} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s LoopPool.codec

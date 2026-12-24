@@ -7865,7 +7865,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- one instruction names all the players instead (Show and Tell), and a number
   -- to draw is chosen in a loop ahead of the drawing one (Indentured Djinn).
   -- Players searching libraries decide before any card found moves (CR 701.23i),
-  -- which one Search naming them all does.
+  -- which one Search naming them all does; so does one player searching all
+  -- their libraries (Jace, Architect of Thought).
   -- Diminishing Returns is the exception, by its ruling of 2016-06-08; a loop
   -- with a printed starting player goes one at a time by its text (Eureka).
   Spec.it s "no loop over players hides a choice inside its action" $ do
@@ -7887,11 +7888,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             || Foldable.any (\ref -> case ref of ObjectRef.ChosenCardInHand _ -> True; _ -> False) (Resolve.effectObjectRefs effect)
         bodyOf = Foldable.concatMap effectWithNested . Children.loopBodies
         choosesInHand loop = overSeveral loop && Foldable.any fromHand (bodyOf loop)
-        searches loop = overSeveral loop && Foldable.any (\effect -> case effect of Effect.Search search -> Search.searcher search == PlayerRef.InSlot (ForEach.slot loop); _ -> False) (bodyOf loop)
+        searches loop = overSeveral loop && Foldable.any (\effect -> case effect of Effect.Search search -> Foldable.elem (PlayerRef.InSlot (ForEach.slot loop)) [Search.searcher search, Search.owner search]; _ -> False) (bodyOf loop)
         numbersADraw loop = overSeveral loop && Foldable.any (\effect -> case effect of Effect.ChooseNumber _ -> True; _ -> False) (bodyOf loop) && Foldable.any (\effect -> case effect of Effect.Draw _ -> True; _ -> False) (bodyOf loop)
         cardsWith p = fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (Foldable.any p . loopsOf . surveyedResolutionEffects) . snd) pool)
     Spec.assertEqWith s "CR 101.4a no loop chooses a card in hand as it acts" (cardsWith choosesInHand) []
-    Spec.assertEqWith s "CR 701.23i no loop has its players search one after another" (cardsWith searches) []
+    Spec.assertEqWith s "CR 701.23i no loop has its players search, or be searched, one after another" (cardsWith searches) []
     Spec.assertEqWith s "CR 608.2e no loop but Diminishing Returns' chooses a number as it draws" (cardsWith numbersADraw) [CardName.MkCardName (Text.pack "Diminishing Returns")]
   -- The REJECTING direction, against printed Auras restated rather than card
   -- files, as the hand-action lint below does it. Filter.IsBound is the atom, since

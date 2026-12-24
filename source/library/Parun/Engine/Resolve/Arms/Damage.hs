@@ -881,9 +881,14 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         --
         -- CR 701.23i and CR 101.4: every searcher looks at the same cards and
         -- decides in APNAP order, and only then does anything move. So the
-        -- first pass below only decides; the finds are put and the libraries
-        -- shuffled after the last decision, and a later searcher of the same
-        -- library is offered what an earlier one found.
+        -- first pass below only looks, answering each search's decision for the
+        -- second to make; the finds are put and the libraries shuffled after the
+        -- last decision, and a later searcher of the same library is offered what
+        -- an earlier one found. One searcher of several libraries looks through
+        -- them all before choosing from any (Jace, Architect of Thought's ruling
+        -- of 2012-10-01), which
+        -- visibility/cr-701-23a-private-look-jace-architect-of-thought-shows-every-library-before-the-first-pick
+        -- proves.
         let inApnapOrder r = Common.apnapPlayersOf r legal resolving source controller gs0
             searchers = inApnapOrder searcherRef
             -- "Each player searches THEIR library" (Jungle Wayfinder) is ONE
@@ -961,7 +966,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             evaluateCap q = case Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs0) (Slots.effectContext gs0 resolving controller source legal (Slots.slotBindings resolving gs0)) gs0 resolving source q of
               Just n | n > 0 -> Integer.toNaturalSaturating n
               _ -> 0
-        decisions <- fmap Foldable.concat . Traversable.for searchers $ \searcher -> Traversable.for (ownersFor searcher) $ \owner -> do
+        looks <- fmap Foldable.concat . Traversable.for searchers $ \searcher -> Traversable.for (ownersFor searcher) $ \owner -> do
           let cap = capFor searcher
           -- CR 101.2: a player who can't search libraries does not, and finds
           -- nothing there. Asked BEFORE CR 601.3's offer below, which is made
@@ -1061,11 +1066,11 @@ search settle performManaAbility runSubgame resolving source controller legal (S
               -- a searcher looking through their OWN library, which CR
               -- 101.2's prohibition above can take away.
               ownLibrary = searcher == owner && Set.member Zone.Library searchedZones
-          -- CR 724.2: for the rest of this searcher's pass, the player whose
+          -- CR 724.2: for this searcher's look and their decision, the player whose
           -- row says so makes their decisions (CR 724.5) -- the find, and CR
           -- 601.3's offer. A control row rather than a local decider, so every
-          -- prompt raised inside the pass, the offered cast's included, reads
-          -- it through Decide.deciderFor. Derived as the pass begins: nothing
+          -- prompt raised inside either, the offered cast's included, reads
+          -- it through Decide.deciderFor. Derived as the look begins: nothing
           -- inside one search instruction can end it, since state-based
           -- actions wait for priority (CR 704.3) and the controlled player
           -- pays only with their own resources (CR 724.5a).
@@ -1082,10 +1087,6 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             if ownLibrary
               then State.gets (PlayerEffect.exilersWhileSearching searcher) >>= Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who source pool Seq.empty Nothing) searcher
               else pure Nothing
-          outsideAvailable <-
-            if lookOutside
-              then State.gets (Event.outsideOffer admits source searcher)
-              else pure Map.empty
           -- CR 601.3 (Panglacial Wurm): the chance to cast is offered AT THE
           -- SEARCH, not when the resolution began, so earlier effects of the
           -- resolution have already happened. Both spells and abilities reach
@@ -1121,187 +1122,195 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             Monad.when (searcher == owner && Set.member Zone.Library searchedZones) (Cast.castWhileSearching portion (performManaAbility runSubgame) searcher)
             looking <- State.get
             Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.cardsIn zone owner looking))
-          -- A cap of zero asks nothing and finds nothing: one legal answer is
-          -- no choice to put to a player. An unbounded search has no such
-          -- shortcut -- its cap is not known until the zones are read.
-          (found, foundOutside) <-
-            if (Set.null searchedZones && Map.null outsideAvailable) || cap == Just 0
-              then pure ([], [])
-              else do
-                gs <- State.get
-                -- ONE prompt over the union, not one per zone: the card prints
-                -- one instruction with one count, and asking per zone would cap
-                -- per zone. The zone is kept alongside its candidates because
-                -- CR 701.23b's permission is a property of the ZONE.
-                --
-                -- A card the total refuses even alone is no match: no find
-                -- can hold it (Search.total).
-                let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && unfound oid && matches1 searcher gs oid && withinTotal gs [] oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
-                    matches = Foldable.concatMap snd byZone
-                    outsideCopies = Foldable.sum (Map.elems outsideAvailable)
-                    -- CR 701.23a bounds an unbounded search by the places: every
-                    -- card the filter admits is findable, and no more.
-                    capHere = Maybe.fromMaybe (List.genericLength matches + outsideCopies) cap
-                    decider = Decide.deciderFor searcher gs
-                    -- CR 701.23j: the found group is one group over both
-                    -- halves, so a card out there is held to Search.differentIn
-                    -- and Search.descriptions beside the zones' finds (Left),
-                    -- one candidate per copy (Right). Turtles Forever's
-                    -- cases in Parun.OutsideTheGameSpec are the proof.
-                    outsideCandidates = fmap Right (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList outsideAvailable))
-                    valuesOf = either (Target.objectDiffering differentIn gs) (\card -> Event.outsideDiffering differentIn card gs)
-                    fitsEither = either (fits searcher gs) (\card d -> Map.member card (Event.outsideOffer d source searcher gs))
-                    keptTogether = Common.matchDescriptions fitsEither descriptions . Event.differingKept valuesOf
-                    -- Search.exactly: the answer must be a group of as many
-                    -- cards as the places can give, up to the count (CR 101.1,
-                    -- 609.3). Validated, not filled: which cards make up the
-                    -- group is the searcher's choice. Search.descriptions'
-                    -- half bounds the count by each constraint alone, not by
-                    -- both together; a REGRESSION FENCE, no card printing
-                    -- "exactly" beside several descriptions.
-                    candidates = fmap Left matches <> outsideCandidates
-                    required = min (Event.mostDifferingOf capHere (fmap valuesOf candidates)) (List.genericLength (Common.matchDescriptions fitsEither descriptions candidates))
-                    -- How many cards out there could still join a zone answer
-                    -- under Search.differentIn, toward `required`.
-                    outsideJoining given =
-                      let taken = foldMap (Foldable.fold . valuesOf . Left) given
-                          joins card = maybe False (Set.disjoint taken) (valuesOf card)
-                       in Event.mostDifferingOf required (fmap valuesOf (filter joins outsideCandidates))
-                    -- CR 701.23a: a find is cards matching the description, so
-                    -- an answer the filters below would cut down -- more than
-                    -- the count, two sharing a Search.differentIn value, two
-                    -- sharing no Search.sharing value, one no description
-                    -- admits -- is asked again, not trimmed.
-                    -- Under Search.exactly a zone answer the cards out there
-                    -- can complete is whole.
-                    admissible given =
-                      keptTogether (fmap Left given) == fmap Left given
-                        && Common.sharingKept sharing gs given == given
-                        && ( if exactly
-                               then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
-                               else List.genericLength given <= capHere
-                           )
-                    -- RE-ASKED when illegal, Parun.Engine.Engine's CR 603.3d
-                    -- shape: a repeat of an answer already refused is taken
-                    -- as it stands, since a pure decider repeats itself and
-                    -- answering on its behalf is the one thing this may not
-                    -- do. Keyed on the answer narrowed to the offer, so the
-                    -- recursion terminates.
-                    ask rejected = do
-                      given <- ListUtils.nubOrd . filter (\x -> Foldable.elem x matches) <$> Game.choose (Prompt.Search decider searcher matches capHere)
-                      if admissible given || Set.member given rejected then pure given else ask (Set.insert given rejected)
-                -- Search.selection: at random, the searcher says HOW MANY
-                -- of the matches to find and chance says which, as
-                -- Common.randomCards does: CR 701.23b's permission to find
-                -- fewer is "that player's", and the card hands only the pick
-                -- to chance. Asked only where some match lies in a zone
-                -- mayDecline allows; elsewhere the count is the cap. The
-                -- scenario enigma-sphinx-avatar-s-searcher-may-decline-the-
-                -- random-find is the proof. Over the matches the look above
-                -- already narrowed, so a replaced search draws from its
-                -- portion: enigma-sphinx-avatar-s-random-find-stays-in-aven-
-                -- mindcensor-s-top-four is the proof. Drawing up to the cap
-                -- leaves the completion below nothing.
-                let mayDecline zone = exactly || upTo || (isHidden zone && Filter.statesAQuality admits)
-                    randomCount
-                      | Foldable.any (\(zone, inZone) -> not (Foldable.null inZone) && mayDecline zone) byZone =
-                          min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere) Set.empty)
-                      | otherwise = pure capHere
-                answer <-
-                  if Set.null searchedZones
-                    then pure []
-                    else case selection of
-                      CardSelection.AtRandom -> randomCount >>= \count -> Game.drawDistinct Prompt.RandomObject count matches
-                      CardSelection.ByChoice
-                        -- Search.total: one card at a time, each ask over the
-                        -- matches the total still admits beside the cards
-                        -- already found, and each declinable (Search.upTo), so
-                        -- no answer breaks the total and the engine never
-                        -- picks the find. Game.pickCounted's posture. The
-                        -- scenarios protean-hulk-* are the proof.
-                        | Maybe.isJust total -> Game.pickWithin (\room_ -> Game.chooseUpTo (flip Foldable.elem) (Just 1) room_ (Prompt.Search decider searcher room_ 1)) (withinTotal gs) (Just capHere) matches
-                        | otherwise -> ask Set.empty
-                -- CR 701.23a: every card found is one the filter admits.
-                -- Filtered, not trusted, deduplicated, and truncated to the cap:
-                -- an inadmissible answer is still taken when repeated.
-                -- What a SHORT answer leaves is the difference between CR
-                -- 701.23b and CR 701.23d, and it is settled PER ZONE: CR
-                -- 701.23b, CR 701.23c and CR 701.23d each speak of a HIDDEN
-                -- zone, and CR 400.2 makes the graveyard public, so a search of
-                -- a graveyard must find what it can even where the same search
-                -- of a library need not. CR 701.23b's own Splinter example says
-                -- exactly that. So a short answer is COMPLETED from the matches
-                -- the searcher passed over in the zones that may NOT be
-                -- declined.
-                --
-                -- Only the FIRST of the two ways to decline is the rule's
-                -- and so scoped to a hidden zone: CR 701.23b's "isn't required
-                -- to find" for a filter stating a quality. Search.upTo -- a
-                -- card's own "up to" or "any number of" -- is the CARD's own
-                -- permission, printed over the whole instruction, so it holds
-                -- in a public zone too. A search stating no count without it is
-                -- "all cards", which leaves a public zone's matches nothing to
-                -- decline: the scenarios extirpate-must-find-every-graveyard-
-                -- match-but-may-leave-the-hand-and-library-ones and its
-                -- Counterbore twin are the proof.
-                --
-                -- Search.upTo is proven over a PUBLIC zone, where the first
-                -- disjunct cannot answer for it: Bruna, Light of Alabaster's
-                -- scenario
-                -- (cr-701-3a-whole-card-bruna-light-of-alabaster-gathers-auras-
-                -- as-she-attacks.json) leaves a Pacifism in her graveyard
-                -- unchosen, and Ancient Vendetta's (cr-701-23a-whole-card-
-                -- ancient-vendetta-s-up-to-lets-alice-leave-the-named-cards-in-
-                -- bob-s-graveyard.json) two named cards in bob's.
-                --
-                -- Search.exactly validated its answer above, which is then the
-                -- whole find: nothing completes it.
-                let -- Search.differentIn: "with different names" (CR
-                    -- 201.2b), "with different powers", "don't share a mana
-                    -- value". Filtered, not trusted: a card sharing a value
-                    -- with one kept ahead of it is dropped, as is one sharing no
-                    -- Search.sharing value with them. The completion
-                    -- below is not held to it, which no card reaches: every
-                    -- card in data/cards/ printing one says "up to" or
-                    -- "exactly". Nor to Search.total or Search.sharing, which
-                    -- Parun.Codec.Search refuses without Search.upTo.
-                    picked = List.genericTake capHere . described searcher gs . Common.sharingKept sharing gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
-                    forced = Foldable.concatMap snd (filter (not . mayDecline . fst) byZone)
-                    filler = filter (\oid -> Foldable.notElem oid picked) forced
-                    -- CR 701.23j: the searcher "MAY choose" a card out there,
-                    -- so nothing forces a find outside the game, and what the
-                    -- zones' find left of the one count is its ceiling. Asked
-                    -- AFTER that find and BEFORE the completion below, so a
-                    -- card taken from outside is what spares a public zone's
-                    -- match -- Invasion of Arcavios's searcher who wants her
-                    -- sideboard's sorcery over her graveyard's.
-                    --
-                    -- Held to the group the zones' find began, and under
-                    -- Search.exactly owing what it left of `required`.
-                    outsideRoom = min (capHere - min capHere (List.genericLength picked)) outsideCopies
-                    outsideLeast = if exactly then min outsideRoom (required - min required (List.genericLength picked)) else 0
-                    keepOutside outs = Either.rights (keptTogether (fmap Left picked <> fmap Right outs))
-                outsidePicked <- case NonEmpty.nonEmpty (Map.toList outsideAvailable) of
-                  Just offered
-                    | outsideRoom > 0 -> do
-                        outsideAnswer <- Game.choose (Prompt.ChooseFromOutsideTheGame decider searcher offered outsideLeast outsideRoom)
-                        pure (Event.settleOutside keepOutside outsideAvailable outsideLeast outsideRoom outsideAnswer)
-                  _ -> pure []
-                let room = capHere - min capHere (List.genericLength picked + List.genericLength outsidePicked)
-                -- The completion keeps every description to one card: picked
-                -- already answers for its own, so what described adds after
-                -- them is filler that still leaves a matching. A REGRESSION
-                -- FENCE: every printed description states a quality and every
-                -- such card searches a library, so nothing is completed.
-                pure (picked <> List.genericTake room (drop (Foldable.length picked) (described searcher gs (picked <> filler))), outsidePicked)
           Foldable.for_ searchController (State.modify' . Common.popControl searcher . searchControl)
-          -- CR 701.23h: the search stays open until its library is shuffled
-          -- (Event.shuffleLibraryExcept).
-          let others = Seq.filter (\x -> OpenSearch.searcher x /= searcher || OpenSearch.owner x /= owner)
-              continued = OpenSearch.MkOpenSearch searcher owner narrowed (foldMap OpenSearch.found continuing <> Set.fromList found)
-          Monad.when (Set.member Zone.Library searchedZones) $
-            State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = others (Scratch.openSearches (GameState.scratch gs)) Seq.|> continued}})
-          pure (searcher, owner, chosenZones, searchedZones, found, foundOutside, exiler)
+          pure $ do
+            Foldable.for_ searchController (State.modify' . Common.pushControl searcher . searchControl)
+            outsideAvailable <-
+              if lookOutside
+                then State.gets (Event.outsideOffer admits source searcher)
+                else pure Map.empty
+            -- A cap of zero asks nothing and finds nothing: one legal answer is
+            -- no choice to put to a player. An unbounded search has no such
+            -- shortcut -- its cap is not known until the zones are read.
+            (found, foundOutside) <-
+              if (Set.null searchedZones && Map.null outsideAvailable) || cap == Just 0
+                then pure ([], [])
+                else do
+                  gs <- State.get
+                  -- ONE prompt over the union, not one per zone: the card prints
+                  -- one instruction with one count, and asking per zone would cap
+                  -- per zone. The zone is kept alongside its candidates because
+                  -- CR 701.23b's permission is a property of the ZONE.
+                  --
+                  -- A card the total refuses even alone is no match: no find
+                  -- can hold it (Search.total).
+                  let byZone = fmap (\zone -> (zone, filter (\oid -> inPortion zone oid && unfound oid && matches1 searcher gs oid && withinTotal gs [] oid) (Game.cardsIn zone owner gs))) (Set.toAscList searchedZones)
+                      matches = Foldable.concatMap snd byZone
+                      outsideCopies = Foldable.sum (Map.elems outsideAvailable)
+                      -- CR 701.23a bounds an unbounded search by the places: every
+                      -- card the filter admits is findable, and no more.
+                      capHere = Maybe.fromMaybe (List.genericLength matches + outsideCopies) cap
+                      decider = Decide.deciderFor searcher gs
+                      -- CR 701.23j: the found group is one group over both
+                      -- halves, so a card out there is held to Search.differentIn
+                      -- and Search.descriptions beside the zones' finds (Left),
+                      -- one candidate per copy (Right). Turtles Forever's
+                      -- cases in Parun.OutsideTheGameSpec are the proof.
+                      outsideCandidates = fmap Right (Foldable.concatMap (\(card, n) -> List.genericReplicate n card) (Map.toAscList outsideAvailable))
+                      valuesOf = either (Target.objectDiffering differentIn gs) (\card -> Event.outsideDiffering differentIn card gs)
+                      fitsEither = either (fits searcher gs) (\card d -> Map.member card (Event.outsideOffer d source searcher gs))
+                      keptTogether = Common.matchDescriptions fitsEither descriptions . Event.differingKept valuesOf
+                      -- Search.exactly: the answer must be a group of as many
+                      -- cards as the places can give, up to the count (CR 101.1,
+                      -- 609.3). Validated, not filled: which cards make up the
+                      -- group is the searcher's choice. Search.descriptions'
+                      -- half bounds the count by each constraint alone, not by
+                      -- both together; a REGRESSION FENCE, no card printing
+                      -- "exactly" beside several descriptions.
+                      candidates = fmap Left matches <> outsideCandidates
+                      required = min (Event.mostDifferingOf capHere (fmap valuesOf candidates)) (List.genericLength (Common.matchDescriptions fitsEither descriptions candidates))
+                      -- How many cards out there could still join a zone answer
+                      -- under Search.differentIn, toward `required`.
+                      outsideJoining given =
+                        let taken = foldMap (Foldable.fold . valuesOf . Left) given
+                            joins card = maybe False (Set.disjoint taken) (valuesOf card)
+                         in Event.mostDifferingOf required (fmap valuesOf (filter joins outsideCandidates))
+                      -- CR 701.23a: a find is cards matching the description, so
+                      -- an answer the filters below would cut down -- more than
+                      -- the count, two sharing a Search.differentIn value, two
+                      -- sharing no Search.sharing value, one no description
+                      -- admits -- is asked again, not trimmed.
+                      -- Under Search.exactly a zone answer the cards out there
+                      -- can complete is whole.
+                      admissible given =
+                        keptTogether (fmap Left given) == fmap Left given
+                          && Common.sharingKept sharing gs given == given
+                          && ( if exactly
+                                 then List.genericLength given <= required && List.genericLength given + outsideJoining given >= required
+                                 else List.genericLength given <= capHere
+                             )
+                      -- RE-ASKED when illegal, Parun.Engine.Engine's CR 603.3d
+                      -- shape: a repeat of an answer already refused is taken
+                      -- as it stands, since a pure decider repeats itself and
+                      -- answering on its behalf is the one thing this may not
+                      -- do. Keyed on the answer narrowed to the offer, so the
+                      -- recursion terminates.
+                      ask rejected = do
+                        given <- ListUtils.nubOrd . filter (\x -> Foldable.elem x matches) <$> Game.choose (Prompt.Search decider searcher matches capHere)
+                        if admissible given || Set.member given rejected then pure given else ask (Set.insert given rejected)
+                  -- Search.selection: at random, the searcher says HOW MANY
+                  -- of the matches to find and chance says which, as
+                  -- Common.randomCards does: CR 701.23b's permission to find
+                  -- fewer is "that player's", and the card hands only the pick
+                  -- to chance. Asked only where some match lies in a zone
+                  -- mayDecline allows; elsewhere the count is the cap. The
+                  -- scenario enigma-sphinx-avatar-s-searcher-may-decline-the-
+                  -- random-find is the proof. Over the matches the look above
+                  -- already narrowed, so a replaced search draws from its
+                  -- portion: enigma-sphinx-avatar-s-random-find-stays-in-aven-
+                  -- mindcensor-s-top-four is the proof. Drawing up to the cap
+                  -- leaves the completion below nothing.
+                  let mayDecline zone = exactly || upTo || (isHidden zone && Filter.statesAQuality admits)
+                      randomCount
+                        | Foldable.any (\(zone, inZone) -> not (Foldable.null inZone) && mayDecline zone) byZone =
+                            min capHere <$> Game.choose (Prompt.ChooseNumber decider searcher resolving 0 NumberFloor.Least (Just capHere) Set.empty)
+                        | otherwise = pure capHere
+                  answer <-
+                    if Set.null searchedZones
+                      then pure []
+                      else case selection of
+                        CardSelection.AtRandom -> randomCount >>= \count -> Game.drawDistinct Prompt.RandomObject count matches
+                        CardSelection.ByChoice
+                          -- Search.total: one card at a time, each ask over the
+                          -- matches the total still admits beside the cards
+                          -- already found, and each declinable (Search.upTo), so
+                          -- no answer breaks the total and the engine never
+                          -- picks the find. Game.pickCounted's posture. The
+                          -- scenarios protean-hulk-* are the proof.
+                          | Maybe.isJust total -> Game.pickWithin (\room_ -> Game.chooseUpTo (flip Foldable.elem) (Just 1) room_ (Prompt.Search decider searcher room_ 1)) (withinTotal gs) (Just capHere) matches
+                          | otherwise -> ask Set.empty
+                  -- CR 701.23a: every card found is one the filter admits.
+                  -- Filtered, not trusted, deduplicated, and truncated to the cap:
+                  -- an inadmissible answer is still taken when repeated.
+                  -- What a SHORT answer leaves is the difference between CR
+                  -- 701.23b and CR 701.23d, and it is settled PER ZONE: CR
+                  -- 701.23b, CR 701.23c and CR 701.23d each speak of a HIDDEN
+                  -- zone, and CR 400.2 makes the graveyard public, so a search of
+                  -- a graveyard must find what it can even where the same search
+                  -- of a library need not. CR 701.23b's own Splinter example says
+                  -- exactly that. So a short answer is COMPLETED from the matches
+                  -- the searcher passed over in the zones that may NOT be
+                  -- declined.
+                  --
+                  -- Only the FIRST of the two ways to decline is the rule's
+                  -- and so scoped to a hidden zone: CR 701.23b's "isn't required
+                  -- to find" for a filter stating a quality. Search.upTo -- a
+                  -- card's own "up to" or "any number of" -- is the CARD's own
+                  -- permission, printed over the whole instruction, so it holds
+                  -- in a public zone too. A search stating no count without it is
+                  -- "all cards", which leaves a public zone's matches nothing to
+                  -- decline: the scenarios extirpate-must-find-every-graveyard-
+                  -- match-but-may-leave-the-hand-and-library-ones and its
+                  -- Counterbore twin are the proof.
+                  --
+                  -- Search.upTo is proven over a PUBLIC zone, where the first
+                  -- disjunct cannot answer for it: Bruna, Light of Alabaster's
+                  -- scenario
+                  -- (cr-701-3a-whole-card-bruna-light-of-alabaster-gathers-auras-
+                  -- as-she-attacks.json) leaves a Pacifism in her graveyard
+                  -- unchosen, and Ancient Vendetta's (cr-701-23a-whole-card-
+                  -- ancient-vendetta-s-up-to-lets-alice-leave-the-named-cards-in-
+                  -- bob-s-graveyard.json) two named cards in bob's.
+                  --
+                  -- Search.exactly validated its answer above, which is then the
+                  -- whole find: nothing completes it.
+                  let -- Search.differentIn: "with different names" (CR
+                      -- 201.2b), "with different powers", "don't share a mana
+                      -- value". Filtered, not trusted: a card sharing a value
+                      -- with one kept ahead of it is dropped, as is one sharing no
+                      -- Search.sharing value with them. The completion
+                      -- below is not held to it, which no card reaches: every
+                      -- card in data/cards/ printing one says "up to" or
+                      -- "exactly". Nor to Search.total or Search.sharing, which
+                      -- Parun.Codec.Search refuses without Search.upTo.
+                      picked = List.genericTake capHere . described searcher gs . Common.sharingKept sharing gs . Common.differing differentIn gs . ListUtils.nubOrd $ filter (\oid -> Foldable.elem oid matches) answer
+                      forced = Foldable.concatMap snd (filter (not . mayDecline . fst) byZone)
+                      filler = filter (\oid -> Foldable.notElem oid picked) forced
+                      -- CR 701.23j: the searcher "MAY choose" a card out there,
+                      -- so nothing forces a find outside the game, and what the
+                      -- zones' find left of the one count is its ceiling. Asked
+                      -- AFTER that find and BEFORE the completion below, so a
+                      -- card taken from outside is what spares a public zone's
+                      -- match -- Invasion of Arcavios's searcher who wants her
+                      -- sideboard's sorcery over her graveyard's.
+                      --
+                      -- Held to the group the zones' find began, and under
+                      -- Search.exactly owing what it left of `required`.
+                      outsideRoom = min (capHere - min capHere (List.genericLength picked)) outsideCopies
+                      outsideLeast = if exactly then min outsideRoom (required - min required (List.genericLength picked)) else 0
+                      keepOutside outs = Either.rights (keptTogether (fmap Left picked <> fmap Right outs))
+                  outsidePicked <- case NonEmpty.nonEmpty (Map.toList outsideAvailable) of
+                    Just offered
+                      | outsideRoom > 0 -> do
+                          outsideAnswer <- Game.choose (Prompt.ChooseFromOutsideTheGame decider searcher offered outsideLeast outsideRoom)
+                          pure (Event.settleOutside keepOutside outsideAvailable outsideLeast outsideRoom outsideAnswer)
+                    _ -> pure []
+                  let room = capHere - min capHere (List.genericLength picked + List.genericLength outsidePicked)
+                  -- The completion keeps every description to one card: picked
+                  -- already answers for its own, so what described adds after
+                  -- them is filler that still leaves a matching. A REGRESSION
+                  -- FENCE: every printed description states a quality and every
+                  -- such card searches a library, so nothing is completed.
+                  pure (picked <> List.genericTake room (drop (Foldable.length picked) (described searcher gs (picked <> filler))), outsidePicked)
+            Foldable.for_ searchController (State.modify' . Common.popControl searcher . searchControl)
+            -- CR 701.23h: the search stays open until its library is shuffled
+            -- (Event.shuffleLibraryExcept).
+            let others = Seq.filter (\x -> OpenSearch.searcher x /= searcher || OpenSearch.owner x /= owner)
+                continued = OpenSearch.MkOpenSearch searcher owner narrowed (foldMap OpenSearch.found continuing <> Set.fromList found)
+            Monad.when (Set.member Zone.Library searchedZones) $
+              State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.openSearches = others (Scratch.openSearches (GameState.scratch gs)) Seq.|> continued}})
+            pure (searcher, owner, chosenZones, searchedZones, found, foundOutside, exiler)
+        decisions <- Traversable.sequenceA looks
         -- Where the cards go is the CARD's instruction, not rule 701.23's;
         -- CR 701.23e says the same of the reveal. The searcher is the
         -- revealer (CR 701.20a), and the cards go in the order the searcher

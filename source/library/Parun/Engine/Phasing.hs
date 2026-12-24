@@ -87,8 +87,12 @@
 -- once" and its CR 800.4c sibling prove them.
 --
 -- CR 702.26f, one of the two continuous-effect consequences of being gone, needs
--- nothing here. A "for as long as" duration (CR 611.2b) counting the
--- battlefield ends by phaseOut's Set.delete below; one reading a baked object's
+-- nothing here. A "for as long as" duration (CR 611.2b) requiring its permanent
+-- to be counted on the battlefield ends by phaseOut's Set.delete below. An upper
+-- bound alone doesn't, since a total over nothing is 0, so Old Man of the Sea's
+-- card data counts the stolen creature too
+-- (cr-702-26f-old-man-of-the-sea-loses-the-stolen-creature-as-it-phases-out.json).
+-- One reading a baked object's
 -- controller or owner (PlayerRef.HolderOfObject) ends
 -- because Parun.Engine.Count.playersFor answers nothing for a phased-out object,
 -- which puts that reader on the far side of the "except" too.
