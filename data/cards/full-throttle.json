@@ -30,10 +30,19 @@
                         "value": {
                           "type": "EachMatching",
                           "value": {
-                            "type": "DeclaredThisTurn",
-                            "value": {
-                              "type": "Attacked"
-                            }
+                            "type": "And",
+                            "value": [
+                              {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              {
+                                "type": "DeclaredThisTurn",
+                                "value": {
+                                  "type": "Attacked"
+                                }
+                              }
+                            ]
                           }
                         }
                       }

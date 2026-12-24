@@ -2439,6 +2439,28 @@ viaFilters card =
         (CardSpec.cardResolutionEffects card)
     )
 
+-- Whether a damage instruction deals one amount to two groups that need no card
+-- type in common, as two parts.
+splitsOneAmount :: Effect.Effect card ability -> Bool
+splitsOneAmount effect = case effect of
+  Effect.DealDamage damage ->
+    let groups = do
+          part <- Foldable.toList (DealDamage.parts damage)
+          ObjectRef.EachMatching f <- [DamagePart.ref part]
+          pure (DamagePart.quantity part, requiredCardTypes f)
+     in Foldable.or $ do
+          (quantity, types) : rest <- List.tails groups
+          (quantity', types') <- rest
+          pure (quantity == quantity' && not (Set.null types) && not (Set.null types') && Set.disjoint types types')
+  _ -> False
+
+-- The card types a Filter's conjuncts each require.
+requiredCardTypes :: Filter.Type.Filter keyword -> Set.Set CardType.CardType
+requiredCardTypes predicate = case predicate of
+  Filter.Type.And fs -> foldMap requiredCardTypes fs
+  Filter.Type.HasCardType cardType -> Set.singleton cardType
+  _ -> Set.empty
+
 effectLintSpec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 208.1 / 208.2: a printed power or toughness box holds a number, or a value
@@ -2557,6 +2579,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "BecomeCopy's original is never a random pick" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: a doctored BecomeCopy offends.
     Spec.assertBool s (becomesRandom (Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.AtRandom (FromReference.MkFromReference (Filter.Type.And []) Nothing)) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) Nothing [] False))) "a random BecomeCopy offends"
+  -- One amount over "each creature and each planeswalker" is dealt once to what
+  -- is both (docs/decisions/whether-each-creature-and-each-planeswalker-reaches-a-permanent-twice.md),
+  -- so it is one part over an Or. Parts sharing a card type are left alone:
+  -- Kaervek's Hex deals its second amount in addition, and nothing is in both of
+  -- Goblin Swine-Rider's groups.
+  Spec.it s "no card deals one amount to two card types as two parts" $ do
+    let offenders = fmap fst (filter (Foldable.any (Foldable.any splitsOneAmount . CardSpec.surveyedAuthoredEffects) . snd) pool)
+        damage parts = Effect.DealDamage (DealDamage.MkDealDamage (Seq.fromList parts) Nothing Nothing Nothing Nothing Nothing Nothing False)
+        each cardType n = DamagePart.MkDamagePart (ObjectRef.EachMatching (Filter.Type.HasCardType cardType)) (Quantity.Type.Literal n)
+    Spec.assertEqWith s "one amount over a union of card types is one part" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: the split shape offends, and two amounts do not.
+    Spec.assertBool s (splitsOneAmount (damage [each CardType.Creature 3, each CardType.Planeswalker 3])) "3 to each creature and 3 to each planeswalker offends"
+    Spec.assertBool s (not (splitsOneAmount (damage [each CardType.Creature 3, each CardType.Planeswalker 2]))) "3 and 2 are two amounts"
   -- Unprinted: one target of several, or every target alike, changed at random
   -- (ChangeTargets' AtRandom under ChangeCount.One or EveryAlike), neither of
   -- which draws; Grip of Chaos reselects a single target.

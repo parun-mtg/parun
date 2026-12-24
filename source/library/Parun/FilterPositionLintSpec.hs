@@ -659,6 +659,35 @@ matchingIntoItselves value = case value of
   Value.Boolean _ -> []
   Value.Number _ -> []
 
+-- Every encoded TargetsOnlyOne nest that would match a target off the
+-- battlefield. A DealsDamage trigger's nests are skipped: its recipient is a
+-- permanent already (Imodane, the Pyrohammer).
+zonelessOnlyTargets :: Value.Value -> [Value.Value]
+zonelessOnlyTargets value = case value of
+  Value.Object o ->
+    let pairs = Object.unwrap o
+        tagged tag = Foldable.elem (Pair.MkPair (String.MkString (Text.pack "type")) (Value.String (String.MkString (Text.pack tag)))) pairs
+        zoneless v = case Codec.decode (Filter.Codec.codec Keyword.Codec.codec) v of
+          Right (Filter.Type.TargetsOnlyOne f) -> not (confinesTarget f)
+          _ -> False
+        here = Monad.guard (tagged "TargetsOnlyOne" && zoneless value) *> [value]
+     in if tagged "DealsDamage" then [] else here <> Foldable.concatMap (zonelessOnlyTargets . Pair.value) pairs
+  Value.Array a -> Foldable.concatMap zonelessOnlyTargets (Array.unwrap a)
+  Value.String _ -> []
+  Value.Null _ -> []
+  Value.Boolean _ -> []
+  Value.Number _ -> []
+
+-- Whether a Filter admits only permanents, players and the source itself.
+confinesTarget :: Filter.Type.Filter keyword -> Bool
+confinesTarget predicate = case predicate of
+  Filter.Type.And fs -> Foldable.any confinesTarget fs
+  Filter.Type.Or fs -> Foldable.all confinesTarget fs
+  Filter.Type.IsInZone zone -> zone == Zone.Battlefield
+  Filter.Type.IsSource -> True
+  Filter.Type.IsPlayer _ -> True
+  _ -> False
+
 -- Every encoded cost change whose `matching` reads the spell's targets
 -- (readsSpellTargets): Parun.Engine.Cast's gate prices a cast before
 -- CR 601.2c and searches the aimings only for a change reading them through
@@ -6263,6 +6292,22 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted = face {Face.playerAbilities = fmap blind (Face.playerAbilities face)}
     Spec.assertEqWith s "the control: Spellwild Ouphe as printed is accepted" (Foldable.length (found face)) 0
     Spec.assertEqWith s "a planted TargetsSource matching is seen" (Foldable.length (found planted)) 1
+  -- CR 109.2: "targets only a single creature" means a permanent, and the atom
+  -- judges a target in any zone.
+  Spec.it s "CR 109.2 no card reads a single target without confining it to the battlefield" $ do
+    let found = zonelessOnlyTargets . CardSpec.encodeFace
+        offenders = fmap fst (filter (not . Foldable.all (Foldable.null . zonelessOnlyTargets . CardSpec.surveyedEncoding) . snd) pool)
+    Spec.assertEqWith s "every single target is a permanent, a player or the source" (fmap (S.nameOf . Printing.card) offenders) []
+    -- Not vacuous: Muck Drubb's target slot is accepted, and refused once its
+    -- nest, or one branch of it, names no zone.
+    drubb <- S.printingOf s registry "Muck Drubb"
+    let creature = Filter.Type.HasCardType CardType.Creature
+        aimed nest = (S.combinedFace drubb) {Face.triggeredAbilities = fmap (\ta -> ta {TriggeredAbility.modal = Mint.oneModeTargeting (Map.singleton (SlotName.MkSlotName (Text.pack "spell")) (TargetSlot.required Pool.Spells (Just (Filter.Type.TargetsOnlyOne nest)))) Seq.empty}) (Face.triggeredAbilities (S.combinedFace drubb))}
+        anyPlayer = Filter.Type.IsPlayer (ControllerRelation.Related PlayerRelation.AnyPlayer)
+    Spec.assertEqWith s "Muck Drubb is accepted" (Foldable.length (found (S.combinedFace drubb))) 0
+    Spec.assertEqWith s "a creature in any zone is seen" (Foldable.length (found (aimed creature))) 1
+    Spec.assertEqWith s "and so is one beside a player" (Foldable.length (found (aimed (Filter.Type.Or [anyPlayer, creature])))) 1
+    Spec.assertEqWith s "but not a permanent beside a player" (Foldable.length (found (aimed (Filter.Type.Or [anyPlayer, Filter.Type.IsInZone Zone.Battlefield])))) 0
   -- Parun.Types.ChooseNumber's selection at random reads a bound and no
   -- chooser or floor: every random number printed ranges from 0 to a stated
   -- most, and nobody chooses it.

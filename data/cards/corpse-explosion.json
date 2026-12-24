@@ -72,37 +72,17 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            }
-                          }
-                        },
-                        {
-                          "quantity": {
-                            "type": "Count",
-                            "value": {
-                              "aggregation": {
-                                "type": "Total",
-                                "value": {
-                                  "type": "Measure",
-                                  "value": "Power"
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Planeswalker"
                                 }
-                              },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBoundBeforeMove",
-                                "value": "thatExiledCard"
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
+                              ]
                             }
                           }
                         }

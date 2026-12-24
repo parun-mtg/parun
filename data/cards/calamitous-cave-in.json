@@ -91,78 +91,17 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            }
-                          }
-                        },
-                        {
-                          "quantity": {
-                            "type": "Plus",
-                            "value": {
-                              "left": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "And",
-                                    "value": [
-                                      {
-                                        "type": "HasSubtype",
-                                        "value": "Cave"
-                                      },
-                                      {
-                                        "type": "HeldBy",
-                                        "value": {
-                                          "holder": "Controller",
-                                          "relation": "You"
-                                        }
-                                      }
-                                    ]
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "AnyPlayer"
-                                      },
-                                      "zone": "Battlefield"
-                                    }
-                                  }
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Planeswalker"
                                 }
-                              },
-                              "right": {
-                                "type": "Count",
-                                "value": {
-                                  "aggregation": {
-                                    "type": "Members"
-                                  },
-                                  "filter": {
-                                    "type": "HasSubtype",
-                                    "value": "Cave"
-                                  },
-                                  "scope": {
-                                    "type": "InZone",
-                                    "value": {
-                                      "player": {
-                                        "type": "Relative",
-                                        "value": "You"
-                                      },
-                                      "zone": "Graveyard"
-                                    }
-                                  }
-                                }
-                              }
-                            }
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
+                              ]
                             }
                           }
                         }

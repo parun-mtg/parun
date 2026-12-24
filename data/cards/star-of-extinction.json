@@ -51,21 +51,17 @@
                           "ref": {
                             "type": "EachMatching",
                             "value": {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            }
-                          }
-                        },
-                        {
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 20
-                          },
-                          "ref": {
-                            "type": "EachMatching",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Planeswalker"
+                              "type": "Or",
+                              "value": [
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Creature"
+                                },
+                                {
+                                  "type": "HasCardType",
+                                  "value": "Planeswalker"
+                                }
+                              ]
                             }
                           }
                         }
