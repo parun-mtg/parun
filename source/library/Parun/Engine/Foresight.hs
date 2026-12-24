@@ -5,10 +5,6 @@
 -- outcome their choices allow is followed, up to what public information rules
 -- out (docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md).
 -- Parun.Engine.Production reads the mana off each; nothing here changes a game.
---
--- Not implemented: an object that a cost, a target or the triggering event
--- settles, where a type or an "if" reads it: the card Klothys, God of Destiny
--- exiles, Charmed Pendant's milled one (#15411).
 module Parun.Engine.Foresight where
 
 import qualified Data.Containers.ListUtils as ListUtils
@@ -27,8 +23,11 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.IfTaken as IfTaken.Engine
 import qualified Parun.Engine.ManaAbility as ManaAbility
+import qualified Parun.Engine.PlayerEffect as PlayerEffect
+import qualified Parun.Engine.Players as Players
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Quantity as Quantity
+import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.StickerSupply as StickerSupply
 import qualified Parun.Engine.Turn as Turn
@@ -42,21 +41,30 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorAmong as ColorAmong
+import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.Cost as Cost
+import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CouldProduce as CouldProduce
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterR as CounterR
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaCostOf as ManaCostOf
+import qualified Parun.Types.ManaFilter as ManaFilter
 import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.Pool as Pool
 import qualified Parun.Types.ProposedEvent as ProposedEvent
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.PutCountersPart as PutCountersPart
@@ -66,11 +74,19 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
+import qualified Parun.Types.Sacrifice as Sacrifice
 import qualified Parun.Types.Settled as Settled
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StickerRef as StickerRef
+import qualified Parun.Types.TapPermanents as TapPermanents
+import qualified Parun.Types.TapState as TapState
+import qualified Parun.Types.TappedForManaTrigger as TappedForManaTrigger
+import qualified Parun.Types.TappedPermanent as TappedPermanent
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.Zone as Zone
+import qualified Parun.Types.ZoneScope as ZoneScope
 
 -- One way the resolution could stand as an instruction is reached.
 data Foreseen = MkForeseen
@@ -81,12 +97,68 @@ data Foreseen = MkForeseen
     -- | The slots that would name a library's top card, which nobody may be
     -- told about.
     unseen :: Set.Set SlotName.SlotName,
+    -- | The slots that would name an object of its cost's, its target's or its
+    -- event's choosing, each with every object that could be the one.
+    named :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient),
     -- | The clauses whose instructions would have run (CR 118.12).
     ran :: Set.Set ClauseIndex.ClauseIndex
   }
 
 begin :: GameState.GameState -> Foreseen
-begin gs = MkForeseen {board = gs, stickers = Map.empty, unseen = Set.empty, ran = Set.empty}
+begin gs = MkForeseen {board = gs, stickers = Map.empty, unseen = Set.empty, named = Map.empty, ran = Set.empty}
+
+-- How things could stand as an ability of `oid` with these clauses begins to
+-- resolve: `begin` with the slots its cost, its targets and its event fill.
+-- docs/decisions/what-a-land-could-produce-by-what-its-cost-target-or-event-names.md
+--
+-- All that could be named are named together, since every "if" and type in the
+-- pool asks whether one of them is such. A count of what the tapped permanent
+-- is asks of each alone (Sasaya's Essence).
+--
+-- Unprinted: a type or an "if" reading what any other cost component, or a
+-- target in any other pool, names.
+beginnings :: Cost.Cost Keyword.Keyword -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Maybe TriggerCondition.TriggerCondition -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Foreseen]
+beginnings cost targets event you oid gs clauses =
+  let context = Projection.sourceContext gs you oid
+      viewOf = Projection.fullView gs
+      admits predicate view = Filter.matches context view predicate
+      permanents admitted = Set.filter (maybe False admitted . viewOf) (GameState.battlefield gs)
+      heldBy pids view = Foldable.any (\pid -> Foldable.elem pid pids) (Filter.controller view)
+      -- CR 106.7 ignores whether the cost could be paid, so neither a "can't be
+      -- sacrificed" nor the tapped state an untap starts from counts.
+      paid component = case component of
+        CostComponent.Sacrifice sacrifice -> Just (Binding.sacrificedPermanent, permanents (\view -> heldBy you view && admits (Sacrifice.whichPermanents sacrifice) view))
+        CostComponent.TapPermanents turned ->
+          let status = TapPermanents.becoming turned
+           in Just (Binding.tapStatePermanent status, permanents (\view -> admits (TapPermanents.whichPermanents turned) view {Filter.tapped = status == TapState.Untapped}))
+        _ -> Nothing
+      -- Reflecting Pool's ruling (2025-07-25) checks no ability's legality, so
+      -- hexproof and its like don't count.
+      targeted slot = case TargetSlot.pool slot of
+        Pool.CardsInGraveyard (ZoneScope.Scoped scope) ->
+          let cards pid = filter (not . Game.beingCast gs) (Foldable.toList (Game.cardsIn Zone.Graveyard pid gs))
+              admitted card = Foldable.all (\predicate -> maybe False (admits predicate) (viewOf card)) (TargetSlot.filter slot)
+           in Just (Set.fromList (filter admitted (Foldable.concatMap cards (Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing you you gs scope)))))
+        _ -> Nothing
+      tapped = case event of
+        Just (TriggerCondition.TappedForMana trigger)
+          | TappedPermanent.Matching predicate <- TappedForManaTrigger.permanent trigger ->
+              Map.singleton Binding.manaSource (permanents (\view -> heldBy (Maybe.fromMaybe [] (Players.related you gs (TappedForManaTrigger.player trigger))) view && admits predicate view))
+        _ -> Map.empty
+      filled = Map.unions [Map.fromList (Maybe.mapMaybe paid (Cost.components cost)), Map.mapMaybe targeted targets, tapped]
+      hidden = do
+        CostComponent.MoveTopOfLibrary move <- Cost.components cost
+        if MoveTopOfLibrary.destination move == Zone.Graveyard && Foldable.any (libraryHolds gs) you then [Binding.milledCard] else []
+      start = (begin gs) {unseen = Set.fromList hidden, named = fmap (Set.map Recipient.ToObject) filled}
+      counts = fmap ManaAddition.count (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.concatMap (Foldable.toList . Clause.effects) clauses))
+      alone = Foldable.any (Set.member Binding.manaSource . QuantitySlot.allSlots) counts
+   in case Set.toList (Map.findWithDefault Set.empty Binding.manaSource tapped) of
+        candidates@(_ : _) | alone -> fmap (\one -> start {named = Map.insert Binding.manaSource (Set.singleton (Recipient.ToObject one)) (named start)}) candidates
+        _ -> [start]
+
+-- Does this player's library hold a card, less one being cast (CR 601.2a)?
+libraryHolds :: GameState.GameState -> PlayerId.PlayerId -> Bool
+libraryHolds gs pid = Foldable.any (not . Game.beingCast gs) (Game.cardsIn Zone.Library pid gs)
 
 -- The context a count of an ability of `oid` that `you` controls reads there,
 -- with the source at the slot its ability on the stack binds (CR 113.7): Jadzia
@@ -100,13 +172,13 @@ frame bound you oid foreseen =
 
 -- CR 608.2c: every way the clauses of an ability of `oid` could go, each clause
 -- beside the mana additions it reaches and how things stand at each. `opens`
--- says whether a clause's other riders let it run. A clause that may be
--- declined goes both ways where a later one could tell, and so does one nobody
--- can judge.
-foresee :: (Foreseen -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool) -> Maybe PlayerId.PlayerId -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [[(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [(Foreseen, ManaAddition.ManaAddition)])]]
-foresee opens you acquisition oid gs clauses =
+-- says whether a clause's other riders let it run, and `starts` is `beginnings`.
+-- A clause that may be declined goes both ways where a later one could tell, and
+-- so does one nobody can judge.
+foresee :: [Foreseen] -> (Foreseen -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool) -> Maybe PlayerId.PlayerId -> Acquisition.Acquisition -> ObjectId.ObjectId -> [Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [[(Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card), [(Foreseen, ManaAddition.ManaAddition)])]]
+foresee starts opens you acquisition oid clauses =
   let indexed = zip (fmap ClauseIndex.MkClauseIndex [0 ..]) clauses
-      named = IfTaken.Engine.namedAsCost indexed
+      asked = IfTaken.Engine.namedAsCost indexed
       go foreseen remaining = case remaining of
         [] -> [[]]
         (index, clause) : rest -> do
@@ -118,7 +190,7 @@ foresee opens you acquisition oid gs clauses =
               Optionality.Mandatory -> False
               Optionality.Optional _ _ -> True
             declinable = optional || Maybe.isJust (Clause.payGate clause) || Maybe.isJust (Clause.orElse clause)
-            telling = named index || Foldable.any (Maybe.isJust . ManaAbility.settles) (Clause.effects clause)
+            telling = asked index || Foldable.any (Maybe.isJust . ManaAbility.settles) (Clause.effects clause)
             declined = if declinable && telling then [(foreseen, [])] else []
             recorded after = after {ran = Set.insert index (ran after)}
             carried (after, additions, outcomes)
@@ -127,16 +199,16 @@ foresee opens you acquisition oid gs clauses =
               -- CR 118.12: a "may" taken is recorded, and a mandatory
               -- instruction only once it does something.
               | optional || Foldable.elem Happens outcomes = [(recorded after, additions)]
-              | named index && Foldable.elem Unjudged outcomes = [(recorded after, additions), (after, additions)]
+              | asked index && Foldable.elem Unjudged outcomes = [(recorded after, additions), (after, additions)]
               | otherwise = [(after, additions)]
-         in declined <> Foldable.concatMap carried (instructions (named index) foreseen (Foldable.toList (Clause.effects clause)))
+         in declined <> Foldable.concatMap carried (instructions (asked index) foreseen (Foldable.toList (Clause.effects clause)))
       instructions asCost foreseen effects = case effects of
         [] -> [(foreseen, [], [])]
         effect : rest -> do
           (after, outcome) <- instruction asCost you acquisition oid foreseen effect
           let added = fmap ((,) foreseen) (Maybe.maybeToList (ManaAbility.manaProduced effect))
           fmap (\(end, additions, outcomes) -> (end, added <> additions, outcome : outcomes)) (instructions asCost after rest)
-   in go (begin gs) indexed
+   in Foldable.concatMap (\start -> go start indexed) starts
 
 -- What an instruction would come to, as far as CR 118.12 and 608.2d ask.
 data Outcome
@@ -166,7 +238,7 @@ instruction asCost you acquisition oid foreseen effect =
       isSource ref = ref == ObjectRef.InSlot Binding.triggerSource
       -- One the event names is anybody: Cheering Crowd's "that player".
       playersOf :: PlayerRef.PlayerRef -> [PlayerId.PlayerId]
-      playersOf = maybe (Turn.turnOrder gs) (\named -> if Foldable.null named then Turn.turnOrder gs else named) . Count.playersFor viewOf context gs
+      playersOf = maybe (Turn.turnOrder gs) (\pids -> if Foldable.null pids then Turn.turnOrder gs else pids) . Count.playersFor viewOf context gs
       unjudged = [(foreseen, Unjudged)]
       withBoard changed = foreseen {board = changed}
    in case ManaAbility.settles effect of
@@ -174,11 +246,13 @@ instruction asCost you acquisition oid foreseen effect =
         Just (Settled.Objects slot ref _) -> case ref of
           ObjectRef.TopOfLibrary top
             | Maybe.isNothing (TopOfLibrary.deck top) ->
-                let holdsCard pid = Foldable.any (not . Game.beingCast gs) (Game.cardsIn Zone.Library pid gs)
-                 in if amountOf (TopOfLibrary.count top) > 0 && Foldable.any holdsCard (playersOf (TopOfLibrary.player top))
-                      then [(foreseen {unseen = Set.insert slot (unseen foreseen)}, Happens)]
-                      else [(foreseen, Idle)]
+                if amountOf (TopOfLibrary.count top) > 0 && Foldable.any (libraryHolds gs) (playersOf (TopOfLibrary.player top))
+                  then [(foreseen {unseen = Set.insert slot (unseen foreseen)}, Happens)]
+                  else [(foreseen, Idle)]
           ObjectRef.InSlot from | Set.member from (unseen foreseen) -> [(foreseen {unseen = Set.insert slot (unseen foreseen)}, Happens)]
+          ObjectRef.InSlot from
+            | Just objects <- Map.lookup from (named foreseen) ->
+                [(foreseen {named = Map.insert slot objects (named foreseen)}, if Set.null objects then Idle else Happens)]
           _ -> unjudged
         -- CR 105.4: several colors offer no type that one of them alone does not.
         Just (Settled.Colors _ among) -> do
@@ -247,8 +321,21 @@ countersLanding oid cause kinds gs =
          in done <> if Foldable.null going then [] else settle (ListUtils.nubOrd (Foldable.concatMap open going))
    in ListUtils.nubOrd (fmap (Map.unionsWith (+) . Map.elems . snd) (settle [(Set.empty, Map.singleton cause kinds)]))
 
--- Does this production read the colors of a card nobody may be told about?
-readsUnseen :: Foreseen -> ManaProduction.ManaProduction -> Maybe ColorAmong.ColorAmong
-readsUnseen foreseen production = case production of
-  ManaProduction.ColorAmong payload | not (Set.disjoint (unseen foreseen) (BoundSlots.boundSlots (ColorAmong.among payload))) -> Just payload
-  _ -> Nothing
+-- How a production reading the colors, or the colored symbols, of a card nobody
+-- may be told about offers them.
+--
+-- Unprinted: one reading every symbol of such a card, generic ones included.
+readsUnseen :: Foreseen -> ManaProduction.ManaProduction -> Maybe ColorSpread.ColorSpread
+readsUnseen foreseen production =
+  let hides among = not (Set.disjoint (unseen foreseen) (BoundSlots.boundSlots among))
+   in case production of
+        ManaProduction.ColorAmong payload | hides (ColorAmong.among payload) -> Just (Maybe.fromMaybe ColorSpread.AnyCombination (ColorAmong.spread payload))
+        ManaProduction.ManaCostOf payload | hides (ManaCostOf.among payload) -> Just ColorSpread.AnyCombination
+        _ -> Nothing
+
+-- "Any type that land produced" (Vorinclex, Voice of Hunger), asked before any
+-- tap, as what the permanents it could be could produce.
+beforeTapped :: ManaProduction.ManaProduction -> ManaProduction.ManaProduction
+beforeTapped production = case production of
+  ManaProduction.ProducedByTapped -> ManaProduction.CouldProduce (CouldProduce.MkCouldProduce {CouldProduce.among = Filter.Type.IsBound Binding.manaSource, CouldProduce.types = ManaFilter.Any})
+  _ -> production

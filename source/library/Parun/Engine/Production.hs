@@ -28,6 +28,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Foresight as Foresight
 import qualified Parun.Engine.Game as Game
@@ -336,8 +337,9 @@ askedOn gs =
           ( do
               ((_, _, _, clauses), _) <- producingRoutesOfGiven Nothing True (sourceProjection pcs oid gs) oid gs
               (_, additions) <- clauses
-              ManaProduction.CouldProduce could <- fmap (ManaAddition.production . snd) additions
-              pure (askedBy Nothing Map.empty (MkAsked viewOf answerOf) oid gs could)
+              (foreseen, addition) <- additions
+              ManaProduction.CouldProduce could <- [Foresight.beforeTapped (ManaAddition.production addition)]
+              pure (askedBy Nothing (Foresight.named foreseen) (MkAsked viewOf answerOf) oid gs could)
           )
       asks = Map.Lazy.fromSet asksOf (GameState.battlefield gs)
       asking = Map.filter (not . Set.null) asks
@@ -575,16 +577,17 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
       -- CR 106.7's "if the ability were to resolve at that time": a clause's "if"
       -- is asked as the ability resolves, so a count of its resolutions this turn
       -- counts this one (Omnath, Locus of Creation, Soulbright Flamekin). A test
-      -- of the spell that triggered it is taken as met (Molten-Core Maestro), as
-      -- is one of a library's top card (Omnath, Locus of All).
+      -- of what triggered it is taken as met (Molten-Core Maestro's spell, Koth
+      -- the Geomancer's land), as is one of a library's top card (Omnath, Locus
+      -- of All).
       -- docs/decisions/what-a-land-could-produce-by-a-spell-nobody-cast.md
       -- docs/decisions/what-a-land-could-produce-by-a-librarys-top-card.md
-      holdsResolving source foreseen
+      holdsResolving event source foreseen
         | everyAbility = case you of
             Just controller ->
               let (abilityId, board) = resolvingNow controller source (Foresight.board foreseen)
-                  slots = Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject oid)), (Binding.thisAbility, Set.singleton (Recipient.ToObject abilityId))]
-               in maybe True (Condition.holds (Projection.fullView (Foresight.board foreseen)) (Projection.framedBySlots board slots (Projection.sourceContext board you oid)) board oid . Condition.assumingMet (Set.insert Binding.castSpell (Foresight.unseen foreseen)))
+                  slots = Map.union (Map.fromList [(Binding.triggerSource, Set.singleton (Recipient.ToObject oid)), (Binding.thisAbility, Set.singleton (Recipient.ToObject abilityId))]) (Foresight.named foreseen)
+               in maybe True (Condition.holds (Projection.fullView (Foresight.board foreseen)) (Projection.framedBySlots board slots (Projection.sourceContext board you oid)) board oid . Condition.assumingMet (Set.union (foldMap Event.Binding.eventBindingSlots event) (Foresight.unseen foreseen)))
             Nothing -> holds
         | otherwise = holds
       activatedSource ability =
@@ -609,25 +612,26 @@ producingRoutesOfGiven activator everyAbility pc oid gs =
       -- resolution pay: with no other creature Fire Lord Ozai adds nothing.
       -- docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md
       gateOpens clause = not everyAbility || Foldable.all (gatePayable context oid gs) (Clause.payGate clause)
-      opens source foreseen clause = holdsResolving source foreseen (Clause.condition clause) && gateOpens clause
+      opens event source foreseen clause = holdsResolving event source foreseen (Clause.condition clause) && gateOpens clause
       -- An addition that names no ability reads its choices as additionRuns does.
-      offered source name clauses
-        | everyAbility = Foresight.foresee (opens source) you (Game.acquisitionFor name oid gs) oid gs clauses
+      offered cost targets event source name clauses
+        | everyAbility = Foresight.foresee (Foresight.beginnings cost targets event you oid gs clauses) (opens event source) you (Game.acquisitionFor name oid gs) oid clauses
         | otherwise =
             let now = Foresight.begin gs
-             in [fmap (\clause -> (clause, if opens source now clause then fmap ((,) now) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause))) else [])) clauses]
+             in [fmap (\clause -> (clause, if opens event source now clause then fmap ((,) now) (Maybe.mapMaybe ManaAbility.manaProduced (Foldable.toList (Clause.effects clause))) else [])) clauses]
       slotsOf = foldMap Mode.targetSlots . Modal.Type.modes
       selectionRoutes ability =
         fmap
           (\clauses -> ((ActivatedAbility.cost ability, Keyword.Engine.restrictionsOf ability, Just ability, clauses), slotsOf (ActivatedAbility.modal ability)))
-          (Foldable.concatMap (offered (activatedSource ability) (ActivatedAbility.name ability)) (Modal.selectionClauses (ActivatedAbility.modal ability)))
+          (Foldable.concatMap (offered (ActivatedAbility.cost ability) (slotsOf (ActivatedAbility.modal ability)) Nothing (activatedSource ability) (ActivatedAbility.name ability)) (Modal.selectionClauses (ActivatedAbility.modal ability)))
       addsMana = Foldable.any (Maybe.isJust . ManaAbility.manaProduced) . Modal.allEffects
       asked ability = if everyAbility then addsMana (ActivatedAbility.modal ability) else ManaAbility.isManaAbility ability
       fromAbilities = Foldable.concatMap selectionRoutes (filter (\ability -> asked ability && functionsHere ability) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs))
+      free = Cost.MkCost Nothing []
       triggerRoutes ability =
         fmap
-          (\clauses -> ((Cost.MkCost Nothing [], [], Nothing, clauses), slotsOf (TriggeredAbility.modal ability)))
-          (Foldable.concatMap (offered (Source.OfTrigger (triggeredSource ability)) Nothing) (Modal.selectionClauses (TriggeredAbility.modal ability)))
+          (\clauses -> ((free, [], Nothing, clauses), slotsOf (TriggeredAbility.modal ability)))
+          (Foldable.concatMap (offered free (slotsOf (TriggeredAbility.modal ability)) (Just (TriggeredAbility.condition ability)) (Source.OfTrigger (triggeredSource ability)) Nothing) (Modal.selectionClauses (TriggeredAbility.modal ability)))
       fromTriggers =
         if everyAbility
           then Foldable.concatMap triggerRoutes (filter (\ability -> addsMana (TriggeredAbility.modal ability) && holds (TriggeredAbility.intervening ability) && not (spent ability)) (PC.triggeredAbilities pc <> Projection.mintedTriggeredAbilitiesOf pc))
@@ -674,19 +678,23 @@ settledCaps context oid gs clauses =
    in Map.fromList (Foldable.concatMap (\clause -> Foldable.concatMap fromGate (Clause.payGate clause) <> Maybe.mapMaybe fromEffect (Foldable.toList (Clause.effects clause))) clauses)
 
 -- CR 106.7: does what this permanent could produce turn on how many cards a
--- hand holds (settledCaps) or a library does (Foresight.unseen)?
--- Parun.Engine.Cost.castMoveQuiet asks it of a board a card is about to leave
--- either on.
-producesByHiddenCards :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
-producesByHiddenCards pc oid gs =
+-- hand holds (settledCaps) or a library does (Foresight.unseen), or on which a
+-- graveyard does (Foresight.beginnings)? Parun.Engine.Cost.castMoveQuiet asks it
+-- of a board a card is about to leave any of them on.
+producesByCards :: PC.ProjectedCharacteristics -> ObjectId.ObjectId -> GameState.GameState -> Bool
+producesByCards pc oid gs =
   let fromHidden effect = case ManaAbility.slotSettled effect of
         Just (_, Right (ObjectRef.ChosenCardInHand _, _)) -> True
         Just (_, Right (ObjectRef.TopOfLibrary _, _)) -> True
         _ -> False
-      reads_ modal =
+      fromGraveyard slot = case TargetSlot.pool slot of
+        Pool.CardsInGraveyard _ -> True
+        _ -> False
+      reads_ cost modal =
         let effects = Modal.allEffects modal
-         in Foldable.any fromHidden effects && Foldable.any (Maybe.isJust . ManaAbility.manaProduced) effects
-   in Foldable.any (reads_ . TriggeredAbility.modal) (PC.triggeredAbilities pc) || Foldable.any (reads_ . ActivatedAbility.modal) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs)
+            drawn = Foldable.any fromHidden effects || Foldable.any ManaAbility.costMovesLibraryCard (Cost.components cost) || Foldable.any (Foldable.any fromGraveyard . Mode.targetSlots) (Modal.Type.modes modal)
+         in drawn && Foldable.any (Maybe.isJust . ManaAbility.manaProduced) effects
+   in Foldable.any (reads_ (Cost.MkCost Nothing []) . TriggeredAbility.modal) (PC.triggeredAbilities pc) || Foldable.any (\ability -> reads_ (ActivatedAbility.cost ability) (ActivatedAbility.modal ability)) (Projection.abilitiesFromCharacteristics (Projection.fullView gs) pc oid gs)
 
 -- The amounts CR 106.7's question reads a count at where nothing on the board
 -- settles it: none leaves Red Mana Battery's own {R} alone, and a ManaR row can
@@ -985,7 +993,8 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
       --
       -- What they settle outside such a slot, Radiant Lotus's chosen color or the
       -- counter Cheering Crowd puts on itself, is on the board each addition is
-      -- read on (Foresight.foresee).
+      -- read on (Foresight.foresee), and what its cost, its target or its event
+      -- would name is in the slots it is read with (Foresight.beginnings).
       --
       -- A count naming a target player is asked of each player the slot admits,
       -- Carpet of Flowers' "target opponent", whether or not the ability could
@@ -1014,14 +1023,15 @@ pricedOptionsReading activator hypothetical readings pricedReadings paid resolvi
         let count = QuantitySlot.assuming (fmap (min n) caps) (ManaAddition.count addition)
             unsettled = unsettledIn ability count
             board = Foresight.board foreseen
-            context = Foresight.frame (fmap (Set.singleton . Recipient.ToPlayer) players) you oid foreseen
+            slots = if Maybe.isJust ability then Map.empty else Foresight.named foreseen
+            context = Foresight.frame (Map.union (fmap (Set.singleton . Recipient.ToPlayer) players) slots) you oid foreseen
             assumed = maybe n Integer.toNaturalSaturating (Quantity.evaluate (Projection.fullView board) (context {Filter.boundAmounts = Map.fromSet (const n) unsettled}) board oid count)
          in if Set.null unsettled then howManyIn board context addition {ManaAddition.count = count} else Natural.toIntSaturating assumed
       -- The colors of a card nobody may be told about are any
       -- (docs/decisions/what-a-land-could-produce-by-a-librarys-top-card.md).
       foreseenProduced reader foreseen addition = case Foresight.readsUnseen foreseen (ManaAddition.production addition) of
-        Just among -> Offers (Maybe.fromMaybe ColorSpread.AnyCombination (ColorAmong.spread among)) colors
-        Nothing -> producedAsking activator Map.empty (readAsked readings) (Game.acquisitionFor reader oid gs) oid (Foresight.board foreseen) (ManaAddition.production addition)
+        Just spread -> Offers spread colors
+        Nothing -> producedAsking activator (Foresight.named foreseen) (readAsked readings) (Game.acquisitionFor reader oid gs) oid (Foresight.board foreseen) (Foresight.beforeTapped (ManaAddition.production addition))
       additionRuns caps settled ability foreseen addition =
         let reader = ActivatedAbility.name =<< ability
             offeredCount = howManyIn gs countContext addition
