@@ -1047,6 +1047,16 @@ spec s registry = Spec.describe s "Protocol" $ do
         Spec.assertBool s (allowed [lone] (S.attach aura lone enchanted)) "one that can only attack alone, its Errantry shutting the other out"
       [] -> Spec.assertFailure s "fixture should give alice two creatures"
 
+  Spec.it s "CR 508.1d twelve of fourteen taxed creatures under a War's Toll are refused without a search of every cost" $ do
+    toll <- S.printingOf s registry "War's Toll"
+    propaganda <- S.printingOf s registry "Propaganda"
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (board, mine, _, _) = S.threePlayerCombat (replicate 14 piker) [toll, propaganda] []
+        gs = board {GameState.turn = (GameState.turn board) {TurnRegisters.combat = Combat.emptyCombat {Combat.Type.defenders = [S.bob, S.carol]}}}
+        allowed chosen = Combat.attackCreaturesAllowed S.alice (\_ _ -> True) chosen gs
+    Spec.assertBool s (not (allowed (take 12 mine))) "twelve, the other two being free to attack carol"
+    Spec.assertBool s (allowed mine) "all fourteen"
+
   Spec.it s "CR 508.1b-d an announcement that would make the declaration illegal is never offered, so nothing is rewound" $ do
     siren <- S.printingOf s registry "Alluring Siren"
     jace <- S.printingOf s registry "Jace Beleren"

@@ -5143,6 +5143,19 @@ midPaymentSources pid gs =
   let (pcs, off) = Projection.projectBoard gs
    in Mana.supplySourcesGiven (midPayment (manaActivationsGiven (PlayerEffect.applying pid gs))) (Projection.controlGrants gs) pcs off pid gs
 
+-- CR 118.3: whether this player can pay any cost of mana alone on both boards or
+-- on neither, for a caller asking what one more tapped creature takes away. A
+-- sound test and not an exact one: every source is plain (Mana.plainSupplies)
+-- and makes the same.
+sameMana :: PlayerId.PlayerId -> GameState.GameState -> GameState.GameState -> Bool
+sameMana pid before after =
+  let plainOf gs =
+        let sources = midPaymentSources pid gs
+            plain = Mana.sourcePlain sources
+         in if Foldable.all (\oid -> Map.member oid plain) (Mana.sourceIds sources) then Just plain else Nothing
+      made = plainOf before
+   in Maybe.isJust made && made == plainOf after
+
 -- The claims (`paymentClaimsOf`) of components that can all be paid together on
 -- the boards `reached` has them paid on, those the cost's own taps leave among
 -- them (`ownTaps`), beside these others, or Nothing. `board` is `gs`'s own.
