@@ -176,7 +176,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
     CommonSpec.assertCodec
       s
       ObjectRef.codec
-      (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile (ExiledPile.OfAbility (AbilityName.MkAbilityName (Text.pack "warden"))) Nothing False))
+      (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile (ExiledPile.OfAbility (AbilityName.MkAbilityName (Text.pack "warden"))) Nothing False False))
       " {\"type\":\"EachCardInExiledPile\",\"value\":{\"pile\":{\"type\":\"OfAbility\",\"value\":\"warden\"}}} "
   Spec.it s "EachCardEncodedOnSource" $
     CommonSpec.assertCodec
@@ -521,7 +521,7 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
                 Codec.encode ObjectRef.codec (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Hand (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachCardInHiddenZone (EachCardInHiddenZone.MkEachCardInHiddenZone HiddenZone.Library (ZoneScope.Scoped (PlayerScope.Related PlayerRelation.You)) Nothing)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachCard (Filter.HasCardType CardType.Creature)),
-                Codec.encode ObjectRef.codec (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False)),
+                Codec.encode ObjectRef.codec (ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachSpell (Filter.Not Filter.IsSource)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachAbility (Filter.Not Filter.IsSource)),
                 Codec.encode ObjectRef.codec (ObjectRef.EachOnStack (Filter.Not Filter.IsSource)),

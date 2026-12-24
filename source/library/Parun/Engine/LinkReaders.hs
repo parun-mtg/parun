@@ -6,12 +6,14 @@ import qualified Data.Foldable as Foldable
 import qualified Data.Map.Strict as Map
 import qualified Data.Monoid as Monoid
 import qualified Data.Set as Set
+import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable.Mentions as Mentions
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EntryLink as EntryLink
+import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
@@ -42,8 +44,9 @@ readsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnExiles = readsOwn Mentions.readsExilePile
 
 -- | CR 607.2a: does `source` read the cards it has ever exiled, their number
--- (Quantity.CardsExiledWithSource), the last (Filter.IsLastExiledWithSource) or
--- their keywords (KeywordHolders.EverExiledWithSource)?
+-- (Quantity.CardsExiledWithSource), the last (Filter.IsLastExiledWithSource),
+-- their keywords (KeywordHolders.EverExiledWithSource) or the cards themselves
+-- (EachCardInExiledPile.departed)?
 -- readsOwnLinks' search, for reads a card that has left exile is still part of.
 -- Parun.FragmentedSpec's departed-link case, the scenario
 -- colfenor-s-urn-counts-a-card-that-has-left-exile,
@@ -51,6 +54,13 @@ readsOwnExiles = readsOwn Mentions.readsExilePile
 -- Parun.Engine.Production.lastExiledWith's prove it.
 countsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 countsOwnExiles = readsOwn Mentions.readsExileTally
+
+-- | countsOwnExiles of an object the link belongs to (Binding.linkHolders),
+-- among `known`: whether its row outlasts the card's stay in exile.
+-- soulflayer-s-copy-keeps-the-flying-of-a-card-that-has-left-exile proves a
+-- copy of the spell the card paid for is asked.
+linkCounted :: (ObjectId.ObjectId -> Bool) -> GameState.GameState -> ExileLink.ExileLink -> Bool
+linkCounted known gs link = Foldable.any (\oid -> known oid && countsOwnExiles gs oid) (Binding.linkHolders link)
 
 -- | Does anything `source` is, was, made or has on the stack answer `asking`?
 readsOwn :: Mentions.Asking Monoid.Any -> GameState.GameState -> ObjectId.ObjectId -> Bool

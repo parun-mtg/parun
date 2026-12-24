@@ -351,10 +351,17 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
 -- The scenario
 -- patriars-humiliation/cr-613-1f-vecna-gains-nothing-of-a-humiliated-eye-of-vecna
 -- proves that a perpetual loss, which follows the card into exile, is read.
+--
+-- CR 608.2h: a card that has left exile lends what it had as it last existed
+-- there. The scenarios
+-- the-book-of-vile-darkness-s-vecna-has-the-triggers-of-an-eye-of-vecna-that-has-left-exile
+-- and
+-- the-book-of-vile-darkness-s-vecna-has-the-trigger-of-a-book-that-has-left-exile
+-- prove it.
 withLentTriggers :: GameState.GameState -> [ObjectId.ObjectId] -> Card.Type.Card -> Card.Type.Card
 withLentTriggers gs lenders card =
   let lent lender =
-        let pc = Projection.project lender gs
+        let pc = Projection.projectWithLastKnown Map.empty lender gs
          in ( Projection.lentTriggersOf lender pc,
               fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) True []) (filter (\(k, n) -> not (Foldable.null (Keyword.abilitiesFor k n))) (Map.toAscList (PC.keywords pc)))
             )
@@ -1228,6 +1235,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                               pure (Just sid)
                             [] -> pure Nothing
                       Traversable.for (Foldable.toList placed) $ \copyId -> do
+                        Monad.when (kind == StackObjectKind.Spell) (State.modify' (Game.sharePaidExiles acquired original copyId))
                         -- CR 707.10c's chooser is the COPY's controller and not the copying
                         -- effect's: Meletis Charlatan's "that player may choose new targets
                         -- for the copy". Proved by Parun.CopySpec's Charlatan group. An

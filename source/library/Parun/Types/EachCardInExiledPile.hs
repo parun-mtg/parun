@@ -20,6 +20,8 @@ data EachCardInExiledPile = MkEachCardInExiledPile
     -- | CR 701.24a: only the pile's top card, the first in the order a
     -- shuffled move gave it (Parun.Engine.Game.linkedPile's arrival order),
     -- after the Filter; nothing from an empty pile (Parallel Thoughts).
-    top :: Bool
+    top :: Bool,
+    -- | CR 608.2h: also the pile's cards that have left exile, each as it last existed there (The Book of Vile Darkness).
+    departed :: Bool
   }
   deriving (Eq, Ord, Show)

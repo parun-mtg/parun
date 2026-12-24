@@ -363,7 +363,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         (islandId, here) = S.addPermanent island S.alice gs1
         gone = S.runPure S.identityAnswer here (Event.changeZone Settle.none islandId Zone.Graveyard)
         counterLink = CounterLink.MkCounterLink {CounterLink.source = tombId, CounterLink.acquisition = Acquisition.Own, CounterLink.moved = CounterLinked.PutWith CounterKind.PlusOnePlusOne}
-        exileLink = ExileLink.MkExileLink {ExileLink.source = tombId, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty}
+        exileLink = ExileLink.MkExileLink {ExileLink.source = tombId, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
         countered gs = Fragmented.digest gs {GameState.counteredWith = Map.singleton islandId (Set.singleton counterLink)} == Fragmented.digest gs
         exiled gs = Fragmented.digest gs {GameState.exiledWith = Map.singleton islandId exileLink} == Fragmented.digest gs
         watch = ReturnWatch.MkReturnWatch {ReturnWatch.ending = ReturnEnding.Leaves tombId, ReturnWatch.zone = Zone.Battlefield, ReturnWatch.link = EntryLink.MkEntryLink {EntryLink.source = tombId, EntryLink.acquisition = Acquisition.Own, EntryLink.resolution = tombId}, ReturnWatch.putter = S.alice}
@@ -383,7 +383,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
         (tombId, gs2) = S.addPermanent tomb S.alice gs1
         (islandId, here) = S.addPermanent island S.alice gs2
         gone = S.runPure S.identityAnswer here (Event.changeZone Settle.none islandId Zone.Graveyard)
-        link source = ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty}
+        link source = ExileLink.MkExileLink {ExileLink.source = source, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
         recurs source = Fragmented.digest gone {GameState.exiledWith = Map.singleton islandId (link source)} == Fragmented.digest gone
     Spec.assertEqWith s "CR 733.3 one more card exiled with Colfenor's Urn is a new state" (recurs urnId) False
     Spec.assertEqWith s "CR 733.3 one more exiled with a Cyclopean Tomb is not" (recurs tombId) True

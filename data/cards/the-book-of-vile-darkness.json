@@ -131,6 +131,7 @@
                               {
                                 "type": "EachCardInExiledPile",
                                 "value": {
+                                  "departed": true,
                                   "pile": {
                                     "type": "OwnAbilities"
                                   }

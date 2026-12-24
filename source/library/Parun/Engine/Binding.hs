@@ -803,14 +803,21 @@ isLinkedExile reader acquisition pile src link =
 -- being the object whose ability created `src`, an emblem (Object.creator): as
 -- filed for its source, and filed against `src` under creatorLink, which only
 -- its OfCreator pile reads, for a token it names (ExileLink.tokens) or a card
--- in the creator's OwnAbilities pile; Nothing for any other object.
+-- in the creator's OwnAbilities pile; Nothing for any other object. A copy of
+-- the spell the card paid for reads it as the source does (CR 707.10).
 -- Parun.Engine.Game.linkSeenBy reads `creator` off the board.
 linkAsSeenBy :: ObjectId.ObjectId -> Maybe ObjectId.ObjectId -> ExileLink.ExileLink -> Maybe ExileLink.ExileLink
 linkAsSeenBy src creator link
-  | ExileLink.source link == src = Just link
+  | Set.member src (linkHolders link) = Just link {ExileLink.source = src}
   | Set.member src (ExileLink.tokens link) || Foldable.any (\c -> isLinkedExile Nothing Acquisition.Own ExiledPile.OwnAbilities c link) creator =
       Just link {ExileLink.source = src, ExileLink.ability = Just creatorLink, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False}
   | otherwise = Nothing
+
+-- | CR 607.2a / 707.10: the objects a link belongs to: its source, and the
+-- copies of the spell the card was exiled to pay for
+-- (docs/decisions/whether-a-copy-of-a-spell-has-the-cards-exiled-to-pay-for-it.md).
+linkHolders :: ExileLink.ExileLink -> Set.Set ObjectId.ObjectId
+linkHolders link = Set.insert (ExileLink.source link) (ExileLink.copies link)
 
 -- The lending card a link's or a reader's ability name was acquired from, as
 -- acquiredFrom names an unnamed ability of it; Nothing for the holder's

@@ -13,7 +13,8 @@ import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 -- | A bare object keyed by the record's field names. The tag that picks it is
 -- written by Parun.Codec.ObjectRef's EachCardInExiledPile arm. @pile@ is
 -- required, so a payload in an older spelling fails to decode rather than
--- naming a default pile; @filter@ is omitted when absent and @top@ when false.
+-- naming a default pile; @filter@ is omitted when absent, and @top@ and
+-- @departed@ when false.
 codec :: Codec.Codec EachCardInExiledPile.EachCardInExiledPile
 codec =
   Fields.object $
@@ -21,3 +22,4 @@ codec =
       <$> Fields.required "pile" ExiledPile.codec EachCardInExiledPile.pile
       <*> Fields.defaulted "filter" Nothing (Common.maybe (Filter.codec Keyword.codec)) EachCardInExiledPile.filter
       <*> Fields.defaulted "top" False Common.boolean EachCardInExiledPile.top
+      <*> Fields.defaulted "departed" False Common.boolean EachCardInExiledPile.departed

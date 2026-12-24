@@ -3005,7 +3005,7 @@ popControl pid row gs =
 exileFoundFor :: ObjectId.ObjectId -> Seq.Seq ObjectId.ObjectId -> Game.Type.Game ()
 exileFoundFor agent exiled =
   State.modify' $ \gs ->
-    let link = ExileLink.MkExileLink {ExileLink.source = agent, ExileLink.ability = Nothing, ExileLink.acquisition = Game.acquisitionOf agent gs, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown agent gs, ExileLink.tokens = Set.empty}
+    let link = ExileLink.MkExileLink {ExileLink.source = agent, ExileLink.ability = Nothing, ExileLink.acquisition = Game.acquisitionOf agent gs, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown agent gs, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
         file oid = Map.insert oid link
         permission you = (ExilePlayPermission.defaultValue you agent) {ExilePlayPermission.spending = ManaSpending.AnyColor ManaFilter.Any}
         grant you o = o {Object.playPermissions = Object.playPermissions o <> [permission you]}
@@ -3321,7 +3321,7 @@ linkCraftMaterials :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameSt
 linkCraftMaterials resolving entered gs =
   let paid = foldMap Set.toList (Map.lookup Binding.craftMaterials (Binding.targetsOf (Slots.slotBindings resolving gs)))
       materials = filter (\x -> Set.member x (GameState.exile gs)) (Maybe.mapMaybe Recipient.objectOf paid)
-      link = ExileLink.MkExileLink {ExileLink.source = entered, ExileLink.ability = Just Binding.craftLink, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown resolving gs, ExileLink.tokens = Set.empty}
+      link = ExileLink.MkExileLink {ExileLink.source = entered, ExileLink.ability = Just Binding.craftLink, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Projection.controllerWithLastKnown resolving gs, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty}
    in gs {GameState.exiledWith = Foldable.foldr (\x -> Map.insert x link) (GameState.exiledWith gs) materials}
 
 -- CR 607.1: the counters this instruction's effect put on or removed from each
@@ -3520,7 +3520,7 @@ recordExiledWith :: ExileLink.ExileLink -> Set.Set ObjectId.ObjectId -> GameStat
 recordExiledWith link before gs =
   let arrived = Set.difference (GameState.exile gs) before
       file oid = Map.insertWith (\_ inner -> inner) oid link
-      kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.countsOwnExiles gs (ExileLink.source row)
+      kept oid row = Set.member oid (GameState.exile gs) || LinkReaders.linkCounted (const True) gs row
       filed = gs {GameState.exiledWith = Map.filterWithKey kept (Foldable.foldr file (GameState.exiledWith gs) arrived)}
    in if Set.null (Set.difference arrived (Map.keysSet (GameState.exiledWith gs)))
         then filed

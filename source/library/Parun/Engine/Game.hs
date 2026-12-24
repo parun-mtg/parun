@@ -245,18 +245,34 @@ linkedPile you reader acquisition pile src gs =
         _ -> maybe False (Binding.isLinkedExile reader acquisition pile src) (Map.lookup o (GameState.exiledWith gs) >>= linkSeenBy src gs)
    in filter linked (Set.toAscList (GameState.exile gs))
 
--- | CR 607.2a: the cards the pile linkedPile's OwnAbilities names has ever
+-- | CR 607.2a: the cards `src`'s `pile`, read as linkedPile reads it, has ever
 -- held, those that have left exile included, whose rows
 -- Parun.Engine.LinkReaders.countsOwnExiles keeps. A card exiled twice is two
 -- (CR 400.7).
-everExiled :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
-everExiled reader acquisition src gs =
-  Map.keysSet (Map.filter (Binding.isLinkedExile reader acquisition ExiledPile.OwnAbilities src) (GameState.exiledWith gs))
+everExiled :: Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ExiledPile.ExiledPile -> ObjectId.ObjectId -> GameState.GameState -> Set.Set ObjectId.ObjectId
+everExiled reader acquisition pile src gs =
+  Map.keysSet (Map.filter (maybe False (Binding.isLinkedExile reader acquisition pile src) . linkSeenBy src gs) (GameState.exiledWith gs))
 
 -- | CR 607.1d: Binding.linkAsSeenBy, with the creator an emblem `src` records
 -- (Object.creator).
 linkSeenBy :: ObjectId.ObjectId -> GameState.GameState -> ExileLink.ExileLink -> Maybe ExileLink.ExileLink
 linkSeenBy src gs = Binding.linkAsSeenBy src (lookupObject src gs >>= Object.creator)
+
+-- | CR 707.10: `copy`, a copy of the spell `original`, whose abilities came
+-- with `acquired`, refers to the cards exiled to pay for that spell
+-- (docs/decisions/whether-a-copy-of-a-spell-has-the-cards-exiled-to-pay-for-it.md).
+-- A spell's own link is to such a card alone (Parun.Engine.Cost.linkPaidExiles).
+--
+-- Unprinted: a permanent spell whose cast trigger exiles a card its permanent
+-- refers to, which no cost paid; Parun.EffectLintSpec's "CR 707.10 no card
+-- reads its exile pile beside a cast trigger of its own" keeps it out of card
+-- data.
+sharePaidExiles :: Acquisition.Acquisition -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+sharePaidExiles acquired original copy gs =
+  let share link
+        | Set.member original (Binding.linkHolders link) && ExileLink.acquisition link == acquired = link {ExileLink.copies = Set.insert copy (ExileLink.copies link)}
+        | otherwise = link
+   in gs {GameState.exiledWith = fmap share (GameState.exiledWith gs)}
 
 -- | CR 607.2d: `card` becomes the one chosen card among `pile`, cards in
 -- exile linked to one source, whose earlier choice ends; Nothing leaves none
@@ -3084,13 +3100,20 @@ copyRowTimestamp gs row = case ActiveCopy.covers row of
 -- Another object's text box on it (CR 612.5) came with the exchange, by its
 -- timestamp. The scenario
 -- data/scenarios/projection/cr-607-5-a-kicked-ardent-soldier-with-skizzik-s-text-is-sacrificed.json
--- proves it. An object that has left keeps the one it left with.
+-- proves it. One an exchange gave back keeps the acquisition it was taken with,
+-- whatever copy effect lies under it (CR 613.1); the scenario
+-- data/scenarios/projection/cr-607-5-a-kicked-skizzik-given-its-own-text-back-under-cytoshape-is-still-kicked.json
+-- proves it. An object that has left keeps the one it left with (CR 608.2h);
+-- cr-607-5-a-dead-hoarding-dragon-given-its-own-text-back-under-cytoshape-returns-its-artifact
+-- beside it proves that.
 acquisitionOf :: ObjectId.ObjectId -> GameState.GameState -> Acquisition.Acquisition
-acquisitionOf oid gs = case lookupObject oid gs *> textBoxMovedAt oid gs of
-  Just moved -> Acquisition.Copied moved
-  Nothing -> case latestStoredCopy oid gs of
-    Just row -> Acquisition.Copied (copyRowTimestamp gs row)
-    Nothing -> Maybe.fromMaybe Acquisition.Own (liveOrLastKnown Object.acquisition LastKnown.acquisition oid gs)
+acquisitionOf oid gs = case lookupObject oid gs of
+  Nothing -> maybe Acquisition.Own LastKnown.acquisition (lastKnownOf oid gs)
+  Just obj -> case textBoxOn oid gs of
+    Just (moved, box)
+      | TextBox.holder box == oid -> TextBox.acquisition box
+      | otherwise -> Acquisition.Copied moved
+    Nothing -> maybe (Object.acquisition obj) (Acquisition.Copied . copyRowTimestamp gs) (latestStoredCopy oid gs)
 
 -- CR 612.5: the text box the latest exchange put on `oid` (CR 613.7), as that
 -- exchange took it, with the exchange's timestamp; Nothing where none did.

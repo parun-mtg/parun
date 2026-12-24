@@ -2,6 +2,7 @@
 
 module Parun.Types.TextBox where
 
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristics
@@ -13,6 +14,8 @@ import qualified Parun.Types.ProjectedCharacteristics as ProjectedCharacteristic
 data TextBox = MkTextBox
   { -- | The object the text box is printed on, through any earlier exchange.
     holder :: ObjectId.ObjectId,
+    -- | CR 607.5: the acquisition its abilities had on the holder.
+    acquisition :: Acquisition.Acquisition,
     -- | The characteristics its rules text gave, before any word in it was
     -- changed; nothing outside the text box is read.
     text :: ProjectedCharacteristics.ProjectedCharacteristics,

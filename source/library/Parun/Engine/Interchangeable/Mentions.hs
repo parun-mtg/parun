@@ -131,6 +131,7 @@ import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.DurationEvent as DurationEvent
 import qualified Parun.Types.DuringPhase as DuringPhase
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EnteredZone as EnteredZone
 import qualified Parun.Types.EntryRestriction as EntryRestriction
@@ -359,8 +360,8 @@ readsExilePile :: Asking Monoid.Any
 readsExilePile = readsSourceLinks {sourceLinks = mempty, exilePile = Monoid.Any True}
 
 -- | CR 607.2a: the question whose answer is whether a tree reads the cards its
--- source has ever exiled: their number, the last or their keywords
--- (Parun.Engine.LinkReaders.countsOwnExiles).
+-- source has ever exiled: their number, the last, their keywords or their
+-- triggered abilities (Parun.Engine.LinkReaders.countsOwnExiles).
 readsExileTally :: Asking Monoid.Any
 readsExileTally = readsSourceLinks {sourceLinks = mempty, exileTally = Monoid.Any True}
 
@@ -1282,7 +1283,7 @@ objectRefNames asking ref =
   let nested = Const.getConst (Children.objectRefChildren (objectRefVisitors asking) ref)
    in case ref of
         ObjectRef.ChosenPermanents chosen -> chosenPermanentsNames asking chosen
-        ObjectRef.EachCardInExiledPile _ -> exilePile asking <> nested
+        ObjectRef.EachCardInExiledPile pile -> exilePile asking <> (if EachCardInExiledPile.departed pile then exileTally asking else mempty) <> nested
         ObjectRef.HostOfBound bound -> hoppedNames asking Hop.Host (HostOfBound.slot bound) <> nested
         _ -> nested
 

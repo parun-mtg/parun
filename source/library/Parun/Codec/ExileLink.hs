@@ -15,7 +15,7 @@ import qualified Parun.Types.ExileLink as ExileLink
 
 -- | An object keyed by the record's field names; "ability" defaults to Nothing,
 -- the unnamed exiling ability, "acquisition" to Own, the abilities the
--- source has of its own, "chosen" to false, and "tokens" to none.
+-- source has of its own, "chosen" to false, and "tokens" and "copies" to none.
 codec :: Codec.Codec ExileLink.ExileLink
 codec =
   Fields.object $
@@ -26,3 +26,4 @@ codec =
       <*> Fields.defaulted "chosen" False Common.boolean ExileLink.chosen
       <*> Fields.defaulted "controller" Nothing (Common.maybe PlayerId.codec) ExileLink.controller
       <*> Fields.defaulted "tokens" Set.empty (Common.set ObjectId.codec) ExileLink.tokens
+      <*> Fields.defaulted "copies" Set.empty (Common.set ObjectId.codec) ExileLink.copies

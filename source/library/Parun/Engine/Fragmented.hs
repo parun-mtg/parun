@@ -94,6 +94,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.StickerPlacement as StickerPlacement
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -191,7 +192,7 @@ digest gs =
       linked = rankedIds unkeyed
       watched = Map.restrictKeys (GameState.movedUntil unlinked) linked
       -- A departed card's row stays where its source counts it (CR 607.2a).
-      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || (Set.member (ExileLink.source link) linked && LinkReaders.countsOwnExiles gs (ExileLink.source link))) (GameState.exiledWith unlinked)
+      exiled = Map.filterWithKey (\oid link -> Set.member oid linked || LinkReaders.linkCounted (\x -> Set.member x linked) gs link) (GameState.exiledWith unlinked)
       entered = Map.restrictKeys (GameState.enteredWith unlinked) linked
       countered = Map.restrictKeys (GameState.counteredWith unlinked) linked
       noted = Map.restrictKeys (fmap (Map.mapKeys reacquire) (GameState.notes unlinked)) linked
@@ -428,7 +429,9 @@ canonicalStamps gs =
       restamp ts = case Set.lookupIndex ts above of
         Just rank -> Timestamp.MkTimestamp (Timestamp.unwrap floor_ + 1 + Int.toNaturalSaturating rank)
         Nothing -> ts
-   in ( fmap (\row -> row {ContinuousEffect.timestamp = restamp (ContinuousEffect.timestamp row)}) kept,
+      -- CR 612.5: a regression fence, as copiedAt is.
+      reboxed box = box {TextBox.acquisition = reacquire (TextBox.acquisition box)}
+   in ( fmap (\row -> row {ContinuousEffect.timestamp = restamp (ContinuousEffect.timestamp row), ContinuousEffect.textBoxes = fmap (fmap reboxed) (ContinuousEffect.textBoxes row)}) kept,
         fmap (\obj -> obj {Object.counterTimestamps = fmap restamp (Object.counterTimestamps obj), Object.acquisition = reacquire (Object.acquisition obj), Object.storedResults = Map.mapKeysWith (Map.unionWith (+)) reacquire (Object.storedResults obj), Object.chosen = Game.everyChoice rekey (Object.chosen obj)}) objects,
         reacquire
       )

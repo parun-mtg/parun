@@ -124,6 +124,7 @@ import qualified Parun.Types.EntryOrigin as EntryOrigin
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.EventShape as EventShape
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
 import qualified Parun.Types.Facing as Facing
@@ -1428,6 +1429,7 @@ exchangedTextBoxes m objs gs = case (m, objs) of
         boxOf oid =
           TextBox.MkTextBox
             { TextBox.holder = maybe oid (TextBox.holder . snd) (Game.textBoxOn oid gs),
+              TextBox.acquisition = maybe (Game.acquisitionOf oid gs) (TextBox.acquisition . snd) (Game.textBoxOn oid gs),
               TextBox.text = printedTextOf oid gs,
               TextBox.wordChanges = PC.wordChanges (fst (projectDeciding (<= Layer.Text) cands oid gs))
             }
@@ -7587,7 +7589,7 @@ combatDamageObligation option oid gs = Map.lookup option (PC.combatDamageOptions
 -- (docs/decisions/whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md).
 keywordHolders :: KeywordHolders.KeywordHolders -> ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 keywordHolders from src gs = case from of
-  KeywordHolders.EverExiledWithSource -> Set.toAscList (Game.everExiled Nothing (Game.acquisitionOf src gs) src gs)
+  KeywordHolders.EverExiledWithSource -> Set.toAscList (Game.everExiled Nothing (Game.acquisitionOf src gs) ExiledPile.OwnAbilities src gs)
   KeywordHolders.InZone Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
   KeywordHolders.InZone zone -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
 

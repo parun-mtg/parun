@@ -26,7 +26,7 @@ spec s = Spec.describe s "Parun.Codec.LandPlayed" $ do
           { LandPlayed.player = PlayerId.MkPlayerId 1,
             LandPlayed.land = ObjectId.MkObjectId 7,
             LandPlayed.from = CastOrigin.FromZone Zone.Exile,
-            LandPlayed.exiledWith = Just ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 3, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty},
+            LandPlayed.exiledWith = Just ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 3, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty},
             LandPlayed.permission = Just (ObjectId.MkObjectId 5)
           }
       )

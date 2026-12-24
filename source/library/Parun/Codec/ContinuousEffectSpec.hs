@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
@@ -74,7 +75,7 @@ spec s = Spec.describe s "Parun.Codec.ContinuousEffect" $ do
           ContinuousEffect.expiry = Expiry.Never,
           ContinuousEffect.modification = Modification.ExchangeTextBoxes,
           ContinuousEffect.affected = Affected.TheseObjects (Set.singleton (ObjectId.MkObjectId 3)),
-          ContinuousEffect.textBoxes = Just (Map.singleton (ObjectId.MkObjectId 3) TextBox.MkTextBox {TextBox.holder = ObjectId.MkObjectId 4, TextBox.text = ProjectedCharacteristicsSpec.minimalCharacteristics, TextBox.wordChanges = []})
+          ContinuousEffect.textBoxes = Just (Map.singleton (ObjectId.MkObjectId 3) TextBox.MkTextBox {TextBox.holder = ObjectId.MkObjectId 4, TextBox.acquisition = Acquisition.Own, TextBox.text = ProjectedCharacteristicsSpec.minimalCharacteristics, TextBox.wordChanges = []})
         }
       " {\"source\":1,\"timestamp\":2,\"expiry\":{\"type\":\"Never\"},\"modification\":{\"type\":\"ExchangeTextBoxes\"},\"affected\":{\"type\":\"TheseObjects\",\"value\":[3]},\"textBoxes\":{\"3\":{\"holder\":4,\"text\":{\"names\":[\"Mountain\"],\"cardTypes\":[\"Land\"]}}}} "
   Spec.it s "has a schema" $
