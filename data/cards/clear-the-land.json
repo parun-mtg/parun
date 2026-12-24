@@ -71,17 +71,8 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "EachCardFromAmong",
-                        "value": {
-                          "filter": {
-                            "type": "Not",
-                            "value": {
-                              "type": "HasCardType",
-                              "value": "Land"
-                            }
-                          },
-                          "slot": "revealed"
-                        }
+                        "type": "InSlot",
+                        "value": "revealed"
                       },
                       "zone": "Exile"
                     }

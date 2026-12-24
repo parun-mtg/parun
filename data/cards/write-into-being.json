@@ -64,12 +64,27 @@
                           "reason": "Manifested"
                         }
                       },
+                      "slot": "put",
                       "zone": "Battlefield"
                     }
                   }
                 ]
               },
               {
+                "condition": {
+                  "type": "Compares",
+                  "value": {
+                    "comparison": "AtLeast",
+                    "measured": {
+                      "type": "WasBound",
+                      "value": "put"
+                    },
+                    "threshold": {
+                      "type": "Literal",
+                      "value": 1
+                    }
+                  }
+                },
                 "effects": [
                   {
                     "type": "MoveToZone",

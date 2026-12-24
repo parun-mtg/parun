@@ -41,9 +41,9 @@
                     }
                   },
                   {
-                    "type": "MoveToZone",
+                    "type": "BindObjects",
                     "value": {
-                      "ref": {
+                      "objects": {
                         "type": "ChosenCardFromAmong",
                         "value": {
                           "chooser": {
@@ -64,6 +64,16 @@
                           "slot": "exiled"
                         }
                       },
+                      "slot": "pile"
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "pile"
+                      },
                       "riders": {
                         "under": {
                           "type": "Instructed",
@@ -80,8 +90,17 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "exiled"
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "IsBound",
+                              "value": "pile"
+                            }
+                          },
+                          "slot": "exiled"
+                        }
                       },
                       "zone": "Graveyard"
                     }

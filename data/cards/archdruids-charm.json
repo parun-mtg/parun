@@ -72,7 +72,7 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "ChosenCardFromAmong",
+                        "type": "EachCardFromAmong",
                         "value": {
                           "filter": {
                             "type": "HasCardType",
@@ -95,8 +95,17 @@
                     "type": "MoveToZone",
                     "value": {
                       "ref": {
-                        "type": "InSlot",
-                        "value": "found"
+                        "type": "EachCardFromAmong",
+                        "value": {
+                          "filter": {
+                            "type": "Not",
+                            "value": {
+                              "type": "HasCardType",
+                              "value": "Land"
+                            }
+                          },
+                          "slot": "found"
+                        }
                       },
                       "zone": "Hand"
                     }
