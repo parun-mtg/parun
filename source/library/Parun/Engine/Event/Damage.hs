@@ -324,7 +324,7 @@ asDealt before after de =
 settlesFirst :: [PlayerId.PlayerId] -> Replacement.Tally -> GameState.GameState -> [Replacement.DamageThread] -> Replacement.DamageThread -> Bool
 settlesFirst order tally gs threads =
   let (adds, lone, _, _, turn) = threadShapes order tally gs threads
-      -- settlingSeat's, off this walk's `turn` (#11568).
+      -- settlingSeat's, off this walk's `turn`; see #11568.
       seat thread = Maybe.fromMaybe (Replacement.apnapRank order gs (fst thread)) (turn thread)
       adding = filter adds threads
       earliest = Foldable.minimum (fmap seat adding)
