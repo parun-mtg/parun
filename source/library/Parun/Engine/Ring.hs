@@ -630,7 +630,7 @@ tempt pid = do
   -- the Ring-bearer included (Call of the Ring's ruling).
   Foldable.for_ chosen $ \oid -> do
     designate pid oid
-    State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.ChosenAsRingBearer oid Nothing Nothing [])))
+    State.modify' (Event.recordEvent (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.ChosenAsRingBearer oid Nothing Nothing [] Nothing)))
   -- CR 701.54d: the temptation itself, which is what a count of temptations
   -- counts and what a "Whenever the Ring tempts you" ability triggers on.
   State.modify'

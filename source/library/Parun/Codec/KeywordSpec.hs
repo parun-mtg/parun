@@ -28,6 +28,7 @@ import qualified Parun.Types.Echo as Echo
 import qualified Parun.Types.Emerge as Emerge
 import qualified Parun.Types.Equip as Equip
 import qualified Parun.Types.EquipTarget as EquipTarget
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.ExileMaterials as ExileMaterials
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Gift as Gift
@@ -1584,21 +1585,20 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       Keyword.codec
       Keyword.StartYourEngines
       " {\"type\":\"StartYourEngines\"} "
-  -- CR 701.43d. The one arm here that is not a rule 702 ability; rule
-  -- 701.43d's sentence carries no parameter, so an ungated exert has no value.
+  -- CR 701.43d. The one arm here that is not a rule 702 ability.
   Spec.it s "Exert" $
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Exert Nothing)
-      " {\"type\":\"Exert\"} "
+      (Keyword.Exert Exert.plain)
+      " {\"type\":\"Exert\",\"value\":{}} "
 
   Spec.it s "Exert carries Combat Celebrant's gate" $
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Exert (Just (Filter.Not (Filter.ActedThisTurn PermanentAction.Exert))))
-      " {\"type\":\"Exert\",\"value\":{\"type\":\"Not\",\"value\":{\"type\":\"ActedThisTurn\",\"value\":\"Exert\"}}} "
+      (Keyword.Exert Exert.plain {Exert.gate = Just (Filter.Not (Filter.ActedThisTurn PermanentAction.Exert))})
+      " {\"type\":\"Exert\",\"value\":{\"gate\":{\"type\":\"Not\",\"value\":{\"type\":\"ActedThisTurn\",\"value\":\"Exert\"}}}} "
   -- CR 702.154a. Nullary: rule 702.154a states the whole ability, so an enlist
   -- card prints no parameter for it.
   Spec.it s "Enlist" $

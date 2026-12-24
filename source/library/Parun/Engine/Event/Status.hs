@@ -21,6 +21,7 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -275,12 +276,13 @@ turnsUpBefore event oid gs = case fmap Object.facing (Game.lookupObject oid gs) 
 
 -- CR 701.43a: `pid` exerts the permanent, joining Object.exertedBy, which
 -- Parun.Engine.Engine.untapAll applies at that seat's untap step and CR 701.43b
--- expires. The one write CR 508.1g's attack cost
+-- expires. `linked` names the CR 701.43d paragraph it was made through, if any
+-- (CR 607.2h). The one write CR 508.1g's attack cost
 -- (Parun.Engine.Combat) and an activation cost (Parun.Engine.Cost) both make.
-exert :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-exert pid oid gs =
+exert :: PlayerId.PlayerId -> Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+exert pid linked oid gs =
   Record.recordEvent
-    (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Exert oid Nothing Nothing []))
+    (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Exert oid Nothing Nothing [] linked))
     gs {GameState.objects = Map.adjust (\o -> o {Object.exertedBy = Set.insert pid (Object.exertedBy o)}) oid (GameState.objects gs)}
 
 -- The write itself, shared by `untap` and CR 502.3's batch so the two cannot

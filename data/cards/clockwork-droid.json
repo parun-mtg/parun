@@ -3,7 +3,10 @@
     {
       "keywords": [
         {
-          "type": "Exert"
+          "type": "Exert",
+          "value": {
+            "linked": "when you do"
+          }
         }
       ],
       "manaCost": [
@@ -28,6 +31,7 @@
             "type": "PermanentActs",
             "value": {
               "action": "Exert",
+              "linked": "when you do",
               "permanent": {
                 "type": "Self"
               }

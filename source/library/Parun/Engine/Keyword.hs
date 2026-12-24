@@ -1452,7 +1452,8 @@ expansionOf keyword = case keyword of
     mempty
       { -- CR 701.43d's static ability mints NO triggered ability: the rule lets a card
         -- print a linked "when you do" beside it without saying what that ability does,
-        -- so each printing authors its own on TriggerCondition.PermanentActs.
+        -- so each printing authors its own on TriggerCondition.PermanentActs, joined by
+        -- Exert.linked.
         KeywordExpansion.triggered = const [],
         -- Exerting is a cost chosen at CR 508.1g, which Combat.declareAttackers offers
         -- rather than the stack.
@@ -6536,7 +6537,7 @@ soulbondOtherEnters =
 -- reads it.
 evolve :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 evolve =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () () ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Evolve Binding.triggerSource () () () ())
       entrantExceeds quantity =
         Condition.Compares
           ( Compares.MkCompares
@@ -6827,6 +6828,9 @@ bushidoHalf condition n =
 -- Arming per payment is also CR 702.154d -- two enlist instances each fire for
 -- their own tap and no other.
 --
+-- Not implemented: CR 603.2d's additional times, which skip a reflexive entry
+-- though the creature has this ability (Roaming Throne) (#15462).
+--
 -- THE BONUS reads Binding.tappedPermanent, station's slot for the same question
 -- ("the tapped creature"), bound at the arming to the creature the cost tapped.
 -- CR 611.2d freezes it as the ability resolves, so a creature that has since
@@ -6926,7 +6930,7 @@ mentorTarget = SlotName.MkSlotName (Text.pack "mentored")
 -- any other +1/+1 counter arriving.
 training :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 training =
-  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () () ())
+  let effect = Effect.CounterAndMark (PermanentActed.MkPermanentActed PermanentAction.Train Binding.triggerSource () () () ())
    in Mint.trigger
         ( TriggerCondition.Attacks
             ( AttackTrigger.Attacker

@@ -18,12 +18,16 @@ import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InterveningCheck as InterveningCheck
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
 import qualified Parun.Types.Onset as Onset
+import qualified Parun.Types.PermanentActed as PermanentActed
+import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -42,6 +46,12 @@ type Arm = ArmDelayedTrigger.ArmDelayedTrigger Ability
 -- nothing.
 held :: AbilityName.AbilityName
 held = AbilityName.MkAbilityName (Text.pack "when you do")
+
+-- | 'held', numbered past the names taken.
+fresh :: Set.Set AbilityName.AbilityName -> AbilityName.AbilityName
+fresh taken =
+  let numbered n = AbilityName.MkAbilityName (AbilityName.unwrap held <> Text.pack (' ' : show n))
+   in Maybe.fromMaybe held (Foldable.find (\n -> Set.notMember n taken) (held : fmap numbered [2 :: Integer ..]))
 
 -- | The instruction creating a reflexive ability with this payload.
 arm :: Payload -> Effect.Effect Card.Card Ability
@@ -114,24 +124,36 @@ outlined named m =
             TriggeredAbility.condition t == TriggerCondition.Reflexive -> do
               inner <- arms one (TriggeredAbility.modal t)
               taken <- State.get
-              let name = Maybe.fromMaybe held (Foldable.find (\n -> Map.notMember n taken) (held : fmap numbered [2 :: Integer ..]))
+              let name = fresh (Map.keysSet taken)
               State.put (Map.insert name t {TriggeredAbility.modal = inner} taken)
               pure (holding name)
         _ -> pure a
-      numbered n = AbilityName.MkAbilityName (AbilityName.unwrap held <> Text.pack (' ' : show n))
    in State.runState (arms one m) named
 
--- | A face with each reflexive ability it names held inside what creates it, as
--- its text has them.
+-- | A trigger's condition with the exert paragraph it is linked to, if any,
+-- renamed (CR 607.2h).
+relinked :: (AbilityName.AbilityName -> AbilityName.AbilityName) -> TriggerCondition.TriggerCondition -> TriggerCondition.TriggerCondition
+relinked f c = case c of
+  TriggerCondition.PermanentActs watched ->
+    let acted = PermanentActsTrigger.acted watched
+     in TriggerCondition.PermanentActs watched {PermanentActsTrigger.acted = acted {PermanentActed.linked = fmap f (PermanentActed.linked acted)}}
+  _ -> c
+
+-- | A face with each reflexive ability it names held inside what creates it, and
+-- each exert paragraph's name dropped, as its text has them.
 inlinedFace :: Face.Face Card.Card -> Face.Face Card.Card
 inlinedFace face =
   let within = inlined (Face.delayedAbilities face)
       (spell, spelled) = within (Face.spell face)
       each get set = foldMap (\a -> let (m, names) = within (get a) in ([set m a], names))
       (activated, activating) = each ActivatedAbility.modal (\m a -> a {ActivatedAbility.modal = m}) (Face.activatedAbilities face)
-      (triggers, triggering) = each TriggeredAbility.modal (\m t -> t {TriggeredAbility.modal = m}) (Face.triggeredAbilities face)
+      (triggers, triggering) = each TriggeredAbility.modal (\m t -> t {TriggeredAbility.modal = m, TriggeredAbility.condition = relinked (const held) (TriggeredAbility.condition t)}) (Face.triggeredAbilities face)
+      unlinked keyword = case keyword of
+        Keyword.Exert exert -> Keyword.Exert exert {Exert.linked = Nothing}
+        _ -> keyword
    in face
-        { Face.spell = spell,
+        { Face.keywords = Map.mapKeysWith (+) unlinked (Face.keywords face),
+          Face.spell = spell,
           Face.activatedAbilities = activated,
           Face.triggeredAbilities = triggers,
           Face.delayedAbilities = Map.withoutKeys (Face.delayedAbilities face) (Set.unions [spelled, activating, triggering])

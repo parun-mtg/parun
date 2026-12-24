@@ -2076,7 +2076,7 @@ activatedThisTurn oid gs = Foldable.any ((== oid) . ObjectSnapshot.object . Past
 actedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PermanentAction.PermanentAction
 actedThisTurn oid gs =
   let actOf event = case event of
-        GameEvent.PermanentActed (PermanentActed.MkPermanentActed action actor _ _ _) | actor == oid -> Just action
+        GameEvent.PermanentActed (PermanentActed.MkPermanentActed action actor _ _ _ _) | actor == oid -> Just action
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (actOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 

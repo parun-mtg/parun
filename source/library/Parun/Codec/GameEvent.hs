@@ -8,6 +8,7 @@
 -- move to named objects changed no file under @data/cards@.
 module Parun.Codec.GameEvent where
 
+import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.AbilityPutOntoStack as AbilityPutOntoStack
 import qualified Parun.Codec.AbilityTriggered as AbilityTriggered
 import qualified Parun.Codec.AbilityWasActivated as AbilityWasActivated
@@ -142,7 +143,7 @@ codec =
       Arm.payload "CountersRemoved" CounterChange.codec GameEvent.CountersRemoved (\x -> case x of GameEvent.CountersRemoved y -> Just y; _ -> Nothing),
       Arm.payload "HalfUnlocked" HalfUnlocked.codec GameEvent.HalfUnlocked (\x -> case x of GameEvent.HalfUnlocked y -> Just y; _ -> Nothing),
       Arm.payload "TurnedFaceUp" TurnedFaceUp.codec GameEvent.TurnedFaceUp (\x -> case x of GameEvent.TurnedFaceUp y -> Just y; _ -> Nothing),
-      Arm.payload "PermanentActed" (PermanentActed.codec (Fields.defaulted "revealed" Nothing (Common.maybe Revealed.codec) PermanentActed.Type.revealed) (Fields.defaulted "spent" Nothing (Common.maybe Mana.codec) PermanentActed.Type.spent) (Fields.defaulted "payers" [] (Common.list PlayerId.codec) PermanentActed.Type.payer) ObjectId.codec) GameEvent.PermanentActed (\x -> case x of GameEvent.PermanentActed y -> Just y; _ -> Nothing),
+      Arm.payload "PermanentActed" (PermanentActed.codec (Fields.defaulted "revealed" Nothing (Common.maybe Revealed.codec) PermanentActed.Type.revealed) (Fields.defaulted "spent" Nothing (Common.maybe Mana.codec) PermanentActed.Type.spent) (Fields.defaulted "payers" [] (Common.list PlayerId.codec) PermanentActed.Type.payer) (Fields.defaulted "linked" Nothing (Common.maybe AbilityName.codec) PermanentActed.Type.linked) ObjectId.codec) GameEvent.PermanentActed (\x -> case x of GameEvent.PermanentActed y -> Just y; _ -> Nothing),
       Arm.payload "Transformed" Transformed.codec GameEvent.Transformed (\x -> case x of GameEvent.Transformed y -> Just y; _ -> Nothing),
       Arm.payload "BecameDesignated" BecameDesignated.codec GameEvent.BecameDesignated (\x -> case x of GameEvent.BecameDesignated y -> Just y; _ -> Nothing),
       Arm.payload "Mentored" Mentored.codec GameEvent.Mentored (\x -> case x of GameEvent.Mentored y -> Just y; _ -> Nothing),

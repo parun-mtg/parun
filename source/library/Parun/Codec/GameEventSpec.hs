@@ -475,24 +475,24 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing Nothing []))
+      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing Nothing [] Nothing))
       " {\"type\":\"PermanentActed\",\"value\":{\"action\":\"Explore\",\"permanent\":6}} "
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive (ObjectId.MkObjectId 6) Nothing Nothing [])) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing Nothing [])))
+      (Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Connive (ObjectId.MkObjectId 6) Nothing Nothing [] Nothing)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) Nothing Nothing [] Nothing)))
       "a connive and an explore of the same object encode differently"
     -- CR 701.44a's reveal rides along, Nicanzil, Current Conductor's reading.
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) (Just (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) RevealCause.Ordinary ProjectedCharacteristicsSpec.testCharacteristics)) Nothing []))
+      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.Explore (ObjectId.MkObjectId 6) (Just (Revealed.MkRevealed (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) RevealCause.Ordinary ProjectedCharacteristicsSpec.testCharacteristics)) Nothing [] Nothing))
       ("{\"type\":\"PermanentActed\",\"value\":{\"action\":\"Explore\",\"permanent\":6,\"revealed\":{\"player\":0,\"card\":7,\"cause\":{\"type\":\"Ordinary\"},\"characteristics\":" <> ProjectedCharacteristicsSpec.testCharacteristicsJson <> "}}}")
     -- CR 702.24a's payment rides along, Balduvian Fallen's "spent this way",
     -- and its payers, Hibernation's End's "you pay".
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep (ObjectId.MkObjectId 6) Nothing (Just (Mana.MkMana [ManaSpec.plain (ManaType.Colored Color.Black)])) [PlayerId.MkPlayerId 1]))
+      (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PayCumulativeUpkeep (ObjectId.MkObjectId 6) Nothing (Just (Mana.MkMana [ManaSpec.plain (ManaType.Colored Color.Black)])) [PlayerId.MkPlayerId 1] Nothing))
       ("{\"type\":\"PermanentActed\",\"value\":{\"action\":\"PayCumulativeUpkeep\",\"permanent\":6,\"spent\":[" <> ManaSpec.plainJson "{\"type\":\"Colored\",\"value\":\"Black\"}" <> "],\"payers\":[1]}}")
   -- CR 701.27a, the different game action CR 701.27b holds it apart from. More
   -- than one field: CR 701.27f reads what the permanent turned INTO, and CR
@@ -855,7 +855,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       " {\"type\":\"BecameUntapped\",\"value\":8} "
     Spec.assertBool
       s
-      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (ObjectId.MkObjectId 8)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing [])))
+      (Codec.encode GameEvent.codec (GameEvent.BecameUntapped (ObjectId.MkObjectId 8)) /= Codec.encode GameEvent.codec (GameEvent.PermanentActed (PermanentActed.MkPermanentActed PermanentAction.PhaseIn (ObjectId.MkObjectId 8) Nothing Nothing [] Nothing)))
       "an untap and a phase-in of the same object encode differently"
   -- CR 106.12a. BecameTapped's permanent plus the mana that activation produced,
   -- which is what that rule's "of a specified type" narrowing reads -- and the

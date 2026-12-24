@@ -348,9 +348,6 @@ data TriggerCondition
   | -- | CR 603.2: "whenever [a permanent] <acts>" (Renegade Krasis, Wildgrowth
     -- Walker), the actor being the bearer itself or one the Filter admits, per
     -- actor or per batch (CR 603.2c).
-    --
-    -- Not implemented: a card bearing two exert paragraphs, whose two
-    -- PermanentAction.Exert triggers would each see both exerts (#4946).
     PermanentActs PermanentActsTrigger.PermanentActsTrigger
   | -- | CR 603.2: "whenever [a player] <acts>", the actor read against CR
     -- 109.5's "you", every time or the first time each turn (Matoya, Archon
