@@ -3485,7 +3485,10 @@ filterReadsCards criterion =
 modificationReadsCards :: Rewrite.Modification -> Bool
 modificationReadsCards modification =
   let own = case modification of
-        Modification.GainKeywordsAmong _ zone _ -> zone /= Zone.Battlefield
+        Modification.GainKeywordsAmong _ holders _ -> case holders of
+          KeywordHolders.InZone zone -> zone /= Zone.Battlefield
+          -- CR 608.2i: a card that has left exile still counts.
+          KeywordHolders.EverExiledWithSource -> False
         Modification.GainCardAbilities lent -> case CardAbilities.from lent of
           LentCards.InExile -> True
           LentCards.TopOfYourLibrary -> True
