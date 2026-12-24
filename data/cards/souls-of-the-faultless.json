@@ -72,11 +72,23 @@
                         }
                       },
                       {
+                        "type": "ChoosePlayer",
+                        "value": {
+                          "scope": {
+                            "type": "NamedBySource",
+                            "value": {
+                              "type": "Attacking"
+                            }
+                          },
+                          "slot": "attackingPlayer"
+                        }
+                      },
+                      {
                         "type": "LoseLife",
                         "value": {
                           "player": {
-                            "type": "InRole",
-                            "value": "Active"
+                            "type": "InSlot",
+                            "value": "attackingPlayer"
                           },
                           "quantity": {
                             "type": "InSlot",

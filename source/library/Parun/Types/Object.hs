@@ -903,7 +903,7 @@ data Object = MkObject
     -- Parun.Types.UntapRestriction's stored counterpart: that one is a field on
     -- the PRINTING that forbids and is re-derived live, where this outlives the
     -- object that made it. On the VICTIM for detainedUntil's reason, and counted
-    -- down where it applies by Engine.untapAll, so it needs no
+    -- down each such step by Engine.untapAll, so it needs no
     -- Parun.Types.Expiry -- CR 611.2a gives the effect the duration its own
     -- sentence states, and CR 502.3 runs each step for whoever controls the
     -- permanent then (Telekinesis' ruling of 2007-09-16).

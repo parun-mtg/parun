@@ -34,7 +34,11 @@
                         "value": 2
                       }
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "MoveToZone",
                     "value": {
@@ -57,7 +61,11 @@
                       },
                       "zone": "Library"
                     }
-                  },
+                  }
+                ]
+              },
+              {
+                "effects": [
                   {
                     "type": "Shuffle",
                     "value": {
@@ -65,7 +73,13 @@
                       "value": "You"
                     }
                   }
-                ]
+                ],
+                "ifTaken": {
+                  "type": "AnyTaken",
+                  "value": [
+                    1
+                  ]
+                }
               }
             ]
           }

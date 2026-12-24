@@ -165,7 +165,8 @@ data Quantity
     -- (docs/decisions/where-a-players-event-team-comes-from.md).
     OnEventTeam EventTeamTally.EventTeamTally
   | -- | CR 103.1 \/ 103.1c: 1 if that player is the starting player -- the head
-    -- of GameState.seating -- else 0.
+    -- of GameState.seating, or anyone on their team under shared team turns (CR
+    -- 103.1a) -- else 0.
     IsStartingPlayer PlayerRef.PlayerRef
   | -- | CR 102.1: 1 if that player is the active player, else 0.
     IsActivePlayer PlayerRef.PlayerRef

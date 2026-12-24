@@ -59,21 +59,17 @@
                         "type": "Draw",
                         "value": {
                           "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 2
-                          }
-                        }
-                      },
-                      {
-                        "type": "Draw",
-                        "value": {
-                          "player": {
-                            "type": "InSlot",
-                            "value": "thatPlayer"
+                            "type": "Together",
+                            "value": [
+                              {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              {
+                                "type": "InSlot",
+                                "value": "thatPlayer"
+                              }
+                            ]
                           },
                           "quantity": {
                             "type": "Literal",

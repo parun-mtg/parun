@@ -29,17 +29,22 @@ import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.Players as Players
+import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CounterLink as CounterLink
 import qualified Parun.Types.EntryLink as EntryLink
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRole as PlayerRole
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SourcePlayer as SourcePlayer
+import qualified Parun.Types.TurnRegisters as TurnRegisters
 
 -- | Filter.contextFor framed by `source`, with every source-derived field
 -- filled (framedBy), objects read through `viewOf`.
@@ -85,7 +90,7 @@ framedWith viewOf choices source gs context =
       Filter.sourcePlayers =
         let acquisition = SourceChoices.acquisition choices
             positions = foldMap (Set.fromList . Map.elems) (Game.choiceWithLastKnown Chosen.NumberBy acquisition source gs)
-            named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending, SourcePlayer.AttackedThisTurn] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
+            named = [SourcePlayer.Enchanted, SourcePlayer.HostController, SourcePlayer.Chosen, SourcePlayer.Defending, SourcePlayer.Attacking, SourcePlayer.AttackedThisTurn] <> fmap SourcePlayer.LastChoseWord (Set.toList positions)
          in Map.filter (not . Set.null) (Map.fromList (fmap (\which -> (which, sourcePlayersWithLastKnown (const viewOf) acquisition which source gs)) named)),
       -- CR 108.3 fixes an owner when the game starts, so a live read; a source
       -- the state no longer holds answers Nothing.
@@ -194,7 +199,30 @@ sourcePlayersOf viewOf which oid gs = case which of
   SourcePlayer.Chosen -> foldMap Game.chosenPlayersAmong (Game.currentChoice Chosen.Players oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.currentChoice Chosen.NumberBy oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
+  SourcePlayer.Attacking -> attackingPlayersOf viewOf oid gs
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs
+
+-- | CR 805.10c: the attacking players an ability of this creature may mean:
+-- the controllers of the attackers it is blocking, of those it was blocking as
+-- it left (CR 608.2h), of any it has blocked this combat, or, blocking none,
+-- every attacking player. The ability's controller chooses among several. The
+-- second read is a fence: no scenario moves a block and then kills the blocker,
+-- where the third would answer too widely. The
+-- scenarios cr-805-10c-souls-of-the-faultless-drains-the-controller-of-the-attacker-it-blocks,
+-- cr-608-2h-souls-of-the-faultless-killed-by-its-attacker-still-drains-that-attacker-s-controller,
+-- cr-805-10c-souls-of-the-faultless-drains-the-controller-of-an-attacker-removed-from-combat
+-- and cr-805-10c-an-attacking-souls-of-the-faultless-has-its-controller-choose-the-attacking-player
+-- prove it.
+attackingPlayersOf :: (GameState.GameState -> Count.ViewOf) -> ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
+attackingPlayersOf viewOf oid gs =
+  let combat = TurnRegisters.combat (GameState.turn gs)
+      blocked =
+        [ Foldable.fold (Game.blockingOf oid gs),
+          Foldable.fold (LastKnown.blocking =<< Game.lastKnownOf oid gs),
+          Map.keysSet (Map.filter (Set.member oid) (Combat.blockedBy combat))
+        ]
+      controllers = Set.fromList . Maybe.mapMaybe (viewOf gs Monad.>=> Filter.controller) . Set.toList
+   in Maybe.fromMaybe (Set.fromList (Turn.roleHolders PlayerRole.Active gs)) (Foldable.find (not . Set.null) (fmap controllers blocked))
 
 -- sourcePlayersOf through CR 608.2h / 603.10a: an Aura that has left still names
 -- the player it enchanted as it left, and a source still names the words its
@@ -209,4 +237,5 @@ sourcePlayersWithLastKnown viewOf acquisition which oid gs = case which of
   SourcePlayer.Chosen -> foldMap Game.chosenPlayersAmong (Game.currentChoice Chosen.Players oid gs)
   SourcePlayer.LastChoseWord n -> Game.lastChoseWord n (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
   SourcePlayer.Defending -> foldMap Set.singleton (Defender.defendingPlayerOf viewOf oid gs)
+  SourcePlayer.Attacking -> attackingPlayersOf viewOf oid gs
   SourcePlayer.AttackedThisTurn -> Players.attackedThisTurnBy oid gs

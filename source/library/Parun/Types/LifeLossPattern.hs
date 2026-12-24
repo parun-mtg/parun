@@ -20,7 +20,8 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 -- zone count, which Parun.Engine.Replacement.breaches asks per rewrite. Both are
 -- questions a pattern shared by every rewrite cannot phrase.
 data LifeLossPattern = MkLifeLossPattern
-  { -- | CR 109.5's relation, read against the candidate's "you".
+  { -- | CR 109.5's relation, read against the candidate's "you", of the players
+    -- Parun.Engine.Replacement.lossSubjects names.
     whose :: ControllerRelation.ControllerRelation,
     -- | Our own encoding convention, not a rule: Nothing means any cause, never
     -- no cause.

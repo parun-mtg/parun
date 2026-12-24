@@ -1,0 +1,65 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Clockwork Fox",
+            "label": "fox"
+          },
+          {
+            "card": "Laboratory Maniac"
+          }
+        ],
+        "library": [],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Laboratory Maniac"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Unsummon",
+            "label": "unsummon"
+          }
+        ],
+        "library": [],
+        "manaPool": "U",
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain",
+    "turn": 2
+  },
+  "description": "CR 121.2c: bob returns alice's Clockwork Fox to its owner's hand on bob's own turn with both libraries empty, and bob, the active player, draws first and wins with Laboratory Maniac",
+  "final": [
+    {
+      "View": {
+        "is": {
+          "won": "bob"
+        },
+        "of": "Result"
+      }
+    }
+  ],
+  "note": "Alice has a Laboratory Maniac too, so whoever draws first wins (CR 104.1). See docs/decisions/whether-you-draw-two-cards-and-each-opponent-draws-a-card-is-one-instruction.md.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$unsummon",
+          "targets": [
+            "$fox"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 2
+    }
+  ]
+}

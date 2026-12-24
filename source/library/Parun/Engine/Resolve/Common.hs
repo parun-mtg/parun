@@ -39,6 +39,7 @@ import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Damage as Damage
+import qualified Parun.Engine.Daytime as Daytime
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.EntryRestriction as EntryRestriction
@@ -983,17 +984,25 @@ happenedBetween before after =
 -- CR 734.1 lets its player keep are a difference. The scenarios
 -- cr-601-2-helmut-zemo-gets-no-counter-for-a-cast-taken-back and
 -- cr-601-2-chandra-torch-of-defiance-deals-two-when-the-cast-is-taken-back
--- prove it.
+-- prove it. And where every one shuffles objects in (Children.shufflesIn),
+-- whether one moved, wherever a replacement sent it (CR 118.11): CR 701.24c's
+-- shuffle of the library alone is not the cost
+-- (docs/decisions/whether-if-you-do-follows-a-shuffle-with-nothing-to-shuffle-in.md).
 carriedOut :: (Foldable t) => t (Effect.Effect card ability) -> GameState.GameState -> GameState.GameState -> Bool
 carriedOut effects before after =
   let logged = TurnRegisters.events . GameState.turn
+      recorded p = Foldable.any (p . LoggedEvent.event) (Seq.drop (Seq.length (logged before)) (logged after))
+      every p = not (Foldable.null effects) && Foldable.all p effects
+      isShuffle event = case event of
+        GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle _) -> True
+        _ -> False
       isPlay event = case event of
         GameEvent.SpellCast {} -> True
         GameEvent.LandPlayed {} -> True
         _ -> False
-   in if not (Foldable.null effects) && Foldable.all Children.offersPlay effects
-        then Foldable.any (isPlay . LoggedEvent.event) (Seq.drop (Seq.length (logged before)) (logged after))
-        else happenedBetween before after
+   in if every Children.offersPlay
+        then recorded isPlay
+        else if every Children.shufflesIn then recorded (not . isShuffle) else happenedBetween before after
 
 -- CR 603.12: does this instruction create a REFLEXIVE triggered ability? The arm
 -- is resolved exactly as the arm itself resolves it (Projection.armedDelayedAbility,
@@ -6695,10 +6704,16 @@ observeAction settle resolving = do
         -- yet to begin, begun or held off the board likewise.
         swept <- Expiry.sweepConditional resolving
         State.modify' (WaitingPeriod.sample resolving)
+        -- CR 702.145c/d/f/g: "any time", so a daybound permanent the next action
+        -- removes has made it day; then CR 701.27i's "as this transforms"
+        -- effects. data/scenarios/daytime's Flash scenario proves it.
+        settling <- State.gets Projection.projectAll
+        dayNight <- Daytime.settle settling
+        Monad.when dayNight (Settle.queued settle)
         -- CR 702.131b / 702.195a: "any time you control", so the next action finds
         -- the mark this one earned. data/scenarios/player-designation's Ocelot
         -- Pride scenario proves it.
-        pcs <- State.gets Projection.projectAll
+        pcs <- if dayNight then State.gets Projection.projectAll else pure settling
         designated <- PlayerDesignation.settle pcs
         -- CR 704.5k: what became world by this action, ahead of what the returns
         -- below put down. The scenario
@@ -6725,7 +6740,7 @@ observeAction settle resolving = do
         -- samples above of the board that event left.
         returned <- MoveDuration.returnDue settle
         phasedIn <- State.state Phasing.phaseInDue
-        Monad.when (swept || designated || orphaned || unpaired || returned || phasedIn) observe
+        Monad.when (swept || dayNight || designated || orphaned || unpaired || returned || phasedIn) observe
   Monad.unless open (Event.causedBy Nothing observe)
 
 -- CR 101.2: `oids` less what `gainer` can't gain control of (Guardian Beast) --

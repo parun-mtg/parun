@@ -9,6 +9,7 @@ import qualified Parun.Types.DuringPhase as DuringPhase
 import qualified Parun.Types.ManaSpecification as ManaSpecification
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.TurnScope as TurnScope
+import qualified Parun.Types.XConfinement as XConfinement
 
 -- | CR 602.5: ONE clause of the "activate only ..." rider an activated ability
 -- prints about itself -- CR 602.5b's "a restriction on its use".
@@ -194,4 +195,7 @@ data ActivationRestriction
   | -- | CR 602.2b: the activation may be paid only with mana this names -- Throne
     -- of Eldraine's "Spend only mana of the chosen color to activate this ability".
     SpendOnly ManaSpecification.ManaSpecification
+  | -- | CR 601.2h / 602.2b: only this mana may pay the activation cost's X, and
+    -- any mana the rest -- Crypt Rats' "Spend only black mana on X".
+    SpendOnlyOnX XConfinement.XConfinement
   deriving (Eq, Ord, Show)

@@ -1,0 +1,14 @@
+{
+  "description": "CR 113.2c, 602.1b: a mana ability Cryptolith Rite gives Withering Wisps does not count against its ping's limit",
+  "note": "Opalescence makes the Wisps a creature. One snow Swamp allows one ping: the first is made after the Wisps tap for mana, and the second, paid by the untapped snow Swamp, is refused. Ruling (2008-10-01): the count is of \"Withering Wisps's ability\".",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Withering Wisps", "label": "wisps", "ready": true}, {"card": "Opalescence"}, {"card": "Cryptolith Rite"}, {"card": "Snow-Covered Swamp", "label": "snow"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Hill Giant", "label": "giant"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "ActivateManaAbility $wisps", "yields": [[{"manaType": {"type": "Colored", "value": "Black"}, "tags": [{"CardType": "Creature"}], "retention": "Ordinary", "restriction": null, "rider": null, "sourceChoices": null}]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$wisps", "ability": 0, "mana": [null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$giant", "damage": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Life": {"player": "bob", "life": 19}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$wisps", "ability": 0, "mana": ["$snow", null]}}}
+  ]
+}

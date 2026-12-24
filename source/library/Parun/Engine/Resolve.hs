@@ -1140,8 +1140,8 @@ asCostWhenNamed indexed cIdx body =
 -- cost": Standstill's sacrifice of a Standstill already gone is no payment. So
 -- it is recorded only when the board shows the payment, between `before` (ahead
 -- of its CR 118.12 gate) and `after` -- CR 603.12's own test,
--- `happenedBetween`, or for an offered cast whether one was made
--- (Common.carriedOut). An optional one needs no such test: CR 608.2d already
+-- `happenedBetween`, or for an offered cast whether one was made and for a
+-- shuffle of objects into a library whether one moved (Common.carriedOut). An optional one needs no such test: CR 608.2d already
 -- declines it where it is impossible (`exercises`), and a draw out of a
 -- face-down pile names only a card it admits
 -- (docs/decisions/a-resolution-time-draw-out-of-a-face-down-pile.md).

@@ -56,11 +56,29 @@
             "value": {
               "comparison": "AtLeast",
               "measured": {
-                "type": "SpellsCast",
+                "type": "Count",
                 "value": {
-                  "player": {
-                    "type": "InSlot",
-                    "value": "thatPlayer"
+                  "aggregation": {
+                    "type": "Total",
+                    "value": {
+                      "type": "SpellsCast",
+                      "value": {
+                        "player": {
+                          "type": "Candidate"
+                        }
+                      }
+                    }
+                  },
+                  "filter": {
+                    "type": "And",
+                    "value": []
+                  },
+                  "scope": {
+                    "type": "OverPlayers",
+                    "value": {
+                      "type": "InRole",
+                      "value": "Active"
+                    }
                   }
                 }
               },

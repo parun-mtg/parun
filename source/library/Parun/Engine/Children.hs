@@ -627,6 +627,7 @@ import qualified Parun.Types.WhenSpent as WhenSpent
 import qualified Parun.Types.WhichCounters as WhichCounters
 import qualified Parun.Types.While as While
 import qualified Parun.Types.WithCounters as WithCounters
+import qualified Parun.Types.XConfinement as XConfinement
 import qualified Parun.Types.ZoneChangePattern as ZoneChangePattern
 import qualified Parun.Types.ZoneChangeR as ZoneChangeR
 import qualified Parun.Types.ZonePermission as ZonePermission
@@ -4104,6 +4105,7 @@ sourcePlayerReads which = case which of
   SourcePlayer.Chosen -> Nothing
   SourcePlayer.LastChoseWord _ -> Nothing
   SourcePlayer.Defending -> Nothing
+  SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
@@ -4785,6 +4787,8 @@ data PermissionChildren f = MkPermissionChildren
     permissionTurn :: TurnScope.TurnScope -> f TurnScope.TurnScope,
     -- | The mana a restriction lets pay for the activation (CR 602.2b), whole.
     permissionMana :: ManaSpecification.ManaSpecification -> f ManaSpecification.ManaSpecification,
+    -- | The mana a restriction lets pay for the activation's X (CR 601.2h), whole.
+    permissionConfinement :: XConfinement.XConfinement -> f XConfinement.XConfinement,
     -- | The events the engine looks back over to judge a restriction.
     permissionLooksBack :: HistoryRead.HistoryRead -> f ()
   }
@@ -4803,6 +4807,7 @@ permissionLeaves =
       permissionCost = pure,
       permissionTurn = pure,
       permissionMana = pure,
+      permissionConfinement = pure,
       permissionLooksBack = const (pure ())
     }
 
@@ -4876,6 +4881,7 @@ activationRestrictionChildren c restriction = case restriction of
   ActivationRestriction.DuringThrow -> pure restriction
   ActivationRestriction.InstantSpeed -> pure restriction
   ActivationRestriction.SpendOnly specified -> ActivationRestriction.SpendOnly <$> permissionMana c specified
+  ActivationRestriction.SpendOnlyOnX confinement -> ActivationRestriction.SpendOnlyOnX <$> permissionConfinement c confinement
 
 -- | One visitor per kind of child a pay gate (CR 118.12), a counter move's
 -- kinds (CR 122.5), a counter removal's count or a library placement (CR
@@ -4990,6 +4996,13 @@ offersPlay effect = case effect of
   Effect.OfferCast {} -> True
   Effect.OfferNamedCopy named -> OfferNamedCopy.choice named == CopyChoice.CastOne
   Effect.OfferNotedCopy {} -> True
+  _ -> False
+
+-- CR 701.24c: an instruction that shuffles objects into a library, which is
+-- shuffled whether or not any of them was there to move.
+shufflesIn :: Effect.Effect card ability -> Bool
+shufflesIn effect = case effect of
+  Effect.ShuffleIntoLibrary {} -> True
   _ -> False
 
 -- CR 608.2d: an instruction that makes a choice and takes no action: a choice

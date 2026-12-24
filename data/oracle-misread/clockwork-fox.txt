@@ -1,0 +1,1 @@
+Draws as one instruction to every player, each their own number, so that the active player draws first (CR 121.2c), where the text is read as two instructions.

@@ -1325,16 +1325,6 @@ joined context predicates = case predicates of
           [(Prose.sentence (clauseText p {Predicate.verb = gained} <> Text.pack " and " <> drawn <> amount) <> trailing q, allMentions p <> Predicate.mentions q)]
         -- Free: an imperative joined to a stated subject (Vampire Gourmand).
         imperativeAnd = Monad.guard (Predicate.implied p && not (Predicate.implied q)) *> [(Prose.sentence (Predicate.verb p <> Text.pack " and " <> clauseText q) <> trailing q, allMentions p <> allMentions q)]
-        -- Free: "you" and another player given one instruction, "each" (Commander
-        -- William Riker's "You and target opponent each draw two cards").
-        eachDoes =
-          do
-            Monad.guard (Predicate.implied p)
-            Monad.guard (Foldable.null (Predicate.after p))
-            let (word, rest) = Text.Extra.breakOn (Text.pack " ") (Predicate.verb p)
-            Monad.guard (Predicate.verb q == word <> Text.pack "s" <> rest)
-            Just s <- [Predicate.subject q]
-            pure (Prose.sentence (Text.pack "you and " <> Target.wording s <> Text.pack " each " <> Predicate.verb p) <> trailing q, allMentions p <> allMentions q)
         -- Free: each opponent hit by the first sentence, named again by the
         -- second as "those players each" (Skull Rend's "deals 2 damage to each
         -- opponent. Those players each discard two cards at random.").
@@ -1416,7 +1406,7 @@ joined context predicates = case predicates of
               -- an imperative, ", then" (Macabre Waltz) or "and" (Sorcerer's Strongbox).
               else
                 if Predicate.implied p || Predicate.implied q
-                  then apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen <> eachDoes
+                  then apart <> apartRestated <> together <> togetherX <> thenImperative <> statedThenImperative <> statedAndImperative <> andImperative <> imperativeAnd <> imperativeThen
                   -- Free: "and" (Vampiric Feast), two sentences (Soul Shred) or, after an
                   -- instruction naming no subject, ", then" (Rust Harvester).
                   else together <> apart <> togetherX <> durationFirst <> durationLast <> durationFirstX <> subjectlessThen <> sourceAgain <> thosePlayers

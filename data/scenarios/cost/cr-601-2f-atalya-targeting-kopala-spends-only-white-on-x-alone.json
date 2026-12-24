@@ -1,0 +1,14 @@
+{
+  "description": "CR 601.2f, 602.2b: Kopala, Warden of Waves' {2} on Atalya, Samite Master is paid with green mana, and only X needs white",
+  "note": "Atalya's ruling (2004-10-04): cost modifiers which add a cost are not restricted to only white mana. The tax is known only once Kopala is targeted. X 2 is refused on the same lands, which make the {4} but one white mana.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "battlefield": [{"card": "Atalya, Samite Master", "label": "atalya", "ready": true}, {"card": "Plains", "label": "plains"}, {"card": "Forest", "label": "f1"}, {"card": "Forest", "label": "f2"}, {"card": "Forest", "label": "f3"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Kopala, Warden of Waves", "label": "kopala"}, {"card": "Mountain", "label": "m"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "refuse": {"Activate": {"object": "$atalya", "modes": [0], "targets": ["$kopala"], "x": 2, "mana": ["$plains", "$f1", "$f2", "$f3", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Activate": {"object": "$atalya", "modes": [0], "targets": ["$kopala"], "x": 1, "mana": ["$plains", "$f1", "$f2", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$atalya", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$f2", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$f3", "tapped": false}}}
+  ]
+}
