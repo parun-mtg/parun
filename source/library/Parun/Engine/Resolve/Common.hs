@@ -4228,7 +4228,15 @@ clauseIsImpossibleBarring barred asked resolving source controller legal gs clau
       noneCanHappen = Foldable.all ((\effect -> barred effect || effectIsImpossible asked resolving source controller legal gs effect) . snd) :: [(Set.Set SlotName.SlotName, Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))] -> Bool
       independent = filter (\(defined, effect) -> not (dependent defined effect)) weighed
       acting = filter (not . onlyChooses . snd) weighed
-      actsOnChosen defined = Foldable.any (Foldable.any (\slot -> Set.member slot defined) . Map.keys . Slots.objectRefSlots) . actedOn
+      -- An attach reads its slots bare too: Kudzu's "a land of their choice".
+      -- Not AttachTarget's, whose arm answers False for an unfilled slot.
+      actsOnSlots effect = case effect of
+        Effect.Attach {} -> [Slots.slotsOf effect]
+        Effect.AttachAsThoughCreature {} -> [Slots.slotsOf effect]
+        Effect.AttachBound {} -> [Slots.slotsOf effect]
+        Effect.AttachAll {} -> [Slots.slotsOf effect]
+        _ -> fmap Slots.objectRefSlots (actedOn effect)
+      actsOnChosen defined = Foldable.any (Foldable.any (\slot -> Set.member slot defined) . Map.keys) . actsOnSlots
    in Foldable.any (offersForbiddenAct resolving source controller legal gs) effects
         || (not (Foldable.null independent) && noneCanHappen independent)
         || (not (Foldable.null acting) && not (Foldable.any (uncurry actsOnChosen) acting) && noneCanHappen acting)
@@ -4283,13 +4291,16 @@ offersForbiddenAct resolving source controller legal gs effect =
 -- an empty sweep is vacuously carried out (CR 609.3), and that is
 -- also what keeps a slot a sibling effect of the same clause will define (Carth
 -- the Lion's Reveal then MoveToZone) from reading as impossible while it is
--- still unbound. The one exception is a copy of an earlier clause's slot
--- naming nothing (Effect.CopyStackObject's arm): "copy the spell" names one
--- object, and with none there is nothing to choose. Drawing from an empty
--- library is not impossible either (CR 121.3), nor is a search that would find
--- nothing (CR 701.23b, 701.23g). Five arms ask more than "nothing at
--- all happens": Effect.Mill, because rule 701.17b states the whole comparison
--- itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
+-- still unbound. Two exceptions. A copy of an earlier clause's slot naming
+-- nothing (Effect.CopyStackObject's arm): "copy the spell" names one object, and
+-- with none there is nothing to choose. And an Attach, AttachBound or AttachAll
+-- with no mover or no destination, a sibling yet to fill its slot being possible
+-- itself or a choice clauseIsImpossible sees it acts on: the scenario
+-- cr-608-2d-ajani-s-chosen-offers-no-attach-for-a-cat-hallowed-moonlight-exiled
+-- proves it. Drawing from an empty library is not impossible either (CR 121.3),
+-- nor is a search that would find nothing (CR 701.23b, 701.23g). Five arms ask
+-- more than "nothing at all happens": Effect.Mill, because rule 701.17b states
+-- the whole comparison itself, Effect.Draw under a limit, because rule 121.2b does, and a counted
 -- discard, sacrifice or choice from a graveyard, where an instruction to give up N
 -- things is not an option for a player holding fewer (The Mimeoplasm's
 -- 2011-09-22 ruling, "You can't choose to exile just one creature card").
@@ -4380,16 +4391,15 @@ effectIsImpossible asked resolving source controller legal gs effect =
       hostsMoveNothing (AttachTarget.MkAttachTarget slot filter_) = case Slots.legalOne slot legal >>= Recipient.objectOf of
         Just subject -> Foldable.all (\host -> Maybe.isNothing (Attach.moveFor Attach.attachmentFor subject (Recipient.ToObject host) gs)) (Attach.hostsFor context subject filter_ gs)
         Nothing -> False
-      -- Movers and destinations both named, and no pairing moves anything.
+      -- No pairing moves anything, there being none where either side names
+      -- nothing: a target gone illegal, a token an earlier clause didn't make.
       movesNothing legality movers destinations =
-        not (Foldable.null movers)
-          && not (Foldable.null destinations)
-          && Foldable.and
-            ( do
-                mover <- movers
-                destination <- destinations
-                pure (Maybe.isNothing (Attach.moveFor legality mover destination gs))
-            )
+        Foldable.and
+          ( do
+              mover <- movers
+              destination <- destinations
+              pure (Maybe.isNothing (Attach.moveFor legality mover destination gs))
+          )
       -- A read that names objects, none of them exchangeable.
       namesOnlyTheGone ref =
         let named = Slots.objectRefObjects legal resolving controller source gs ref
@@ -4494,8 +4504,8 @@ effectIsImpossible asked resolving source controller legal gs effect =
         Effect.AttachAsThoughCreature slot -> movesNothing Attach.attachmentAsThoughCreature [source] (Maybe.maybeToList (Slots.legalOne slot legal))
         -- CR 701.3b with the destination chosen on resolution: the subject named and
         -- no candidate the executing arm offers (Attach.hostsFor) moves it, none at
-        -- all being CR 609.3's nothing. data/scenarios/aura's "CR 608.2d Ajani's
-        -- Chosen offers no attach for an Aura that can't enchant the Cat" proves
+        -- all being CR 609.3's nothing. The scenario
+        -- auriok-survivors-destroyed-in-response-offers-no-attach proves
         -- AttachTarget; AttachTargetToEach is a regression fence, no printed "may"
         -- in data/cards reaching it.
         Effect.AttachTarget attach -> hostsMoveNothing attach
@@ -4507,7 +4517,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- admits at least as much for a part as for the whole, so a lone candidate
         -- reaches every destination any choice could. data/scenarios/aura's "CR
         -- 608.2d Battlefield Improvisation offers no attach with every Equipment
-        -- already on the target" proves it.
+        -- already on the target" proves it, and
+        -- resolute-strike-offers-no-attach-with-no-equipment that no candidate is
+        -- no option.
         Effect.AttachAll (AttachAll.MkAttachAll ref filter_) ->
           let groups = case ref of
                 ObjectRef.ChosenPermanents choice -> fmap pure (Slots.chosenCandidates legal resolving controller source gs choice)
@@ -4521,7 +4533,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
                       mover <- movers
                       pure (Maybe.isNothing (Attach.moveFor Attach.attachmentFor mover (Recipient.ToObject host) gs))
                   )
-           in not (Foldable.all Foldable.null groups) && Foldable.all groupMovesNothing groups
+           in Foldable.all groupMovesNothing groups
         -- CR 701.3d: the sweep names at least one permanent and none of them is
         -- attached to anything, so there is nothing to move away (Akiri, Fearless
         -- Voyager's "you may unattach"). A regression fence: no printed "may" in
