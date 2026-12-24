@@ -6413,7 +6413,8 @@ conniveOne settle proposed oid = Monad.when (proposed > 0) $ do
 -- installControl are the callers. Parun.PhasingSpec's two "CR 702.26e a
 -- phased-out permanent is left out of a resolving ..." cases are the proof, one
 -- per caller; data/scenarios/kain-traitorous-dragoon-gone-before-its-trigger-resolves-gives-no-cards-treasures-or-life-loss.json
--- proves the departed id.
+-- proves the departed id. A card intensifying itself is no exception:
+-- docs/decisions/whether-a-card-that-has-moved-still-intensifies.md.
 frozenAffected :: GameState.GameState -> [ObjectId.ObjectId] -> [ObjectId.ObjectId]
 frozenAffected gs = filter (\oid -> Map.member oid (GameState.objects gs) && not (Phasing.isPhasedOut oid gs))
 

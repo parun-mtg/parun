@@ -615,7 +615,7 @@ delayedSpec s registry =
               -- Any three objects stand in for the milled cards.
               (two, one) = Seq.splitAt 2 (Seq.fromList (take 3 (Set.toList (GameState.battlefield gs))))
               lost amount = GameEvent.LifeLost (LifeChange.MkLifeChange S.bob amount True (Just LifeLossCause.ByEffect) Nothing)
-              milled = GameEvent.Milled . Milled.MkMilled S.bob
+              milled cards = GameEvent.Milled (Milled.MkMilled S.bob cards Set.empty)
               group = Bookkeeping.nextEventGroup (GameState.bookkeeping gs)
               fired = fst (fst (S.runPureWith S.identityAnswer gs (Event.delayedPending (fmap (LoggedEvent.MkLoggedEvent group) [lost 2, milled two, lost 4, milled one]) gs)))
           Spec.assertEqWith s "one per loss, and one for both mills" (fmap (foldMap (fmap LoggedEvent.event . NonEmpty.toList) . PendingTrigger.firedBy) fired) [[lost 2], [milled two, milled one], [lost 4]]

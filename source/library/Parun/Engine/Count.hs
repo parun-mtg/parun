@@ -198,7 +198,12 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
               inRange view = Foldable.any (\pid -> Foldable.elem pid pids) (Filter.controller view)
               candidates = fmap (\oid -> (oid, viewOf oid)) here <> fmap (fmap Just) (Map.toList (Map.filter inRange onceAttached))
               kept = Maybe.mapMaybe (\(oid, view) -> fmap ((,) (Just oid)) (keep predicate context view)) candidates
-          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation kept)
+              -- CR 800.4i: beside them, what a departed player the reference or
+              -- the filter names had. Objectless, AsTurnBegan's posture: one they
+              -- only borrowed may be live again under its id, and counts once.
+              recalled = Map.unions (fmap (Maybe.fromMaybe Map.empty . departedHoldings viewOf context gs zone) (Set.toList (Set.union (Set.fromList pids) (Filter.namedHolders context predicate))))
+              fromDeparted = fmap ((,) Nothing) (Maybe.mapMaybe (keep predicate context . Just) (Map.elems (Map.withoutKeys recalled (Set.fromList (Maybe.mapMaybe fst kept)))))
+          pure (aggregate quantityOf (Filter.evaluatedView context) aggregation (kept <> fromDeparted))
         -- CR 608.2i: the event log. Views of the object that MOVED come from each
         -- event's stored snapshot (CR 608.2h last-known information), never from a
         -- live object -- a token has no printed card at all (CR 111.3) and an
@@ -376,6 +381,21 @@ residents viewOf zone pids gs
   | Foldable.elem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] = Foldable.concatMap (\pid -> Game.cardsIn zone pid gs) pids
   | otherwise = Foldable.concatMap (\pid -> Game.zoneMembers zone pid gs) pids
 
+-- CR 800.4i: what a player who has left the game had in this zone just before
+-- leaving, each as its record shows it; Nothing for a player still in the game,
+-- or where the context reads the board as it is (Filter.recallsDeparted).
+-- docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md.
+--
+-- Unprinted: one specific player's devotion, party, or card at a library or
+-- graveyard position (Scope.InPosition), each still read live.
+departedHoldings :: ViewOf -> Filter.Context -> GameState.GameState -> Zone.Zone -> PlayerId.PlayerId -> Maybe (Map.Map ObjectId.ObjectId Filter.View)
+departedHoldings viewOf context gs zone pid = do
+  Monad.guard (Filter.recallsDeparted context)
+  held <- Map.lookup pid (Snapshots.departedHoldings (GameState.snapshots gs))
+  -- CR 108.2b, as `residents` has it.
+  let inZone record = LastKnown.zone record == zone && (Foldable.notElem zone [Zone.Library, Zone.Graveyard, Zone.Hand, Zone.Exile] || Game.sourceIsCard (LastKnown.source record))
+  pure (Map.mapWithKey (\oid record -> (lastKnownView viewOf oid gs record) {Filter.zone = Just zone}) (Map.filter inZone held))
+
 -- CR 608.2h / 113.7a: what was attached to each departed host the filter
 -- anchors its candidates to, as the host's record says it left, each seated on
 -- that host again: CR 704.5m has buried an Aura and CR 704.5n unattached an
@@ -427,7 +447,9 @@ boundMember gs aggregation predicate oid =
 -- classifies, or where it was REVEALED on the way into a hidden one. CR 701.9c
 -- undefines a discarded card's characteristics only when it reaches the hidden
 -- zone "without being revealed", so a revealed redirect leaves every Filter an
--- honest answer and an unrevealed one leaves none.
+-- honest answer and an unrevealed one leaves none. A milled card is read the
+-- same way:
+-- docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md.
 --
 -- The reveal is read off the log: the Moved entry that minted the incarnation
 -- the binding holds says whether the card was revealed as it left (CR 701.20a,
@@ -451,36 +473,39 @@ findableAfterMove gs oid = case Game.lookupObject oid gs of
   -- data/scenarios' Gravebane Zombie cases, which a CR 614 replacement puts on
   -- top of its owner's library, are the proof.
   --
-  -- A discard's arrival that has moved again is still asked where it landed: no
-  -- later move defines what CR 701.9c left undefined. The
+  -- A discard's or mill's arrival that has moved again is still asked where it
+  -- landed: no later move defines what CR 701.9c left undefined. The
   -- seasoned-pyromancer-makes-nothing-for-cards-library-of-leng-hid scenario
-  -- proves it. Asking wasDiscarded first is a fence: no test binds another
-  -- departure from a hidden zone.
-  Nothing -> not (wasDiscarded gs oid) || arrivedFindable gs oid
+  -- proves it. Asking wasDiscardedOrMilled first is a fence: no test binds
+  -- another departure from a hidden zone.
+  Nothing -> not (wasDiscardedOrMilled gs oid) || arrivedFindable gs oid
   Just _ -> arrivedFindable gs oid
 
--- CR 400.7j / 603.6: is this a card a discard put in a hidden zone, which
--- nothing that names the discarded card can find there, revealed on its way or
--- not? A card since looked at or revealed where it lies was found by that
--- instead (Impulse over the card Library of Leng put on top). The
--- mind-roots-* scenarios prove it.
+-- CR 400.7j / 603.6 / 701.17c: is this a card a discard or a mill put in a
+-- hidden zone, which nothing that names that card can find there, revealed on
+-- its way or not? A card since looked at or revealed where it lies was found by
+-- that instead (Impulse over the card Library of Leng put on top). The
+-- mind-roots-* scenarios and
+-- oko-shadowmoor-scion-cannot-take-a-milled-darksteel-colossus prove it.
 lostToHiddenZone :: GameState.GameState -> ObjectId.ObjectId -> Bool
 lostToHiddenZone gs oid =
   let looked event = case LoggedEvent.event event of
         GameEvent.Looked l -> Looked.card l == oid
         _ -> False
    in Foldable.any (Game.isHiddenZone . Object.zone) (Game.lookupObject oid gs)
-        && wasDiscarded gs oid
+        && wasDiscardedOrMilled gs oid
         && not (revealedInPlace gs oid || Foldable.any looked (Turn.eventsThisTurn gs))
 
--- CR 701.9a: did a discard put this incarnation where it is? Event.discard
--- records the id its move minted, which is the id a discard's slot binds.
-wasDiscarded :: GameState.GameState -> ObjectId.ObjectId -> Bool
-wasDiscarded gs oid =
-  let discarded event = case event of
+-- CR 701.9a / 701.17a: did a discard or a mill put this incarnation where it
+-- is? Event.discard and Event.millFrom record the ids their moves minted, which
+-- are the ids their slots bind.
+wasDiscardedOrMilled :: GameState.GameState -> ObjectId.ObjectId -> Bool
+wasDiscardedOrMilled gs oid =
+  let put event = case event of
         GameEvent.Discarded d -> Discarded.card d == oid
+        GameEvent.Milled m -> Foldable.elem oid (Milled.cards m)
         _ -> False
-   in Foldable.any (discarded . LoggedEvent.event) (Turn.eventsThisTurn gs)
+   in Foldable.any (put . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 701.9c / 109.3: does this count ask nothing of its members' characteristics,
 -- so that a member whose characteristics are undefined still answers it? A tally
@@ -508,8 +533,8 @@ identityOnly f = case f of
   Filter.Type.IsToken -> True
   _ -> False
 
--- CR 701.9c: may this Filter be asked of a discarded card? One asking a
--- characteristic of a card discarded unrevealed into a hidden zone has no
+-- CR 701.9c: may this Filter be asked of a discarded or milled card? One asking
+-- a characteristic of a card put unrevealed into a hidden zone has no
 -- answer, "nonland" no more than "land":
 -- docs/decisions/whether-a-hidden-discard-is-a-nonland-card.md. The waste-not-gives-nothing-*,
 -- waste-not-makes-a-zombie-* and archfiend-of-ifnir-triggers-* scenarios prove
@@ -536,7 +561,8 @@ revealedInPlace gs oid =
    in Foldable.any revealed (Turn.eventsThisTurn gs)
 
 -- Was the card revealed as it left the zone this incarnation arrived from (CR
--- 701.9c)? Off the Moved entry naming this id as its arrival, not any Revealed
+-- 701.9c)? Off the Moved entry naming this id as its arrival, or the Milled one
+-- where a mill put it back into its library, which moves nothing; not any Revealed
 -- entry naming the departed id: a reveal ends (CR 701.20a), so one another
 -- spell made earlier in the turn says nothing of the move. The scenarios
 -- cr-701-20a-a-land-duress-revealed-is-discarded-into-a-library-unrevealed and
@@ -546,6 +572,7 @@ revealedArriving :: GameState.GameState -> ObjectId.ObjectId -> Bool
 revealedArriving gs oid =
   let revealed event = case LoggedEvent.event event of
         GameEvent.Moved m -> Moved.sightLeaving m == Sight.Revealed && Foldable.elem oid (Moved.arrivals m)
+        GameEvent.Milled m -> Set.member oid (Milled.revealed m)
         _ -> False
    in Foldable.any revealed (Turn.eventsThisTurn gs)
 
@@ -740,13 +767,16 @@ marginHolds context gs margin numberOf candidate =
 
 -- CR 400.1: how many cards in that player's own zone of this kind match the
 -- filter, under the unchanged context (controlledMatching's posture). The
--- trivial filter asks nothing of a view, so every card counts.
+-- trivial filter asks nothing of a view, so every card counts. A departed
+-- player's are the cards they had (departedHoldings).
 cardsMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Zone.Zone -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
 cardsMatching viewOf context gs zone inner pid =
   let matching oid = case inner of
         Filter.Type.And [] -> True
         _ -> maybe False (\view -> Filter.matches context view inner) (viewOf oid)
-   in toInteger (Foldable.length (Prelude.filter matching (Game.cardsIn zone pid gs)))
+   in case departedHoldings viewOf context gs zone pid of
+        Just held -> toInteger (Map.size (Map.filter (\view -> Filter.owner view == Just pid && Filter.matches context view inner) held))
+        Nothing -> toInteger (Foldable.length (Prelude.filter matching (Game.cardsIn zone pid gs)))
 
 -- CR 106.12 / 106.12a: did this player tap for mana, earlier this turn, a
 -- permanent the filter admits? Each GameEvent.TappedForMana the player wrote is
@@ -794,12 +824,15 @@ truth b = if b then Filter.Type.And [] else Filter.Type.Not (Filter.Type.And [])
 -- inside a FromPerspective nest the slot's player. The
 -- candidate's own board is expressed by the controller test here rather than by a
 -- HeldBy Controller conjunct, which could only ever name a relation.
+--
+-- A departed player's are the permanents they had (departedHoldings).
 controlledMatching :: ViewOf -> Filter.Context -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> PlayerId.PlayerId -> Integer
 controlledMatching viewOf context gs inner pid =
-  let matching oid = case viewOf oid of
-        Nothing -> False
-        Just view -> Filter.controller view == Just pid && Filter.matches context view inner
-   in toInteger (Foldable.length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
+  let matching oid = maybe False theirs (viewOf oid)
+      theirs view = Filter.controller view == Just pid && Filter.matches context view inner
+   in case departedHoldings viewOf context gs Zone.Battlefield pid of
+        Just held -> toInteger (Map.size (Map.filter theirs held))
+        Nothing -> toInteger (Foldable.length (Prelude.filter matching (Set.toList (GameState.battlefield gs))))
 
 -- CR 303.4b / 301.5a: the permanents attached TO player `candidate` --
 -- HasAttached's reverse of AttachedTo, and `bakePerspective`'s door onto the
@@ -940,9 +973,8 @@ aggregate quantityOf evaluated aggregation members =
 --
 -- Observable through Scope.OverPlayers, which folds the players this returns
 -- rather than their objects, and Parun.CountSpec's Tyranid Invasion group is
--- what proves CR 102.1's departed seat stays out. Through Scope.InZone it still
--- is not: CR 800.4a already emptied every zone of what a departing player
--- owned or controlled.
+-- what proves CR 102.1's departed seat stays out. Through Scope.InZone a
+-- departed seat named outright reads departedHoldings.
 playersFor :: ViewOf -> Filter.Context -> GameState.GameState -> PlayerRef.PlayerRef -> Maybe [PlayerId.PlayerId]
 playersFor viewOf context gs =
   Players.named
@@ -1984,7 +2016,7 @@ hadToAttackThisCombat oid gs = Set.member oid (Combat.hadToAttack (TurnRegisters
 leftLibraryThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set LibraryDeparture.LibraryDeparture
 leftLibraryThisTurn oid gs =
   let milledIt event = case event of
-        GameEvent.Milled (Milled.MkMilled _ cards) -> Foldable.elem oid cards
+        GameEvent.Milled (Milled.MkMilled _ cards _) -> Foldable.elem oid cards
         _ -> False
       milled = Foldable.any (milledIt . LoggedEvent.event) (Turn.eventsThisTurn gs)
       drawn = Foldable.any (Foldable.elem oid) (Turn.drawsThisTurn gs)

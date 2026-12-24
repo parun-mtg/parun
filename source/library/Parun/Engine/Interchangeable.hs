@@ -300,7 +300,8 @@ alike pcs stamps gs x y =
       b = loneId y
       sameObject = case (loneObject x, loneObject y) of
         -- Object.exposed is bookkeeping too: whether an id reached a seat
-        -- changes no rule's answer, only which ids a shuffle re-mints.
+        -- changes no rule's answer, only which ids a shuffle re-mints
+        -- (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
         (Just ox, Just oy) ->
           ox {Object.timestamp = Object.timestamp oy, Object.exposed = Object.exposed oy, Object.controlClock = if sameClock then Object.controlClock ox else Object.controlClock oy} == oy
             && loneCommander x == loneCommander y
@@ -461,8 +462,10 @@ representatives picked pcs gs candidates =
 --     permanent, so namedByAnother already separates it.
 --   * Snapshots.waitingPeriods is keyed by stack objects, and a condition in it
 --     names only what that object's bindings do, which namedByAnother searches.
---   * Snapshots.handSights is keyed by cards in hands and is bookkeeping, as
---     Object.exposed is: who has seen a card changes no rule's answer.
+--   * Snapshots.handSights is keyed by cards that are or were in hands and is
+--     bookkeeping, as Object.exposed is: who has seen a card changes no rule's
+--     answer
+--     (docs/decisions/whether-identical-cards-are-two-options-because-one-was-seen.md).
 --   * GameState.damagePreventedBy is read only for the source of the ability
 --     resolving, a spell already gone from the stack, never for a candidate.
 --   * TurnRegisters.drawsThisTurn names cards, and is read here through the same two
@@ -523,6 +526,8 @@ representatives picked pcs gs candidates =
 --     choice this turn can change it and its objects are read only by a Count
 --     over the whole record, so what two candidates' entries say cannot separate
 --     them. Its life totals name players and no object.
+--   * Snapshots.departedHoldings can key a permanent its departed controller only
+--     borrowed, and is read as asTurnBegan is, by a Count over a whole record.
 --   * GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game
 --     this one is nested inside, and its value names no object -- an owner, a
 --     printing and a face-up/face-down status (CR 110.5); the id supplies of

@@ -30,6 +30,7 @@ import qualified Parun.Engine.Children as Children
 import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Departure as Departure
 import qualified Parun.Engine.Discover as Discover
@@ -1845,8 +1846,8 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- Through Event.millFromReturningTaken, the one mill funnel: it settles the
   -- instruction under CR 616.1g (Bruvac the Grandiloquent doubles it), clamps to
   -- CR 701.17b's library, and moves each card through the CR 400.7 funnel so
-  -- every arrival is a fresh incarnation. It answers both the LIBRARY ids taken,
-  -- which the tally below asks its characteristics of, and the ids the moves
+  -- every arrival is a fresh incarnation. It answers each LIBRARY id taken,
+  -- which the tally below asks its characteristics of, beside the ids its move
   -- ANSWERED, which CR 701.17c's binding holds.
   --
   -- The funnel records ONE Milled per miller, holding that player's whole
@@ -1858,29 +1859,31 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   milledBy <-
     Event.simultaneously
       ( Traversable.for wanted $ \(pid, n) -> do
-          (taken, arrived) <- Event.millFromReturningTaken settle pid n
+          taken <- Event.millFromReturningTaken settle pid n
           -- CR 701.17b / 603.12: a library too short for the count named, the Draw
           -- arm's shortfall (Wick's Patrol's 2024-07-26 ruling).
           Monad.when (List.genericLength taken < n) Common.fallShort
-          pure (taken, arrived)
+          pure taken
       )
       <* Settle.entryEffects settle (const True)
-  let milled = Foldable.concatMap fst milledBy
-      arrivals = Foldable.concatMap snd milledBy
+  let milled = Foldable.concat milledBy
+      arrivals = Foldable.concatMap (Foldable.toList . snd) milled
   -- CR 701.17c: a later clause naming the milled cards -- Midnight Tilling's
   -- "from among them" -- finds them in the graveyard they moved to, so the
   -- binding holds the ids the funnel ANSWERED rather than the library ids the
   -- tally counts (CR 400.7). A card a replacement diverted to another PUBLIC
   -- zone is bound too, so no reader of the slot is zone-scoped: proven by
   -- oko-shadowmoor-scion-takes-a-milled-card-rest-in-peace-exiled. One diverted
-  -- to a hidden zone is not, since no effect can find it there: proven by
-  -- oko-shadowmoor-scion-cannot-take-a-milled-darksteel-colossus.
+  -- to a hidden zone is bound only if revealed on its way, to answer what it was
+  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md:
+  -- old-rutstein-makes-an-insect-for-a-milled-darksteel-colossus); no reader
+  -- taking a card finds it there (Count.lostToHiddenZone).
   --
   -- ACROSS millers, since the slot is one name and no reader is per-player --
   -- the tally's own posture. The one/many split is every other group binder's:
   -- one milled card takes the SINGLE binding, which slotOne and every singular
   -- reader can see, and several take the group.
-  found <- State.gets (\after -> filter (maybe False (not . Game.isHiddenZone) . flip Game.zoneOf after) arrivals)
+  found <- State.gets (\after -> filter (Count.findableAfterMove after) arrivals)
   Common.bindObjects resolving mSlot found
   -- The tally, read from the pre-move state because CR 400.7 has since minted
   -- new ids. Each milled card is judged by its own CR 613 projection: rule
@@ -1918,6 +1921,9 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
   -- tally, and swapping effectContext back for a bare Filter.contextFor leaves
   -- the whole suite green. It is written because CR 608.2c states it.
   --
+  -- A card that landed hidden and unrevealed answers no characteristic
+  -- (Count.answersOf): gorging-vulture-gains-nothing-for-cards-yawgmoths-testament-hid.
+  --
   -- Bound onto this effect's SOURCE, so a later effect reads it as
   -- Quantity.InSlot; bound even at zero, since zero is an answer. ONE number
   -- across every miller, as no Quantity has a per-player reader.
@@ -1925,7 +1931,7 @@ mill settle resolving source controller legal (Mill.MkMill ref quantity mTally m
     gs2 <- State.get
     let tallyContext = Slots.effectContext gs2 resolving controller source legal (Slots.slotBindings resolving gs2)
         viewOfMilled = Projection.viewsOf gs
-        counted oid = Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
+        counted (oid, arrived) = Foldable.any (Count.answersOf gs2 (MillTally.filter tally)) arrived && Filter.matches tallyContext (viewOfMilled oid) (MillTally.filter tally)
     State.modify' (Common.bindAmountSlot resolving (MillTally.slot tally) (Natural.length (filter counted milled)))
 
 -- CR 701.20a: show the named cards to every player. CR 701.20b keeps them where

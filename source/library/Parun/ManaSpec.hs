@@ -1424,6 +1424,21 @@ claimMatchingSpec s = Spec.describe s "claim matching" $ do
     Spec.assertEqWith s "and a fifth does not free the narrower one" (Claim.repeats [claimOf 1 [1, 2, 3, 4, 5], claimOf 1 [1, 2]]) 2
     Spec.assertEqWith s "nothing claimed is limited elsewhere" (Claim.repeats [claimOf 0 [1]]) 1
 
+-- Parun.Engine.Mana.freed on its own: what a land's mana triggers make between
+-- them, as what each way fixes and how much of it is free. No printed board was
+-- found where some runs have a free part and others none, as in the last case.
+freedSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
+freedSpec s = Spec.describe s "runs freed" $ do
+  let runs each = Set.fromList (fmap List.sort each)
+      colors = "bgruw"
+      anyColor = Set.fromList colors
+  Spec.it s "CR 106.1a two of any one color beside one of any is free in one" $ do
+    Spec.assertEqWith s "a pair each, and one more" (Mana.freed (runs ((\x y -> [x, x, y]) <$> colors <*> colors))) (fmap (\x -> ([x, x], anyColor, 1)) colors)
+  Spec.it s "CR 106.1a what every run holds stays fixed" $ do
+    Spec.assertEqWith s "two green beside two of any" (Mana.freed (runs ((\x y -> ['g', 'g', x, y]) <$> colors <*> colors))) [("gg", anyColor, 2)]
+  Spec.it s "CR 106.1a a run no free one reaches leaves none free" $ do
+    Spec.assertEqWith s "each its own" (Mana.freed (runs ["rr", "rg", "ru", "gg"])) (fmap (\run -> (run, Set.fromList "rgu", 0)) ["gg", "gr", "rr", "ru"])
+
 -- Mana.canPayCommittingGiven answers a cost demanding no mana ({T}, {0}) by the
 -- board activating nothing, without payableResolutionsGiven's walk. The plural
 -- board puts every kind of option beside it -- life (Treasonous Ogre),
@@ -1881,6 +1896,7 @@ spec s registry = Spec.describe s "Parun.Engine.Mana" $ do
   plainSourcesSpec s registry
   manaCeilingSpec s registry
   claimMatchingSpec s
+  freedSpec s
   wildGrowthSpec s registry
   manaFlareSpec s registry
   omnathLocusOfAllSpec s

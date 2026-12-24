@@ -4907,26 +4907,26 @@ changeZonesPutTogether settle putters batch = (<* Settle.entryEffects settle (co
 -- (Bruvac the Grandiloquent) see a cost's mill and dredge's alike: rule 701.17a
 -- makes all three a mill and the printed clause names none of them.
 --
--- `millFromReturningTaken` answers the LIBRARY ids taken as well, for the tally
--- CR 729.1 asks about -- those cards have moved by the time it is read, so the
--- pre-move ids are the only handle on what they were.
+-- `millFromReturningTaken` answers each LIBRARY id taken beside its arrivals, for
+-- the tally CR 729.1 asks about: the pre-move id is the handle on what the card
+-- was, and the arrival says whether it may be asked (Count.answersOf).
 millFrom :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [ObjectId.ObjectId]
-millFrom settle pid n = fmap snd (millFromReturningTaken settle pid n)
+millFrom settle pid n = fmap (Foldable.concatMap (Foldable.toList . snd)) (millFromReturningTaken settle pid n)
 
-millFromReturningTaken :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game ([ObjectId.ObjectId], [ObjectId.ObjectId])
+millFromReturningTaken :: Settle.Settle -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
 millFromReturningTaken settle pid n
   -- No instruction, so no event: CR 701.17a's action is to put cards into a
   -- graveyard, and a count of zero puts none. Bruvac the Grandiloquent's clause
   -- says "one or more" for the same reason, and `applies` leans on this rather
   -- than carrying a threshold field of its own.
-  | n == 0 = pure ([], [])
+  | n == 0 = pure []
   | otherwise = do
       -- CR 614.1a with CR 616.1g: the INSTRUCTION is its own replaceable event and
       -- is settled before any card moves, so the take below runs on the count this
       -- loop leaves standing and a row that replaced it outright leaves none.
       outcome <- applyReplacements (ProposedEvent.WouldPerform PlayerInstruction.MillCards Nothing pid n)
       case outcome >>= Replacement.asPerformed PlayerInstruction.MillCards of
-        Nothing -> pure ([], [])
+        Nothing -> pure []
         Just (miller, settled) -> do
           gs <- State.get
           -- CR 701.17b's "they mill as many as possible": `genericTake` clamps,
@@ -4936,12 +4936,33 @@ millFromReturningTaken settle pid n
           -- printed one.
           let cards = List.genericTake settled (Game.cardsIn Zone.Library miller gs)
           -- ONE event (CR 608.2f), whose cards the owner may arrange (CR 404.3).
-          arrived <- fmap (Foldable.concatMap Foldable.toList) (changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards))
+          moved <- changeZonesTogether settle (fmap (\card -> (card, Zone.Graveyard)) cards)
+          logged <- State.gets (eventsSince gs)
           -- CR 701.17a: ONE Milled for the batch, holding every arrival even
           -- one a replacement diverted, and none where every move was
           -- cancelled.
-          Monad.unless (Foldable.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller (Seq.fromList arrived)))))
-          pure (cards, arrived)
+          let arrived = Foldable.fold moved
+              shown = filter (revealedLeaving (PlayerEffect.printedRows gs) gs gs logged . fst) (zip cards moved)
+          -- Forced, so the log entry holds no thunk over the pre-move board.
+          revealed <- pure $! Set.fromList (Foldable.concatMap (Foldable.toList . snd) shown)
+          Monad.unless (Seq.null arrived) (State.modify' (Record.recordEvent (GameEvent.Milled (Milled.MkMilled miller arrived revealed))))
+          pure (zip cards moved)
+
+-- What this turn's log has gained since `before`.
+eventsSince :: GameState.GameState -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent
+eventsSince before =
+  let events = TurnRegisters.events . GameState.turn
+   in Seq.drop (Seq.length (events before)) . events
+
+-- CR 701.9c / 701.20a: is this object revealed as it leaves -- by a reveal
+-- window live on `gs`, by a reveal its own move logged, or by a player effect on
+-- `lki`, the board before the event, over a card in a hidden zone?
+revealedLeaving :: [PlayerEffect.PrintedRow] -> GameState.GameState -> GameState.GameState -> Seq.Seq LoggedEvent.LoggedEvent -> ObjectId.ObjectId -> Bool
+revealedLeaving lkiPrinted gs lki logged oid =
+  let revealedHere entry = case LoggedEvent.event entry of
+        GameEvent.Revealed r -> Revealed.card r == oid
+        _ -> False
+   in Foldable.any revealedHere logged || Visibility.revealedNow oid gs == Visibility.Type.Visible || Foldable.any Game.isHiddenZone (Game.zoneOf oid gs) && Visibility.revealedByGrant lkiPrinted oid lki
 
 changeZoneReturning :: Settle.Settle -> ObjectId.ObjectId -> Zone.Zone -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 changeZoneReturning settle oid requestedDest = changeZoneAttaching settle Nothing Set.empty oid requestedDest LibraryPosition.defaultValue Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried False Seq.empty
@@ -5787,11 +5808,8 @@ changeZoneWithCause settle discarded tappedIf asOf batch oid requestedDest reque
               -- board observes that half yet. Forced, so the log entry holds no
               -- thunk over the pre-move board.
               loggedByLeaving <- State.gets (Seq.drop loggedBefore . (TurnRegisters.events . GameState.turn))
-              let revealedHere logged = case LoggedEvent.event logged of
-                    GameEvent.Revealed r -> Revealed.card r == oid
-                    _ -> False
               let lkiPrinted = PlayerEffect.printedRows lki
-                  wasRevealed = Foldable.any revealedHere loggedByLeaving || Visibility.revealedNow oid gs == Visibility.Type.Visible || Game.isHiddenZone fromZone && Visibility.revealedByGrant lkiPrinted oid lki
+                  wasRevealed = revealedLeaving lkiPrinted gs lki loggedByLeaving oid
                   seenByAll = Foldable.all (\seat -> Visibility.seesGiven lkiPrinted seat oid lki == Visibility.Type.Visible) (Game.stillPlaying gs)
               sightLeaving <- pure $! if wasRevealed then Sight.Revealed else if seenByAll then Sight.Seen else Sight.Unseen
               -- CR 701.27j's rollback point; see the branch after the entry loop.

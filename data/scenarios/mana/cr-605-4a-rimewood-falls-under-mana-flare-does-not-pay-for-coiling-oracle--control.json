@@ -1,0 +1,62 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Rimewood Falls",
+            "label": "land",
+            "ready": true
+          },
+          {
+            "attached": "land",
+            "card": "Fertile Ground",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Coiling Oracle",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.4a Rimewood Falls under Fertile Ground pays for Coiling Oracle",
+  "note": "Fertile Ground's mana is any color, whichever the land made.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $land"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

@@ -967,7 +967,8 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
       -- proves the two are asked of one aiming.
       apart recipient = recipient <$ window
       admitted aiming = Foldable.all (\condition -> Foldable.any (\face -> Cost.flashConditionHolds aiming pid oid face gs condition) (Game.faceOf oid gs)) window
-      (walked, beyond) = castAimable (\recipient -> (apart recipient, Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost recipient)) modes x pid oid gs
+      costKey = Cost.aimingKey (Cost.spellSentences pid oid gs) pid oid gs blindCost
+      (walked, beyond) = castAimable (\recipient -> (apart recipient, costKey recipient)) modes x pid oid gs
       aimable = filter admitted walked
    in if Cost.readsBoundSlot blindCost || Cost.readsTargets spell pid oid gs
         then Foldable.any (\aiming -> askWith (adjustmentsFor aiming) aiming) aimable || beyond

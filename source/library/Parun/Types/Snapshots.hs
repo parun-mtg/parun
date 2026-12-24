@@ -25,6 +25,12 @@ data Snapshots state = MkSnapshots
     -- had before it left a zone (CR 400.7) or, a countered ability, ceased
     -- (CR 701.6a). Grows for the whole game.
     lastKnown :: !(Map.Map ObjectId.ObjectId LastKnown.LastKnown),
+    -- | CR 800.4i: by each player who has left the game, everything they owned or
+    -- controlled just before leaving, phased-out permanents being none (CR
+    -- 702.26b). Apart from `lastKnown`, since a permanent they only controlled
+    -- can outlast them. Written by Parun.Engine.Departure.leaveAll and read by
+    -- Parun.Engine.Count.departedHoldings.
+    departedHoldings :: !(Map.Map PlayerId.PlayerId (Map.Map ObjectId.ObjectId LastKnown.LastKnown)),
     -- | CR 608.2h for a STACK object, keyed by the id it had before it left the
     -- stack (CR 400.7): the whole object, so an effect armed while it was still
     -- there can put a copy of it onto the stack afterwards (CR 707.10), or cast
@@ -122,11 +128,11 @@ data Snapshots state = MkSnapshots
     -- condition, its slots baked. Written by Parun.Engine.WaitingPeriod.sample
     -- and read by Parun.Engine.Expiry.arm.
     waitingPeriods :: !(Map.Map ObjectId.ObjectId (Map.Map Condition.Condition WaitingPeriod.WaitingPeriod)),
-    -- | CR 400.2: by each card in a hand, the latest sight of it there of each
+    -- | CR 400.2: by each card that is or was in a hand, the latest sight of it there of each
     -- other player a standing effect, control of its owner (CR 724.4) or a team
     -- (CR 810.5) has shown it to. Written by
-    -- Parun.Engine.Event.Reveal.settleShown, dropped as the card leaves, and
-    -- read by Parun.Engine.PlayerView.knownHand.
+    -- Parun.Engine.Event.Reveal.settleShown and read by
+    -- Parun.Engine.PlayerView.knownHand.
     handSights :: !(Map.Map ObjectId.ObjectId (Map.Map PlayerId.PlayerId HandSight.HandSight))
   }
   deriving (Eq, Ord, Show)

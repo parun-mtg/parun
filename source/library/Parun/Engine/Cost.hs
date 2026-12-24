@@ -50,6 +50,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAdjustments as CostAdjustments.Engine
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
+import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Detain as Detain
@@ -226,6 +227,7 @@ import qualified Parun.Types.ManaCostSource as ManaCostSource
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaOption as ManaOption
 import qualified Parun.Types.ManaPayment as ManaPayment
+import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaSegment as ManaSegment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
@@ -3979,8 +3981,8 @@ totallingPayable board slots pid oid exile n gs =
     (fmap (tallyShareGiven (ExileCardsTotalling.tally exile) (Snapshot.views board)) (totallingCandidatesGiven board slots pid oid exile gs))
 
 -- CR 202.3's mana value of one card, read off its CR 613 projection.
-evidenceValue :: ObjectId.ObjectId -> GameState.GameState -> Integer
-evidenceValue candidate gs = Filter.shareTotal [tallyShare CardTally.ManaValue candidate gs]
+evidenceValue :: (ObjectId.ObjectId -> Filter.View) -> ObjectId.ObjectId -> Integer
+evidenceValue viewOf candidate = Filter.shareTotal [tallyShareGiven CardTally.ManaValue viewOf candidate]
 
 -- One card's share of a tally, read off its CR 613 projection -- `tapPower`'s
 -- posture one zone over, and through the same projection `exileCandidates` matches the
@@ -6286,8 +6288,10 @@ payLifeForMana perform pid life manaType = do
 -- sweep on `gs` as it is? A cast's gate takes that sweep on a board one step
 -- ahead of the move (Game.beingCast), and the move reaches the sweep only
 -- through a rider read after it (ActivationRestriction.readsCastMove), a
--- cost drawing on the card being cast (drawsOnCards) or a yield priced on
--- cards revealed from the hand (Mana.pricedEffectSlot). True where no route of
+-- cost drawing on the card being cast (drawsOnCards), a yield priced on
+-- cards revealed from the hand (Mana.pricedEffectSlot), or what a land could
+-- produce, where some permanent's turns on a hand's size
+-- (Production.producesByHand). True where no route of
 -- any of Mana.candidatesGiven's carries any, the components effects add
 -- included. `effects` is `pid`'s PlayerEffect.applying list on `gs`, and
 -- `grants`, `pcs` and `off` Mana.candidatesGiven's on it.
@@ -6300,7 +6304,12 @@ castMoveQuiet effects grants pcs off pid gs =
               ( Foldable.any ActivationRestriction.readsCastMove restrictions
                   || Foldable.any drawsOnCards (Cost.components (plusComponents adjustments cost))
                   || Maybe.isJust (Mana.pricedEffectSlot (Foldable.concatMap (Foldable.toList . Clause.effects . fst) steps))
+                  || (Foldable.any (Foldable.any (asksOthers . ManaAddition.production) . snd) steps && byHand)
               )
+      asksOthers production = case production of
+        ManaProduction.CouldProduce _ -> True
+        _ -> False
+      byHand = Foldable.any (\oid -> Production.producesByHand (Production.sourceProjection routesBoard oid gs) oid gs) (GameState.battlefield gs)
    in Foldable.all (\oid -> Foldable.all (quiet oid) (Production.manaRoutesOfGiven (Just pid) (Production.sourceProjection routesBoard oid gs) oid gs)) (own <> others <> offBoard)
 
 -- CR 601.2a: does this component choose among, or name, cards off the
@@ -6723,7 +6732,7 @@ fixComputed :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameSt
 fixComputed slots gs component
   | targetComputed component =
       let permanents = Set.filter (\candidate -> Game.zoneOf candidate gs == Just Zone.Battlefield) (Set.unions (Map.elems (Binding.objectsOfSlots slots)))
-       in CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed (Integer.toNaturalSaturating (Foldable.sum (fmap (\x -> evidenceValue x gs) (Set.toList permanents)))))
+       in CostComponent.CollectEvidence CostRole.Additional (CostAmount.Fixed (Integer.toNaturalSaturating (Foldable.sum (fmap (evidenceValue (Projection.viewsOf gs)) (Set.toList permanents)))))
   | otherwise = component
 
 -- fixComputed over a whole cost. Urgent Necropsy's ruling locks its X in once
@@ -7615,17 +7624,20 @@ aimingSignature sentences pid oid gs cost =
               wanted = Maybe.mapMaybe CostReduction.whichTargets sentences
               claims = claimsOf Map.empty pid oid (Cost.components cost) gs
               computed = Foldable.any targetComputed (Cost.components cost)
+              -- One gather for every target asked.
+              viewOf = Projection.viewsOf gs
               ofObject r f = maybe 0 f (Recipient.objectOf r)
-              self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (Projection.viewOfObject o gs) w)))) wanted
+              self r = fmap (\w -> ofObject r (\o -> toInteger (fromEnum (Filter.matches context (viewOf o) w)))) wanted
               claimed r = Foldable.concatMap (\c -> [ofObject r (toInteger . fromEnum . (\x -> Set.member x (Claim.Type.pool c))), maybe 0 (\t -> ofObject r (\o -> Map.findWithDefault 0 o (Threshold.amounts t))) (Claim.thresholdOf c)]) claims
-              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (\x -> evidenceValue x gs)] else []
+              evidence r = if computed then [ofObject r (\o -> toInteger (fromEnum (Game.zoneOf o gs == Just Zone.Battlefield))), ofObject r (evidenceValue viewOf)] else []
               axes = Set.fromList (fmap Claim.Type.axis claims)
               effects = PlayerEffect.applying pid gs
+              questions = PlayerEffect.targetQuestions effects (Just . viewOf) pid gs
               capacity = Mana.supplyCapacity (midPayment (manaActivationsGiven effects))
               borrowed = PlayerEffect.tapForManaGrants effects gs
               (pcs, off) = Projection.projectBoard gs
               watch = Mana.watchOf pcs (Projection.controlGrants gs) gs
-              rewritesOf = Replacement.manaRewrites gs (Just pid)
+              readings = Production.readingsOf gs (Just pid)
               -- A route announcing an X is read at X = 0 alone: what it claims is
               -- the same at every X.
               supplies =
@@ -7633,7 +7645,7 @@ aimingSignature sentences pid oid gs cost =
                   then []
                   else do
                     source <- Mana.manaSourcesGiven Set.empty capacity (Projection.controlGrants gs) pcs off effects pid gs
-                    supply <- Mana.manaSuppliesGiven 0 capacity watch rewritesOf pcs pid (borrowed source) source gs
+                    supply <- Mana.manaSuppliesGiven 0 capacity watch readings pcs pid (borrowed source) source gs
                     pure (source, supply)
               -- The yield's OWN claims, narrowed per sacrifice candidate where the
               -- supply prices one (Mana.manaSuppliesGiven's fourth element).
@@ -7664,11 +7676,12 @@ aimingSignature sentences pid oid gs cost =
               -- A claim reading its objects' values tells targets apart by what
               -- no Integer here carries: every subset instead.
               grouping = Foldable.any Claim.readsValues (claims <> Foldable.concatMap (relevant . snd) supplies)
-           in if grouping then Nothing else Just (\r -> (PlayerEffect.targetQuestions pid gs r <> self r <> claimed r <> evidence r <> pooled r, routes r))
+           in if grouping then Nothing else Just (\r -> (questions r <> self r <> claimed r <> evidence r <> pooled r, routes r))
 
 -- aimingSignature as the key Parun.Engine.Target.aimingsBy classes targets by:
 -- the target itself where no signature can be given, so the search falls back
--- to every subset.
+-- to every subset. Bind the partial application outside the loop over targets,
+-- or each target rebuilds the signature.
 aimingKey :: [CostReduction.CostReduction] -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Cost.Cost Keyword.Type.Keyword -> Recipient.Recipient -> Either Recipient.Recipient ([Integer], [(Activations.Activations, [(Bool, Maybe (Maybe Integer), Claim.Type.Claim)], Mana.Yield, ManaCost.ManaCost)])
 aimingKey sentences pid oid gs cost = maybe Left (Right .) (aimingSignature sentences pid oid gs cost)
 
@@ -9225,14 +9238,16 @@ bindsNothing = Payment.Paid Map.empty
 -- Parun.Engine.Resolve.clauseIsInert asks exactly that -- a present key naming
 -- nobody would make the clause look answerable and raise its CR 603.5 offer.
 bindExiled :: Seq.Seq ObjectId.ObjectId -> Payment.Payment
-bindExiled arrived = case Foldable.toList arrived of
-  [] -> bindsNothing
-  ids -> Payment.Paid (Binding.paidObjects Binding.exiledCard (Set.fromList (fmap Recipient.ToObject ids)))
+bindExiled = bindArrivals Binding.exiledCard . Foldable.toList
 
 -- CR 400.7j: the payment binding `slot` to the arrivals a later instruction can
 -- still find, those in a PUBLIC zone, and bindExiled's empty arrival otherwise.
 bindFindable :: (Foldable.Foldable t) => SlotName.SlotName -> GameState.GameState -> t ObjectId.ObjectId -> Payment.Payment
-bindFindable slot gs arrived = case filter (\a -> maybe False (not . Game.isHiddenZone . Object.zone) (Game.lookupObject a gs)) (Foldable.toList arrived) of
+bindFindable slot gs arrived = bindArrivals slot (filter (\a -> maybe False (not . Game.isHiddenZone . Object.zone) (Game.lookupObject a gs)) (Foldable.toList arrived))
+
+-- The binding bindExiled and bindFindable make, of arrivals already picked.
+bindArrivals :: SlotName.SlotName -> [ObjectId.ObjectId] -> Payment.Payment
+bindArrivals slot arrived = case arrived of
   [] -> bindsNothing
   ids -> Payment.Paid (Binding.paidObjects slot (Set.fromList (fmap Recipient.ToObject ids)))
 
@@ -10801,8 +10816,10 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Bruvac the Grandiloquent sees a cost's mill exactly as it sees a
   -- resolution's.
   --
-  -- Binds Binding.milledCard off what ARRIVED, DiscardThis's posture: Charmed
-  -- Pendant's "the milled card" (CR 701.17c).
+  -- Binds Binding.milledCard off what ARRIVED, a card revealed on its way into a
+  -- library included, as Effect.Mill's slot does
+  -- (docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md):
+  -- Charmed Pendant's "the milled card".
   --
   -- CR 406.2: an exile instead is no mill, so it goes around that funnel as ONE
   -- move of the top `n`, millFrom's batch. Binds Binding.exiledCard off what
@@ -10812,7 +10829,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.MoveTopOfLibrary move
     | MoveTopOfLibrary.destination move == Zone.Graveyard -> do
         arrived <- Event.millFrom (ManaAbilityPerformer.settle perform) pid (MoveTopOfLibrary.count move)
-        State.gets (\after -> bindFindable Binding.milledCard after arrived)
+        State.gets (\after -> bindArrivals Binding.milledCard (filter (Count.findableAfterMove after) arrived))
     | otherwise -> do
         gs <- State.get
         let cards = List.genericTake (MoveTopOfLibrary.count move) (Game.cardsIn Zone.Library pid gs)

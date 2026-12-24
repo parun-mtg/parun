@@ -4054,6 +4054,7 @@ effectContext gs resolving controller source legal bindings =
           -- toughness reads 0 for that operand (Drizzt Do'Urden made an
           -- enchantment by One with the Stars).
           Filter.zeroMissingPowerToughness = True,
+          Filter.recallsDeparted = True,
           -- CR 601.2h / 602.2b: what paid for the resolving object itself, an
           -- activation's record being on the ability and not its source
           -- (Object.manaSpent).

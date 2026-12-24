@@ -8,7 +8,8 @@
   instead as milled. No ruling names a card that went to a library.
 - **Decision**: Yes, so the ability triggers. CR 701.17c still calls a card
   that moved elsewhere "a milled card", and limits only finding it. What an
-  effect may ask about such a card is a separate question (#14906).
+  effect may ask about such a card is
+  `docs/decisions/whether-a-milled-card-hidden-in-a-library-answers.md`.
 - **Rejected**: No, since the move to the graveyard never happened (CR 614.6):
   the rulings refuse that for exile, and no rule sets a library apart.
 - **Site**: `data/cards/saruman-of-many-colors.json`'s mill tally. Proved by the
