@@ -117,33 +117,13 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "bob",
-      "refuse": {
-        "Cast": {
-          "object": "$shock",
-          "mana": [
-            "$bobs"
-          ],
-          "yields": [
-            [
-              {
-                "manaType": {
-                  "type": "Colored",
-                  "value": "Red"
-                },
-                "tags": [
-                  {
-                    "CardType": "Land"
-                  }
-                ],
-                "retention": "Ordinary",
-                "restriction": null,
-                "rider": null,
-                "sourceChoices": null
-              }
-            ]
-          ],
-          "targets": [
-            "$alice"
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "bob",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bobs"
           ]
         }
       }
