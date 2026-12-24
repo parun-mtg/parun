@@ -61,9 +61,7 @@
                   },
                   "filter": {
                     "type": "IsPlayer",
-                    "value": {
-                      "type": "You"
-                    }
+                    "value": "You"
                   },
                   "scope": {
                     "type": "OverPlayers",
