@@ -30,6 +30,7 @@
                         "type": "HasCardType",
                         "value": "Land"
                       },
+                      "librarySlot": "searchedByYou",
                       "owner": {
                         "type": "Relative",
                         "value": "You"
@@ -120,6 +121,7 @@
                               "type": "HasCardType",
                               "value": "Land"
                             },
+                            "librarySlot": "searchedByYou",
                             "owner": {
                               "type": "Relative",
                               "value": "You"
@@ -165,8 +167,8 @@
                   {
                     "type": "Shuffle",
                     "value": {
-                      "type": "Relative",
-                      "value": "You"
+                      "type": "EachInSlot",
+                      "value": "searchedByYou"
                     }
                   },
                   {

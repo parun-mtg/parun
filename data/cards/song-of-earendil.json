@@ -106,6 +106,45 @@
                       {
                         "type": "Create",
                         "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "colorIndicator": [
+                                      "Blue"
+                                    ],
+                                    "keywords": [
+                                      {
+                                        "type": "Flying"
+                                      }
+                                    ],
+                                    "name": "Bird Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 2
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 2
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Bird"
+                                      ],
+                                      "types": [
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
                           "card": {
                             "faces": [
                               {
@@ -151,46 +190,6 @@
                                   ],
                                   "types": [
                                     "Artifact"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          }
-                        }
-                      },
-                      {
-                        "type": "Create",
-                        "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "colorIndicator": [
-                                  "Blue"
-                                ],
-                                "keywords": [
-                                  {
-                                    "type": "Flying"
-                                  }
-                                ],
-                                "name": "Bird Token",
-                                "power": {
-                                  "type": "Literal",
-                                  "value": 2
-                                },
-                                "toughness": {
-                                  "type": "Literal",
-                                  "value": 2
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Bird"
-                                  ],
-                                  "types": [
-                                    "Creature"
                                   ]
                                 }
                               }

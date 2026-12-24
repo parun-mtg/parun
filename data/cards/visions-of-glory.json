@@ -16,8 +16,32 @@
               "measured": {
                 "type": "CastUsing",
                 "value": {
-                  "type": "OfFamily",
-                  "value": "Flashback"
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Flashback",
+                    "value": {
+                      "mana": [
+                        {
+                          "type": "Generic",
+                          "value": 8
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "White"
+                          }
+                        },
+                        {
+                          "type": "OfType",
+                          "value": {
+                            "type": "Colored",
+                            "value": "White"
+                          }
+                        }
+                      ]
+                    }
+                  }
                 }
               },
               "threshold": {

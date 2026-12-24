@@ -86,6 +86,17 @@
       "turn": 1
     },
     {
+      "do": {
+        "OrderTimestamps": [
+          "Treasure Token",
+          "Bird Token"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
       "do": "Pass",
       "player": "bob",
       "step": "PrecombatMain",
