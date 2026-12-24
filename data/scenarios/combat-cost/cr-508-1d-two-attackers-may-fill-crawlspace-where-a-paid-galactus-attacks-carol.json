@@ -1,0 +1,246 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker",
+            "ready": true
+          },
+          {
+            "card": "Galactus, Devourer of Worlds",
+            "label": "galactus",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l5",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l6",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l7",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "host"
+          },
+          {
+            "attached": "host",
+            "card": "Public Enemy"
+          },
+          {
+            "card": "Propaganda"
+          },
+          {
+            "card": "Propaganda"
+          }
+        ],
+        "life": 10,
+        "name": "bob"
+      },
+      {
+        "battlefield": [
+          {
+            "attached": "galactus",
+            "card": "Brainwash"
+          }
+        ],
+        "life": 11,
+        "name": "carol"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Alluring Siren",
+            "label": "siren",
+            "ready": true
+          },
+          {
+            "card": "Crawlspace"
+          },
+          {
+            "card": "Propaganda"
+          }
+        ],
+        "life": 30,
+        "name": "dave"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1d a second attacker may be announced at a capped player though the most demanding attack left is one the declaration's own cost refuses",
+  "note": "Galactus must attack dave twice over (life, Alluring Siren) and any creature bob once (Public Enemy on bob's Piker). Brainwash asks {3}, dave's Propaganda {2} and bob's two {4} besides. With the Bears and the Piker filling dave's Crawlspace, Galactus at bob would have bought the attack on dave, so only Galactus at carol, for {3}, completes the declaration.",
+  "timeline": [
+    {
+      "do": {
+        "Activate": {
+          "object": "$siren",
+          "targets": [
+            "$galactus"
+          ]
+        }
+      },
+      "player": "dave",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$bears",
+          "$piker",
+          "$galactus"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$dave"
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$dave"
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l1"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l2"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l3"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l4"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l5"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l6"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l7"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$bears": "$dave",
+            "$galactus": "$carol",
+            "$piker": "$dave"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

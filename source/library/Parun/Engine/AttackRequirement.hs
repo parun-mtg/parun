@@ -91,10 +91,11 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 --
 -- The GROUP half is Parun.Types.RequirementArity.AnySubject -- "each opponent
 -- must attack with at least one creature each combat if able", one requirement
--- obeyed by any single announcement in the set. Its atoms are announcements and
--- not creatures because CR 508.1d is obeyed by an ANNOUNCEMENT rather than by
--- attacking as such -- the object axis narrows which announcements count, so a
--- group narrowed on that axis is a set of pairs and not a set of creatures.
+-- per opponent, obeyed by any single announcement in that player's set. Its
+-- atoms are announcements and not creatures because CR 508.1d is obeyed by an
+-- ANNOUNCEMENT rather than by attacking as such -- the object axis narrows
+-- which announcements count, so a group narrowed on that axis is a set of pairs
+-- and not a set of creatures.
 -- Trove of Temptation is the printing that is both at once, and
 -- data/scenarios/combat-cost/cr-508-1d-trove-of-temptation-is-obeyed-by-attacking-its-controller-s-planeswalker-not-carol.json proves it.
 --
@@ -199,6 +200,7 @@ gathering candidates targets gs =
           creature
           subject
           gs
+      controllerOf creature = Projection.controllerOfGiven grants creature gs
       -- CR 612.1: a hacked "Swamps attack each combat if able" requires Islands.
       fromRequirement source changes requirement =
         let rewrite affected = if Foldable.null changes then affected else Projection.rewriteAffected changes affected
@@ -225,8 +227,7 @@ gathering candidates targets gs =
                   -- magnetised attacker obliges the other's. Proved by the
                   -- Magnetic Web shared-team-turns scenario.
                   Just trigger ->
-                    let controllerOf creature = Projection.controllerOfGiven grants creature gs
-                        triggering = filter (named source (rewrite trigger)) candidates
+                    let triggering = filter (named source (rewrite trigger)) candidates
                         entry keep =
                           ( (,) <$> filter keep triggering <*> targets,
                             filter keep creatures,
@@ -236,13 +237,15 @@ gathering candidates targets gs =
                           CandidateScope.SameController -> fmap (\side -> entry ((== side) . controllerOf)) (Set.toList (Set.fromList (fmap controllerOf creatures)))
                           CandidateScope.EveryCandidate -> [entry (const True)]
                      in ([], [], [], entries)
-                -- ONE group for the whole requirement, where the blocking twin
-                -- mints one per attacker its object axis names: this side's
-                -- object axis narrows WHOM to attack rather than naming a
-                -- second set of creatures, so every announcement obeying the
-                -- sentence belongs to the same group and attacking with any one
-                -- creature obeys it once.
-                RequirementArity.AnySubject -> ([], [Set.fromList announcements], [], [])
+                -- One group per CONTROLLER of a named creature: "each opponent
+                -- must attack" is a requirement on each, which CR 805.10b's
+                -- combined attack does not merge (Trove of Temptation's ruling
+                -- on Two-Headed Giant). Proved by the Trove of Temptation
+                -- shared-team-turns scenario. The object axis narrows WHOM to
+                -- attack, so splits no group: any one of that player's
+                -- announcements against it obeys the requirement.
+                RequirementArity.AnySubject ->
+                  ([], Map.elems (Map.fromListWith Set.union (fmap (\announcement -> (controllerOf (fst announcement), Set.singleton announcement)) announcements)), [], [])
       -- CR 508.1d's OBJECT axis. An unnarrowed requirement mints a pair per
       -- announcement CR 508.1b admits, so any announcement obeys it; a narrowed
       -- one mints only the announcements against the player it names, and
@@ -272,6 +275,10 @@ gathering candidates targets gs =
           -- asks whether a declaration attacks a player the requirement names,
           -- and "an opponent with the most life" names each of them.
           --
+          -- Only those in its controller's range: CR 801.11 lets an ability read
+          -- no life total beyond it (docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md
+          -- counts a seat, which is a position and not information).
+          --
           -- Life is read live off the board, as this module reads everything
           -- else: CR 613.11 puts the effect after every layer, so a life total
           -- changing between the beginning of combat and the declaration moves
@@ -283,7 +290,7 @@ gathering candidates targets gs =
           -- Siren's ruling read off membership.
           case Projection.controllerOf source gs of
             Nothing -> []
-            Just you -> case fmap (\pid -> (pid, lifeOf pid gs)) (Game.opponentsOf you gs) of
+            Just you -> case fmap (\pid -> (pid, lifeOf pid gs)) (filter (\pid -> Game.inRangeOf you pid gs) (Game.opponentsOf you gs)) of
               [] -> []
               lives ->
                 let best = Foldable.maximum (fmap snd lives)

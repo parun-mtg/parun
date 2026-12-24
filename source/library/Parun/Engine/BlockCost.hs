@@ -181,12 +181,3 @@ costsOn blocker blocked gs =
 totalCost :: Map.Map ObjectId.ObjectId (Set.Set ObjectId.ObjectId) -> GameState.GameState -> [(ObjectId.ObjectId, Cost.Cost Keyword.Keyword)]
 totalCost declaration gs =
   Foldable.concatMap (\(blocker, blocked) -> costsOn blocker blocked gs) (Map.toList (Map.filter (not . Set.null) declaration))
-
--- CR 509.1c's cost clause: a player is never required to pay a cost to block.
--- True when this creature can be declared blocking this attacker for nothing.
---
--- A PAIR, as the attacking side asks costsOn of each (creature, target)
--- announcement CR 508.1b admits: a Hipparion taxed only against big attackers
--- can still be required to block a small one.
-blocksFreely :: ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> Bool
-blocksFreely blocker attacker gs = Foldable.null (costsOn blocker (Set.singleton attacker) gs)

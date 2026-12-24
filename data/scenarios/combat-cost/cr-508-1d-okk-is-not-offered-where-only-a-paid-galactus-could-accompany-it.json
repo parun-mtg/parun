@@ -1,0 +1,103 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Galactus, Devourer of Worlds",
+            "label": "galactus",
+            "ready": true
+          },
+          {
+            "card": "Berserkers of Blood Ridge",
+            "label": "berserkers",
+            "ready": true
+          },
+          {
+            "card": "Okk",
+            "label": "okk",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l3",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "attached": "galactus",
+            "card": "Brainwash"
+          },
+          {
+            "card": "Caverns of Despair"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1d a creature every legal declaration leaves home is not offered, a taxed companion's requirement counted",
+  "note": "Caverns of Despair allows two attackers. Okk needs one of greater power, only the taxed Galactus; but with Galactus paid for, Galactus and the Berserkers obey two requirements and Galactus and Okk one.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": {
+            "kind": "DeclareAttackers",
+            "offer": {
+              "attackers": [
+                "$galactus",
+                "$berserkers"
+              ],
+              "required": [
+                "$berserkers"
+              ]
+            }
+          },
+          "of": "Prompt"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$berserkers"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$berserkers": "$bob"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

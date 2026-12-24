@@ -15,6 +15,8 @@
   Arbiter) then requires nothing, as a tapped or summoning-sick one never
   did: under Brainwash on the Giant the Bears may attack alone, and under
   Silent Arbiter one creature may attack or none.
+  A declaration that pays is judged with what it pays for counted too
+  (`docs/decisions/a-paid-attack-tax-buys-every-attack-costing-no-more.md`).
 - **Rejected**: None: any attack obeying one beats declaring none, so War's
   Toll would force an attack on every board. All of them: a taxed
   creature counts, so attacking alone needs the tax paid for another creature

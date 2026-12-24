@@ -1,0 +1,78 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Galactus, Devourer of Worlds",
+            "label": "galactus",
+            "ready": true
+          }
+        ],
+        "life": 20,
+        "name": "alice",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "life": 10,
+        "name": "bob",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "life": 40,
+        "name": "carol",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "life": 20,
+        "name": "dave",
+        "range": 1
+      },
+      {
+        "battlefield": [],
+        "life": 25,
+        "name": "erin",
+        "range": 1
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 801.11 at range 1 Galactus attacks the opponent with the most life among those in its controller's range",
+  "note": "Five seats at range 1. carol leads the table on 40, out of alice's range; of bob on 10 and erin on 25, erin leads, so staying home is refused and the attack is bound to erin unasked.",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Attack": []
+      },
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Attack": [
+          "$galactus"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$galactus": "$erin"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    }
+  ]
+}

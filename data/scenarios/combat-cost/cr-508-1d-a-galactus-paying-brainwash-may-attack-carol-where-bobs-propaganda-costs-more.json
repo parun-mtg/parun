@@ -1,0 +1,150 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Galactus, Devourer of Worlds",
+            "label": "galactus",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l1",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l2",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l3",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l4",
+            "ready": true
+          },
+          {
+            "card": "Plains",
+            "label": "l5",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "attached": "galactus",
+            "card": "Brainwash"
+          },
+          {
+            "card": "Propaganda"
+          }
+        ],
+        "life": 23,
+        "name": "bob"
+      },
+      {
+        "battlefield": [],
+        "life": 17,
+        "name": "carol"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 508.1d a creature that must attack bob and pays Brainwash's tax may attack carol, bob's Propaganda making him cost more",
+  "note": "Galactus must attack bob, on 23 life. Attacking bob costs {5} and carol {3}, and CR 508.1d never requires the {2} more (docs/decisions/a-paid-attack-tax-buys-every-attack-costing-no-more.md).",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$galactus"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l1"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l2"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseManaSource",
+          "with": "$l3"
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseExtraManaSource",
+          "with": null
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Attackers": {
+          "attackers": {
+            "$galactus": "$carol"
+          }
+        }
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Tapped": {
+          "object": "$l4",
+          "tapped": false
+        }
+      },
+      "player": "alice",
+      "step": "EndOfCombat",
+      "turn": 1
+    }
+  ]
+}
