@@ -12,7 +12,9 @@
   move, and copying a card doesn't move it. The card is copied as it was there,
   and is the object it was there: Ezri Dax reads how it came to the graveyard,
   and Superior Spider-Man's "exile that card" does not find the permanent it
-  became (CR 400.7).
+  became (CR 400.7). It is no different for a card that goes elsewhere instead:
+  a Dryad Arbor that Containment Priest exiles may be copied, and a Lotus Vale
+  put into a graveyard from a library, unpaid for, may not.
 - **Rejected**: No, since the card leaves in the event the copy enters in, the
   reading of
   [Animate Dead's host](whether-animate-dead-can-enchant-a-creature-card-returning-beside-it.md).
@@ -22,7 +24,9 @@
   proved by the scenarios
   `copy/cr-614-12a-echoing-deeps-returned-after-an-island-may-copy-it`,
   `copy/cr-614-12a-echoing-deeps-returned-before-an-island-may-copy-it`,
-  `copy/cr-614-12a-ezri-dax-returned-beside-a-creature-that-died-with-her-may-copy-it`
+  `copy/cr-614-12a-ezri-dax-returned-beside-a-creature-that-died-with-her-may-copy-it`,
+  `copy/cr-614-12a-echoing-deeps-returned-after-a-dryad-arbor-containment-priest-exiles-may-copy-it`,
+  `copy/cr-614-12a-echoing-deeps-put-in-beside-a-lotus-vale-nobody-pays-for-is-not-offered-it`
   and
   `copy/cr-400-7-superior-spider-man-copying-a-creature-returned-beside-him-exiles-nothing`.
-- **Issue**: #15513.
+- **Issue**: #15513, #15756.

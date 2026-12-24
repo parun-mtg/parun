@@ -4433,17 +4433,19 @@ runEntry settle seat diverting origin given oid = do
       Entry.designateProtector oid
       State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteringBeside = before, Scratch.enteringSubjects = beforeSubjects, Scratch.enteringPutters = beforePutters}})
       State.modify' Game.endEntryEvent
-      -- CR 614.12 / 608.2f: an entered member of a simultaneous batch is still
-      -- in the zone it left for a later member's count (Scratch.enteredFrom),
-      -- kept only while an arrivingTogether scope is open, which a member of a
-      -- batch is always inside.
-      scoped <- State.gets (Maybe.isJust . Scratch.arrivals . GameState.scratch)
-      let entered = scoped && Maybe.isJust outcome && hosted
-      Foldable.for_ (if entered then origin else Nothing) $ \from ->
-        State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteredFrom = Map.insert oid from (Scratch.enteredFrom (GameState.scratch gs))}})
+      Monad.when (Maybe.isJust outcome && hosted) (Foldable.for_ origin (noteOrigin oid))
       pure $ case outcome of
         Nothing -> Just EntryRefusal.Unpaid
         Just _ -> if hosted then Nothing else Just EntryRefusal.Unhosted
+
+-- CR 614.12 / 608.2f: a member of a simultaneous batch that has moved is still
+-- in the zone it left for a later member's entry (Scratch.enteredFrom), kept
+-- only while an arrivingTogether scope is open, which a member of a batch is
+-- always inside.
+noteOrigin :: ObjectId.ObjectId -> EntryOrigin.EntryOrigin -> Game.Type.Game ()
+noteOrigin oid from = do
+  scoped <- State.gets (Maybe.isJust . Scratch.arrivals . GameState.scratch)
+  Monad.when scoped (State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.enteredFrom = Map.insert oid from (Scratch.enteredFrom (GameState.scratch gs))}}))
 
 -- The single counter-PLACEMENT funnel for an OBJECT recipient (CR 122.6: counters
 -- as markers on a permanent -- not to be confused with `Counterspell.counter`, CR 701.6's
@@ -6278,6 +6280,10 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         landed <- changeZoneWithCause settle discarded Nothing Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
                         Monad.when shuffles (Library.shuffleForEntry pid)
                         pure landed
+                    -- CR 614.6 / 608.2f: a card an entry sent elsewhere was where
+                    -- it was until then. One that stayed put is no new object.
+                    Foldable.for_ (Game.entryOriginOf oid unentered) $ \from ->
+                      Foldable.for_ (Seq.filter (/= oid) fallen) (\landed -> noteOrigin landed from)
                     pure (fmap (\r -> (r, if fromZone == Zone.Stack || Mint.isDiverted r then fallen else Seq.empty)) refusal)
               -- Read off the refusal and not off whether `newId` still names an
               -- object: the graveyard move above re-mints from the rolled-back

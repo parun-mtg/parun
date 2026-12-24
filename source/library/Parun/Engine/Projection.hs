@@ -3604,6 +3604,9 @@ effectModifications cands c = gModification c :| fmap gModification (filter (\d 
 -- embodiment-of-agonies-returned-from-a-graveyard-counts-its-own-mana-cost and
 -- undergrowth-scavengers-returned-together-count-each-other prove it.
 --
+-- So is one that moved elsewhere instead (movedBeside), out of the zone it is
+-- in now, whichever of the two moved first.
+--
 -- A sibling is also the card it was there, not the permanent it became: its
 -- object is a new incarnation in that zone (CR 400.7), so neither its copy
 -- stamp nor a battlefield-only effect reaches its view (the Arsenal Thresher
@@ -3622,9 +3625,12 @@ boardAsEntering :: GameState.GameState -> GameState.GameState
 boardAsEntering gs =
   let subjects = Scratch.enteringSubjects (GameState.scratch gs)
       entering = Set.union (Scratch.enteringBeside (GameState.scratch gs)) (Map.keysSet subjects)
-      siblings = Map.restrictKeys (Scratch.enteredFrom (GameState.scratch gs)) (Scratch.enteringBeside (GameState.scratch gs))
+      siblings = movedBeside gs
       origins = Map.union (Map.mapMaybe id subjects) siblings
-      returned = Map.foldrWithKey Game.returnToOrigin gs origins
+      -- Each out of where it is just before it goes back, since the index of
+      -- one moved later was read with it there.
+      putBack oid origin = Game.returnToOrigin oid origin . Game.removeFromZones oid
+      returned = Map.foldrWithKey putBack gs origins
       asCard origin obj = (Object.newIncarnation obj) {Object.zone = EntryOrigin.zone origin, Object.counters = EntryOrigin.counters origin, Object.counterTimestamps = Object.counterTimestamps obj}
       cards = Map.foldrWithKey (\oid origin -> Map.adjust (asCard origin) oid) (GameState.objects gs) siblings
    in if Set.null entering
@@ -3655,12 +3661,24 @@ cardsAsEntering gs =
               GameState.ante = Set.map was (GameState.ante board)
             }
 
--- CR 400.7: each permanent that has already entered beside the one whose entry
--- loop is running, with the id its card had in the zone it left.
+-- CR 614.12 / 608.2f: each member that has moved so far beside the one whose
+-- entry loop is running, with where it was: a permanent that entered, or a card
+-- that went elsewhere instead (CR 614.6). The scenarios
+-- cr-614-12a-echoing-deeps-returned-after-a-dryad-arbor-containment-priest-exiles-may-copy-it
+-- and
+-- cr-614-12a-echoing-deeps-put-in-beside-a-lotus-vale-nobody-pays-for-is-not-offered-it
+-- prove the second.
+movedBeside :: GameState.GameState -> Map.Map ObjectId.ObjectId EntryOrigin.EntryOrigin
+movedBeside gs =
+  let scratch = GameState.scratch gs
+      elsewhere oid = maybe False ((/= Zone.Battlefield) . Object.zone) (Game.lookupObject oid gs)
+   in Map.filterWithKey (\oid _ -> Set.member oid (Scratch.enteringBeside scratch) || elsewhere oid) (Scratch.enteredFrom scratch)
+
+-- CR 400.7: each object that has already moved beside the one whose entry loop
+-- is running, with the id its card had in the zone it left.
 cardsMoved :: GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
 cardsMoved gs =
-  let siblings = Map.restrictKeys (Scratch.enteredFrom (GameState.scratch gs)) (Scratch.enteringBeside (GameState.scratch gs))
-   in Map.mapMaybeWithKey (\oid _ -> Game.departedThisTurn oid gs) siblings
+  Map.mapMaybeWithKey (\oid _ -> Game.departedThisTurn oid gs) (movedBeside gs)
 
 -- CR 614.12: the board a replacement row's condition is judged on:
 -- boardAsEntering's, and for an entry row boardJudgingEntry's.

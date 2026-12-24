@@ -4516,11 +4516,11 @@ linkedTrigger whenYouDo
 -- Thresher's and Port Town's rulings), and is judged as that card, projected
 -- over the same board. The entering object itself never is:
 -- Arsenal Thresher's "other". CoEntering.Unrevealable is CR 702.38a's
--- exclusion of the rest of the move: the batch already moved
--- (Scratch.enteringBeside) and the members not yet moved
--- (Scratch.enteringPending). The arsenal-thresher(s)-entering-*,
--- port-town-entering-beside-* and cr-702-38a-a-beast-*-together-* scenarios
--- prove each leg.
+-- exclusion of the rest of the move: the members already moved
+-- (Scratch.enteringBeside) and those not yet moved (Scratch.enteringPending).
+-- The arsenal-thresher(s)-entering-*, port-town-entering-beside-* and
+-- cr-702-38a-a-beast-*-together-* scenarios prove each leg. Scratch.enteredFrom
+-- adds one that went elsewhere instead, a regression fence.
 revealableFromHand :: CoEntering.CoEntering -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 revealableFromHand coEntering pid entering filter_ gs =
   let board = Projection.boardAsEntering gs
@@ -4528,7 +4528,7 @@ revealableFromHand coEntering pid entering filter_ gs =
       context = Projection.withCharacteristicsOf entering gs (Filter.contextIn gs Nothing (Just entering))
       matching oid = Filter.matches context (viewOf oid) filter_
       scratch = GameState.scratch gs
-      together = Set.union (Scratch.enteringBeside scratch) (Map.keysSet (Scratch.enteringPending scratch))
+      together = Set.unions [Scratch.enteringBeside scratch, Map.keysSet (Scratch.enteredFrom scratch), Map.keysSet (Scratch.enteringPending scratch)]
       offerable oid = case coEntering of
         CoEntering.Revealable -> oid /= entering
         CoEntering.Unrevealable -> oid /= entering && not (Set.member oid together)
