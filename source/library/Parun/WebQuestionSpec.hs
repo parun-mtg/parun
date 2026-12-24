@@ -1496,7 +1496,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
         Spec.assertEqWith s "both block where neither is taxed" (Engine.Combat.blockersRequired S.bob attacking) (Set.fromList [theirFlunkies, theirBears])
       _ -> Spec.assertFailure s "fixture should give alice two creatures and bob two"
 
-  Spec.it s "CR 508.1d / 118.3 a creature whose mana pays for another is not warned of, and one paying for none is" $ do
+  Spec.it s "CR 508.1d / 509.1c / 118.3 a creature whose mana or tapping pays for another is not warned of, and one paying for none is" $ do
     curse <- S.printingOf s registry "Curse of the Nightly Hunt"
     piker <- S.printingOf s registry "Goblin Piker"
     warrior <- S.printingOf s registry "Hollow Warrior"
@@ -1505,12 +1505,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     marauder <- S.printingOf s registry "Phyrexian Marauder"
     elves <- S.printingOf s registry "Llanowar Elves"
     forest <- S.printingOf s registry "Forest"
+    unicorn <- S.printingOf s registry "Prized Unicorn"
     let cursing gs = let (oid, g) = S.addPermanent curse S.alice gs in S.attachTo oid (Recipient.ToPlayer S.alice) g
         forestsOf gs = Foldable.foldl' (\g _ -> snd (S.addPermanent forest S.alice g)) gs [1 :: Int .. 3]
+        (away, _, _) = S.combatBoardOf [unicorn] [warrior, bears]
+        attacked = snd (Engine.runGamePure S.aggressiveAnswer away (Engine.Combat.declareAttackers S.manaPerformer S.alice))
     case (S.combatBoardOf [warrior, bears] [], S.combatBoardOf [marauder, elves] [], S.combatBoardOf [bears, piker] []) of
       ((tapped, _, _), (fed, [marauderId, _], _), (taxed, [bearsId, pikerId], _)) -> do
         let (washId, washed) = S.addPermanent brainwash S.bob (cursing (forestsOf taxed))
         Spec.assertEqWith s "the Hollow Warrior may tap the Bears" (Engine.Combat.attackersRequired S.alice (cursing tapped)) Set.empty
+        Spec.assertEqWith s "a blocking Hollow Warrior may tap them too" (Engine.Combat.blockersRequired S.bob attacked) Set.empty
         Spec.assertEqWith s "the Elves may pay for the Marauder" (Engine.Combat.attackersRequired S.alice (cursing (S.addCounter CounterKind.PlusOnePlusOne 1 marauderId fed))) Set.empty
         Spec.assertEqWith s "the Piker attacks whether or not Brainwash is paid" (Engine.Combat.attackersRequired S.alice (S.attach washId bearsId washed)) (Set.singleton pikerId)
       _ -> Spec.assertFailure s "fixture should give alice two creatures"
