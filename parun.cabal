@@ -2665,6 +2665,7 @@ library
     Parun.Engine.Subtype
     Parun.Engine.Summoning
     Parun.Engine.Suspend
+    Parun.Engine.TapRole
     Parun.Engine.Target
     Parun.Engine.TargetRestriction
     Parun.Engine.TextWord

@@ -8,9 +8,11 @@
 -- printing; whether it reads what its source's prevention effect stopped
 -- (CR 615.13), which Parun.Engine.Replacement.choose asks of a waiting ability;
 -- which combined back faces it carries (CR 713.1a), which
--- Parun.Interpreter.chosenFace asks of the reference (CR 201.4e); and whether
+-- Parun.Interpreter.chosenFace asks of the reference (CR 201.4e); whether
 -- it refers to its source's host or its granter (CR 609.7a), which
--- Parun.Engine.Referent asks of an ability going on the stack.
+-- Parun.Engine.Referent asks of an ability going on the stack; and whether it
+-- asks if a permanent is tapped (CR 110.5), which Parun.Engine.TapRole asks of a
+-- board.
 --
 -- One function per type, each matching every constructor POSITIONALLY, so a
 -- new constructor is a missing-pattern error here and a new field an arity
@@ -260,6 +262,12 @@ data Asking r = MkAsking
     -- | A reference, by a filter and not by a slot, to what a spell or ability
     -- targets (CR 115.1), given the filter describing the targets referred to.
     aimed :: Filter.Filter Keyword.Keyword -> r,
+    -- | A read of whether a permanent is tapped (CR 110.5), or declared as an
+    -- attacker this combat (CR 508.1a).
+    status :: r,
+    -- | The same read, asked of the source alone ("as long as this creature is
+    -- untapped").
+    ownStatus :: r,
     -- | What an inline card answers as a meld pair's combined back face (CR
     -- 713.1a), given what it answers as any inline card.
     melded :: r -> r
@@ -283,6 +291,8 @@ combinedBackFaces =
             defending = mempty,
             host = mempty,
             aimed = const mempty,
+            status = mempty,
+            ownStatus = mempty,
             melded = \(inline, backs) -> ([], inline <> backs)
           }
    in snd . foldMap (faceNames asking (\card -> ([card], []))) . Card.faces
@@ -304,6 +314,8 @@ readsPrevention =
             defending = mempty,
             host = mempty,
             aimed = const mempty,
+            status = mempty,
+            ownStatus = mempty,
             melded = id
           }
    in Monoid.getAny
@@ -311,6 +323,12 @@ readsPrevention =
           asking
           (const mempty)
           (grantedAbilityNames asking (const mempty))
+
+-- | The question whose answer is whether a tree asks if a permanent is tapped or
+-- declared as an attacker, one asking it of its source alone answering `own`
+-- (Parun.Engine.TapRole.readsStatus).
+readsStatus :: Bool -> Asking Monoid.Any
+readsStatus own = readsSourceLinks {sourceLinks = mempty, status = Monoid.Any True, ownStatus = Monoid.Any own}
 
 -- | The question whose answer is whether a tree reads what its source's own
 -- effects linked to objects (Parun.Engine.LinkReaders.readsOwnLinks).
@@ -329,6 +347,8 @@ readsSourceLinks =
       defending = mempty,
       host = mempty,
       aimed = const mempty,
+      status = mempty,
+      ownStatus = mempty,
       melded = id
     }
 
@@ -348,6 +368,8 @@ slotReads =
       defending = Set.empty,
       host = Set.empty,
       aimed = const Set.empty,
+      status = mempty,
+      ownStatus = mempty,
       melded = id
     }
 
@@ -389,6 +411,8 @@ describesSpellTargets =
       defending = [],
       host = [],
       aimed = pure,
+      status = mempty,
+      ownStatus = mempty,
       melded = id
     }
 
@@ -424,6 +448,8 @@ readsDefendingPlayer =
             defending = Monoid.Any True,
             host = mempty,
             aimed = const mempty,
+            status = mempty,
+            ownStatus = mempty,
             melded = id
           }
    in Monoid.getAny . Const.getConst . Children.modeChildren (modalVisitors asking (const mempty) (const mempty)) {Children.modalTargetSlot = const (Const.Const mempty)}
@@ -537,7 +563,7 @@ filterNames asking criterion = case criterion of
   -- are the targets the rest of the conjunction describes.
   Filter.And nested ->
     let (targeting, rest) = List.partition isTargetOfCast (foldMap conjuncts nested)
-     in foldMap (const (aimed asking (Filter.And rest) <> slotNames asking Binding.Engine.castSpell)) targeting <> foldMap (filterNames asking) rest
+     in foldMap (const (aimed asking (Filter.And rest) <> slotNames asking Binding.Engine.castSpell)) targeting <> foldMap (if Foldable.any isSource rest then ownNames asking else filterNames asking) rest
   -- The operand may read the enclosing amount as well as a slot.
   Filter.Measures measures -> measuresNames asking measures
   Filter.HasCounters _comparison operand _kind -> operandNames asking operand
@@ -582,6 +608,8 @@ filterNames asking criterion = case criterion of
   Filter.HostOfSubjectHasCardType _cardType -> contextNames asking
   Filter.ControlledByRole PlayerRole.Defending -> defending asking
   Filter.IsHostOfSource -> host asking
+  Filter.IsTapped -> status asking
+  Filter.DeclaredAttackerThisCombat -> status asking
   Filter.HasAttached nested | isSource nested -> host asking <> filterNames asking nested
   Filter.TargetsMatching nested -> aimed asking nested <> filterNames asking nested
   Filter.TargetsOnlyOne nested -> aimed asking (Filter.And []) <> filterNames asking nested
@@ -595,6 +623,14 @@ filterNames asking criterion = case criterion of
             Children.object = \oid -> Const.Const (names asking (== oid))
           }
         criterion
+
+-- filterNames of one conjunct beside another saying the candidate is the source.
+ownNames :: (Monoid r) => Asking r -> Filter.Filter Keyword.Keyword -> r
+ownNames asking criterion = case criterion of
+  Filter.IsTapped -> ownStatus asking
+  Filter.DeclaredAttackerThisCombat -> ownStatus asking
+  Filter.Not nested -> ownNames asking nested
+  _ -> filterNames asking criterion
 
 activatedAbilityNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> ActivatedAbility.ActivatedAbility card ability -> r
 activatedAbilityNames asking onCard onAbility x =
@@ -1445,6 +1481,7 @@ quantityNames asking x =
         Quantity.AgainstLastCardExiledWith _ -> exilePile asking
         Quantity.Convokers -> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
         Quantity.AttackersDeclaredThisTurn _ -> history asking HistoryRead.Attacks
+        Quantity.AttackersDeclaredThisCombat -> status asking
         Quantity.AttackersInTheirLastTurn _ -> history asking HistoryRead.Attacks
         -- Draws and land plays from anywhere read player-keyed tallies naming no
         -- object (TurnRegisters.drawsThisTurn, PastTurn.draws,

@@ -23,14 +23,17 @@ import qualified Parun.CombatEffectSpec as CombatEffectSpec
 import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Extra.Int as Int
 import qualified Parun.Registry as Registry
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatDeclaration as CombatDeclaration
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LeftOut as LeftOut
@@ -38,6 +41,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
+import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Undoing as Undoing
@@ -233,8 +237,89 @@ notedAt pid answer asked = do
   State.put (n', seen <> noted)
   pure reply
 
+-- CR 508.1d beside a tax: the search for a declaration a player can pay for
+-- doesn't tell apart creatures alike in cost, requirements and what they pay
+-- with (Combat.attackKin). Every case but the last is a board that search
+-- never finished on while it did; the last is one where it must.
+taxedCrowdSpec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
+taxedCrowdSpec s registry = Spec.describe s "TaxedCrowd" $ do
+  let several n printing pid gs = Foldable.foldl' (\(oids, g) _ -> let (oid, g1) = S.addPermanent printing pid g in (oids <> [oid], g1)) ([], gs) [1 :: Int .. n]
+      counted oids gs = Foldable.foldl' (flip (S.addCounter CounterKind.PlusOnePlusOne 1)) gs oids
+      cursing curse gs = let (oid, g) = S.addPermanent curse S.alice gs in S.attachTo oid (Recipient.ToPlayer S.alice) g
+      washing brainwash gs oid = let (auraId, g) = S.addPermanent brainwash S.bob gs in S.attach auraId oid g
+      atBob oids = Map.fromList (fmap (\oid -> (oid, AttackTarget.OfPlayer S.bob)) oids)
+  Spec.it s "CR 508.1d each of twelve taxed creatures can attack beside an older one that attacks for free" $ do
+    nils <- S.printingOf s registry "Nils, Discipline Enforcer"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    forest <- S.printingOf s registry "Forest"
+    let (board, mine, _) = S.combatBoardOf (replicate 13 bears) [nils]
+        gs = Foldable.foldl' (flip (Goad.goad S.bob)) (counted (drop 1 mine) (snd (several 6 forest S.alice board))) mine
+    Spec.assertEqWith s "all thirteen" (Combat.couldAttack S.alice gs) (Set.fromList mine)
+  Spec.it s "CR 508.1d the warning names the untaxed creatures of ten beside an Azorius Signet" $ do
+    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    brainwash <- S.printingOf s registry "Brainwash"
+    forest <- S.printingOf s registry "Forest"
+    signet <- S.printingOf s registry "Azorius Signet"
+    let (board, mine, _) = S.combatBoardOf (replicate 10 bears) []
+        landed = snd (several 1 signet S.alice (snd (several 9 forest S.alice board)))
+        gs = Foldable.foldl' (washing brainwash) (cursing curse landed) (take 6 mine)
+    Spec.assertEqWith s "the four without a Brainwash" (Combat.attackersRequired S.alice gs) (Set.fromList (drop 6 mine))
+  Spec.it s "CR 508.1d / 118.3 an attack paid for by the mana of five creatures left home is legal" $ do
+    nils <- S.printingOf s registry "Nils, Discipline Enforcer"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    elves <- S.printingOf s registry "Llanowar Elves"
+    forest <- S.printingOf s registry "Forest"
+    -- Whether bob's Angel is tapped changes nothing here.
+    angel <- S.printingOf s registry "Pristine Angel"
+    let (board, mine, _) = S.combatBoardOf (replicate 5 elves <> replicate 8 bears) [nils, angel]
+        taxed = drop 5 mine
+        landed n = Foldable.foldl' (flip (Goad.goad S.bob)) (counted taxed (snd (several n forest S.alice board))) mine
+        allowed oids = Combat.attackProposalAllowed S.alice (atBob oids)
+    Spec.assertBool s (allowed taxed (landed 3)) "three Forests and five Elves pay for eight"
+    Spec.assertBool s (not (allowed taxed (landed 4))) "a fourth Forest frees an Elf to attack"
+    Spec.assertBool s (allowed (drop 4 mine) (landed 4)) "and then one attacks"
+  Spec.it s "CR 508.1d each of twelve creatures owing a different tax can attack beside two that attack for free" $ do
+    nils <- S.printingOf s registry "Nils, Discipline Enforcer"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    forest <- S.printingOf s registry "Forest"
+    let (board, mine, _) = S.combatBoardOf (replicate 14 bears) [nils]
+        taxing g (oid, n) = S.addCounter CounterKind.PlusOnePlusOne n oid g
+        gs = Foldable.foldl' (flip (Goad.goad S.bob)) (Foldable.foldl' taxing (snd (several 14 forest S.alice board)) (zip (drop 2 mine) [1 ..])) mine
+    Spec.assertEqWith s "all fourteen" (Combat.couldAttack S.alice gs) (Set.fromList mine)
+  Spec.it s "CR 508.1d the warning names the untaxed creatures of thirteen beside an ability that asks what is tapped" $ do
+    -- With Pristine Angel among them, only creatures alike in everything are
+    -- one kind (Parun.Engine.TapRole.readsStatus).
+    curse <- S.printingOf s registry "Curse of the Nightly Hunt"
+    woodlands <- S.printingOf s registry "Flooded Woodlands"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    piker <- S.printingOf s registry "Goblin Piker"
+    angel <- S.printingOf s registry "Pristine Angel"
+    forest <- S.printingOf s registry "Forest"
+    let (board, mine, _) = S.combatBoardOf (angel : replicate 4 piker <> replicate 8 bears) [woodlands]
+        gs = cursing curse (snd (several 4 forest S.alice board))
+    Spec.assertEqWith s "the Angel and the Pikers" (Combat.attackersRequired S.alice gs) (Set.fromList (take 5 mine))
+  Spec.it s "CR 508.1d / 118.3 a creature that could pay for another is not taken for one that could not" $ do
+    -- Each pays by being tapped where the Bears cannot: by its own ability, or
+    -- by Relic of Legends'.
+    nils <- S.printingOf s registry "Nils, Discipline Enforcer"
+    bears <- S.printingOf s registry "Grizzly Bears"
+    elves <- S.printingOf s registry "Llanowar Elves"
+    isamaru <- S.printingOf s registry "Isamaru, Hound of Konda"
+    relic <- S.printingOf s registry "Relic of Legends"
+    signet <- S.printingOf s registry "Azorius Signet"
+    let warned payer more = case S.combatBoardOf [payer, bears, bears] [nils] of
+          (board, mine@[_, free, taxed], _) ->
+            let gs = Foldable.foldl' (flip (Goad.goad S.bob)) (counted [taxed] (more board)) mine
+             in Spec.assertEqWith s "the free Bears alone" (Combat.attackersRequired S.alice gs) (Set.singleton free)
+          _ -> Spec.assertFailure s "fixture should give alice three creatures"
+        beside printing gs = snd (S.addPermanent printing S.alice gs)
+    warned elves (beside signet)
+    warned isamaru (uncurry S.tapObject . S.addPermanent relic S.alice . beside signet)
+
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> Registry.Registry m -> n ()
 spec s registry = Spec.describe s "Parun.Engine.Combat" $ do
   attackCostSpec s registry
   declarationRetrySpec s registry
   blockCostSpec s registry
+  taxedCrowdSpec s registry

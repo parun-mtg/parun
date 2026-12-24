@@ -587,6 +587,8 @@ historyReads =
       Mentions.defending = Set.empty,
       Mentions.host = Set.empty,
       Mentions.aimed = const Set.empty,
+      Mentions.status = Set.empty,
+      Mentions.ownStatus = Set.empty,
       Mentions.melded = id
     }
 
