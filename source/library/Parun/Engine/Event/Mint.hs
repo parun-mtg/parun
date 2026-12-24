@@ -199,6 +199,10 @@ conjure pid card copied dest position = do
 -- Not written where the minted card has those values already: a stamp is one
 -- set of values, and would hide the card's other half or face
 -- (docs/decisions/whether-a-duplicate-of-a-two-sided-card-has-both-sides.md).
+-- What the snapshot leaves out, and what it is of a face-down or prototyped
+-- permanent:
+-- docs/decisions/whether-a-duplicate-keeps-the-originals-perpetual-changes.md,
+-- docs/decisions/what-a-duplicate-of-a-face-down-or-prototyped-permanent-is.md.
 markDuplicate :: ObjectId.ObjectId -> PC.ProjectedCharacteristics -> Game.Type.Game ()
 markDuplicate oid snapshot =
   State.modify' $ \g ->
