@@ -758,11 +758,17 @@ manaRewrites gs =
 
 -- The permanents holding such a row.
 manaReplacers :: GameState.GameState -> Set.Set ObjectId.ObjectId
-manaReplacers gs = Set.fromList $ do
+manaReplacers =
+  replacersWhere $ \effect -> case effect of
+    ReplacementEffect.ManaR {} -> True
+    _ -> False
+
+-- The objects holding a replacement effect of this kind.
+replacersWhere :: (ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool) -> GameState.GameState -> Set.Set ObjectId.ObjectId
+replacersWhere wanted gs = Set.fromList $ do
   (_, (source, _, effect)) <- Projection.replacementsAffecting gs
-  case effect of
-    ReplacementEffect.ManaR {} -> pure source
-    _ -> []
+  Monad.guard (wanted effect)
+  pure source
 
 -- CR 614.1a: a unit a spell or ability `controller` controls adds from `oid`
 -- as it resolves, retyped by the first outcome of the ManaR rows applying:

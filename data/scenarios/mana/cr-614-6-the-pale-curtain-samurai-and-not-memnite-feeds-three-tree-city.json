@@ -1,0 +1,144 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Ashnod's Altar",
+            "label": "altar"
+          },
+          {
+            "card": "Memnite",
+            "label": "memnite"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g1"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g2"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "g3"
+          },
+          {
+            "card": "Samurai of the Pale Curtain",
+            "label": "samurai"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere0"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere1"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere2"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere3"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere4"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere5"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere6"
+          },
+          {
+            "card": "Sphere of Resistance",
+            "label": "sphere7"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Three Tree City",
+            "label": "city"
+          },
+          {
+            "card": "Gurmag Angler",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 614.6 Samurai of the Pale Curtain, not Memnite, is sacrificed to feed Three Tree City so that Gurmag Angler delves the rest",
+  "note": "{B}{B}{B} from three Goblins, {C}{C} for each of the other four creatures and their four cards are the fifteen eight Spheres of Resistance make it cost; feeding the City with Memnite, no Goblin either, exiles a card.",
+  "timeline": [
+    {
+      "do": {
+        "PlayLand": "$city"
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCreatureType",
+          "with": "Goblin"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $altar",
+            "ActivateManaAbility Three Tree City"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
