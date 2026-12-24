@@ -197,6 +197,7 @@ import qualified Parun.Types.DrawR as DrawR
 import qualified Parun.Types.DungeonRoom as DungeonRoom
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.EachCardFromAmong as EachCardFromAmong
+import qualified Parun.Types.EachCardInExiledPile as EachCardInExiledPile
 import qualified Parun.Types.Earthbend as Earthbend
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryAct as EntryAct
@@ -212,6 +213,7 @@ import qualified Parun.Types.ExchangeCardZones as ExchangeCardZones
 import qualified Parun.Types.ExchangeOwnership as ExchangeOwnership
 import qualified Parun.Types.ExchangeValues as ExchangeValues
 import qualified Parun.Types.ExileHaunting as ExileHaunting
+import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.ExtraPhase as ExtraPhase
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
@@ -5739,6 +5741,21 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey) (Printing.card raphael))) "the real Raphael is accepted"
     Spec.assertBool s (not (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey) (Printing.card johann))) "the real Johann is accepted"
     Spec.assertBool s (CardSpec.anyFace (oncePerEffectOffends . CardSpec.survey . planted) (Printing.card johann)) "a static permission budgeted per effect is rejected"
+  -- CR 611.2c, swept over the pool. See grantsOverPile.
+  Spec.it s "CR 611.2c no card grants a play over the cards its pile holds as it resolves" $ do
+    let offenders = fmap fst (filter (Foldable.any (grantsOverPile . CardSpec.surveyedFace) . snd) pool)
+    Spec.assertEqWith s "a play of a card exiled with the source is a CastFrom over its pile" (fmap (S.nameOf . Printing.card) offenders) []
+  -- The REJECTING direction: Chandra's grant over "those exiled cards", restated.
+  Spec.it s "the lint itself catches a play granted over a pile" $ do
+    chandra <- S.printingOf s registry "Chandra, Hope's Beacon"
+    let grants = do
+          face <- NonEmpty.toList (Card.Type.faces (Printing.card chandra))
+          Effect.GrantPlayFromExile grant <- CardSpec.cardAuthoredEffects face
+          pure grant
+        pile = ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False)
+    Spec.assertEqWith s "the real Chandra is accepted" (fmap (overPile . GrantPlayFromExile.ref) grants) [False]
+    Spec.assertBool s (overPile pile) "a grant over the pile is rejected"
+    Spec.assertBool s (overPile (ObjectRef.AllOf (pile NonEmpty.:| fmap GrantPlayFromExile.ref grants))) "and one over the pile among other cards"
   -- CR 611.2a, swept over the pool. See windowOffends.
   Spec.it s "CR 611.2a no card writes a next-turn window where nothing asks whether it began" $ do
     ps <- S.allPrintings s corpus
@@ -6357,6 +6374,24 @@ storedOncePerEffects card =
         Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.CastFrom grant)) -> CastFromZone.limit grant == PermissionLimit.OncePerEffect
         _ -> False
    in Foldable.length (filter stored (CardSpec.cardAuthoredEffects card))
+
+-- CR 611.2c: Effect.GrantPlayFromExile stamps the cards it finds as it
+-- resolves, so "a card exiled with [this object]" written with it misses a card
+-- exiled later. PlayerEffect.CastFrom over PermissionPool.InExiledPile reads the
+-- pile live.
+grantsOverPile :: Face.Face Card.Type.Card -> Bool
+grantsOverPile card =
+  let offends effect = case effect of
+        Effect.GrantPlayFromExile grant -> overPile (GrantPlayFromExile.ref grant)
+        _ -> False
+   in Foldable.any offends (CardSpec.cardAuthoredEffects card)
+
+-- Does this reference name the source's pile, alone or among other cards?
+overPile :: ObjectRef.ObjectRef -> Bool
+overPile ref = case ref of
+  ObjectRef.EachCardInExiledPile _ -> True
+  ObjectRef.AllOf refs -> Foldable.any overPile refs
+  _ -> False
 
 -- CR 607.2h: a trigger on the bearer's own permission (SpellCast.thisWay,
 -- PlaysLand.thisWay) is matched by the permission's source alone, so a second

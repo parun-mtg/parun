@@ -31,26 +31,44 @@
                   {
                     "effects": [
                       {
-                        "type": "GrantPlayFromExile",
+                        "type": "AffectPlayers",
                         "value": {
-                          "alternativeCost": {
-                            "type": "InsteadOfManaCost",
-                            "value": []
-                          },
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "effect": {
+                            "type": "CastFrom",
                             "value": {
-                              "pile": {
-                                "type": "OwnAbilities"
-                              }
+                              "alternativeCost": {
+                                "type": "InsteadOfManaCost",
+                                "value": []
+                              },
+                              "from": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Exile"
+                              },
+                              "limit": "OncePerEffect",
+                              "matching": {
+                                "type": "And",
+                                "value": []
+                              },
+                              "pool": {
+                                "type": "InExiledPile",
+                                "value": {
+                                  "type": "OwnAbilities"
+                                }
+                              },
+                              "verb": "Play"
                             }
                           },
-                          "upTo": {
-                            "type": "Plays",
-                            "value": 1
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
                           }
                         }
                       }

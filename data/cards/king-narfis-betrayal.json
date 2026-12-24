@@ -135,25 +135,40 @@
                   {
                     "effects": [
                       {
-                        "type": "GrantPlayFromExile",
+                        "type": "AffectPlayers",
                         "value": {
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "effect": {
+                            "type": "CastFrom",
                             "value": {
-                              "filter": {
+                              "from": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Exile"
+                              },
+                              "matching": {
                                 "type": "And",
                                 "value": []
                               },
-                              "pile": {
-                                "type": "OwnAbilities"
-                              }
+                              "pool": {
+                                "type": "InExiledPile",
+                                "value": {
+                                  "type": "OwnAbilities"
+                                }
+                              },
+                              "spending": "AnyColor"
                             }
                           },
-                          "spending": "AnyColor",
-                          "verb": "Cast"
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
+                          }
                         }
                       }
                     ]
@@ -187,25 +202,40 @@
                   {
                     "effects": [
                       {
-                        "type": "GrantPlayFromExile",
+                        "type": "AffectPlayers",
                         "value": {
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "effect": {
+                            "type": "CastFrom",
                             "value": {
-                              "filter": {
+                              "from": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Exile"
+                              },
+                              "matching": {
                                 "type": "And",
                                 "value": []
                               },
-                              "pile": {
-                                "type": "OwnAbilities"
-                              }
+                              "pool": {
+                                "type": "InExiledPile",
+                                "value": {
+                                  "type": "OwnAbilities"
+                                }
+                              },
+                              "spending": "AnyColor"
                             }
                           },
-                          "spending": "AnyColor",
-                          "verb": "Cast"
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
+                          }
                         }
                       }
                     ]

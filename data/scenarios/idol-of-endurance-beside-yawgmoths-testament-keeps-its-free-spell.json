@@ -207,8 +207,38 @@
     {
       "do": {
         "Answer": {
-          "prompt": "ChooseHeldPermission",
-          "with": 0
+          "prompt": "ChoosePlayPermission",
+          "with": [
+            "spell of $test",
+            {
+              "from": {
+                "player": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                },
+                "zone": "Exile"
+              },
+              "matching": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "Not",
+                    "value": {
+                      "type": "IsExiledFaceDown"
+                    }
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Owner",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              },
+              "verb": "Play"
+            }
+          ]
         }
       },
       "player": "alice",

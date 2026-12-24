@@ -130,32 +130,44 @@
                     },
                     "effects": [
                       {
-                        "type": "GrantPlayFromExile",
+                        "type": "AffectPlayers",
                         "value": {
-                          "alternativeCost": {
-                            "type": "InsteadOfManaCost",
-                            "value": []
-                          },
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "effect": {
+                            "type": "CastFrom",
                             "value": {
-                              "filter": {
+                              "alternativeCost": {
+                                "type": "InsteadOfManaCost",
+                                "value": []
+                              },
+                              "from": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Exile"
+                              },
+                              "limit": "OncePerEffect",
+                              "matching": {
                                 "type": "And",
                                 "value": []
                               },
-                              "pile": {
-                                "type": "OwnAbilities"
+                              "pool": {
+                                "type": "InExiledPile",
+                                "value": {
+                                  "type": "OwnAbilities"
+                                }
                               }
                             }
                           },
-                          "upTo": {
-                            "type": "Plays",
-                            "value": 1
-                          },
-                          "verb": "Cast"
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
+                          }
                         }
                       }
                     ]

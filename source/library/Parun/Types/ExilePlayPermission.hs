@@ -137,7 +137,7 @@ data ExilePlayPermission = MkExilePlayPermission
     -- Parun.Engine.Cast.followIntoSpell.
     resolution :: Maybe ObjectId.ObjectId,
     -- | CR 601.3e: which spells may be cast under it, judged on the half
-    -- proposed -- Idol of Endurance\'s "a creature spell". Read by
+    -- proposed -- Chandra, Hope\'s Beacon\'s "an instant or sorcery spell". Read by
     -- Parun.Engine.Cast.heldAdmits; a land play asks nothing of it.
     matching :: Filter.Filter Keyword.Keyword
   }

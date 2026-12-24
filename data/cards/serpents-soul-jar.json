@@ -25,32 +25,40 @@
                   {
                     "effects": [
                       {
-                        "type": "GrantPlayFromExile",
+                        "type": "AffectPlayers",
                         "value": {
                           "duration": {
                             "type": "UntilEndOfTurn"
                           },
-                          "matching": {
-                            "type": "HasCardType",
-                            "value": "Creature"
-                          },
-                          "ref": {
-                            "type": "EachCardInExiledPile",
+                          "effect": {
+                            "type": "CastFrom",
                             "value": {
-                              "filter": {
-                                "type": "And",
-                                "value": []
+                              "from": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "AnyPlayer"
+                                },
+                                "zone": "Exile"
                               },
-                              "pile": {
-                                "type": "OwnAbilities"
+                              "limit": "OncePerEffect",
+                              "matching": {
+                                "type": "HasCardType",
+                                "value": "Creature"
+                              },
+                              "pool": {
+                                "type": "InExiledPile",
+                                "value": {
+                                  "type": "OwnAbilities"
+                                }
                               }
                             }
                           },
-                          "upTo": {
-                            "type": "Plays",
-                            "value": 1
-                          },
-                          "verb": "Cast"
+                          "players": {
+                            "type": "Scoped",
+                            "value": {
+                              "type": "You"
+                            }
+                          }
                         }
                       }
                     ]

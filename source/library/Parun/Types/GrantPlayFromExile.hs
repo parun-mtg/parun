@@ -20,6 +20,12 @@ import qualified Parun.Types.TapState as TapState
 -- permission covers, whose it is, how long it lasts, and how its holder may pay
 -- for what they cast under it.
 --
+-- The objects are the ones `ref` names as the effect resolves, "those cards". "A
+-- card exiled with [this object]" reaches cards exiled later too (CR 611.2c) and
+-- is a Parun.Types.CastFromZone over PermissionPool.InExiledPile;
+-- Parun.EffectLintSpec's "CR 611.2c no card grants a play over the cards its
+-- pile holds as it resolves" keeps the two apart.
+--
 -- `spending` is CR 118.14's "and mana of any type can be spent to cast that
 -- spell", printed on Dire Fleet Daredevil beside the permission itself. It rides
 -- the grant rather than the card being exiled, which is rule 118.14's own
@@ -82,9 +88,9 @@ data GrantPlayFromExile = MkGrantPlayFromExile
     keywords :: [Keyword.Keyword],
     -- | CR 601.3: where the covered cards must lie to be granted.
     zone :: GrantZone.GrantZone,
-    -- | CR 601.3e: which spells may be cast under it -- Idol of Endurance\'s
-    -- "you may cast a creature spell from among cards exiled with this
-    -- artifact" -- where `ref` names the cards. Matches everything where the
+    -- | CR 601.3e: which spells may be cast under it -- Chandra, Hope\'s
+    -- Beacon\'s "you may cast an instant or sorcery spell from among those
+    -- exiled cards" -- where `ref` names the cards. Matches everything where the
     -- card says no quality of the spell.
     matching :: Filter.Filter Keyword.Keyword
   }
