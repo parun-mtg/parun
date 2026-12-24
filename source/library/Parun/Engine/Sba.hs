@@ -1230,7 +1230,7 @@ checkOnce instead = do
   -- CR 104.2a/800.4a: the losers whose loss stood leave together (CR 704.3).
   -- Departure.leaveAll is monadic for CR 800.4a's fourth clause, which is why
   -- this is a statement rather than another binding in the `let`.
-  thenExile <- Departure.leaveAll departing
+  thenExile <- Departure.leaveAll (Just gs) departing
   departed <- State.get
   let -- CR 704.5d and CR 704.5e: the objects the rules say cease to exist outside
       -- a zone of their own -- a token anywhere but the battlefield, a copy of a

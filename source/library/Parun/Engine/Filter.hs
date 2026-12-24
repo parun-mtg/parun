@@ -2285,6 +2285,14 @@ data Context = MkContext
     -- and cleared for an AtMost limit, which skips a number its object lacks
     -- (Drain Life); False in contextFor below.
     zeroMissingPowerToughness :: Bool,
+    -- | CR 800.4i: a count over what one specific player who has left the game
+    -- controls or holds reads what they had just before leaving
+    -- (Parun.Engine.Count.departedHoldings). Set where a one-shot effect or CR
+    -- 603.4's "if" reads (Resolve.Slots.effectContext, Event.Trigger.triggerFrame,
+    -- Stack.interveningStillHolds); unset, a continuous effect's or a state
+    -- trigger's context, which reads the board as it is
+    -- (docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md).
+    recallsDeparted :: Bool,
     -- | CR 601.2i: what a quantity read on the board the source spell became
     -- cast on, for Parun.Engine.Quantity's AsCast arm. Filled lazily by
     -- Parun.Engine.Projection.framedWith; 0 in contextFor below, which frames no
@@ -2367,7 +2375,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), who has each designation (CR 726.3, 727.3), its draft notes (CR
@@ -3045,6 +3053,22 @@ requiredHosts context filter_ = case filter_ of
   Filter.IsAttachedTo anchor -> anchoredHosts context anchor
   _ -> Set.empty
 
+-- CR 800.4i: the specific players this filter names as a candidate's holder,
+-- never a relation's group. An atom under a Not names nobody: what it admits is
+-- somebody else's. NamedBySource is a regression fence: only continuous effects,
+-- state triggers and an entry replacement count what a chosen player controls.
+--
+-- Unprinted: a departed bound object's controller (ControllerRelatesToBound),
+-- whom a count names only through a target, illegal once it has left with them.
+namedHolders :: Context -> Filter.Filter keyword -> Set.Set PlayerId.PlayerId
+namedHolders context filter_ = case filter_ of
+  Filter.And filters -> foldMap (namedHolders context) filters
+  Filter.Or filters -> foldMap (namedHolders context) filters
+  Filter.HeldByBound _ slot -> Map.findWithDefault Set.empty slot (slotPlayers context)
+  Filter.HeldBy _ (ControllerRelation.NamedBySource which) -> Map.findWithDefault Set.empty which (sourcePlayers context)
+  Filter.ControlledByRole PlayerRole.Defending -> Set.fromList (defendingPlayers context)
+  _ -> Set.empty
+
 -- The objects attachedAnchored compares a candidate's host with. Its Nothing
 -- arms name none, and nor does a slot nobody filled.
 anchoredHosts :: Context -> Anchor.Anchor nested -> Set.Set ObjectId.ObjectId
@@ -3300,8 +3324,9 @@ matches context view predicate = case predicate of
   -- or HeldBy of a player the filter cannot read" rejects either.
   --
   -- A NamedBySource player who has left the game holds nothing now, CR 800.4a
-  -- having removed their permanents
-  -- (docs/decisions/what-call-to-arms-counts-once-its-chosen-player-leaves.md).
+  -- having removed their permanents, but in a context that recalls them
+  -- (recallsDeparted;
+  -- docs/decisions/what-call-to-arms-counts-once-its-chosen-player-leaves.md).
   Filter.HeldBy holder rel -> case (heldBy holder view, rel) of
     (Nothing, _) -> False
     (Just h, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p h) (perspective context)

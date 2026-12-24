@@ -611,6 +611,7 @@ blankSnapshots :: Snapshots.Snapshots GameState.GameState
 blankSnapshots =
   Snapshots.MkSnapshots
     { Snapshots.lastKnown = Map.empty,
+      Snapshots.departedHoldings = Map.empty,
       Snapshots.stackArchive = Map.empty,
       Snapshots.battlefieldWhenTriggered = Map.empty,
       Snapshots.boardAfterEvent = Map.empty,

@@ -4390,7 +4390,9 @@ triggerFrame live pending =
         -- creature is red" asks the source's CR 303.4b host and Tablet of the
         -- Guilds' "the chosen colors" its CR 607.2d choices. Stack's CR 608.2a
         -- re-check builds the same record so the two checks cannot disagree.
-        (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs}
+        -- Its recallsDeparted is a regression fence here: no card's trigger event
+        -- finds the player its clause asks about already gone.
+        (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs, Filter.recallsDeparted = True}
       )
 
 -- CR 603.2 / 120.1: a damage trigger's amount ("deals 4 or more damage",
