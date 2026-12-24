@@ -39,9 +39,11 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Static as Static
+import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.StaticAbility as StaticAbility
 
 -- | Static abilities and rules, each change of each apart.
@@ -73,7 +75,7 @@ keyword = written . canonical . Codec.encode Codec.Keyword.codec
 said :: Ability.Ability -> Value.Value
 said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
-   in canonical $ case a of
+   in canonical . slotted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
@@ -89,6 +91,32 @@ said a =
         Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
         Ability.Costing r -> Codec.encode Codec.CostReduction.codec r
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
+
+-- | An ability with the slots its own instructions put cards in named by their
+-- order, the names meaning nothing, and one no other words read left out.
+slotted :: Value.Value -> Value.Value
+slotted value =
+  let within v = case v of
+        Value.Array (Array.MkArray vs) -> v : Foldable.concatMap within vs
+        Value.Object (Object.MkObject ps) -> v : Foldable.concatMap (\(Pair.MkPair _ x) -> within x) ps
+        _ -> [v]
+      every = within value
+      slotOf v = do
+        t <- tagOf v
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone"])
+        slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
+        Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
+        Just (t, slot)
+      bound = Maybe.mapMaybe slotOf every
+      -- A look has a slot whether or not anything reads it.
+      idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == 1
+      names = zip (ListUtils.nubOrdOn written (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
+      renamed v = case v of
+        Value.String _ -> Maybe.fromMaybe v (lookup v names)
+        Value.Array (Array.MkArray vs) -> Value.array (fmap renamed vs)
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (renamed x)) (filter (\(Pair.MkPair k x) -> not (String.unwrap k == Text.pack "slot" && idle x && Foldable.elem x (fmap snd bound))) ps)))
+        _ -> v
+   in renamed value
 
 -- | The equivalences 'said' applies, innermost first. Everything here goes
 -- unchecked, so each is two ways to write one thing, never two things.
@@ -255,15 +283,19 @@ unheld v =
         Just vs -> settled [("type", Value.string "And"), ("value", Value.array (List.delete mine vs))]
         Nothing -> v
 
--- | Clauses holding nothing but effects as one clause, where no other clause
+-- | Clauses in a row holding nothing but effects as one clause, where no clause
 -- looks back at one by its place.
 joined :: (String, Value.Value) -> (String, Value.Value)
 joined (name, v) = case v of
   Value.Array (Array.MkArray vs)
     | name == "clauses",
       Just clauses <- traverse fields vs,
-      Foldable.all ((== ["effects"]) . fmap fst) clauses ->
-        (name, Value.array [object [("effects", Value.array (Foldable.concatMap (Foldable.concatMap (elements . snd)) clauses))]])
+      Foldable.all (Foldable.all ((\key -> Foldable.elem key ["effects", "condition", "optionality"]) . fst)) clauses ->
+        let run cs = case List.span ((== ["effects"]) . fmap fst) cs of
+              ([], []) -> []
+              ([], c : rest) -> object c : run rest
+              (plain, rest) -> object [("effects", Value.array (Foldable.concatMap (Foldable.concatMap (elements . snd)) plain))] : run rest
+         in (name, Value.array (run clauses))
   _ -> (name, v)
 
 elements :: Value.Value -> [Value.Value]

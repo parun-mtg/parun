@@ -99,26 +99,10 @@
                           },
                           "zone": "Library"
                         }
-                      }
-                    ],
-                    "ifTaken": {
-                      "type": "AnyTaken",
-                      "value": [
-                        0
-                      ]
-                    }
-                  },
-                  {
-                    "effects": [
+                      },
                       {
                         "type": "MoveToZone",
                         "value": {
-                          "placement": {
-                            "type": "ArrangedBy",
-                            "value": {
-                              "position": "Bottom"
-                            }
-                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "looked"
