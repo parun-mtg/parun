@@ -23,6 +23,7 @@ import qualified Parun.Codec.FullText as FullText
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
+import qualified Parun.Codec.KeywordHolders as KeywordHolders
 import qualified Parun.Codec.LentKeyword as LentKeyword
 import qualified Parun.Codec.LethalDamage as LethalDamage
 import qualified Parun.Codec.ModifyPowerToughness as ModifyPowerToughness
@@ -38,7 +39,6 @@ import qualified Parun.Codec.Supertype as Supertype
 import qualified Parun.Codec.TapCount as TapCount
 import qualified Parun.Codec.TapKeyword as TapKeyword
 import qualified Parun.Codec.TargetSlot as TargetSlot
-import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Arm as Arm
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -78,7 +78,7 @@ codec abilityCodec =
         Fields.object $
           (,,)
             <$> Fields.required "keyword" (KeywordDesignator.codec Keyword.codec) (\(d, _, _) -> d)
-            <*> Fields.required "zone" Zone.codec (\(_, z, _) -> z)
+            <*> Fields.required "from" KeywordHolders.codec (\(_, h, _) -> h)
             <*> Fields.required "among" (Filter.codec Keyword.codec) (\(_, _, f) -> f)
       -- Optional is the unmarked value, every printed "you may", so a card says
       -- nothing unless it means Outmaneuver's forced form.
@@ -111,7 +111,7 @@ codec abilityCodec =
           Arm.payload "LoseEnchant" TargetSlot.codec Modification.LoseEnchant (\x -> case x of Modification.LoseEnchant y -> Just y; _ -> Nothing),
           Arm.payload "GainCastingPermission" CastingPermission.codec Modification.GainCastingPermission (\x -> case x of Modification.GainCastingPermission y -> Just y; _ -> Nothing),
           Arm.payload "GainAbilitiesOfSource" (Common.set Keyword.codec) Modification.GainAbilitiesOfSource (\x -> case x of Modification.GainAbilitiesOfSource y -> Just y; _ -> Nothing),
-          Arm.payload "GainKeywordsAmong" keywordsAmong (\(d, z, f) -> Modification.GainKeywordsAmong d z f) (\x -> case x of Modification.GainKeywordsAmong d z f -> Just (d, z, f); _ -> Nothing),
+          Arm.payload "GainKeywordsAmong" keywordsAmong (\(d, h, f) -> Modification.GainKeywordsAmong d h f) (\x -> case x of Modification.GainKeywordsAmong d h f -> Just (d, h, f); _ -> Nothing),
           Arm.payload "GainCardAbilities" CardAbilities.codec Modification.GainCardAbilities (\x -> case x of Modification.GainCardAbilities y -> Just y; _ -> Nothing),
           Arm.payload "GainLentKeyword" LentKeyword.codec Modification.GainLentKeyword (\x -> case x of Modification.GainLentKeyword y -> Just y; _ -> Nothing),
           Arm.payload "GainAbilitiesOfStickers" (Filter.codec Keyword.codec) Modification.GainAbilitiesOfStickers (\x -> case x of Modification.GainAbilitiesOfStickers y -> Just y; _ -> Nothing),

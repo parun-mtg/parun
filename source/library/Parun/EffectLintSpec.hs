@@ -6697,6 +6697,7 @@ exilePileTags =
       "AgainstLastCardExiledWith",
       "CardsExiledWithSource",
       "EachCardInExiledPile",
+      "EverExiledWithSource",
       "ExiledCard",
       "InExiledPile",
       "InPile",

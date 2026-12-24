@@ -48,7 +48,6 @@ import qualified Parun.Engine.Plane as Plane
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Prepare as Prepare
 import qualified Parun.Engine.Projection as Projection
-import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Replacement as Replacement
@@ -331,8 +330,8 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
   Common.bindObjects resolving mSlot minted
 
 -- CR 111.3 / 603.1: `card` with the triggered abilities of each of `lenders`
--- written onto every face, as its copiable values list them, with the delayed
--- abilities they arm (Projection.lentTriggersOf). A keyword's triggered
+-- written onto every face, as it has them where it is (CR 613.1f), with the
+-- delayed abilities they arm (Projection.lentTriggersOf). A keyword's triggered
 -- abilities (CR 702.1) are among them, and its other abilities are not. The
 -- scenario
 -- the-book-of-vile-darkness-s-vecna-has-prowess-from-a-swiftspear-exiled-as-an-eye
@@ -348,10 +347,14 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
 -- the-book-of-vile-darkness-s-vecna-has-modular-from-an-arcbound-worker-exiled-as-an-eye
 -- proves it: CR 702.1d asks for "a [keyword] ability", which modular's
 -- triggered one is (CR 702.43a).
+--
+-- The scenario
+-- patriars-humiliation/cr-613-1f-vecna-gains-nothing-of-a-humiliated-eye-of-vecna
+-- proves that a perpetual loss, which follows the card into exile, is read.
 withLentTriggers :: GameState.GameState -> [ObjectId.ObjectId] -> Card.Type.Card -> Card.Type.Card
 withLentTriggers gs lenders card =
   let lent lender =
-        let pc = Projection.copiableCharacteristics lender gs
+        let pc = Projection.project lender gs
          in ( Projection.lentTriggersOf lender pc,
               fmap (\(k, n) -> LentKeyword.MkLentKeyword k n (Binding.acquiredFrom lender Nothing) True []) (filter (\(k, n) -> not (Foldable.null (Keyword.abilitiesFor k n))) (Map.toAscList (PC.keywords pc)))
             )

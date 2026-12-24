@@ -24,6 +24,7 @@ import qualified Parun.Types.FullText as FullText
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LethalDamage as LethalDamage
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
@@ -39,7 +40,6 @@ import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.TapCount as TapCount
 import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TargetSlot as TargetSlot
-import qualified Parun.Types.Zone as Zone
 
 -- | The open-half continuous-effect vocabulary: continuous-effect
 -- specifications, classified by layer, distinct from Effect. Within the RULES
@@ -173,9 +173,9 @@ data Modification ability
     -- granted. Parun.KeywordTriggerSpec's Backup group proves both halves.
     GainAbilitiesOfSource (Set.Set Keyword.Keyword)
   | -- | layer 6, CR 613.1f / 702.1c: this object gains every keyword the
-    -- designator names that an object in the Zone the Filter matches has
-    -- (Concerted Effort's "the same is true for landwalk, protection").
-    GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) Zone.Zone (Filter.Filter Keyword.Keyword)
+    -- designator names that one of the objects named, and matched by the
+    -- Filter, has (Concerted Effort's "the same is true for landwalk, protection").
+    GainKeywordsAmong (KeywordDesignator.KeywordDesignator Keyword.Keyword) KeywordHolders.KeywordHolders (Filter.Filter Keyword.Keyword)
   | -- | layer 6, CR 613.1f: this object has each activated ability of each
     -- card the payload names, in exile (Locus of Enlightenment, Mairsil, the
     -- Pretender) or atop a library (Conspicuous Snoop), each carrying the

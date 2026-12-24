@@ -72,13 +72,16 @@
                                   }
                                 ]
                               },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
+                              },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Flying"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -126,14 +129,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "FirstStrike"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -181,14 +187,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "DoubleStrike"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -236,14 +245,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Deathtouch"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -291,12 +303,15 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfFamily",
                                 "value": "Hexproof"
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -344,14 +359,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Indestructible"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -399,14 +417,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Lifelink"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -454,14 +475,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Menace"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -509,14 +533,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Reach"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -564,12 +591,15 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfFamily",
                                 "value": "Trample"
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {
@@ -617,14 +647,17 @@
                                     }
                                   }
                                 ]
+                              },
+                              "from": {
+                                "type": "InZone",
+                                "value": "Graveyard"
                               },
                               "keyword": {
                                 "type": "OfKeyword",
                                 "value": {
                                   "type": "Vigilance"
                                 }
-                              },
-                              "zone": "Graveyard"
+                              }
                             }
                           },
                           "ref": {

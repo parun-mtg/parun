@@ -400,3 +400,4 @@ exist and on an entry the index misses.
 - [A special action that spends its own card is reversed](a-special-action-that-spends-its-own-card-is-reversed.md)
 - [Whether Promise of Loyalty spares a creature that can't take its counter](whether-promise-of-loyalty-spares-a-creature-that-cant-take-its-counter.md)
 - [Whether a player who can't draw may choose to draw zero cards](whether-a-player-who-cant-draw-may-choose-to-draw-zero-cards.md)
+- [Whether Soulflayer keeps the keywords of a card that has left exile](whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md)

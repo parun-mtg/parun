@@ -224,6 +224,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layer as Layer
@@ -5512,12 +5513,13 @@ bindEarthbentLand resolving land gs =
 --
 -- CR 608.2h: a lend of bound objects (LentCards.Bound) freezes the same way,
 -- its lenders the objects the resolution's slots name that its Filter
--- matches, each read for its copiable values where it is or as it last
+-- matches, each read for the abilities it has where it is or had as it last
 -- existed, a spell as the card it was before it was cast (Game.castCardOf):
--- Havengul Lich's rulings give it "the card as it existed in the graveyard
+-- Havengul Lich's ruling gives it "the card as it existed in the graveyard
 -- while that card is still a spell on the stack", so an Adventure cast lends
--- the creature's abilities (CR 716.4). The havengul-lich-* scenarios prove it,
--- a spell countered first included.
+-- the creature's abilities (CR 716.4) and a card Yixlid Jailer stripped lends
+-- none (CR 613.1f). The havengul-lich-* scenarios prove it, a spell countered
+-- first included.
 --
 -- CR 603.7 / 613.1f: each lent ability's arms carry the delayed ability their
 -- name means to the lender (Projection.carryingDelayed), so the receiver arms
@@ -5531,11 +5533,11 @@ bindEarthbentLand resolving land gs =
 -- of card data.
 expandGrant :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> [Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)]
 expandGrant legal resolving controller source gs modification = case modification of
-  Modification.GainKeywordsAmong designator zone among ->
-    let holders = case zone of
-          Zone.Battlefield -> Slots.battlefieldMatching legal resolving controller source gs among
-          _ -> Slots.matchingFromAmong legal resolving controller source gs among (Projection.keywordHolders zone gs)
-        found = foldMap (\oid -> Map.keysSet (Projection.keywordsOf oid gs)) holders
+  Modification.GainKeywordsAmong designator from among ->
+    let holders = case from of
+          KeywordHolders.InZone Zone.Battlefield -> Slots.battlefieldMatching legal resolving controller source gs among
+          _ -> Slots.matchingFromAmong legal resolving controller source gs among (Projection.keywordHolders from source gs)
+        found = foldMap (\oid -> Map.keysSet (PC.keywords (Projection.projectWithLastKnown Map.empty oid gs))) holders
      in fmap Modification.GainKeyword (filter (Keyword.designates designator) (Set.toAscList found))
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics source gs) (Binding.placedSourceCopyOf (Slots.slotBindings resolving gs)))
@@ -5560,7 +5562,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
   Modification.GainCardAbilities (CardAbilities.MkCardAbilities from among _ only loyalty extra)
     | Projection.freezesLend from ->
         let (lenders, lenderOf) = case from of
-              LentCards.Bound -> (Slots.matchingFromAmong legal resolving controller source gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)))), \oid -> Projection.textBoxSeed (Game.castCardOf oid gs) gs)
+              LentCards.Bound -> (Slots.matchingFromAmong legal resolving controller source gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)))), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
               _ -> (Slots.battlefieldMatching legal resolving controller source gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
             withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
