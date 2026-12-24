@@ -11,8 +11,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- on: is a spell or ability resolving, whose cause the payment's events keep?
 --
 -- A cost paid under CR 601.2h -- while a spell is being cast or, through CR
--- 602.2b, an ability activated -- causes nothing, and neither does CR 508.1j's
--- or CR 509.1f's combat toll. A cost paid under CR 118.12, as the spell or
+-- 602.2b, an ability activated -- causes nothing but life changes and draws
+-- (Parun.Engine.Cost.payingToward), and CR 508.1j's or CR 509.1f's combat toll
+-- causes nothing. A cost paid under CR 118.12, as the spell or
 -- ability RESOLVES, keeps the resolving object's cause, though it is still a
 -- cost and no effect
 -- (docs/decisions/whether-a-cost-paid-on-resolution-is-an-effect.md).

@@ -15,7 +15,6 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Extra.Integer as Integer
-import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -25,7 +24,6 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Scratch as Scratch
 
 -- The GameEvent for a gain or loss recorded next, stamped with whether the log
 -- holds an earlier one of the player's in that direction. Stamped here because the
@@ -36,8 +34,8 @@ import qualified Parun.Types.Scratch as Scratch
 -- log's clearing at turn handoff makes it "of the turn".
 --
 -- A loss carries its cause (Parun.Types.LifeLossCause); a gain carries none.
--- Either carries the spell or ability causing it (CR 609.1, lifeCause),
--- which Firesong and Sunspeaker's "a white instant or sorcery spell causes you
+-- Either carries the spell or ability causing it (CR 609.1,
+-- Game.gainOrDrawCause), which Firesong and Sunspeaker's "a white instant or sorcery spell causes you
 -- to gain life" reads, the instruction's gain (CR 119.3) and a lifelink
 -- source's (CR 120.3f) alike.
 lifeLost :: LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> GameEvent.GameEvent
@@ -49,20 +47,7 @@ lifeGained = lifeChanged LifeDirection.Gained Nothing
 
 lifeChanged :: LifeDirection.LifeDirection -> Maybe LifeLossCause.LifeLossCause -> PlayerId.PlayerId -> Natural.Type.Natural -> GameState.GameState -> GameEvent.GameEvent
 lifeChanged direction cause pid amount gs =
-  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = lifeCause gs})
-
--- CR 609.1 / 614.1a: the cause of a life gain or loss being made: the spell or
--- ability whose effect is being performed (Scratch.causing), or for one a
--- replacement's queued effects make, the cause of the event they substitute for
--- (Scratch.substituting), so The Darkness Crystal's gain in place of a death
--- Wrath of God causes is Wrath of God's. See
--- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
-lifeCause :: GameState.GameState -> Maybe Cause.Cause
-lifeCause gs =
-  let scratch = GameState.scratch gs
-   in case Scratch.causing scratch of
-        Just causing | Just replaced <- Map.lookup (Cause.source causing) (Scratch.substituting scratch) -> Just replaced
-        causing -> causing
+  lifeChangeEvent direction (LifeChange.MkLifeChange {LifeChange.player = pid, LifeChange.amount = amount, LifeChange.first = firstLifeChange direction pid (Turn.eventsThisTurn gs), LifeChange.cause = cause, LifeChange.causedBy = Game.gainOrDrawCause gs})
 
 lifeChangeEvent :: LifeDirection.LifeDirection -> LifeChange.LifeChange -> GameEvent.GameEvent
 lifeChangeEvent direction = case direction of

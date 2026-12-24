@@ -51,6 +51,11 @@ data Scratch = MkScratch
     -- record as their cause. Nothing outside one, and inside a cost's payment outside a
     -- resolution (Parun.Engine.Cost.payComponent).
     causing :: !(Maybe Cause.Cause),
+    -- | CR 601.2h / 602.2b: the spell or ability whose cost is being paid
+    -- (Event.payingFor), which `causing` leaves out and a life change or draw
+    -- in its cost takes as its cause (Parun.Engine.Game.gainOrDrawCause). Nothing
+    -- outside such a payment.
+    payingFor :: !(Maybe Cause.Cause),
     -- | CR 701.8a / 701.21a: the permanent whose destruction or sacrifice is
     -- moving it, and which of the two (Parun.Engine.Event.Core.removing), which
     -- Moved.removal records. Nothing outside one.
@@ -215,8 +220,8 @@ data Scratch = MkScratch
     -- | CR 609.1 / 614.1a: keyed to the source of the replacement whose queued
     -- effects are running (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), the cause of the event they substitute for
-    -- (PendingReplacementEffect.replaced), which a life gain or loss they make
-    -- takes (Parun.Engine.Event.Life.lifeCause). Empty outside such a drain.
+    -- (PendingReplacementEffect.replaced), which a life gain, loss or draw they
+    -- make takes (Parun.Engine.Game.gainOrDrawCause). Empty outside such a drain.
     substituting :: !(Map.Map ObjectId.ObjectId Cause.Cause),
     -- | CR 614.5: while a replacement's queued effects run (Parun.Engine.Resolve.Effect's
     -- runDamageRewriteEffect), the rows that had their opportunity at the event
