@@ -139,6 +139,7 @@ import qualified Parun.Types.ChosenCardInGraveyard as ChosenCardInGraveyard
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cloak as Cloak
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorWording as ColorWording
@@ -239,6 +240,7 @@ import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.IfTaken as IfTaken
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
@@ -3789,16 +3791,26 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       [[False], [True]]
   -- CR 608.2h / 107.3i: one X read by two instructions is worked out once, by a
   -- BindAmount ahead of both, since the first may change what the second would
-  -- count (the scenarios titled "CR 608.2h: ... X is one number"). Champion of
-  -- Dusk, its number counted by each again, is the rejecting side.
-  Spec.it s "no clause counts one number of the board for two of its instructions" $ do
-    let effectsOf = fmap (Foldable.toList . Clause.effects) . Foldable.concatMap (Foldable.toList . Mode.clauses) . Foldable.concatMap (Foldable.toList . Modal.modes) . CardSpec.faceModals
-        offends clauses = not (Foldable.all (Foldable.null . SharedAmount.recounted) clauses)
+  -- count (the scenarios titled "CR 608.2h: ... X is one number"). An "if you
+  -- do" clause is read with the clause it names (Bebop, Skull & Crossbones).
+  -- Champion of Dusk, Savanti Romero and Bebop, each number counted by each
+  -- instruction again, are the rejecting side.
+  Spec.it s "no sentence counts one number of the board for two of its instructions" $ do
+    let named clause = case Clause.ifTaken clause of
+          Just (IfTaken.AnyTaken indices) -> Foldable.toList indices
+          _ -> []
+        together clauses clause = Foldable.concatMap (Foldable.toList . Clause.effects) (Maybe.mapMaybe (\index -> Seq.lookup (Natural.toIntSaturating (ClauseIndex.unwrap index)) clauses) (named clause) <> [clause])
+        effectsOf = Foldable.concatMap (\mode -> fmap (together (Mode.clauses mode)) (Foldable.toList (Mode.clauses mode))) . Foldable.concatMap (Foldable.toList . Modal.modes) . CardSpec.faceModals
+        offends sentences = not (Foldable.all (Foldable.null . SharedAmount.recounted) sentences)
         offenders = fmap fst (filter (Foldable.any (offends . effectsOf . CardSpec.surveyedFace) . snd) pool)
+        counting :: (Eq card, Eq ability) => [[Effect.Effect card ability]] -> [[Effect.Effect card ability]]
+        counting = fmap (\effects -> maybe effects snd (SharedAmount.unbind effects))
+        countingSlot :: [[Effect.Effect card ability]] -> [[Effect.Effect card ability]]
+        countingSlot = fmap (fmap (SharedAmount.replacing (Quantity.Type.InSlot (SlotName.MkSlotName (Text.pack "counters"))) Quantity.Type.ObjectCountersOfAnyKind))
     Spec.assertEqWith s "a number two instructions read is bound once" (fmap (S.nameOf . Printing.card) offenders) []
-    champion <- fmap (effectsOf . S.combinedFace) (S.printingOf s registry "Champion of Dusk")
-    let doctored = fmap (\effects -> maybe effects snd (SharedAmount.unbind effects)) champion
-    Spec.assertEqWith s "Champion of Dusk is refused exactly when each instruction counts" (fmap offends [champion, doctored]) [False, True]
+    Foldable.for_ [("Champion of Dusk", counting), ("Savanti Romero, Time's Exile", counting), ("Bebop, Skull & Crossbones", countingSlot)] $ \(name, doctor) -> do
+      sentences <- fmap (effectsOf . S.combinedFace) (S.printingOf s registry name)
+      Spec.assertEqWith s (name <> " is refused exactly when each instruction counts") (fmap offends [sentences, doctor sentences]) [False, True]
   -- Unprinted: a pay-gated ForEachNumber whose gate reads the loop's number.
   -- Parun.Engine.Resolve.Effect.numberOffers binds no number while it offers,
   -- so such a gate would read none. Delaying Shield keeps the sweep from being

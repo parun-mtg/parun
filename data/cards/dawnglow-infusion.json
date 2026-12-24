@@ -26,29 +26,6 @@
           {
             "clauses": [
               {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "ManaSpent",
-                      "value": {
-                        "type": "OfType",
-                        "value": {
-                          "manaType": {
-                            "type": "Colored",
-                            "value": "Green"
-                          },
-                          "portion": "TotalCost"
-                        }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
                 "effects": [
                   {
                     "type": "GainLife",
@@ -58,48 +35,66 @@
                         "value": "You"
                       },
                       "quantity": {
-                        "type": "InSlot",
-                        "value": "X"
-                      }
-                    }
-                  }
-                ]
-              },
-              {
-                "condition": {
-                  "type": "Compares",
-                  "value": {
-                    "comparison": "AtLeast",
-                    "measured": {
-                      "type": "ManaSpent",
-                      "value": {
-                        "type": "OfType",
+                        "type": "Times",
                         "value": {
-                          "manaType": {
-                            "type": "Colored",
-                            "value": "White"
+                          "factor": {
+                            "type": "InSlot",
+                            "value": "X"
                           },
-                          "portion": "TotalCost"
+                          "quantity": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "ManaSpent",
+                                    "value": {
+                                      "type": "OfType",
+                                      "value": {
+                                        "manaType": {
+                                          "type": "Colored",
+                                          "value": "Green"
+                                        },
+                                        "portion": "TotalCost"
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "AtMost",
+                                "value": {
+                                  "limits": [
+                                    {
+                                      "type": "Literal",
+                                      "value": 1
+                                    }
+                                  ],
+                                  "quantity": {
+                                    "type": "ManaSpent",
+                                    "value": {
+                                      "type": "OfType",
+                                      "value": {
+                                        "manaType": {
+                                          "type": "Colored",
+                                          "value": "White"
+                                        },
+                                        "portion": "TotalCost"
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
                         }
-                      }
-                    },
-                    "threshold": {
-                      "type": "Literal",
-                      "value": 1
-                    }
-                  }
-                },
-                "effects": [
-                  {
-                    "type": "GainLife",
-                    "value": {
-                      "player": {
-                        "type": "Relative",
-                        "value": "You"
-                      },
-                      "quantity": {
-                        "type": "InSlot",
-                        "value": "X"
                       }
                     }
                   }

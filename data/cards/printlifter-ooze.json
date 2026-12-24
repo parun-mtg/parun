@@ -147,12 +147,6 @@
                                             "holder": "Controller",
                                             "relation": "You"
                                           }
-                                        },
-                                        {
-                                          "type": "Not",
-                                          "value": {
-                                            "type": "IsSource"
-                                          }
                                         }
                                       ]
                                     },

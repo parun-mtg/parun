@@ -73,6 +73,8 @@ standing quantity = case quantity of
     _ -> False
   Quantity.Devotion _ -> True
   Quantity.LifeTotal _ -> True
+  Quantity.ObjectCounters _ -> True
+  Quantity.ObjectCountersOfAnyKind -> True
   Quantity.PartySize _ -> True
   Quantity.PlayerCounters _ -> True
   Quantity.Speed _ -> True

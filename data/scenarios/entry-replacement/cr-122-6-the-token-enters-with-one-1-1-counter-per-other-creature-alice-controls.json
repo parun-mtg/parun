@@ -87,7 +87,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 122.6 the token enters with one +1/+1 counter per OTHER creature alice controls",
+  "description": "CR 122.6 the token enters with one +1/+1 counter per creature alice controls other than the token",
   "final": [
     {
       "Count": {
@@ -99,7 +99,7 @@
     },
     {
       "Counters": {
-        "count": 3,
+        "count": 4,
         "kind": {
           "type": "PlusOnePlusOne"
         },
@@ -109,12 +109,12 @@
     {
       "PowerToughness": {
         "object": "Ooze Token",
-        "power": 3,
-        "toughness": 3
+        "power": 4,
+        "toughness": 4
       }
     }
   ],
-  "note": "Printlifter Ooze's trigger makes a 0/0 Ooze token that enters with X +1/+1 counters, X the other creatures alice controls (CR 107.3c): the face-down Ainok and her two Goblin Pikers, so three. Not the Ooze itself (4), not the token (4), not bob's two (5), not only the permanent turned up (1). A dropped rider would leave a 0/0 that dies (CR 704.5f).",
+  "note": "Printlifter Ooze's trigger makes a 0/0 Ooze token that enters with X +1/+1 counters, X the other creatures alice controls (CR 107.3c): the Ainok turned up, her two Goblin Pikers and Printlifter Ooze itself, so four (docs/decisions/what-printlifter-oozes-other-creatures-are-other-than.md). Not only those other than Printlifter Ooze (3), not the token too (5), not bob's two (6), not only the permanent turned up (1). A dropped rider would leave a 0/0 that dies (CR 704.5f).",
   "timeline": [
     {
       "do": {
