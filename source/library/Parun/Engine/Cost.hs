@@ -207,6 +207,7 @@ import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostChange as KeywordCostChange
 import qualified Parun.Types.KeywordCostPart as KeywordCostPart
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeLoss as LifeLoss
@@ -309,6 +310,7 @@ import qualified Parun.Types.TapKeyword as TapKeyword
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
+import qualified Parun.Types.TappedToPay as TappedToPay
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Threshold as Threshold
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
@@ -2346,6 +2348,19 @@ paidSplits paid (rest, onX) =
    in if Foldable.any isConfined (ManaCost.unwrap onX)
         then [(ManaCost.MkManaCost others, ManaCost.MkManaCost confined)]
         else fmap unconfined [Natural.minusSaturating (generic onX) substituted .. min (generic onX) (generic paid)]
+
+-- CR 601.2h / 602.2b: record that each of these permanents was tapped to pay a
+-- cost of `source`, once for each keyword the cost belongs to, each as it
+-- stands once the payment is made (CR 608.2i).
+recordTapsToPay :: ObjectId.ObjectId -> [Maybe KeywordFamily.KeywordFamily] -> Set.Set ObjectId.ObjectId -> Game.Type.Game ()
+recordTapsToPay source keywords permanents = do
+  gs <- State.get
+  let gathered = Projection.gather gs
+      paidTaps = do
+        keyword <- keywords
+        permanent <- Set.toAscList permanents
+        pure (GameEvent.TappedToPay TappedToPay.MkTappedToPay {TappedToPay.permanent = permanent, TappedToPay.source = source, TappedToPay.keyword = keyword, TappedToPay.snapshot = Projection.objectSnapshotFrom gathered permanent gs})
+  Monad.unless (Foldable.null paidTaps) (Event.simultaneously (Foldable.traverse_ (State.modify' . Event.recordEvent) paidTaps))
 
 -- CR 107.3 / 601.2h: Object.manaSpentOnX for `oid`, once its payment has
 -- settled -- the share of what it records as spent that paid the `onX` half of
