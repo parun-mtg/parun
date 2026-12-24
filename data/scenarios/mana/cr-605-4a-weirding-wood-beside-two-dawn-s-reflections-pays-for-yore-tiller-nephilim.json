@@ -1,0 +1,72 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest",
+            "ready": true
+          },
+          {
+            "attached": "forest",
+            "card": "Weirding Wood",
+            "ready": true
+          },
+          {
+            "attached": "forest",
+            "card": "Dawn's Reflection",
+            "ready": true
+          },
+          {
+            "attached": "forest",
+            "card": "Dawn's Reflection",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Yore-Tiller Nephilim",
+            "label": "spell"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 605.4a a Forest under Weirding Wood and two Dawn's Reflections pays for Yore-Tiller Nephilim",
+  "note": "Weirding Wood's two mana are one color, the Dawn's Reflections' four any colors.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "Cast $spell",
+            "ActivateManaAbility $forest"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
