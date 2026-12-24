@@ -1416,6 +1416,27 @@ matchesAt :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoic
 matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event =
   anyTriggerReads event && armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you cond event
 
+-- The context a condition's filters are read in, framed off the game `g`: the
+-- bearer, its choices (`frozen` for a delayed ability's) and the slots
+-- `bindings` holds.
+conditionContext :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> Filter.Context
+conditionContext bindings frozen g bearer you = Projection.framedByBindings g bindings (maybe (Projection.framedBy bearer g) (\choices -> Projection.framedWith choices bearer g) frozen (Filter.contextIn g (Just you) (Just bearer)))
+
+-- CR 603.2: the targets of the spell cast or copied that one of these filters
+-- matches, read off the game the event left as the SpellCast arm below reads
+-- them.
+spellTargetsMatching :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> EventGroup.EventGroup -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> GameEvent.GameEvent -> [Filter.Type.Filter Keyword.Type.Keyword] -> Set.Set Recipient.Recipient
+spellTargetsMatching bindings frozen group gs bearer you event described =
+  let atEvent = gameAfter group gs
+      matched link controller spell =
+        let context = leftPile atEvent bearer link spell (conditionContext bindings frozen atEvent bearer you)
+            admitted view = Foldable.any (Filter.matches context view) described
+         in Map.keysSet (Map.filter admitted (Filter.targetViews (Projection.viewOfSpell controller spell atEvent)))
+   in case event of
+        GameEvent.SpellCast cast -> matched (SpellWasCast.exiledWith cast) (SpellWasCast.player cast) (SpellWasCast.spell cast)
+        GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy) -> matched Nothing copier copy
+        _ -> Set.empty
+
 -- The arm for this condition, which reads the event it watches and falls through
 -- on the rest. Past anyTriggerReads, so only matchesAt calls it.
 armMatches :: Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe SourceChoices.SourceChoices -> Map.Map ObjectId.ObjectId (BattlefieldCandidate.BattlefieldCandidate PC.ProjectedCharacteristics) -> GameState.GameState -> Maybe GameState.GameState -> [LoggedEvent.LoggedEvent] -> GameState.GameState -> ObjectId.ObjectId -> PlayerId.PlayerId -> TriggerCondition.TriggerCondition -> GameEvent.GameEvent -> Bool
@@ -1437,7 +1458,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- bearerContext framed off another game, `atEvent` for an arm whose pools
       -- (Filter.Context.battlefieldViews, graveyardViews) CR 603.2 reads as the
       -- event happened.
-      contextOn g = Projection.framedByBindings g bindings (maybe (Projection.framedBy bearer g) (\choices -> Projection.framedWith choices bearer g) frozen (Filter.contextIn g (Just you) (Just bearer)))
+      contextOn g = conditionContext bindings frozen g bearer you
       -- CR 102.1: the seats a TurnScope.PlayersTurn names, read from the bearer.
       scopeNamed = namedIn bearerContext
       namedIn context = Count.scopePlayers (Projection.viewWithLastKnownAnywhere gs) context gs

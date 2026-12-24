@@ -10,7 +10,10 @@
   condition included, so words there refer as words in the effect do. "With a
   single target" (Spinerock Tyrant) and "targets only a single creature"
   (Leyline of Resonance) refer to that target likewise. Guttersnipe, which
-  mentions no target, refers to none, and heroic's "a spell that targets this
+  mentions no target, refers to none. A condition refers only to the targets it
+  describes, as the ability triggers: Graduation Day's "a creature" is not the
+  artifact the same spell targets, and neither is one of Storm, Windrider's
+  "those creatures". Heroic's "a spell that targets this
   creature" refers to its own creature alone.
 - **Rejected**: Only what the effect mentions: Stab Wound's "enchanted
   creature's controller", in its condition alone, already refers to the
@@ -18,5 +21,7 @@
 - **Site**: `Parun.Engine.Referent.spellTargetsReferredTo`, whose comment cites
   this entry. Proved by the scenarios
   `cr-609-7a-a-cast-trigger-refers-to-the-spells-targets-only-if-its-text-does`
-  and its `--control` files.
-- **Issue**: #15671.
+  and its `--control` files, and
+  `cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-condition-describes`
+  and its siblings.
+- **Issue**: #15671, #15687.

@@ -121,6 +121,7 @@ import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FacedDilemma as FacedDilemma
+import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
@@ -129,6 +130,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.HeldBoard as HeldBoard
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
+import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -1629,8 +1631,9 @@ slotsRead delayed ability =
 --     names: Haunting Wind's "that artifact", not Burning-Tree Shaman.
 --   - an Enters one's Binding.attachedHost: Claustrophobia taps the enchanted
 --     creature, Angelic Gift never mentions it.
---   - a SpellCast one's Binding.castSpellTargets
---     (Referent.spellTargetsReferredTo).
+--   - a SpellCast one's Binding.castSpellTargets, narrowed to the targets its
+--     filter describes where it refers to those alone
+--     (Referent.spellTargetsReferredTo); `matching` answers which they are.
 --
 -- Another condition's slot is the object it watched (a damaged permanent, CR
 -- 603.2c's batch key), the arrival its event IS (CR 603.6) or the permanent an
@@ -1652,8 +1655,8 @@ slotsRead delayed ability =
 -- and, for a delayed trigger,
 -- cr-609-7a-a-delayed-dies-trigger-refers-to-the-graveyard-card-only-if-it-returns-it
 -- prove it.
-arrivalsIfRead :: Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName binding -> Map.Map SlotName.SlotName binding
-arrivalsIfRead delayed ability bindings =
+arrivalsIfRead :: ([Filter.Type.Filter Keyword.Type.Keyword] -> Set.Set Recipient.Recipient) -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+arrivalsIfRead matching delayed ability bindings =
   let unnamed slot condition = case condition of
         TriggerCondition.Leaves {} -> slot == Binding.became || slot == Binding.departedCard
         TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
@@ -1671,11 +1674,16 @@ arrivalsIfRead delayed ability bindings =
           [ (Binding.became, ifNamed Binding.became),
             (Binding.departedCard, ifNamed Binding.departedCard),
             (Binding.attachedHost, Referent.hostReferredTo delayed (Right ability)),
-            (Binding.castSpellTargets, Referent.spellTargetsReferredTo delayed ability)
+            (Binding.castSpellTargets, Foldable.all (not . Foldable.null) described)
           ]
-        Monad.guard (Map.member slot bindings && unnamed slot (TriggeredAbility.condition ability) && not referredTo)
+        Monad.guard (droppable slot && not referredTo)
         pure slot
-   in Map.withoutKeys bindings (Set.fromList unread)
+      droppable slot = Map.member slot bindings && unnamed slot (TriggeredAbility.condition ability)
+      described = Referent.spellTargetsReferredTo delayed ability
+      narrow = case described of
+        Just filters@(_ : _) | droppable Binding.castSpellTargets -> Binding.setCastSpellTargets (matching filters)
+        _ -> id
+   in narrow (Map.withoutKeys bindings (Set.fromList unread))
 
 -- CR 805.4d: the players a step beginning triggers this ability once each for,
 -- or Nothing where it triggers once. An ability that reads CR 603.2b's "that
@@ -2818,7 +2826,7 @@ eventTriggersGiven scope standing events gs =
             -- CR 400.7d: an ability of a permanent may read what costs were
             -- paid for the spell it was, so the bearer's record rides on every
             -- ability it triggers, as what it devoured does (bearerRecord).
-            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing
+            pend back (cond, ab) = PendingTrigger.MkPendingTrigger (TriggerSource.OfObject oid) (controllerFor back) ab (Map.unions [bearerRecord gs oid ab, arrivalsIfRead (Match.spellTargetsMatching bindings Nothing (LoggedEvent.group logged) gs oid (controllerFor back) event) (declared back) ab (Event.Binding.eventBindingsOver board (Match.gameAfter (LoggedEvent.group logged) gs) gs (Map.lookup oid becameInGraveyard) becameInPublicZone oid (controllerFor back) cond event), hostIfReferredTo (declared back) (readAgainst back) oid ab]) Nothing (Just (logged :| [])) (EventGroup.next (LoggedEvent.group logged)) (copiesIn (fmap snd abilities) ab) (declared back) Nothing
             -- CR 603.2d: a permanent entering may make an ability of a
             -- permanent trigger additional times (Yarok, the Desecrated),
             -- whichever side of the move its condition names
@@ -4223,7 +4231,7 @@ delayedMatches grouped gs =
           -- floor wherever eventBindings reads that table.
           ( case LoggedEvent.event logged of
               GameEvent.StepBegan _ -> Map.union (DelayedTrigger.bindings entry) (eventSlots entry logged)
-              _ -> Map.union (arrivalsIfRead (DelayedTrigger.delayed entry) (DelayedTrigger.ability entry) (eventSlots entry logged)) (DelayedTrigger.bindings entry)
+              _ -> Map.union (arrivalsIfRead (Match.spellTargetsMatching (DelayedTrigger.bindings entry) (Just (DelayedTrigger.choices entry)) (LoggedEvent.group logged) gs (DelayedTrigger.source entry) (DelayedTrigger.controller entry) (LoggedEvent.event logged)) (DelayedTrigger.delayed entry) (DelayedTrigger.ability entry) (eventSlots entry logged)) (DelayedTrigger.bindings entry)
           )
           -- CR 603.7a: what tells the ability this becomes apart from one its
           -- source simply has, once it is on the stack.
