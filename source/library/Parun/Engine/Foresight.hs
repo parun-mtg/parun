@@ -5,6 +5,10 @@
 -- outcome their choices allow is followed, up to what public information rules
 -- out (docs/decisions/what-a-land-could-produce-by-its-own-resolutions-choices.md).
 -- Parun.Engine.Production reads the mana off each; nothing here changes a game.
+--
+-- Not implemented: an object that a cost, a target or the triggering event
+-- settles, where a type or an "if" reads it: the card Klothys, God of Destiny
+-- exiles, Charmed Pendant's milled one (#15411).
 module Parun.Engine.Foresight where
 
 import qualified Data.Containers.ListUtils as ListUtils
