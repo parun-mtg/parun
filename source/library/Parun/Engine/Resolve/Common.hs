@@ -691,7 +691,8 @@ readsOneBoard effect = case effect of
 -- aura/cr-303-4f-retether-returns-rancor-beside-tattoo-ward and
 -- entry-restriction/cr-614-17a-show-and-tell-puts-a-land-in-beside-worms-of-the-earth.
 --
--- A loss or gain of life, a loss of the game or a placement of counters is pooled instead
+-- A loss or gain of life, a loss of the game, a placement of counters or an
+-- attachment is pooled instead
 -- (poolFor), and made for every member as the pass ends.
 onOneBoard :: Settle.Settle -> Effect.Effect card ability -> Game.Type.Game a -> Game.Type.Game a
 onOneBoard settle effect act = case poolFor effect of
@@ -733,6 +734,9 @@ poolFor effect = case effect of
   Effect.DealDamage damage | Foldable.all Maybe.isNothing [DealDamage.tally damage, DealDamage.damaged damage, DealDamage.excessTally damage] -> Just (LoopPool.Damage Seq.empty)
   Effect.PutCounters put | Maybe.isNothing (PutCounters.slot put), Maybe.isNothing (PutCounters.totalAtMost put) -> Just (LoopPool.Counters Seq.empty)
   Effect.LoseGame {} -> Just (LoopPool.Losers Set.empty)
+  Effect.AttachAll {} -> Just (LoopPool.Attachments Seq.empty)
+  Effect.AttachBound {} -> Just (LoopPool.Attachments Seq.empty)
+  Effect.AttachTarget {} -> Just (LoopPool.Attachments Seq.empty)
   _ -> Nothing
 
 -- CR 608.2f: does a loop's pass over this instruction come out the same in any
@@ -748,10 +752,13 @@ orderless effect =
         ObjectRef.HostOfBound {} -> True
         ObjectRef.Players {} -> True
         _ -> False
-      asksKind = case effect of
+      asks = case effect of
         Effect.PutCounters put -> not (Foldable.all (Foldable.null . PutCountersPart.alternatives) (PutCounters.parts put))
+        -- Each part's destination may be a choice (CR 608.2d).
+        Effect.AttachAll {} -> True
+        Effect.AttachTarget {} -> True
         _ -> False
-   in Maybe.isJust (poolFor effect) && not asksKind && Foldable.all swept (Slots.effectObjectRefs effect)
+   in Maybe.isJust (poolFor effect) && not asks && Foldable.all swept (Slots.effectObjectRefs effect)
 
 -- Run `act` with `pool` open, then `settling` over what it put there, with the
 -- pool closed again.
@@ -786,6 +793,7 @@ settlePool settle deal pool = case pool of
         placements = Maybe.mapMaybe (\oid -> fmap ((,) oid) (Map.lookup oid summed)) (ListUtils.nubOrd (fmap fst (Foldable.toList shares)))
     Monad.unless (Foldable.null placements) . Monad.void . Event.simultaneously $ Event.putSharesTogether Nothing placements
   LoopPool.Losers losers -> loseGameTogether losers
+  LoopPool.Attachments moves -> attachTogether (Foldable.toList moves)
 
 -- CR 104.3e / 104.4a: these players lose the game at once, leaving in APNAP
 -- order (CR 608.2f).
@@ -1251,19 +1259,35 @@ askedChooser resolving source controller legal ref = do
     (_, [named]) -> Players.answering controller source named
     _ -> pure Nothing
 
--- CR 701.3a for several movers going to their destinations together. CR 613.7m:
--- they take CR 701.3c's stamps in APNAP order, each seat choosing its own, asked
--- before the fold that mints them, as turnPermanentsOver asks -- and only of the
--- movers the move will restamp, since Event.attach refuses the rest (CR 701.3b).
+-- CR 701.3a for several movers going to their destinations together. A loop's
+-- wait for its pass to end (poolFor), so every member's pick is made before
+-- anything moves. A mover named for several destinations goes to the one its
+-- controller picks (CR 301.5c / 303.4d). The scenario
+-- reckless-crew-attaches-an-equipment-picked-twice-to-one-dwarf-and-sacrifices-neither
+-- proves both.
+--
+-- CR 608.2f: every move is judged on the board before the first, as
+-- aura/cr-303-4j-bruna-gathers-an-aura-beside-tattoo-ward proves.
+--
+-- CR 613.7m: they take CR 701.3c's stamps in APNAP order, each seat choosing its
+-- own, asked before the fold that mints them, as turnPermanentsOver asks -- and
+-- only of the movers the move will restamp (CR 701.3b).
 -- data/scenarios/restamp's "orders Auras attached together" pair (Glamer
 -- Spinners) proves the order.
 attachTogether :: [(ObjectId.ObjectId, Recipient.Recipient)] -> Game.Type.Game ()
 attachTogether moves = do
   gs <- State.get
-  let restamped (mover, recipient) = Maybe.isJust (Attach.moveFor Attach.attachmentFor mover recipient gs)
-      (moving, staying) = List.partition restamped moves
-  ordered <- Restamp.order (fmap fst moving)
-  Foldable.for_ (Maybe.mapMaybe (\mover -> Foldable.find ((== mover) . fst) moving) ordered <> staying) (uncurry Event.attach)
+  case Scratch.loopPool (GameState.scratch gs) of
+    Just (LoopPool.Attachments earlier) -> State.modify' (setPool (Just (LoopPool.Attachments (earlier <> Seq.fromList moves))))
+    _ -> do
+      settled <- Traversable.for (ListUtils.nubOrd (fmap fst moves)) $ \mover ->
+        case ListUtils.nubOrd (fmap snd (filter ((== mover) . fst) moves)) of
+          [only] -> pure (Just (mover, only))
+          several -> fmap ((,) mover . Recipient.ToObject) <$> Attach.arbitrate mover (Maybe.mapMaybe Recipient.objectOf several)
+      let judged mover recipient _ = Attach.attachmentFor mover recipient gs
+          moving = filter (\(mover, recipient) -> Maybe.isJust (Attach.moveFor judged mover recipient gs)) (Maybe.catMaybes settled)
+      ordered <- Restamp.order (fmap fst moving)
+      Foldable.for_ (Maybe.mapMaybe (\mover -> Foldable.find ((== mover) . fst) moving) ordered) (uncurry (Event.attachVia judged))
 
 -- | Which members of a bound group a "from among them" choice offers.
 data Members
