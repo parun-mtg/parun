@@ -46,8 +46,8 @@ discardIsPrinted entered
   | not (EnteredZone.discarded entered) || (EnteredZone.to entered == Zone.Type.Graveyard && EnteredZone.window entered == EntryWindow.Type.ThisTurn) = Right entered
   | otherwise = Left (Text.pack "EnteredZone: discarded beside a zone other than Graveyard or a window other than ThisTurn is unprinted and not supported")
 
--- Parun.Engine.Interchangeable.alike rests on this: it leaves such an arrival
--- uncompared.
+-- Parun.Engine.Interchangeable.alike rests on this: it leaves a hand's
+-- SinceOwnLastTurn arrival uncompared.
 handIsPrinted :: EnteredZone.EnteredZone -> Either Text.Text EnteredZone.EnteredZone
 handIsPrinted entered
   | EnteredZone.to entered /= Zone.Type.Hand || EnteredZone.window entered == EntryWindow.Type.ThisTurn = Right entered

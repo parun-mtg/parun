@@ -337,14 +337,12 @@ alike pcs stamps gs x y =
               Filter.Engine.actedThisTurn view,
               -- Paired: the tuple is at its Eq instance's width.
               (Filter.Engine.arrivalThisTurn view, Filter.Engine.enteredUnderThisTurn view, Filter.Engine.discardedThisTurn view),
-              -- Less a hand's: a card reads only what reached a hand this turn
-              -- (Quicksilver Servitor), which arrivalThisTurn above compares, and
-              -- Parun.Codec.EnteredZone refuses any other window. The scenario
+              -- The first less a hand's: a card reads only what reached a hand this
+              -- turn (Quicksilver Servitor), which arrivalThisTurn above compares,
+              -- and Parun.Codec.EnteredZone refuses any other window. The scenario
               -- cr-400-7-guides-drawn-on-different-earlier-turns-are-one-source-offered
-              -- (data/scenarios/mana-source/) proves it, and its --control that
-              -- one drawn this turn is its own offer.
-              let beyondHand moved = MovedBetween.to moved /= Zone.Hand
-               in (Map.filter beyondHand (Filter.Engine.arrivalSinceOwnLastTurn view), Monad.mfilter beyondHand (Filter.Engine.arrivalThisCombat view)),
+              -- (data/scenarios/mana-source/) proves it.
+              (Map.filter ((/= Zone.Hand) . MovedBetween.to) (Filter.Engine.arrivalSinceOwnLastTurn view), Filter.Engine.arrivalThisCombat view),
               Filter.Engine.actedOnThisTurn view,
               Filter.Engine.convokedThisTurn view,
               Filter.Engine.tappedToPayThisTurn view,
