@@ -28,7 +28,7 @@ import qualified Parun.Types.Settle as Settle
 -- several, sacrificeInBatch for a batch nested in a larger event, and
 -- sacrificeIn is the shared body.
 sacrifice :: Settle.Settle -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-sacrifice settle pid oid = Core.sacrificeIn settle SacrificeCause.Ordinary Nothing [(pid, oid)]
+sacrifice settle pid oid = Monad.void $ Core.sacrificeIn settle SacrificeCause.Ordinary Nothing [(pid, oid)]
 
 -- sacrificeAll for a batch that is one PART of a larger simultaneous event, whose
 -- board is `asOf`. destroyInBatch's door one funnel over, and CR 704.3's
@@ -36,7 +36,7 @@ sacrifice settle pid oid = Core.sacrificeIn settle SacrificeCause.Ordinary Nothi
 -- Saga sacrifices stand on the board the pass began in, so a replacement effect
 -- belonging to a Saga the same pass is sacrificing still applies to the rest.
 sacrificeInBatch :: Settle.Settle -> GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game ()
-sacrificeInBatch settle asOf = Core.sacrificeIn settle SacrificeCause.Ordinary (Just asOf)
+sacrificeInBatch settle asOf = Monad.void . Core.sacrificeIn settle SacrificeCause.Ordinary (Just asOf)
 
 -- CR 121.1, one card at a time per CR 121.2, with CR 614's say first (CR 121.6).
 -- An empty library records the failed draw, which CR 704.5b makes a loss at the

@@ -4331,8 +4331,9 @@ conjuredName card = Face.name (NonEmpty.head (Card.Type.faces card))
 clauseIsImpossible :: Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
 clauseIsImpossible = clauseIsImpossibleBarring (const False)
 
--- clauseIsImpossible for one seat a "may" is put to, read with that seat alone
--- as its accepter. Where the seat has left the game, whoever answers for it (CR
+-- clauseIsImpossible for one seat a choice is put to, read with that seat alone
+-- bound at `asSlot`: Binding.mayPlayers for a "may"'s accepter,
+-- Binding.facingPlayers for an either-or's chooser. Where the seat has left the game, whoever answers for it (CR
 -- 800.4g) can't choose what only it could do -- its own draw, search or token --
 -- so an instruction for the departed to carry out is impossible too: the
 -- departure scenario
@@ -4340,9 +4341,9 @@ clauseIsImpossible = clauseIsImpossibleBarring (const False)
 --
 -- Not a tap, which falls to the controller
 -- (docs/decisions/whether-another-player-may-choose-a-departed-players-tap.md).
-clauseIsImpossibleFor :: PlayerId.PlayerId -> Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-clauseIsImpossibleFor seat asked resolving source controller legal gs =
-  let accepting = Map.insert Binding.mayPlayers (Set.singleton (Recipient.ToPlayer seat)) legal
+clauseIsImpossibleFor :: SlotName.SlotName -> PlayerId.PlayerId -> Feasibility.Feasibility -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> GameState.GameState -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
+clauseIsImpossibleFor asSlot seat asked resolving source controller legal gs =
+  let accepting = Map.insert asSlot (Set.singleton (Recipient.ToPlayer seat)) legal
       departed pid = Foldable.notElem pid (Game.stillPlaying gs)
       doers effect = case effect of
         Effect.Tap _ -> []
@@ -5107,7 +5108,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- the pool here exactly as it does in the executing arm, and the amount is read
         -- per victim there too. Parun.ResolveSpec's "CR 608.2d Giant Opportunity's
         -- sacrifice of two Foods is not offered with one Food" proves the count.
-        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _) ->
+        Effect.PlayerSacrifices (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _ _) ->
           let victims = playersWho viewOf context gs who (Slots.playerRefPlayers legal resolving source controller gs players)
               poolOf victim f = Set.fromList (causable CausedAct.Sacrifice victim resolving source controller gs (Replacement.sacrificeCandidates (Filter.perspective context) (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)) victim (Just source) f gs))
               tooFewToGive victim = case evaluateForRecipient viewOf context gs resolving source victim quantity of
@@ -5645,6 +5646,42 @@ bindSlot holder slot target = overHolderBindings holder (Map.insert slot (Bindin
 -- `target`, where bindSlot's SINGLE object lands.
 bindObjectsSlot :: ObjectId.ObjectId -> SlotName.SlotName -> Seq.Seq ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 bindObjectsSlot holder slot targets = overHolderBindings holder (Map.insert slot (Binding.toObjects targets))
+
+-- What a destruction or an edict "put into a graveyard this way", bound for a
+-- later effect to name, off the funnel's pairs (Event.destroyReturning,
+-- Event.sacrificeAllReturning); Destroy's and PlayerSacrifices' `buried`. Bound
+-- onto `resolving` and as a GROUP, which is where and how MoveToZone binds its
+-- own arrivals (CR 400.7j) and the only shape every reader of a slot an
+-- instruction defines can see: slotGroup reads live GameState unconditionally,
+-- where a single binding would have to survive `chosen`.
+--
+-- Read off the board AFTER the funnel rather than off the funnel's answer,
+-- because the answer names the incarnation and not where it ended up: a CR 614
+-- replacement may send the permanent to exile instead (Rest in Peace), and then
+-- nothing was put into a graveyard this way. A cancelled move (CR 616.1) has no
+-- incarnation at all and is already Nothing.
+--
+-- A token is bound too: CR 701.8a and CR 701.21a move it to a graveyard, where
+-- only CR 111.7's state-based action ends it. A reader saying "card" is kept
+-- from it by CR 111.8, which refuses the token the move Come Back Wrong asks
+-- (data/scenarios/board-effect's CR 111.6 case), or by Filter.IsCard
+-- (Eumidian Wastewaker's count).
+--
+-- Nothing is bound when nothing arrives, MoveToZone's rule: no slot names an
+-- empty set, so the later clause finds an unbound slot and does nothing. What
+-- arrived is not tested here: "if a CREATURE card is put into a graveyard this
+-- way" is the reader's filter, on the card as it is there (CR 109.2a, 400.7;
+-- data/scenarios/come-back-wrong-leaves-a-destroyed-mutavault-in-its-owners-graveyard.json).
+--
+-- EVERY arrival of each permanent, not just the first: CR 713.8c gives an
+-- effect that finds what a melded permanent becomes both cards, and CR 713.8e
+-- counts a melded permanent as two CARDS put into a graveyard where Destroy's
+-- `slot` counts it as one OBJECT destroyed.
+bindBuried :: ObjectId.ObjectId -> SlotName.SlotName -> [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)] -> Game.Type.Game ()
+bindBuried resolving slot moved = do
+  after <- State.get
+  let arrivals = Foldable.concatMap (filter (\oid -> isInAGraveyard oid after) . Foldable.toList . snd) moved
+  Monad.unless (Foldable.null arrivals) (State.modify' (bindObjectsSlot resolving slot (Seq.fromList arrivals)))
 
 -- CR 701.21a: the permanents the sacrifice funnel SACRIFICED between two states
 -- of one resolution, under their battlefield ids, in log order -- never what an
@@ -6878,11 +6915,17 @@ announces gate effects =
   PayGate.branch gate == PayBranch.IfNotPaid
     && PayGate.grouping gate == PayerGrouping.Severally
     && PayGate.obligation gate == PayObligation.Optional
-    && case effects of
-      [Effect.PlayerSacrifices {}] -> True
-      [Effect.Discard {}] -> True
-      [effect] -> Children.choosesOnly effect
-      _ -> False
+    && choosesAhead effects
+
+-- CR 101.4: are these instructions one whose own player's choices can be made
+-- before it is performed? A gate's "unless" (`announces`) and the branch of an
+-- either-or (Resolve.chosenBranch) both ask it.
+choosesAhead :: [Effect.Effect card ability] -> Bool
+choosesAhead effects = case effects of
+  [Effect.PlayerSacrifices {}] -> True
+  [Effect.Discard {}] -> True
+  [effect] -> Children.choosesOnly effect
+  _ -> False
 
 -- What `effects`, an offer's consequence, is to that offer; `alone` False where
 -- it runs beside others and so after the payments. `looped` offers are a loop's.

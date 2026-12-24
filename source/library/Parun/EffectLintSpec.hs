@@ -326,6 +326,7 @@ import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerRole as PlayerRole
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.PlayersWho as PlayersWho
@@ -7028,6 +7029,8 @@ boundPlurally effect = case effect of
   -- ever the singular shape -- not even for "destroy target creature".
   Effect.Destroy (Destroy.MkDestroy _ _ _ mBuried mPermanents) ->
     Maybe.maybeToList mBuried <> foldMap (pure . Resolve.destroyedPermanentsSlot) mPermanents
+  -- The edict's, bound the same way.
+  Effect.PlayerSacrifices edict -> Maybe.maybeToList (PlayerSacrifices.buried edict)
   -- CR 705's per-owner coins: Parun.Engine.Resolve's FlipCoin arm binds
   -- either side's owners as a group however few, the destruction's shape.
   Effect.FlipCoin flipCoin | Maybe.isJust (FlipCoin.each flipCoin) -> FlipCoin.slot flipCoin : Maybe.maybeToList (FlipCoin.misses flipCoin)

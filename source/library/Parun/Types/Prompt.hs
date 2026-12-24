@@ -1154,12 +1154,13 @@ data Prompt r where
   -- one seat at a time, its answer performed before the next seat is asked
   -- (Parun.Engine.Resolve.villainousPass). Not ChooseModes, which CR 700.2 fixes
   -- at cast. The Seq is the branches the choosers before this one already
-  -- announced (CR 101.4b). The Bool offers "neither" (Nothing) where every
+  -- announced, each with the objects a later player knows they chose for it (CR
+  -- 101.4b). The Bool offers "neither" (Nothing) where every
   -- branch carries a decline of its own (CR 603.5, CR 118.12), so the one
   -- answer settles all three outcomes (Parun.Engine.Resolve.chosenBranch). The
   -- Recipient is the member a choice made per member is for (CR 608.2f,
   -- Parun.Types.OrElse.forEach).
-  ChooseClause :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> Maybe Recipient.Recipient -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Bool -> Seq.Seq (PlayerId.PlayerId, Maybe ClauseIndex.ClauseIndex) -> Prompt (Maybe ClauseIndex.ClauseIndex)
+  ChooseClause :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ModeIndex.ModeIndex -> Maybe Recipient.Recipient -> NonEmpty.NonEmpty ClauseIndex.ClauseIndex -> Bool -> Seq.Seq (PlayerId.PlayerId, Maybe ClauseIndex.ClauseIndex, Set.Set ObjectId.ObjectId) -> Prompt (Maybe ClauseIndex.ClauseIndex)
   -- | CR 608.2g: whether the player casts the card a resolving effect allows
   -- them to (CR 310.12b), the CardName being the half CR 712.8a puts on the
   -- stack and the Facing how it is cast (CR 708.4); never elided, and not raised

@@ -6355,6 +6355,7 @@ annihilator n =
               []
               (keywordCount n)
               Nothing
+              Nothing
               CardSelection.ByChoice
           )
    in Mint.trigger (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) (Seq.singleton effect)

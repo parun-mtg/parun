@@ -1613,7 +1613,7 @@ apply settle batch applied batchPrevented candidate event =
                 -- the spell that put it there -- so Tamiyo, Collector of Tales
                 -- stops none of it. See
                 -- docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md.
-                Caused.causedBy (Caused.candidateCause candidate) (sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen)))
+                Caused.causedBy (Caused.candidateCause candidate) (Monad.void (sacrificeIn settle cause Nothing (fmap ((,) controller) (Set.toAscList chosen))))
                 -- Recorded on the entering permanent BEFORE the counters, and
                 -- unconditionally, so a card that reads the sacrifice rather than
                 -- spending it on counters has it (Wood Elemental).
@@ -6582,7 +6582,13 @@ becameAttached subject host = do
 -- sacrificing player a fact about each member: an edict's batch spans seats, and
 -- the rule's "a permanent they don't control" is asked of each pair.
 sacrificeAll :: Settle.Settle -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game ()
-sacrificeAll settle = sacrificeIn settle SacrificeCause.Ordinary Nothing
+sacrificeAll settle = Monad.void . sacrificeAllReturning settle
+
+-- sacrificeAll, answering destroyReturning's pairs: each permanent it actually
+-- sacrificed, under its battlefield id, with the incarnations its move minted
+-- (CR 400.7), for a caller that names what was put into a graveyard this way.
+sacrificeAllReturning :: Settle.Settle -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
+sacrificeAllReturning settle = sacrificeIn settle SacrificeCause.Ordinary Nothing
 
 -- The shared body. Two readers of a board, split the way destroyIn splits its
 -- three:
@@ -6625,7 +6631,7 @@ sacrificeAll settle = sacrificeIn settle SacrificeCause.Ordinary Nothing
 -- The whole body is ONE event, destroyIn's bracket for destroyIn's reason: CR
 -- 608.2f makes an action taken on multiple objects simultaneous, and every caller
 -- hands a batch one instruction or one CR 704.3 pass named.
-sacrificeIn :: Settle.Settle -> SacrificeCause.SacrificeCause -> Maybe GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game ()
+sacrificeIn :: Settle.Settle -> SacrificeCause.SacrificeCause -> Maybe GameState.GameState -> [(PlayerId.PlayerId, ObjectId.ObjectId)] -> Game.Type.Game [(ObjectId.ObjectId, Seq.Seq ObjectId.ObjectId)]
 sacrificeIn settle cause asOf victims = Record.simultaneously $ do
   began <- State.get
   -- A sacrifice among what replaced a destruction, or one member's of a loop's
@@ -6633,10 +6639,10 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
   -- Lim-Dûl's.
   replaced <- State.gets (Snapshots.enclosingEvent . GameState.snapshots)
   let gs = Maybe.fromMaybe began (Foldable.asum [asOf, fmap EnclosingEvent.board replaced])
-  Foldable.for_ victims $ \(pid, oid) -> do
+  fmap Foldable.concat . Traversable.for victims $ \(pid, oid) -> do
     live <- State.get
     case Game.lookupObject oid live of
-      Nothing -> pure ()
+      Nothing -> pure []
       Just obj -> case Object.zone obj of
         -- CR 701.21a: "A player can't sacrifice something that isn't a permanent, or
         -- something that's a permanent they don't control." The zone case below is
@@ -6649,7 +6655,7 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
         -- printed "its controller sacrifices it" names a player this arm could only
         -- refuse.
         Zone.Battlefield
-          | Projection.controllerOf oid gs /= Just pid -> pure ()
+          | Projection.controllerOf oid gs /= Just pid -> pure []
           -- CR 101.2: "if a rule or effect allows or directs something to happen,
           -- and another effect states that it can't happen, the 'can't' effect
           -- takes precedence" -- Garland, Royal Kidnapper's "can't be sacrificed".
@@ -6669,28 +6675,29 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
           -- Parun.Engine.Cost refuses the SacrificeThis cost so CR 118.3 is not
           -- broken, and Parun.Engine.Sba drops a CR 704.5s Saga so CR 704.3's
           -- repeat terminates. This arm is the backstop under both.
-          | ObjectRestriction.cantBeSacrificed oid gs -> pure ()
+          | ObjectRestriction.cantBeSacrificed oid gs -> pure []
           -- CR 101.2 again, over the player: an effect says the spell or
           -- ability causing this sacrifice can't cause it (Tamiyo, Collector
           -- of Tales). The cause is the live one (Scratch.causing).
-          | Caused.causedActProhibited CausedAct.Sacrifice pid live gs oid -> pure ()
+          | Caused.causedActProhibited CausedAct.Sacrifice pid live gs oid -> pure []
           | otherwise -> do
               -- CR 601.2: the casts under way, each spell's keywords read
               -- now, the moment the sacrifice happens.
               let underWay = fmap (\(caster, spell) -> CastUnderWay.MkCastUnderWay caster (Map.keysSet (Projection.keywordsOf spell live))) (Scratch.casting (GameState.scratch live))
               State.modify' (Record.recordEvent (GameEvent.PermanentSacrificed (PermanentWasSacrificed.MkPermanentWasSacrificed pid oid cause underWay)))
-              removing Removal.Sacrifice oid (changeZoneInBatch settle gs oid Zone.Graveyard)
-        Zone.Library -> pure ()
-        Zone.Hand -> pure ()
-        Zone.Graveyard -> pure ()
-        Zone.Stack -> pure ()
-        Zone.Exile -> pure ()
+              moved <- removing Removal.Sacrifice oid (changeZoneInBatchReturning settle gs oid Zone.Graveyard)
+              pure [(oid, moved)]
+        Zone.Library -> pure []
+        Zone.Hand -> pure []
+        Zone.Graveyard -> pure []
+        Zone.Stack -> pure []
+        Zone.Exile -> pure []
         -- CR 408.1: a command-zone object is not a permanent, so it is never
         -- sacrificed.
-        Zone.Command -> pure ()
+        Zone.Command -> pure []
         -- CR 407 / 110.1: a card in the ante is not a permanent, so it is never
         -- sacrificed.
-        Zone.Ante -> pure ()
+        Zone.Ante -> pure []
 
 -- CR 701.8a / 701.21a: run `move`, the graveyard move of `oid`'s destruction
 -- or sacrifice, under Scratch.removing, which Moved.removal records.

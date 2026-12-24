@@ -3029,6 +3029,7 @@ library
     Parun.Types.Anchor
     Parun.Types.AnchorPool
     Parun.Types.Announced
+    Parun.Types.AnnouncedBranches
     Parun.Types.AnnouncedChoice
     Parun.Types.Announcement
     Parun.Types.AnotherCounter

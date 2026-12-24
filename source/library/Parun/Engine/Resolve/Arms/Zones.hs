@@ -2804,7 +2804,7 @@ playerSacrifices settle resolving source controller legal edict = do
   -- funnel as ONE batch against one board. Parun.EventSpec's Rishadan Cutpurse
   -- case is the proof, on three seats: a Rest in Peace sacrificed by one
   -- opponent still exiles what the other's pick would otherwise bury.
-  Event.sacrificeAll settle (Foldable.concatMap (\(victim, oids) -> fmap (\oid -> (victim, oid)) oids) doomed)
+  moved <- Event.sacrificeAllReturning settle (Foldable.concatMap (\(victim, oids) -> fmap (\oid -> (victim, oid)) oids) doomed)
   -- The PERMANENTS the funnel sacrificed, under their battlefield ids, for a
   -- later clause to read through CR 608.2h's last known information --
   -- Consume's "its power". Destroy's `permanents` shape and for its reason;
@@ -2813,6 +2813,10 @@ playerSacrifices settle resolving source controller legal edict = do
     after <- State.get
     let sacrificed = Common.sacrificedBetween picked after
     Monad.unless (Foldable.null sacrificed) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList sacrificed)))
+  -- The CARDS those permanents became in a graveyard, Destroy's `buried`: a land
+  -- only on the battlefield is no land card there (Eumidian Wastewaker's
+  -- ruling).
+  Foldable.for_ (PlayerSacrifices.buried edict) $ \slot -> Common.bindBuried resolving slot moved
 
 -- The choices of an edict, made and not acted on: announceDiscard's posture.
 announceSacrifices :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game ()
@@ -2823,7 +2827,7 @@ announceSacrifices resolving source controller legal edict =
 -- record (Common.recordLoopPick), whose earlier ones the chooser is told of (CR
 -- 101.4b).
 pickSacrifices :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerSacrifices.PlayerSacrifices -> Game.Type.Game [(PlayerId.PlayerId, [ObjectId.ObjectId])]
-pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ selection) = do
+pickSacrifices resolving source controller legal (PlayerSacrifices.MkPlayerSacrifices players who filter_ also quantity _ _ selection) = do
   gs <- Common.actionBoard resolving source
   live <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs

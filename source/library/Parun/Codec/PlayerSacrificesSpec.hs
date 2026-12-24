@@ -32,6 +32,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.buried = Nothing,
             PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
@@ -48,10 +49,29 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed")),
+            PlayerSacrifices.buried = Nothing,
             PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
       " {\"players\":{\"type\":\"EachInSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"permanents\":\"sacrificed\"} "
+  -- CR 400.7j: the cards put into a graveyard, an independent key (Eumidian
+  -- Wastewaker).
+  Spec.it s "MkPlayerSacrifices, with buried" $
+    CommonSpec.assertCodec
+      s
+      PlayerSacrifices.codec
+      ( PlayerSacrifices.MkPlayerSacrifices
+          { PlayerSacrifices.players = PlayerRef.EachInSlot (SlotName.MkSlotName (Text.pack "player")),
+            PlayerSacrifices.who = Nothing,
+            PlayerSacrifices.filter = Filter.HasCardType CardType.Creature,
+            PlayerSacrifices.also = [],
+            PlayerSacrifices.quantity = Quantity.Literal 1,
+            PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.buried = Just (SlotName.MkSlotName (Text.pack "buried")),
+            PlayerSacrifices.selection = CardSelection.ByChoice
+          }
+      )
+      " {\"players\":{\"type\":\"EachInSlot\",\"value\":\"player\"},\"filter\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"quantity\":{\"type\":\"Literal\",\"value\":1},\"buried\":\"buried\"} "
   -- The players narrowed by a player Filter (Desolation).
   Spec.it s "MkPlayerSacrifices, with who" $
     CommonSpec.assertCodec
@@ -64,6 +84,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.buried = Nothing,
             PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
@@ -80,6 +101,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.also = [],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Just (SlotName.MkSlotName (Text.pack "sacrificed")),
+            PlayerSacrifices.buried = Nothing,
             PlayerSacrifices.selection = CardSelection.AtRandom
           }
       )
@@ -95,6 +117,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerSacrifices" $ do
             PlayerSacrifices.also = [Filter.HasCardType CardType.Land],
             PlayerSacrifices.quantity = Quantity.Literal 1,
             PlayerSacrifices.permanents = Nothing,
+            PlayerSacrifices.buried = Nothing,
             PlayerSacrifices.selection = CardSelection.ByChoice
           }
       )
