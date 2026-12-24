@@ -136,6 +136,7 @@ import qualified Parun.Types.AttackedTrigger as AttackedTrigger
 import qualified Parun.Types.AttackerTarget as AttackerTarget
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Backup as Backup
+import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BeamMeUp as BeamMeUp
 import qualified Parun.Types.BearersTrigger as BearersTrigger
 import qualified Parun.Types.BecomeCopy as BecomeCopy
@@ -288,6 +289,7 @@ import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.DiscardCards as DiscardCards
 import qualified Parun.Types.DiscardSubject as DiscardSubject
 import qualified Parun.Types.DiscardTrigger as DiscardTrigger
+import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discover as Discover
 import qualified Parun.Types.Divide as Divide
 import qualified Parun.Types.DivisionBound as DivisionBound
@@ -636,6 +638,7 @@ import qualified Parun.Types.TransformR as TransformR
 import qualified Parun.Types.TransformRewrite as TransformRewrite
 import qualified Parun.Types.TransformTrigger as TransformTrigger
 import qualified Parun.Types.TriggerCondition as TriggerCondition
+import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeringMove as TriggeringMove
@@ -9726,7 +9729,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- spell that became that object -- and Parun.Engine.Engine.placeBorne inherits it
   -- on exactly that condition, as Parun.Engine.Condition.inheritedX does for the
   -- same ability's intervening "if" (CR 702.156a's "if X is 5 or more").
-  -- Every trigger but the two named here is placed with X as zero, so a
+  -- Every trigger but the three named here is placed with X as zero, so a
   -- slot counted by X there would silently take no targets. CR 107.3n's delayed
   -- twin is the same shape one ability over and is NOT inherited: Scryfall
   -- `m:{X} o:"at the beginning of the next end step" (t:instant or t:sorcery)`,
@@ -9742,10 +9745,16 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   --
   -- CR 702.37f and CR 702.168e are the second inheritance, and placeBorne honours
   -- it too: a turned-face-up ability reads the X chosen for the morph or disguise
-  -- cost (Aurelia's Vindicator's "up to X other target creatures").
-  Spec.it s "CR 603.3d only an enters-the-battlefield or turned-face-up triggered ability's target count reads an announced X" $ do
+  -- cost (Aurelia's Vindicator's "up to X other target creatures"). CR 107.3e is
+  -- the third: a "when you cycle this card" ability reads the X announced for the
+  -- cycling cost (Rampaging War Mammoth). Any other discard announces none, so
+  -- DiscardWay.AnyDiscard stays refused.
+  Spec.it s "CR 603.3d only an enters-the-battlefield, turned-face-up or cycled triggered ability's target count reads an announced X" $ do
     ps <- S.allPrintings s corpus
-    let inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue]
+    mammoth <- S.printingOf s registry "Rampaging War Mammoth"
+    let discarded way = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self way Batching.EachOccurrence TriggerFrequency.EveryTime)
+        inheriting = [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue, discarded DiscardWay.Cycled]
+        inheritsX ability = Foldable.elem (TriggeredAbility.condition ability) inheriting
         triggers f = Face.triggeredAbilities f <> delayedDeclarations f <> grantedTriggeredAbilities f
         countsByX :: [Modal.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> Bool
         countsByX = Foldable.any (Foldable.any (countReadsX . TargetSlot.count) . Modal.allTargetSlots)
@@ -9754,14 +9763,19 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
             ( fmap TriggeredAbility.modal (filter (not . inheritsX) (triggers f))
                 <> fmap DungeonRoom.ability (Foldable.toList (Face.rooms f))
             )
-        exercises f = countsByX (fmap TriggeredAbility.modal (filter inheritsX (triggers f)))
+        exercises condition f = countsByX (fmap TriggeredAbility.modal (filter ((== condition) . TriggeredAbility.condition) (triggers f)))
+        face = S.combinedFace mammoth
+        rewritten condition = face {Face.triggeredAbilities = fmap (\a -> a {TriggeredAbility.condition = condition}) (Face.triggeredAbilities face)}
+    Spec.assertBool s (not (offends face)) "Rampaging War Mammoth's cycle trigger is accepted"
+    Spec.assertBool s (offends (rewritten (discarded DiscardWay.AnyDiscard))) "the same count on any discard is rejected"
+    Spec.assertBool s (offends (rewritten (TriggerCondition.Leaves LeavesTrigger.defaultValue))) "the same count on a leaves trigger is rejected"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) (filter (anyFace offends . Printing.card) ps)) []
-    -- Guards the sweep against passing vacuously on a pool where no trigger counts
-    -- by X at all, which is what it asserted before CR 107.3m's arm landed.
-    Spec.assertBool
-      s
-      (Foldable.any (anyFace exercises . Printing.card) ps)
-      "the pool has an enters-the-battlefield trigger counting by the announced X"
+    -- Guards the sweep against passing vacuously: each exemption has a producer.
+    Foldable.for_ inheriting $ \condition ->
+      Spec.assertBool
+        s
+        (Foldable.any (anyFace (exercises condition) . Printing.card) ps)
+        ("the pool has a trigger counting by the announced X on " <> show condition)
   -- CR 702: Parun.Types.ActivatedAbility.keyword is the stamp
   -- Parun.Engine.Keyword.mintedBy puts on an ability rule 702 STATES, and the wire
   -- carries the key only so an ability already on the stack round-trips through
