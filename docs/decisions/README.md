@@ -77,6 +77,7 @@ exist and on an entry the index misses.
 - ["If you do" after entering tapped asks what was chosen](if-you-do-after-entering-tapped-asks-what-was-chosen.md)
 - [Each age counter's payment of a cumulative upkeep is its own event](each-age-counters-payment-of-a-cumulative-upkeep-is-its-own-event.md)
 - [Whether one instruction naming a recipient twice deals one damage event](whether-one-instruction-naming-a-recipient-twice-deals-one-damage-event.md)
+- [Whose damage Whipkeeper counts](whose-damage-whipkeeper-counts.md)
 - [Whether damage a replacement adds joins a division already owed](whether-damage-a-replacement-adds-joins-a-division-already-owed.md)
 - [Which seat's simultaneous as-enters effects apply first](which-seats-simultaneous-as-enters-effects-apply-first.md)
 - [When a space sculptor's controller makes its other state-based choices](when-a-space-sculptors-controller-makes-its-other-state-based-choices.md)

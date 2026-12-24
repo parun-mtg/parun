@@ -1,6 +1,6 @@
 {
   "description": "Covercast (CR 113.6b): Summitfest Closing Ceremony intensifies from a library and a graveyard as well as a hand, and the copy drawn from the library casts at the intensity it gained there",
-  "note": "Blaze (five mana) triggers all three copies; the held copy's own cast triggers only the two elsewhere. Its resolution adds 4 of each and draws the library copy, which has intensified twice; cast from that pool (three blue answering the generic and blue), it triggers the two in the graveyard and adds 5 of each to the three red left.",
+  "note": "Blaze (five mana) triggers all three copies; the held copy's own cast triggers only the two elsewhere. Its resolution adds 4 of each and draws the library copy, which has intensified twice; cast from that pool (four blue and two red), it triggers the two in the graveyard and adds 5 of each to the two red left.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -47,6 +47,10 @@
           {
             "card": "Mountain",
             "label": "m6"
+          },
+          {
+            "card": "Island",
+            "label": "i5"
           }
         ],
         "hand": [
@@ -189,7 +193,8 @@
             "$m6",
             "$i2",
             "$i3",
-            "$i4"
+            "$i4",
+            "$i5"
           ]
         }
       }
@@ -478,17 +483,6 @@
           "of": "ManaPool",
           "player": "alice",
           "is": [
-            {
-              "manaType": {
-                "type": "Colored",
-                "value": "Red"
-              },
-              "tags": [],
-              "retention": "Ordinary",
-              "restriction": null,
-              "rider": null,
-              "sourceChoices": null
-            },
             {
               "manaType": {
                 "type": "Colored",

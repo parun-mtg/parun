@@ -46,13 +46,6 @@
             "value": {
               "eachSource": true,
               "matching": {
-                "whatRecipient": {
-                  "type": "HeldBy",
-                  "value": {
-                    "holder": "Controller",
-                    "relation": "Opponent"
-                  }
-                },
                 "whatSource": {
                   "type": "And",
                   "value": [

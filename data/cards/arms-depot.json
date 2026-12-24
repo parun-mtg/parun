@@ -1,7 +1,6 @@
 {
   "faces": [
     {
-      "manaCost": [],
       "name": "Arms Depot",
       "oracleText": "Whenever you crank this Contraption, put two +1/+1 counters on target creature.",
       "triggeredAbilities": [

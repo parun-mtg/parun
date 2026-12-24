@@ -45,7 +45,10 @@
                 {
                   "type": "Permanent",
                   "value": {
-                    "cardType": "Creature"
+                    "cardType": "Creature",
+                    "matching": {
+                      "type": "IsBlocking"
+                    }
                   }
                 }
               ]

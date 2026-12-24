@@ -146,6 +146,9 @@
           "Phyrexian",
           "Zombie"
         ],
+        "supertypes": [
+          "Legendary"
+        ],
         "types": [
           "Creature"
         ]

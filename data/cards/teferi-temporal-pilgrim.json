@@ -242,6 +242,26 @@
         "type": "Literal",
         "value": 4
       },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
       "name": "Teferi, Temporal Pilgrim",
       "oracleText": "Whenever you draw a card, put a loyalty counter on Teferi.\n[0]: Draw a card.\n[−2]: Create a 2/2 blue Spirit creature token with vigilance and \"Whenever you draw a card, put a +1/+1 counter on this token.\"\n[−12]: Target opponent chooses a permanent they control and returns it to its owner's hand. Then they shuffle each nonland permanent they control into its owner's library.",
       "triggeredAbilities": [

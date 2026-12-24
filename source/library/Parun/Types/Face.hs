@@ -92,7 +92,8 @@ data Face card = MkFace
     power :: Maybe Power.Power,
     toughness :: Maybe Toughness.Toughness,
     -- | CR 306.5 / 306.5a: Nothing for every card that is not a planeswalker; the
-    -- CardSpec lint family holds that biconditional in both directions.
+    -- CardSpec lint family holds that biconditional in both directions, but for
+    -- the two back faces that print none (Garruk, the Veil-Cursed).
     --
     -- Read like power/toughness through Parun.Engine.Projection, never directly,
     -- because CR 707.2 lists loyalty among the copiable values a Clone acquires.

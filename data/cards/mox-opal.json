@@ -82,6 +82,7 @@
           ]
         }
       ],
+      "manaCost": [],
       "name": "Mox Opal",
       "oracleText": "Metalcraft — {T}: Add one mana of any color. Activate only if you control three or more artifacts.",
       "typeLine": {

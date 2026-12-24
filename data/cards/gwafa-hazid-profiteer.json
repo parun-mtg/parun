@@ -180,6 +180,9 @@
           "Human",
           "Rogue"
         ],
+        "supertypes": [
+          "Legendary"
+        ],
         "types": [
           "Creature"
         ]

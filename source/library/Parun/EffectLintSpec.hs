@@ -5146,12 +5146,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   --
   -- Projection.intrinsicReplacementsOf's own comment leans on this in both
   -- directions, which is why it is a lint and not a per-card assertion.
-  Spec.it s "a card is a planeswalker iff it has a printed loyalty" $ do
+  --
+  -- Two back faces alone print no loyalty (MTGJSON, 2026-12-23): each keeps its
+  -- counters as it transforms, and a copy of one enters with none.
+  Spec.it s "a face is a planeswalker iff it has a printed loyalty, two back faces aside" $ do
     ps <- S.allPrintings s corpus
     let isPlaneswalker c = Set.member CardType.Planeswalker (TypeLine.types (Face.typeLine c))
         offends c = isPlaneswalker c /= Maybe.isJust (Face.loyalty c)
-        offenders = filter (CardSpec.anyFace offends . Printing.card) ps
-    Spec.assertEqWith s "planeswalker iff loyalty" (fmap (S.nameOf . Printing.card) offenders) []
+        offenders = Foldable.concatMap (filter offends . NonEmpty.toList . Card.Type.faces . Printing.card) ps
+    Spec.assertEqWith
+      s
+      "planeswalker iff loyalty"
+      (Set.fromList (fmap Face.name offenders))
+      (Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Arlinn, Embraced by the Moon", "Garruk, the Veil-Cursed"]))
   -- CR 313.6 / 313.7: the same biconditional again, and the tightest of the
   -- family, since rule 313.6 and rule 313.7 each say "each vanguard card has" one
   -- of these. A vanguard without them has no number for CR 902.4 and CR 902.5 to
