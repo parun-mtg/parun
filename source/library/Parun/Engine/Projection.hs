@@ -6340,12 +6340,24 @@ movableAspects c =
         -- Names nothing to move (affectsWith).
         Affected.PlayedThisWay _ -> Nothing
 
--- Could another effect move this one's affected set at all? movableAspects above
--- with the aspects thrown away, which is the only movesSet edge's screen, so a
--- layer of sets reading no aspect -- Kird Ape's "this creature" -- stays off
--- `resolve`. A CDA's set (gDefining) still counts: CR 613.3's tier is resolve's.
-staticallyMovable :: Gathered -> Bool
-staticallyMovable c = gDefining c || Maybe.isJust (movableAspects c)
+-- Could anything in this one's layer, which writes `written`, move its affected
+-- set? movesSet's own screen, asked of the whole layer, so a layer of anthems,
+-- which writes power and reads none, stays off `resolve`. A CDA's set
+-- (gDefining) still counts: CR 613.3's tier is resolve's.
+staticallyMovable :: Set.Set Aspect -> Gathered -> Bool
+staticallyMovable written c = gDefining c || maybe False (not . Set.disjoint written) (movableAspects c)
+
+-- The aspects an object's own characteristic-defining abilities write as `lyr`
+-- begins (projectDecidingFrom's seedFor), which the layers below it do not show:
+-- a set reading another object's needs `resolve`'s running board.
+-- A REGRESSION FENCE: Set.empty throughout leaves Parun.ProjectionSpec and the
+-- cr-613 scenarios green (2026-12-24).
+seedWrites :: Layer.Layer -> Set.Set Aspect
+seedWrites lyr = case lyr of
+  Layer.Type -> Set.singleton Subtypes
+  Layer.Color -> Set.singleton Colors
+  Layer.CharacteristicPT -> Set.singleton PowerA
+  _ -> Set.empty
 
 -- The only objects `c`'s affected set can ever hold, where it names them without
 -- reading a projection: a TheseObjects set's ids (CR 611.2c), and the source
@@ -6625,10 +6637,12 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       -- bounded below 7c stamps its own numbers, which is that bound's answer.
       (throughSetPT, fromModify) = span (< Layer.ModifyPT) layers
       -- The layers CR 613.8 could reorder anything in: those holding an effect
-      -- whose affected set another can move, and those holding an effect whose
-      -- MAGNITUDE another can move. Deliberately coarser than the fold's own test,
-      -- so it over-admits -- costing the general path, never a different answer.
-      movableLayers = Set.unions [Set.fromList (fmap gLayer (filter staticallyMovable cands)), countingLayers, if stripping then Set.singleton Layer.Type else Set.empty]
+      -- whose affected set something in that layer can move, and those holding
+      -- an effect whose MAGNITUDE another can move. Deliberately coarser than
+      -- the fold's own test, so it over-admits -- costing the general path,
+      -- never a different answer.
+      movableLayers = Set.unions [Set.fromList (fmap gLayer (filter movedInItsLayer cands)), countingLayers, if stripping then Set.singleton Layer.Type else Set.empty]
+      movedInItsLayer c = staticallyMovable (writtenAt (gLayer c) <> seedWrites (gLayer c)) c
       -- CR 305.7 / 613.8a: could a land-subtype set end an ability here before it
       -- starts? Not once landTypesSettled has answered and ordered layer 4.
       stripping = Foldable.any (\c -> setsLandSubtype (gModification c) && Maybe.isNothing (gOrder c)) cands && Foldable.any strippable cands
@@ -6638,6 +6652,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       -- layers is answered exactly by the bounded view. Over-admits harmlessly.
       countingLayers = Set.fromList (fmap gLayer (filter countsItsOwnLayer cands))
       writesByLayer = Map.fromListWith Set.union (fmap (\c -> (gLayer c, modificationWrites (gModification c))) cands)
+      writtenAt lyr = Map.findWithDefault Set.empty lyr writesByLayer
       -- CR 612.5's "the rules text of the other object", as of an effect
       -- timestamped `ts`: the partner projected through layer 3 with every
       -- layer-3 candidate at or after `ts` dropped, so CR 613.7's earlier
@@ -6654,7 +6669,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
       -- data/scenarios/projection/cr-612-5-the-sentry-keeps-the-ping-after-the-sorcerer-dies.json
       -- proves it.
       textBoxAt ts gs o = fst (projectDecidingFrom grantsOf noncreaturePT textBoxSeed (<= Layer.Text) (filter (\c -> gLayer c /= Layer.Text || gTimestamp c < ts) cands) o gs)
-      countsItsOwnLayer c = not (Set.disjoint (modificationReads (gModification c)) (Map.findWithDefault Set.empty (gLayer c) writesByLayer))
+      countsItsOwnLayer c = not (Set.disjoint (modificationReads (gModification c)) (writtenAt (gLayer c)))
       -- A layer's candidates that can reach one object, in `cands` order (the
       -- key): one whose set names its objects outright (reachOnly) is filed
       -- under each of them, every other one under all. A candidate filed

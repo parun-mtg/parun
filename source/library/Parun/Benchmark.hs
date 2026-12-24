@@ -29,6 +29,7 @@ import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Core
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Mana as Mana
+import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Script as Script
 import qualified Parun.Engine.Setup as Setup
 import qualified Parun.Extra.Exception as Exception.Extra
@@ -225,10 +226,10 @@ loadNoAuraDeck registry = do
 -- The only deck here that reaches CR 613.8's dependency ordering at all. Every
 -- other scenario above runs Projection.projectDeciding's tight fold instead:
 -- that loop is entered only at a layer in `movableLayers`, which needs a
--- candidate whose affected set is `staticallyMovable` (a Matching* or
--- AttachedPlayerControls filter) or one whose magnitude counts its own layer,
--- and no printing in the decks above carries a static ability except Control
--- Magic, whose one ability is Affected.Attached.
+-- candidate whose affected set reads what its own layer writes
+-- (`staticallyMovable`) or one whose magnitude does, and no printing in the
+-- decks above carries a static ability except Control Magic, whose one ability
+-- is Affected.Attached.
 --
 -- Ashaya, Soul of the Wild ({3}{G}{G}) and Kormus Bell ({4}) are a CR 613.8a
 -- clause (b) pair at layer 4 one way round, and the scenario exercises both
@@ -301,6 +302,13 @@ loadIndependentDeck registry = do
   forest <- fetchOrThrow registry "Forest"
   swamp <- fetchOrThrow registry "Swamp"
   pure (Deck.fromCards (Map.fromList [(myr, 2), (forest, 5), (swamp, 6)]))
+
+-- #15371: every permanent's projection, over a board of `n` of `printing` and 20
+-- of `other`.
+projectedCount :: Printing.Printing -> Printing.Printing -> Natural.Type.Natural -> Int
+projectedCount printing other n =
+  Map.size (Projection.projectAll (onBattlefield (playersFrom 0) (List.genericReplicate n printing <> List.genericReplicate (20 :: Natural.Type.Natural) other)))
+{-# NOINLINE projectedCount #-}
 
 -- Puts each printing onto the battlefield under the first player, untapped and
 -- settled (CR 302.6), in their precombat main phase with nothing else going on:
@@ -643,6 +651,12 @@ main = do
       Harness.whnf "castable 10 lend" (castableCount True mountain steward angel) 10,
       -- The line above's paired control: a plain keyword grant.
       Harness.whnf "castable 10 grant" (castableCount True mountain crossroads angel) 10,
+      -- #15371: n anthems over 20 creatures.
+      Harness.whnf "project 40 anthems" (projectedCount anthem bears) 40,
+      Harness.whnf "project 80 anthems" (projectedCount anthem bears) 80,
+      -- The two lines above' paired control: creatures for the anthems.
+      Harness.whnf "project 40 no anthems" (projectedCount piker bears) 40,
+      Harness.whnf "project 80 no anthems" (projectedCount piker bears) 80,
       Harness.whnf "payable plural payable" (payable plural (generic 4)) 0,
       Harness.whnf "payable plural short" (payable plural (generic 14)) 0,
       Harness.whnf "payable plural far short" (payable plural (generic 40)) 0,
