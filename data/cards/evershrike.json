@@ -59,45 +59,44 @@
                   {
                     "effects": [
                       {
-                        "type": "Search",
+                        "type": "MoveToZone",
                         "value": {
-                          "destination": "BattlefieldAttached",
-                          "filter": {
-                            "type": "And",
-                            "value": [
-                              {
-                                "type": "HasSubtype",
-                                "value": "Aura"
-                              },
-                              {
-                                "type": "Measures",
-                                "value": {
-                                  "comparison": "AtMost",
-                                  "measure": "ManaValue",
-                                  "operand": {
-                                    "type": "AmountInSlot",
-                                    "value": "X"
+                          "ref": {
+                            "type": "ChosenCardInHand",
+                            "value": {
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasSubtype",
+                                    "value": "Aura"
+                                  },
+                                  {
+                                    "type": "Measures",
+                                    "value": {
+                                      "comparison": "AtMost",
+                                      "measure": "ManaValue",
+                                      "operand": {
+                                        "type": "AmountInSlot",
+                                        "value": "X"
+                                      }
+                                    }
                                   }
-                                }
+                                ]
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
                               }
-                            ]
+                            }
                           },
-                          "owner": {
-                            "type": "Relative",
-                            "value": "You"
+                          "riders": {
+                            "attachedTo": {
+                              "type": "Specified",
+                              "value": "returned"
+                            }
                           },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "searcher": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "subject": "returned",
-                          "zones": [
-                            "Hand"
-                          ]
+                          "zone": "Battlefield"
                         }
                       }
                     ],

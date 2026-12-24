@@ -44,28 +44,32 @@
                   {
                     "effects": [
                       {
-                        "type": "Search",
+                        "type": "MoveToZone",
                         "value": {
-                          "destination": "BattlefieldAttached",
-                          "filter": {
-                            "type": "HasSubtype",
-                            "value": "Aura"
+                          "ref": {
+                            "type": "ChosenCardInHand",
+                            "value": {
+                              "filter": {
+                                "type": "HasSubtype",
+                                "value": "Aura"
+                              },
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              }
+                            }
                           },
-                          "owner": {
-                            "type": "Relative",
-                            "value": "You"
+                          "riders": {
+                            "attachedTo": {
+                              "type": "Chosen",
+                              "value": {
+                                "filter": {
+                                  "type": "IsSource"
+                                }
+                              }
+                            }
                           },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
-                          },
-                          "searcher": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "zones": [
-                            "Hand"
-                          ]
+                          "zone": "Battlefield"
                         }
                       }
                     ],

@@ -102,10 +102,8 @@
     {
       "do": {
         "Answer": {
-          "prompt": "Search",
-          "with": [
-            "$hold"
-          ]
+          "prompt": "ChooseCardInHand",
+          "with": "$hold"
         }
       },
       "player": "alice",
