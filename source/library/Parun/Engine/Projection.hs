@@ -387,6 +387,32 @@ applyWordSwaps swaps pc =
         _ -> types
    in pc2 {PC.subtypes = Foldable.foldl' swapSubtype (PC.subtypes pc2) pairs}
 
+-- The frame a gathered effect's modification reads its filters in: `src`'s,
+-- reaching `oid`.
+--
+-- CR 201.2a / 613.1f: the source's names as this layer stands, off the
+-- same running board the candidates are read from (withCharacteristicsOf
+-- cannot reach inside the fold), for Filter.Shares Name Source: Marvin,
+-- Murderous Mimic's lenders. The scenarios under
+-- data/scenarios/marvin-murderous-mimic prove the copied and the Spy
+-- Kit-named source.
+-- Count.withSourceSlot binds CR 113.7's source slot, which a static
+-- ability's quantity reads its host through.
+--
+-- CR 508.5a: for a source with no attack of its own, the defending player
+-- is determined for each attacking creature the effect applies to
+-- (Snowblind). data/scenarios/snowblind-counts-the-defending-players-snow-lands-while-the-creature-attacks.json
+-- proves it.
+modificationContext :: Count.ViewOf -> ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId -> Filter.Context
+modificationContext viewOf src gs oid =
+  let framed = Count.withSourceSlot (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src)
+   in framed
+        { Filter.sourceNames = foldMap Filter.names (viewOf src),
+          Filter.defendingPlayers = case Filter.defendingPlayers framed of
+            [] -> Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) oid gs)
+            own -> own
+        }
+
 -- Apply one modification to characteristics-in-progress. P/T quantities are
 -- evaluated against the CURRENT state (CR 611.3a); Resolve freezes a
 -- resolution's effects to literals (CR 608.2h / 611.2d), so this is the
@@ -410,26 +436,7 @@ applyWordSwaps swaps pc =
 -- Every other arm ignores it.
 applyModification :: (ObjectId.ObjectId -> PC.ProjectedCharacteristics) -> Count.ViewOf -> ObjectId.ObjectId -> Timestamp.Timestamp -> GameState.GameState -> ObjectId.ObjectId -> Set.Set CardType.CardType -> Affected.Affected -> Rewrite.Modification -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
-  let -- CR 201.2a / 613.1f: the source's names as this layer stands, off the
-      -- same running board the candidates are read from (withCharacteristicsOf
-      -- cannot reach inside the fold), for Filter.Shares Name Source: Marvin,
-      -- Murderous Mimic's lenders. The scenarios under
-      -- data/scenarios/marvin-murderous-mimic prove the copied and the Spy
-      -- Kit-named source.
-      -- Count.withSourceSlot binds CR 113.7's source slot, which a static
-      -- ability's quantity reads its host through.
-      framed = Count.withSourceSlot (SourceContext.sourceContext viewOf gs (View.controllerOf src gs) src)
-      -- CR 508.5a: for a source with no attack of its own, the defending player
-      -- is determined for each attacking creature the effect applies to
-      -- (Snowblind). data/scenarios/snowblind-counts-the-defending-players-snow-lands-while-the-creature-attacks.json
-      -- proves it.
-      context =
-        framed
-          { Filter.sourceNames = foldMap Filter.names (viewOf src),
-            Filter.defendingPlayers = case Filter.defendingPlayers framed of
-              [] -> Maybe.maybeToList (Defender.defendingPlayerOf (const viewOf) oid gs)
-              own -> own
-          }
+  let context = modificationContext viewOf src gs oid
       granting = grantingTo pc
       grantingTo receiver k =
         let granter = Game.lookupObject src gs
@@ -708,17 +715,11 @@ applyModification textBoxOf viewOf src stamp gs oid unitTypes affected m pc =
         -- koh-the-face-stealer-s-borrowed-delayed-trigger-arms-a-second the
         -- title.
         Modification.GainCardAbilities (CardAbilities.MkCardAbilities from criterion triggered only loyalty extra) ->
-          let (zone, lenders) = case from of
-                LentCards.InExile -> (Zone.Exile, Set.toAscList (GameState.exile gs))
-                LentCards.TopOfYourLibrary -> (Zone.Library, foldMap (\you -> Maybe.maybeToList (Game.shownTop you gs)) (View.controllerOf src gs))
-                LentCards.InGraveyards -> (Zone.Graveyard, Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs))
-                -- Not the receiver, which has its own abilities already.
-                LentCards.OnTheBattlefield -> (Zone.Battlefield, filter (/= oid) (Set.toAscList (GameState.battlefield gs)))
-                -- Unprinted: a static lend of bound objects, which names no
-                -- resolution's slots; Parun.AbilitySlotLintSpec's "CR 608.2h no
-                -- card writes a static lend of bound objects" keeps it out of
-                -- card data. A resolving one is Resolve.Common's expandGrant.
-                LentCards.Bound -> (Zone.Stack, [])
+          let (zone, walked) = lendersFrom from src gs
+              -- Not the receiver, which has its own abilities already.
+              lenders = case from of
+                LentCards.OnTheBattlefield -> filter (/= oid) walked
+                _ -> walked
               cards = filter (maybe False (\view -> Filter.matches context view criterion) . viewOf) lenders
               -- CR 613.8a: a lender lends the abilities it has as this layer
               -- stands, off `resolve`'s running board (modificationReads sends
@@ -6420,10 +6421,40 @@ data Unit = MkUnit
     -- CR 613.8a's exact test between two CR 612 word swaps: the swap this
     -- unit makes, when it makes one.
     uWordSwap :: Maybe (TextWord.TextWord, TextWord.TextWord),
+    -- grantSources, of every part.
+    uGrantSources :: Maybe [GrantSource],
     -- The Boxes are CR 612.5's partners as the order has left them; see
     -- applyUnit.
     uApply :: Count.ViewOf -> Boxes -> ObjectId.ObjectId -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
   }
+
+-- The objects one part of an effect reads abilities off, for changesGrant's
+-- screen.
+data GrantSource = MkGrantSource
+  { -- What its Filter reads of each.
+    sourceReads :: Set.Set Aspect,
+    -- Every object it could read, before the Filter is asked.
+    sourceLenders :: Set.Set ObjectId.ObjectId,
+    -- Does the Filter admit this lender, for this receiver? The receiver itself
+    -- is not left out, which only costs the comparison.
+    sourceAdmits :: Count.ViewOf -> ObjectId.ObjectId -> ObjectId.ObjectId -> Bool
+  }
+
+-- Where a gathered part reads the abilities it grants: none for one reading no
+-- Keywords, and Nothing for one whose objects are not named here.
+grantSources :: GameState.GameState -> Gathered -> Maybe [GrantSource]
+grantSources gs c =
+  let source criterion lenders =
+        MkGrantSource
+          { sourceReads = filterReads criterion,
+            sourceLenders = Set.fromList lenders,
+            sourceAdmits = \viewOf receiver lender -> maybe False (\view -> Filter.matches (modificationContext viewOf (gSource c) gs receiver) view criterion) (viewOf lender)
+          }
+   in case gModification c of
+        Modification.GainKeywordsAmong _ zone among -> Just [source among (keywordHolders zone gs)]
+        Modification.GainCardAbilities lend -> Just [source (CardAbilities.cards lend) (snd (lendersFrom (CardAbilities.from lend) (gSource c) gs))]
+        m | Set.member Keywords (modificationReads m) -> Nothing
+        _ -> Just []
 
 -- What `resolve` did in layer 4: the units it applied, by position and in order,
 -- and the board it left. landTypesSettled's record.
@@ -6762,6 +6793,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                             uWrites = unitWrites cs,
                             uMovable = movableAspects c,
                             uWordSwap = wordSwapOf (gModification c),
+                            uGrantSources = Foldable.fold <$> traverse (grantSources gs) cs,
                             uApply = \viewOf boxes o pc -> applyUnit viewOf boxes o pc cs
                           }
                   -- One object's own P/T-defining ability as a unit (CR 613.4a).
@@ -6787,6 +6819,7 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                         uWrites = Set.singleton PowerA,
                         uMovable = Nothing,
                         uWordSwap = Nothing,
+                        uGrantSources = Just [],
                         uApply = \viewOf _ o2 pc -> applyCharacteristicPT viewOf gs o2 pc
                       }
                   -- CR 613.6's per-object half of movableAspects: an effect whose
@@ -7069,25 +7102,44 @@ projectDecidingFrom grantsOf finish seedOf admits cands =
                           -- view and the running board `b` leaves. Screened on the
                           -- aspect first, so the P/T pairs never build the board;
                           -- an effect that reads neither answers the same under
-                          -- both and leaves it unforced. The scenarios
+                          -- both and leaves it unforced.
+                          --
+                          -- Screened next on the lenders `b` applies to, since a
+                          -- grant changes only where `b` reaches one its Filter
+                          -- admits: a lend of cards in exile never forces the
+                          -- board against an effect on the battlefield. The
+                          -- screen stands only where that Filter reads nothing
+                          -- `b` writes. The scenarios
                           -- cairn-wanderer-finds-nothing-yixlid-jailer-took and
                           -- manascape-refractor-waits-for-joiner-adept-s-grant
                           -- prove the two.
                           changesGrant (i, a) (_, b) =
                             Set.member Keywords (uReads a)
                               && Set.member Keywords (uWrites b)
-                              && let after = appliedEverywhere b
+                              && let touched = lendersTouched a b
+                                     after = appliedEverywhere b
                                      afterView = viewOfBoard after
                                      afterBoxes o
                                        | Map.member o (GameState.objects gs) = fmap fst (Map.lookup o after)
                                        | otherwise = Nothing
                                      granted p = (PC.keywords p, PC.lentKeywords p, PC.activatedAbilities p, PC.triggeredAbilities p)
-                                  in Foldable.any
-                                       ( \(o, p, _, ans) ->
-                                           answerFor ans i
-                                             && granted (uApply a view boxes o p) /= granted (uApply a afterView afterBoxes o p)
-                                       )
-                                       boards
+                                  in maybe True (not . Foldable.null) touched
+                                       && Foldable.any
+                                         ( \(o, p, _, ans) ->
+                                             answerFor ans i
+                                               && maybe True (Foldable.any (\(source, lender) -> sourceAdmits source view o lender)) touched
+                                               && granted (uApply a view boxes o p) /= granted (uApply a afterView afterBoxes o p)
+                                         )
+                                         boards
+                          -- Each lender of `a`'s that `b` applies to, or Nothing
+                          -- where that cannot settle what `b` moves.
+                          lendersTouched a b =
+                            let lands o = maybe False (\(p, d) -> appliesTo view o d p b) (Map.lookup o running)
+                                within = candidatesFor (uAffected b) gs
+                                touchedOf source
+                                  | Set.disjoint (sourceReads source) (uWrites b) = Just (fmap ((,) source) (filter lands (Set.toList (Set.intersection (sourceLenders source) within))))
+                                  | otherwise = Nothing
+                             in uGrantSources a >>= fmap Foldable.concat . traverse touchedOf
                           -- CR 613.8a clause (b)'s last limb a fourth time, for
                           -- an effect that gives a SUBTYPE: applying `b` can
                           -- change the card types CR 205.3d judges the gain by,
@@ -7454,6 +7506,20 @@ keywordHolders :: Zone.Zone -> GameState.GameState -> [ObjectId.ObjectId]
 keywordHolders zone gs = case zone of
   Zone.Battlefield -> Set.toAscList (GameState.battlefield gs)
   _ -> filter (\oid -> Game.zoneOf oid gs == Just zone && Game.isCardObject oid gs) (Map.keys (GameState.objects gs))
+
+-- Where a static lend of `src`'s walks for its lenders, and the objects there,
+-- before its Filter is asked (Modification.GainCardAbilities).
+lendersFrom :: LentCards.LentCards -> ObjectId.ObjectId -> GameState.GameState -> (Zone.Zone, [ObjectId.ObjectId])
+lendersFrom from src gs = case from of
+  LentCards.InExile -> (Zone.Exile, Set.toAscList (GameState.exile gs))
+  LentCards.TopOfYourLibrary -> (Zone.Library, foldMap (\you -> Maybe.maybeToList (Game.shownTop you gs)) (View.controllerOf src gs))
+  LentCards.InGraveyards -> (Zone.Graveyard, Foldable.concatMap (\pid -> Game.cardsIn Zone.Graveyard pid gs) (GameState.seating gs))
+  LentCards.OnTheBattlefield -> (Zone.Battlefield, Set.toAscList (GameState.battlefield gs))
+  -- Unprinted: a static lend of bound objects, which names no resolution's
+  -- slots; Parun.AbilitySlotLintSpec's "CR 608.2h no card writes a static lend
+  -- of bound objects" keeps it out of card data. A resolving one is
+  -- Resolve.Common's expandGrant.
+  LentCards.Bound -> (Zone.Stack, [])
 
 -- CR 702: an object's keyword abilities after the layer fold, counted per
 -- keyword. Most readers want hasKeyword or totalToxic.
