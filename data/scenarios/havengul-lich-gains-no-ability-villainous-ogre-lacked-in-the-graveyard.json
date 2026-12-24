@@ -46,6 +46,12 @@
             "label": "s8"
           }
         ],
+        "graveyard": [
+          {
+            "card": "Villainous Ogre",
+            "label": "card"
+          }
+        ],
         "library": [
           {
             "card": "Swamp"
@@ -75,12 +81,6 @@
         "name": "alice"
       },
       {
-        "graveyard": [
-          {
-            "card": "Villainous Ogre",
-            "label": "card"
-          }
-        ],
         "library": [
           {
             "card": "Island"
@@ -113,7 +113,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 113.6 Havengul Lich gains no ability Villainous Ogre had only on the battlefield",
-  "note": "The Ogre has its regenerate ability as long as its controller has a Demon, and that static ability does not function in a graveyard, so the card as it existed there had none.",
+  "note": "The Ogre has its regenerate ability as long as its controller has a Demon, and that static ability does not function in a graveyard, so the card as it existed there had none. It is alice's own card, so the Demon meets the clause and only the zone withholds the ability.",
   "timeline": [
     {
       "do": {

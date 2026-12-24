@@ -2408,7 +2408,7 @@ projectWithLastKnown pcs oid gs = case Game.lastKnownOf oid gs of
 -- departed one last existed (CR 113.6) or had lapsed there, as
 -- Count.snapshotRoster has it. The scenario
 -- havengul-lich-gains-no-ability-villainous-ogre-lacked-in-the-graveyard proves
--- the zone.
+-- the zone; the lapse is CR 611.3a's, which no scenario tells apart here.
 lenderWithLastKnown :: ObjectId.ObjectId -> GameState.GameState -> PC.ProjectedCharacteristics
 lenderWithLastKnown oid gs = case Game.lastKnownOf oid gs of
   Just lk ->
