@@ -550,17 +550,16 @@ slotContext reader perspective unannounced bindings acquisition source amount gs
             -- Nothing: a target slot's filter sits in no Quantity, so nothing
             -- aims it at an object.
             Filter.evaluated = Nothing,
-            -- Nothing: CR 702.16k's chosen player is read off a PROTECTION
-            -- quality, and a target slot's filter is neither of the four
-            -- positions rule 702.16 reads one in.
-            -- Parun.CardSpec's position lint is what keeps a card out of the slot.
-            Filter.carrierChosenPlayer = Nothing,
-            -- Nothing, the field above's companion: rule 702.16k's targeting
+            -- Nothing: rule 702.16k's targeting
             -- clause is read where the protection quality is (targetable below),
             -- and a slot's own filter is judged against a candidate rather than
             -- against an aiming object -- so no atom here wants the aimer.
             Filter.aimingController = Nothing,
-            -- Empty, carrierChosenPlayer's companion and for its reason.
+            -- Empty: CR 123.6's carrier stickers are read off a PROTECTION
+            -- quality, and a target slot's filter is none of the four
+            -- positions rule 702.16 reads one in.
+            -- Parun.FilterPositionLintSpec's position lint is what keeps a card
+            -- out of the slot.
             Filter.carrierStickers = Seq.empty,
             -- CR 607.2a's last exiled card is the MANA unit's, never a slot's.
             Filter.sourceLastExiled = Nothing,
@@ -830,7 +829,7 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             -- CANDIDATE's, so CR 109.5 fixes its "you" as the candidate's
             -- controller too.
             --
-            -- CR 702.16k's chosen player is the CANDIDATE's, and so does not go
+            -- CR 123.6's carrier stickers are the CANDIDATE's, and so do not go
             -- in `source`: rule 702.16b's quality is matched against the aiming
             -- object, which is what `source` and `sourceView` carry, while the
             -- ability doing the protecting belongs to `oid`.
@@ -845,8 +844,7 @@ targetable kind pcs rowsOf perspective source sourceView gs recipient =
             protects =
               Filter.matches
                 (Filter.contextIn gs controller (Just source))
-                  { Filter.carrierChosenPlayer = Game.chosenPlayerOf oid gs,
-                    Filter.carrierStickers = Game.stickersOn oid gs,
+                  { Filter.carrierStickers = Game.stickersOn oid gs,
                     Filter.aimingController = Just perspective
                   }
                 sourceView

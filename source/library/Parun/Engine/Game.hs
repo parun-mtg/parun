@@ -1310,7 +1310,12 @@ currentChoice field oid gs = Map.lookup (acquisitionOf oid gs) . choicesIn field
 -- | CR 607.2d: "the chosen player" of this object's current abilities
 -- (PlayerChoice.ChosenPlayer), its first, Nothing where it chose nobody.
 chosenPlayerOf :: ObjectId.ObjectId -> GameState.GameState -> Maybe PlayerId.PlayerId
-chosenPlayerOf oid gs = Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) =<< currentChoice Chosen.Players oid gs
+chosenPlayerOf oid gs = firstChosenPlayer =<< currentChoice Chosen.Players oid gs
+
+-- | CR 607.2d: the first player a record of choices holds as "the chosen
+-- player".
+firstChosenPlayer :: Map.Map PlayerChoice.PlayerChoice PlayerId.PlayerId -> Maybe PlayerId.PlayerId
+firstChosenPlayer = Map.lookup (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)
 
 -- | CR 607.2d: every player a record of choices holds as "the chosen player",
 -- one per ordinal (Sower of Discord's two).

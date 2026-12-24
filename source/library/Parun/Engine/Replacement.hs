@@ -2333,16 +2333,15 @@ matchesFiltered viewOf gs candidate filter_ oid =
 -- destination say "enchanted creature" (Filter.IsHostOfSource). Nothing for a
 -- floating row whose source has left, the atom's ordinary vacuous answer.
 --
--- CR 201.4's chosen names and CR 614.1c's chosen player ride along on the same
+-- CR 201.4's chosen names and CR 123.6's carrier stickers ride along on the same
 -- footing. A permanent's static row reads the names, with the colour and subtype
 -- beside them, LIVE through Parun.Engine.SourceContext, which falls back to CR
 -- 608.2h's last known information for a source already in a graveyard; a
 -- floating row and a stored effect's shield read the choices they baked as they
 -- were installed instead (ReplacementCandidate.choices, CR 608.2h), so a later
 -- choice by the same source cannot rewrite them; `lives` asks a floating row's
--- condition with the same baked choices. The player is read live on
--- every row: Parun.Types.LastKnown records no chosen player, and rule
--- 702.16k's carrier is a permanent on the battlefield whenever its own static
+-- condition with the same baked choices. The stickers are read live on
+-- every row: rule 702.16e's carrier is a permanent on the battlefield whenever its own static
 -- ability mints a row.
 --
 -- CR 614.12: inside an entry loop a holder's board atoms read the board as
@@ -2361,8 +2360,7 @@ candidateContext gs candidate =
           gs
           (ReplacementCandidate.slots candidate)
           (Projection.framedWith choices source gs (Projection.sourceContext gs (ReplacementCandidate.controller candidate) source))
-            { Filter.carrierChosenPlayer = Game.chosenPlayerOf source gs,
-              Filter.carrierStickers = Game.stickersOn source gs
+            { Filter.carrierStickers = Game.stickersOn source gs
             }
    in if entering
         then base {Filter.holderMatches = \matchContext pid f -> Count.playerMatches (Projection.viewAsEntering Projection.fullView gs) matchContext (Projection.boardAsEntering gs) f pid}

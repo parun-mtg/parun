@@ -63,6 +63,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LoggedEvent as LoggedEvent
@@ -436,8 +437,9 @@ canonicalStamps gs =
 -- `earlier` did? A keyword removal (CR 613.1f) erases an earlier removal of
 -- keywords it `takes` all of, and an earlier grant of one it takes: a
 -- protection grant is rebaked (Parun.Engine.Keyword.grantedBy), so a removal of
--- one keyword erases only a grant of a familyless one, where a family removal
--- takes whatever the rebake made of it. A grant erases nothing, two grants of
+-- one keyword erases only a grant of one carrying no payload to rebake (a
+-- familyless one, or trample), where a family removal takes whatever the rebake
+-- made of it. A grant erases nothing, two grants of
 -- a keyword counting twice (Parun.Engine.Projection.applyModification). An
 -- all-abilities removal erases every earlier row `wiped` names.
 --
@@ -459,7 +461,7 @@ erases later earlier = case (later, earlier) of
   (Modification.LoseAllAbilities (Just _), _) -> False
   (_, Modification.LoseKeyword keyword) -> takes later keyword
   (Modification.LoseKeywordFamily g, Modification.LoseKeywordFamily f) -> g == f
-  (Modification.LoseKeyword lost, Modification.GainKeyword keyword) -> lost == keyword && Maybe.isNothing (Keyword.familyOf keyword)
+  (Modification.LoseKeyword lost, Modification.GainKeyword keyword) -> lost == keyword && Foldable.all (== KeywordFamily.Trample) (Keyword.familyOf keyword)
   (_, Modification.GainKeyword keyword) -> takes later keyword
   _ -> False
 

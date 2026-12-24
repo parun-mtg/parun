@@ -5036,15 +5036,15 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- does not aim a quality at. CR 607.2a's "each of
 -- the exiled card's card types" likewise (Mirror Golem), whose pile only the
 -- granter's frame holds.
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
-grantedBy granter chosen colorless subtype cardType number you already shared keyword =
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
+grantedBy granter chosen colorless subtype cardType number chosenPlayer you already shared keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
         Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You) -> maybe (Filter.Or []) (Filter.HeldByPlayer Holder.Controller) you
         Filter.AttachedNoLaterThanSource -> Filter.Or (fmap Filter.IsObject already)
         Filter.And filters -> Filter.And (fmap spare filters)
         _ -> filter_
-   in case withShared shared (withChoices chosen colorless subtype cardType number keyword) of
+   in case withShared shared (withChoices chosen colorless subtype cardType number chosenPlayer keyword) of
         Keyword.Protection protection ->
           Keyword.Protection protection {Protection.spares = fmap spare (Protection.spares protection)}
         -- Scotty, Miracle Worker's "Scotty can't be beamed up to cast a spell this
@@ -5071,12 +5071,17 @@ grantedBy granter chosen colorless subtype cardType number you already shared ke
 -- object as the filter's source, which chose nothing. A quality comparing a
 -- measure against Operand.ChosenNumber, bare or under Not, And or Or, with the
 -- chosen number written in, and the empty Or where none was, as Haktos the
--- Unscarred's ruling (2020-01-24) has it.
+-- Unscarred's ruling (2020-01-24) has it. CR 702.16k's bare
+-- Filter.OfChosenPlayer protection quality with the chosen player written in,
+-- and the empty Or where none was, so that Concerted Effort shares True-Name
+-- Nemesis's as protection from that player (CR 702.1c); the scenario
+-- concerted-effort-shares-true-name-nemesis-s-protection-from-the-chosen-player
+-- proves it.
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Keyword.Keyword -> Keyword.Keyword
-withChoices chosen colorless subtype cardType number keyword =
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
+withChoices chosen colorless subtype cardType number chosenPlayer keyword =
   let subtypeWritten criterion = case criterion of
         Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading) subtype of
           [written] -> Filter.HasSubtype written
@@ -5112,6 +5117,11 @@ withChoices chosen colorless subtype cardType number keyword =
               Keyword.Protection
                 protection
                   { Protection.quality = baked
+                  }
+          | Filter.OfChosenPlayer <- Protection.quality protection ->
+              Keyword.Protection
+                protection
+                  { Protection.quality = maybe (Filter.Or []) Filter.OfSpecificPlayer chosenPlayer
                   }
           | Filter.HasChosenCardType ordinal <- Protection.quality protection ->
               Keyword.Protection
@@ -5878,8 +5888,8 @@ familyOf keyword = case keyword of
   Keyword.MoreThanMeetsTheEye _ -> Just KeywordFamily.MoreThanMeetsTheEye
   Keyword.Reach -> Nothing
   Keyword.Shroud -> Nothing
-  Keyword.Trample -> Nothing
-  Keyword.TrampleOverPlaneswalkers -> Nothing
+  Keyword.Trample -> Just KeywordFamily.Trample
+  Keyword.TrampleOverPlaneswalkers -> Just KeywordFamily.Trample
   Keyword.Vigilance -> Nothing
   Keyword.Ward _ -> Just KeywordFamily.Ward
   Keyword.Banding -> Nothing

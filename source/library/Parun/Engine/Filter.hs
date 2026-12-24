@@ -2084,12 +2084,12 @@ data Context = MkContext
     -- effect's own ObjectRef, and a replacement row's own Filter, which
     -- Parun.Engine.Replacement.candidateContext fills (Gideon's Intervention).
     sourceChosenNames :: Map.Map PlayerId.PlayerId (Set.Set CardName.CardName),
-    -- CR 702.16k: the player chosen (CR 614.1c) by the permanent whose
-    -- PROTECTION ability wrote the filter being matched, for the one atom that
-    -- asks after them (OfChosenPlayer, True-Name Nemesis). Supplied by the
-    -- caller for slotNames' reason, and by the four positions rule 702.16 reads a
-    -- quality in: Parun.Engine.Replacement.candidateContext (rule 702.16e's
-    -- shield), Parun.Engine.Target.targetable (rule 702.16b),
+    -- CR 123.6: what the stickers on the permanent whose PROTECTION ability
+    -- wrote the filter say, for NameStartsLikeCarrierSticker (Knight in _____
+    -- Armor). Supplied by the caller for slotNames' reason, and by the four
+    -- positions rule 702.16 reads a quality in:
+    -- Parun.Engine.Replacement.candidateContext (rule 702.16e's shield),
+    -- Parun.Engine.Target.targetable (rule 702.16b),
     -- Parun.Engine.AttachRestriction.barredBy (rules 702.16c and 702.16d) and
     -- Parun.Engine.CombatRestriction.cantBeBlockedBy (rule 702.16f).
     --
@@ -2103,25 +2103,16 @@ data Context = MkContext
     -- prevention shield's source half at the event, and a permanent's static
     -- ability is asked afresh every time.
     --
-    -- Nothing in contextFor below, so the atom is vacuously False in every position
-    -- but those four -- sourceAttachedTo's posture rather than slotControllers'.
-    -- What keeps a card out of the other positions is
-    -- Parun.FilterPositionLintSpec's "CR 702.16k no card asks OfChosenPlayer or
-    -- NameStartsLikeCarrierSticker outside a keyword's own filter", the sweep
-    -- sourceMeasures', slotNames', sourceAttachedTo's and sourceChosenNames'
-    -- siblings each have.
-    carrierChosenPlayer :: Maybe PlayerId.PlayerId,
-    -- CR 123.6: what the stickers on the protection CARRIER say, for
-    -- NameStartsLikeCarrierSticker (Knight in _____ Armor). Filled beside
-    -- carrierChosenPlayer by the same four positions and read live the same
-    -- way; empty in contextFor below, so the atom is vacuously False
-    -- elsewhere, and the same lint keeps a card to a keyword's own filter.
+    -- Empty in contextFor below, so the atom is vacuously False in every position
+    -- but those four. What keeps a card out of the other positions is
+    -- Parun.FilterPositionLintSpec's "CR 123.6 no card asks
+    -- NameStartsLikeCarrierSticker outside a keyword's own filter".
     carrierStickers :: Seq.Seq StickerContent.StickerContent,
     -- CR 702.16b / CR 702.16k: the controller of the spell or ability being
     -- AIMED, which rule 702.16k's targeting clause names beside the source
     -- object's -- "can't be targeted by spells or abilities the specified player
     -- controls". Read by the atoms that ask who an object belongs to
-    -- (OfChosenPlayer, OfRelatedPlayer, OfSpecificPlayer), and filled by the one position that
+    -- (OfRelatedPlayer, OfSpecificPlayer), and filled by the one position that
     -- judges a protection quality against an aiming object,
     -- Parun.Engine.Target.targetable, for a permanent and (through
     -- Parun.Engine.PlayerEffect.protectedFromGiven) a player alike.
@@ -2159,7 +2150,7 @@ data Context = MkContext
     -- out, a static grant's as it applies (Cho-Manno's Blessing) and a
     -- resolution's as it is stored (Stave Off).
     --
-    -- The SOURCE's, sourceChosenNames' direction rather than carrierChosenPlayer's:
+    -- The SOURCE's, sourceChosenNames' direction rather than carrierStickers':
     -- the permanent whose ability asks is the permanent that made the choice, and
     -- the candidate is what the filter is matched against. ObjectChoices.colors is
     -- per-incarnation (CR 707.6 does not copy it), so two Gauntlets naming two
@@ -2351,11 +2342,10 @@ data Context = MkContext
 -- Parun.Engine.Replacement.candidateContext, which fills it for a minted row. See
 -- that field above for the lint that keeps a card to a subset of the first.
 --
--- CR 702.16k's chosen-player atom (True-Name Nemesis) is a further one a CARD may
--- write, and it reads the Nothing here in every position but the four rule 702.16
--- reads a protection quality in -- see carrierChosenPlayer above for the list and
--- for the lint that keeps a card to them. CR 123.6's carrier-sticker atom (Knight
--- in _____ Armor) reads carrierStickers' empty sequence the same way.
+-- CR 123.6's carrier-sticker atom (Knight in _____ Armor) is a further one a CARD
+-- may write, and it reads the empty sequence here in every position but the four
+-- rule 702.16 reads a protection quality in -- see carrierStickers above for the
+-- list and for the lint that keeps a card to them.
 --
 -- CR 105.2's chosen-colour atom (Gauntlet of Power) and CR 205.3's chosen-subtype
 -- atom (Obelisk of Urd) are two more a CARD may write, and they read the Nothing
@@ -2387,7 +2377,7 @@ data Context = MkContext
 -- here owes both halves of the same pair: which way its unfilled read answers,
 -- and what holds a card to the positions that fill it.
 contextFor :: Teams.Teams -> Maybe PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Context
-contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierChosenPlayer = Nothing, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
+contextFor t p s = MkContext {teams = t, perspective = p, youIsTeam = False, source = s, sourceMeasures = Map.empty, sourceCounters = Nothing, sourceColors = Set.empty, spentColors = Set.empty, sourceSectors = Set.empty, sourceNames = Set.empty, sourceCreatureTypes = Set.empty, sourceAttacked = Set.empty, sourceDealtDamage = Set.empty, sourceDealtDamageEarlier = Set.empty, sourceActedOn = Set.empty, sourceBefore = Nothing, sourceBlocked = Set.empty, sourceBandmates = Set.empty, slotAmount = const Nothing, defendingPlayers = [], activePlayers = [], designee = const Nothing, seated = [], recipient = Nothing, shares = Map.empty, slotObjects = Map.empty, slotCouldTarget = const (const False), couldProduce = const Set.empty, cantPayKeywordCost = Map.empty, slotNames = Map.empty, slotSplicedNames = Map.empty, slotControllers = Map.empty, slotHostControllers = Map.empty, subjectHostCardTypes = Set.empty, slotCreatureTypes = Map.empty, slotCardTypes = Map.empty, slotColors = Map.empty, slotMeasures = Map.empty, slotPlayers = Map.empty, slotDealtDamage = Map.empty, boundAmounts = Map.empty, slotStickers = Map.empty, slotVotes = Map.empty, boundUnannounced = False, xUnannounced = False, sourceAttachedTo = Nothing, sourcePlayers = Map.empty, evaluated = Nothing, evaluatedView = Nothing, commanderCreatureTypes = Set.empty, sourceEntrants = Set.empty, sourceCountered = Map.empty, sourceOwner = Nothing, sourceChosenNames = Map.empty, carrierStickers = Seq.empty, aimingController = Nothing, sourceChosenColors = Set.empty, draftNotes = Map.empty, exiledBeforeGame = Map.empty, playerRecords = Map.empty, holderMatches = \_ _ _ -> False, sourceChosenSubtype = Nothing, sourceChosenCardType = Nothing, sourceChosenNumber = Nothing, sourceChosenObjects = Set.empty, sourceLastExiled = Nothing, sourceExiled = Map.empty, sourceAcquisition = Nothing, reader = Nothing, ranger = Nothing, candidateMeasures = Nothing, battlefieldViews = Seq.empty, graveyardViews = Seq.empty, exiledViews = Seq.empty, libraryTopViews = Seq.empty, castViews = Seq.empty, slotViews = Map.empty, zeroMissingPowerToughness = False, recallsDeparted = False, asCast = const (Just 0), wouldDestroy = const [], stackViews = Seq.empty}
 
 -- contextFor over a game: its teams (CR 102.4), its active players (CR 102.1,
 -- 805.4a), who has each designation (CR 726.3, 727.3), its draft notes (CR
@@ -3548,24 +3538,9 @@ matches context view predicate = case predicate of
   -- CR 607.2a off the Context, which the mana-spending road alone fills: no
   -- card exiled with the source matches nothing.
   Filter.IsLastExiledWithSource -> maybe False (\card -> identity view == Just card) (sourceLastExiled context)
-  -- CR 702.16k's two halves in one disjunction: what the chosen player CONTROLS,
-  -- and what they OWN that no other player controls -- which is the second half's
-  -- whole content, CR 108.4 leaving a card outside the battlefield and the stack
-  -- with no controller at all. A carrier that chose nobody matches nothing.
-  --
-  -- No characteristic is read, deliberately: the rule ends "regardless of that
-  -- object's characteristic values", so this arm is the one quality that asks who
-  -- an object belongs to rather than what it looks like.
-  --
-  -- Rule 702.16k's TARGETING clause adds a third disjunct: the controller of the
-  -- spell or ability doing the aiming, which is not the object this is matched
-  -- against at all. It widens the two halves rather than replacing them: rule
-  -- 702.16b already bars an ability from a SOURCE the player controls, and the
-  -- True-Name Nemesis ruling reads the protection as "from each object
-  -- controlled by that player". See aimingController.
-  Filter.OfChosenPlayer -> case carrierChosenPlayer context of
-    Nothing -> False
-    Just pid -> ofPlayer (== Just pid) (aimingController context) view
+  -- Baked to the OfSpecificPlayer arm below before any match
+  -- (Keyword.withChoices), so vacuously False if it survives to one.
+  Filter.OfChosenPlayer -> False
   -- A nameless candidate starts with no letter (Stet, Draconic Proofreader's
   -- ruling), and a name or word starting with no letter matches none
   -- (NameWords.initialLetter).
@@ -3578,13 +3553,24 @@ matches context view predicate = case predicate of
                 pure letter
             )
      in Foldable.any (maybe False (\x -> Set.member x stickered) . NameWords.initialLetter . CardName.unwrap) (Set.toList (names view))
-  -- Rule 702.16k's reading per player, for rule 702.16i's "each of your
-  -- opponents" (Absolute Virtue): the relation stands in for the chosen player,
-  -- read against the perspective, the protection carrier's controller.
+  -- CR 702.16i's "each of your opponents" (Absolute Virtue): the arm below for
+  -- every player relating thus to the perspective, the protection carrier's
+  -- controller.
   Filter.OfRelatedPlayer relation -> case perspective context of
     Nothing -> False
     Just you -> ofPlayer (maybe False (relationHolds context relation you)) (aimingController context) view
-  -- The arm above with its players fixed (CR 608.2h), so no perspective is read.
+  -- CR 702.16k's two halves in one disjunction: what the player CONTROLS, and
+  -- what they OWN that no other player controls -- which is the second half's
+  -- whole content, CR 108.4 leaving a card outside the battlefield and the stack
+  -- with no controller at all. No characteristic is read, the rule ending
+  -- "regardless of that object's characteristic values".
+  --
+  -- Rule 702.16k's TARGETING clause adds a third disjunct: the controller of the
+  -- spell or ability doing the aiming, which is not the object this is matched
+  -- against at all. It widens the two halves rather than replacing them: rule
+  -- 702.16b already bars an ability from a SOURCE the player controls, and the
+  -- True-Name Nemesis ruling reads the protection as "from each object
+  -- controlled by that player". See aimingController.
   Filter.OfSpecificPlayer pid -> ofPlayer (== Just pid) (aimingController context) view
   -- Baked to the arm above before any match (bakeBound,
   -- Keyword.withBoundQualities), so vacuously False if it survives to one.

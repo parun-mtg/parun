@@ -34,6 +34,13 @@ spec s = Spec.describe s "Parun.Codec.KeywordFamily" $ do
       KeywordFamily.Protection
       " \"Protection\" "
 
+  Spec.it s "Trample" $
+    CommonSpec.assertCodec
+      s
+      KeywordFamily.codec
+      KeywordFamily.Trample
+      " \"Trample\" "
+
   Spec.it s "Buyback" $
     CommonSpec.assertCodec
       s

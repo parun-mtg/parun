@@ -392,6 +392,10 @@
                                           },
                                           {
                                             "type": "HasKeywordFamily",
+                                            "value": "PartnerText"
+                                          },
+                                          {
+                                            "type": "HasKeywordFamily",
                                             "value": "PartnerWith"
                                           }
                                         ]
@@ -711,6 +715,10 @@
                                             "value": {
                                               "type": "Partner"
                                             }
+                                          },
+                                          {
+                                            "type": "HasKeywordFamily",
+                                            "value": "PartnerText"
                                           },
                                           {
                                             "type": "HasKeywordFamily",

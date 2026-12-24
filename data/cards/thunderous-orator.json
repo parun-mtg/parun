@@ -350,10 +350,8 @@
                                 ]
                               },
                               "keyword": {
-                                "type": "OfKeyword",
-                                "value": {
-                                  "type": "Trample"
-                                }
+                                "type": "OfFamily",
+                                "value": "Trample"
                               },
                               "zone": "Battlefield"
                             }
