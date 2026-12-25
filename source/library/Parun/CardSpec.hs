@@ -422,6 +422,7 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -2593,6 +2594,22 @@ cardCastLimitCountedOutOfTurn card =
         _ -> False
    in Foldable.any (maybe False (/= CastsCounted.EachTurn) . counted) printed
         || Foldable.any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
+
+-- Every CR 606.3 grant a face prints or its resolutions make.
+cardLoyaltyGrants :: Face.Face Card.Type.Card -> [LoyaltyGrant.LoyaltyGrant]
+cardLoyaltyGrants card =
+  let resolved = do
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+        pure effect
+   in do
+        PlayerEffect.LoyaltyGrant grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card) <> resolved
+        pure grant
+
+-- Unprinted: a grant naming one ability beside a clause other than CR 606.3's
+-- one more activation (Parun.Engine.Activatable.unspentLoyalty).
+cardNamesAbilityBesideOtherClause :: Face.Face Card.Type.Card -> Bool
+cardNamesAbilityBesideOtherClause =
+  Foldable.any (\grant -> Maybe.isJust (LoyaltyGrant.ability grant) && LoyaltyGrant.relaxes grant /= LoyaltyClause.OncePerTurn) . cardLoyaltyGrants
 
 -- Does a face hand a combat declaration to the defending player
 -- (Parun.Types.PlayerEffect.YouChoose)?
@@ -9093,6 +9110,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctorFeat duration counted = featFace {Face.spell = (Face.spell featFace) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (reshaped duration counted) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell featFace))}}
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.UntilEndOfTurn (CastsCounted.Since EventGroup.first))) "a limit card data bakes itself is rejected"
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.Indefinite CastsCounted.FromNow)) "a limit counted from now past this turn is rejected"
+  -- Unprinted: one ability named beside another clause of CR 606.3, and the
+  -- rejecting direction against Comet, Stellar Pup misauthored on purpose.
+  Spec.it s "CR 606.3 no card grants one ability another clause of CR 606.3" $ do
+    Spec.assertEqWith s "no ability named beside another clause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardNamesAbilityBesideOtherClause . snd) pool)) []
+    comet <- S.printingOf s registry "Comet, Stellar Pup"
+    let face = S.combinedFace comet
+        reworded clause effect = case effect of
+          Effect.AffectPlayers affect | PlayerEffect.LoyaltyGrant grant <- AffectPlayers.effect affect -> Effect.AffectPlayers affect {AffectPlayers.effect = PlayerEffect.LoyaltyGrant grant {LoyaltyGrant.relaxes = clause}}
+          other -> other
+        rewordedModal clause modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap (reworded clause) (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes modal)}
+        doctored clause = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = rewordedModal clause (ActivatedAbility.modal ability)}) (Face.activatedAbilities face)}
+    Spec.assertBool s (not (cardNamesAbilityBesideOtherClause face)) "Comet's one more activation is accepted"
+    Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored (LoyaltyClause.TimesEachTurn 2))) "a raised count of one ability is rejected"
+    Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored LoyaltyClause.Window)) "a window for one ability is rejected"
   -- Unprinted: a combat declaration handed to the defending player
   -- (Parun.Engine.Combat.rowChooser).
   Spec.it s "CR 509.1a no card hands a combat declaration to the defending player" $ do

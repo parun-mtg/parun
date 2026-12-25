@@ -51,6 +51,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAdjustments as CostAdjustments
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -425,28 +426,21 @@ activationSourcesGiven grants pcs pid gs =
 -- (docs/decisions/whether-a-chain-veil-grant-adds-to-a-twice-each-turn-loyalty-grant.md).
 -- The grant is its holder's: it ignores every earlier activation, whoever made
 -- it, and only its holder's own activations beyond the turn's first spend it
--- (graceUsed). data/scenarios/the-chain-veil proves the count, and its
+-- (unspentLoyalty). data/scenarios/the-chain-veil proves the count, and its
 -- each-players-grant-is-spent-by-their-own-activations scenario the per-player
--- spending; data/scenarios' kaito-dancing-shadow cases prove the raised count.
+-- spending; data/scenarios/comet-stellar-pup proves a grant of one ability;
+-- data/scenarios' kaito-dancing-shadow cases prove the raised count.
 loyaltyOk :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 loyaltyOk pid srcId ability gs =
   not (Loyalty.isLoyaltyCost (ActivatedAbility.cost ability))
     || let grants = PlayerEffect.loyaltyGrants pid srcId gs
-           additional =
-             Foldable.length
-               ( do
-                   LoyaltyClause.OncePerTurn <- grants
-                   pure ()
-               )
-           times =
-             Foldable.maximum
-               ( 1 : do
-                   LoyaltyClause.TimesEachTurn n <- grants
-                   pure n
-               )
-           grace = Natural.toIntSaturating times - 1 + additional
-        in (Turn.sorcerySpeedWindow pid gs || Foldable.elem LoyaltyClause.Window grants)
-             && (not (loyaltyActivatedThisTurn srcId gs) || graceUsed pid srcId gs < grace)
+           anyTime = Foldable.any (\(_, _, clause) -> clause == LoyaltyClause.Window) grants
+        in (Turn.sorcerySpeedWindow pid gs || anyTime)
+             && (not (loyaltyActivatedThisTurn srcId gs) || Foldable.any (covers (Just ability) . fst) (unspentLoyalty pid srcId grants gs))
+
+-- Does a loyalty grant naming this ability, or none, cover `ability`?
+covers :: Maybe (ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)) -> Maybe AbilityName.AbilityName -> Bool
+covers ability = maybe True (\named -> (ActivatedAbility.name =<< ability) == Just named)
 
 -- CR 602.5: ActivationRestriction.riderOk over the grants reaching this
 -- ability -- Leonin Shikari's reads CR 602.5d's clause as CR 602.5e's, Birgi's
@@ -465,18 +459,38 @@ loyaltyActivatedThisTurn srcId gs =
         _ -> False
    in Foldable.any (loyaltyOf . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
--- How many of `pid`'s loyalty activations of `srcId` this turn went past CR
--- 606.3's one, so spent a grant: all of theirs, less the turn's first
--- activation of it when that was theirs. Off CR 602.2's log, the event log
--- recording no activator.
-graceUsed :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Int
-graceUsed pid srcId gs =
-  let activators =
-        fmap PastActivation.activator (filter (\past -> (ObjectSnapshot.object (PastActivation.source past) == srcId) && Foldable.any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past)) (Foldable.toList (Turn.activationsThisTurn gs)))
-      theirs = Foldable.length (filter (== pid) activators)
-   in case activators of
-        first : _ | first == pid -> theirs - 1
-        _ -> theirs
+-- CR 606.3: the further activations of `srcId`'s loyalty abilities its grants
+-- still allow `pid` this turn, each with the one ability it covers, if it names
+-- one, and when its grant began. Each of `pid`'s activations but the permanent's
+-- first this turn has spent one: one covering it that had begun by then, the
+-- narrower first, since a named one is of use to no other ability. Off CR
+-- 602.2's log, the event log recording no activator.
+--
+-- A raised count is of the whole turn's activations, so it has no beginning.
+--
+-- Unprinted: a grant naming one ability beside a clause other than
+-- OncePerTurn, whose name goes unread here. Parun.CardSpec's "no card grants
+-- one ability another clause of CR 606.3" keeps it out of card data.
+unspentLoyalty :: PlayerId.PlayerId -> ObjectId.ObjectId -> [(RowSource.RowSource, Maybe AbilityName.AbilityName, LoyaltyClause.LoyaltyClause)] -> GameState.GameState -> [(Maybe AbilityName.AbilityName, Maybe EventGroup.EventGroup)]
+unspentLoyalty pid srcId grants gs =
+  let additional = do
+        (source, named, LoyaltyClause.OncePerTurn) <- grants
+        pure (named, RowSource.began source)
+      times =
+        Foldable.maximum
+          ( 1 : do
+              (_, _, LoyaltyClause.TimesEachTurn n) <- grants
+              pure n
+          )
+      raised = replicate (Natural.toIntSaturating times - 1) (Nothing, Nothing)
+      (narrow, wide) = List.partition (Maybe.isJust . fst) (additional <> raised)
+      ofIt past = ObjectSnapshot.object (PastActivation.source past) == srcId && Foldable.any (Loyalty.isLoyaltyCost . ActivatedAbility.cost) (PastActivation.ability past)
+      further = filter ((== pid) . PastActivation.activator) (drop 1 (filter ofIt (Foldable.toList (Turn.activationsThisTurn gs))))
+      spend left past =
+        let pays (named, began) = covers (PastActivation.ability past) named && maybe True (<= PastActivation.loggedAt past) began
+            (before, rest) = List.break pays left
+         in before <> drop 1 rest
+   in Foldable.foldl' spend (narrow <> wide) further
 
 -- CR 602.2b's routing of an activation cost through CR 601.2b, at one X. An
 -- ability is affordable when its activation cost is payable at the least X its
