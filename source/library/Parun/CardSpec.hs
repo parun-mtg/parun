@@ -4025,7 +4025,7 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.151a's payload is equip's: a COST, whose Filters are its components'.
   -- The "another target creature you control" filter its minted ability carries
   -- is the ENGINE's, never a card's.
-  Keyword.Reconfigure cost -> costFilters cost
+  Keyword.Reconfigure costs -> foldMap costFilters costs
   Keyword.ReadAhead -> []
   Keyword.BedtimeStory -> []
   Keyword.Training -> []

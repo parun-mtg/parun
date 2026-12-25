@@ -168,9 +168,7 @@ printed self keyword = case keyword of
   Keyword.TrampleOverPlaneswalkers -> [Text.pack "Trample over planeswalkers"]
   Keyword.Vigilance -> [Text.pack "Vigilance"]
   Keyword.Ward w -> case (Ward.perEach w, Ward.cost w) of
-    (Nothing, only :| []) -> Cost.keyworded self (keywordWord self) (Text.pack "Ward") only
-    -- "Ward--Discard a card or pay {2}." (Titania, Rugged Rumbler).
-    (Nothing, options) -> fmap (\(second, _) -> Text.pack "Ward\8212" <> Prose.sentence second) (Cost.paymentChoice self (keywordWord self) options)
+    (Nothing, costs) -> choosing self (Text.pack "Ward") costs
     (Just _, _) -> []
   Keyword.Banding -> [Text.pack "Banding"]
   Keyword.BandsWithOther f -> fmap (Text.pack "Bands with other " <>) (Filter.phrase f (keywordWord self) >>= Filter.describe Filter.Plural (Filter.MkNoun (Text.pack "creature") (Just (Text.pack "creatures"))))
@@ -347,7 +345,7 @@ printed self keyword = case keyword of
   Keyword.Cleave c -> Cost.keyworded self (keywordWord self) (Text.pack "Cleave") c
   Keyword.Training -> [Text.pack "Training"]
   Keyword.Compleated -> [Text.pack "Compleated"]
-  Keyword.Reconfigure c -> Cost.keyworded self (keywordWord self) (Text.pack "Reconfigure") c
+  Keyword.Reconfigure costs -> choosing self (Text.pack "Reconfigure") costs
   Keyword.Blitz c -> Cost.keyworded self (keywordWord self) (Text.pack "Blitz") c
   Keyword.Casualty c -> do
     -- CR 707.9b: the copy's exceptions, its own sentence after the keyword (Ob
@@ -466,6 +464,13 @@ partnerText t = Text.pack $ case t of
   PartnerText.FatherAndSon -> "Father & son"
   PartnerText.FriendsForever -> "Friends forever"
   PartnerText.Survivors -> "Survivors"
+
+-- | A keyword and its cost, or the choice of costs printed in its place:
+-- "Ward--Discard a card or pay {2}." (Titania, Rugged Rumbler).
+choosing :: Text.Text -> Text.Text -> NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Keyword) -> [Text.Text]
+choosing self name costs = case costs of
+  only :| [] -> Cost.keyworded self (keywordWord self) name only
+  _ -> fmap (\(second, _) -> name <> Text.pack "\8212" <> Prose.sentence second) (Cost.paymentChoice self (keywordWord self) costs)
 
 -- | Whether an equip ability has a cost and nothing more.
 plainly :: Equip.Equip Keyword.Keyword -> Bool
@@ -734,7 +739,7 @@ costedKeywords =
     Keyword.Escape,
     Keyword.Foretell . KeywordCost.Stated,
     Keyword.Cleave,
-    Keyword.Reconfigure,
+    Keyword.Reconfigure . NonEmpty.singleton,
     Keyword.Blitz,
     Keyword.Squad,
     Keyword.Disguise,

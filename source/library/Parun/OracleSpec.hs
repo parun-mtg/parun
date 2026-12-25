@@ -672,6 +672,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Foldable.elem (Text.pack "Pay 2 life or {1}: Spark deals 3 damage to you.") (Foldable.concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [alone]}))))) "with no {0} before it"
     Spec.assertBool s (Foldable.elem (Text.pack "Ward\8212Pay 2 life or {1}.") (Foldable.concat (Oracle.abilities (card Layout.Normal [[Keyword.Ward (Ward.MkWard (life :| [one]) Nothing)]])))) "a ward choosing"
 
+  -- CR 602.2b: reconfigure's choice, Razorfield Ripper's.
+  Spec.it s "render prints a choice of reconfigure costs" $ do
+    let two = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
+        energy = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.PayEnergy (CostAmount.Fixed 3)]
+    Spec.assertEq s (Just (Text.pack "Reconfigure\8212Pay {2} or {E}{E}{E}.")) (Oracle.render (card Layout.Normal [[Keyword.Reconfigure (two :| [energy])]]))
+
   -- CR 113.2c: a paragraph break starts another ability, so the renderer breaks
   -- only a spell's instructions, whose sentences it pairs as one unit.
   Spec.it s "render keeps a triggered ability's sentences in one paragraph" $ do
