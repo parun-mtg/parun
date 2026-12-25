@@ -595,7 +595,8 @@ lastKnownRiderSpec s registry =
                     LastKnown.commander = False,
                     LastKnown.record = Map.empty,
                     LastKnown.couldProduce = Set.empty,
-                    LastKnown.perpetual = []
+                    LastKnown.perpetual = [],
+                    LastKnown.remintedAs = Nothing
                   }
               humbled = S.withHumility humility equipped
               planted =

@@ -6503,6 +6503,10 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                       . GameEvent.CardArrived
                       $ ZoneChange.MkZoneChange oid arrival fromZone zone
                   State.modify' Record.closeEventGroup
+                  -- CR 701.24a: the redirect's shuffle came before the Moved
+                  -- event named the arrivals, so the ones it showed are
+                  -- re-minted now, where the shuffle left them.
+                  Monad.when shuffling (State.modify' (Reveal.forgetAllShown arrivals))
                   pure arrivals
 
 -- CR 701.3b and CR 701.3c: store the attachment, restamp, and record it -- and

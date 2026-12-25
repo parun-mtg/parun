@@ -174,7 +174,8 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
                   ContinuousEffect.textBoxes = Nothing,
                   ContinuousEffect.affected = Affected.TheseObjects (Set.singleton (ObjectId.MkObjectId 22))
                 }
-            ]
+            ],
+          LastKnown.remintedAs = Just (ObjectId.MkObjectId 23)
         }
       ( " {\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
@@ -206,7 +207,7 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           <> ",\"controlClock\":[{\"player\":1,\"clock\":\"SinceLastUpkeep\"}]"
           <> ",\"zone\":\"Battlefield\",\"home\":\"Command\",\"pile\":6"
           <> ",\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"tapped\":true,\"faceDown\":true,\"designations\":[\"Monstrous\",\"Suspected\"],\"designationValues\":[{\"designation\":\"Monstrous\",\"value\":3}],\"goadedBy\":[2],\"commander\":true,\"record\":{\"thatDevoured\":{\"objects\":[14,15]}},\"couldProduce\":[{\"type\":\"Colorless\"}]"
-          <> ",\"perpetual\":[{\"source\":19,\"timestamp\":20,\"expiry\":{\"type\":\"Perpetual\",\"value\":21},\"modification\":{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Lifelink\"}},\"affected\":{\"type\":\"TheseObjects\",\"value\":[22]}}]} "
+          <> ",\"perpetual\":[{\"source\":19,\"timestamp\":20,\"expiry\":{\"type\":\"Perpetual\",\"value\":21},\"modification\":{\"type\":\"GainKeyword\",\"value\":{\"type\":\"Lifelink\"}},\"affected\":{\"type\":\"TheseObjects\",\"value\":[22]}}],\"remintedAs\":23} "
       )
   -- CR 109.3: neither an attachment nor a chosen name is a characteristic, and
   -- most objects have neither, so the absent case is written out rather than left
@@ -260,7 +261,8 @@ spec s = Spec.describe s "Parun.Codec.LastKnown" $ do
           LastKnown.commander = False,
           LastKnown.record = Map.empty,
           LastKnown.couldProduce = Set.empty,
-          LastKnown.perpetual = []
+          LastKnown.perpetual = [],
+          LastKnown.remintedAs = Nothing
         }
       ( " {\"characteristics\":"
           <> minimalJson

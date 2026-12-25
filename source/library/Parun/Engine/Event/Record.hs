@@ -35,6 +35,7 @@ import qualified Parun.Types.BattlefieldCandidate as BattlefieldCandidate
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.ControlChanged as ControlChanged
 import qualified Parun.Types.ControlClock as ControlClock
+import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DrawKind as DrawKind
 import qualified Parun.Types.EnteringTogether as EnteringTogether
 import qualified Parun.Types.EventGroup as EventGroup
@@ -48,6 +49,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.MatchScope as MatchScope
+import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Moved as Moved
 import qualified Parun.Types.Object as Object
@@ -655,9 +657,20 @@ unscannedSbaEvents gs =
 expose :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 expose oid gs = gs {GameState.objects = Map.adjust (\obj -> obj {Object.exposed = True}) oid (GameState.objects gs)}
 
--- | `expose` for the card a logged event shows (shownCard).
+-- | `expose` for each card a logged event names to a seat: the one a reveal or a
+-- look shows (shownCard), each arrival of a move every player saw
+-- (Visibility.witnessed), and a card discarded or milled, which every player is
+-- told of wherever a replacement sent it.
 exposeShown :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
-exposeShown event = maybe id expose (shownCard event)
+exposeShown event gs =
+  let named = case event of
+        GameEvent.Moved moved | Moved.seenLeaving moved || Moved.seenArriving moved -> Foldable.toList (Moved.arrivals moved)
+        GameEvent.Discarded discarded -> [Discarded.card discarded]
+        GameEvent.Milled milled -> Foldable.toList (Milled.cards milled)
+        _ -> []
+      -- Only a library card's exposure is ever read (Reveal.forgetShown).
+      inLibrary = filter (\oid -> Game.zoneOf oid gs == Just Zone.Library) named
+   in Foldable.foldl' (flip expose) gs (Foldable.toList (shownCard event) <> inLibrary)
 
 -- | The card a reveal (CR 701.20a) or a look showed, CR 701.20e having a look
 -- follow a reveal's rules.

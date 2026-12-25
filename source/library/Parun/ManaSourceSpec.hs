@@ -31,6 +31,7 @@ import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Engine as Engine
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Damage as Event
+import qualified Parun.Engine.Event.Library as Event
 import qualified Parun.Engine.FaceDown as FaceDown
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Interchangeable as Interchangeable
@@ -549,6 +550,22 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith s "the same record, with nothing naming either" (alike moved plain twin) (Just True)
     Spec.assertEqWith s "a counter on the record tells them apart" (alike moved plain grown) (Just False)
     Spec.assertEqWith s "the same record, with a slot naming one's earlier id" (alike naming plain twin) (Just False)
+
+  -- A FromAnywhere ref finds the card a slot named before a shuffle re-minted it
+  -- (Tempest Efreet), so the slot still tells it from its twin.
+  Spec.it s "CR 701.24a Interchangeable.objects does not call library cards alike where a slot names the id one had before a shuffle" $ do
+    piker <- S.printingOf s registry "Goblin Piker"
+    let (first, g1) = S.addPermanent piker S.alice (Setup.emptyGame S.bothPlayers)
+        (second, g2) = S.addPermanent piker S.alice g1
+        moved = Foldable.foldl' (\g oid -> S.runPure S.identityAnswer g (Event.changeZone Settle.none oid Zone.Library)) g2 [first, second]
+        (holder, board) = S.addPermanent piker S.alice moved
+        shuffled gs = S.runPure S.identityAnswer gs (Event.shuffleLibrary S.alice)
+        naming = Common.bindObjectsSlot holder (SlotName.MkSlotName (Text.pack "sacrificed")) (Seq.singleton first) board
+        alike gs = case Game.zoneMembers Zone.Library S.alice gs of
+          [x, y] -> Just (Interchangeable.objects (Projection.projectAll gs) gs x y)
+          _ -> Nothing
+    Spec.assertEqWith s "a slot naming what one was tells them apart" (alike (shuffled naming)) (Just False)
+    Spec.assertEqWith s "with nothing naming either they are alike" (alike (shuffled board)) (Just True)
 
   -- CR 702.30a's window is read only by echo's own trigger, so it parts two
   -- Goblin Patrols and leaves two Swamps alike. The scenarios under
