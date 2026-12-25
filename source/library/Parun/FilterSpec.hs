@@ -1317,9 +1317,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- The slot is REPORTED as read, which is what makes
     -- Parun.Engine.Target.jointlyJudged fire on a slot whose only sibling read is
     -- this atom -- the offer widens for it, so the joint check is the whole of its
-    -- enforcement. Proved here rather than at gameplay level: Bioshift's `to` slot
-    -- also carries Filter.Not (Filter.IsBound "from"), which fires that gate on its
-    -- own, so a card writing this atom alone is what the arm is a fence for.
+    -- enforcement. Bioshift's `to` slot also carries Filter.Not (Filter.IsBound
+    -- "from"), which fires that gate on its own; Portal Manipulator's creatures
+    -- slot carries this atom alone, and its cr-508-7 scenario's refusal needs it.
     Spec.it s "CR 601.2c the atom reports its slot as one the filter reads" $ do
       let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
       Spec.assertEqWith s "at the top" (BoundSlots.boundSlots (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) (Set.singleton slot)
