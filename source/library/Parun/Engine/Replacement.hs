@@ -4469,7 +4469,7 @@ applyEntryOption source oid option gs =
 -- Parun.FlipSpec's flipped Sakashima. The retained value the CR 707.9c arm writes
 -- is the subject's UNFLIPPED reading in both, since no flip card prints a
 -- decline-to-copy clause.
-applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCopyExceptions this own exceptions snapshot =
   let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}

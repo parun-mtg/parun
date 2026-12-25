@@ -20,7 +20,7 @@ data CopyClause ability = MkCopyClause
   { -- | CR 707.9f: Nothing for a part that always applies.
     condition :: Maybe Condition.Condition,
     -- | CR 707.9a / 707.9b: modifications written into the copiable values.
-    exceptions :: [CopyException.CopyException ability],
+    exceptions :: [CopyException.CopyException Integer ability],
     -- | CR 707.9e: the additional effect of entering with these counters.
     --
     -- Not a CopyException: every arm of that type writes a characteristic into

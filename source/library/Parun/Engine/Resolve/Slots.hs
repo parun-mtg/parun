@@ -119,6 +119,7 @@ import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CostBasis as CostBasis
@@ -1542,11 +1543,11 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   Effect.Conjure conjure -> joinSlots (fmap quantitySlots (conjureQuantities conjure))
   -- CR 607.1d: the exiled cards whose links move to the token, a read of
   -- every card the slot holds (CR 607.3).
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
   -- The DURATION reads slots, ModifyTarget's arm above; the two refs are
   -- effectObjectRefs' half.
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration _ _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original))
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> quantitySlots quantity
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original <> copyExceptionQuantities exceptions))
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> joinSlots (fmap quantitySlots (quantity : copyExceptionQuantities exceptions))
   Effect.SetX (SetX.MkSetX value _) -> joinSlots (fmap quantitySlots (NewX.quantities value))
   -- The Duration and Condition each carry Quantities; a Quantity.InSlot is a read.
   -- The ROW's own Filters and Quantities are READS too (replacementRowReads):
@@ -2610,9 +2611,9 @@ ownSlotsAreExhaustive effect = case effect of
   -- slots -- CreateCopy's arm below reads its own ref the same way, which is to
   -- say not at all.
   Effect.Conjure conjure -> Foldable.all Quantity.slotsAreExhaustive (conjureQuantities conjure)
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original)
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration _ _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original)
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> Quantity.slotsAreExhaustive quantity
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original <> copyExceptionQuantities exceptions)
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : copyExceptionQuantities exceptions)
   Effect.SetX (SetX.MkSetX value _) -> Foldable.all Quantity.slotsAreExhaustive (NewX.quantities value)
   -- The ReplacementEffect's own reads are replacementRowReads', and slotsOf
   -- reports them through replacementRowSlots: its Filters name no target slot, and
@@ -2938,10 +2939,10 @@ hasRead wanted =
         -- creating effect's number (tokenBoxQuantities).
         Effect.Create create -> Foldable.any (Quantity.hasRead wanted) (createQuantities create)
         Effect.Conjure conjure -> Foldable.any (Quantity.hasRead wanted) (conjureQuantities conjure)
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> Quantity.hasRead wanted quantity
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : copyExceptionQuantities exceptions)
         Effect.SetX (SetX.MkSetX value _) -> Foldable.any (Quantity.hasRead wanted) (NewX.quantities value)
-        Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original)
-        Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x))
+        Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
+        Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x) <> copyExceptionQuantities (BecomeCopy.exceptions x))
         -- CR 601.2b's X reaches the effects a rewrite or a CR 615.5 rider nests,
         -- the three prevention opcodes' posture with their own riders.
         -- Aladdin's Lamp's count sits on the row, not on an effect it holds.
@@ -4431,6 +4432,11 @@ originalQuantities original = case original of
   CopyOriginal.Named {} -> []
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
+
+-- The numbers a copy's exceptions state, read in the resolution's own slots
+-- (Common.settleCopyExceptions).
+copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
+copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
 
 -- The quantities a named copy's names read: a reference pick's bound
 -- (Parun.Types.FromReference's amount).

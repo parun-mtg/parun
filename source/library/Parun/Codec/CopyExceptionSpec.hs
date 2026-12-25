@@ -34,70 +34,70 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
   Spec.it s "SetPowerToughness round-trips" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 7 7)))
       " {\"type\":\"SetPowerToughness\",\"value\":{\"type\":\"Numbers\",\"value\":{\"power\":7,\"toughness\":7}}} "
 
   Spec.it s "SetPowerToughness writes power before toughness" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 4 5)))
       " {\"type\":\"SetPowerToughness\",\"value\":{\"type\":\"Numbers\",\"value\":{\"power\":4,\"toughness\":5}}} "
 
   Spec.it s "GainKeywords round-trips, ascending by keyword" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.GainKeywords (Set.fromList [Keyword.Dethrone, Keyword.Haste]))
       " {\"type\":\"GainKeywords\",\"value\":[{\"type\":\"Haste\"},{\"type\":\"Dethrone\"}]} "
 
   Spec.it s "CardTypes InAddition round-trips, ascending by card type" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.CardTypes ChangeMode.InAddition (Set.fromList [CardType.Enchantment, CardType.Artifact]))
       " {\"type\":\"CardTypes\",\"value\":{\"mode\":\"InAddition\",\"cardTypes\":[\"Artifact\",\"Enchantment\"]}} "
 
   Spec.it s "AddSubtypes round-trips, ascending by subtype" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.AddSubtypes (Set.fromList [Subtype.Shapeshifter, Subtype.Rogue]))
       " {\"type\":\"AddSubtypes\",\"value\":[\"Rogue\",\"Shapeshifter\"]} "
 
   Spec.it s "AddSupertypes round-trips, ascending by supertype" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.AddSupertypes (Set.fromList [Supertype.Snow, Supertype.Legendary]))
       " {\"type\":\"AddSupertypes\",\"value\":[\"Legendary\",\"Snow\"]} "
 
   Spec.it s "CardTypes Replace round-trips, ascending by card type" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.CardTypes ChangeMode.Replace (Set.fromList [CardType.Enchantment, CardType.Creature]))
       " {\"type\":\"CardTypes\",\"value\":{\"mode\":\"Replace\",\"cardTypes\":[\"Creature\",\"Enchantment\"]}} "
 
   Spec.it s "SetSubtypes round-trips, ascending by subtype" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetSubtypes (Set.fromList [Subtype.Shapeshifter, Subtype.Dinosaur]))
       " {\"type\":\"SetSubtypes\",\"value\":[\"Dinosaur\",\"Shapeshifter\"]} "
 
   Spec.it s "RemoveSupertypes round-trips, ascending by supertype" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.RemoveSupertypes (Set.fromList [Supertype.Snow, Supertype.Legendary]))
       " {\"type\":\"RemoveSupertypes\",\"value\":[\"Legendary\",\"Snow\"]} "
 
   Spec.it s "SetName round-trips as a bare string" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetName (CardName.MkCardName (Text.pack "Sakashima the Impostor")))
       " {\"type\":\"SetName\",\"value\":\"Sakashima the Impostor\"} "
 
@@ -105,28 +105,28 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
   Spec.it s "GainThisAbility round-trips as a bare tag" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       CopyException.GainThisAbility
       " {\"type\":\"GainThisAbility\"} "
 
   Spec.it s "SetColors round-trips, ascending by colour" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetColors ChangeMode.Replace (Set.fromList [Color.Black, Color.White]))
       " {\"type\":\"SetColors\",\"value\":{\"mode\":\"Replace\",\"colors\":[\"White\",\"Black\"]}} "
 
   Spec.it s "SetColors InAddition round-trips" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetColors ChangeMode.InAddition (Set.singleton Color.Red))
       " {\"type\":\"SetColors\",\"value\":{\"mode\":\"InAddition\",\"colors\":[\"Red\"]}} "
 
   Spec.it s "NoManaCost round-trips as a bare tag" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       CopyException.NoManaCost
       " {\"type\":\"NoManaCost\"} "
 
@@ -134,7 +134,7 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
   Spec.it s "SetLoyalty carries its loyalty" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.SetLoyalty Loyalty.Variable)
       " {\"type\":\"SetLoyalty\",\"value\":{\"type\":\"Variable\"}} "
 
@@ -142,7 +142,7 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
   Spec.it s "DontCopy carries its characteristic" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.DontCopy RetainedCharacteristic.Supertypes)
       " {\"type\":\"DontCopy\",\"value\":\"Supertypes\"} "
 
@@ -151,15 +151,15 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
   Spec.it s "GainAbility round-trips through the ability codec" $
     CommonSpec.assertCodec
       s
-      (CopyException.codec Common.text)
+      (CopyException.codec Common.integer Common.text)
       (CopyException.GainAbility (Text.pack "quoted"))
       " {\"type\":\"GainAbility\",\"value\":\"quoted\"} "
 
   Spec.it s "rejects a payload of the wrong length" $
     Spec.assertBool
       s
-      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"SetPowerToughness\",\"value\":[4]} ") >>= Codec.decode (CopyException.codec Common.text)))
+      (Either.isLeft (Common.parse (Text.pack " {\"type\":\"SetPowerToughness\",\"value\":[4]} ") >>= Codec.decode (CopyException.codec Common.integer Common.text)))
       "expected a decode failure"
 
   Spec.it s "has a schema" $
-    CommonSpec.assertHasSchema s (CopyException.codec Common.text)
+    CommonSpec.assertHasSchema s (CopyException.codec Common.integer Common.text)

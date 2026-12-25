@@ -65,7 +65,7 @@ data CopyStackObject ability = MkCopyStackObject
     -- every arm of CopyException writes a characteristic, and an ability on the
     -- stack has no card behind it to write one onto (CR 405.1) -- which is why
     -- the executor stamps an ability copy no snapshot at all either.
-    exceptions :: [CopyException.CopyException ability],
+    exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | The slot the copies made are bound under, Parun.Types.CreateCopy's
     -- `slot` over CR 707.10's copies -- Spinerock Tyrant's "those spells gain
     -- wither". data/scenarios/spinerock-tyrant proves it.

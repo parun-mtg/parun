@@ -49,7 +49,7 @@ data CreateCopy card ability = MkCreateCopy
     -- it enters with an additional +1/+1 counter on it" prints as an exception
     -- and is a rider, which is CR 707.9e's distinction rather than a spelling
     -- choice.
-    exceptions :: [CopyException.CopyException ability],
+    exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | CR 111.2: who creates the copies, so who owns and controls them;
     -- Parun.Types.Create's `creator`, defaulted and elided the same way.
     -- Echocasting Symposium's "target player creates" is a PlayerRef.InSlot.

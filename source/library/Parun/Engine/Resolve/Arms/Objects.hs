@@ -672,7 +672,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
             -- retained original belongs to an object that already existed,
             -- and a token minted by CR 707.1 did not. Both faces of a
             -- double-faced copy take them (CR 707.8a).
-            let except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
+            let except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (Common.settleCopyExceptions (Quantity.evaluateFor viewOf context gs resolving source) exceptions)
                 shapeOf (src, board) =
                   let copied = Event.copiedToken src board
                    in fmap (\card -> (card, Just copied {TokenCopy.values = except (TokenCopy.values copied), TokenCopy.turned = fmap except (TokenCopy.turned copied)}, Integer.toNaturalSaturating n)) (Event.copiedTokenCard src board)
@@ -793,7 +793,8 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
             -- the pre-effect `gs` like everything else here (CR 608.2f), so a
             -- subject written earlier in the fold does not change what a later
             -- one retains.
-            snapshotFor subject = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) (Just (Event.copiedSnapshot subject gs)) exceptions copied
+            snapshotFor subject = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) (Just (Event.copiedSnapshot subject gs)) settled copied
+            settled = Common.settleCopyExceptions (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source) exceptions
             write subject = Map.adjust (\o -> o {Object.bindings = Binding.setCopy (snapshotFor subject) (Object.bindings o)}) subject
             subjects = Slots.objectRefObjects legal resolving controller source gs subjectRef
             -- CR 707.2's second half, for a subject on the STACK: it acquires
@@ -915,7 +916,9 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- it.
         let copiers = Common.apnapPlayersOf copierRef legal resolving source controller gs
             originals = Common.copyStackSubjects legal resolving controller source gs ref
-            copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
+            measure = Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source
+            copies = maybe 0 Integer.toIntSaturating (measure quantity)
+            stated = Common.settleCopyExceptions measure exceptions
             overCopiers act = Event.inActiveTeamOrder (\_ _ -> True) copiers act []
         minted <- overCopiers $ \copier made -> do
           planned <- each originals $ \original ->
@@ -1010,7 +1013,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                     --
                     -- A raised intensity is not among them:
                     -- docs/decisions/what-intensity-a-copy-of-a-spell-has.md.
-                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (fmap settled exceptions)
+                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (fmap settled stated)
                     -- CR 707.9b: a starting loyalty of X is the copied spell's X, a
                     -- number that copies of the copy take too:
                     -- docs/decisions/what-loyalty-a-copy-of-ob-nixilis-the-adversarys-token-enters-with.md.

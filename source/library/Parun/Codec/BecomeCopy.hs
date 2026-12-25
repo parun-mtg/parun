@@ -7,6 +7,7 @@ import qualified Parun.Codec.CopyException as CopyException
 import qualified Parun.Codec.CopyOriginal as CopyOriginal
 import qualified Parun.Codec.Duration as Duration
 import qualified Parun.Codec.ObjectRef as ObjectRef
+import qualified Parun.Codec.Quantity as Quantity
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -24,5 +25,5 @@ codec cardCodec abilityCodec =
       <$> Fields.required "original" (CopyOriginal.codec cardCodec) BecomeCopy.original
       <*> Fields.required "subject" ObjectRef.codec BecomeCopy.subject
       <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) BecomeCopy.duration
-      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) BecomeCopy.exceptions
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Quantity.codec abilityCodec)) BecomeCopy.exceptions
       <*> Fields.defaulted "newTargets" False Common.boolean BecomeCopy.newTargets
