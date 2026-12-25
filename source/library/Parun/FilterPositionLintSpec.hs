@@ -4514,6 +4514,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Juxtapose", 2),
             ("Kraven the Hunter", 1), -- a Leaves trigger
             ("Myrkul's Edict", 1),
+            ("Padishah Emperor Shaddam IV", 1), -- a target slot
             ("Papalymo Totolymo", 1),
             ("Penregon Besieged", 1),
             ("Porphyry Nodes", 1),
