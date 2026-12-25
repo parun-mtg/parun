@@ -1,0 +1,297 @@
+1 Acidic Slime
+1 Adarkar Valkyrie
+1 Aether Gale
+1 Aethermage's Touch
+1 Ajani's Chosen
+1 Akoum Refuge
+1 Akroma's Vengeance
+1 Aminatou's Augury
+1 Aminatou, the Fateshifter
+1 Ancient Stone Idol
+1 Arcane Sanctum
+1 Archetype of Imagination
+1 Arixmethes, Slumbering Isle
+1 Army of the Damned
+1 Aura Gnarlid
+1 Avenger of Zendikar
+1 Azorius Chancery
+1 Azorius Guildgate
+1 Azorius Signet
+1 Baloth Woodcrasher
+1 Banishing Stroke
+1 Bant Charm
+1 Barren Moor
+1 Bear Umbra
+1 Blasphemous Act
+1 Blighted Woodland
+1 Blinkmoth Urn
+1 Bloodtracker
+1 Blossoming Sands
+1 Bojuka Bog
+1 Boon Satyr
+1 Borderland Explorer
+1 Boreas Charger
+1 Bosh, Iron Golem
+1 Brainstorm
+1 Brudiclad, Telchor Engineer
+1 Bruna, Light of Alabaster
+1 Budoka Gardener // Dokai, Weaver of Life
+1 Buried Ruin
+1 Celestial Archon
+1 Centaur Vinecrasher
+1 Chain Reaction
+1 Chaos Warp
+1 Charnelhoard Wurm
+1 Chief of the Foundry
+1 Cloudform
+1 Cold-Eyed Selkie
+1 Command Tower
+1 Commander's Sphere
+1 Consign to Dust
+1 Conundrum Sphinx
+1 Coveted Jewel
+1 Crash of Rhino Beetles
+1 Creeping Renaissance
+1 Crib Swap
+1 Crystal Ball
+1 Cultivate
+1 Darksteel Citadel
+1 Darksteel Juggernaut
+1 Dawn's Reflection
+1 Daxos of Meletis
+1 Deathreap Ritual
+1 Decimate
+1 Devastation Tide
+1 Dictate of Kruphix
+1 Dimir Aqueduct
+1 Dimir Guildgate
+1 Dimir Signet
+1 Dismal Backwater
+1 Dismantling Blow
+1 Djinn of Wishes
+1 Dream Cache
+1 Dreamstone Hedron
+1 Duplicant
+1 Duskmantle Seer
+1 Echo Storm
+1 Eel Umbra
+1 Eidolon of Blossoms
+1 Elderwood Scion
+1 Emissary of Grudges
+1 Empyrial Storm
+1 Enchanter's Bane
+1 Enchantress's Presence
+1 Endless Atlas
+1 Enigma Sphinx
+1 Entreat the Angels
+1 Entreat the Dead
+1 Epic Proportions
+1 Esper Charm
+1 Estrid's Invocation
+1 Estrid, the Masked
+1 Etherium Sculptor
+1 Ever-Watching Threshold
+1 Evolving Wilds
+1 Explore
+1 Explosive Vegetation
+1 Far Wanderings
+1 Farhaven Elf
+1 Fertile Ground
+1 Finest Hour
+1 Flameblast Dragon
+1 Forest
+1 Forge of Heroes
+1 Forgotten Cave
+1 Forsaken Sanctuary
+1 Foundry of the Consuls
+1 Fury Storm
+1 Gaze of Granite
+1 Genesis Storm
+1 Geode Golem
+1 Golgari Rot Farm
+1 Grapple with the Past
+1 Great Furnace
+1 Grim Backwoods
+1 Grisly Salvage
+1 Ground Seal
+1 Gruul Turf
+1 Gyrus, Waker of Corpses
+1 Halimar Depths
+1 Harrow
+1 Haunted Fengraf
+1 Heavenly Blademaster
+1 Hedron Archive
+1 Hellkite Igniter
+1 Herald of the Pantheon
+1 High Priest of Penance
+1 Highland Lake
+1 Hunting Wilds
+1 Hydra Omnivore
+1 Inkwell Leviathan
+1 Into the Roil
+1 Island
+1 Isolated Watchtower
+1 Izzet Boilerworks
+1 Izzet Guildgate
+1 Izzet Signet
+1 Jeskai Infiltrator
+1 Jund Panorama
+1 Jungle Hollow
+1 Jwar Isle Refuge
+1 Kazandu Refuge
+1 Kestia, the Cultivator
+1 Khalni Garden
+1 Khalni Heart Expedition
+1 Krosan Verge
+1 Kruphix's Insight
+1 Lavalanche
+1 Lightform
+1 Lonely Sandbar
+1 Lord Windgrace
+1 Loyal Apprentice
+1 Loyal Drake
+1 Loyal Guardian
+1 Loyal Subordinate
+1 Loyal Unicorn
+1 Magmaquake
+1 Magnifying Glass
+1 Magus of the Balance
+1 Martial Coup
+1 Maverick Thopterist
+1 Meandering River
+1 Mimic Vat
+1 Mind Stone
+1 Mirrorworks
+1 Moldgraf Monstrosity
+1 Moonlight Bargain
+1 Mortify
+1 Mortuary Mire
+1 Mosswort Bridge
+1 Mountain
+1 Mountain Valley
+1 Mulldrifter
+1 Myr Battlesphere
+1 Myriad Landscape
+1 Myth Unbound
+1 Nesting Dragon
+1 New Benalia
+1 Night Incarnate
+1 Ninja of the Deep Hours
+1 Nylea's Colossus
+1 Octopus Umbra
+1 Orzhov Basilica
+1 Orzhov Guildgate
+1 Orzhov Signet
+1 Overgrowth
+1 Phyrexian Delver
+1 Phyrexian Rebirth
+1 Pilgrim's Eye
+1 Plains
+1 Ponder
+1 Portent
+1 Predict
+1 Primordial Mist
+1 Prismatic Lens
+1 Prototype Portal
+1 Psychosis Crawler
+1 Putrefy
+1 Rakdos Carnarium
+1 Rampaging Baloths
+1 Ravenous Slime
+1 Reality Scramble
+1 Reclamation Sage
+1 Retreat to Hagra
+1 Retrofitter Foundry
+1 Return to Dust
+1 Reverse Engineer
+1 Righteous Authority
+1 Rocky Tar Pit
+1 Rubblehulk
+1 Ruinous Path
+1 Sage's Reverie
+1 Saheeli's Artistry
+1 Saheeli's Directive
+1 Saheeli, the Gifted
+1 Sakura-Tribe Elder
+1 Savage Lands
+1 Savage Twister
+1 Scoured Barrens
+1 Scrabbling Claws
+1 Scute Mob
+1 Scuttling Doom Engine
+1 Seaside Citadel
+1 Seat of the Synod
+1 Secluded Steppe
+1 Seer's Lantern
+1 Seer's Sundial
+1 Sejiri Refuge
+1 Selesnya Sanctuary
+1 Serra Avatar
+1 Sharding Sphinx
+1 Sigil of the Empty Throne
+1 Sigiled Starfish
+1 Silent Sentinel
+1 Silent-Blade Oni
+1 Simic Growth Chamber
+1 Skull Storm
+1 Snake Umbra
+1 Sol Ring
+1 Soul Snare
+1 Soul of Innistrad
+1 Soul of New Phyrexia
+1 Sower of Discord
+1 Spawning Grounds
+1 Sphinx of Jwar Isle
+1 Sphinx of Uthuun
+1 Steel Hellkite
+1 Stitch Together
+1 Submerged Boneyard
+1 Swamp
+1 Swiftfoot Boots
+1 Swiftwater Cliffs
+1 Tawnos, Urza's Apprentice
+1 Telling Time
+1 Temple of the False God
+1 Terminus
+1 Terramorphic Expanse
+1 Thantis, the Warweaver
+1 Thirst for Knowledge
+1 Thopter Assembly
+1 Thopter Engineer
+1 Thopter Spy Network
+1 Thornwood Falls
+1 Tidings
+1 Tranquil Cove
+1 Tranquil Expanse
+1 Tranquil Thicket
+1 Treasure Hunt
+1 Treasure Nabber
+1 Turntimber Sower
+1 Tuvasa the Sunlit
+1 Unflinching Courage
+1 Unquestioned Authority
+1 Unstable Obelisk
+1 Unwinding Clock
+1 Utter End
+1 Varchild, Betrayer of Kjeldor
+1 Varina, Lich Queen
+1 Vedalken Humiliator
+1 Vessel of Endless Rest
+1 Vow of Flight
+1 Vow of Wildness
+1 Warped Landscape
+1 Whiptongue Hydra
+1 Whirler Rogue
+1 Whitewater Naiads
+1 Wild Growth
+1 Windgrace's Judgment
+1 Winds of Rath
+1 Woodland Stream
+1 Worm Harvest
+1 Worn Powerstone
+1 Xantcha, Sleeper Agent
+1 Yavimaya Elder
+1 Yavimaya Enchantress
+1 Yennett, Cryptic Sovereign
+1 Yuriko, the Tiger's Shadow
+1 Zendikar Incarnate
