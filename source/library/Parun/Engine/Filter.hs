@@ -796,7 +796,8 @@ data View = MkView
     -- this.
     --
     -- False for every candidate with no object behind it: a printed face, a
-    -- player, an event snapshot. Each says so at its own site.
+    -- player, an event snapshot. Each says so at its own site, bar a past cast's,
+    -- which its event answers (Parun.Types.SpellWasCast.faceDown).
     faceDown :: Bool,
     -- | CR 708.12's "the characteristics of that object ignoring any continuous
     -- effects": the view of the CARD REPRESENTING the candidate, built off its

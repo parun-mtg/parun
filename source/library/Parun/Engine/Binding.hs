@@ -450,7 +450,8 @@ offeredDamage = SlotName.MkSlotName (Text.pack "thatDamage")
 -- CR 706.2: the reserved slot under which a numbered roll's trigger binds the
 -- total of the results the roll kept, Vexing Puzzlebox's "the result", beside
 -- the highest of them under `eventAmount`
--- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md). Not a
+-- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md); and under
+-- which a CostComponent.RollDie payment binds its one result (Clay Golem). Not a
 -- target: the same sweeps as eventAmount.
 rollTotal :: SlotName.SlotName
 rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
@@ -686,7 +687,8 @@ craftMaterials = SlotName.MkSlotName (Text.pack "thoseCraftMaterials")
 -- CR 601.2h: the reserved slot under which a CostComponent.ExileCardsTotalling
 -- payment binds the cards' EXILE incarnations, craftMaterials' reason -- Baron
 -- Helmut Zemo's "copy those exiled cards". Folded onto the ability by
--- Parun.Engine.Activate as every payment's slots are.
+-- Parun.Engine.Activate, or by Parun.Engine.Resolve.Common.foldPaid for a CR
+-- 118.12 cost (Winter, Cynical Opportunist), as every payment's slots are.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.

@@ -323,6 +323,13 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
+  -- Clay Golem's "Roll a d8".
+  Spec.it s "RollDie" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.RollDie 8)
+      " {\"type\":\"RollDie\",\"value\":8} "
   -- Wall of Shards' "An opponent gains 1 life".
   Spec.it s "PlayersAct" $
     CommonSpec.assertCodec

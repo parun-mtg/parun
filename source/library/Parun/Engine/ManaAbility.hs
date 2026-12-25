@@ -344,6 +344,8 @@ costMovesLibraryCard component = case component of
   -- neither of which is a library, so this cost leaves CR 605.1a's clause intact
   -- -- Thornvault Forager's "{T}, Forage: Add two mana" is a mana ability.
   CostComponent.Forage _ -> False
+  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  CostComponent.RollDie _ -> False
   -- CR 705.1's coin is not a card and no zone is touched, so this cost leaves
   -- CR 605.1a's clause intact too -- the arm above's answer.
   CostComponent.FlipCoin -> False
@@ -422,6 +424,7 @@ costFills component = case component of
   -- CR 704.3: a creature its counters kill dies only when state-based actions
   -- are next checked, after the payment.
   CostComponent.Blight _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing

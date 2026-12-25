@@ -60,7 +60,7 @@ data ManaAbilityPerformer = MkManaAbilityPerformer
     -- happens. Rhystic Cave's "unless any player pays {1}".
     payGate :: ObjectId.ObjectId -> PlayerId.PlayerId -> ClauseIndex.ClauseIndex -> PayGate.PayGate -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural)) -> Game.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Natural))),
     -- | What the payment path reaches of the resolver: CR 614.11a's queued
-    -- effects, CR 706's roll (Pokey, the Scallywagg's instead of a cost's coin
-    -- flip, the planar die) and CR 705.1's reflip window.
+    -- effects, CR 706's roll (a cost's own, Pokey, the Scallywagg's instead of
+    -- a cost's coin flip, the planar die) and CR 705.1's reflip window.
     settle :: Settle.Settle
   }

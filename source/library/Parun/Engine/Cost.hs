@@ -3112,6 +3112,7 @@ componentDemandGrowsWith slot component =
         CostComponent.PutCountersOnThis _ -> False
         CostComponent.PutCountersOnPayer _ -> False
         CostComponent.Forage _ -> False
+        CostComponent.RollDie _ -> False
         CostComponent.FlipCoin -> False
         CostComponent.ChooseOpponent _ -> False
         CostComponent.PlayersAct _ -> False
@@ -3561,6 +3562,7 @@ causedActOf component = case component of
   CostComponent.PutCountersOnThis {} -> Nothing
   CostComponent.PutCountersOnPayer {} -> Nothing
   CostComponent.Blight _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom move -> if MoveThisFrom.destination move == CostDestination.Exile then Just CausedAct.Exile else Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
@@ -3683,6 +3685,7 @@ componentStatesHiddenQuality component = case component of
   -- first conjunct fails -- the Sacrifice and MoveCardsFromGraveyard arms above,
   -- for their reason. Rule 701.61a states no quality either way.
   CostComponent.Forage _ -> False
+  CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
@@ -4996,6 +4999,7 @@ claimOfGiven board slots pid oid component gs =
         -- no single claim describes the component. A FENCE, no card in `data/cards/`
         -- printing two forages in one cost.
         CostComponent.Forage _ -> Nothing
+        CostComponent.RollDie _ -> Nothing
         CostComponent.FlipCoin -> Nothing
         -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
         CostComponent.ChooseOpponent _ -> Nothing
@@ -6566,6 +6570,8 @@ uncountedCeiling pid oid claims gs component =
         -- this component, so `objectCeiling` has no pool to divide. An UNDERSTATEMENT
         -- -- a graveyard of nine pays three forages -- and the header's safe direction.
         CostComponent.Forage _ -> Just 1
+        -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+        CostComponent.RollDie _ -> Nothing
         -- Nothing, Blight's answer above: nothing in rule 705 bounds how many coins a
         -- player may flip, so the rest of the cost is the bound. A FENCE,
         -- PutCountersOnThis' above.
@@ -6784,6 +6790,7 @@ drawsOnCards component = case component of
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
   CostComponent.Forage _ -> True
+  CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> True
   CostComponent.MoveCardsFromGraveyard _ -> True
@@ -7038,6 +7045,7 @@ costReads component = case component of
   CostComponent.PutCountersOnThis _ -> Nothing
   CostComponent.PutCountersOnPayer _ -> Nothing
   CostComponent.Blight _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -7235,6 +7243,7 @@ targetComputed component = case component of
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
   CostComponent.Forage _ -> False
+  CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> False
   CostComponent.MoveCardsFromGraveyard _ -> False
@@ -7305,6 +7314,7 @@ announcedRecord component = case component of
     | Maybe.isNothing (BlightCost.plain blight) -> Just Binding.blightCost
     | otherwise -> Nothing
   CostComponent.Forage _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
   CostComponent.MoveCardsFromGraveyard _ -> Nothing
@@ -7377,6 +7387,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.PutCountersOnPayer _ -> 0
   CostComponent.Blight _ -> 0
   CostComponent.Forage _ -> 0
+  CostComponent.RollDie _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.PlayersAct _ -> 0
@@ -7443,6 +7454,7 @@ energyOwedByComponent component = case component of
   CostComponent.PutCountersOnPayer _ -> 0
   CostComponent.Blight _ -> 0
   CostComponent.Forage _ -> 0
+  CostComponent.RollDie _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.PlayersAct _ -> 0
@@ -7534,6 +7546,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         CostComponent.Blight _ -> Nothing
         CostComponent.Forage _ -> Nothing
+        CostComponent.RollDie _ -> Nothing
         CostComponent.FlipCoin -> Nothing
         CostComponent.ChooseOpponent _ -> Nothing
         CostComponent.PlayersAct _ -> Nothing
@@ -7928,6 +7941,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Nothing about `oid`: rule 701.61a's candidates are qualified by the FORAGER's
   -- own graveyard and control, the Blight arm above's shape.
   CostComponent.Forage foods -> Forage.canForage (admitsFood pid oid foods gs) pid gs
+  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  CostComponent.RollDie _ -> True
   -- Always payable: CR 705.1's coin is not one of CR 118.3's resources, so there
   -- is no board on which a player lacks it. The OUTCOME does not enter into it --
   -- a flip the payer goes on to lose pays the cost exactly as a won one does.
@@ -8234,6 +8249,7 @@ criteriaOf component = case component of
   CostComponent.PutCountersOnPayer _ -> []
   -- The Foods' narrowing, which only withoutForbiddenPayments writes.
   CostComponent.Forage foods -> [foods]
+  CostComponent.RollDie _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.PlayersAct _ -> []
@@ -9485,10 +9501,10 @@ lifeOrderObservable slots pid parts gs =
 -- involve random elements or moving objects from the library to a public zone"
 -- being the first, and this the rest?
 --
--- CostComponent.FlipCoin, a random CostComponent.DiscardCards and a
--- CostComponent.PutExiledIntoGraveyard drawn out of a pile are the RANDOM half's
--- arms; nothing in Parun.Types.CostComponent rolls a die, so every other
--- answer below is decided by the library half alone. One predicate for both,
+-- CostComponent.FlipCoin, CostComponent.RollDie, a random
+-- CostComponent.DiscardCards and a CostComponent.PutExiledIntoGraveyard drawn out
+-- of a pile are the RANDOM half's arms; every other answer below is decided by the
+-- library half alone. One predicate for both,
 -- because rule 601.2h's two criteria select one pass between them.
 --
 -- EXHAUSTIVE with no wildcard, `orderSensitive`'s posture and for its reason.
@@ -9557,6 +9573,9 @@ paidInSecondPass slots pid oid gs component = case component of
   -- battlefield to a graveyard, and neither is a library, so the first pass holds
   -- it -- the header's reading.
   CostComponent.Forage _ -> False
+  -- CR 601.2h's RANDOM half too: a die roll (CR 706.1). A fence: Clay Golem's
+  -- cost has no other component to pay ahead of it.
+  CostComponent.RollDie _ -> True
   -- CR 601.2h's RANDOM half: a coin flip (CR 705.1) is a cost involving a
   -- random element, so it is paid after every part that does not.
   CostComponent.FlipCoin -> True
@@ -9815,6 +9834,7 @@ sourceOnly component = case component of
   CostComponent.RemoveCounters {} -> Nothing
   CostComponent.Blight _ -> Nothing
   CostComponent.Forage _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -9920,6 +9940,8 @@ orderSensitive component = case component of
   -- component, and its "{T}, Forage" is asked its order on this answer, though
   -- no board in the suite reads that order.
   CostComponent.Forage _ -> True
+  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  CostComponent.RollDie _ -> False
   -- False: CR 705.1's flip spends nothing another part of the same cost could
   -- have spent, the per-player scalars' answer. Alone in CR 601.2h's second pass
   -- on this pool, so `orderObservable` is False either way.
@@ -12043,6 +12065,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.FlipCoin -> do
     _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins [(pid, [Nothing])]
     pure bindsNothing
+  -- CR 706.1's roll as a payment, through the resolver's own CR 706 road, so
+  -- every replacement, reroll and modifier reaches it. ALWAYS PAID, whatever the
+  -- result, which it binds for the ability to read. The scenario
+  -- clay-golem-rolls-its-d8-as-a-cost-and-grows-by-the-result proves both.
+  CostComponent.RollDie sides -> do
+    result <- Settle.rollDie (ManaAbilityPerformer.settle perform) pid sides
+    pure (maybe bindsNothing (Payment.Paid . Map.singleton Binding.rollTotal . Binding.toAmount) result)
   -- CR 702.174a's first ability, paid by naming the opponent the gift is
   -- promised to, through Prompt.ChooseOpponent carrying the promise it records,
   -- so a spell with two gifts has each promise asked apart.

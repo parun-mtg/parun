@@ -2561,6 +2561,7 @@ costComponentChildren c component = case component of
   CostComponent.PutCountersOnPayer _ -> pure component
   CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> traverse (chosenCountersChildren c) plain)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
+  CostComponent.RollDie _ -> pure component
   CostComponent.FlipCoin -> pure component
   CostComponent.PlayersAct acting -> (\action -> CostComponent.PlayersAct acting {PlayersActCost.action = action}) <$> playerCostActionChildren c (PlayersActCost.action acting)
   CostComponent.AddMana _ -> pure component
