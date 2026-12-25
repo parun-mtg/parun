@@ -3384,7 +3384,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.4 no card asks CouldBeTargetedBy outside an intervening if or an effect's ref" $ do
     let offenders = fmap fst (filter (Foldable.any couldBeTargetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in an intervening if or an effect's ref" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed by its intervening if and its ref" couldBeTargetedByCounts [("Beamsplitter Mage", 2), ("Feather, Radiant Arbiter", 1)]
+    assertAuthors s registry pool "each author's atoms are framed by its intervening if and its ref" couldBeTargetedByCounts [("Beamsplitter Mage", 2), ("Exterminator Magmarch", 2), ("Feather, Radiant Arbiter", 1)]
     -- The lint's own proof: the same atom in a static restriction's affected set.
     mage <- S.printingOf s registry "Beamsplitter Mage"
     let face = S.combinedFace mage
@@ -3618,7 +3618,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       pool
       "each author's atom is in an admitted position"
       framedNameCounts
-      [ ("Harness the Storm", 1), -- its trigger's target slot
+      [ ("Exterminator Magmarch", 2), -- its intervening if's count and its loop's ref
+        ("Harness the Storm", 1), -- its trigger's target slot
         ("Bifurcate", 1), -- its search's filter
         ("Pack Hunt", 1), -- Bifurcate's search filter, for up to three cards
         ("March of Burgeoning Life", 1), -- its search's filter
@@ -4674,7 +4675,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 115.1 no card asks TargetedBy outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any targetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
+    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Exterminator Magmarch", 2), ("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
