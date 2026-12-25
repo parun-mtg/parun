@@ -32,8 +32,8 @@ spec s = Spec.describe s "Parun.Codec.AttackedTrigger" $ do
     CommonSpec.assertCodec
       s
       AttackedTrigger.codec
-      (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted) Nothing)
-      " {\"attacked\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}}} "
+      (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.singleton AttackTargetKind.OfPlayer)) Nothing)
+      " {\"attacked\":{\"type\":\"NamedBySource\",\"value\":{\"player\":{\"type\":\"Enchanted\"}}}} "
   -- Attuma, Atlantean Warlord's "whenever one or more Merfolk you control
   -- attack a player".
   Spec.it s "a count writes its attackers" $

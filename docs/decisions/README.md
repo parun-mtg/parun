@@ -331,6 +331,7 @@ exist and on an entry the index misses.
 - [Whether a station power multiplier raises a toughness stationer](whether-a-station-power-multiplier-raises-a-toughness-stationer.md)
 - [Whether a described one-hit shield covers two sources at once](whether-a-described-one-hit-shield-covers-two-sources-at-once.md)
 - [Whether Super-Adaptoid takes variant counters](whether-super-adaptoid-takes-variant-counters.md)
+- [Whether Kathril's hexproof counters go on one creature](whether-kathrils-hexproof-counters-go-on-one-creature.md)
 - [Whether one shield counter covers two simultaneous hits](whether-one-shield-counter-covers-two-simultaneous-hits.md)
 - [Whether a one-use doubling covers every event of its instance](whether-a-one-use-doubling-covers-every-event-of-its-instance.md)
 - [Whether a one-use replacement covers every simultaneous hit](whether-a-one-use-replacement-covers-every-simultaneous-hit.md)

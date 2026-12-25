@@ -11,6 +11,10 @@
     "name": "Double Masters 2022",
     "releaseDate": "2022-07-08"
   },
+  "2XM": {
+    "name": "Double Masters",
+    "releaseDate": "2020-08-07"
+  },
   "3ED": {
     "name": "Revised Edition",
     "releaseDate": "1994-04-11"
@@ -46,6 +50,10 @@
   "9ED": {
     "name": "Ninth Edition",
     "releaseDate": "2005-07-29"
+  },
+  "A25": {
+    "name": "Masters 25",
+    "releaseDate": "2018-03-16"
   },
   "ACR": {
     "name": "Assassin's Creed",
@@ -159,6 +167,10 @@
     "name": "Beatdown Box Set",
     "releaseDate": "2000-10-01"
   },
+  "C18": {
+    "name": "Commander 2018",
+    "releaseDate": "2018-08-10"
+  },
   "CC1": {
     "name": "Commander Collection: Green",
     "releaseDate": "2020-12-04"
@@ -178,6 +190,10 @@
   "CLB": {
     "name": "Commander Legends: Battle for Baldur's Gate",
     "releaseDate": "2022-06-10"
+  },
+  "CLU": {
+    "name": "Ravnica: Clue Edition",
+    "releaseDate": "2024-02-23"
   },
   "CM1": {
     "name": "Commander's Arsenal",
@@ -399,6 +415,10 @@
     "name": "Throne of Eldraine",
     "releaseDate": "2019-10-04"
   },
+  "EMA": {
+    "name": "Eternal Masters",
+    "releaseDate": "2016-06-10"
+  },
   "EMN": {
     "name": "Eldritch Moon",
     "releaseDate": "2016-07-22"
@@ -495,6 +515,10 @@
     "name": "Game Night: Free-for-All",
     "releaseDate": "2022-10-14"
   },
+  "GNT": {
+    "name": "Game Night",
+    "releaseDate": "2018-11-16"
+  },
   "GPT": {
     "name": "Guildpact",
     "releaseDate": "2006-02-03"
@@ -502,6 +526,10 @@
   "GRN": {
     "name": "Guilds of Ravnica",
     "releaseDate": "2018-10-05"
+  },
+  "GS1": {
+    "name": "Global Series Jiang Yanggu & Mu Yanling",
+    "releaseDate": "2018-06-22"
   },
   "GTC": {
     "name": "Gatecrash",
@@ -566,6 +594,10 @@
   "IKO": {
     "name": "Ikoria: Lair of Behemoths",
     "releaseDate": "2020-04-24"
+  },
+  "IMA": {
+    "name": "Iconic Masters",
+    "releaseDate": "2017-11-17"
   },
   "INR": {
     "name": "Innistrad Remastered",
@@ -679,6 +711,10 @@
     "name": "Core Set 2021",
     "releaseDate": "2020-07-03"
   },
+  "MAR": {
+    "name": "Marvel Universe",
+    "releaseDate": "2025-09-26"
+  },
   "MAT": {
     "name": "March of the Machine: The Aftermath",
     "releaseDate": "2023-05-12"
@@ -706,6 +742,10 @@
   "ME4": {
     "name": "Masters Edition IV",
     "releaseDate": "2011-01-10"
+  },
+  "MED": {
+    "name": "Mythic Edition",
+    "releaseDate": "2018-10-05"
   },
   "MGB": {
     "name": "Multiverse Gift Box",
@@ -850,6 +890,10 @@
   "ORI": {
     "name": "Magic Origins",
     "releaseDate": "2015-07-17"
+  },
+  "OTC": {
+    "name": "Outlaws of Thunder Junction Commander",
+    "releaseDate": "2024-04-19"
   },
   "OTJ": {
     "name": "Outlaws of Thunder Junction",

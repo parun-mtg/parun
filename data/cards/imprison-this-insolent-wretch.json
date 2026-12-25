@@ -43,7 +43,9 @@
                 "attacked": {
                   "type": "NamedBySource",
                   "value": {
-                    "type": "Chosen"
+                    "player": {
+                      "type": "Chosen"
+                    }
                   }
                 }
               }

@@ -1,0 +1,249 @@
+1 Accumulated Knowledge
+1 Act of Heroism
+1 Act of Treason
+1 Ainok Survivalist
+1 Akroma's Vengeance
+1 Akroma, Angel of Fury
+1 Akroma, Angel of Wrath
+1 Ambassador Oak
+1 Ancient Craving
+1 Ancient Stirrings
+1 Angelic Page
+1 Animar, Soul of Elements
+1 Arbor Elf
+1 Arcane Denial
+1 Armageddon
+1 Ash Barrens
+1 Assembly-Worker
+1 Auramancer
+1 Azusa, Lost but Seeking
+1 Balduvian Horde
+1 Ball Lightning
+1 Baloth Null
+1 Bident of Thassa
+1 Blightning
+1 Blood Moon
+1 Bloodhunter Bat
+1 Blue Elemental Blast
+1 Blue Sun's Zenith
+1 Boros Charm
+1 Borrowing 100,000 Arrows
+1 Brainstorm
+1 Brine Elemental
+1 Brion Stoutarm
+1 Broodhatch Nantuko
+1 Browbeat
+1 Cascade Bluffs
+1 Caustic Tar
+1 Chalice of the Void
+1 Chandra's Outrage
+1 Chartooth Cougar
+1 Choking Tethers
+1 Cinder Storm
+1 Cloudblazer
+1 Cloudshift
+1 Coalition Relic
+1 Colossal Dreadmaw
+1 Conflux
+1 Congregate
+1 Coralhelm Guide
+1 Counterspell
+1 Courser of Kruphix
+1 Court Hussar
+1 Crimson Mage
+1 Cultivate
+1 Curiosity
+1 Cursecatcher
+1 Darien, King of Kjeldor
+1 Dark Ritual
+1 Dauntless Cathar
+1 Deadly Designs
+1 Death's-Head Buzzard
+1 Decree of Justice
+1 Diabolic Edict
+1 Dirge of Dread
+1 Disenchant
+1 Disfigure
+1 Doomsday
+1 Dragon's Eye Savants
+1 Dusk Legion Zealot
+1 Echoing Courage
+1 Eidolon of the Great Revel
+1 Eladamri's Call
+1 Elvish Aberration
+1 Elvish Piper
+1 Ember Weaver
+1 Ensnaring Bridge
+1 Enthralling Victor
+1 Epic Confrontation
+1 Erg Raiders
+1 Exclude
+1 Fallen Angel
+1 Fathom Seer
+1 Fencing Ace
+1 Fetid Heath
+1 Fiend Hunter
+1 Fierce Empath
+1 Flash
+1 Flooded Grove
+1 Fortune Thief
+1 Freed from the Real
+1 Frenzied Goblin
+1 Geist of the Moors
+1 Genju of the Falls
+1 Genju of the Spires
+1 Ghost Ship
+1 Giant Growth
+1 Gisela, Blade of Goldnight
+1 Goblin War Drums
+1 Gods Willing
+1 Grenzo, Dungeon Warden
+1 Griffin Protector
+1 Hanna, Ship's Navigator
+1 Haunted Fengraf
+1 Heavy Arbalest
+1 Hell's Caretaker
+1 Hordeling Outburst
+1 Horror of the Broken Lands
+1 Horseshoe Crab
+1 Humble Defector
+1 Ihsan's Shade
+1 Imperial Recruiter
+1 Invigorate
+1 Ire Shaman
+1 Iwamori of the Open Fist
+1 Izzet Chemister
+1 Jace, the Mind Sculptor
+1 Jackal Pup
+1 Jalira, Master Polymorphist
+1 Karona's Zealot
+1 Kavu Climber
+1 Kavu Predator
+1 Kindle
+1 Knight of the Skyward Eye
+1 Kongming, "Sleeping Dragon"
+1 Kor Firewalker
+1 Krosan Colossus
+1 Krosan Tusker
+1 Laquatus's Champion
+1 Lightning Bolt
+1 Living Death
+1 Living Wish
+1 Lorescale Coatl
+1 Loyal Sentry
+1 Lull
+1 Luminarch Ascension
+1 Lunarch Mantle
+1 Magus of the Wheel
+1 Man-o'-War
+1 Master of the Wild Hunt
+1 Merfolk Looter
+1 Mesmeric Fiend
+1 Mikokoro, Center of the Sea
+1 Mishra's Factory
+1 Mogg Flunkies
+1 Murder
+1 Murder of Crows
+1 Myriad Landscape
+1 Mystic Snake
+1 Mystic of the Hidden Way
+1 Nettle Sentinel
+1 Nezumi Cutthroat
+1 Nicol Bolas
+1 Nihil Spellbomb
+1 Niv-Mizzet, the Firemind
+1 Noble Templar
+1 Notion Thief
+1 Nyx-Fleece Ram
+1 Ordeal of Heliod
+1 Pacifism
+1 Pact of Negation
+1 Path of Peace
+1 Pendelhaven
+1 Perilous Myr
+1 Pernicious Deed
+1 Phantasmal Bear
+1 Phyrexian Ghoul
+1 Phyrexian Obliterator
+1 Pillage
+1 Pillory of the Sleepless
+1 Plague Wind
+1 Plummet
+1 Presence of Gond
+1 Primal Clay
+1 Promise of Bunrei
+1 Prophetic Prism
+1 Prossh, Skyraider of Kher
+1 Protean Hulk
+1 Pyre Hound
+1 Pyroclasm
+1 Quicksand
+1 Quicksilver Dagger
+1 Rancor
+1 Ratcatcher
+1 Ravenous Chupacabra
+1 Red Elemental Blast
+1 Reef Worm
+1 Regrowth
+1 Relentless Rats
+1 Renewed Faith
+1 Rest in Peace
+1 Retraction Helix
+1 Returned Phalanx
+1 Rishadan Port
+1 Rugged Prairie
+1 Ruric Thar, the Unbowed
+1 Ruthless Ripper
+1 Sai of the Shinobi
+1 Savannah Lions
+1 Self-Assembler
+1 Shadowmage Infiltrator
+1 Shoreline Ranger
+1 Sift
+1 Simian Spirit Guide
+1 Skeletonize
+1 Skirk Commando
+1 Soulbright Flamekin
+1 Spikeshot Goblin
+1 Squadron Hawk
+1 Stampede Driver
+1 Stangg
+1 Street Wraith
+1 Strionic Resonator
+1 Summoner's Pact
+1 Sundering Titan
+1 Supernatural Stamina
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Thalia, Guardian of Thraben
+1 Thresher Lizard
+1 Timberpack Wolf
+1 Totally Lost
+1 Treasure Keeper
+1 Tree of Redemption
+1 Triskaidekaphobia
+1 Trumpet Blast
+1 Twilight Mire
+1 Twisted Abomination
+1 Twisted Image
+1 Uncaged Fury
+1 Undead Gladiator
+1 Unearth
+1 Urbis Protector
+1 Utopia Sprawl
+1 Valor in Akros
+1 Vampire Lacerator
+1 Vendilion Clique
+1 Vessel of Nascency
+1 Vesuvan Shapeshifter
+1 Vindicate
+1 Watchwolf
+1 Whitemane Lion
+1 Wildheart Invoker
+1 Will-o'-the-Wisp
+1 Willbender
+1 Woolly Loxodon
+1 Zada, Hedron Grinder
+1 Zoetic Cavern
+1 Zombify
+1 Zulaport Cutthroat

@@ -1608,9 +1608,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> oneSlot from
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _) -> case among of
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _ _) -> case among of
     CounterKindsFrom.KindsOn _ -> Map.empty
     CounterKindsFrom.KindsBound slot -> oneSlot slot
+    CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
   -- CR 122.5's pair: BOTH sides are ObjectRefs, joined at slotsOf's head with
@@ -3317,7 +3318,7 @@ boundSlots effect = case effect of
   Effect.PutCounters putCounters -> foldMap Set.singleton (PutCounters.slot putCounters)
   Effect.Divide divide -> Set.singleton (Divide.slot divide)
   Effect.PutCountersFrom {} -> Set.empty
-  Effect.PutCounterOfEachKind {} -> Set.empty
+  Effect.PutCounterOfEachKind payload -> foldMap Set.singleton (PutCounterOfEachKind.tally payload)
   -- CR 122.1: how many counters the removal actually took off, where the card
   -- reads it back -- Destroy's count slot one opcode over.
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
@@ -3471,6 +3472,18 @@ chosenCandidates legal resolving controller source gs choice =
    in shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
         [pid] -> Foldable.concatMap (\x -> inZoneOf x pid) (Set.toList (ChosenPermanents.ownZones choice))
         _ -> []
+
+-- CR 800.4i: the permanents a departed player the Filter names controlled just
+-- before leaving, matched as they were then, for an instruction that only reads
+-- them -- Miss Highwater's "each artifact and creature they controlled". By the
+-- ids they had: one its controller only borrowed may be live under its owner,
+-- the rest are last known information (CR 608.2h).
+-- docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md.
+departedMatching :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+departedMatching legal resolving controller source gs filter_ =
+  let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      held = Count.departedHoldings (effectViewOf resolving source legal gs) context gs Zone.Battlefield
+   in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
 
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into CR
 -- 608.2f's APNAP order. ObjectRef.EachMatching's whole answer, and the

@@ -5,6 +5,7 @@ module Parun.Codec.CastOffer where
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.InsteadCost as InsteadCost
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.ManaCost as ManaCost
 import qualified Parun.Codec.ManaSpending as ManaSpending
 import qualified Parun.Codec.ManaValuePayment as ManaValuePayment
 import qualified Parun.Codec.TurnUpEvent as TurnUpEvent
@@ -28,12 +29,13 @@ codec =
       <*> Fields.defaulted "faceDown" Nothing (Common.maybe (Common.set TurnUpEvent.codec)) CastOffer.faceDown
       <*> Fields.defaulted "payableFromSpent" False Common.boolean CastOffer.payableFromSpent
       <*> Fields.defaulted "reduction" 0 Common.natural CastOffer.reduction
+      <*> Fields.defaulted "additionalMana" Nothing (Common.maybe ManaCost.codec) CastOffer.additionalMana
 
 -- | The value the codec elides entirely: an offer that transforms nothing,
 -- applies no alternative cost, widens no payment and narrows no half is an
 -- ordinary cast of the card (CR 712.8's default face, CR 601.2b's own
 -- candidates, CR 118.14 unsaid, CR 709.3a's halves all offered, and no keyword
--- ability behind the cost, and nothing taken off it).
+-- ability behind the cost, and nothing taken off it or added to it).
 defaultValue :: CastOffer.CastOffer
 defaultValue =
   CastOffer.MkCastOffer
@@ -46,5 +48,6 @@ defaultValue =
       CastOffer.offeredBy = Nothing,
       CastOffer.faceDown = Nothing,
       CastOffer.payableFromSpent = False,
-      CastOffer.reduction = 0
+      CastOffer.reduction = 0,
+      CastOffer.additionalMana = Nothing
     }
