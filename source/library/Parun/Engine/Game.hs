@@ -5429,9 +5429,10 @@ damageDealtToPlayerThisTurn kind by gs pid =
 -- CR 400.7 deletes as the creature dies, which is the whole case the Zubera asks
 -- from. Its extent already IS the turn: Parun.Engine.Engine.beginTurnOf clears it
 -- at the handoff and nothing else does. `admits` keeps only the events whose
--- source passes the caller's ObjectDamage.by.
-damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Type.Natural
-damageDealtThisTurn direction admits gs oid =
+-- source passes the caller's ObjectDamage.by, and `measure` is what each adds:
+-- its amount, or its CR 120.10 excess.
+damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Natural.Type.Natural) -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Type.Natural
+damageDealtThisTurn direction measure admits gs oid =
   let source ev = Recipient.ToObject (DamageEvent.source ev)
       ends recipient ev = case direction of
         DamageDirection.DealtTo -> (Recipient.referent recipient, source ev)
@@ -5440,8 +5441,8 @@ damageDealtThisTurn direction admits gs oid =
         (+)
         ( Maybe.mapMaybe
             ( \logged -> case (damageDealt (LoggedEvent.event logged), LoggedEvent.event logged) of
-                (Just (recipient, amount), GameEvent.DamageDealt ev)
-                  | (this, other) <- ends recipient ev, this == Recipient.ToObject oid, admits ev -> Just (other, amount)
+                (Just (recipient, _), GameEvent.DamageDealt ev)
+                  | (this, other) <- ends recipient ev, this == Recipient.ToObject oid, admits ev -> Just (other, measure ev)
                 _ -> Nothing
             )
             (Foldable.toList (Turn.eventsThisTurn gs))

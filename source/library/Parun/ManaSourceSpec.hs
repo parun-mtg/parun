@@ -894,6 +894,24 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertEqWith s "asked once, with each Elf that dealt damage a candidate of its own beside the untouched one" (offered apart) [3]
     Spec.assertEqWith s "and having divided it alike, the two are one candidate" (offered together) [2]
 
+  -- The same Elves dealing one Jace Beleren 2 each: at 3 loyalty the second is 1
+  -- over, which ObjectDamage.excess tells apart, and at 4 neither is. No creature
+  -- can show it, since Object.damageBySource names each source that marked it.
+  Spec.it s "CR 120.10 Elves that dealt different excess damage are candidates of their own" $ do
+    elf <- S.printingOf s registry "Llanowar Elves"
+    jace <- S.printingOf s registry "Jace Beleren"
+    let (elves, plain) = elfBoard elf 3
+        (walker, ready) = S.addPermanent jace S.bob plain
+        (elfA, elfB) = case NonEmpty.toList elves of
+          a : b : _ -> (a, b)
+          _ -> (NonEmpty.head elves, NonEmpty.head elves)
+        hit source gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none [Event.damageEvent gs DamageKind.Noncombat Nothing source (Recipient.ToPlaneswalker walker) 2])
+        offered loyalty =
+          let (offers, _, _) = greenWindow (hit elfB (hit elfA (S.addCounter CounterKind.Loyalty loyalty walker ready)))
+           in fmap Foldable.length offers
+    Spec.assertEqWith s "asked once, with each Elf that dealt damage a candidate of its own beside the untouched one" (offered 3) [3]
+    Spec.assertEqWith s "and with none of it excess, the two are one candidate" (offered 4) [2]
+
   -- CR 603.7c: Salt Road Skirmish ({3}{B} Sorcery, "Destroy target creature.
   -- Create two 1/1 red Warrior creature tokens. They gain haste until end of
   -- turn. Sacrifice them at the beginning of the next end step.") arms a delayed

@@ -1037,7 +1037,7 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- The recipient players are judged over every seat (historyPlayersOf), so
         -- Vessel of the All-Consuming's "that player" is the seat its trigger
         -- stamped. data/scenarios/vessel-of-the-all-consuming-*.json prove it.
-        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to extent) -> do
+        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to extent excess) -> do
           recipients <- traverse historyPlayersOf to
           let judged = context {Filter.evaluated = mOid, Filter.evaluatedView = mView}
               -- One source's dealings to one recipient over the turn add up:
@@ -1045,9 +1045,12 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
               reading dealings = case extent of
                 DamageExtent.Overall -> Foldable.sum dealings
                 DamageExtent.GreatestPair -> Foldable.foldl' max 0 dealings
+              -- CR 120.10: each batch's excess, added up over the turn:
+              -- docs/decisions/whether-excess-damage-adds-up-over-the-turn.md.
+              measure = if excess then DamageEvent.excess else DamageEvent.amount
               dealtTo ev = Foldable.all (\pids -> Foldable.any (\x -> Foldable.elem x pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
               admits ev = Foldable.all (== DamageEvent.kind ev) kind && Foldable.all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
-          fmap (toInteger . reading . Game.damageDealtThisTurn direction admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
+          fmap (toInteger . reading . Game.damageDealtThisTurn direction measure admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
         -- CR 508.3b: how many of that player's opponents they declared attacked this
         -- combat phase. LifeTotal's arm in shape -- live, one player only, resolved
         -- through the same playersOf, and Nothing for a reference naming

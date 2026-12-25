@@ -28,6 +28,8 @@ data ObjectDamage = MkObjectDamage
     to :: Maybe PlayerRef.PlayerRef,
     -- | CR 120.1: all the damage the fields above admit, or the most of it
     -- between the object and one other side (Impact Resonance).
-    extent :: DamageExtent.DamageExtent
+    extent :: DamageExtent.DamageExtent,
+    -- | CR 120.10: only the excess of that damage (Overclocked Electromancer).
+    excess :: Bool
   }
   deriving (Eq, Ord, Show)
