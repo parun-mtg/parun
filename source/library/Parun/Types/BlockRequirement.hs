@@ -105,9 +105,10 @@ data BlockRequirement = MkBlockRequirement
     -- the group is per requirement rather than per object -- that side's object
     -- axis narrows WHOM to attack rather than naming a second subject.
     arity :: RequirementArity.RequirementArity,
-    -- | How many blockers obey each AnySubject group: AnyNumber is Gaea's
-    -- Protector's "must be blocked", ExactlyOne Nacatl War-Pride's "must be
-    -- blocked by exactly one creature". Read only under AnySubject, the arity
+    -- | How many blockers obey each AnySubject group: at least one is Gaea's
+    -- Protector's "must be blocked", at least two Gorm the Great's "by two or
+    -- more creatures", ExactlyOne Nacatl War-Pride's "by exactly one
+    -- creature". Read only under AnySubject, the arity
     -- that states a group.
     blockers :: RequiredBlockers.RequiredBlockers
   }

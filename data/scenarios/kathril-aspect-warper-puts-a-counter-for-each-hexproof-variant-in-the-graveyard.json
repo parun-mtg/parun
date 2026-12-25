@@ -1,0 +1,122 @@
+{
+  "description": "CR 122.1b / 702.1c: Kathril puts one counter for each listed keyword among the creature cards in your graveyard, one for each hexproof variant, each on a creature chosen for it, then a +1/+1 counter on itself for each",
+  "note": "Two flying cards give one flying counter. Slippery Bogle, Knight of Malice and Knight of Grace have hexproof, hexproof from white and hexproof from black. Debris Beetle's trample is not a creature card's and Typhoid Rats' deathtouch is in bob's graveyard. Melira's Keepers can't have counters put on it, so no prompt offers it (CR 608.2d). Six counters, split between two creatures.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "CCWBG",
+        "hand": [
+          {
+            "card": "Kathril, Aspect Warper",
+            "label": "kathril"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Melira's Keepers"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Wind Drake"
+          },
+          {
+            "card": "Serra Angel"
+          },
+          {
+            "card": "Slippery Bogle"
+          },
+          {
+            "card": "Knight of Malice"
+          },
+          {
+            "card": "Knight of Grace"
+          },
+          {
+            "card": "Debris Beetle"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "theirs"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Typhoid Rats"
+          }
+        ],
+        "library": [
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          },
+          {
+            "card": "Wastes"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$kathril"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChoosePermanent", "offer": {"source": "Kathril, Aspect Warper", "earlier": [], "counterKind": {"type": "Keyword", "value": {"type": "Flying"}}, "options": ["$bears", "Kathril, Aspect Warper"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChoosePermanent", "with": "Kathril, Aspect Warper"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChoosePermanent", "offer": {"source": "Kathril, Aspect Warper", "earlier": [], "counterKind": {"type": "Keyword", "value": {"type": "FirstStrike"}}, "options": ["$bears", "Kathril, Aspect Warper"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChoosePermanent", "with": "$bears"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChoosePermanent", "offer": {"source": "Kathril, Aspect Warper", "earlier": [], "counterKind": {"type": "Keyword", "value": {"type": "Hexproof"}}, "options": ["$bears", "Kathril, Aspect Warper"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChoosePermanent", "with": "Kathril, Aspect Warper"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChoosePermanent", "offer": {"source": "Kathril, Aspect Warper", "earlier": [], "counterKind": {"type": "Keyword", "value": {"type": "Hexproof", "value": {"type": "HasColor", "value": "White"}}}, "options": ["$bears", "Kathril, Aspect Warper"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChoosePermanent", "with": "$bears"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChoosePermanent", "offer": {"source": "Kathril, Aspect Warper", "earlier": [], "counterKind": {"type": "Keyword", "value": {"type": "Hexproof", "value": {"type": "HasColor", "value": "Black"}}}, "options": ["$bears", "Kathril, Aspect Warper"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChoosePermanent", "with": "Kathril, Aspect Warper"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChoosePermanent", "offer": {"source": "Kathril, Aspect Warper", "earlier": [], "counterKind": {"type": "Keyword", "value": {"type": "Vigilance"}}, "options": ["$bears", "Kathril, Aspect Warper"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChoosePermanent", "with": "$bears"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "PlusOnePlusOne"}, "count": 6}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Flying"}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Flying"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "FirstStrike"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "FirstStrike"}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Hexproof"}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Hexproof"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Hexproof", "value": {"type": "HasColor", "value": "White"}}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Hexproof", "value": {"type": "HasColor", "value": "White"}}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Hexproof", "value": {"type": "HasColor", "value": "Black"}}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Hexproof", "value": {"type": "HasColor", "value": "Black"}}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Vigilance"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Vigilance"}}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Trample"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Kathril, Aspect Warper", "kind": {"type": "Keyword", "value": {"type": "Deathtouch"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Trample"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "$bears", "kind": {"type": "Keyword", "value": {"type": "Deathtouch"}}, "count": 0}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Keywords": {"object": "$bears", "keyword": {"type": "Hexproof", "value": {"type": "HasColor", "value": "White"}}, "count": 1}}}
+  ]
+}

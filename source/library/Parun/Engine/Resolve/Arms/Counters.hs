@@ -455,13 +455,18 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
       Event.putCountersTogether Nothing (CounterCause.ByEffect pid) (fmap (\target -> (target, tally)) targets)
 
 -- CR 122.6: one counter of each kind `among` names, on what `ref` names: the
--- kinds on its permanents, or those its trigger event bound (Aragorn, Company
--- Leader's). The kinds are read once, as the instruction is reached (CR
--- 608.2h), each kind once however many permanents bear it (CR 122.1's
--- interchangeable counters). `ref` is asked once per kind, in ascending kind
--- order, every choice made before any counter lands (CR 608.2d), so Exotic
--- Pets' "either of those tokens" is chosen kind by kind, each prompt naming
--- its kind. Then ONE CR 608.2f bracket, the PutCounters arm's.
+-- kinds on its permanents, those its trigger event bound (Aragorn, Company
+-- Leader's), or the keyword counters of its objects' keywords (Kathril, Aspect
+-- Warper's, each hexproof variant placed on its own:
+-- docs/decisions/whether-kathrils-hexproof-counters-go-on-one-creature.md).
+-- The kinds are read once, as the instruction is reached (CR 608.2h), each kind
+-- once however many permanents bear it (CR 122.1's interchangeable counters).
+-- `ref` is asked once per kind, in ascending kind order, every choice made
+-- before any counter lands (CR 608.2d), so Exotic Pets' "either of those
+-- tokens" is chosen kind by kind, each prompt naming its kind. A permanent that
+-- can't take the kind is no option (CR 608.2d), proved by the scenario
+-- kathril-aspect-warper-puts-a-counter-for-each-hexproof-variant-in-the-graveyard.
+-- Then ONE CR 608.2f bracket, the PutCounters arm's.
 --
 -- KindsPut.OneChosen asks for one of the kinds, unasked at one; the pick is a
 -- counter to look at and not one to put, so a kind nothing can take is offered
@@ -472,28 +477,41 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
 -- The scenarios contractual-safeguard-*, aven-courier-* and bribe-taker-* prove
 -- them.
 putCounterOfEachKind :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
-putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among put onlyLacking ref) = do
+putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among put onlyLacking ref mTally) = do
   gs <- State.get
   let present = Set.toAscList $ case among of
         CounterKindsFrom.KindsOn objects -> foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects legal resolving controller source gs objects)
         CounterKindsFrom.KindsBound slot -> foldMap Map.keysSet (Binding.kindsOf slot (Slots.resolvingBindings resolving gs))
+        CounterKindsFrom.KeywordsOn designator objects -> Set.fromList (fmap CounterKind.Keyword (Common.keywordsNamed designator gs (Slots.objectRefObjects legal resolving controller source gs objects)))
+      -- What a permanent may be given for a kind (CR 608.2d).
+      offeredFor kind = case put of
+        KindsPut.Every -> [kind]
+        KindsPut.MayEach alternatives -> ListUtils.nubOrd (kind : alternatives)
+        KindsPut.OneChosen -> [kind]
       lacks kind target = not (onlyLacking && Foldable.elem kind (Common.objectKinds gs target))
       each kind target = case put of
         KindsPut.Every -> pure (Just (target, kind))
-        KindsPut.MayEach alternatives ->
+        KindsPut.MayEach _ ->
           fmap ((,) target)
-            <$> Game.mayChooseAmong (\decider who -> Prompt.ChooseCounterOrNone decider who Nothing target) controller (filter (\offered -> Common.takesAnyOf gs [offered] target) (ListUtils.nubOrd (kind : alternatives)))
+            <$> Game.mayChooseAmong (\decider who -> Prompt.ChooseCounterOrNone decider who Nothing target) controller (filter (\offered -> Common.takesAnyOf gs [offered] target) (offeredFor kind))
         KindsPut.OneChosen -> pure (Just (target, kind))
   kinds <- case put of
     KindsPut.Every -> pure present
     KindsPut.MayEach _ -> pure present
     KindsPut.OneChosen -> Foldable.toList <$> Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.CopiedBy source)) controller present
   picks <- fmap Foldable.concat . Traversable.for kinds $ \kind -> do
-    targets <- Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref
+    targets <- Common.askingObjects (Common.Possible State.get (\oid board -> Common.takesAnyOf board (offeredFor kind) oid)) (Just kind) resolving source controller legal chosen ref
     Maybe.catMaybes <$> Traversable.for (filter (lacks kind) targets) (each kind)
   cause <- State.gets (Event.resolvingCounterCause controller)
-  Monad.unless (Foldable.null picks) . Monad.void . Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
-    Map.fromListWith (Map.unionWith (+)) (fmap (\(target, kind) -> (target, Map.singleton kind 1)) picks)
+  landed <-
+    if Foldable.null picks
+      then pure []
+      else
+        Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
+          Map.fromListWith (Map.unionWith (+)) (fmap (\(target, kind) -> (target, Map.singleton kind 1)) picks)
+  -- What the funnel settled, so a Doubling Season's counters count (CR 614.16),
+  -- bound at zero too: a later instruction sums several of these.
+  Foldable.for_ mTally $ \tally -> State.modify' (Common.bindAmountSlot resolving tally (Foldable.sum (fmap Foldable.sum landed)))
 
 -- CR 201.4 via CR 608.2c: the players the PlayerRef names each name a card,
 -- and the names are stamped on the SOURCE, each under its chooser, so a later

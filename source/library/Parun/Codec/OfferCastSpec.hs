@@ -65,7 +65,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
                   CastOffer.Type.offeredBy = Nothing,
                   CastOffer.Type.faceDown = Nothing,
                   CastOffer.Type.payableFromSpent = False,
-                  CastOffer.Type.reduction = 0
+                  CastOffer.Type.reduction = 0,
+                  CastOffer.Type.additionalMana = Nothing
                 },
             OfferCast.repetition = CastRepetition.Once,
             OfferCast.copied = False,
@@ -97,7 +98,8 @@ spec s = Spec.describe s "Parun.Codec.OfferCast" $ do
                   CastOffer.Type.offeredBy = Nothing,
                   CastOffer.Type.faceDown = Nothing,
                   CastOffer.Type.payableFromSpent = False,
-                  CastOffer.Type.reduction = 0
+                  CastOffer.Type.reduction = 0,
+                  CastOffer.Type.additionalMana = Nothing
                 },
             OfferCast.repetition = CastRepetition.Once,
             OfferCast.copied = False,

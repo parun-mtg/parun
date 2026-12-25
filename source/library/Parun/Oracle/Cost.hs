@@ -282,6 +282,7 @@ component self named c =
         CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
         CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
         CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
+        CostComponent.RollDie sides -> [Text.pack ("Roll a d" <> show sides)]
         CostComponent.DrawCard -> [Text.pack "Draw a card"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself) -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
@@ -416,6 +417,7 @@ playerCounterWord kind = Text.pack $ case kind of
   PlayerCounterKind.Rad -> "rad"
   PlayerCounterKind.Experience -> "experience"
   PlayerCounterKind.Point -> "point"
+  PlayerCounterKind.Contract -> "contract"
 
 -- | One object of a filter, named as a card: "land card", "Shrine card".
 singular :: (k -> [Text.Text]) -> Filter.Noun -> Filter.Type.Filter k -> [Text.Text]

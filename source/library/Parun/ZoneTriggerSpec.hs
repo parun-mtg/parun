@@ -95,6 +95,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
@@ -212,6 +213,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
@@ -1443,6 +1445,12 @@ representativeEvents cond =
       -- A row whose arm reads no arrival table, which is every arm but one.
       noTable e = (Map.empty, e)
       one e = noTable e :| []
+      attackedKinds kinds =
+        noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
+          :| ( do
+                 Monad.guard (Set.member AttackTargetKind.OfPlaneswalker kinds)
+                 [noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))]
+             )
       becameTargetEvents c =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
          in targeting (Recipient.ToObject departed) :| (Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))) *> [targeting (Recipient.ToPlayer S.alice)])
@@ -1570,11 +1578,9 @@ representativeEvents cond =
             AttackedSubject.Source -> one (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))
             -- A subject a planeswalker answers binds `thatPlayer` for an
             -- attacked player only, so its floor is pinned by both events.
-            AttackedSubject.Related _ kinds
-              | Set.member AttackTargetKind.OfPlaneswalker kinds ->
-                  noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
-                    :| [noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))]
-            _ -> one (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
+            AttackedSubject.Related _ kinds -> attackedKinds kinds
+            AttackedSubject.NamedBySource _ kinds -> attackedKinds kinds
+            AttackedSubject.PlayerWho _ -> attackedKinds (Set.singleton AttackTargetKind.OfPlayer)
           -- CR 508.3d's once-per-DECLARATION event, naming the player who
           -- declared, which is the ONLY thing it carries.
           AttackTrigger.Declaration _ -> one (GameEvent.AttackersDeclared S.carol)
@@ -1705,7 +1711,7 @@ representativeEvents cond =
         -- `thatPlayer` -- so the two sides agree on the pair. A Self subject binds
         -- nothing whichever ids the event names, since the spell IS the bearer.
         TriggerCondition.SpellCast (SpellCast.MkSpellCast _ _ _ _ _ _ copies _ _) ->
-          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana [])))
+          let cast = noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False))
               copied = noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived))
            in case copies of
                 Copies.NoCopies -> cast :| []
@@ -1719,7 +1725,7 @@ representativeEvents cond =
         -- CR 601.2i / 602.2b / 603.3 / 707.10: each arrival, binding the object and
         -- its controller.
         TriggerCondition.PutOntoStack _ ->
-          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana [])))
+          noTable (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast S.alice arrived S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False))
             :| [ noTable (GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied S.alice arrived)),
                  noTable (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated S.alice (Just arrived) departed (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing 0 Set.empty)),
                  noTable (GameEvent.AbilityPutOntoStack (AbilityPutOntoStack.MkAbilityPutOntoStack S.alice arrived))
@@ -2074,15 +2080,16 @@ everyTriggerCondition =
     TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))}),
     -- Every subject, with and without an attacking player: the slots are a
     -- function of both.
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted) Nothing)),
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Chosen) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Chosen (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing AttackedSubject.Source Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.Opponent) (AttackedSubject.Related PlayerRelation.You (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.AnyPlayer) (AttackedSubject.Related PlayerRelation.Opponent (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Enchanted) Nothing)),
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Chosen) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Chosen (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) AttackedSubject.Source Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.PlayerWho (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))) Nothing)),
@@ -2353,10 +2360,10 @@ everyTriggerCondition =
     -- Withengar Unbound's relation and Share the Spoils', on the
     -- PlayerBecomesMonarch pair's reasoning, Sengir, the Dark Baron's, and
     -- Shinryu, Transcendent Rival's chosen player.
-    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnyPlayer),
-    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.Opponent),
-    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnotherPlayer),
-    TriggerCondition.PlayerLosesGame (PlayerScope.NamedBySource SourcePlayer.Chosen),
+    TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.AnyPlayer),
+    TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.Opponent),
+    TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.AnotherPlayer),
+    TriggerCondition.PlayerLosesGame (PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)),
     TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You (Just Zone.Exile) (Filter.Type.And []) False),
     -- Fastbond's play from any zone.
     TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You Nothing (Filter.Type.And []) False),

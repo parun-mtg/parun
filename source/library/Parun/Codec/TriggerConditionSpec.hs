@@ -28,6 +28,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
 import qualified Parun.Types.Color as Color
@@ -84,6 +85,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerExpends as PlayerExpends
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
@@ -100,7 +102,6 @@ import qualified Parun.Types.RollTrigger as RollTrigger
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.SourcePlayer as SourcePlayer
 import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 import qualified Parun.Types.StateTrigger as StateTrigger
@@ -736,13 +737,13 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnyPlayer))
-      " {\"type\":\"PlayerLosesGame\",\"value\":{\"type\":\"AnyPlayer\"}} "
+      (TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.AnyPlayer))
+      " {\"type\":\"PlayerLosesGame\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}} "
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerLosesGame (PlayerScope.NamedBySource SourcePlayer.Chosen))
-      " {\"type\":\"PlayerLosesGame\",\"value\":{\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}}} "
+      (TriggerCondition.PlayerLosesGame (PlayerRef.ChosenPlayerOfBound (SlotName.MkSlotName (Text.pack "self")) (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)))
+      " {\"type\":\"PlayerLosesGame\",\"value\":{\"type\":\"ChosenPlayerOfBound\",\"value\":[\"self\",{\"type\":\"ChosenPlayer\"}]}} "
   Spec.it s "PlayerManifestsDread" $
     CommonSpec.assertCodec
       s

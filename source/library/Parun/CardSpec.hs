@@ -396,6 +396,7 @@ import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
+import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.KindStep as KindStep
@@ -995,7 +996,8 @@ objectRefPositions =
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
         ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf") Nothing), [plantedRef "pf"]),
-        ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
+        ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref") Nothing), [plantedRef "pk-among", plantedRef "pk-ref"]),
+        ("put-counter-of-each-keyword", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KeywordsOn (KeywordDesignator.OfFamily KeywordFamily.Hexproof) (plantedRef "pw-among")) KindsPut.Every False (plantedRef "pw-ref") Nothing), [plantedRef "pw-among", plantedRef "pw-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
         ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
@@ -1616,6 +1618,7 @@ payGateBound modal =
           [Binding.sacrificedPermanent]
       )
         <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
+        <> (Monad.guard (Foldable.any exilesTotallingAsCost (payGateCostsOf modal)) *> [Binding.totalledExiles])
         <> ( do
                gate <- payGatesOf modal
                Just (GateX.Chosen slot _) <- [PayGate.x gate]
@@ -1651,6 +1654,18 @@ exilesPermanentsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesPermanentsAsCost =
   let isExile component = case component of
         CostComponent.ExilePermanents {} -> True
+        _ -> False
+   in Foldable.any isExile . Cost.Type.components
+
+-- Does this cost exile cards to reach a THRESHOLD? exilesPermanentsAsCost's
+-- shape: CR 601.2h's payment binds Binding.totalledExiles (Cost.payComponent's
+-- ExileCardsTotalling arm), so Baron Helmut Zemo's "copy those exiled cards" and
+-- Winter, Cynical Opportunist's "a permanent card from among them" are ordinary
+-- slot reads. Asked of an activation's cost and of a CR 118.12 one.
+exilesTotallingAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
+exilesTotallingAsCost =
+  let isExile component = case component of
+        CostComponent.ExileCardsTotalling {} -> True
         _ -> False
    in Foldable.any isExile . Cost.Type.components
 
@@ -4241,6 +4256,7 @@ costComponentFilters component = case component of
   CostComponent.PutCountersOnPayer _ -> []
   CostComponent.Blight blight -> foldMap (pure . ChosenCounters.whichPermanent) (BlightCost.plain blight)
   CostComponent.Forage _ -> []
+  CostComponent.RollDie _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.MoveThisFrom _ -> []
   -- CR 701.17a takes the cards off the top, so this component carries no Filter
@@ -6707,15 +6723,21 @@ effectFilters effect = case effect of
   -- Both sides ObjectRefs, MoveCounters' framing; no count is written, and the
   -- kinds offered instead are PutCounters' alternatives.
   -- A bound slot's kinds carry no Filter.
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds _ ref) ->
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds _ ref _) ->
     let kindFilters = case among of
           CounterKindsFrom.KindsOn objects -> objectRefFilters objects
           CounterKindsFrom.KindsBound _ -> mempty
+          CounterKindsFrom.KeywordsOn _ objects -> objectRefFilters objects
+        -- A keyword written whole may carry a Filter of its own.
+        named = case among of
+          CounterKindsFrom.KindsOn _ -> []
+          CounterKindsFrom.KindsBound _ -> []
+          CounterKindsFrom.KeywordsOn designator _ -> designatorFilters designator
         offered = case kinds of
           KindsPut.Every -> []
           KindsPut.MayEach alternatives -> alternatives
           KindsPut.OneChosen -> []
-     in frame Unframed (foldMap counterKindFilters offered) <> frame SourceHostFramed (kindFilters <> objectRefFilters ref)
+     in frame Unframed (foldMap counterKindFilters offered) <> named <> frame SourceHostFramed (kindFilters <> objectRefFilters ref)
   -- FOUR positions, PutCounters' framing: BOTH sides are ObjectRefs and carry a
   -- Filter apiece -- Spike Cannibal's "all creatures" on the first, Forgotten
   -- Ancient's "other creatures" on the second. The moved kinds hold the other

@@ -906,7 +906,7 @@ attackCeilingGiven limits alone barred candidates gs =
             -- once here, with the true `freely`, so couldAttack's narrowed searches
             -- score against the same credits; Requirement.boosted weighs past them.
             achievable these =
-              let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.exactly = Map.empty, Requirement.conditional = Map.empty}
+              let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.counted = Map.empty, Requirement.conditional = Map.empty}
                in attackRequirementsMet only (search ceilingPlain only)
             search searching these = best (attackRequirementsMet these) (\forbidden -> snd (searching (\oid target -> freely oid target && Set.notMember (oid, target) forbidden) these limits alone barred candidates gs))
             credited = Requirement.settled achievable required
@@ -2021,7 +2021,7 @@ declaredPairs declaration =
 -- blocker is what makes the required block legal). A
 -- block of any other attacker adds no requirement obeyed and can be dropped
 -- from a legal declaration without making it illegal -- dropping every block of
--- an unwanted menace attacker together, and an exactly-one group names every
+-- an unwanted menace attacker together, and a counted group names every
 -- able block of its attacker, so none of its blocks is dropped. So the answer
 -- lies in this smaller space, and the drop only moves a declaration earlier, so the first maximum is
 -- unchanged. A partial declaration is abandoned once what it has obeyed plus
@@ -2049,7 +2049,7 @@ bestBlockDeclaration least requirements limit most alone arity pcs able payable 
       -- Every pair some requirement names, a GROUP's members included: a block
       -- of one of those is what obeys the group, so the same options walk
       -- reaches it.
-      named = Map.keys weights <> Foldable.concatMap Set.toList (Map.keys (Requirement.groups requirements) <> Map.keys (Requirement.exactly requirements))
+      named = Map.keys weights <> Foldable.concatMap Set.toList (Map.keys (Requirement.groups requirements) <> fmap snd (Map.keys (Requirement.counted requirements)))
       requiredOf = Map.fromListWith Set.union (fmap (Bifunctor.second Set.singleton) named)
       wanted = Set.fromList (fmap snd named)
       -- Phyrexian Colossus' "three or more" and Tromokratis' floor over the
@@ -2091,27 +2091,26 @@ bestBlockDeclaration least requirements limit most alone arity pcs able payable 
       -- The most a completion of this node could obey. Every group not yet
       -- obeyed is counted in whole, which over-estimates rather than
       -- under-estimates -- a group is worth its weight once -- so the prune
-      -- still skips no leaf that could replace the best. An exactly-one group
-      -- is counted while it holds at most one block, since blocks are only
-      -- ever added below this node.
+      -- still skips no leaf that could replace the best. A counted group
+      -- is added in whole until no further block could make it obeyed, since
+      -- blocks are only ever added below this node.
       ceilingOf declaration met used remaining obeyed =
         let values = List.sortBy (flip compare) (fmap (\(_, _, v) -> v) remaining)
          in met
               + Foldable.sum (maybe values (\k -> take (Natural.toIntSaturating k) values) (room used))
               + Requirement.unobeyed requirements obeyed
-              + Requirement.exactlyLive requirements (declaredPairs declaration)
-      -- `met` tracks the monotone halves as blocks are pinned; the exactly-one
-      -- groups are scored at the leaf, where no further block can un-obey one.
+              + Requirement.countedLive requirements (declaredPairs declaration)
+      -- `met` tracks the monotone halves as blocks are pinned; the counted
+      -- groups are scored at the leaf, where no further block can change one.
       -- The leaf is compared on its SCORE rather than on its ceiling, which
-      -- still counts the groups it left unobeyed: a REGRESSION FENCE, since
-      -- comparing the ceiling leaves the Combat subtree and the Nacatl War-Pride
-      -- scenarios green -- no board built yet ends on a worse leaf.
+      -- still counts the groups it left unobeyed: no block of Gorm the Great would
+      -- tie with two (the Gorm the Great scenarios).
       go best declaration met used remaining obeyed =
         if ceilingOf declaration met used remaining obeyed <= snd best
           then best
           else case remaining of
             [] ->
-              let score = met + Requirement.exactlyMet requirements (declaredPairs declaration)
+              let score = met + Requirement.countedMet requirements (declaredPairs declaration)
                in if score > snd best && blockDeclarationAllowed limit most alone arity pcs able declaration gs && payable declaration
                     then (declaration, score)
                     else best
@@ -2335,7 +2334,7 @@ blockersRequired pid gs =
       legal declaration = blockTollsPayable pid declaration gs && obeysBlockRequirements boundOf declaration
       tolls = Map.fromList (fmap (\(b, a) -> ((b, a), BlockCost.costsOn b (Set.singleton a) gs)) ((,) <$> candidates <*> attackers))
       unread =
-        Map.null (Requirement.exactly requirements)
+        Map.null (Requirement.counted requirements)
           && Map.null alone
           && limit == mempty
           && Foldable.all tollOnlyMana tolls
@@ -2362,7 +2361,7 @@ blockersNamed required =
   let alone group = case Set.toList (Set.map fst group) of
         [blocker] -> Set.singleton blocker
         _ -> Set.empty
-   in Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> Map.keys (Requirement.exactly required)))
+   in Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> fmap snd (Map.keys (Requirement.counted required))))
 
 -- CR 509.1: is this declaration one the defending player may make? Both checks
 -- the rule asks for, in the order it asks them: CR 509.1b's restrictions, then CR
