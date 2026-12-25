@@ -1,0 +1,186 @@
+{
+ "description": "CR 101.2, 508.1c: two Mystic Barriers choosing different directions forbid attacking either opponent",
+ "note": "Alice chooses left for one Barrier and right for the other, so her Giant has no one to attack and neither opponent loses life.",
+ "board": {
+  "active": "alice",
+  "step": "Untap",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Mystic Barrier",
+      "label": "x"
+     },
+     {
+      "card": "Mystic Barrier",
+      "label": "y"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "OrderTriggers": [
+     "$x",
+     "$y"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseWord",
+     "with": "left"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseWord",
+     "with": "right"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 20
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "carol",
+     "life": 20
+    }
+   }
+  }
+ ]
+}

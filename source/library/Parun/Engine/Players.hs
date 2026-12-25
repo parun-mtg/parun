@@ -34,6 +34,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -194,15 +195,15 @@ defendersToChoose chooser gs =
 -- | CR 608.2d / 614.12a / 601.2c: @chooser@ picks one of the candidates, for
 -- @source@, through Game.chooseAmong. Prompt.ChoosePlayer where the offer holds
 -- the chooser and Prompt.ChooseOpponent where it cannot, so the prompt follows
--- the candidate set rather than any scope's name; the latter carries @promise@,
--- the CR 702.174a gift a payment names. Hexproof and shroud do not enter into
+-- the candidate set rather than any scope's name; the latter carries @purpose@,
+-- the slot announced or the CR 702.174a gift a payment names. Hexproof and shroud do not enter into
 -- it: a choice is not a target (CR 115.10a).
-chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
-chooseOne chooser source promise =
+chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
+chooseOne chooser source purpose =
   let question decider asked offered =
         if Foldable.elem asked offered
           then Prompt.ChoosePlayer decider asked source offered
-          else Prompt.ChooseOpponent decider asked source promise offered
+          else Prompt.ChooseOpponent decider asked source purpose offered
    in Game.chooseAmong question chooser
 
 -- | CR 800.4g: who answers a choice other than a cost's that an object of

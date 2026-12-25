@@ -116,6 +116,7 @@ import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
@@ -438,7 +439,12 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseDesignation _ _ source designations -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList designations)
   Prompt.ChooseManaType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
   Prompt.ChooseCardType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
-  Prompt.ChooseOpponent _ _ source _ players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
+  -- Under @"slot"@, the target slot the opponent will announce (CR 601.7a).
+  Prompt.ChooseOpponent _ _ source purpose players ->
+    let slotOf x = case x of
+          OpponentPurpose.Announces slot -> [("slot", Reply.encode (Reply.viaCodec Codec.SlotName.codec) namer slot)]
+          OpponentPurpose.Records _ -> []
+     in choosing namer prompt "players" (Just source) (foldMap slotOf purpose) (NonEmpty.toList players)
   Prompt.ChooseProtector _ _ source players earlier -> choosing namer prompt "players" (Just source) [("earlier", checkAnswers namer earlier)] (NonEmpty.toList players)
   Prompt.ChoosePlayer _ _ source players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
   Prompt.ChooseActivePlayer _ _ players -> choosing namer prompt "players" Nothing [] (NonEmpty.toList players)

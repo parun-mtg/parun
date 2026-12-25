@@ -270,6 +270,10 @@ component self named c =
               face = Face.bare name Nothing Nothing (Set.fromList colors) typeLine (Just (Power.MkPower (stat (VanillaCreatureToken.power token)))) (Just (Toughness.MkToughness (stat (VanillaCreatureToken.toughness token)))) Map.empty
           (one, _) <- Face.token (const []) Card.MkCard {Card.layout = Layout.Normal, Card.synthetic = False, Card.faces = pure face}
           [Text.pack "Have an opponent create " <> Prose.article one <> Text.pack " " <> one]
+        -- The codec admits only a player a slot names, and the one printing's
+        -- (Tresserhorn's Lord, Returned) is a target.
+        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards n) _ _) ->
+          fmap (Text.pack "Have target opponent draw " <>) (some (toInteger n) card (Filter.MkPhrase [] [card] []))
         CostComponent.AddMana t -> [Text.pack "Add " <> braced (manaType t)]
         CostComponent.GainControl f -> fmap (Text.pack "Gain control of " <>) (some 1 permanent =<< Filter.phrase f named)
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->

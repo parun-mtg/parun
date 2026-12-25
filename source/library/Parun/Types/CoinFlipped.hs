@@ -10,9 +10,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- Recorded on EVERY flip rather than only on a won one, which is the whole
 -- reason the outcome is a field instead of two constructors. CR 705.1 makes the
 -- FLIP the thing that happened; CR 705.2's win or loss is a property of it,
--- decided after the fact by comparing the call to the face. A log that entered
--- nothing for a lost flip would have no entry for "whenever you flip a coin" to
--- match.
+-- decided after the fact by comparing the call to the face. "Whenever
+-- you flip one or more coins" reads neither: it is Parun.Types.PlayerAction's
+-- FlipCoin, recorded beside these events once for the coins flipped at once.
 --
 -- The outcome is a MAYBE because CR 705.2's first sentence describes flips for
 -- which there is no outcome to record: "no player wins or loses a coin flip for

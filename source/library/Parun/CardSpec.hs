@@ -2965,6 +2965,7 @@ reservedSlots =
         Binding.sacrificedPermanent,
         Binding.sacrificedBeside,
         Binding.lifePaid,
+        Binding.assistingPlayer,
         Binding.emergeSacrifice,
         Binding.returnedPermanent,
         Binding.exiledPermanent,
@@ -4514,6 +4515,8 @@ objectRefFilters ref = case ref of
       )
   ObjectRef.FromAnywhere _ -> []
   ObjectRef.OneAmong _ inner -> objectRefFilters inner
+  ObjectRef.AtGrant inner -> objectRefFilters inner
+  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> foldMap objectRefFilters refs
 
 -- The Filter a Count folds over (CR 608.2h). Delegated to the *Counts family
@@ -8602,6 +8605,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 601.7a: each slot's chooser is its own choice (Target.chooseTargets), so
+  -- two bound under one name would overwrite each other in Target.stampChoosers.
+  -- Evangelize doctored with a second slot of its own proves the lint is not
+  -- vacuous.
+  Spec.it s "CR 601.7a no ability binds two target choosers under one name" $ do
+    evangelize <- S.combinedFace <$> S.printingOf s registry "Evangelize"
+    let bound modal = foldMap (Maybe.mapMaybe (SlotChooser.slot Monad.<=< TargetSlot.chooser) . Map.elems . Mode.targetSlots) (Modal.modes modal)
+        offending = Foldable.any ((\names -> Set.size (Set.fromList names) /= Foldable.length names) . bound) . faceAndGrantedModals
+        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) slots)
+        doctored = evangelize {Face.spell = (Face.spell evangelize) {Modal.modes = fmap (\m -> m {Mode.targetSlots = beside (Mode.targetSlots m)}) (Modal.modes (Face.spell evangelize))}}
+        offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
+    Spec.assertBool s (Foldable.any (not . Foldable.null . bound) (faceAndGrantedModals evangelize) && not (offending evangelize)) "Evangelize binds its one chooser, and is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches two choosers under one name"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- Target.playerChose answers once for a whole announcement, so a target drawn
   -- at random beside a chosen one would count as chosen by a player. Scab-Clan
   -- Giant doctored to choose a second target proves the lint is not vacuous.
@@ -8957,17 +8974,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (writes (survey face))) "the real Drain Life is accepted"
     Spec.assertBool s (writes (survey (doctored (ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black)))))) "its cost doctored to a confined X symbol is rejected"
     Spec.assertBool s (writes (survey (doctored (ManaSymbol.Endless ManaSymbol.Variable)))) "and to an endless one"
-  -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
-  -- which would let the chosen player pay the confined X (CostAdjustments.costGenericOf).
-  Spec.it s "no card has assist and spends only some mana on X" $ do
-    let offends face = Map.member Keyword.Assist (Face.keywords face) && Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
-    Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends . surveyedFace) . snd) pool)) []
-    drain <- S.printingOf s registry "Drain Life"
-    binox <- S.printingOf s registry "Charging Binox"
-    let face = S.combinedFace drain
-    Spec.assertBool s (not (offends face)) "the real Drain Life is accepted"
-    Spec.assertBool s (not (offends (S.combinedFace binox))) "the real Charging Binox is accepted"
-    Spec.assertBool s (offends face {Face.keywords = Map.insert Keyword.Assist 1 (Face.keywords face)}) "Drain Life doctored with assist is rejected"
   -- Unprinted: a life gain's doubler naming an entrant, which
   -- PlayerEffect.moveTriggerings never reads (CR 119.9): the corpus half.
   -- Unprinted: an enters trigger's target filter reading CR 107.3m's X through

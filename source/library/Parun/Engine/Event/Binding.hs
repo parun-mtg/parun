@@ -65,6 +65,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
+import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -630,9 +631,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   --
   -- The spell's targets too (Binding.castSpellTargets), read off the stack
   -- object now for the reason the caster is a slot: Storm, Windrider's "those
-  -- creatures" are the ones the cast targeted.
+  -- creatures" are the ones the cast targeted. And the other player who helped
+  -- pay, where one did (eventBindingSlotsSometimes).
   (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _)) ->
-    Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty)))
+    Binding.setAssistingPlayer (Game.assistantOf spell caster gs) (Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty))))
   -- Magecraft's "or copy" binds the same three off its own event (CR 707.10):
   -- the copy, the player who copied it, and the copy's targets.
   (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
@@ -2470,6 +2472,10 @@ eventBindingSlotsSometimes cond = case cond of
   -- data/cards/paranormal-analyst.json is the reader, and finding nothing there
   -- is the rule's own answer.
   TriggerCondition.PlayerManifestsDread _ -> Set.singleton Binding.became
+  -- CR 702.132a's other payer, only where one spent mana on the spell (Yume,
+  -- Chronicler of Valor); a copy was never paid for (CR 707.10).
+  TriggerCondition.SpellCast c
+    | ActingPermanent.Matching _ <- SpellCast.spell c, SpellCast.copies c /= Copies.OnlyCopies -> Set.singleton Binding.assistingPlayer
   -- CR 601.2h's life paid (Verrak, Warped Sengir) and permanents sacrificed
   -- (Ashnod the Uncaring) to activate the ability, each only where some was.
   TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.lifePaid, Binding.sacrificedPermanent]

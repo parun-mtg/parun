@@ -2511,6 +2511,8 @@ data CostChildren keyword f = MkCostChildren
     -- | The slot an unannounced amount is bound under (CR 107.3a, 601.2b), or
     -- that names the permanent a counter cost is on (CountersOnThis.holder).
     costSlot :: SlotName.SlotName -> f SlotName.SlotName,
+    -- | The players a component has act (PlayersActCost.players).
+    costPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
     -- | A colour word a component prints: a tally's mana symbols (CR 202.1),
     -- a token's colour (CR 111.3).
     costColor :: Color.Color -> f Color.Color,
@@ -2527,6 +2529,7 @@ costLeaves =
     { costFilter = pure,
       costCounterKind = pure,
       costSlot = pure,
+      costPlayer = pure,
       costColor = pure,
       costSubtype = pure,
       costLooksBack = const (pure ())
@@ -2574,7 +2577,7 @@ costComponentChildren c component = case component of
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.RollDie _ -> pure component
   CostComponent.FlipCoin -> pure component
-  CostComponent.PlayersAct acting -> (\action -> CostComponent.PlayersAct acting {PlayersActCost.action = action}) <$> playerCostActionChildren c (PlayersActCost.action acting)
+  CostComponent.PlayersAct acting -> (\action players -> CostComponent.PlayersAct acting {PlayersActCost.action = action, PlayersActCost.players = players}) <$> playerCostActionChildren c (PlayersActCost.action acting) <*> costPlayer c (PlayersActCost.players acting)
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl criterion -> CostComponent.GainControl <$> costFilter c criterion
   CostComponent.MoveThisFrom _ -> pure component
@@ -2614,6 +2617,7 @@ costComponentChildren c component = case component of
 playerCostActionChildren :: (Applicative f) => CostChildren keyword f -> PlayerCostAction.PlayerCostAction -> f PlayerCostAction.PlayerCostAction
 playerCostActionChildren c action = case action of
   PlayerCostAction.GainLife _ -> pure action
+  PlayerCostAction.DrawCards _ -> pure action
   PlayerCostAction.CreateToken token ->
     (\colors subtypes -> PlayerCostAction.CreateToken token {VanillaCreatureToken.colors = Set.fromList colors, VanillaCreatureToken.subtypes = subtypes})
       <$> traverse (costColor c) (Set.toList (VanillaCreatureToken.colors token))
@@ -4043,6 +4047,8 @@ objectRefChildren c ref = case ref of
         (DamageSources.MkDamageSources <$> fmap (SourceDealtDamage.MkSourceDealtDamage kind) (traverseSet (damageRecipientChildren (refPlayer c) (refFilter c)) recipients) <*> refFilter c by)
   -- CR 400.7j: which object the slot's card became is read off the zone moves.
   ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere bound among reach) -> refLooksBack c HistoryRead.Moves *> fmap ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere <$> refSlot c bound <*> traverse (refSlot c) among <*> pure reach)
+  ObjectRef.AtGrant inner -> ObjectRef.AtGrant <$> refNested c inner
+  ObjectRef.Specific _ -> pure ref
   ObjectRef.AllOf refs -> ObjectRef.AllOf <$> traverse (refNested c) refs
 
 -- | A per-quality bound's children: the Filter whose permanents give the

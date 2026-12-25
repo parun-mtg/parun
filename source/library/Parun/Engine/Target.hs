@@ -72,6 +72,7 @@ import qualified Parun.Types.ModeMemory as ModeMemory
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Pile as Pile
 import qualified Parun.Types.PileDraw as PileDraw
@@ -2386,8 +2387,12 @@ slotCapacities counting x slots sets gs =
 -- therefore cannot be offered less because an earlier one answered, and the joint check (selectionLegal,
 -- jointlyCoherent) is still taken over the whole announcement afterwards.
 --
--- The controller's slots go first (Ord on Maybe; CR 601.7b, CR 602.3b), and the
--- rest follow in the chooser's own order, deterministic for a replay.
+-- The controller's slots go first, together (Ord on Maybe; CR 601.7b, CR
+-- 602.3b), and the rest follow one by one, in the chooser's own order and then
+-- the slot's, deterministic for a replay. One by one because each "of an
+-- opponent's choice" is its own choice of opponent (CR 601.7a; Volcanic
+-- Offering's ruling of 2014-11-07), proved by
+-- data/scenarios/target/volcanic-offering-s-two-choices-go-to-two-different-opponents.json.
 --
 -- WHO a group's seat is reads the answers of the groups before it: Mogg
 -- Assassin's "that opponent" is the controller of the creature its controller
@@ -2416,7 +2421,7 @@ slotCapacities counting x slots sets gs =
 -- announced each slot, which announceDivision asks.
 chooseTargets :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Natural.Type.Natural -> Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Game.Type.Game (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), Set.Set ObjectId.ObjectId, Map.Map SlotName.SlotName PlayerId.PlayerId)
 chooseTargets reader pid oid source seed x slots sets = do
-  let groups = Map.fromListWith Set.union (fmap (\(name, slot) -> (fmap SlotChooser.player (TargetSlot.chooser slot), Set.singleton name)) (Map.toList slots))
+  let groups = Map.fromListWith Set.union (fmap (\(name, slot) -> (fmap (\chooser -> (SlotChooser.player chooser, name)) (TargetSlot.chooser slot), Set.singleton name)) (Map.toList slots))
   Foldable.foldlM
     ( \(chosen, drawn, seats) (named, mine) -> do
         seat <- chooserOf pid oid source (Map.unionWith Binding.mergeBinding (fmap Binding.toRecipients chosen) seed) named
@@ -2433,7 +2438,8 @@ chooseTargets reader pid oid source seed x slots sets = do
     (Map.empty, Set.empty, Map.empty)
     (Map.toAscList groups)
 
--- CR 115.1 with CR 601.2c: which seat announces the slots a chooser names.
+-- CR 115.1 with CR 601.2c: which seat announces the slot a chooser is on, or
+-- the controller's slots.
 --
 -- Nothing on the slot is the rule's default and asks nobody -- the controller
 -- announces. Any other PlayerRef is read by Players.named, off `seed` -- the
@@ -2455,12 +2461,12 @@ chooseTargets reader pid oid source seed x slots sets = do
 -- range is Plane.rangePerspective of `source` (CR 113.7's, not the stack object
 -- `oid`), so a planar source's reaches the whole table (CR 801.18), proved by
 -- data/scenarios/planechase/grand-ossuary-a-seat-outside-the-planar-controller-s-range-chooses-and-divides.json.
-chooserOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe PlayerRef.PlayerRef -> Game.Type.Game (Maybe PlayerId.PlayerId)
+chooserOf :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Maybe (PlayerRef.PlayerRef, SlotName.SlotName) -> Game.Type.Game (Maybe PlayerId.PlayerId)
 chooserOf controller oid source seed chooser = do
   gs <- State.get
   case chooser of
     Nothing -> pure (Just controller)
-    Just _ -> Players.chooseOne controller oid Nothing (chooserSeats controller source seed chooser gs)
+    Just (who, slot) -> Players.chooseOne controller oid (Just (OpponentPurpose.Announces slot)) (chooserSeats controller source seed (Just who) gs)
 
 -- The seats a slot's chooser could be, chooserOf's offer: the controller alone
 -- for the default. admittedListGiven offers a seat-binding slot the union over
@@ -2478,6 +2484,10 @@ chooserSeats controller source seed chooser gs =
 -- CR 601.2c / 608.2b: the seat that announced each slot whose chooser binds one
 -- (`seats`, from chooseTargets), bound under that name, so CR 608.2b re-judges
 -- the target against the player who chose it, whoever controls the spell now.
+--
+-- Unprinted: two slots binding their choosers under one name, of which this
+-- would keep one; Parun.CardSpec's "no ability binds two target choosers under
+-- one name" keeps it out of card data.
 stampChoosers :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
 stampChoosers slots seats =
   Map.union
@@ -2599,6 +2609,16 @@ playerChose :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotNa
 playerChose slots chosen =
   let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
    in not (Foldable.all Set.null (Map.withoutKeys chosen (Map.keysSet drawn)))
+
+-- The players who selected one or more of an announcement's targets at random
+-- (TargetSlot.selection), `seats` being chooseTargets'. A card CR 406.4 draws
+-- out of a pile its chooser named is none
+-- (docs/synthetic-readings/whether-a-target-drawn-from-a-face-down-pile-is-selected-at-random.md).
+drewTargets :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set PlayerId.PlayerId
+drewTargets slots seats chosen =
+  let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
+      filled = Map.filter (not . Set.null) (Map.intersection chosen drawn)
+   in Set.fromList (Map.elems (Map.intersection seats filled))
 
 -- CR 601.2d: each divided slot's announced division, asked once CR 601.2c's
 -- targets are fixed, every target getting at least one. Asked of the seat that

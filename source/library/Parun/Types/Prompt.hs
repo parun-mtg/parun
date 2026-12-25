@@ -74,6 +74,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -82,7 +83,6 @@ import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -701,7 +701,7 @@ data Prompt r where
   -- assisting player pays, asked of THEM once CR 601.2g's windows have closed;
   -- the Natural is the most their pool pays, enforced (CR 118.3), and zero
   -- declines. Not raised for a bound of 0, where zero is the only payable
-  -- amount.
+  -- amount, nor where only some mana may pay the cost's X (ChooseCost).
   ChooseAssistAmount :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt Natural.Natural
   -- | CR 903.9a: whether the owner returns their commander from a graveyard or
   -- exile; declining leaves it until it moves there afresh. The Seq is
@@ -822,10 +822,11 @@ data Prompt r where
   -- is CR 109.5's "you" at entry, the rule's actor at the fateseal and the
   -- proliferate, and the ability's controller at the announcement.
   --
-  -- The PlayerChoice is the record the answer is written to, where it is one:
-  -- CR 702.174a's promise of one gift instance as its cost is paid, which tells
-  -- two gift abilities' promises apart. Nothing for every other choice.
-  ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
+  -- The OpponentPurpose is what the answer is for, where one object can ask
+  -- twice at once: the slot announced (Volcanic Offering), or CR 702.174a's
+  -- promise of one gift instance as its cost is paid. Nothing for every other
+  -- choice.
+  ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | CR 310.9a: which player protects the battle, chosen by its controller as
   -- it enters and again under CR 310.11's state-based action; the candidates
   -- are Parun.Engine.Battle.protectorCandidates. The Seq is ChooseLegend's,
@@ -1033,7 +1034,7 @@ data Prompt r where
   -- printed "you may attach it"; never elided, declining leaving it to CR
   -- 704.5m.
   ChooseTurnUpAttachment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | Which of several costs the named player pays. Asked at five moments, all
+  -- | Which of several costs the named player pays. Asked at six moments, all
   -- of them "which cost", which is why one constructor serves all: CR 118.12\'s
   -- choice among a resolution-time cost\'s options, ahead of Prompt.ChooseToPay
   -- (Parun.Engine.Resolve.Common.payGateAgreed); CR 601.2b\'s payable alternative and additional costs, after modes and
@@ -1044,8 +1045,11 @@ data Prompt r where
   -- card printing more than one (Parun.Engine.FaceDown.turnFaceUp); and CR
   -- 616.1\'s choice of which CR 702.35a madness ability exiled a discarded card,
   -- offered as the costs they settle to and unfiltered, since nothing is paid yet
-  -- (Parun.Engine.Event.Caused.madnessChoice). The candidates are filtered by
-  -- payability at the first four, and an answer outside them is rejected.
+  -- (Parun.Engine.Event.Caused.madnessChoice); and which part of a total
+  -- cost's generic mana CR 702.132a's assisting player pays, where some of it is
+  -- an X only some mana may pay (Parun.Engine.Cost.payAssist). The candidates are
+  -- filtered by payability at all but the fifth, and an answer outside them is
+  -- rejected.
   -- Each carries the keyword ability that offered it, so two equal costs
   -- offered by different abilities are two answers (CR 601.2b, 702.152a), and so
   -- are two equal instances of blitz (CR 702.152b).

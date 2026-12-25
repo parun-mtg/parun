@@ -4754,7 +4754,8 @@ proposeFlips settle pid calls stated = do
       else do
         land <- Flip.flipSettled (Settle.reflipWindow settle) pid stated (fmap snd flips)
         pure . pure . flip fmap land . LandedThrow.finishing $ \faces -> do
-          Foldable.for_ (Foldable.concat faces) (\(_, _, flipped) -> State.modify' (Record.recordEvent flipped))
+          let flipped = fmap (\(_, _, event) -> event) (Foldable.concat faces)
+          Foldable.for_ (flipped <> Foldable.toList (Flip.flipAct flipped)) (State.modify' . Record.recordEvent)
           pure (zip (fmap fst flips) (fmap read_ faces))
   pure (coins <> fmap (\(place, land) -> fmap (LandedThrow.finishing (\results -> pure [(place, (Flip.faceOfRoll results, False))])) land) rolls)
 

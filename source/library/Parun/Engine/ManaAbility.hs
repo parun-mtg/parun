@@ -78,6 +78,8 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -351,7 +353,11 @@ costMovesLibraryCard component = case component of
   CostComponent.FlipCoin -> False
   -- CR 702.174a names a player and no card, the arm above's answer.
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
+  CostComponent.PlayersAct cost -> case PlayersActCost.action cost of
+    PlayerCostAction.GainLife _ -> False
+    PlayerCostAction.CreateToken _ -> False
+    -- DrawCard's answer: CR 605.1a doesn't ask whose library.
+    PlayerCostAction.DrawCards _ -> True
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -1559,4 +1565,8 @@ refReachesLibrary ref = case ref of
   ObjectRef.DamageSourcesThisTurn _ -> False
   -- TRUE: the object followed may be in a library by now.
   ObjectRef.FromAnywhere _ -> True
+  -- What it names as the grant applies, a library card or not.
+  ObjectRef.AtGrant inner -> refReachesLibrary inner
+  -- A library's order is hidden (CR 401.2), so a card there is never followed by id.
+  ObjectRef.Specific _ -> False
   ObjectRef.AllOf refs -> Foldable.any refReachesLibrary refs

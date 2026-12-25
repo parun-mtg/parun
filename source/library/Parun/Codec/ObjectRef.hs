@@ -16,6 +16,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.FromAnywhere as FromAnywhere
 import qualified Parun.Codec.HostOfBound as HostOfBound
 import qualified Parun.Codec.Keyword as Keyword
+import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayersWho as PlayersWho
 import qualified Parun.Codec.RandomCard as RandomCard
 import qualified Parun.Codec.RandomCardInGraveyard as RandomCardInGraveyard
@@ -86,6 +87,8 @@ codec =
           Arm.payload "LastDamagerController" filterCodec ObjectRef.LastDamagerController (\x -> case x of ObjectRef.LastDamagerController y -> Just y; _ -> Nothing),
           Arm.payload "DamageSourcesThisTurn" DamageSources.codec ObjectRef.DamageSourcesThisTurn (\x -> case x of ObjectRef.DamageSourcesThisTurn y -> Just y; _ -> Nothing),
           Arm.payload "FromAnywhere" FromAnywhere.codec ObjectRef.FromAnywhere (\x -> case x of ObjectRef.FromAnywhere y -> Just y; _ -> Nothing),
+          Arm.payload "AtGrant" codec ObjectRef.AtGrant (\x -> case x of ObjectRef.AtGrant y -> Just y; _ -> Nothing),
+          Arm.payload "Specific" (Common.set ObjectId.codec) ObjectRef.Specific (\x -> case x of ObjectRef.Specific y -> Just y; _ -> Nothing),
           Arm.payload "AllOf" (Common.nonEmpty codec) ObjectRef.AllOf (\x -> case x of ObjectRef.AllOf y -> Just y; _ -> Nothing)
         ]
 
@@ -121,4 +124,6 @@ tagOf x = case x of
   ObjectRef.LastDamagerController {} -> "LastDamagerController"
   ObjectRef.DamageSourcesThisTurn {} -> "DamageSourcesThisTurn"
   ObjectRef.FromAnywhere {} -> "FromAnywhere"
+  ObjectRef.AtGrant {} -> "AtGrant"
+  ObjectRef.Specific {} -> "Specific"
   ObjectRef.AllOf {} -> "AllOf"
