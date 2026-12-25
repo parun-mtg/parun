@@ -15,7 +15,9 @@
   artifact the same spell targets, and neither is one of Storm, Windrider's
   "those creatures"; nor is a target outside Orvar, the All-Form's "other
   permanents you control". Heroic's "a spell that targets this
-  creature" refers to its own creature alone.
+  creature" refers to its own creature alone. An intervening "if" is that text
+  too: Ashnod the Uncaring's "if one or more permanents were sacrificed to
+  activate it" refers to those permanents.
 - **Rejected**: Only what the effect mentions: Stab Wound's "enchanted
   creature's controller", in its condition alone, already refers to the
   enchanted creature, and one rule should answer both.
@@ -25,5 +27,6 @@
   and its `--control` files, and
   `cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-condition-describes`,
   `cr-609-7a-a-cast-trigger-refers-to-only-the-targets-its-effect-describes`
-  and their siblings.
-- **Issue**: #15671, #15687, #15797.
+  and their siblings; for Ashnod,
+  `cr-609-7a-ashnod-s-trigger-refers-to-the-land-sacrificed-to-activate-the-ability`.
+- **Issue**: #15671, #15687, #15797, #15994.

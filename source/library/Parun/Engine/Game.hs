@@ -5737,12 +5737,13 @@ declaredDuring gs during parts pid oid =
 attackedInOwnLastTurns :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 attackedInOwnLastTurns oid gs = Set.fromList (filter (\pid -> declaredDuring gs AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) pid oid) (GameState.seating gs))
 
--- CR 508.1b / 800.4i: how many players attacked this player during their OWN
--- most recent turn -- Avenge's "a player attacked you during their last turn".
--- Every seat counts, a departed player's among them, CR 800.4i's limb on
--- actions of a player who left the game, until attacksInOwnLastTurn expires it.
-attackersInTheirLastTurn :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
-attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attacked gs AttackedDuring.TheirLastTurn (Set.singleton AttackTargetKind.OfPlayer) attacking victim) (GameState.seating gs))
+-- CR 508.1b / 800.4i: how many of these players attacked this player during
+-- their OWN most recent turn -- Avenge's "a player attacked you during their
+-- last turn", O-Kagachi, Vengeful Kami's "if that player attacked you during
+-- their last turn". A departed player among them counts (CR 800.4i) until
+-- attacksInOwnLastTurn expires it.
+attackersInTheirLastTurn :: GameState.GameState -> [PlayerId.PlayerId] -> PlayerId.PlayerId -> Natural.Type.Natural
+attackersInTheirLastTurn gs attackers victim = Natural.length (filter (\attacking -> attacked gs AttackedDuring.TheirLastTurn (Set.singleton AttackTargetKind.OfPlayer) attacking victim) attackers)
 
 -- CR 508.1b / 508.5: did @attacking@ declare an attacker, in the window, at
 -- @victim@ or at a permanent of one of these kinds @victim@ defended? Weathered

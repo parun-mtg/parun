@@ -470,7 +470,7 @@ data ProjectedCharacteristics = MkProjectedCharacteristics
     -- (Parun.Engine.Projection.View.copiableCharacteristics), and by CR
     -- 702.165c's backup grant, which subtracts the abilities they added
     -- (Parun.Engine.Projection.View.withoutExceptedAbilities).
-    exceptions :: [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)],
+    exceptions :: [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Card)],
     -- | CR 702.140e: the records a merge took abilities from to graft onto these
     -- copiable values, in the order it grafted them
     -- (Parun.Engine.Projection.View.withMergedAbilities). Read only where `halves`

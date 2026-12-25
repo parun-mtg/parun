@@ -337,6 +337,7 @@ measure m = case m of
   Measure.ManaValue -> [Text.pack "mana value"]
   Measure.ColorCount -> []
   Measure.CreatureTypeCount -> []
+  Measure.CardTypeCount -> []
   Measure.Loyalty -> [Text.pack "loyalty"]
   Measure.UnlockedDoors -> []
   Measure.LockedDoors -> []

@@ -139,14 +139,20 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent)
+      (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent False)
       " {\"type\":\"ChoosePlayer\",\"value\":\"Opponent\"} "
+  Spec.it s "SecretlyChoosePlayer (Guardian Archon)" $
+    CommonSpec.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.ChoosePlayer ChoiceOrdinal.First PlayerRelation.Opponent True)
+      " {\"type\":\"SecretlyChoosePlayer\",\"value\":\"Opponent\"} "
   -- CR 607.2d: the second of two such choices.
   Spec.it s "ChooseAnotherPlayer (Sower of Discord)" $
     CommonSpec.assertCodec
       s
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
-      (EntryRewrite.ChoosePlayer ChoiceOrdinal.Second PlayerRelation.AnyPlayer)
+      (EntryRewrite.ChoosePlayer ChoiceOrdinal.Second PlayerRelation.AnyPlayer False)
       " {\"type\":\"ChooseAnotherPlayer\",\"value\":{\"ordinal\":\"Second\",\"relation\":\"AnyPlayer\"}} "
   -- CR 614.1c / 201.4a: an as-enters name choice, carrying the restriction on
   -- which cards' names may be chosen -- Null Chamber's "other than a basic land
@@ -179,6 +185,13 @@ spec s = Spec.describe s "Parun.Codec.EntryRewrite" $ do
       (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
       (EntryRewrite.ChoiceOfCounters (ChoiceOfCounters.MkChoiceOfCounters (WithCounters.MkWithCounters (Map.fromList [(CounterKind.Keyword Keyword.Deathtouch, Quantity.Literal 1), (CounterKind.Keyword Keyword.Lifelink, Quantity.Literal 1)])) 1))
       " {\"type\":\"ChoiceOfCounters\",\"value\":{\"count\":1,\"from\":[{\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Deathtouch\"}},\"count\":{\"type\":\"Literal\",\"value\":1}},{\"kind\":{\"type\":\"Keyword\",\"value\":{\"type\":\"Lifelink\"}},\"count\":{\"type\":\"Literal\",\"value\":1}}]}} "
+  -- CR 614.1c: Blue, Loyal Raptor's kinds, read off the row's own source.
+  Spec.it s "WithCounterOfEachKind (Blue, Loyal Raptor)" $
+    CommonSpec.assertCodec
+      s
+      (EntryRewrite.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec)))
+      (EntryRewrite.WithCounterOfEachKind Filter.IsSource)
+      " {\"type\":\"WithCounterOfEachKind\",\"value\":{\"type\":\"IsSource\"}} "
   -- CR 614.1c: Faerie Squadron's whole clause, counters and keyword in ONE row
   -- (see #3288). A set of keywords, since "with first strike and trample"
   -- (Cetavolver) is one clause naming two.

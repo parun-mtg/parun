@@ -74,6 +74,7 @@ import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Casting as Casting
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.Choices as Choices
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Combat as Combat
@@ -128,6 +129,7 @@ import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
 import qualified Parun.Types.Placement as Placement
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerView as PlayerView.Type
@@ -958,6 +960,24 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "it is not public" (shownTo Viewpoint.Public gs) [Map.empty]
     Spec.assertEqWith s "it is some seat's" (shownTo Viewpoint.EverySeat gs) chosen
     Spec.assertEqWith s "the whole view shows it" (shownTo Viewpoint.Everything gs) chosen
+  -- Stalking Leonin's secret opponent likewise: carol, whom neither bob nor
+  -- carol may see alice chose, though both see that she chose in secret.
+  Spec.it s "CR 724.4 a player chosen in secret shows on its object to its chooser alone" $ do
+    leonin <- S.printingOf s registry "Stalking Leonin"
+    plains <- S.printingOf s registry "Plains"
+    let (spell, staged) = S.addHandCard leonin S.alice (S.landsFor plains S.alice 3 (Setup.emptyGame S.threePlayers))
+        carolChosen :: Prompt.Prompt r -> r
+        carolChosen prompt = case prompt of
+          Prompt.ChooseOpponent {} -> S.carol
+          _ -> S.identityAnswer prompt
+        gs = S.runPure carolChosen (primedMain staged) (S.cast S.alice spell >> Engine.priorityLoop)
+        shownTo viewpoint = foldMap (Map.elems . ObjectChoices.players . ObjectView.chosen) (PlayerView.Type.battlefield (PlayerView.viewFor viewpoint gs))
+        whole = [Map.fromList [(PlayerChoice.ChosenPlayer ChoiceOrdinal.First, S.carol), (PlayerChoice.SecretChooser, S.alice)]]
+        redacted = [Map.singleton PlayerChoice.SecretChooser S.alice]
+    Spec.assertEqWith s "bob does not see her" (shownTo (Viewpoint.Seat S.bob)) redacted
+    Spec.assertEqWith s "nor does carol" (shownTo (Viewpoint.Seat S.carol)) redacted
+    Spec.assertEqWith s "nor is she public" (shownTo Viewpoint.Public) redacted
+    Spec.assertEqWith s "alice does" (shownTo (Viewpoint.Seat S.alice)) whole
   -- CR 614.1c: Painter's Servant's colour, chosen in the open, is on its view
   -- for every seat.
   Spec.it s "CR 614.1c an open choice shows on its object to every seat" $ do

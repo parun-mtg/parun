@@ -150,6 +150,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
@@ -501,6 +502,13 @@ bakeTokenCharacteristics eval defined card =
             }
           defined
    in card {Card.Type.faces = fmap bakeFace (Card.Type.faces card)}
+
+-- CR 608.2h / 707.9b: a copy effect's exceptions with the numbers they state
+-- measured, once, since the copy's copiable values hold what they came to.
+-- bakeTokenCharacteristics' two readings: an undeterminable number is 0, and a
+-- negative one stands (CR 107.1b, a specific value being set).
+settleCopyExceptions :: (Quantity.Type.Quantity -> Maybe Integer) -> [CopyException.CopyException Quantity.Type.Quantity ability] -> [CopyException.CopyException Integer ability]
+settleCopyExceptions eval = fmap (Identity.runIdentity . Children.copyExceptionChildren (Identity.Identity . Quantity.determineWith eval) Children.copyLeaves)
 
 -- CR 111.3 / 111.4: one modification a Create's rider defines, written onto
 -- the token's face; bakeTokenCharacteristics says why.
@@ -2700,7 +2708,7 @@ sourceObjectOf src = case src of
 -- creatures refers to both of them, and CR 609.7a asks for every object
 -- referred to. Player recipients drop out, the rule's classes all being objects.
 --
--- THREE SLOTS ARE DROPPED, by NAME rather than by comparing ids. Binding.thisAbility
+-- FOUR SLOTS ARE DROPPED, by NAME rather than by comparing ids. Binding.thisAbility
 -- holds the ability's OWN id (CR 602.2a, 603.3), which parun stamps so a card can
 -- read the ability's own record -- the mana that paid for an activation, and how
 -- many times it has resolved this turn -- not because any printed text names the ability as
@@ -2723,7 +2731,14 @@ sourceObjectOf src = case src of
 -- collected, which is all CR 701.59c's
 -- linked text asks, and no text names the exiled cards through it. The scenario
 -- cr-609-7a-the-evidence-the-inspector-collected-is-not-a-source-it-refers-to
--- proves it. The other paid-cost slots stay, whether or not the effect reads
+-- proves it.
+--
+-- Binding.sacrificedBeside is the FOURTH: what another effect's added cost
+-- sacrificed, which that effect's text names and this object's does not; a
+-- foraged Food (docs/decisions/whether-forage-refers-to-the-food-it-sacrificed.md);
+-- and what "sacrifice this" took, which `sourceObjectOf` already names. The
+-- cr-609-7a-*-is-not-a-source-* scenarios in data/scenarios/cost prove the
+-- first two. The other paid-cost slots stay, whether or not the effect reads
 -- them again: the cost's own words refer to the object it
 -- paid with ("Sacrifice a creature", "Discard a creature card"), and the
 -- ability on the stack carries that text. Fling and Necromancer's Stockpile
@@ -2731,7 +2746,7 @@ sourceObjectOf src = case src of
 -- refers to all the same.
 referentsOfBindings :: Map.Map SlotName.SlotName Binding.Type.Binding -> [ObjectId.ObjectId]
 referentsOfBindings bindings =
-  let named = Map.withoutKeys bindings (Set.fromList [Binding.thisAbility, Binding.collectedEvidence, Binding.announcedTargets])
+  let named = Map.withoutKeys bindings (Set.fromList [Binding.thisAbility, Binding.collectedEvidence, Binding.announcedTargets, Binding.sacrificedBeside])
    in foldMap Set.toList (Binding.slotObjects named)
 
 -- CR 608.2h for an entry rider's counts: the card writes a Quantity per counter

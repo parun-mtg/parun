@@ -325,10 +325,10 @@ data Quantity
     -- against played one of these parts in combat in that player's window
     -- (Game.declarationWindow), else 0.
     DeclaredDuring AttackedDuring.AttackedDuring (Set.Set CombatPart.CombatPart) PlayerRef.PlayerRef
-  | -- | CR 508.1b / 800.4i: how many players attacked that player during their
-    -- own most recent turn, a departed one included until their next turn
-    -- would have begun.
-    AttackersInTheirLastTurn PlayerRef.PlayerRef
+  | -- | CR 508.1b / 800.4i: how many of the first players attacked the second
+    -- during their own most recent turn, a departed one included until their
+    -- next turn would have begun.
+    AttackersInTheirLastTurn PlayerRef.PlayerRef PlayerRef.PlayerRef
   | -- | CR 608.2i / 800.4i: how many times the players named did what the tally
     -- names, during the turn it names, summed.
     Tallied TurnTally.TurnTally PlayerRef.PlayerRef

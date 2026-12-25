@@ -57,8 +57,14 @@
                               "value": {
                                 "type": "Numbers",
                                 "value": {
-                                  "power": 3,
-                                  "toughness": 3
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 3
+                                  }
                                 }
                               }
                             },

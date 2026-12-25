@@ -1275,8 +1275,8 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- Written to ObjectChoices.players, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChoosePlayer.
-      EntryRewrite.ChoosePlayer ordinal relation -> do
-        Choice.choosePlayerAs candidate ordinal relation oid
+      EntryRewrite.ChoosePlayer ordinal relation secret -> do
+        Choice.choosePlayerAs candidate ordinal relation secret oid
         pure (Just event)
       -- CR 614.1c with CR 201.4: Null Chamber's as-enters name choices. Unlike
       -- the two arms above, this one has to settle WHO is asked before it can
@@ -1350,6 +1350,15 @@ apply settle batch applied batchPrevented candidate event =
           chosen <- pick count (filter (Counters.takes gs oid) (Map.keys pool))
           Counters.placeEntryCounters candidate oid (Map.restrictKeys pool (Set.fromList chosen))
         pure (Just event)
+      -- CR 614.1c: "for each kind of counter on [this], [that] enters with a
+      -- counter of that kind" (Blue, Loyal Raptor). One application, for the
+      -- WithCounters arm's reason; the kinds are read as the row applies.
+      EntryRewrite.WithCounterOfEachKind among -> do
+        Replacement.consume (ReplacementCandidate.identity candidate)
+        gs <- State.get
+        Foldable.for_ (Replacement.kindsAmong (Replacement.enteringViewOf gs) gs candidate among) $ \kind ->
+          Counters.addEnteringCounters Nothing oid kind 1
+        pure (Just event)
       -- CR 614.1c: "[This permanent] enters with [counters] ... and with
       -- [keywords]" -- Voidpouncer's whole sentence, counters and keyword
       -- together.
@@ -1358,7 +1367,7 @@ apply settle batch applied batchPrevented candidate event =
       -- and the sentence is one: written as two rows the entry asked its
       -- controller for an order the rules never ask for, and put a second
       -- question in front of a genuine one where a scaling row shared the pool
-      -- (see #3288). The counters take the arm above's funnel, called from
+      -- (see #3288). The counters take the WithCounters arm's funnel, called from
       -- here, so CR 614.5 gives a scaler one opportunity across both halves.
       --
       -- The keywords are granted as a STORED continuous effect (CR 611.2), riot's
@@ -4311,13 +4320,13 @@ apply settle batch applied batchPrevented candidate event =
     -- Shinryu, Transcendent Rival's "choose an opponent", the entry arm's
     -- process.
     (ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.ChoosePlayer relation)), ProposedEvent.WouldTransform oid) -> do
-      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation False oid
       pure (Just event)
     -- Unreachable: `applies` admits TransformR only against WouldTransform.
     (ReplacementEffect.TransformR {}, _) -> pure (Just event)
     -- Bow to My Command's "choose an opponent", the transform arm's process.
     (ReplacementEffect.SetInMotionR relation, ProposedEvent.WouldSetInMotion oid) -> do
-      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation False oid
       pure (Just event)
     -- Unreachable: `applies` admits SetInMotionR only against WouldSetInMotion.
     (ReplacementEffect.SetInMotionR {}, _) -> pure (Just event)
