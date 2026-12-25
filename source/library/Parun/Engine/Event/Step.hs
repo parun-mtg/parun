@@ -34,6 +34,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
+import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
@@ -308,3 +309,27 @@ applyInertly candidate rewrite event = do
 -- already applied to the event it replaced, and itself.
 spentWith :: ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
+
+-- CR 614.5 across a copy made as an object enters. An entering object's own
+-- "enter as a copy" row is an ability it no longer has once it applies, so a
+-- copied one of equal value is another effect with its own opportunity (CR
+-- 707.5): The Mimeoplasm copying a The Mimeoplasm, a Clone an uncopied Clone.
+-- CandidateId names a row by its value, so that row is left unspent, `before`
+-- and `after` being the boards around its application.
+--
+-- Only where applying it changed the copy or what is in exile: a copy of the
+-- same thing over again leaves the same offer as before, and spending it there
+-- is what ends an answerer that always picks the same object.
+--
+-- The scenarios copy/cr-607-5-the-mimeoplasm-entering-as-another-copies-again-from-new-exiles
+-- and copy/cr-614-5-a-clone-copying-an-uncopied-clone-may-copy-again prove it.
+spentUnlessCopied :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
+spentUnlessCopied before after candidate event =
+  let stampIn gs oid = Game.lookupObject oid gs >>= Game.copyStampOf
+   in case event of
+        ProposedEvent.WouldEnter oid
+          | ReplacementCandidate.source candidate == oid,
+            Replacement.bucketOfEffect (ReplacementCandidate.effect candidate) == ReplacementBucket.CopyOnEntry,
+            stampIn before oid /= stampIn after oid || GameState.exile before /= GameState.exile after ->
+              id
+        _ -> spentWith candidate

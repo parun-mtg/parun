@@ -23,6 +23,9 @@ import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 -- Clone above acquires and loses whole abilities between iterations without ever
 -- renumbering a surviving one. Parun.Engine.Replacement.collect assigns it.
 --
+-- A copied "enter as a copy" row equal to the one that copied it is told from it
+-- by Parun.Engine.Event.Step.spentUnlessCopied, not here.
+--
 -- Two Doubling Seasons are still two opportunities: different SOURCES.
 --
 -- A floating replacement is identified by (source, timestamp): GameState's

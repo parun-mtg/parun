@@ -1,0 +1,136 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "The Mimeoplasm",
+      "oracleText": "As The Mimeoplasm enters, you may exile two creature cards from graveyards. If you do, it enters as a copy of one of those cards with a number of additional +1/+1 counters on it equal to the power of the other card.",
+      "power": {
+        "type": "Literal",
+        "value": 0
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "MayInOrder",
+                "value": [
+                  {
+                    "type": "ExileFromGraveyard",
+                    "value": {
+                      "count": {
+                        "type": "Exactly",
+                        "value": {
+                          "type": "Literal",
+                          "value": 2
+                        }
+                      },
+                      "filter": {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      },
+                      "players": {
+                        "type": "AnyPlayer"
+                      }
+                    }
+                  },
+                  {
+                    "type": "AsCopy",
+                    "value": {
+                      "among": {
+                        "type": "InPile",
+                        "value": {
+                          "type": "AsItEntered"
+                        }
+                      },
+                      "clauses": [
+                        {
+                          "counters": [
+                            {
+                              "count": {
+                                "type": "AgainstExiledPile",
+                                "value": {
+                                  "filter": {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "IsBound",
+                                      "value": "thatCopiedObject"
+                                    }
+                                  },
+                                  "pile": {
+                                    "type": "AsItEntered"
+                                  },
+                                  "quantity": {
+                                    "type": "Measure",
+                                    "value": "Power"
+                                  }
+                                }
+                              },
+                              "kind": {
+                                "type": "PlusOnePlusOne"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "eligible": {
+                        "type": "And",
+                        "value": []
+                      },
+                      "optional": false
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 0
+      },
+      "typeLine": {
+        "subtypes": [
+          "Ooze"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

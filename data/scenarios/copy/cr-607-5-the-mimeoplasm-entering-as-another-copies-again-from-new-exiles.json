@@ -1,0 +1,58 @@
+{
+  "description": "CR 607.5 / 707.9e The Mimeoplasm entering as another, twice over, exiles two more cards each time, and only the last two count",
+  "note": "Alice exiles a second Mimeoplasm and Craw Wurm (6/4) and copies the Mimeoplasm; its copied ability is a new one (CR 707.5), which does the same with a third Mimeoplasm and Hill Giant (3/3); that one's exiles Goblin Piker (2/1) and Elvish Visionary (1/1). Each copy effect takes back the counters of the one before (CR 707.9e), and the last pile is its own two cards: a Visionary with two counters is 3/3, and its enters ability draws the Mountain.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Swamp", "ready": true},
+          {"card": "Forest", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true}
+        ],
+        "hand": [
+          {"card": "The Mimeoplasm", "label": "ooze"}
+        ],
+        "graveyard": [
+          {"card": "The Mimeoplasm", "label": "other"},
+          {"card": "Craw Wurm", "label": "wurm"},
+          {"card": "The Mimeoplasm", "label": "third"},
+          {"card": "Hill Giant", "label": "giant"},
+          {"card": "Goblin Piker", "label": "piker"},
+          {"card": "Elvish Visionary", "label": "visionary"}
+        ],
+        "library": [
+          {"card": "Mountain"},
+          {"card": "Mountain"},
+          {"card": "Mountain"}
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ooze", "mana": ["Swamp", "Forest", "Island", "Island#2", "Island#3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseSubstitute", "with": "Exercises"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$other"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$wurm"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardFromAmong", "with": "The Mimeoplasm#3"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseSubstitute", "with": "Exercises"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$third"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$giant"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardFromAmong", "with": "The Mimeoplasm#3"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseSubstitute", "with": "Exercises"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardFromAmong", "with": "Elvish Visionary"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "The Mimeoplasm", "kind": {"type": "PlusOnePlusOne"}, "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "The Mimeoplasm", "power": 3, "toughness": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "The Mimeoplasm", "names": ["Elvish Visionary"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Hand", "card": "Mountain", "count": 1}}}
+  ]
+}
