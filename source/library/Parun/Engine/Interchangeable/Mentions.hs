@@ -1071,7 +1071,7 @@ eventShapeNames asking x = case x of
   EventShape.CountersMoved -> history asking HistoryRead.CounterMoves
   EventShape.Sacrificed -> history asking HistoryRead.Sacrifices
   EventShape.TappedToPay -> history asking HistoryRead.TapsToPay
-  EventShape.TurnedFaceUp -> history asking HistoryRead.FaceUpTurns
+  EventShape.TurnedFaceUp -> history asking (HistoryRead.PermanentActs PermanentAction.TurnFaceUp)
   EventShape.SourceDealtDamage _sourceDealtDamage -> history asking HistoryRead.Damage
   EventShape.PermanentDealtDamage -> history asking HistoryRead.Damage
   EventShape.Countered _counteringTrigger -> history asking HistoryRead.Counterings

@@ -1,0 +1,130 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "BBBBBB",
+        "graveyard": [
+          {
+            "card": "Skeleton Crew",
+            "label": "dead"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.10a, 113.6: Skeleton Crew returning itself from the graveyard leaves it as it enters, so its battlefield-only ability does not trigger",
+  "timeline": [
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Activate": {
+          "object": "$dead",
+          "ability": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "Skeleton Crew",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "Skeleton Pirate Token",
+          "count": 0,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    }
+  ]
+}

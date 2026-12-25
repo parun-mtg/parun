@@ -368,6 +368,10 @@ data View = MkView
     -- narrowing is the point: CR 509.1a and CR 802.4a both keep "that player"
     -- apart from "a planeswalker they control", so this field is CR 508.1b's
     -- player and never CR 508.5's defending player (Parun.Engine.Defender).
+    --
+    -- An attack look-back's member answers whom it was declared attacking,
+    -- `attacking` or not (Parun.Engine.Count.snapshotView, Ramses, Assassin
+    -- Lord).
     attackingPlayer :: Maybe PlayerId.PlayerId,
     -- CR 508.1b: WHICH planeswalker is this candidate attacking, and WHO CONTROLS it? The
     -- same map's value as `attackingPlayer` above, read off its other arm and then
@@ -507,7 +511,7 @@ data View = MkView
     -- ActivatedThisTurn.
     activatedThisTurn :: Bool,
     -- CR 603.2 / 608.2i: what this candidate did earlier this turn, as the object
-    -- it is now, read off GameEvent.PermanentActed in the turn's log; LAZY for
+    -- it is now, read off the turn's log (Game.permanentActOf); LAZY for
     -- `declaredThisTurn`'s reason.
     actedThisTurn :: Set.Set PermanentAction.PermanentAction,
     -- CR 400.7 / 608.2i: the zone change earlier this turn that made this
@@ -2801,6 +2805,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Just (\context view -> meets (Sector.sectorsIn (designations view)) (sourceSectors context))
           Trait.CreatureType -> Just (\context view -> meets (creatureTypes view) (sourceCreatureTypes context))
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           -- CR 508.1b: the scenarios named for Kitesail Skirmisher prove it.
@@ -2818,6 +2823,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2848,6 +2854,7 @@ sharesAnchored trait anchor =
           -- on the candidate's side alone, which is enough, since a type outside them
           -- then has nothing to meet.
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2866,6 +2873,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Just (\context view -> maybe False (meets (held view) . held) (evaluatedView context))
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2962,6 +2970,7 @@ sharesAnchored trait anchor =
                 -- CR 202.3, one number a side. The scenarios named for Thought Prison
                 -- prove it.
                 Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
+                Trait.CardTypeSet -> Nothing
                 Trait.Attacked -> Nothing
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
@@ -2975,6 +2984,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2989,6 +2999,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3002,6 +3013,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3017,6 +3029,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3680,7 +3693,7 @@ matches context view predicate = case predicate of
   -- Unprinted: an Among relation, a baked resolution's players, which admits
   -- nobody. Parun.FilterPositionLintSpec's "CR 303.4b no card asks
   -- IsAttackingPlayer or HeldBy of a player the filter cannot read" rejects it,
-  -- and an InSlot one where no resolution fills the slots.
+  -- and an InSlot one where no resolution or trigger fills the slots.
   Filter.IsAttackingPlayer rel -> case (attackingPlayer view, rel) of
     (Nothing, _) -> False
     (Just a, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p a) (perspective context)
@@ -4833,6 +4846,7 @@ readsSourceValues predicate = case predicate of
       Trait.Sector -> False
       Trait.CreatureType -> False
       Trait.CardType _ -> False
+      Trait.CardTypeSet -> False
       Trait.LandType -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
@@ -5197,6 +5211,7 @@ traitValues trait view = case trait of
   Trait.CreatureType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isCreatureType (subtypes view))
   Trait.LandType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isLandType (subtypes view))
   Trait.CardType among -> Set.map DifferingValue.MkCardType (cardTypesAmong among view)
+  Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
 

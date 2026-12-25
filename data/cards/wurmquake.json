@@ -1,0 +1,225 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flashback",
+          "value": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 8
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Green"
+                }
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Green"
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 4
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Wurmquake",
+      "oracleText": "Corrupted — Create an X/X green Phyrexian Wurm creature token with trample and toxic 1, where X is the amount of mana spent to cast this spell. Then for each opponent with three or more poison counters, you create another one of those tokens.\nFlashback {8}{G}{G} (You may cast this card from your graveyard for its flashback cost. Then exile it.)",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "BindAmount",
+                    "value": {
+                      "quantity": {
+                        "type": "ManaSpent",
+                        "value": {
+                          "type": "Total"
+                        }
+                      },
+                      "slot": "spent"
+                    }
+                  },
+                  {
+                    "type": "Create",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "colorIndicator": [
+                              "Green"
+                            ],
+                            "keywords": [
+                              {
+                                "type": "Trample"
+                              },
+                              {
+                                "type": "Toxic",
+                                "value": 1
+                              }
+                            ],
+                            "name": "Phyrexian Wurm Token",
+                            "power": {
+                              "type": "InSlot",
+                              "value": "spent"
+                            },
+                            "toughness": {
+                              "type": "InSlot",
+                              "value": "spent"
+                            },
+                            "typeLine": {
+                              "subtypes": [
+                                "Phyrexian",
+                                "Wurm"
+                              ],
+                              "types": [
+                                "Creature"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 1
+                      }
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "Create",
+                    "value": {
+                      "card": {
+                        "faces": [
+                          {
+                            "colorIndicator": [
+                              "Green"
+                            ],
+                            "keywords": [
+                              {
+                                "type": "Trample"
+                              },
+                              {
+                                "type": "Toxic",
+                                "value": 1
+                              }
+                            ],
+                            "name": "Phyrexian Wurm Token",
+                            "power": {
+                              "type": "InSlot",
+                              "value": "spent"
+                            },
+                            "toughness": {
+                              "type": "InSlot",
+                              "value": "spent"
+                            },
+                            "typeLine": {
+                              "subtypes": [
+                                "Phyrexian",
+                                "Wurm"
+                              ],
+                              "types": [
+                                "Creature"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Total",
+                            "value": {
+                              "type": "AtMost",
+                              "value": {
+                                "limits": [
+                                  {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
+                                ],
+                                "quantity": {
+                                  "type": "NonNegative",
+                                  "value": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "PlayerCounters",
+                                        "value": {
+                                          "kind": "Poison",
+                                          "player": {
+                                            "type": "Candidate"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "Literal",
+                                        "value": -2
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "OverPlayers",
+                            "value": {
+                              "type": "Relative",
+                              "value": "Opponent"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

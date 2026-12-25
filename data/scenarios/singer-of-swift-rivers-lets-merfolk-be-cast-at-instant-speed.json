@@ -1,0 +1,139 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Singer of Swift Rivers"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Merfolk of the Pearl Trident",
+            "label": "merfolk"
+          }
+        ],
+        "manaPool": "UGG",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.8a, 601.3b: Singer of Swift Rivers lets its controller cast a Merfolk spell, not a Bear, on an opponent's turn",
+  "timeline": [
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "refuse": {
+        "Cast": {
+          "object": "$bears",
+          "mana": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Cast": {
+          "object": "$merfolk",
+          "mana": []
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "Merfolk of the Pearl Trident",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      }
+    }
+  ]
+}

@@ -224,11 +224,11 @@ data PlayerEffect
   | -- | CR 121.1 / 613.11 / River Song: this player draws the bottom card of
     -- their library rather than the top.
     DrawsFromBottom
-  | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 601.2i / 121.1 / 708.8 / 613.11 / Hushwing
+  | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 601.2i / 121.1 / 708.8 / 510.2 / 613.11 / Hushwing
     -- Gryff, Yarok, the Desecrated, Hushbringer, Teysa Karlov, The Masamune,
     -- Windcrag Siege, Veyran, Voice of Duality, Krang, the All-Powerful, Panoptic
-    -- Projektor: how entries, deaths, attacks, casts, draws or turnings face up
-    -- change the triggering of this player's abilities.
+    -- Projektor, Felix Five-Boots: how entries, deaths, attacks, casts, draws,
+    -- turnings face up or combat damage to a player change the triggering of this player's abilities.
     EntriesTrigger EntriesTrigger.EntriesTrigger
   | -- | CR 603.2d / 613.11 / Sanctum of All, Nowhere to Run: how this player's
     -- triggered abilities of matching objects trigger, whatever their event.

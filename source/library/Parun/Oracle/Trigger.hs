@@ -43,7 +43,8 @@ import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Crown as Crown
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
+import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -591,7 +592,7 @@ condition context c = case c of
         Comparison.Exactly -> [Text.pack ("exactly " <> show k)]
         _ -> []
       [subject <> Text.pack " " <> have <> Text.pack " " <> bound' <> Text.pack " life"]
-    (Quantity.IsMonarch (Crowned.MkCrowned crown who), Quantity.Literal 1) | comparison == Comparison.AtLeast -> do
+    (Quantity.IsMonarch (CrownHeld.MkCrownHeld crown who CrownMoment.Now), Quantity.Literal 1) | comparison == Comparison.AtLeast -> do
       (subject, have) <- holder context who
       let is = subject <> Text.pack (if subject == Text.pack "you" then "'re" else " is")
       [ case crown of

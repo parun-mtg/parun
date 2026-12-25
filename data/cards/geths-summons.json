@@ -1,0 +1,176 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Geth's Summons",
+      "oracleText": "Return up to one target creature card from your graveyard to the battlefield.\nCorrupted — For each opponent who has three or more poison counters as you cast this spell, put up to one target creature card from that player's graveyard onto the battlefield under your control.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "mine"
+                      },
+                      "zone": "Battlefield"
+                    }
+                  }
+                ]
+              },
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "MoveToZone",
+                          "value": {
+                            "ref": {
+                              "type": "InSlot",
+                              "value": "card"
+                            },
+                            "zone": "Battlefield"
+                          }
+                        }
+                      ],
+                      "members": "AnyNumber",
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "theirs"
+                      },
+                      "slot": "card"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "mine": {
+                "count": {
+                  "type": "Printed",
+                  "value": {
+                    "least": 0,
+                    "most": 1
+                  }
+                },
+                "filter": {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "pool": {
+                  "type": "CardsInGraveyard",
+                  "value": {
+                    "type": "Scoped",
+                    "value": {
+                      "type": "You"
+                    }
+                  }
+                }
+              },
+              "theirs": {
+                "count": {
+                  "type": "Computed",
+                  "value": {
+                    "type": "UpTo",
+                    "value": {
+                      "type": "Plus",
+                      "value": {
+                        "left": {
+                          "type": "Literal",
+                          "value": 1
+                        },
+                        "right": {
+                          "type": "Negate",
+                          "value": {
+                            "type": "NonNegative",
+                            "value": {
+                              "type": "Plus",
+                              "value": {
+                                "left": {
+                                  "type": "Literal",
+                                  "value": 1
+                                },
+                                "right": {
+                                  "type": "Negate",
+                                  "value": {
+                                    "type": "Quotient",
+                                    "value": {
+                                      "divisor": {
+                                        "type": "Literal",
+                                        "value": 3
+                                      },
+                                      "quantity": {
+                                        "type": "PlayerCounters",
+                                        "value": {
+                                          "kind": "Poison",
+                                          "player": {
+                                            "type": "InSlot",
+                                            "value": "eachPlayer"
+                                          }
+                                        }
+                                      },
+                                      "rounding": "Down"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "filter": {
+                  "type": "HasCardType",
+                  "value": "Creature"
+                },
+                "perPlayer": {
+                  "players": "Opponent",
+                  "slot": "eachPlayer"
+                },
+                "pool": {
+                  "type": "CardsInGraveyard",
+                  "value": {
+                    "type": "InSlot",
+                    "value": "eachPlayer"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

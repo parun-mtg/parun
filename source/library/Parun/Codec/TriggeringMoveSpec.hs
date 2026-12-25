@@ -58,6 +58,12 @@ spec s = Spec.describe s "Parun.Codec.TriggeringMove" $ do
       TriggeringMove.codec
       TriggeringMove.TurningFaceUp
       " \"TurningFaceUp\" "
+  Spec.it s "DealingCombatDamageToPlayer" $
+    CommonSpec.assertCodec
+      s
+      TriggeringMove.codec
+      TriggeringMove.DealingCombatDamageToPlayer
+      " \"DealingCombatDamageToPlayer\" "
   Spec.it s "round trips every constructor" $ CommonSpec.assertEnumCodec s TriggeringMove.codec
   Spec.it s "has a schema" $
     CommonSpec.assertHasSchema s TriggeringMove.codec

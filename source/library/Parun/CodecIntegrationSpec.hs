@@ -53,6 +53,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Counterability as Counterability
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Effect as Effect
@@ -525,7 +526,9 @@ gameStateRoundTripSpec s registry corpus = do
                   Just
                     TurnOpening.MkTurnOpening
                       { TurnOpening.objects = Map.mapMaybeWithKey (\oid _ -> Event.lastKnownRecord board oid) (GameState.objects board),
-                        TurnOpening.lives = Map.fromList [(S.alice, 20), (S.bob, -3)]
+                        TurnOpening.lives = Map.fromList [(S.alice, 20), (S.bob, -3)],
+                        TurnOpening.crowns = Map.singleton Crown.Monarch S.bob,
+                        TurnOpening.initiative = Just S.alice
                       }
               }
         }

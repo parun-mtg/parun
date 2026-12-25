@@ -80,8 +80,9 @@ data EventShape keyword
   | -- | CR 508.1a / 608.2i: a creature was declared as an attacker -- "you
     -- attacked with a Hero this turn" (Avengers Assemble!). Each member is the
     -- attacker as it was declared, controlled by the player who attacked with
-    -- it. A creature put onto the battlefield attacking never "attacked"
-    -- (CR 508.4).
+    -- it, and attacking the player it was announced at
+    -- (Filter.IsAttackingPlayer; Ramses, Assassin Lord). A creature put onto
+    -- the battlefield attacking never "attacked" (CR 508.4).
     AttackerDeclared AttackWindow.AttackWindow
   | -- | CR 122.6 / 608.2i: counters of one kind were put on or removed from an
     -- object, each member the object as they moved -- Lasting Tarfire's "you put

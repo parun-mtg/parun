@@ -1,0 +1,171 @@
+{
+  "board": {
+    "active": "bob",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Blightwing Bandit",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m0",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m1",
+            "ready": true
+          },
+          {
+            "card": "Mountain",
+            "label": "m2",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Shock",
+            "label": "s1"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 603.2, 406.3: your first spell on an opponent's turn exiles the top card of that player's library face down for you to look at and cast with mana of any type",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$s1",
+          "mana": [
+            "$m0",
+            null
+          ],
+          "targets": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "turn": 1,
+      "step": "PrecombatMain"
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "turn": 1,
+      "step": "PrecombatMain"
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "turn": 1,
+      "step": "PrecombatMain"
+    },
+    {
+      "check": {
+        "View": {
+          "of": "Seers",
+          "object": "Grizzly Bears",
+          "is": [
+            "alice"
+          ]
+        }
+      },
+      "player": "alice",
+      "turn": 1,
+      "step": "PrecombatMain"
+    },
+    {
+      "do": {
+        "Cast": {
+          "object": "Grizzly Bears",
+          "mana": [
+            "$m0",
+            "$m1",
+            null
+          ]
+        }
+      },
+      "player": "alice",
+      "turn": 2,
+      "step": "PrecombatMain"
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "turn": 2,
+      "step": "PrecombatMain"
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "turn": 2,
+      "step": "PrecombatMain"
+    }
+  ]
+}
