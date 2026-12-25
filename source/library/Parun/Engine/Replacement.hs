@@ -2007,8 +2007,17 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- controller it last had (CR 113.7a), not by CR 108.4a's owner fallback for the
 -- card it left behind. Proved by Parun.DamageSpec's "a stolen Fire-Eater sacrificed at a
 -- Nemesis naming its owner still deals its damage".
+--
+-- The context's recipient is the player dealt the damage, or the controller of
+-- the permanent dealt it (CR 120.3), so HeldByRecipient relates the source to
+-- them: Bitter Feud's "the other chosen player". The scenarios named for Bitter
+-- Feud prove it.
 matchesDamageSource :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> DamageEvent.DamageEvent -> Bool
-matchesDamageSource viewOf gs context filter_ de = Filter.matches context (damageSourceView viewOf gs de) filter_
+matchesDamageSource viewOf gs context filter_ de =
+  let struck = case Recipient.objectOf (DamageEvent.target de) of
+        Just oid -> Filter.controller (viewOf oid)
+        Nothing -> Recipient.playerOf (DamageEvent.target de)
+   in Filter.matches context {Filter.recipient = struck} (damageSourceView viewOf gs de) filter_
 
 -- CR 113.7a: the damage's source as it deals the damage -- as it last existed
 -- if it has departed, zone included, so a dead permanent's record answers a

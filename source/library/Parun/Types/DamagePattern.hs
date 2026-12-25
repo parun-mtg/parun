@@ -29,6 +29,9 @@ import qualified Parun.Types.SlotName as SlotName
 -- it at the event rather than at the shield's creation means. `And []` is the
 -- trivial predicate, so a pattern that says nothing about the source needs no
 -- "any source" arm -- ZoneChangePattern.whatObject's shape, for its reason.
+-- `HeldByRecipient` in it relates the source to the damaged player, or the
+-- damaged permanent's controller: Bitter Feud's "the other chosen player" is not
+-- the source's own controller.
 --
 -- CR 614.15's "own effect(s)" is spelled in that same Filter as `Filter.IsSource`,
 -- the atom asking whether the candidate IS the evaluation's source object:

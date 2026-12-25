@@ -190,7 +190,9 @@ data Filter keyword
     -- CURRENTLY BEING APPLIED TO -- Biorhythm's "the number of creatures THEY
     -- control", Flux's "discards any number of cards, then draws THAT MANY". Not
     -- CR 109.5's "you", which is the spell's controller, and vacuously False
-    -- outside a per-recipient effect's quantity. Inside a per-member quantity
+    -- outside a per-recipient effect's quantity and a damage pattern's
+    -- whatSource, where it is the player dealt the damage or controlling the
+    -- permanent dealt it (Bitter Feud). Inside a per-member quantity
     -- of a fold over players it is that member, PlayerRef.Candidate's reading
     -- (Jace's Archivist's "a player discarded this way").
     HeldByRecipient Holder.Holder
