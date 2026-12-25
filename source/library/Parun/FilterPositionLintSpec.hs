@@ -3356,7 +3356,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.4 no card asks CouldBeTargetedBy outside an intervening if or an effect's ref" $ do
     let offenders = fmap fst (filter (Foldable.any couldBeTargetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in an intervening if or an effect's ref" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed by its intervening if and its ref" couldBeTargetedByCounts [("Beamsplitter Mage", 2)]
+    assertAuthors s registry pool "each author's atoms are framed by its intervening if and its ref" couldBeTargetedByCounts [("Beamsplitter Mage", 2), ("Feather, Radiant Arbiter", 1)]
     -- The lint's own proof: the same atom in a static restriction's affected set.
     mage <- S.printingOf s registry "Beamsplitter Mage"
     let face = S.combinedFace mage
