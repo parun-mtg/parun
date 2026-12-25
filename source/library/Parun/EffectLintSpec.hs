@@ -2089,7 +2089,7 @@ effectObjectRefs effect =
         -- A READ: which of the swept objects get a part is asked of the
         -- answer (Prompt.ChooseDistribution), not of the ref.
         Effect.Divide divide -> read_ [Divide.among divide]
-        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref) -> read_ [ref]
+        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref _) -> read_ [ref]
         -- The kinds are a READ; the recipient goes through askingObjects once
         -- per kind, Exotic Pets' "either of those tokens".
         Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ ref _) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []; CounterKindsFrom.KeywordsOn _ objects -> [objects]) <> [([ChosenAmong], ref)]
@@ -2795,7 +2795,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           -- slotBoundObjects, which reads slotGroup first and exiles every member.
           Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]
           -- CR 122.8's read.
-          Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> [from]
+          Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> [from]
           -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
           -- slot whole.
           Effect.ExchangeControl (ControlSides.WithSource slot) -> [slot]
@@ -2922,7 +2922,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         exiledSlot = SlotName.MkSlotName (Text.pack "exiled")
         destroyedSlot = SlotName.MkSlotName (Text.pack "destroyed")
         elsewhereSlot = SlotName.MkSlotName (Text.pack "elsewhere")
-        giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)))
+        giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         destruction = Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Destroyed destroyedSlot)))
         -- An opcode whose ObjectRef carries a Filter, so effectFilters reports it
         -- (its Tap arm is `frame SourceHostFramed (objectRefFilters ref)`).

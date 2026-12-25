@@ -426,7 +426,7 @@ divide resolving source controller legal (Divide.MkDivide quantity among chooser
     _ -> pure ()
 
 putCountersFrom :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCountersFrom.PutCountersFrom -> Game.Type.Game ()
-putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCountersFrom fromSlot kind ref) = do
+putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCountersFrom fromSlot kind ref mPutter) = do
   gs <- State.get
   -- CR 122.8: put the counters the `from` object HAD onto every permanent the
   -- ref names -- "the player puts the same number of each kind of counter the
@@ -447,8 +447,12 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
       tally = Common.countersHad viewOf resolving legal gs fromSlot kind
   -- ONE event for the placements, the PutCounters arm's Event.simultaneously
   -- bracket and its reasons (CR 608.2f), spent only when something crosses.
-  Monad.unless (Map.null tally) . Monad.void . Event.simultaneously $
-    Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (fmap (\target -> (target, tally)) targets)
+  -- Put by the player `putter` names (CR 608.2c), the PutCounters arm's reading:
+  -- the scenario bold-plagiarist-s-copied-counters-are-put-by-the-opponent
+  -- proves it.
+  Monad.unless (Map.null tally) . Foldable.for_ (maybe (Just controller) (Common.oneSeat legal resolving source controller gs) mPutter) $ \pid ->
+    Event.simultaneously $
+      Event.putCountersTogether Nothing (CounterCause.ByEffect pid) (fmap (\target -> (target, tally)) targets)
 
 -- CR 122.6: one counter of each kind `among` names, on what `ref` names: the
 -- kinds on its permanents, those its trigger event bound (Aragorn, Company

@@ -1484,6 +1484,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- bearerContext with CR 602.2a's activator in Binding.triggerPlayer: "an
       -- artifact THEY control" (Avalanche of Sector 7).
       activatorContext pid = bearerContext {Filter.slotPlayers = Map.insert Binding.triggerPlayer (Set.singleton pid) (Filter.slotPlayers bearerContext)}
+      -- bearerContext with CR 122.6a's putter in Binding.putter: "a creature
+      -- THEY control" (Bold Plagiarist).
+      putterContext = maybe bearerContext (\pid -> bearerContext {Filter.slotPlayers = Map.insert Binding.putter (Set.singleton pid) (Filter.slotPlayers bearerContext)})
       admitsTurn scope = Turn.duringRunningTurn scopeNamed gs Nothing scope you
       -- "An opponent WHO CONTROLS ...": asked of the event's player in the game
       -- the event left (CR 603.2) and never re-checked, as attackerTargetHolds
@@ -2181,7 +2184,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           Just (holder, before, after) ->
             ( case (CounterTrigger.holder counterTrigger, holder) of
                 (CounterHolder.Self, _) -> holder == Right bearer
-                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs oid)
+                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches (putterContext (Event.Binding.counterPutter event)) view f) (Event.Binding.postEventView board atEvent gs oid)
                 (CounterHolder.Permanent _ players, Left pid) -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) players
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of

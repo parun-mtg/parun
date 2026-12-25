@@ -4948,7 +4948,7 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- Effect.PutCounters' reading over the kinds that would cross. The
         -- scenario "CR 608.2d Captain Marvel, named by Suncleanser, is not offered
         -- counters" proves it.
-        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom fromSlot kind ref) ->
+        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom fromSlot kind ref _) ->
           let kinds = Map.keys (countersHad viewOf resolving legal gs fromSlot kind)
            in not (Foldable.null kinds) && noneNamed (takesAnyOf gs kinds) ref
         Effect.PutCounterOfEachKind {} -> False
