@@ -1,0 +1,153 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Jaws of Defeat",
+      "oracleText": "Whenever a creature you control enters, target opponent loses life equal to the difference between that creature's power and its toughness.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {
+              "permanent": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HasCardType",
+                      "value": "Creature"
+                    },
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "InSlot",
+                            "value": "target"
+                          },
+                          "quantity": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "NonNegative",
+                                "value": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "AgainstSlot",
+                                      "value": {
+                                        "quantity": {
+                                          "type": "Measure",
+                                          "value": "Power"
+                                        },
+                                        "slot": "became"
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "AgainstSlot",
+                                        "value": {
+                                          "quantity": {
+                                            "type": "Measure",
+                                            "value": "Toughness"
+                                          },
+                                          "slot": "became"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "NonNegative",
+                                "value": {
+                                  "type": "Plus",
+                                  "value": {
+                                    "left": {
+                                      "type": "AgainstSlot",
+                                      "value": {
+                                        "quantity": {
+                                          "type": "Measure",
+                                          "value": "Toughness"
+                                        },
+                                        "slot": "became"
+                                      }
+                                    },
+                                    "right": {
+                                      "type": "Negate",
+                                      "value": {
+                                        "type": "AgainstSlot",
+                                        "value": {
+                                          "quantity": {
+                                            "type": "Measure",
+                                            "value": "Power"
+                                          },
+                                          "slot": "became"
+                                        }
+                                      }
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "targetSlots": {
+                  "target": {
+                    "filter": {
+                      "type": "IsPlayer",
+                      "value": "Opponent"
+                    },
+                    "pool": {
+                      "type": "Players"
+                    }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
