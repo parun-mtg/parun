@@ -1556,9 +1556,11 @@ castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 -- OBJECT is bound -- the printed "this ability" in Forsworn Paladin's "if mana
 -- from a Treasure was spent to activate this ability" and in Ashling the
 -- Pilgrim's and Rumor Gatherer's "if this is the ... time this ability has
--- resolved this turn". Stamped by Parun.Engine.Activate and, for a triggered
--- ability, Parun.Engine.Engine.placeBorne as the ability is put on the stack,
--- alongside `triggerSource` and `you`.
+-- resolved this turn", and what Ulalek, Fused Atrocity's "all other activated
+-- and triggered abilities" leaves out. Stamped by
+-- Parun.Engine.Activate and, for a triggered ability,
+-- Parun.Engine.Engine.placeBorne as the ability is put on the stack, alongside
+-- `triggerSource` and `you`.
 --
 -- Distinct from `triggerSource` (CR 113.7), which names the ability's SOURCE:
 -- rule 602.2a creates the ability as an object that is not the source, and the
@@ -1576,8 +1578,9 @@ castSpellX = SlotName.MkSlotName (Text.pack "thatSpellsX")
 -- NOT a CR 609.7a referent, and Parun.Engine.Resolve.Common.referentsOfBindings drops it
 -- by name for every carrier that reads a binding environment: this slot exists so
 -- a card can read the activation's own record -- what paid for it, and how many
--- times it has resolved this turn -- not because printed text names the ability as
--- some other object, and counting it would undo rule 609.7a's stop at "a spell on
+-- times it has resolved this turn -- or leave the ability out of
+-- a sweep, not because printed text names the ability as some other object, and
+-- counting it would undo rule 609.7a's stop at "a spell on
 -- the stack".
 thisAbility :: SlotName.SlotName
 thisAbility = SlotName.MkSlotName (Text.pack "thisAbility")
