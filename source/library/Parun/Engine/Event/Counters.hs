@@ -27,6 +27,7 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
@@ -426,6 +427,7 @@ barPlayerCounters candidate pid kind gs =
             ActivePlayerEffect.controller = Maybe.fromMaybe pid (ReplacementCandidate.controller candidate),
             ActivePlayerEffect.choices = SourceContext.choicesOf (Game.acquisitionOf src gs) src gs,
             ActivePlayerEffect.timestamp = ts,
+            ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = Expiry.Type.AtCleanup,
             ActivePlayerEffect.scope = AffectedPlayers.Named pid,
             ActivePlayerEffect.effect = PlayerEffect.Type.CantGetCounters (Just kind),

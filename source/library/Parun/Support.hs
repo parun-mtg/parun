@@ -1741,6 +1741,7 @@ addPlayerEffect expiry scope effect controller gs =
             ActivePlayerEffect.controller = controller,
             ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
             ActivePlayerEffect.timestamp = ts,
+            ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = expiry,
             ActivePlayerEffect.scope = scope,
             ActivePlayerEffect.effect = effect,
