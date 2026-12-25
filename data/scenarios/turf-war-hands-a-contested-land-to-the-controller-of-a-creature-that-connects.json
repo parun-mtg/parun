@@ -106,11 +106,22 @@
           }
         ],
         "name": "bob"
+      },
+      {
+        "battlefield": [],
+        "graveyard": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "carol"
       }
     ],
     "step": "PrecombatMain"
   },
-  "description": "Turf War marks a land of each player; a creature's combat damage to a player takes their contested land and untaps it",
+  "description": "Turf War marks a land of each player who has one; a creature's combat damage to a player takes their contested land and untaps it",
   "timeline": [
     {
       "do": {
@@ -176,6 +187,14 @@
         "Attack": [
           "$bears"
         ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseAttackTarget": "$bob"
       },
       "player": "alice",
       "step": "DeclareAttackers",

@@ -50,6 +50,57 @@
                 ],
                 "targetSlots": {
                   "lands": {
+                    "count": {
+                      "type": "Computed",
+                      "value": {
+                        "type": "Exactly",
+                        "value": {
+                          "type": "AtMost",
+                          "value": {
+                            "limits": [
+                              {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            ],
+                            "quantity": {
+                              "type": "Count",
+                              "value": {
+                                "aggregation": {
+                                  "type": "Members"
+                                },
+                                "filter": {
+                                  "type": "And",
+                                  "value": [
+                                    {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    },
+                                    {
+                                      "type": "HeldByBound",
+                                      "value": {
+                                        "holder": "Controller",
+                                        "slot": "eachPlayer"
+                                      }
+                                    }
+                                  ]
+                                },
+                                "scope": {
+                                  "type": "InZone",
+                                  "value": {
+                                    "player": {
+                                      "type": "Relative",
+                                      "value": "AnyPlayer"
+                                    },
+                                    "zone": "Battlefield"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
                     "filter": {
                       "type": "And",
                       "value": [
