@@ -44,8 +44,14 @@
                               "value": {
                                 "type": "Numbers",
                                 "value": {
-                                  "power": 0,
-                                  "toughness": 0
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 0
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 0
+                                  }
                                 }
                               }
                             },

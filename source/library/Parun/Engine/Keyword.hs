@@ -2350,7 +2350,7 @@ eternalize :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Car
 eternalize =
   graveyardTokenCopy
     [ CopyException.SetColors ChangeMode.Replace (Set.singleton Color.Black),
-      CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 4 4)),
+      CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 4) (Quantity.Literal 4))),
       CopyException.NoManaCost,
       CopyException.AddSubtypes (Set.singleton Subtype.Zombie)
     ]
@@ -2372,7 +2372,7 @@ eternalize =
 -- token's copiable values and a copy of the token inherits them, which
 -- data/scenarios/copy's cr-702-128a and cr-702-129a scenarios prove with a
 -- Clone.
-graveyardTokenCopy :: [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+graveyardTokenCopy :: [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 graveyardTokenCopy exceptions cost =
   let copied =
         Effect.CreateCopy
@@ -7322,7 +7322,7 @@ squad cost ordinal = paidTokenCopies (Keyword.Squad cost) (Quantity.TimesPaid (K
 -- cost was paid, create a token that's a copy of it, except it's 1/1." CR 707.9b
 -- makes the 1/1 part of the token's copiable values.
 offspring :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 1 1))]
+offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 1) (Quantity.Literal 1)))]
 
 -- CR 702.174b's triggered ability on a permanent: "When this permanent enters,
 -- if its gift cost was paid, [effect]", the effect being whatever rule 702.174d-i
@@ -7443,7 +7443,7 @@ paymentKey keyword = case keyword of
 -- proves that half.
 --
 -- `ordinal` is perPayment's: the instance whose payment this one reads.
-paidTokenCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+paidTokenCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paidTokenCopies keyword quantity exceptions ordinal =
   let copied =
         Effect.CreateCopy
@@ -8407,7 +8407,7 @@ stackCopyTrigger keyword = case keyword of
 -- its last known information (CR 608.2h) and through CR 113.7a's ability that
 -- exists independently of its source. Proved by Parun.KeywordTriggerSpec's "CR
 -- 608.2h a Grapeshot countered under its own storm trigger is still copied".
-copiesOf :: Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
+copiesOf :: Quantity.Quantity -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
 copiesOf quantity exceptions =
   Mint.oneMode
     ( Seq.singleton
@@ -8439,7 +8439,7 @@ copiesOf quantity exceptions =
 -- so a spell nobody paid the cost for never puts the ability on the stack.
 --
 -- `ordinal` is perPayment's, paidTokenCopies' reading.
-paidSpellCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+paidSpellCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paidSpellCopies keyword quantity exceptions ordinal =
   Mint.triggerOf
     Mint.selfCast
@@ -8449,7 +8449,7 @@ paidSpellCopies keyword quantity exceptions ordinal =
 -- CR 707.9b: the exceptions a card prints after its casualty keyword, made the
 -- copy's (Ob Nixilis, the Adversary's "The copy isn't legendary and has
 -- starting loyalty X").
-casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)]
+casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)]
 casualtyExceptions casualty =
   (Monad.guard (not (Set.null (Casualty.copyLoses casualty))) *> [CopyException.RemoveSupertypes (Casualty.copyLoses casualty)])
     <> foldMap (pure . CopyException.SetLoyalty) (Casualty.copyLoyalty casualty)

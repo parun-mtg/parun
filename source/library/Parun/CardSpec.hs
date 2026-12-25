@@ -586,6 +586,7 @@ import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.Shows as Shows
@@ -5255,13 +5256,13 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.Shows grant -> Foldable.toList (Shows.matching grant)
 
 -- CR 707.9's "except ..." clauses. The GainKeywords arm reaches a Filter
--- through the keyword it names, and a defined power and toughness through its
--- Counts; CR 707.9b's other arms name a pair of literals or the copier's own, a
--- name, colours, the absence of a mana cost, and sets over the parts of CR
--- 205.1's type line, none of which narrows anything.
-copyExceptionFilters :: CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-copyExceptionFilters exception = case exception of
-  CopyException.SetPowerToughness (CopyPowerToughness.Numbers _) -> []
+-- through the keyword it names, a defined power and toughness through its
+-- Counts, and a stated one through `statedFilters`; CR 707.9b's other arms name
+-- the copier's own pair, a name, colours, the absence of a mana cost, and sets
+-- over the parts of CR 205.1's type line, none of which narrows anything.
+copyExceptionFilters :: (count -> [(Framing, Filter.Type.Filter Keyword.Keyword)]) -> CopyException.CopyException count (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+copyExceptionFilters statedFilters exception = case exception of
+  CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness power toughness)) -> frame Unframed (statedFilters power <> statedFilters toughness)
   CopyException.SetPowerToughness CopyPowerToughness.Own -> []
   -- AffectedSetFramed for cardFilters' characteristic-defining reason.
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) ->
@@ -5442,7 +5443,7 @@ asCopyFilters asCopy =
 copyClauseFilters :: CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 copyClauseFilters part =
   foldMap conditionFilters (CopyClause.condition part)
-    <> Foldable.concatMap copyExceptionFilters (CopyClause.exceptions part)
+    <> Foldable.concatMap (copyExceptionFilters (const [])) (CopyClause.exceptions part)
     <> foldMap withCountersFilters (CopyClause.counters part)
 
 -- CR 614.1c-e: four replacement patterns narrow by a Filter. CounterPattern.onWhat
@@ -6538,7 +6539,7 @@ effectFilters effect = case effect of
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) ->
     frame Unframed (quantityFilters quantity <> riderFilters ChosenEntryHostFramed riders <> copyOriginalReferenceFilters original)
       <> frame SourceHostFramed (copyOriginalFilters original)
-      <> Foldable.concatMap copyExceptionFilters exceptions
+      <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
       <> Foldable.concat
         ( do
             CopyOriginal.Defined card <- [original]
@@ -6551,7 +6552,7 @@ effectFilters effect = case effect of
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _) ->
     frame SourceHostFramed (copyOriginalFilters original <> objectRefFilters subject)
       <> frame Unframed (foldMap durationFilters duration <> copyOriginalReferenceFilters original)
-      <> Foldable.concatMap copyExceptionFilters exceptions
+      <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
       <> Foldable.concat
         ( do
             CopyOriginal.Defined card <- [original]
@@ -6559,7 +6560,7 @@ effectFilters effect = case effect of
         )
   -- BOTH refs, CreateCopy's arm above: an EachMatching Filter is card text, and
   -- CR 707.10d's candidates are named by one.
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _ carrier) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets <> foldMap objectRefFilters carrier) <> Foldable.concatMap copyExceptionFilters exceptions
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _ carrier) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets <> foldMap objectRefFilters carrier) <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
   Effect.SetX (SetX.MkSetX value ref) -> frame Unframed (Foldable.concatMap quantityFilters (NewX.quantities value)) <> frame SourceHostFramed (objectRefFilters ref)
   -- The ROW's own Filters are framed for printedReplacementFilters' reason: a
   -- stored row is read through the same
@@ -7015,7 +7016,7 @@ effectGrants =
       { Children.onModification = \modification -> Const.Const [modification],
         Children.onEntryRiders = Children.entryRidersChildren copyGrants,
         Children.onFaceDown = Children.faceDownChildren copyGrants,
-        Children.onCopyException = Children.copyExceptionChildren copyGrants,
+        Children.onCopyException = \onCount -> Children.copyExceptionChildren onCount copyGrants,
         Children.onReplacement = Const.Const . replacementGrants
       }
 
@@ -9425,6 +9426,26 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "and a literal count fires none of the three"
       (Map.keysSet (Resolve.slotsOf (storing (Quantity.Type.Literal 2))), Resolve.slotsAreExhaustive (storing (Quantity.Type.Literal 2)), Resolve.hasRead StaticRead.ReadsX [storing (Quantity.Type.Literal 2)])
       (Set.empty, True, False)
+  -- CR 608.2h / 707.9b: the numbers a copy exception states are measured as the
+  -- effect applies (Saw in Half's halves), so each copying effect reads them.
+  Spec.it s "the lint reaches a copy exception's power and toughness" $ do
+    let ghost = SlotName.MkSlotName (Text.pack "ghost")
+        subject = ObjectRef.EachMatching Filter.Type.IsSource
+        stated toughness = [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Type.Literal 1) toughness))]
+        copying toughness =
+          [ Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject subject) EntryRiders.defaultValue Nothing (stated toughness) (PlayerRef.Relative PlayerRelation.You) False Nothing),
+            Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject subject) subject Nothing (stated toughness) False),
+            Effect.CopyStackObject (CopyStackObject.MkCopyStackObject subject CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier (stated toughness) Nothing Nothing)
+          ]
+        thrice = replicate 3
+    Spec.assertEqWith s "the measured slot is read" (fmap (Map.keysSet . Resolve.slotsOf) (copying (Quantity.Type.InSlot ghost))) (thrice (Set.singleton ghost))
+    Spec.assertEqWith s "CR 603.3b a number hiding a target slot is not exhaustively reported" (fmap Resolve.slotsAreExhaustive (copying (Quantity.Type.LifeTotal (PlayerRef.InSlot ghost)))) (thrice False)
+    Spec.assertEqWith s "CR 107.3 a number reading X makes the effect an X reader" (fmap (Resolve.hasRead StaticRead.ReadsX . pure) (copying (Quantity.Type.InSlot Binding.variableX))) (thrice True)
+    Spec.assertEqWith
+      s
+      "and a literal number fires none of the three"
+      (fmap (\effect -> (Map.keysSet (Resolve.slotsOf effect), Resolve.slotsAreExhaustive effect, Resolve.hasRead StaticRead.ReadsX [effect])) (copying (Quantity.Type.Literal 2)))
+      (thrice (Set.empty, True, False))
   -- The SPELL half of CR 601.2b's contract: what a card's own modes read is
   -- announced against the card's own cost -- mana cost, additional costs and
   -- alternative costs together (`spellCostsOf`), since CR 107.3a names all of them.

@@ -150,6 +150,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
@@ -501,6 +502,13 @@ bakeTokenCharacteristics eval defined card =
             }
           defined
    in card {Card.Type.faces = fmap bakeFace (Card.Type.faces card)}
+
+-- CR 608.2h / 707.9b: a copy effect's exceptions with the numbers they state
+-- measured, once, since the copy's copiable values hold what they came to.
+-- bakeTokenCharacteristics' two readings: an undeterminable number is 0, and a
+-- negative one stands (CR 107.1b, a specific value being set).
+settleCopyExceptions :: (Quantity.Type.Quantity -> Maybe Integer) -> [CopyException.CopyException Quantity.Type.Quantity ability] -> [CopyException.CopyException Integer ability]
+settleCopyExceptions eval = fmap (Identity.runIdentity . Children.copyExceptionChildren (Identity.Identity . Quantity.determineWith eval) Children.copyLeaves)
 
 -- CR 111.3 / 111.4: one modification a Create's rider defines, written onto
 -- the token's face; bakeTokenCharacteristics says why.

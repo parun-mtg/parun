@@ -148,8 +148,14 @@
                               "value": {
                                 "type": "Numbers",
                                 "value": {
-                                  "power": 2,
-                                  "toughness": 2
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  }
                                 }
                               }
                             },

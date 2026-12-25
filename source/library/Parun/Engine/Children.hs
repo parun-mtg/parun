@@ -545,6 +545,7 @@ import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.Shows as Shows
@@ -1226,8 +1227,9 @@ data EffectChildren card ability f = MkEffectChildren
     onEntryRiders :: EntryRiders.EntryRiders Quantity.Quantity ability -> f (EntryRiders.EntryRiders Quantity.Quantity ability),
     -- | Where in a library a moved card goes (CR 401.4), whole.
     onPlacement :: LibraryPlacement.LibraryPlacement -> f LibraryPlacement.LibraryPlacement,
-    -- | An exception to the copiable values (CR 707.9), whole.
-    onCopyException :: CopyException.CopyException ability -> f (CopyException.CopyException ability),
+    -- | An exception to the copiable values (CR 707.9), whole, given
+    -- `onQuantity` for the numbers it states.
+    onCopyException :: (Quantity.Quantity -> f Quantity.Quantity) -> CopyException.CopyException Quantity.Quantity ability -> f (CopyException.CopyException Quantity.Quantity ability),
     -- | A face-down permanent's characteristics (CR 708.2), whole.
     onFaceDown :: FaceDownCharacteristics.FaceDownCharacteristics ability -> f (FaceDownCharacteristics.FaceDownCharacteristics ability),
     -- | A mana addition (CR 605), whole.
@@ -1283,7 +1285,7 @@ effectLeaves =
       onPayGate = pure,
       onEntryRiders = pure,
       onPlacement = pure,
-      onCopyException = pure,
+      onCopyException = \onCount -> copyExceptionChildren onCount copyLeaves,
       onFaceDown = pure,
       onManaAddition = pure,
       onOnset = pure,
@@ -1401,11 +1403,11 @@ effectChildren c effect = case effect of
   Effect.Conjure (Conjure.MkConjure quantity cards selection drafted destination named conjurer) ->
     fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> pure destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders named exceptions creator linked linkExiled) ->
-    fmap Effect.CreateCopy (CreateCopy.MkCreateCopy <$> onQuantity c quantity <*> copyOriginalChildren c original <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> traverse (onCopyException c) exceptions <*> onPlayer c creator <*> pure linked <*> traverse (onSlot c) linkExiled)
+    fmap Effect.CreateCopy (CreateCopy.MkCreateCopy <$> onQuantity c quantity <*> copyOriginalChildren c original <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> traverse (onCopyException c (onQuantity c)) exceptions <*> onPlayer c creator <*> pure linked <*> traverse (onSlot c) linkExiled)
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions newTargets) ->
-    fmap Effect.BecomeCopy (BecomeCopy.MkBecomeCopy <$> copyOriginalChildren c original <*> onObjectRef c subject <*> traverse (onDuration c) duration <*> traverse (onCopyException c) exceptions <*> pure newTargets)
+    fmap Effect.BecomeCopy (BecomeCopy.MkBecomeCopy <$> copyOriginalChildren c original <*> onObjectRef c subject <*> traverse (onDuration c) duration <*> traverse (onCopyException c (onQuantity c)) exceptions <*> pure newTargets)
   Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity copier exceptions named carrier) ->
-    fmap Effect.CopyStackObject (CopyStackObject.MkCopyStackObject <$> onObjectRef c ref <*> copyTargetsChildren c targets <*> onQuantity c quantity <*> onPlayer c copier <*> traverse (onCopyException c) exceptions <*> traverse (onSlot c) named <*> traverse (onObjectRef c) carrier)
+    fmap Effect.CopyStackObject (CopyStackObject.MkCopyStackObject <$> onObjectRef c ref <*> copyTargetsChildren c targets <*> onQuantity c quantity <*> onPlayer c copier <*> traverse (onCopyException c (onQuantity c)) exceptions <*> traverse (onSlot c) named <*> traverse (onObjectRef c) carrier)
   Effect.Replace (Replace.MkReplace duration uses origin condition replacement) ->
     fmap Effect.Replace (Replace.MkReplace <$> onDuration c duration <*> pure uses <*> pure origin <*> traverse (onCondition c) condition <*> onReplacement c replacement)
   Effect.SkipPhase (SkipPhase.MkSkipPhase who selector uses duration count) ->
@@ -4655,30 +4657,31 @@ copyClauseChildren :: (Applicative f) => CopyChildren ability effect f -> CopyCl
 copyClauseChildren c (CopyClause.MkCopyClause condition exceptions counters copied) =
   CopyClause.MkCopyClause
     <$> traverse (copyCondition c) condition
-    <*> traverse (copyExceptionChildren c) exceptions
+    <*> traverse (copyExceptionChildren pure c) exceptions
     <*> traverse (withCountersChildren c) counters
     <*> pure copied
 
--- | A CR 707.9 exception's children. A literal power and toughness, card
+-- | A CR 707.9 exception's children, the numbers it states among them. Card
 -- types, supertypes and a name are left as they are.
-copyExceptionChildren :: (Applicative f) => CopyChildren ability effect f -> CopyException.CopyException ability -> f (CopyException.CopyException ability)
-copyExceptionChildren c exception = case exception of
-  CopyException.SetPowerToughness (CopyPowerToughness.Numbers _) -> pure exception
-  CopyException.SetPowerToughness CopyPowerToughness.Own -> pure exception
+copyExceptionChildren :: (Applicative f) => (count -> f settled) -> CopyChildren ability effect f -> CopyException.CopyException count ability -> f (CopyException.CopyException settled ability)
+copyExceptionChildren onCount c exception = case exception of
+  CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness power toughness)) ->
+    CopyException.SetPowerToughness . CopyPowerToughness.Numbers <$> (SetPowerToughness.MkSetPowerToughness <$> onCount power <*> onCount toughness)
+  CopyException.SetPowerToughness CopyPowerToughness.Own -> pure (CopyException.SetPowerToughness CopyPowerToughness.Own)
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) -> CopyException.SetPowerToughness . CopyPowerToughness.Defined <$> characteristicPTChildren (copyQuantity c) defined
   CopyException.GainKeywords keywords -> CopyException.GainKeywords <$> traverseSet (copyKeyword c) keywords
-  CopyException.GainThisAbility -> pure exception
-  CopyException.CardTypes {} -> pure exception
+  CopyException.GainThisAbility -> pure CopyException.GainThisAbility
+  CopyException.CardTypes mode types -> pure (CopyException.CardTypes mode types)
   CopyException.AddSubtypes subtypes -> CopyException.AddSubtypes <$> traverseSet (copySubtype c) subtypes
-  CopyException.AddSupertypes _ -> pure exception
+  CopyException.AddSupertypes supertypes -> pure (CopyException.AddSupertypes supertypes)
   CopyException.SetSubtypes subtypes -> CopyException.SetSubtypes <$> traverseSet (copySubtype c) subtypes
-  CopyException.RemoveSupertypes _ -> pure exception
-  CopyException.SetName _ -> pure exception
-  CopyException.SetLoyalty _ -> pure exception
+  CopyException.RemoveSupertypes supertypes -> pure (CopyException.RemoveSupertypes supertypes)
+  CopyException.SetName name -> pure (CopyException.SetName name)
+  CopyException.SetLoyalty loyalty -> pure (CopyException.SetLoyalty loyalty)
   CopyException.SetColors mode colors -> CopyException.SetColors mode <$> traverseSet (copyColor c) colors
-  CopyException.NoManaCost -> pure exception
+  CopyException.NoManaCost -> pure CopyException.NoManaCost
   CopyException.GainAbility ability -> CopyException.GainAbility <$> copyAbility c ability
-  CopyException.DontCopy _ -> pure exception
+  CopyException.DontCopy retained -> pure (CopyException.DontCopy retained)
 
 -- | A counter row's children (CR 614.1c): each kind and its amount.
 withCountersChildren :: (Applicative f) => CopyChildren ability effect f -> WithCounters.WithCounters -> f WithCounters.WithCounters
