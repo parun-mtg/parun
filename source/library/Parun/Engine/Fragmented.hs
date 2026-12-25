@@ -80,7 +80,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PairedAction as PairedAction
-import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
@@ -621,7 +620,6 @@ records reading event = case reading of
   HistoryRead.Enlists -> enlisted event
   HistoryRead.Entries -> Maybe.isJust (Game.enteredBattlefieldChange event)
   HistoryRead.Expenditures -> expended event
-  HistoryRead.FaceUpTurns -> turnedFaceUp event
   HistoryRead.LandPlays -> landPlayed event
   HistoryRead.LifeGains -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Gained event)
   HistoryRead.LifeLosses -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Lost event)
@@ -692,9 +690,7 @@ actedAmong :: Set.Set PlayerAction.PlayerAction -> GameEvent.GameEvent -> Bool
 actedAmong acts event = Foldable.any (\acted -> Set.member (PlayerActed.action acted) acts) (Game.actOf event)
 
 permanentActed :: PermanentAction.PermanentAction -> GameEvent.GameEvent -> Bool
-permanentActed action event = case event of
-  GameEvent.PermanentActed acted -> PermanentActed.action acted == action
-  _ -> False
+permanentActed action event = fmap fst (Game.permanentActOf event) == Just action
 
 countersMoved :: GameEvent.GameEvent -> Bool
 countersMoved event = case event of
@@ -736,11 +732,6 @@ enlisted event = case event of
 convoked :: GameEvent.GameEvent -> Bool
 convoked event = case event of
   GameEvent.Convoked {} -> True
-  _ -> False
-
-turnedFaceUp :: GameEvent.GameEvent -> Bool
-turnedFaceUp event = case event of
-  GameEvent.TurnedFaceUp {} -> True
   _ -> False
 
 spellOrAbilityCountered :: GameEvent.GameEvent -> Bool

@@ -507,7 +507,7 @@ data View = MkView
     -- ActivatedThisTurn.
     activatedThisTurn :: Bool,
     -- CR 603.2 / 608.2i: what this candidate did earlier this turn, as the object
-    -- it is now, read off GameEvent.PermanentActed in the turn's log; LAZY for
+    -- it is now, read off the turn's log (Game.permanentActOf); LAZY for
     -- `declaredThisTurn`'s reason.
     actedThisTurn :: Set.Set PermanentAction.PermanentAction,
     -- CR 400.7 / 608.2i: the zone change earlier this turn that made this

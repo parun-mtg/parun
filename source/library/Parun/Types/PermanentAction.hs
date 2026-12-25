@@ -25,6 +25,9 @@ data PermanentAction
     Connive
   | -- | CR 701.27b: a face-up permanent was turned face down (CR 708.2).
     TurnFaceDown
+  | -- | CR 708.7: a face-down permanent was turned face up, recorded as
+    -- Parun.Types.GameEvent's TurnedFaceUp.
+    TurnFaceUp
   | -- | The Unstable FAQ: its controller cranked this Contraption, as the CRANK!
     -- counter reached its sprocket (Parun.Engine.Contraption.crank).
     Crank

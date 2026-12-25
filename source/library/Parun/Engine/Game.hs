@@ -179,6 +179,7 @@ import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -5574,6 +5575,15 @@ actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed PlayerId.PlayerId
 actOf event = case event of
   GameEvent.PlayerActed acted -> Just acted
   GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted}
+  _ -> Nothing
+
+-- | CR 603.2: the Parun.Types.PermanentAction an event records, and which
+-- permanent did it -- GameEvent.PermanentActed's own, and a
+-- GameEvent.TurnedFaceUp's (CR 708.7), which carries its turner and X.
+permanentActOf :: GameEvent.GameEvent -> Maybe (PermanentAction.PermanentAction, ObjectId.ObjectId)
+permanentActOf event = case event of
+  GameEvent.PermanentActed acted -> Just (PermanentActed.action acted, PermanentActed.permanent acted)
+  GameEvent.TurnedFaceUp turned -> Just (PermanentAction.TurnFaceUp, TurnedFaceUp.object turned)
   _ -> Nothing
 
 -- CR 603.1b / 608.2i: how many DISTINCT acts of these this player has done this

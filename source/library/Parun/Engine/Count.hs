@@ -118,7 +118,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PastActivation as PastActivation
-import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Player as Player
@@ -2161,11 +2160,11 @@ activatedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 activatedThisTurn oid gs = Foldable.any ((== oid) . ObjectSnapshot.object . PastActivation.source) (Turn.activationsThisTurn gs)
 
 -- CR 603.2 / 608.2i: what this object did this turn, off the log's
--- GameEvent.PermanentActed entries naming its id.
+-- entries naming its id (Game.permanentActOf).
 actedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PermanentAction.PermanentAction
 actedThisTurn oid gs =
-  let actOf event = case event of
-        GameEvent.PermanentActed (PermanentActed.MkPermanentActed action actor _ _ _ _) | actor == oid -> Just action
+  let actOf event = case Game.permanentActOf event of
+        Just (action, actor) | actor == oid -> Just action
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (actOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 
