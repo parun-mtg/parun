@@ -152,12 +152,6 @@
       "turn": 1
     },
     {
-      "do": "Pass",
-      "player": "alice",
-      "step": "EndStep",
-      "turn": 1
-    },
-    {
       "check": {
         "Count": {
           "card": "Hill Giant",
@@ -166,9 +160,9 @@
           "zone": "Battlefield"
         }
       },
-      "player": "alice",
-      "step": "EndStep",
-      "turn": 1
+      "player": "bob",
+      "step": "Upkeep",
+      "turn": 2
     }
   ]
 }
