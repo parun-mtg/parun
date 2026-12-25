@@ -1363,11 +1363,27 @@ snapshotView viewOf context gs shape event = case event of
   -- snapshot, so a Hero that has since stopped being one still attacked (the
   -- scenario avengers-assemble-draws-at-the-end-step-after-a-hero-attacked-and-stopped-being-one),
   -- controlled by the player who declared it, whom CR 508.1a requires to
-  -- control it then.
+  -- control it then, and attacking the player CR 508.1b announced, none for a
+  -- planeswalker or a battle (Ramses, Assassin Lord's ruling of 2022-09-09; the
+  -- ramses-assassin-lord-* scenarios).
+  --
+  -- Unprinted: a look-back asking its member IsAttacking,
+  -- IsAttackingPlaneswalker or IsAttackingBattle, which would read the live
+  -- combat; Parun.FilterPositionLintSpec's "CR 508.1b no card asks an attack
+  -- look-back what its member is attacking but a player" keeps it out of card
+  -- data.
   GameEvent.AttackerDeclared declared -> case shape of
     EventShape.AttackerDeclared _ ->
       fmap
-        (\view -> (asSnapshotted gs (AttackerDeclared.snapshot declared) view) {Filter.controller = Just (AttackerDeclared.attackingPlayer declared)})
+        ( \view ->
+            (asSnapshotted gs (AttackerDeclared.snapshot declared) view)
+              { Filter.controller = Just (AttackerDeclared.attackingPlayer declared),
+                Filter.attackingPlayer = case AttackerDeclared.target declared of
+                  AttackTarget.OfPlayer pid -> Just pid
+                  AttackTarget.OfPlaneswalker _ -> Nothing
+                  AttackTarget.OfBattle _ -> Nothing
+              }
+        )
         (orLastKnown viewOf gs (AttackerDeclared.attacker declared))
     EventShape.MovedBetween {} -> Nothing
     EventShape.MovedFrom {} -> Nothing

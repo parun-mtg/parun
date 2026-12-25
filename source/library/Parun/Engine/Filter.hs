@@ -368,6 +368,10 @@ data View = MkView
     -- narrowing is the point: CR 509.1a and CR 802.4a both keep "that player"
     -- apart from "a planeswalker they control", so this field is CR 508.1b's
     -- player and never CR 508.5's defending player (Parun.Engine.Defender).
+    --
+    -- An attack look-back's member answers whom it was declared attacking,
+    -- `attacking` or not (Parun.Engine.Count.snapshotView, Ramses, Assassin
+    -- Lord).
     attackingPlayer :: Maybe PlayerId.PlayerId,
     -- CR 508.1b: WHICH planeswalker is this candidate attacking, and WHO CONTROLS it? The
     -- same map's value as `attackingPlayer` above, read off its other arm and then
@@ -3680,7 +3684,7 @@ matches context view predicate = case predicate of
   -- Unprinted: an Among relation, a baked resolution's players, which admits
   -- nobody. Parun.FilterPositionLintSpec's "CR 303.4b no card asks
   -- IsAttackingPlayer or HeldBy of a player the filter cannot read" rejects it,
-  -- and an InSlot one where no resolution fills the slots.
+  -- and an InSlot one where no resolution or trigger fills the slots.
   Filter.IsAttackingPlayer rel -> case (attackingPlayer view, rel) of
     (Nothing, _) -> False
     (Just a, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p a) (perspective context)

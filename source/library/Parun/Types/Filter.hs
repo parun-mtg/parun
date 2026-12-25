@@ -400,12 +400,13 @@ data Filter keyword
   | -- | CR 508.1b: the candidate is an attacking creature AND the player it is
     -- attacking is the one the relation names: in a relation to the perspective
     -- (CR 109.5), the player the source enchants (CR 303.4b, Curse of
-    -- Hospitality), or the one a resolution's slot binds (Namor, Atlantean
-    -- King). Strictly CR 508.1b's player and never CR 508.5's defending
+    -- Hospitality), or the one a resolution's or trigger's slot binds (Namor,
+    -- Atlantean King; Ramses, Assassin Lord). Strictly CR 508.1b's player and never CR 508.5's defending
     -- player, which CR 509.1a and CR 802.4a spell apart as three subjects -- a
     -- creature attacking a planeswalker you control does not match
     -- @IsAttackingPlayer (Related You)@. Present tense, so CR 506.4's removal
-    -- from combat makes it False.
+    -- from combat makes it False, except of an EventShape.AttackerDeclared
+    -- member, seen as it was declared (CR 608.2i).
     IsAttackingPlayer ControllerRelation.ControllerRelation
   | -- | CR 508.1b: the candidate is an attacking creature AND the CONTROLLER of
     -- the planeswalker it is attacking stands in this relation to the perspective
