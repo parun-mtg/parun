@@ -6718,6 +6718,7 @@ exilePileTags =
       "IsLastExiledWithSource",
       "OwnersOfExiledBy",
       "SetCreatureSubtypesOfLastCardExiledWith",
+      "SharedIn",
       "SourceExiledCard"
     ]
 

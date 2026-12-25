@@ -4155,7 +4155,7 @@ costComponentFilters component = case component of
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling _ _ _ _ f _) -> [f]
   -- CR 702.167a over the battlefield and the graveyard at once: Tithing Blade's
   -- "a creature", which CR 702.167b reads in both zones.
-  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials _ _ f oneEach) -> f : oneEach
+  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials _ _ f oneEach _) -> f : oneEach
   -- CR 406.2 again: Circling Vultures' "the top creature card of your
   -- graveyard".
   CostComponent.ExileTopFromGraveyard exile -> [ExileTopFromGraveyard.whichCards exile]

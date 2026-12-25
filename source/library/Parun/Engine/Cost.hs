@@ -5881,7 +5881,18 @@ stayingUnder supposed board slots pid oid components gs =
           let criterion = ExileMaterials.whichObjects materials
               others = filter (\candidate -> Set.notMember candidate arrivals) (materialCandidates slots pid oid criterion gs)
               cards = filter (\candidate -> candidate /= oid && Set.member candidate (arrivedCards Zone.Graveyard pid gs filled)) (exileCandidates slots pid oid yourGraveyard criterion filled)
-           in Just (staying others (Natural.minusSaturating (ExileMaterials.count materials) (Natural.length cards)))
+           in Just $ case ExileMaterials.sharing materials of
+                Nothing -> staying others (Natural.minusSaturating (ExileMaterials.count materials) (Natural.length cards))
+                -- One group holding a value in common, Behold's above. A card
+                -- the mana puts in the graveyard joins it under an id of its
+                -- own, no source having to stay for it.
+                Just trait ->
+                  let valuesIn = sharedValuesOf trait gs
+                      valuesAfter = sharedValuesOf trait filled
+                      arrived = snd (Traversable.mapAccumL (\state card -> let (minted, next) = Game.freshObjectId state in (next, (minted, valuesAfter card))) filled cards)
+                      held = fmap (\candidate -> (candidate, valuesIn candidate)) others
+                      values = Map.fromList (held <> arrived)
+                   in (staying (Map.keys values) 1) {Claim.Type.selection = Just (Selection.SharingOne (ExileMaterials.count materials) values)}
         CostComponent.Forage foods
           | Natural.length (Forage.exileCandidates pid filled) >= 3 -> Nothing
           | otherwise -> Just (staying (filter (admitsFood pid oid foods gs) (Forage.foodCandidates pid gs)) 1)
@@ -7742,9 +7753,13 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- `oneEach` asks that some choice also meet every one of its criteria by a
   -- different object: a matching over the whole pool saturating them
   -- (`materialsMatch`), and an exact count no smaller than the criteria.
-  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) ->
+  --
+  -- `sharing` asks for that many holding one value in common (`sharingCount`).
+  -- Redundant with stayingOf's grouping, Eye of Ojer Taq's scenarios staying
+  -- green with this one relaxed.
+  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach sharing) ->
     let candidates = materialCandidates slots pid oid criterion gs
-     in Natural.length candidates >= n
+     in sharingCount sharing candidates gs >= n
           && (orMore || n >= Natural.length oneEach)
           && materialsMatch slots pid oid oneEach (Set.fromList candidates) gs
   -- CR 118.3, and CR 701.59b for collect evidence: a player who cannot meet the
@@ -12202,11 +12217,15 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- `oneEach` is checked of the answer, not the offer: the chosen set must meet
   -- each of its criteria by a different object (`materialsMatch`).
-  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach) -> do
+  --
+  -- `sharing` is asked of both, MoveCardsFromGraveyard's posture: the offer
+  -- leaves out an object too few others share a value with (`sharingAtLeast`),
+  -- and the chosen set must hold one in common (`sharesOne`).
+  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials n orMore criterion oneEach sharing) -> do
     gs <- State.get
-    let candidates = materialCandidates slots pid oid criterion gs
+    let candidates = sharingAtLeast sharing n (materialCandidates slots pid oid criterion gs) gs
         decider = Decide.deciderFor pid gs
-        enough chosen = (if orMore then Natural.length chosen >= n else Natural.length chosen == n) && materialsMatch slots pid oid oneEach chosen gs
+        enough chosen = (if orMore then Natural.length chosen >= n else Natural.length chosen == n) && materialsMatch slots pid oid oneEach chosen gs && sharesOne sharing (Set.toList chosen) gs
     chosen <-
       if Natural.length candidates <= n
         then pure (Set.fromList candidates)

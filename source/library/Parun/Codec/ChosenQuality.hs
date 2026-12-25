@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified Data.Typeable as Typeable
 import qualified Parun.Codec.CardSelection as CardSelection
 import qualified Parun.Codec.CardType as CardType
+import qualified Parun.Codec.CardTypeOffer as CardTypeOffer
 import qualified Parun.Codec.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Codec.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Codec.Color as Color
@@ -19,6 +20,7 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CardSelection as CardSelection.Type
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer.Type
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -43,7 +45,7 @@ codec keywordCodec =
             <$> Fields.defaulted "ordinal" ChoiceOrdinal.First ChoiceOrdinal.codec (\(o, _, _, _) -> o)
             <*> Fields.defaulted "distinct" ChoiceDistinct.MayRepeat ChoiceDistinct.codec (\(_, d, _, _) -> d)
             <*> Fields.defaulted "except" [] (Common.list CardType.codec) (\(_, _, e, _) -> e)
-            <*> Fields.defaulted "among" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) (\(_, _, _, a) -> a)
+            <*> Fields.defaulted "among" CardTypeOffer.Type.Every CardTypeOffer.codec (\(_, _, _, a) -> a)
       -- An absent "most" is no maximum ("a number greater than 0"), and refused
       -- at random (ChosenQuality.Number's Unprinted).
       number =
@@ -67,7 +69,7 @@ codec keywordCodec =
         tagOf
         [ Arm.payload "Colors" colors (\(range, colorless, among) -> ChosenQuality.Colors range colorless among) (\x -> case x of ChosenQuality.Colors range colorless among -> Just (range, colorless, among); _ -> Nothing),
           Arm.payload "Subtype" SubtypeChoice.codec ChosenQuality.Subtype (\x -> case x of ChosenQuality.Subtype y -> Just y; _ -> Nothing),
-          Arm.optionalPayload "CardType" cardType ((\(ordinal, distinct, except, among) -> ChosenQuality.CardType ordinal distinct except among) . Maybe.fromMaybe (ChoiceOrdinal.First, ChoiceDistinct.MayRepeat, [], Nothing)) (\x -> case x of ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing -> Just Nothing; ChosenQuality.CardType ordinal distinct except among -> Just (Just (ordinal, distinct, except, among)); _ -> Nothing),
+          Arm.optionalPayload "CardType" cardType ((\(ordinal, distinct, except, among) -> ChosenQuality.CardType ordinal distinct except among) . Maybe.fromMaybe (ChoiceOrdinal.First, ChoiceDistinct.MayRepeat, [], CardTypeOffer.Type.Every)) (\x -> case x of ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Type.Every -> Just Nothing; ChosenQuality.CardType ordinal distinct except among -> Just (Just (ordinal, distinct, except, among)); _ -> Nothing),
           Arm.payload "Number" number (\(least, most, selection, distinct) -> ChosenQuality.Number least most selection distinct) (\x -> case x of ChosenQuality.Number least most selection distinct -> Just (least, most, selection, distinct); _ -> Nothing),
           Arm.nullary "Parity" ChosenQuality.Parity,
           Arm.payload "Word" (Common.nonEmpty Common.text) ChosenQuality.Word (\x -> case x of ChosenQuality.Word y -> Just y; _ -> Nothing),

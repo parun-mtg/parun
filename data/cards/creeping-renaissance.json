@@ -62,14 +62,17 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Artifact",
-                            "Creature",
-                            "Enchantment",
-                            "Land",
-                            "Planeswalker",
-                            "Battle"
-                          ]
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Artifact",
+                              "Creature",
+                              "Enchantment",
+                              "Land",
+                              "Planeswalker",
+                              "Battle"
+                            ]
+                          }
                         }
                       }
                     }

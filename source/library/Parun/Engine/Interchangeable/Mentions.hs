@@ -96,6 +96,7 @@ import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
@@ -986,7 +987,9 @@ durationVisitors asking =
 effectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect.Effect card ability -> r
 effectNames asking onCard onAbility x =
   let own = case x of
-        Effect.ChooseQuality chosen | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
+        Effect.ChooseQuality chosen
+          | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
+          | ChosenQuality.CardType _ _ _ (CardTypeOffer.SharedIn _ _) <- ChooseQuality.quality chosen -> exilePile asking
         Effect.Fight fight -> hoppedNames asking (Fight.hop fight) (Fight.first fight)
         _ -> mempty
    in own <> effectParts asking onCard onAbility x
