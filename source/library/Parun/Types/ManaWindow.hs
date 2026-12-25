@@ -28,7 +28,8 @@ data ManaWindow = MkManaWindow
     -- | The state it closed on, before a symbol of the cost was paid.
     closed :: GameState.GameState,
     -- | Not a mana window at all but a stretch of a payment that
-    -- CR 734.1 forbids reversing (Parun.Engine.Cost.unreversibleStretch): it
+    -- CR 734.1 forbids reversing, or of what other players did in the middle of
+    -- one (Parun.Engine.Cost.unreversibleStretch): it
     -- stands, and nobody is asked about it.
     unreversible :: Bool
   }
