@@ -3392,7 +3392,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Spellgorger Weird"),
       -- Moira Brown, Guide Author's "a colorless Book Equipment artifact token
       -- named Wasteland Survival Guide".
-      CardName.MkCardName (Text.pack "Wasteland Survival Guide")
+      CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
+      -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
+      CardName.MkCardName (Text.pack "Scrap")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
