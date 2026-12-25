@@ -227,12 +227,12 @@ spec s = Spec.describe s "Parun.Codec.Modification" $ do
       (Modification.CreatureSubtype ChangeMode.InAddition Subtype.Saproling)
       " {\"type\":\"CreatureSubtype\",\"value\":{\"mode\":\"InAddition\",\"subtype\":\"Saproling\"}} "
   -- layer 4, CR 205.1b add over the whole of CR 205.3m (Wings of Velis Vel).
-  Spec.it s "AddEveryCreatureSubtype" $
+  Spec.it s "AddEverySubtype" $
     CommonSpec.assertCodec
       s
       codec
-      Modification.AddEveryCreatureSubtype
-      " {\"type\":\"AddEveryCreatureSubtype\"} "
+      (Modification.AddEverySubtype SubtypeFamily.NonbasicLandType)
+      " {\"type\":\"AddEverySubtype\",\"value\":\"NonbasicLandType\"} "
   -- layer 4, CR 205.1a removal over a card type's family (Alpine Moon).
   Spec.it s "LoseEverySubtype" $
     CommonSpec.assertCodec

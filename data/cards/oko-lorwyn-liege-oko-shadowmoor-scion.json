@@ -25,7 +25,8 @@
                             "type": "Indefinite"
                           },
                           "modification": {
-                            "type": "AddEveryCreatureSubtype"
+                            "type": "AddEverySubtype",
+                            "value": "CreatureType"
                           },
                           "ref": {
                             "type": "InSlot",
