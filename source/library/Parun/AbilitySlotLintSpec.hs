@@ -764,6 +764,7 @@ manaPaymentSlots =
     manaPaymentAmountSlots
     ( Set.fromList
         [ Binding.sacrificedPermanent,
+          Binding.sacrificedBeside,
           Binding.exiledPermanent,
           Binding.exiledCard,
           Binding.totalledExiles,
@@ -783,7 +784,7 @@ manaPaymentSlots =
 -- The manaPaymentSlots whose binding is an amount (Binding.toAmount), which
 -- Parun.Engine.Cost.tapForManaWith publishes on Scratch.ambientAmounts.
 manaPaymentAmountSlots :: Set.Set SlotName.SlotName
-manaPaymentAmountSlots = Set.fromList [Binding.removedCounters, Binding.loyaltyRemoved, Binding.waterbendCost, Binding.blightCost]
+manaPaymentAmountSlots = Set.fromList [Binding.removedCounters, Binding.loyaltyRemoved, Binding.waterbendCost, Binding.blightCost, Binding.lifePaid]
 
 -- CR 405.6c / 608.2h: does a mana ability's other effects, clause conditions
 -- or gates read an object its own cost's payment binds?

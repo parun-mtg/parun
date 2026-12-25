@@ -750,7 +750,7 @@ data Object = MkObject
     -- Parun.Engine.Resolve.Effect.runEntryEffect runs them; the trigger's is CR 601.2c's
     -- target count (Lost in the Maze), through Parun.Engine.Engine.placeBorne,
     -- CR 603.4's intervening "if" on that same ability (Jacked Rabbit), through
-    -- Parun.Engine.Condition.inheritedX, and its effects (Pin Collection's cap),
+    -- Parun.Engine.Condition.interveningAmounts, and its effects (Pin Collection's cap),
     -- through placeBorne's enteredX.
     --
     -- A SNAPSHOT copied across the move by Parun.Engine.Event.Core.changeZoneAttaching

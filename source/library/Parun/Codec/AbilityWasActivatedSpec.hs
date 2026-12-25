@@ -31,13 +31,15 @@ spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
             AbilityWasActivated.ability = Just (ObjectId.MkObjectId 2),
             AbilityWasActivated.source = ObjectId.MkObjectId 3,
             AbilityWasActivated.facts = AbilityFacts.MkAbilityFacts (Just Keyword.Boast) (Just (AbilityName.MkAbilityName (Text.pack "boast"))) AbilityKind.NonManaAbility LoyaltyKind.LoyaltyAbility (Set.fromList [ProhibitedCost.EveryCost, ProhibitedCost.WithTapSymbol]),
-            AbilityWasActivated.activationCost = Just (ManaCost.MkManaCost [ManaSymbol.Variable])
+            AbilityWasActivated.activationCost = Just (ManaCost.MkManaCost [ManaSymbol.Variable]),
+            AbilityWasActivated.lifePaid = 4,
+            AbilityWasActivated.sacrificed = Set.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 5]
           }
       )
-      " {\"player\":1,\"ability\":2,\"source\":3,\"keyword\":{\"type\":\"Boast\"},\"name\":\"boast\",\"kind\":\"NonManaAbility\",\"loyalty\":\"LoyaltyAbility\",\"costs\":[\"EveryCost\",\"WithTapSymbol\"],\"activationCost\":[{\"type\":\"Variable\"}]} "
+      " {\"player\":1,\"ability\":2,\"source\":3,\"keyword\":{\"type\":\"Boast\"},\"name\":\"boast\",\"kind\":\"NonManaAbility\",\"loyalty\":\"LoyaltyAbility\",\"costs\":[\"EveryCost\",\"WithTapSymbol\"],\"activationCost\":[{\"type\":\"Variable\"}],\"lifePaid\":4,\"sacrificed\":[3,5]} "
   -- CR 605.3b: a mana ability puts nothing on the stack, so no ability key; a
   -- cost with no mana, no activationCost key; an unstamped, unnamed ability, no
-  -- keyword or name key.
+  -- keyword or name key; nothing paid, no lifePaid or sacrificed key.
   Spec.it s "MkAbilityWasActivated, no stack object" $
     CommonSpec.assertCodec
       s
@@ -47,7 +49,9 @@ spec s = Spec.describe s "Parun.Codec.AbilityWasActivated" $ do
             AbilityWasActivated.ability = Nothing,
             AbilityWasActivated.source = ObjectId.MkObjectId 3,
             AbilityWasActivated.facts = AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.ManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost),
-            AbilityWasActivated.activationCost = Nothing
+            AbilityWasActivated.activationCost = Nothing,
+            AbilityWasActivated.lifePaid = 0,
+            AbilityWasActivated.sacrificed = Set.empty
           }
       )
       " {\"player\":1,\"source\":3,\"kind\":\"ManaAbility\",\"loyalty\":\"NonLoyaltyAbility\",\"costs\":[\"EveryCost\"]} "

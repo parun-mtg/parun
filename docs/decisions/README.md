@@ -95,6 +95,7 @@ exist and on an entry the index misses.
 - [Whose counters a replacement of two putters' total changes](whose-counters-a-replacement-of-two-putters-total-changes.md)
 - [Whether a lifelink gain's replacement loss joins the damage's loss](whether-a-lifelink-gains-replacement-loss-joins-the-damages-loss.md)
 - [How much life a replaced payment pays](how-much-life-a-replaced-payment-pays.md)
+- [Whether paying 0 life is life paid to activate an ability](whether-paying-0-life-is-life-paid-to-activate-an-ability.md)
 - [Whether infect and toxic from one source give poison once](whether-infect-and-toxic-from-one-source-give-poison-once.md)
 - [Whether a card a restart leaves in exile keeps its stickers](whether-a-card-a-restart-leaves-in-exile-keeps-its-stickers.md)
 - [Where a name sticker's word goes in an object with several names](where-a-name-stickers-word-goes-in-an-object-with-several-names.md)

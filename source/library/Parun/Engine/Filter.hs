@@ -1952,8 +1952,9 @@ data Context = MkContext
     -- resolving object's own stamped amounts, which is the position that operand
     -- is written in, and CR 603.4's two intervening-"if" checks
     -- (Parun.Engine.Event.Trigger.interveningHolds and CR 608.2a's re-check,
-    -- Parun.Engine.Stack.interveningStillHolds) supply CR 107.3m's announced X
-    -- through Parun.Engine.Condition.inheritedX -- an enters-the-battlefield
+    -- Parun.Engine.Stack.interveningStillHolds) supply the amounts the trigger
+    -- event bound and CR 107.3m's announced X through
+    -- Parun.Engine.Condition.interveningAmounts -- the X an enters-the-battlefield
     -- trigger's alone, and off the entering PERMANENT, which CR 400.7 left with no
     -- bindings to stamp it on.
     -- Parun.Engine.Projection.printedRowLives supplies the same X to a printed

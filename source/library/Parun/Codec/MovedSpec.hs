@@ -309,7 +309,9 @@ spec s = Spec.describe s "Parun.Codec.Moved" $ do
                     AbilityWasActivated.ability = Just (ObjectId.MkObjectId 7),
                     AbilityWasActivated.source = ObjectId.MkObjectId 3,
                     AbilityWasActivated.facts = AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.NonLoyaltyAbility (Set.singleton ProhibitedCost.EveryCost),
-                    AbilityWasActivated.activationCost = Nothing
+                    AbilityWasActivated.activationCost = Nothing,
+                    AbilityWasActivated.lifePaid = 0,
+                    AbilityWasActivated.sacrificed = Set.empty
                   }
               ]
           }

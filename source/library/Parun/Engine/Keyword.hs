@@ -7516,7 +7516,7 @@ spiritToken =
 -- it as the ability resolves. X is CR 107.3m's announced one, read as
 -- Quantity.InSlot Binding.variableX: the permanent carries no such binding (CR
 -- 400.7), so both checks answer it out of Filter.Context's boundAmounts, which
--- Parun.Engine.Condition.inheritedX fills on a Self Enters trigger alone --
+-- Parun.Engine.Condition.interveningAmounts fills X in for a Self Enters trigger alone --
 -- rule 107.3m's own boundary, the one Parun.Engine.Engine.placeBorne already draws
 -- for a trigger's target count.
 --
