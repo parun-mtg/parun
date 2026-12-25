@@ -30,6 +30,8 @@ data Trait
     LandType
   | -- | CR 205.2a: a card type, among the named ones where they are named (Gauntlets of Chaos's "one of those types").
     CardType (Maybe (Set.Set CardType.CardType))
+  | -- | CR 205.2a: the whole set of card types as one value (Demonic Covenant's "share all their card types").
+    CardTypeSet
   | -- | CR 202.3: a mana value (Thought Prison).
     ManaValue
   | -- | CR 508.1b: the player or planeswalker it is attacking, a battle being neither (Kitesail Skirmisher).

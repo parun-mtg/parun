@@ -1,0 +1,271 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "UUU",
+        "battlefield": [
+          {
+            "card": "Timber Paladin",
+            "label": "tp"
+          },
+          {
+            "card": "Grizzly Bears"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Flight",
+            "label": "f1"
+          },
+          {
+            "card": "Flight",
+            "label": "f2"
+          },
+          {
+            "card": "Flight",
+            "label": "f3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 613.4b: Timber Paladin's base power and toughness follow the number of Auras on it: 3/3, then 5/5 with vigilance, then 10/10 with vigilance and trample",
+  "timeline": [
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "PowerToughness": {
+          "object": "$tp",
+          "power": 1,
+          "toughness": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Cast": {
+          "object": "$f1",
+          "mana": [],
+          "targets": [
+            "$tp"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "PowerToughness": {
+          "object": "$tp",
+          "power": 3,
+          "toughness": 3
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Keywords": {
+          "object": "$tp",
+          "keyword": {
+            "type": "Vigilance"
+          },
+          "count": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Cast": {
+          "object": "$f2",
+          "mana": [],
+          "targets": [
+            "$tp"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "PowerToughness": {
+          "object": "$tp",
+          "power": 5,
+          "toughness": 5
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Keywords": {
+          "object": "$tp",
+          "keyword": {
+            "type": "Vigilance"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Keywords": {
+          "object": "$tp",
+          "keyword": {
+            "type": "Trample"
+          },
+          "count": 0
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Cast": {
+          "object": "$f3",
+          "mana": [],
+          "targets": [
+            "$tp"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "PowerToughness": {
+          "object": "$tp",
+          "power": 10,
+          "toughness": 10
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Keywords": {
+          "object": "$tp",
+          "keyword": {
+            "type": "Vigilance"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Keywords": {
+          "object": "$tp",
+          "keyword": {
+            "type": "Trample"
+          },
+          "count": 1
+        }
+      }
+    }
+  ]
+}

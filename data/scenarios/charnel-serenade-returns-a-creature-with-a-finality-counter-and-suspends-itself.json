@@ -1,0 +1,22 @@
+{
+  "description": "CR 701.25a, 122.1h, 702.62b: Charnel Serenade surveils 3, returns a creature card (one just surveilled included) with a finality counter, and exiles itself with three time counters",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "hand": [{"card": "Charnel Serenade", "label": "charnel"}], "graveyard": [{"card": "Grizzly Bears"}], "library": [{"card": "Hill Giant", "label": "giant"}, {"card": "Island", "label": "a"}, {"card": "Island", "label": "b"}, {"card": "Island"}, {"card": "Island"}], "manaPool": "BBBBBB"},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$charnel", "mana": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseSurveil", "with": [["$giant", "$a", "$b"], []]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "Hill Giant"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Hill Giant", "kind": {"type": "Finality"}, "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Grizzly Bears", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Charnel Serenade", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Charnel Serenade", "kind": {"type": "Time"}, "count": 3}}}
+  ]
+}

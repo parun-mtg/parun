@@ -77,7 +77,10 @@
                   {
                     "type": "Undesignate",
                     "value": {
-                      "designation": "Suspected",
+                      "designation": {
+                        "type": "Mark",
+                        "value": "Suspected"
+                      },
                       "ref": {
                         "type": "InSlot",
                         "value": "suspect"

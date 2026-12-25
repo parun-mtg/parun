@@ -535,7 +535,7 @@ representatives picked pcs gs candidates =
 --   * TurnRegisters.asTurnBegan is keyed by every permanent and hand card, but no
 --     choice this turn can change it and its objects are read only by a Count
 --     over the whole record, so what two candidates' entries say cannot separate
---     them. Its life totals name players and no object.
+--     them. Its life totals and designations name players and no object.
 --   * Snapshots.departedHoldings can key a permanent its departed controller only
 --     borrowed, and is read as asTurnBegan is, by a Count over a whole record.
 --   * GameState.outsideObjects (CR 730.4) is keyed by ids belonging to a game
@@ -1094,6 +1094,8 @@ causerNames move = case move of
   TriggeringMove.CastingOrCopying -> False
   TriggeringMove.Drawing -> False
   TriggeringMove.TurningFaceUp -> False
+  TriggeringMove.DealingCombatDamageToPlayer -> False
+  TriggeringMove.BeingDealtDamage -> False
 
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
 -- object as its granter (Binding.acquiredFrom).

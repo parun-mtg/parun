@@ -2196,16 +2196,18 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
       Just n | n > 0 -> Common.fatesealOne source n pid
       _ -> pure ()
 
--- CR 701.30b: the resolving controller clashes with an opponent they choose,
--- and the outcome is bound at the slot for a later clause to read (Pulling
--- Teeth's "if you win" against its "otherwise"), the opponent at its own slot
--- for "that player" (Pollen Lullaby).
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Clash.Clash -> Game.Type.Game ()
-clash resolving source controller payload = do
-  (won, opponent) <- Common.clash resolving source controller
+-- CR 701.30b: the resolving controller clashes with an opponent they choose, or
+-- the player the card names (Marvo, Deep Operative's "defending player"), and
+-- the outcome is bound at the slot for a later clause to read (Pulling Teeth's
+-- "if you win" against its "otherwise"), the opponent at its own slot for "that
+-- player" (Pollen Lullaby).
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Clash.Clash -> Game.Type.Game ()
+clash resolving source controller legal payload = do
+  gs <- State.get
+  (won, opponents) <- Common.clash resolving source controller (fmap (Slots.playerRefPlayers legal resolving source controller gs) (Clash.with payload))
   State.modify' (Common.bindAmountSlot resolving (Clash.slot payload) won)
-  Foldable.for_ ((,) <$> Clash.opponent payload <*> opponent) $ \(slot, pid) ->
-    State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
+  Foldable.for_ (Clash.opponent payload) $ \slot ->
+    Monad.unless (Foldable.null opponents) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList opponents)))
 
 -- CR 702.85b: each "as you cascade" action the cascading player has, taken
 -- over the exiled batch before the cast decision. Each is "you may put a

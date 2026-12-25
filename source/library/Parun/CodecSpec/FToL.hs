@@ -65,6 +65,7 @@ import qualified Parun.Codec.HostOfBoundSpec
 import qualified Parun.Codec.HybridSpec
 import qualified Parun.Codec.IfTakenSpec
 import qualified Parun.Codec.IgnoredAbilitySpec
+import qualified Parun.Codec.IgnoredRollSpec
 import qualified Parun.Codec.IllegalTargetSpec
 import qualified Parun.Codec.ImpendingSpec
 import qualified Parun.Codec.InZoneSpec
@@ -91,6 +92,7 @@ import qualified Parun.Codec.KeywordRiderGrantSpec
 import qualified Parun.Codec.KeywordSpec
 import qualified Parun.Codec.KeywordsAreSpec
 import qualified Parun.Codec.KindStepSpec
+import qualified Parun.Codec.KindsPutSpec
 import qualified Parun.Codec.LabelSpec
 import qualified Parun.Codec.LandAllowanceSpec
 import qualified Parun.Codec.LandPlayedSpec
@@ -137,6 +139,7 @@ import qualified Parun.Codec.LoopOrderSpec
 import qualified Parun.Codec.LoopPickSpec
 import qualified Parun.Codec.LoopPoolSpec
 import qualified Parun.Codec.LoopTallySpec
+import qualified Parun.Codec.LosableDesignationSpec
 import qualified Parun.Codec.LoyaltyClauseSpec
 import qualified Parun.Codec.LoyaltyGrantSpec
 import qualified Parun.Codec.LoyaltyKindSpec
@@ -148,6 +151,7 @@ spec s = do
   Parun.Codec.FlashPermissionSpec.spec s
   Parun.Codec.HoldsBoundSpec.spec s
   Parun.Codec.KindStepSpec.spec s
+  Parun.Codec.KindsPutSpec.spec s
   Parun.Codec.LeavesTriggerSpec.spec s
   Parun.Codec.LeavingPermanentSpec.spec s
   Parun.Codec.LeavesZoneTriggerSpec.spec s
@@ -213,6 +217,7 @@ spec s = do
   Parun.Codec.HopSpec.spec s
   Parun.Codec.HostOfBoundSpec.spec s
   Parun.Codec.HybridSpec.spec s
+  Parun.Codec.IgnoredRollSpec.spec s
   Parun.Codec.IfTakenSpec.spec s
   Parun.Codec.InsteadCostSpec.spec s
   Parun.Codec.IgnoredAbilitySpec.spec s
@@ -265,6 +270,7 @@ spec s = do
   Parun.Codec.GuessOverSpec.spec s
   Parun.Codec.LookbackSpec.spec s
   Parun.Codec.LookedSpec.spec s
+  Parun.Codec.LosableDesignationSpec.spec s
   Parun.Codec.LoopMembersSpec.spec s
   Parun.Codec.LoopOrderSpec.spec s
   Parun.Codec.LoopPickSpec.spec s

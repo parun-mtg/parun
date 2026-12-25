@@ -56,7 +56,7 @@ data RuleAbilities = MkRuleAbilities
     blockRequirements :: [BlockRequirement.BlockRequirement],
     -- | CR 508.1c / 509.1b: "enchanted creature can't attack or block" (Pacifism).
     combatRestrictions :: [CombatRestriction.CombatRestriction],
-    -- | CR 122.6: "counters can't be put on ..." (Solemnity).
+    -- | CR 122.1 / 122.6: "counters can't be put on ..." (Solemnity) or "removed from ..." (Fear of Sleep Paralysis).
     counterRestrictions :: [CounterRestriction.CounterRestriction],
     -- | CR 702.122d / 702.196b: "enchanted creature can't ... crew Vehicles"
     -- (Revoke Privileges), "can't be beamed up" (Marooned).

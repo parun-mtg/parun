@@ -6,6 +6,7 @@ import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Quantity as Quantity
 
 -- | The payload of Parun.Types.Effect's BecomeCopy arm: an effect turning an
 -- object that already exists into a copy of another one (CR 707.1), which for a
@@ -72,7 +73,7 @@ data BecomeCopy card ability = MkBecomeCopy
     -- stamps, which is what CR 707.9a asks for: the gained ability "becomes part
     -- of the copiable values for the copy", so a token copy of the Shapeshifter
     -- taken afterwards has it too (CR 707.2).
-    exceptions :: [CopyException.CopyException ability],
+    exceptions :: [CopyException.CopyException Quantity.Quantity ability],
     -- | CR 707.10c's "its controller may choose new targets for it"
     -- (Transcantation), asked of each subject on the stack.
     newTargets :: Bool

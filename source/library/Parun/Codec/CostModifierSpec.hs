@@ -38,7 +38,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
     CommonSpec.assertCodec
       s
       CostModifier.codec
-      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.Not (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))
+      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.Not (Filter.HasCardType CardType.Creature)) Nothing 1 Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"change\":{\"type\":\"Increase\",\"value\":[{\"type\":\"Generic\",\"value\":1}]}} "
   -- Every criterion present on the activation subject: Professor Hojo's first,
   -- Zirda's kind, Dwarven Mauler's target, Henzie's count, Heartstone's floor.
@@ -50,6 +50,7 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
           (CostSubject.Activations (ActivationCriteria.MkActivationCriteria Nothing (Just AbilityKind.NonManaAbility) Nothing Nothing ProhibitedCost.EveryCost False))
           (Filter.HasCardType CardType.Creature)
           (Just Filter.IsSource)
+          1
           (Just (PerTarget.MkPerTarget (Filter.HasCardType CardType.Creature) Nothing))
           (Just (Quantity.Recorded PlayerRecord.CommanderCasts (PlayerRef.Relative PlayerRelation.You)))
           CountedAgainst.PaidFor
@@ -57,19 +58,35 @@ spec s = Spec.describe s "Parun.Codec.CostModifier" $ do
           (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 1 Nothing))
       )
       " {\"subject\":{\"type\":\"Activations\",\"value\":{\"whichKind\":\"NonManaAbility\"}},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"whichTargets\":{\"type\":\"IsSource\"},\"perTarget\":{\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"perEach\":{\"type\":\"CommanderCasts\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"countedAgainst\":\"PaidFor\",\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"ordinal\":1},\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}],\"atLeast\":1}}} "
+  -- Wayta, Trainer Prodigy's two targets.
+  Spec.it s "an activation reduction for two targets" $
+    CommonSpec.assertCodec
+      s
+      CostModifier.codec
+      (CostModifier.Type.MkCostModifier (CostSubject.Activations (ActivationCriteria.MkActivationCriteria Nothing Nothing Nothing Nothing ProhibitedCost.EveryCost False)) Filter.IsSource (Just (Filter.HasCardType CardType.Creature)) 2 Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 0 Nothing)))
+      " {\"subject\":{\"type\":\"Activations\",\"value\":{}},\"matching\":{\"type\":\"IsSource\"},\"whichTargets\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"leastTargets\":2,\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}]}}} "
+  Spec.it s "refuses leastTargets of none, beside no whichTargets or beside an ordinal" $ do
+    let decoded extra = Codec.decode CostModifier.codec =<< Common.parse (Text.pack ("{\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]}" <> extra <> ",\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":1}]}}}"))
+        aimed = ",\"whichTargets\":{\"type\":\"IsSource\"}"
+        first = ",\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}},\"ordinal\":1}"
+    Spec.assertBool s (Either.isRight (decoded (aimed <> ",\"leastTargets\":2"))) "two targets"
+    Spec.assertBool s (Either.isRight (decoded (aimed <> first))) "an ordinal beside one target"
+    Spec.assertBool s (Either.isLeft (decoded (aimed <> ",\"leastTargets\":0"))) "none"
+    Spec.assertBool s (Either.isLeft (decoded ",\"leastTargets\":2")) "no criterion to count"
+    Spec.assertBool s (Either.isLeft (decoded (aimed <> first <> ",\"leastTargets\":2"))) "an ordinal beside two targets"
   -- Uthros Psionicist's second spell.
   Spec.it s "a spell reduction for the second each turn" $
     CommonSpec.assertCodec
       s
       CostModifier.codec
-      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.HasCardType CardType.Creature) Nothing Nothing Nothing CountedAgainst.ChangeSource (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) 2)) (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 0 Nothing)))
+      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.HasCardType CardType.Creature) Nothing 1 Nothing Nothing CountedAgainst.ChangeSource (Just (TurnOrdinal.MkTurnOrdinal (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) 2)) (CostChange.Reduce (AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic 2]) 0 Nothing)))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"HasCardType\",\"value\":\"Creature\"},\"onlyNth\":{\"scope\":{\"type\":\"PlayersTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}},\"ordinal\":2},\"change\":{\"type\":\"Reduce\",\"value\":{\"amount\":[{\"type\":\"Generic\",\"value\":2}]}}} "
   -- Trinisphere's floor.
   Spec.it s "a spell floor" $
     CommonSpec.assertCodec
       s
       CostModifier.codec
-      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.And []) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.AtLeast 3))
+      (CostModifier.Type.MkCostModifier CostSubject.Spells (Filter.And []) Nothing 1 Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.AtLeast 3))
       " {\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"And\",\"value\":[]},\"change\":{\"type\":\"AtLeast\",\"value\":3}} "
   -- CR 602.1b: "this ability" is the source's own, and a keyword's.
   Spec.it s "refuses thisAbility of another object's ability, of no keyword's or of a family's" $ do

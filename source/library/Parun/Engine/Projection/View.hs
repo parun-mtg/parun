@@ -80,6 +80,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1205,7 +1206,7 @@ copiableCharacteristics oid gs =
 -- 707.2) -- re-applies them in the order they first applied. `this` and `own`
 -- are applyCopyException's; a re-application passes Nothing for both, which the
 -- settled list no longer asks about.
-withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withCopyExceptions this own exceptions pc =
   (Foldable.foldl' (applyCopyException this own) pc exceptions)
     { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
@@ -1234,7 +1235,7 @@ withCopyExceptions this own exceptions pc =
 -- and mirrorhall-mimic-copying-an-animated-treetop-village-is-no-spirit prove
 -- the two, and mirrorhall-mimic-copying-an-animated-room-is-no-spirit the
 -- recorded list.
-applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 applicableCopyExceptions copied exceptions =
   let types = Foldable.foldl' typesAfter (PC.cardTypes copied) exceptions
       typesAfter current exception = case exception of
@@ -1249,6 +1250,7 @@ applicableCopyExceptions copied exceptions =
           CopyPowerToughness.Own -> numbers exception
           CopyPowerToughness.Defined _ -> Just exception
         CopyException.GainKeywords _ -> Just exception
+        CopyException.LoseKeywords _ -> Just exception
         CopyException.GainThisAbility -> Just exception
         CopyException.CardTypes {} -> Just exception
         CopyException.AddSupertypes _ -> Just exception
@@ -1279,7 +1281,7 @@ exceptedCardTypes mode stated current = case mode of
 -- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan
 -- Doppelganger, Unstable Shapeshifter and Hulking Metamorph reach by copying an
 -- animated Room, and no test builds that board.
-settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
   CopyException.GainThisAbility -> case this of
     Just (Source.OfTrigger triggered) -> [CopyException.GainAbility (GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered))]
@@ -1301,6 +1303,7 @@ settleCopyException this own exception = case exception of
     Nothing -> []
   CopyException.SetPowerToughness _ -> [exception]
   CopyException.GainKeywords _ -> [exception]
+  CopyException.LoseKeywords _ -> [exception]
   CopyException.CardTypes {} -> [exception]
   CopyException.AddSubtypes _ -> [exception]
   CopyException.AddSupertypes _ -> [exception]
@@ -1324,6 +1327,19 @@ keptActivated activated =
       name = ActivatedAbility.name ability
    in if maybe False (Binding.isKeptOn holder) name then ability else ability {ActivatedAbility.name = Just (Binding.keptAbility holder name)}
 
+-- The object with what `left` leaves of each of its keywords, lent ones
+-- included, every instance of one going together, and its printed words with it.
+-- The last is a regression fence: no test takes a reworded evoke away by name.
+keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepingKeywords left pc =
+  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
+      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
+   in pc
+        { PC.keywords = rekeyed (+) (PC.keywords pc),
+          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
+          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
+        }
+
 -- CR 702.165c: copiable values less every ability their CR 707.9a exceptions
 -- added, one instance per exception, so an ability both copied and excepted
 -- keeps its copied instance. `PC.exceptions` survives a copy of the copy (CR
@@ -1334,7 +1350,7 @@ withoutExceptedAbilities pc = Foldable.foldl' withoutExceptedAbility pc (PC.exce
 
 -- One arm per CopyException constructor, applyCopyException's reason. Each
 -- removes the LAST equal instance, the one applyCopyException appended.
-withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
+withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 withoutExceptedAbility pc exception = case exception of
   CopyException.GainKeywords keywords ->
     let less :: Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword Natural.Type.Natural -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
@@ -1352,6 +1368,8 @@ withoutExceptedAbility pc exception = case exception of
     GrantedAbility.SelfSpendManaAsThough clause -> pc {PC.grantedSpendManaAsThough = deleteLast clause (PC.grantedSpendManaAsThough pc)}
   -- Settled into GainAbility before it is recorded (settleCopyException).
   CopyException.GainThisAbility -> pc
+  -- An ability taken away is none the exceptions added.
+  CopyException.LoseKeywords _ -> pc
   CopyException.SetPowerToughness _ -> pc
   CopyException.CardTypes {} -> pc
   CopyException.AddSubtypes _ -> pc
@@ -1395,7 +1413,7 @@ deleteLast x = reverse . List.delete x . reverse
 -- One arm per CopyException constructor, no wildcard, for Event.apply's reason: a
 -- new exception shape must break the build here rather than silently copy without
 -- it.
-applyCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
+applyCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b sets the pair; CR 707.9d is the second write -- an exception that
   -- "provides a specific set of values for a certain characteristic" does not
@@ -1461,6 +1479,11 @@ applyCopyException this own snapshot exception = case exception of
   -- characteristic, and gaining an ability provides none.
   CopyException.GainKeywords keywords ->
     snapshot {PC.keywords = Map.unionWith (+) (PC.keywords snapshot) (Map.fromSet (const 1) keywords)}
+  -- CR 707.9b: the lost keywords leave the copiable values, so the token enters
+  -- without them and a copy of it has none either (CR 707.2). The scenarios
+  -- mirage-phalanx-* prove both.
+  CopyException.LoseKeywords keywords ->
+    Foldable.foldl' (\pc lost -> keepingKeywords (Keyword.leftAfterLosing lost) pc) snapshot keywords
   -- CR 707.9a over a whole ability rather than a keyword: "this ability" is
   -- appended to the copied ones for the arm above's reason.
   --

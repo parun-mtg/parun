@@ -36,10 +36,12 @@ import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
+import qualified Parun.Types.ManaSpent as ManaSpent
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
@@ -194,16 +196,34 @@ counting number =
           Grammar.exactly (plural "opponent" "opponents" <> " you have") (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}),
           voted (plural " vote" " votes"),
           counters (plural " counter on " " counters on "),
+          Grammar.admitting (const (const (number == Oracle.Filter.Singular))) manaFrom,
           counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
           Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
         ]
 
--- | "Charge counter on ~", "+1/+1 counters on it" (CR 122.1), the source's.
+-- | The source: "~", or "it".
+itself :: Grammar SlotName.SlotName
+itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
+
+-- | "Mana from a Cave spent to cast it" (CR 106.3), the source.
+manaFrom :: Grammar Quantity.Quantity
+manaFrom =
+  Grammar.partial
+    (\(f, _) -> case f of Filter.HasSubtype t -> Just (Quantity.ManaSpent (ManaSpent.Tagged (ProductionTag.Subtype t))); _ -> Nothing)
+    (\q -> case q of Quantity.ManaSpent (ManaSpent.Tagged (ProductionTag.Subtype t)) -> Just (Filter.HasSubtype t, Target.selfSlot); _ -> Nothing)
+    (Grammar.both (Grammar.before "mana from a " (Grammar.after (Noun.subtyped Oracle.Filter.Singular) " spent to cast ")) itself)
+
+-- | "Charge counter on ~", "+1/+1 counters on it" (CR 122.1), the source's, or
+-- those of what grants the ability.
 counters :: String -> Grammar Quantity.Quantity
 counters noun =
-  let itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
-   in Grammar.partial (Just . Quantity.ObjectCounters . fst) (\q -> case q of Quantity.ObjectCounters k -> Just (k, ()); _ -> Nothing) (Grammar.both (Grammar.after Cost.counterKind noun) itself)
+  let make (kind, slot) = if slot == Target.selfSlot then Quantity.ObjectCounters kind else Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters kind))
+      match q = case q of
+        Quantity.ObjectCounters kind -> Just (kind, Target.selfSlot)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters kind)) -> Just (kind, slot)
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.both (Grammar.after Cost.counterKind noun) (Grammar.choice [itself, Reference.granting]))
 
 -- | "Nonland card revealed this way" (CR 701.20a).
 shown :: Oracle.Filter.Number -> Grammar Count
@@ -266,7 +286,7 @@ characteristic =
             (Text.pack "total toxic value", Measure.TotalKeywordValue KeywordFamily.Toxic)
           ]
       named = Grammar.exactly (Reference.self <> "'s") Target.selfSlot
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))
         ( \q -> case q of

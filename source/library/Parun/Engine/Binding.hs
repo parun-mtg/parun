@@ -579,7 +579,8 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 -- took, the Food a forage did (CR 701.61a), and what a part another effect's
 -- cost lent did (Parun.Engine.Cost.payInOrder). Read only by
 -- Game.activationPaidFor. Not a target (CR 115.10a), and in the sweeps
--- sacrificedPermanent is in.
+-- sacrificedPermanent is in. Nor a CR 609.7a referent:
+-- Parun.Engine.Resolve.Common.referentsOfBindings drops it.
 sacrificedBeside :: SlotName.SlotName
 sacrificedBeside = SlotName.MkSlotName (Text.pack "thatPermanentSacrificedBeside")
 
@@ -981,7 +982,8 @@ tapStatePermanent status = case status of
 -- linked to that replacement -- Wall of Stolen Identity's "the copied
 -- creature". Stamped by Parun.Engine.Event.Copy.becomeCopyAs as it arms the ability,
 -- and framed there for a clause's CR 707.9 condition too (Undercover
--- Operative's "that creature"). Not a target, so the same "no card's
+-- Operative's "that creature") and, by Parun.Engine.Event.Core, for its counters'
+-- amounts (The Mimeoplasm's "the other card"). Not a target, so the same "no card's
 -- targetSlots may name it" sweep as tappedPermanent above.
 copiedObject :: SlotName.SlotName
 copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
@@ -1747,6 +1749,14 @@ chosenForOthers = SlotName.MkSlotName (Text.pack "thoseChosenForOthers")
 attackingCreatures :: SlotName.SlotName
 attackingCreatures = SlotName.MkSlotName (Text.pack "thoseAttackingCreatures")
 
+-- CR 508.3c: the reserved slot under which the players `attackingCreatures`
+-- were declared attacking are bound, beside it, for a once-per-declaration
+-- trigger -- Zurzoth, Chaos Rider's "you and those players". A planeswalker or
+-- battle attacked adds no player. SEVERAL players or none, `damagedPlayers`'
+-- reason and readers.
+attackedPlayers :: SlotName.SlotName
+attackedPlayers = SlotName.MkSlotName (Text.pack "thoseAttackedPlayers")
+
 -- CR 509.3e: the reserved slot under which a count trigger's creatures on the
 -- other side of the block are bound -- Godsend's "one of those creatures".
 -- Stamped by Parun.Engine.Event.Binding.eventBindings off the event that
@@ -2147,6 +2157,10 @@ setAttackingCreature oid = Map.insert attackingCreature (toObject oid)
 -- slot (CR 508.3b / 508.3c).
 setAttackingCreatures :: Seq.Seq ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setAttackingCreatures oids = Map.insert attackingCreatures (toObjects oids)
+
+-- Bind players under the reserved attackedPlayers slot (CR 508.3c).
+setAttackedPlayers :: Set.Set PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setAttackedPlayers pids = Map.insert attackedPlayers (toPlayers pids)
 
 -- Bind the counted creatures under the reserved blockCreatures slot (CR
 -- 509.3e).

@@ -409,7 +409,7 @@ offerOf namer gs prompt = case prompt of
       (fmap Just (NonEmpty.toList choices) <> (Monad.guard abstain *> [Nothing]))
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.
-  Prompt.ChooseMovedCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing [("off", object namer off), ("onto", object namer onto)] (orNone kinds)
+  Prompt.ChooseCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing (foldMap (\from -> [("off", object namer from)]) off <> [("onto", object namer onto)]) (orNone kinds)
   Prompt.ChooseDamageSource _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   -- CR 101.4b: the cards earlier choosers took, beside who took each.
   Prompt.ChooseCardInGraveyard _ _ source cards earlier -> choosing namer prompt "options" (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player Reply.object)) namer earlier)] (NonEmpty.toList cards)
@@ -573,8 +573,9 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.4: each result as its number and, where any was thrown by another
   -- player or carries events, each one's thrower and events under "carries",
   -- in the same order, with the places of the rerolls it carries under
-  -- "rerolls" where it carries any.
-  Prompt.ChooseDieResult _ roller source results ->
+  -- "rerolls" where it carries any; "ignored" where the result chosen is the
+  -- one ignored (CR 706.6).
+  Prompt.ChooseDieResult _ roller source ignored results ->
     indexing
       namer
       prompt
@@ -587,6 +588,7 @@ offerOf namer gs prompt = case prompt of
                   (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
               )
         )
+          <> (Monad.guard ignored *> [("ignored", R.Boolean True)])
           <> thrownBeside namer gs
       )
       (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))

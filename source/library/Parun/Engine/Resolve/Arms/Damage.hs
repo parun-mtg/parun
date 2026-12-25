@@ -157,6 +157,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollEnd as RollEnd
@@ -1619,6 +1620,10 @@ playSubgame runSubgame resolving slot = do
 -- one; choosing nobody leaves it as it was. Proved by the scenario
 -- imprison-this-insolent-wretch-keeps-the-chosen-opponent-s-permanents-tapped.
 --
+-- A `secret` one is shown to its chooser alone, who may reveal it later
+-- (Event.recordSecretChoice). Proved by the scenario
+-- stalking-leonin-reveals-the-chosen-opponent-and-exiles-their-attacker.
+--
 -- The `chooser` picks (CR 608.2d); the offer is still read against "you", the
 -- controller. Proved by the scenario
 -- choose-your-champion-lets-only-you-and-the-chosen-player-cast-and-attack.
@@ -1647,10 +1652,14 @@ choosePlayer resolving source controller legal choice = do
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Foldable.for_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
-    -- CR 608.2d: announced.
-    Foldable.for_ seat $ \who -> Event.announce who source [AnnouncedChoice.MkPlayer pid]
+    acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
     Monad.when (ChoosePlayer.linked choice) $
-      State.modify' (\g -> Game.recordChoice Chosen.Players (Game.readingAcquisition resolving source g source) (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source g)
+      State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source)
+    -- CR 608.2d: announced, unless secret.
+    Foldable.for_ seat $ \who ->
+      if ChoosePlayer.secret choice
+        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who source (AnnouncedChoice.MkPlayer pid))
+        else Event.announce who source [AnnouncedChoice.MkPlayer pid]
 
 -- ChoosePlayer's twin with the decision replaced by randomness (Ruhan of the
 -- Fomori's "choose an opponent at random", Strax, Sontaran Nurse's "choose a
@@ -1986,7 +1995,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
               if Foldable.all (== NonEmpty.head offered) (NonEmpty.tail offered)
                 then pure 0
                 else do
-                  answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller (Just resolving) (fmap (\n -> (n, roller, [], [])) offered))
+                  answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller (Just resolving) False (fmap (\n -> (n, roller, [], [])) offered))
                   pure (if answer < List.genericLength results then answer else 0)
             -- CR 706.4's "the other result", off the same throw rather than
             -- re-derived from the count, FlipCoin's `misses` below and for its
@@ -2601,13 +2610,20 @@ joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref attack
     [pid] -> Foldable.traverse_ (join pid) (Slots.objectRefObjects legal resolving controller source gs ref)
     _ -> pure ()
 
--- CR 508.7 for each named creature, through Combat.reselectAttack, which owns
--- the candidates, the decline and the rewrite. The resolving controller
--- chooses (Capricopian's and Portal Mage's "you may").
+-- CR 508.7 for each named creature. Among goes through Combat.reselectAttack,
+-- which owns the candidates and the decline, the resolving controller choosing
+-- (Capricopian's and Portal Mage's "you may"). ThatPlayer is the effect
+-- specifying, so nobody chooses, joinAttack's reading: it names one player or
+-- nothing happens.
 reselectAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ReselectAttack.ReselectAttack -> Game.Type.Game ()
-reselectAttack resolving source controller legal (ReselectAttack.MkReselectAttack ref kinds) = do
+reselectAttack resolving source controller legal (ReselectAttack.MkReselectAttack ref attacked) = do
   gs <- State.get
-  Foldable.traverse_ (Combat.reselectAttack kinds controller) (Slots.objectRefObjects legal resolving controller source gs ref)
+  let move = case attacked of
+        ReselectedAttack.Among kinds -> Just (Combat.reselectAttack kinds controller)
+        ReselectedAttack.ThatPlayer player -> case Slots.playerRefPlayers legal resolving source controller gs player of
+          [pid] -> Just (Combat.redirectAttack (AttackTarget.OfPlayer pid))
+          _ -> Nothing
+  Foldable.for_ move $ \each -> Foldable.traverse_ each (Slots.objectRefObjects legal resolving controller source gs ref)
 
 -- CR 509.3b's third producer, through Combat.switchBlockers, which owns the
 -- whole reassignment: General Jarkeld's hypothetical legality test over CR

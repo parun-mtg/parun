@@ -1549,7 +1549,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.RandomFirstPlayer players -> Foldable.elem chosen players
   Prompt.Type.RandomObject objects -> Foldable.elem chosen objects
   Prompt.Type.RandomStickerSheet slots -> Foldable.elem chosen slots
-  Prompt.Type.ChooseDieResult _ _ _ results -> toInteger chosen < toInteger (Foldable.length results)
+  Prompt.Type.ChooseDieResult _ _ _ _ results -> toInteger chosen < toInteger (Foldable.length results)
   Prompt.Type.ChooseCoinResult _ _ faces _ _ -> Foldable.elem chosen faces
   Prompt.Type.ChooseDiscard _ _ cards _ _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.Type.ChooseScry _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)
@@ -1568,7 +1568,8 @@ withinOffer prompt chosen = case prompt of
     CounterKindFor.EnteringWith _ -> Foldable.elem chosen kinds
     CounterKindFor.AnotherOn _ -> Foldable.elem chosen kinds
     CounterKindFor.PlacedOn _ -> Foldable.elem chosen kinds
-  Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
+    CounterKindFor.CopiedBy _ -> Foldable.elem chosen kinds
+  Prompt.Type.ChooseCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
   Prompt.Type.ChooseDamageSource _ _ _ objects -> Foldable.elem chosen objects
   Prompt.Type.ChooseCardInHand _ _ _ cards -> Foldable.elem chosen cards
   Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen
@@ -2726,6 +2727,7 @@ renderView gs asked viewIs =
                 AnnouncedChoice.MkSubtype subtype -> pure (Text.pack (show subtype))
                 AnnouncedChoice.MkNumber n -> pure (Text.pack (show n))
                 AnnouncedChoice.MkCard oid -> describeObject gs oid
+                AnnouncedChoice.MkPlayer picked -> Label.unwrap <$> labelOf picked
                 other -> pure (Text.pack (show other))
               pure [Label.unwrap chooser <> Text.pack verb <> what]
             shown logged = case LoggedEvent.event logged of
@@ -2735,7 +2737,7 @@ renderView gs asked viewIs =
               -- An open vote's ballots were each shown as they were cast.
               GameEvent.VoteFinished vote -> if VoteFinished.secret vote then traverse voted (Foldable.toList (VoteFinished.ballots vote)) else pure []
               -- A Killer Among Us's ruling: "<player> secretly chose
-              -- <subtype>" (or a number, or a permanent), then "<player> revealed
+              -- <subtype>" (or a number, a permanent or a player), then "<player> revealed
               -- <subtype>".
               GameEvent.ChoseSecretly c -> secretly " secretly chose " (ChoseSecretly.choice c)
               GameEvent.ChoiceRevealed c -> secretly " revealed " c

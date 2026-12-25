@@ -70,15 +70,18 @@
                             {
                               "type": "ReselectAttack",
                               "value": {
+                                "attacked": {
+                                  "type": "Among",
+                                  "value": [
+                                    "OfPlayer",
+                                    "OfPlaneswalker",
+                                    "OfBattle"
+                                  ]
+                                },
                                 "creature": {
                                   "type": "InSlot",
                                   "value": "creature"
-                                },
-                                "kinds": [
-                                  "OfPlayer",
-                                  "OfPlaneswalker",
-                                  "OfBattle"
-                                ]
+                                }
                               }
                             }
                           ],

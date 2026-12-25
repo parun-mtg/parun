@@ -782,9 +782,8 @@ phasePatternOffends replacement = case replacement of
 -- - A PerformerR naming an instruction no permanent carries out, which no
 --   event ever reaches: only an assembly, a connive and an explore name their
 --   performer.
--- - Unprinted: an explore rewritten other than by PerformFirst, on either
---   row. Rule 701.44a states no count, so Common.exploreOne explores once
---   whatever count a rewrite leaves.
+-- - Unprinted: an InstructionR naming an explore, which a permanent and not a
+--   player carries out (CR 701.44a).
 --
 -- Every printed row is Multiply 2, AddMore 1, Eligeth's DrawInstead on a scry,
 -- Pokey, the Scallywagg's RollD20Instead on a flip, Leader, Super-Genius's
@@ -794,9 +793,7 @@ phasePatternOffends replacement = case replacement of
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 instructionRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 instructionRowOffends replacement =
-  let rewriteOffends instruction rewrite =
-        (instruction == PlayerInstruction.Explore && not (performsFirst rewrite)) || rewriteMisfits instruction rewrite
-      rewriteMisfits instruction rewrite = case rewrite of
+  let rewriteOffends instruction rewrite = case rewrite of
         InstructionRewrite.DrawInstead -> instruction /= PlayerInstruction.Scry
         InstructionRewrite.RollD20Instead -> instruction /= PlayerInstruction.FlipCoin
         InstructionRewrite.PerformFirst first ->
@@ -815,15 +812,10 @@ instructionRowOffends replacement =
           Scaling.Exactly quantity -> case quantity of
             Quantity.Type.Literal n -> n <= 0
             _ -> True
-      performsFirst rewrite = case rewrite of
-        InstructionRewrite.PerformFirst _ -> True
-        InstructionRewrite.Scaled _ -> False
-        InstructionRewrite.DrawInstead -> False
-        InstructionRewrite.RollD20Instead -> False
-        InstructionRewrite.SetTo _ -> False
-        InstructionRewrite.ReturnSourceInstead -> False
    in case replacement of
-        ReplacementEffect.InstructionR row -> rewriteOffends (InstructionR.instruction row) (InstructionR.rewrite row)
+        ReplacementEffect.InstructionR row ->
+          InstructionR.instruction row == PlayerInstruction.Explore
+            || rewriteOffends (InstructionR.instruction row) (InstructionR.rewrite row)
         ReplacementEffect.PerformerR row ->
           Foldable.notElem (PerformerR.instruction row) [PlayerInstruction.Assemble, PlayerInstruction.Connive, PlayerInstruction.Explore]
             || rewriteOffends (PerformerR.instruction row) (PerformerR.rewrite row)
@@ -2095,7 +2087,7 @@ effectObjectRefs effect =
         Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref) -> read_ [ref]
         -- The kinds are a READ; the recipient goes through askingObjects once
         -- per kind, Exotic Pets' "either of those tokens".
-        Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []) <> [([ChosenAmong], ref)]
+        Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ ref) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []) <> [([ChosenAmong], ref)]
         -- BOTH sides, each a READ -- CR 122.5 takes no choice of WHICH objects the
         -- counters leave or land on, so this arm goes through the pure objectRefObjects
         -- and a chooser-shaped ref written on either side would name nothing. WHICH
@@ -4592,7 +4584,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any instructionRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: these cards printing an InstructionR are
     -- all swept.
-    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> Foldable.notElem y printers) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
+    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> Foldable.notElem y printers) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Topography Tracker", "Twinning Staff", "Twists and Turns"])) []
     Spec.assertEqWith s "every instruction row is one its funnel carries out" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, against Eligeth's and Krark's Thumb's real rows with
   -- one field changed, never a card file -- Eon Hub's posture below.
@@ -4628,7 +4620,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
     Spec.assertBool s (not (Foldable.null (rowsOf twists)) && not (Foldable.any instructionRowOffends (rowsOf twists))) "Twists and Turns' scry before an explore is accepted"
     Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.PerformFirst PlayerInstruction.Learn)) (rowsOf twists)) "while learning before an explore is rejected"
-    Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.Scaled (Scaling.Multiply 2))) (rowsOf twists)) "and so is exploring twice"
+    Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.Scaled (Scaling.Multiply 0))) (rowsOf twists)) "and so is exploring no times"
   Spec.it s "no card authors a player-scoped phase skip (#437)" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any phasePatternOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: with no PhaseR in the pool at all this
@@ -7012,6 +7004,8 @@ namesOneSeat player = case player of
   PlayerRef.InRole (PlayerRole.Holding _) -> True
   -- One seat -- the nearest on that side.
   PlayerRef.Neighbor _ -> True
+  -- A SET -- any number of players may have lost.
+  PlayerRef.LostTheGame -> False
   -- Several parts, so several seats.
   PlayerRef.Together _ -> False
 

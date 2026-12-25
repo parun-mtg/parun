@@ -21,7 +21,8 @@
 -- The printed carrier, and the stored Untap rows beside it: the rows a
 -- resolution leaves behind (Parun.Types.ActiveObjectProhibition, Wall of Stolen
 -- Identity's linked trigger), unioned in so the caller never learns which road
--- a prohibition took. The one-shot prohibitions stored on the victim
+-- a prohibition took, and beside those a stun counter an effect says can't be
+-- removed (CR 122.1d). The one-shot prohibitions stored on the victim
 -- (Object.doesNotUntapFor, written by Effect.DoesNotUntapNext, and
 -- Object.exertedBy, written by CR 508.1g's exert payment) are not gathered here
 -- and could not be: they are fields on the VICTIM rather than on anything the
@@ -34,6 +35,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Condition as Condition
+import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.Rewrite as Projection
@@ -42,6 +44,8 @@ import qualified Parun.Engine.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Engine.Vanguard as Vanguard
 import qualified Parun.Extra.Natural as Natural
+import qualified Parun.Types.CounterAct as CounterAct
+import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -141,8 +145,12 @@ gathered pcs candidates gs =
       fromCommandZone source
         | Vanguard.functionsFromCommandZone source gs = Foldable.concatMap (fromRestriction source []) (RuleAbilities.untapRestrictions (Projection.ruleAbilitiesOf source gs))
         | otherwise = []
+      -- Fear of Sleep Paralysis's rulings of 2024-09-20 with CR 122.1d: a stun
+      -- counter that can't be removed is an untap that can't happen (CR 614.17b).
+      -- docs/decisions/whether-a-permanent-whose-stun-counter-cant-be-removed-can-untap.md
+      stunned candidate = Projection.stunCounters candidate gs > 0 && CounterRestriction.prohibited CounterAct.Remove candidate CounterKind.Stun gs
    in (UntapHold.Forbidden, stored UntapScope.UntapStep <> heldWholeStep candidates gs)
-        : (UntapHold.Never, stored UntapScope.AnyUntap)
+        : (UntapHold.Never, stored UntapScope.AnyUntap <> Set.fromList (filter stunned candidates))
         : Foldable.concatMap (\source -> fromPermanent source <> fromGrant source) (Set.toList (GameState.battlefield gs))
           <> Foldable.concatMap fromCommandZone (Set.toList (GameState.command gs))
 
@@ -173,8 +181,9 @@ settle caps elective offered chosen =
    in Foldable.foldl' add kept (filter (\oid -> not (Set.member oid elective) && not (Set.member oid kept)) offered)
 
 -- CR 701.26b with CR 101.2: does an effect in force say `oid` can't become
--- untapped (UntapHold.Never: Blossombind, or a stored row's
--- UntapScope.AnyUntap)? Asked by Parun.Engine.Event's untap
--- funnel, so the untap step, Effect.Untap and CR 107.6's untap symbol all see it.
+-- untapped (UntapHold.Never: Blossombind, a stored row's
+-- UntapScope.AnyUntap, or a stun counter that can't be removed)? Asked by
+-- Parun.Engine.Event's untap funnel, so the untap step, Effect.Untap and CR
+-- 107.6's untap symbol all see it.
 cantBecomeUntapped :: ObjectId.ObjectId -> GameState.GameState -> Bool
 cantBecomeUntapped oid gs = Foldable.any (\(hold, named) -> hold == UntapHold.Never && Set.member oid named) (gathered (Projection.projectAll gs) [oid] gs)

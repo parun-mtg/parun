@@ -406,6 +406,7 @@ library
     Parun.Codec.BlockTriggerSpec
     Parun.Codec.Board
     Parun.Codec.BoardSpec
+    Parun.Codec.Bolster
     Parun.Codec.BoundMeasure
     Parun.Codec.BoundMeasureSpec
     Parun.Codec.BoundReading
@@ -724,6 +725,8 @@ library
     Parun.Codec.Counter
     Parun.Codec.Counterability
     Parun.Codec.CounterabilitySpec
+    Parun.Codec.CounterAct
+    Parun.Codec.CounterActSpec
     Parun.Codec.CounterCause
     Parun.Codec.CounterCauseSpec
     Parun.Codec.CounterChange
@@ -806,6 +809,8 @@ library
     Parun.Codec.Crown
     Parun.Codec.Crowned
     Parun.Codec.CrownedSpec
+    Parun.Codec.CrownHeld
+    Parun.Codec.CrownMoment
     Parun.Codec.CrownSpec
     Parun.Codec.Cycling
     Parun.Codec.CyclingSpec
@@ -1236,6 +1241,8 @@ library
     Parun.Codec.IfTakenSpec
     Parun.Codec.IgnoredAbility
     Parun.Codec.IgnoredAbilitySpec
+    Parun.Codec.IgnoredRoll
+    Parun.Codec.IgnoredRollSpec
     Parun.Codec.IllegalTarget
     Parun.Codec.IllegalTargetSpec
     Parun.Codec.Impending
@@ -1287,6 +1294,8 @@ library
     Parun.Codec.KeywordsAreSpec
     Parun.Codec.KeywordSpec
     Parun.Codec.KeywordTally
+    Parun.Codec.KindsPut
+    Parun.Codec.KindsPutSpec
     Parun.Codec.KindStep
     Parun.Codec.KindStepSpec
     Parun.Codec.Label
@@ -1384,6 +1393,8 @@ library
     Parun.Codec.LoopPoolSpec
     Parun.Codec.LoopTally
     Parun.Codec.LoopTallySpec
+    Parun.Codec.LosableDesignation
+    Parun.Codec.LosableDesignationSpec
     Parun.Codec.Loyalty
     Parun.Codec.LoyaltyClause
     Parun.Codec.LoyaltyClauseSpec
@@ -1955,6 +1966,8 @@ library
     Parun.Codec.RerollReachSpec
     Parun.Codec.ReselectAttack
     Parun.Codec.ReselectAttackSpec
+    Parun.Codec.ReselectedAttack
+    Parun.Codec.ReselectedAttackSpec
     Parun.Codec.RestartSignal
     Parun.Codec.RestartSignalSpec
     Parun.Codec.RestrictedAction
@@ -2839,6 +2852,7 @@ library
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Pile
     Parun.Oracle.Syntax.Pricing
+    Parun.Oracle.Syntax.Quotation
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Static
@@ -3135,6 +3149,7 @@ library
     Parun.Types.BlockStatus
     Parun.Types.BlockTrigger
     Parun.Types.Board
+    Parun.Types.Bolster
     Parun.Types.Bookkeeping
     Parun.Types.BoundMeasure
     Parun.Types.BoundReading
@@ -3320,6 +3335,7 @@ library
     Parun.Types.CountedDiscard
     Parun.Types.Counter
     Parun.Types.Counterability
+    Parun.Types.CounterAct
     Parun.Types.CounterCause
     Parun.Types.CounterChange
     Parun.Types.CounterClaim
@@ -3364,6 +3380,8 @@ library
     Parun.Types.CrewRole
     Parun.Types.Crown
     Parun.Types.Crowned
+    Parun.Types.CrownHeld
+    Parun.Types.CrownMoment
     Parun.Types.Cycling
     Parun.Types.DamageDirection
     Parun.Types.DamagedParty
@@ -3611,6 +3629,7 @@ library
     Parun.Types.HybridPhyrexian
     Parun.Types.IfTaken
     Parun.Types.IgnoredAbility
+    Parun.Types.IgnoredRoll
     Parun.Types.IllegalTarget
     Parun.Types.Impending
     Parun.Types.InherentTriggerSource
@@ -3641,6 +3660,7 @@ library
     Parun.Types.KeywordsAre
     Parun.Types.KeywordTally
     Parun.Types.KickerDecision
+    Parun.Types.KindsPut
     Parun.Types.KindStep
     Parun.Types.Label
     Parun.Types.LandAllowance
@@ -3696,6 +3716,7 @@ library
     Parun.Types.LoopPool
     Parun.Types.LoopTally
     Parun.Types.LoopTrail
+    Parun.Types.LosableDesignation
     Parun.Types.LossCause
     Parun.Types.Loyalty
     Parun.Types.LoyaltyClause
@@ -4044,6 +4065,7 @@ library
     Parun.Types.RequirementArity
     Parun.Types.RerollReach
     Parun.Types.ReselectAttack
+    Parun.Types.ReselectedAttack
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction

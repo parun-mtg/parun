@@ -1336,12 +1336,13 @@ taggedSupertypes :: Set.Set Supertype.Supertype
 taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 
 -- The subtypes a unit's ProductionTag.Subtype records of its source: the ones a
--- card asks about, Forsworn Paladin's Treasure and Bat Colony's Cave. Stamping
--- every subtype would change every unit a scenario names; a card asking about one
--- this leaves out fails Parun.FilterPositionLintSpec's "no card asks about mana
--- from a subtype the engine does not stamp".
+-- card asks about, Forsworn Paladin's Treasure, Bat Colony's Cave and Cataclysmic
+-- Prospecting's Desert. Stamping every subtype would change every unit a scenario
+-- names; a card asking about one this leaves out fails
+-- Parun.FilterPositionLintSpec's "no card asks about mana from a supertype,
+-- subtype or card type the engine does not stamp".
 taggedSubtypes :: Set.Set Subtype.Subtype
-taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Treasure]
+taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Desert, Subtype.Treasure]
 
 -- The card types a unit's ProductionTag.CardType records of its source: the ones
 -- a card asks about, Shadow the Hedgehog's artifact, Inga and Esika's creature

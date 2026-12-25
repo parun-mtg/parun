@@ -118,7 +118,6 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PastActivation as PastActivation
-import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Player as Player
@@ -243,7 +242,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- one -- except where the per-member quantity tallies what players did:
         -- CR 800.4i finds a departed player's actions, so that fold reads
         -- historyPlayersFor's roster instead, as does a count of the players a
-        -- filter of what happened admits. The departure/cr-800-4i scenarios
+        -- filter of what happened admits, or of those who have lost
+        -- (PlayerRef.LostTheGame). The departure/cr-800-4i scenarios
         -- (Daybreak Ranger's casts, Savage Gorger's life lost, Teysa's
         -- investigations, Blitzball's damage) are the proof.
         --
@@ -266,7 +266,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.Distinct _ -> False
                 Aggregation.MostSharing _ -> False
                 Aggregation.DistinctNames -> False
-          pids <- (if tallied then historyPlayersFor else playersFor) viewOf context gs ref
+          pids <- (if tallied || ref == PlayerRef.LostTheGame then historyPlayersFor else playersFor) viewOf context gs ref
           -- The predicate is baked PER CANDIDATE (see bakePerspective): CR 110.2's
           -- comparison is answered here, where the board is, and the match below is the
           -- same pure one every other scope makes.
@@ -515,6 +515,15 @@ wasMilled gs oid =
         GameEvent.Milled m -> Foldable.elem oid (Milled.cards m)
         _ -> False
    in Foldable.any (milled . LoggedEvent.event) (Turn.eventsThisTurn gs)
+
+-- CR 701.25a: did a surveil this turn put this incarnation where it is, a
+-- graveyard or wherever a replacement sent it?
+wasSurveilled :: GameState.GameState -> ObjectId.ObjectId -> Bool
+wasSurveilled gs oid =
+  let surveilled event = case event of
+        GameEvent.Moved m -> Moved.removal m == Just Removal.Surveil && Foldable.elem oid (Moved.arrivals m)
+        _ -> False
+   in Foldable.any (surveilled . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
 -- CR 701.9c / 109.3: does this count ask nothing of its members' characteristics,
 -- so that a member whose characteristics are undefined still answers it? A tally
@@ -1353,11 +1362,27 @@ snapshotView viewOf context gs shape event = case event of
   -- snapshot, so a Hero that has since stopped being one still attacked (the
   -- scenario avengers-assemble-draws-at-the-end-step-after-a-hero-attacked-and-stopped-being-one),
   -- controlled by the player who declared it, whom CR 508.1a requires to
-  -- control it then.
+  -- control it then, and attacking the player CR 508.1b announced, none for a
+  -- planeswalker or a battle (Ramses, Assassin Lord's ruling of 2022-09-09; the
+  -- ramses-assassin-lord-* scenarios).
+  --
+  -- Unprinted: a look-back asking its member IsAttacking,
+  -- IsAttackingPlaneswalker or IsAttackingBattle, which would read the live
+  -- combat; Parun.FilterPositionLintSpec's "CR 508.1b no card asks an attack
+  -- look-back what its member is attacking but a player" keeps it out of card
+  -- data.
   GameEvent.AttackerDeclared declared -> case shape of
     EventShape.AttackerDeclared _ ->
       fmap
-        (\view -> (asSnapshotted gs (AttackerDeclared.snapshot declared) view) {Filter.controller = Just (AttackerDeclared.attackingPlayer declared)})
+        ( \view ->
+            (asSnapshotted gs (AttackerDeclared.snapshot declared) view)
+              { Filter.controller = Just (AttackerDeclared.attackingPlayer declared),
+                Filter.attackingPlayer = case AttackerDeclared.target declared of
+                  AttackTarget.OfPlayer pid -> Just pid
+                  AttackTarget.OfPlaneswalker _ -> Nothing
+                  AttackTarget.OfBattle _ -> Nothing
+              }
+        )
         (orLastKnown viewOf gs (AttackerDeclared.attacker declared))
     EventShape.MovedBetween {} -> Nothing
     EventShape.MovedFrom {} -> Nothing
@@ -2093,13 +2118,15 @@ declaredBlockerThisCombat oid gs = Set.member oid (Combat.declaredBlockers (Turn
 hadToAttackThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hadToAttackThisCombat oid gs = Set.member oid (Combat.hadToAttack (TurnRegisters.combat (GameState.turn gs)))
 
--- CR 121.1, 701.17a, 608.2i: how this object left a library this turn. Only
--- a mill appends the event, so a surveil's or an explore's bin stays
--- out; only Event.drawCard stamps the tally, so a tutor stays out. The tally
--- is per player and in draw order, so its last entry is that player's latest.
+-- CR 121.1, 701.17a, 701.25a, 608.2i: how this object left a library this turn.
+-- Only a mill appends GameEvent.Milled and only a surveil stamps
+-- Removal.Surveil, so an explore's bin stays out; only Event.drawCard stamps the
+-- tally, so a tutor stays out. The tally is per player and in draw order, so its
+-- last entry is that player's latest.
 leftLibraryThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set LibraryDeparture.LibraryDeparture
 leftLibraryThisTurn oid gs =
   let milled = wasMilled gs oid
+      surveilled = wasSurveilled gs oid
       drawn = Foldable.any (Foldable.elem oid) (Turn.drawsThisTurn gs)
       drawnLast = Foldable.any (\draws -> Seq.lookup (Seq.length draws - 1) draws == Just oid) (Turn.drawsThisTurn gs)
    in Set.fromList
@@ -2112,6 +2139,7 @@ leftLibraryThisTurn oid gs =
                    [LibraryDeparture.Drawn]
                )
             <> (Monad.guard drawnLast *> [LibraryDeparture.LastDrawn])
+            <> (Monad.guard surveilled *> [LibraryDeparture.Surveilled])
         )
 
 -- CR 120.1 / 608.2i: was this object dealt damage this turn? Never
@@ -2148,11 +2176,11 @@ activatedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Bool
 activatedThisTurn oid gs = Foldable.any ((== oid) . ObjectSnapshot.object . PastActivation.source) (Turn.activationsThisTurn gs)
 
 -- CR 603.2 / 608.2i: what this object did this turn, off the log's
--- GameEvent.PermanentActed entries naming its id.
+-- entries naming its id (Game.permanentActOf).
 actedThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PermanentAction.PermanentAction
 actedThisTurn oid gs =
-  let actOf event = case event of
-        GameEvent.PermanentActed (PermanentActed.MkPermanentActed action actor _ _ _ _) | actor == oid -> Just action
+  let actOf event = case Game.permanentActOf event of
+        Just (action, actor) | actor == oid -> Just action
         _ -> Nothing
    in Set.fromList (Maybe.mapMaybe (actOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))
 

@@ -74,7 +74,8 @@ data AsCopy ability effect = MkAsCopy
     -- battlefield" (Clone), every graveyard for "any creature card in a
     -- graveyard" (Superior Spider-Man), all of exile for "a creature card in
     -- exile" (The Master, Formed Anew), the craft materials for "an exiled
-    -- creature card used to craft this Equipment" (Dinosaur Headdress).
+    -- creature card used to craft this Equipment" (Dinosaur Headdress), the
+    -- cards this entry exiled for "one of those cards" (The Mimeoplasm).
     among :: CopyDomain.CopyDomain,
     -- | CR 611.2a: how long the copy lasts (Vesuvan Shapeshifter's "until this
     -- creature is turned face down"), Nothing for a printing stating none.

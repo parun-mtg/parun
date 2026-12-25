@@ -339,19 +339,6 @@ wordSwapsOf src gs m = case m of
     _ -> []
   _ -> []
 
--- The object with what `left` leaves of each of its keywords, lent ones
--- included, every instance of one going together, and its printed words with it.
--- The last is a regression fence: no test takes a reworded evoke away by name.
-keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-keepingKeywords left pc =
-  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
-      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
-   in pc
-        { PC.keywords = rekeyed (+) (PC.keywords pc),
-          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
-          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
-        }
-
 -- A `keepingKeywords` that takes whole each keyword `taken` admits.
 unlessTaken :: (Keyword.Type.Keyword -> Bool) -> Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword
 unlessTaken taken keyword = if taken keyword then Nothing else Just keyword
@@ -872,7 +859,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- back, which is CR 613.7 and not this arm. Keyword.leftAfterLosing adds
         -- CR 702.22b's "bands with other" abilities to banding, and reads
         -- protection by its quality (CR 702.16h).
-        Modification.LoseKeyword k -> keepingKeywords (Keyword.leftAfterLosing k) pc
+        Modification.LoseKeyword k -> View.keepingKeywords (Keyword.leftAfterLosing k) pc
         -- CR 613.1f layer 6, scoped to CR 702.14a's generic term rather than to
         -- one written instance: every key whose family matches goes, so
         -- Hammerheim takes forestwalk and swampwalk off a Stalker Hag together.
@@ -882,11 +869,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Keyword.familyOf answers Nothing for a nullary keyword but trample, which
         -- the Just here keeps out: flying has no family, so no family removal reaches it.
         Modification.LoseKeywordFamily f ->
-          keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
+          View.keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
         -- CR 113.11: the object loses the keyword, as the two arms above take
         -- it, and `granting` adds it no more for as long as this applies.
         Modification.CantHaveKeyword d ->
-          (keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
+          (View.keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
         -- An absent half is not set at all (CR 613.4b's "and/or").
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) ->
           pc
@@ -2068,11 +2055,14 @@ departedDamageColors gs oid record =
 -- controller is the projected one, not its owner" in data/scenarios/aura
 -- proves.
 --
--- A key for every slot the map names, so a slot holding only a player, one
--- answered with no target (CR 601.2c's "up to"), or one CR 608.2b emptied
--- answers an EMPTY set and ControllerRelatesToBound and
--- Shares CreatureType Bound refuse there; only a slot nobody has answered yet
--- is absent, where they widen. slotObjects keeps only the slots naming an
+-- slotControllers holds a slot's player as themselves (Portal Manipulator's
+-- "their opponents").
+--
+-- A key for every slot the map names, so a slot answered with no target (CR
+-- 601.2c's "up to") or one CR 608.2b emptied answers an EMPTY set and
+-- ControllerRelatesToBound and Shares CreatureType Bound refuse there, the
+-- latter for a slot holding only a player too; only a slot nobody has answered
+-- yet is absent, where they widen. slotObjects keeps only the slots naming an
 -- object, its own doctrine. Measures only for a slot naming exactly ONE
 -- object: no printed comparison asks a group for one. All thunks: a filter
 -- naming none of the atoms forces no projection.
@@ -2103,7 +2093,7 @@ framedBySlots gs recipients context =
           Filter.slotPlayers = Binding.playersBySlot recipients,
           Filter.slotNames = over Filter.names,
           Filter.slotSplicedNames = fmap (foldMap (\oid -> Game.splicedNamesOf oid gs) . objectsOf) recipients,
-          Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
+          Filter.slotControllers = Map.unionWith Set.union (over (maybe Set.empty Set.singleton . Filter.controller)) (Binding.playersBySlot recipients),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
           -- CR 608.2h: beside the stack's objects, each stack object a slot
@@ -5491,6 +5481,7 @@ traitReads trait = case trait of
   Trait.CreatureType -> Set.singleton Subtypes
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
+  Trait.CardTypeSet -> Set.singleton Types
   -- Measure.ManaValue's reading, and for its reason.
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and a regression fence for its reason.

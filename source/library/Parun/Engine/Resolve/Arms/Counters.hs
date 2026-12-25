@@ -91,19 +91,20 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChooseQuality as ChooseQuality
-import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterKind as CounterKind
@@ -132,6 +133,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoopPool as LoopPool
@@ -160,7 +162,6 @@ import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
@@ -457,16 +458,38 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
 -- order, every choice made before any counter lands (CR 608.2d), so Exotic
 -- Pets' "either of those tokens" is chosen kind by kind, each prompt naming
 -- its kind. Then ONE CR 608.2f bracket, the PutCounters arm's.
+--
+-- KindsPut.OneChosen asks for one of the kinds, unasked at one; the pick is a
+-- counter to look at and not one to put, so a kind nothing can take is offered
+-- (CR 608.2d). KindsPut.MayEach offers each permanent, kind by kind, that kind
+-- or an alternative, whichever it can take, or none; a kind taken twice is one
+-- placement of the sum
+-- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md).
+-- The scenarios contractual-safeguard-*, aven-courier-* and bribe-taker-* prove
+-- them.
 putCounterOfEachKind :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
-putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) = do
+putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among put onlyLacking ref) = do
   gs <- State.get
-  let kinds = Set.toAscList $ case among of
+  let present = Set.toAscList $ case among of
         CounterKindsFrom.KindsOn objects -> foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects legal resolving controller source gs objects)
         CounterKindsFrom.KindsBound slot -> foldMap Map.keysSet (Binding.kindsOf slot (Slots.resolvingBindings resolving gs))
-  picks <- Traversable.for kinds $ \kind -> fmap ((,) kind) (Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref)
+      lacks kind target = not (onlyLacking && Foldable.elem kind (Common.objectKinds gs target))
+      each kind target = case put of
+        KindsPut.Every -> pure (Just (target, kind))
+        KindsPut.MayEach alternatives ->
+          fmap ((,) target)
+            <$> Game.mayChooseAmong (\decider who -> Prompt.ChooseCounterOrNone decider who Nothing target) controller (filter (\offered -> Common.takesAnyOf gs [offered] target) (ListUtils.nubOrd (kind : alternatives)))
+        KindsPut.OneChosen -> pure (Just (target, kind))
+  kinds <- case put of
+    KindsPut.Every -> pure present
+    KindsPut.MayEach _ -> pure present
+    KindsPut.OneChosen -> Foldable.toList <$> Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.CopiedBy source)) controller present
+  picks <- fmap Foldable.concat . Traversable.for kinds $ \kind -> do
+    targets <- Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref
+    Maybe.catMaybes <$> Traversable.for (filter (lacks kind) targets) (each kind)
   cause <- State.gets (Event.resolvingCounterCause controller)
-  Monad.unless (Foldable.all (Foldable.null . snd) picks) . Monad.void . Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
-    Map.fromListWith (Map.unionWith (+)) (Foldable.concatMap (\(kind, targets) -> fmap (\target -> (target, Map.singleton kind 1)) targets) picks)
+  Monad.unless (Foldable.null picks) . Monad.void . Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
+    Map.fromListWith (Map.unionWith (+)) (fmap (\(target, kind) -> (target, Map.singleton kind 1)) picks)
 
 -- CR 201.4 via CR 608.2c: the players the PlayerRef names each name a card,
 -- and the names are stamped on the SOURCE, each under its chooser, so a later
@@ -610,13 +633,8 @@ chooseQuality resolving source controller legal choice = do
       Foldable.for_ asked $ \chooser -> do
         chosen <- Event.chooseQuality quality chooser (Slots.resolvingAbilityName resolving gs) acquisition source
         Monad.unless (ChooseQuality.secret choice) (Event.announce chooser source chosen)
-        -- A Killer Among Us's ruling: a secret choice remembers its chooser, the one
-        -- player who may reveal it (CostComponent.RevealSecretChoice), and is shown
-        -- to them and whoever controls them (CR 724.4) alone.
-        Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret -> do
-          State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser chooser . Maybe.fromMaybe Map.empty) source)
-          recorded <- State.get
-          State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice chooser source secret) (Decide.privyTo chooser recorded))))
+        Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret ->
+          Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice chooser source secret)
 
 -- CR 400.11c: the resolving controller reveals a card they own from outside the
 -- game matching the filter and puts it into their hand -- Burning Wish.
@@ -674,7 +692,7 @@ removeCounters resolving source controller legal (RemoveCounters.MkRemoveCounter
       -- the count on the object, and an "all" written as a stale reading
       -- would otherwise bind more than it removed. Read BEFORE the removal,
       -- there being nothing left to count after it.
-      present target = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)
+      present target = Map.findWithDefault 0 kind (CounterRestriction.removable gs target)
       removing = filter ((> 0) . snd) asked
   Monad.unless (Foldable.null removing) (Event.simultaneously (Foldable.for_ removing (\(target, n) -> Event.removeCounters (Just controller) target kind n)))
   -- Bound even where nothing came off, which is the answer "that much"
@@ -893,7 +911,9 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
               -- printed spellings part, and rule 122.5's clause reads differently
               -- under each.
               --
-              -- `onFrom` drops the kinds rule 122.5's THIRD impossibility rules out
+              -- `onFrom` leaves out a kind that can't be removed from the first
+              -- object (CR 101.2; Fear of Sleep Paralysis's ruling of
+              -- 2024-09-20), and drops the kinds rule 122.5's THIRD impossibility rules out
               -- as well as the ones the first object does not have, so every
               -- spelling answers it in one place: a kind the destination refuses is
               -- not appropriate for this move, whether the card named it, the
@@ -1096,7 +1116,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                       -- Chosen's filter under a wording where declining is
                       -- itself legal -- there the answer had to fall back to a
                       -- kind, since rule 122.5 moves a counter wherever it can.
-                      Game.mayChooseAmong (\decider who -> Prompt.ChooseMovedCounterOrNone decider who from to) controller (Map.keys onFrom)
+                      Game.mayChooseAmong (\decider who -> Prompt.ChooseCounterOrNone decider who (Just from) to) controller (Map.keys onFrom)
                         >>= maybe (pure Map.empty) (\x -> move x 1)
         -- Rule 122.5's impossibilities above: THIS pair moves nothing and the
         -- others in the sweep are untouched, the rule's all-or-nothing being
@@ -1133,7 +1153,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
         -- make and is simply not offered.
         let others = NonEmpty.filter (\to -> to /= fromOne && Set.member to (GameState.battlefield gs)) candidates
             -- Rule 122.5's third impossibility, asked of one pair at a time.
-            takes kind to = not (CounterRestriction.prohibited to kind gs)
+            takes kind to = not (CounterRestriction.prohibited CounterAct.Put to kind gs)
          in if not (Set.member fromOne (GameState.battlefield gs))
               then pure Map.empty
               else case others of
@@ -1145,8 +1165,8 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                   -- answer is filtered below.
                   let onFrom =
                         Map.filterWithKey
-                          (\kind n -> n > 0 && Foldable.any (takes kind) others)
-                          (maybe Map.empty Object.counters (Game.lookupObject fromOne gs))
+                          (\kind _ -> Foldable.any (takes kind) others)
+                          (CounterRestriction.removable gs fromOne)
                       ofKind wanted = Map.restrictKeys onFrom (Set.singleton wanted)
                       question = case kinds of
                         MovedKinds.AnyNumber -> Just (MoveSpread.AnyNumber, onFrom)
@@ -1441,28 +1461,36 @@ proliferate resolving source controller legal targeted =
 -- Which of the offered kinds lose one is asked once, before either half
 -- runs (CR 608.2d), through the mixed removal prompt capped at one of each
 -- kind; the kinds it leaves get another. An answer outside the offer
--- removes nothing, that prompt's default.
+-- removes nothing, that prompt's default. CR 101.2 / 608.2d: a kind that can't
+-- be removed is not offered and gets another, and one that can be removed but
+-- not put is removed unasked. The scenarios
+-- clockspinning-can-t-remove-an-opponent-s-stun-counter-under-fear-of-sleep-paralysis
+-- and clockspinning-under-solemnity-removes-the-counter-unasked prove it.
 anotherOrRemoveOne :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [CounterKind.CounterKind Keyword.Keyword])] -> Game.Type.Game ()
 anotherOrRemoveOne source controller gs candidates = do
-  let offered =
+  let present =
         Map.fromList
           ( do
               (oid, kinds) <- candidates
               Monad.guard (not (Foldable.null kinds))
               pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
           )
+      losable = Map.mapWithKey (\oid kinds -> Map.intersection kinds (CounterRestriction.removable gs oid)) present
+      choosing wanted = Map.filter (not . Map.null) (Map.mapWithKey (\oid -> Map.filterWithKey (\kind _ -> Event.takes gs oid kind == wanted)) losable)
+      offered = choosing True
+      forced = Cost.flattenMixed (choosing False)
       owed = Foldable.sum (Cost.flattenMixed offered)
   removed <-
     if Map.null offered
-      then pure Map.empty
+      then pure forced
       else do
         answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
-        pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
+        pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty) <> forced)
   -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves. The puts
   -- first, so their CR 616.1 loops read the board before the removals.
   Event.simultaneously $ do
     let kept oid = Map.filterWithKey (\kind _ -> not (Map.member (oid, kind) removed))
-    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept offered))))
+    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept present))))
     Foldable.for_ (Map.keys removed) $ \(oid, kind) -> Event.removeCounters (Just controller) oid kind 1
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control
@@ -1473,8 +1501,8 @@ anotherOrRemoveOne source controller gs candidates = do
 -- Toughness is the PROJECTED value (CR 613.1g's layer 7); a creature the
 -- projection gives no toughness is dropped rather than sorted as zero, and the
 -- pool is swept before the counters land (CR 608.2h).
-bolster :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Quantity.Type.Quantity -> Game.Type.Game ()
-bolster resolving source controller legal quantity = do
+bolster :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bolster.Bolster -> Game.Type.Game ()
+bolster resolving source controller legal (Bolster.MkBolster quantity mSlot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1498,6 +1526,9 @@ bolster resolving source controller legal quantity = do
         -- replacements get their opportunity.
         Monad.when (n > 0) . Monad.void $
           Event.putCounters (CounterCause.ByEffect controller) bolstered CounterKind.PlusOnePlusOne (Integer.toNaturalSaturating n)
+        -- Bound off the CHOICE and not off the counters, blight's reason: a
+        -- creature whose counters a replacement kept off was chosen all the same.
+        Common.bindObjects resolving mSlot [bolstered]
 
 -- CR 701.46a: "adapt N" -- the source, a permanent with no +1/+1 counters on
 -- it, gets N of them; CR 609.4's "as though it had no +1/+1 counters on it"

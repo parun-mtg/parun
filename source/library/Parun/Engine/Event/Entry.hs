@@ -41,6 +41,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
@@ -106,6 +107,17 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
               Object.castInstance = castUsing *> Object.castInstance obj
             }
      in gs {GameState.objects = Map.insert oid settled (GameState.objects gs)}
+
+-- CR 607.5: the abilities a permanent entering as a copy acquires aren't linked
+-- to what its own as-enters exile took before the copy was made (The Mimeoplasm
+-- entering as Sutured Ghoul, or as another The Mimeoplasm). Those links alone:
+-- CR 607.2q links the cards exiled to pay for a spell to whatever the permanent
+-- it becomes has. The scenarios
+-- copy/cr-607-5-the-mimeoplasm-entering-as-* prove it.
+unlinkEntryExiles :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+unlinkEntryExiles oid gs =
+  let its link = ExileLink.source link == oid && ExileLink.ability link == Just Binding.entryExileLink
+   in gs {GameState.exiledWith = Map.filter (not . its) (GameState.exiledWith gs)}
 
 -- CR 303.4f for an object that is an Aura only once its entry loop has run --
 -- Copy Enchantment entering as a copy of Unholy Strength (CR 707.5, 614.12a) --

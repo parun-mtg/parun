@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Undesignate as Undesignate
 
@@ -20,9 +21,9 @@ spec s = Spec.describe s "Parun.Codec.Undesignate" $ do
       s
       Undesignate.codec
       ( Undesignate.MkUndesignate
-          { Undesignate.designation = Designation.Prepared,
+          { Undesignate.designation = LosableDesignation.Mark Designation.Prepared,
             Undesignate.ref = ObjectRef.EachMatching (Filter.HasCardType CardType.Creature)
           }
       )
-      " {\"designation\":\"Prepared\",\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
+      " {\"designation\":{\"type\":\"Mark\",\"value\":\"Prepared\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s Undesignate.codec

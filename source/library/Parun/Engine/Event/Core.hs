@@ -122,6 +122,7 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
@@ -823,7 +824,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       | Just from <- diverting,
         ProposedEvent.WouldEnter oid <- event,
         Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
-          let redirects = snd (Step.freshCandidates here gathered gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
+          let redirects = snd (Step.freshCandidates here gathered gs batch Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue (redirected, shuffles) = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
@@ -836,7 +837,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
+                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered batch Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
                       continue (redirected, shuffles)
                   | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
@@ -1012,7 +1013,8 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   --
   -- CR 615.10's floor is read off the same pair: what the row let through
   -- counts against it for the rest of the batch (Replacement.floorLeft).
-  let applied1 = Step.spentWith candidate applied
+  after <- State.get
+  let applied1 = Step.spentUnlessCopied gs after candidate event applied
       prevented1 =
         prevented
           <> ( Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome),
@@ -1150,7 +1152,7 @@ apply settle batch applied batchPrevented candidate event =
         made <- Copy.becomeCopyAs batch candidate asCopy oid
         case made of
           Nothing -> pure (Just event)
-          Just (_, heldCounters) -> do
+          Just (copied, heldCounters) -> do
             State.modify' (Entry.unlinkLostPayments oid)
             -- CR 614.1d, inside the same sentence: Vesuva enters TAPPED as a
             -- copy. On this branch alone -- a declined copy is a Vesuva that
@@ -1182,16 +1184,24 @@ apply settle batch applied batchPrevented candidate event =
             --
             -- Only the clauses that applied: becomeCopyAs judged CR 707.9f's
             -- conditions (Spark Double).
+            --
+            -- The amount may name the object copied (Binding.copiedObject), as
+            -- a clause's condition may: The Mimeoplasm's "the power of the
+            -- other card" is its exiled pile less that one.
             Counters.takeBackCopyException oid
+            let framing = candidate {ReplacementCandidate.slots = Map.insert Binding.copiedObject (Set.singleton (Recipient.ToObject copied)) (ReplacementCandidate.slots candidate)}
             Foldable.for_ heldCounters $ \withCounters -> do
               gs2 <- State.get
               let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs2
-                  context = Replacement.candidateContext gs2 candidate
+                  context = Replacement.candidateContext gs2 framing
                   announcedX = Game.announcedXOf oid gs2
               Foldable.for_ (Map.toList (WithCounters.counters withCounters)) $ \(kind, quantity) ->
                 case Quantity.evaluate viewOf context (Projection.boardAsEntering gs2) oid (Quantity.substituteAnnouncedX announcedX quantity) of
                   Nothing -> pure () -- unevaluable quantity: no counters, the WithCounters arm's posture
                   Just n -> Counters.addCopyExceptionCounters oid kind (Integer.toNaturalSaturating n)
+            -- CR 607.5, once this ability has read its own pile above.
+            Monad.when (AsCopy.recipient asCopy == CopyRecipient.ThisObject) $
+              State.modify' (Entry.unlinkEntryExiles oid)
             -- CR 107.3j over CR 107.3m: every ability the copy supplied defines
             -- no X, so the announced X stops here, once the exception above has
             -- read it (Altered Ego's ruling). A later copy effect's exception
@@ -1275,8 +1285,8 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- Written to ObjectChoices.players, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChoosePlayer.
-      EntryRewrite.ChoosePlayer ordinal relation -> do
-        Choice.choosePlayerAs candidate ordinal relation oid
+      EntryRewrite.ChoosePlayer ordinal relation secret -> do
+        Choice.choosePlayerAs candidate ordinal relation secret oid
         pure (Just event)
       -- CR 614.1c with CR 201.4: Null Chamber's as-enters name choices. Unlike
       -- the two arms above, this one has to settle WHO is asked before it can
@@ -1883,7 +1893,7 @@ apply settle batch applied batchPrevented candidate event =
       -- `kinds` and `each` are what each card exiled buys -- one counter kind per
       -- card, the controller's choice where there are several (CR 614.1c),
       -- placed through addEnteringCounters for CR 614.16's reason.
-      EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard filter_ scope count orGraveyard kinds each) -> do
+      EntryRewrite.ExileFromGraveyard exile@(ExileFromGraveyard.MkExileFromGraveyard filter_ scope count orGraveyard kinds each) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1897,16 +1907,10 @@ apply settle batch applied batchPrevented candidate event =
             -- OrTapped's reveal reason: an entry replacement applied before this
             -- one can have moved a card (CR 614.13).
             let offered = Replacement.graveyardCandidates controller scope filter_ gs
-                viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
-                context = Replacement.candidateContext gs candidate
-                announcedX = Game.announcedXOf oid gs
-                amount quantity = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs) oid (Quantity.substituteAnnouncedX announcedX quantity))
+                amount = Replacement.entryExileAmount gs candidate oid
             -- CR 614.1a: "If you can't" is too few candidates for the count, so
             -- nothing is exiled and the entry is unmade.
-            let cannot = case count of
-                  HowMany.Exactly q -> orGraveyard && Natural.length offered < amount q
-                  HowMany.UpTo _ -> False
-            if cannot
+            if orGraveyard && Replacement.tooFewToExile gs candidate oid controller exile
               then pure Nothing
               else do
                 -- One card is asked through Game.chooseAmong: with no candidate
@@ -2652,14 +2656,22 @@ apply settle batch applied batchPrevented candidate event =
       -- first, and declining applies none of it. NEVER ELIDED, not even for a
       -- permanent already entering tapped:
       -- docs/decisions/if-you-do-after-entering-tapped-asks-what-was-chosen.md.
+      -- But an exile of more cards than there are is no option (CR 608.2d; The
+      -- Mimeoplasm, 2011-09-22 ruling: "You can't choose to exile just one
+      -- creature card"), so it is declined unasked.
       EntryRewrite.InOrder optional rewrites -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
+        let impossible controller member = case member of
+              EntryRewrite.ExileFromGraveyard exile -> Replacement.tooFewToExile gs candidate oid controller exile
+              _ -> False
         answer <- case (optional, Projection.controllerOf oid gs) of
           (False, _) -> pure OptionalDecision.Exercises
           -- Unreachable, and defensive for the reason riot's arm gives above.
           (True, Nothing) -> pure OptionalDecision.Declines
-          (True, Just controller) -> Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor controller gs) controller (ReplacementCandidate.source candidate))
+          (True, Just controller)
+            | Foldable.any (impossible controller) rewrites -> pure OptionalDecision.Declines
+            | otherwise -> Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor controller gs) controller (ReplacementCandidate.source candidate))
         case answer of
           OptionalDecision.Declines -> pure (Just event)
           OptionalDecision.Exercises ->
@@ -3751,19 +3763,20 @@ apply settle batch applied batchPrevented candidate event =
     -- Unreachable: `applies` admits InstructionR only against an instruction.
     (ReplacementEffect.InstructionR {}, _) -> pure (Just event)
     -- CR 706.1 / 614.1a: Pixie Guide's "instead roll that many dice plus one and
-    -- ignore the lowest roll". The event is left STANDING with one more die and
+    -- ignore the lowest roll", and Ichor Elixir's "ignore one" of planar dice.
+    -- The event is left STANDING with one more die and
     -- one more ignore rather than cancelled, the InstructionR arm above for its
     -- reason: CR 616.2's next iteration re-collects against it, so a second such
     -- row adds a second die and a second ignore -- and CR 614.5 is what keeps
     -- THIS row off the modified event it just made.
     --
     -- WHICH roll is ignored is not decided here. The rewrite says how many dice
-    -- the instruction throws and how many of the lowest go, and
+    -- the instruction throws and how many go, and
     -- Resolve.Effect.throwSettled throws them all before Parun.Engine.Dice.ignoreLowest
-    -- takes any -- the order CR 706.6 requires, since the lowest roll is not
-    -- known until every die has come up.
+    -- takes any -- the order CR 706.6 requires, since neither the lowest roll
+    -- nor the one its roller would drop is known until every die has come up.
     (ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ rewrite), ProposedEvent.WouldThrow throw) -> case rewrite of
-      DieRollRewrite.ExtraIgnoringLowest -> do
+      DieRollRewrite.ExtraIgnoring _ -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         pure
           ( Just
@@ -4320,13 +4333,13 @@ apply settle batch applied batchPrevented candidate event =
     -- Shinryu, Transcendent Rival's "choose an opponent", the entry arm's
     -- process.
     (ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.ChoosePlayer relation)), ProposedEvent.WouldTransform oid) -> do
-      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation False oid
       pure (Just event)
     -- Unreachable: `applies` admits TransformR only against WouldTransform.
     (ReplacementEffect.TransformR {}, _) -> pure (Just event)
     -- Bow to My Command's "choose an opponent", the transform arm's process.
     (ReplacementEffect.SetInMotionR relation, ProposedEvent.WouldSetInMotion oid) -> do
-      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation False oid
       pure (Just event)
     -- Unreachable: `applies` admits SetInMotionR only against WouldSetInMotion.
     (ReplacementEffect.SetInMotionR {}, _) -> pure (Just event)
@@ -4529,7 +4542,7 @@ putSharesTogether totalAtMost placements = do
   resolved <- Traversable.for placements $ \(oid, asked) -> do
     gs <- State.gets Game.eventBoard
     let split = fmap (Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs)) asked
-        allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited oid kind gs)) . snd) split)
+        allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put oid kind gs)) . snd) split)
     settled <- if Map.null allowed then pure Nothing else resolveCounters oid allowed
     pure (oid, fmap fst split, settled)
   board <- State.get
@@ -6474,9 +6487,9 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         Moved.sightLeaving = sightLeaving,
                         Moved.seenArriving = seenArriving,
                         Moved.causedBy = causer,
-                        -- CR 701.8a / 701.21a / 614.6: wherever a replacement
+                        -- CR 701.8a / 701.21a / 701.25a / 614.6: wherever a replacement
                         -- sends it (Rest in Peace's ruling of 2018-03-16).
-                        Moved.removal = if fromZone == Zone.Battlefield then fmap snd (Foldable.find ((== oid) . fst) removing_) else Nothing,
+                        Moved.removal = fmap snd (Foldable.find ((== oid) . fst) removing_),
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay,
                         -- CR 110.2a / 608.3a / 116.2a: runEntry's putter
@@ -6727,10 +6740,11 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
         -- sacrificed.
         Zone.Ante -> pure []
 
--- CR 701.8a / 701.21a: run `move`, the graveyard move of `oid`'s destruction
--- or sacrifice, under Scratch.removing, which Moved.removal records.
--- Parun.Engine.Event.Destruction.destroyIn, Parun.Engine.Sba's CR 704.5g/h
--- move and sacrificeIn are the callers.
+-- CR 701.8a / 701.21a / 701.25a: run `move`, the graveyard move of `oid`'s
+-- destruction, sacrifice or surveil, under Scratch.removing, which
+-- Moved.removal records. Parun.Engine.Event.Destruction.destroyIn,
+-- Parun.Engine.Sba's CR 704.5g/h move, sacrificeIn and
+-- Parun.Engine.Resolve.Common.applySurveil are the callers.
 removing :: Removal.Removal -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
 removing removal oid move = do
   let setRemoving x g = g {GameState.scratch = (GameState.scratch g) {Scratch.removing = x}}
@@ -6746,13 +6760,12 @@ removing removal oid move = do
 -- `loop` from inside runEntry's span, once CR 616.1a-d's entry rewrites have
 -- applied, so the redirect's filter reads the object as it will exist on the
 -- battlefield (CR 614.12), a copy and its entry controller included. `batch` is
--- runEntry's and `sources` the board `loop` gathers the entry's rows from; the
--- subject joins `batch`, since it is not yet there to offer its own
--- rows (Containment Priest's ruling of 2021-03-19). The Bool is CR 701.24's
--- shuffle, as resolveZoneChange reports it.
+-- runEntry's and `sources` the board `loop` gathers the entry's rows from, the
+-- subject's own among them (Replacement.matchesPrinted). The Bool is CR
+-- 701.24's shuffle, as resolveZoneChange reports it.
 divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Bool)
 divertEntry sources batch from oid = do
-  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources (Set.insert oid batch) Map.empty Set.empty (Mint.enteringFrom from oid)
+  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources batch Map.empty Set.empty (Mint.enteringFrom from oid)
   pure (redirected, shuffles)
 
 -- CR 121.2 / 614.11a: `n` individual draws by `pid`, with `settle` run after

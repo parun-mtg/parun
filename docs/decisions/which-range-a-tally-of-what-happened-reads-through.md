@@ -14,7 +14,9 @@
   (2024-02-02). None speaks to a limited range.
 - **Decision**: (a) the range as the tally is read. A seat emptied this turn is
   judged by where it stood, CR 801.7a's reading; a player who left in an earlier
-  turn is in nobody's range, so Feast on the Fallen does not see them. (b) The
+  turn is in nobody's range, so Feast on the Fallen does not see them, and
+  Rampant Frogantua, which counts the players who have lost, sees one only for
+  the turn they lost in. (b) The
   cut asks only about the player the tally names: "an opponent who was dealt
   damage" is information about that opponent, so an in-range opponent counts
   whoever dealt it, and "dealt damage by two or more creatures"
@@ -27,6 +29,7 @@
   CR 801.7's wording for a trigger event, and CR 801.11 does not repeat it.
 - **Site**: `Parun.Engine.Count.historyPlayersFor` and `historyViews`; scenarios
   `feast-on-the-fallen-does-not-see-a-seat-emptied-last-turn-under-a-range`,
+  `cr-801-11-rampant-frogantua-counts-only-losses-within-range`,
   `furious-spinesplitter-counts-damage-from-a-source-outside-range` and
   `cr-801-11-inferno-trap-counts-creatures-outside-the-range-that-dealt-its-controller-damage`.
 - **Issue**: #5878, #15572.

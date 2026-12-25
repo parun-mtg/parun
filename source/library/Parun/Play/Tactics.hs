@@ -28,6 +28,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Modal as Modal
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection.View
+import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Play.Polarity as Polarity
@@ -49,6 +50,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PrintedReplacement as PrintedReplacement
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -88,7 +90,7 @@ judged asked =
           Prompt.ChooseBlight _ _ _ candidates -> Just (Foldable.minimumBy (Ord.comparing (worthOf gs)) candidates)
           Prompt.ChooseBolster _ _ _ candidates -> Just (dearest candidates gs)
           Prompt.ChooseLegend _ _ candidates _ -> Just (dearest candidates gs)
-          Prompt.ChooseCopyTarget _ _ _ candidates -> Just (fmap (\some -> dearest some gs) (NonEmpty.nonEmpty candidates))
+          Prompt.ChooseCopyTarget _ _ copier candidates -> Just (fmap (\some -> dearest some gs) (NonEmpty.nonEmpty (ending copier candidates gs)))
           Prompt.ChooseCardInGraveyard _ pid _ candidates _ -> Just (prized pid candidates gs)
           Prompt.ChooseCardFromAmong _ pid _ candidates -> Just (prized pid candidates gs)
           Prompt.Search _ pid cards most -> Just (List.genericTake most (reverse (leastWanted pid cards gs)))
@@ -326,6 +328,15 @@ cheapest count candidates gs = Set.fromList (List.genericTake count (List.sortOn
 -- | The permanent worth most.
 dearest :: NonEmpty.NonEmpty ObjectId.ObjectId -> GameState.GameState -> ObjectId.ObjectId
 dearest candidates gs = Foldable.maximumBy (Ord.comparing (worthOf gs)) candidates
+
+-- | The objects of those offered that `copier` would copy: once it is a copy,
+-- none whose own copy ability would ask again (CR 707.5), since two that offer
+-- each other (Mirror Image and Mocking Doppelganger) would never end.
+ending :: ObjectId.ObjectId -> [ObjectId.ObjectId] -> GameState.GameState -> [ObjectId.ObjectId]
+ending copier candidates gs =
+  let asks = Foldable.any (Replacement.copiesSubject . PrintedReplacement.effect) . PC.replacementEffects . flip Projection.View.copiableCharacteristics gs
+      copied = Maybe.isJust (Game.lookupLayerOne copier gs >>= Game.copyStampOf)
+   in if copied then filter (not . asks) candidates else candidates
 
 -- | The permanent worth least, of those worth alike a tapped one before an
 -- untapped one and `source`, whose own effect asks, last.

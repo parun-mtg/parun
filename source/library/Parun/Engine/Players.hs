@@ -414,6 +414,9 @@ namedUncut given gs ref =
         -- effect applies; one found outside the 'roster' is nobody (CR 801.10,
         -- docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).
         PlayerRef.Neighbor neighbor -> fmap pure (Monad.mfilter (\x -> Foldable.elem x (roster given)) (you >>= Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor))
+        -- CR 104.3 / 104.5: off the 'roster', so nobody but where a count reads
+        -- the seats that began the game (Count.historyPlayersFor).
+        PlayerRef.LostTheGame -> Just (filter (\x -> Game.hasLost x gs) (roster given))
         -- Every part's players in turn, a player two parts name named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
         -- ruling). Unanswered only where no part answers.

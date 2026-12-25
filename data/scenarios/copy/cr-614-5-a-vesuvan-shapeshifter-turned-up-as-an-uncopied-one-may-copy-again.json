@@ -1,0 +1,39 @@
+{
+  "description": "CR 614.5 / 708.11 a Vesuvan Shapeshifter turned face up as a copy of an uncopied one may copy again",
+  "note": "Cast face down for {3} and turned face up for its morph cost, the second Shapeshifter becomes a copy of the first, whose \"as this creature is turned face up\" ability is then its own and is applied too (CR 708.11), so it goes on to be the Hill Giant: 4/4 under Glorious Anthem. An engine calling the copied ability spent leaves a 1/1 Shapeshifter.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Glorious Anthem"},
+          {"card": "Vesuvan Shapeshifter", "label": "first"},
+          {"card": "Hill Giant", "label": "giant"},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true}
+        ],
+        "hand": [
+          {"card": "Vesuvan Shapeshifter", "label": "second"}
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$second", "faceDown": true, "mana": ["Island", "Island#2", "Island#3", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "TurnFaceUp Vesuvan Shapeshifter#2", "mana": ["Island#4", "Island#5"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": "$first"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": "$giant"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Vesuvan Shapeshifter#2", "names": ["Hill Giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Vesuvan Shapeshifter#2", "power": 4, "toughness": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "$first", "names": ["Vesuvan Shapeshifter"]}}}
+  ]
+}

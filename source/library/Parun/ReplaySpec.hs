@@ -393,7 +393,7 @@ combatReplaySpec s =
         -- One prompt, one Response constructor per CounterKindFor: a move's
         -- answer does not replay into an entry's choice, nor the other way.
         Spec.it s "ChooseCounterKind records and replays each purpose, and rejects the other's answer" $ do
-          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid)]
+          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid), ("CopiedBy", CounterKindFor.CopiedBy oid)]
               prompt for = Prompt.ChooseCounterKind decider S.alice for (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
           Foldable.for_ purposes $ \(name, for) ->
             Foldable.for_ purposes $ \(otherName, other) ->
@@ -1114,7 +1114,7 @@ combatReplaySpec s =
         -- results may compare equal, which is why it is a position and not the
         -- number itself.
         Spec.it s "ChooseDieResult round-trips through the transcript" $ do
-          let p = Prompt.ChooseDieResult decider S.alice (Just oid) ((5, S.alice, [], []) :| [(2, S.alice, [], [])])
+          let p = Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])])
           Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "choosing the first round trips" (Replay.decode p (Replay.encode p 0)) (Just 0)
         -- Discriminating: fails if ChooseDieResult reuses ChoseDelayedTriggerEvent
@@ -1125,10 +1125,10 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "mismatch"
-            (Replay.decode (Prompt.ChooseDieResult decider S.alice (Just oid) ((5, S.alice, [], []) :| [(2, S.alice, [], [])])) (Response.ChoseDelayedTriggerEvent 1))
+            (Replay.decode (Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])])) (Response.ChoseDelayedTriggerEvent 1))
             Nothing
         Spec.it s "a short die-result transcript takes the first die rolled" $
-          Spec.assertEqWith s "the head" (Replay.defaultAnswer (Prompt.ChooseDieResult decider S.alice (Just oid) ((5, S.alice, [], []) :| [(2, S.alice, [], [])]))) 0
+          Spec.assertEqWith s "the head" (Replay.defaultAnswer (Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])]))) 0
         -- The assertion that fails if RollDie reuses Response.ChoseX rather than
         -- getting its own constructor: both carry one Natural, so the types
         -- would not object, and a player's ANNOUNCED X replaying as a die roll
@@ -1856,21 +1856,25 @@ combatReplaySpec s =
         -- CR 122.5 once more, for "up to one": the answer is a kind OR none, so a
         -- transcript has to carry the declining half that a move's ChooseCounterKind
         -- cannot say.
-        Spec.it s "ChooseMovedCounterOrNone round-trips through the transcript" $ do
+        Spec.it s "ChooseCounterOrNone round-trips through the transcript" $ do
           let a = CounterKind.PlusOnePlusOne
               b = CounterKind.Shield
-              p = Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) (a :| [b])
+              p = Prompt.ChooseCounterOrNone decider S.alice (Just oid) (ObjectId.MkObjectId 9) (a :| [b])
           Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           -- Discriminating: a decode that ignored the response would answer the
           -- case above whatever was encoded.
           Spec.assertEqWith s "and so does choosing the second" (Replay.decode p (Replay.encode p (Just b))) (Just (Just b))
+          let put = Prompt.ChooseCounterOrNone decider S.alice Nothing oid (a :| [b])
+          Spec.assertEqWith s "a placement's round trips" (Replay.decode put (Replay.encode put (Just b))) (Just (Just b))
+          Spec.assertEqWith s "a move's answer is not a placement's" (Replay.decode put (Replay.encode p (Just b))) Nothing
+          Spec.assertEqWith s "a placement's answer is not a move's" (Replay.decode p (Replay.encode put (Just b))) Nothing
         Spec.it s "a short up-to-one transcript moves nothing" $
           -- CR 122.5: "up to one" includes none, so the quiet answer is always
           -- legal and leaves the board where a short transcript found it.
           Spec.assertEqWith
             s
             "declining"
-            (Replay.defaultAnswer (Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])))
+            (Replay.defaultAnswer (Prompt.ChooseCounterOrNone decider S.alice (Just oid) (ObjectId.MkObjectId 9) (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])))
             Nothing
         -- CR 701.68a: which creature a blighting player put the counters on is a
         -- decision, so it has to survive a transcript like any other.

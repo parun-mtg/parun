@@ -63,6 +63,7 @@ import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Sacrifice as Sacrifice
+import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
@@ -270,6 +271,17 @@ victims cs =
         [s] | Sacrifice.count s == ObjectCount.Exactly (CostAmount.Fixed 1) -> nouns (typed (Sacrifice.whichPermanents s))
         _ -> []
 
+-- | What a cost naming the object that grants its ability leaves "it" to name:
+-- "Unattach Shuriken", or "Sacrifice Ninja's Kunai", known after as it last
+-- existed (CR 608.2h).
+granterNamed :: [Component] -> Maybe SlotName.SlotName
+granterNamed cs =
+  let named c = case c of
+        CostComponent.Sacrifice s | Filter.IsBound _ <- Sacrifice.whichPermanents s -> Just Target.sacrificedSlot
+        CostComponent.Unattach (Filter.IsBound slot) -> Just slot
+        _ -> Nothing
+   in Maybe.listToMaybe (Maybe.mapMaybe named cs)
+
 -- | A cost paid as an ability resolves: "pay {2}", "discard a card".
 resolving :: Grammar (Cost.Type.Cost Keyword.Keyword)
 resolving =
@@ -363,6 +375,13 @@ component =
       sacrificed c = case c of
         CostComponent.Sacrifice s | ObjectCount.Exactly n <- Sacrifice.count s, sacrifice (n, Sacrifice.whichPermanents s) == c -> Just (n, Noun.conjunction (filter (/= Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (Sacrifice.whichPermanents s))))
         _ -> Nothing
+      sacrificedOwn c = case c of
+        CostComponent.Sacrifice s
+          | ObjectCount.Exactly n <- Sacrifice.count s,
+            sacrifice (n, Sacrifice.whichPermanents s) == c,
+            Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (Sacrifice.whichPermanents s)) ->
+              Just (n, Noun.conjunction (Noun.conjuncts (Sacrifice.whichPermanents s)))
+        _ -> Nothing
       one :: Grammar (CostAmount.CostAmount, Noun.Conjunct)
       one = lone Noun.Permanent ""
       -- One object of a description or several, with the words after each.
@@ -420,6 +439,7 @@ component =
                   _ -> Nothing
               )
               (Grammar.before "Remove " (Grammar.after (quantified (Number.counted (named <> " counter") (named <> " counters"))) (" from " <> Reference.self)))
+      granted slot = CostComponent.Sacrifice Sacrifice.MkSacrifice {Sacrifice.count = ObjectCount.Exactly (CostAmount.Fixed 1), Sacrifice.whichPermanents = Filter.IsBound slot, Sacrifice.differentIn = Set.empty}
       -- Braid of Fire's cumulative upkeep.
       types = ManaType.Colorless : fmap ManaType.Colored [minBound .. maxBound :: Color.Color]
       producing, giving :: Grammar Component
@@ -433,6 +453,8 @@ component =
             Grammar.exactly "Put a card from your hand on top of your library" topping,
             Grammar.exactly "{Q}" CostComponent.UntapThis,
             Grammar.exactly ("Sacrifice " <> Reference.self) CostComponent.SacrificeThis,
+            Grammar.before "Sacrifice " (Grammar.embed granted (\c -> case c of CostComponent.Sacrifice s | Filter.IsBound slot <- Sacrifice.whichPermanents s -> Just slot; _ -> Nothing) Reference.granting),
+            Grammar.before "Unattach " (Grammar.embed (CostComponent.Unattach . Filter.IsBound) (\c -> case c of CostComponent.Unattach (Filter.IsBound slot) -> Just slot; _ -> Nothing) Reference.granting),
             Grammar.embed CostComponent.PayLife (\c -> case c of CostComponent.PayLife a -> Just a; _ -> Nothing) (Grammar.before "Pay " (Grammar.after amount " life")),
             Grammar.embed CostComponent.PayEnergy (\c -> case c of CostComponent.PayEnergy a -> Just a; _ -> Nothing) (Grammar.before "Pay " energy),
             Grammar.embed (discarding CardSelection.ByChoice) discarded (Grammar.before "Discard " (numbered Noun.Card "")),
@@ -441,6 +463,9 @@ component =
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
             Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Grammar.heard (Grammar.after one " of their choice")])),
+            -- Written only, for a description whose "you control" was printed
+            -- (Ruthless Technomancer).
+            Grammar.partial (const Nothing) sacrificedOwn (Grammar.before "Sacrifice " (numbered Noun.Permanent "")),
             Grammar.exactly ("Exile " <> Reference.self) (leaving Zone.Battlefield),
             Grammar.exactly ("Exile " <> Reference.self <> " from your graveyard") (leaving Zone.Graveyard),
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),

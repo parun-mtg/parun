@@ -124,7 +124,7 @@ codec =
       <*> Fields.defaulted "grantedAlternativeCosts" [] (Common.list AlternativeCost.codec) PC.grantedAlternativeCosts
       <*> Fields.defaulted "grantedSpendManaAsThough" [] (Common.list SpendManaAsThough.codec) PC.grantedSpendManaAsThough
       <*> Fields.defaulted "halves" Nothing (Common.maybe Card.codec) PC.halves
-      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec (GrantedAbility.codec Card.codec))) PC.exceptions
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Common.integer (GrantedAbility.codec Card.codec))) PC.exceptions
       <*> Fields.defaulted "mergedDonors" [] (Common.list codec) PC.mergedDonors
       <*> Fields.defaulted "prepare" Nothing (Common.maybe (Face.codec Card.codec)) PC.prepare
       <*> Fields.defaulted "alternativeSpell" Nothing (Common.maybe (Face.codec Card.codec)) PC.alternativeSpell

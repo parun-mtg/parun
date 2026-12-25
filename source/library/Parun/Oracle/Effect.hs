@@ -293,7 +293,8 @@ mode context printed =
       -- opponent. Create two ... Then the chosen player loses X life", Grave
       -- Strength's "Choose target creature. Mill three cards, then put a +1/+1
       -- counter on that creature ..."). Free: so announced, or named where an
-      -- instruction reads it.
+      -- instruction reads it. Several placements at once may follow the
+      -- announcement even as the first instruction (Scavenged Brawler).
       chosen = do
         Monad.guard (Map.size (Mode.targetSlots m) == 1)
         (s, slot) <- Map.toList (Mode.targetSlots m)
@@ -304,7 +305,10 @@ mode context printed =
         -- opponent sacrifices ...").
         let alone = clause inner c {Clause.effects = Seq.singleton e}
         refer <- Maybe.maybeToList (lookup (TargetSlot.pool slot) [(Pool.Players, Text.pack "the chosen player"), (Pool.Creatures, Text.pack "that creature")])
-        Monad.guard (c == unridden c && not (Foldable.null alone) && Foldable.notElem s (Foldable.concatMap snd alone))
+        let several = case e of
+              Effect.PutCounters p -> not (Foldable.null (PutCounters.also p))
+              _ -> False
+        Monad.guard (c == unridden c && not (Foldable.null alone) && (several || Foldable.notElem s (Foldable.concatMap snd alone)))
         announced <- Target.target inner s
         rendered <- steps inner {Target.bound = Map.insert s refer (Target.bound inner)} clauses'
         Monad.guard (Foldable.all (Foldable.null . snd) rendered && Foldable.any (Text.isInfixOf refer . fst) rendered)

@@ -1,0 +1,151 @@
+{
+  "description": "CR 614.17b / 118.3: under alice's Fear of Sleep Paralysis, bob's stunned Pili-Pala pays neither {Q}, nor Halo Fountain's untap, nor Power Conduit's counter, while alice's own pays all three",
+  "note": "Its ruling of 2024-09-20. The two boards are alike but for who controls Fear.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Fear of Sleep Paralysis",
+            "label": "fear"
+          },
+          {
+            "card": "Halo Fountain",
+            "label": "afountain"
+          },
+          {
+            "card": "Power Conduit",
+            "label": "aconduit"
+          },
+          {
+            "card": "Pili-Pala",
+            "label": "apili",
+            "tapped": true,
+            "ready": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "Stun"
+                },
+                "value": 1
+              }
+            ]
+          },
+          {
+            "card": "Plains",
+            "label": "ap1"
+          },
+          {
+            "card": "Plains",
+            "label": "ap2"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Halo Fountain",
+            "label": "bfountain"
+          },
+          {
+            "card": "Power Conduit",
+            "label": "bconduit"
+          },
+          {
+            "card": "Pili-Pala",
+            "label": "bpili",
+            "tapped": true,
+            "ready": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "Stun"
+                },
+                "value": 1
+              }
+            ]
+          },
+          {
+            "card": "Plains",
+            "label": "bp1"
+          },
+          {
+            "card": "Plains",
+            "label": "bp2"
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "player": "alice",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "alice",
+          "is": [
+            "Pass",
+            "Activate $afountain",
+            "Activate $aconduit",
+            "ActivateManaAbility $apili",
+            "ActivateManaAbility $ap1",
+            "ActivateManaAbility $ap2"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "check": {
+        "View": {
+          "of": "Offered",
+          "player": "bob",
+          "is": [
+            "Pass",
+            "ActivateManaAbility $bp1",
+            "ActivateManaAbility $bp2"
+          ]
+        }
+      }
+    }
+  ]
+}

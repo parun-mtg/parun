@@ -61,6 +61,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.LoopTally as LoopTally
@@ -120,6 +121,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardGuess as CardGuess
@@ -150,6 +152,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAmount as CostAmount
@@ -160,6 +163,7 @@ import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -239,6 +243,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -307,6 +312,7 @@ import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
@@ -501,6 +507,13 @@ bakeTokenCharacteristics eval defined card =
             }
           defined
    in card {Card.Type.faces = fmap bakeFace (Card.Type.faces card)}
+
+-- CR 608.2h / 707.9b: a copy effect's exceptions with the numbers they state
+-- measured, once, since the copy's copiable values hold what they came to.
+-- bakeTokenCharacteristics' two readings: an undeterminable number is 0, and a
+-- negative one stands (CR 107.1b, a specific value being set).
+settleCopyExceptions :: (Quantity.Type.Quantity -> Maybe Integer) -> [CopyException.CopyException Quantity.Type.Quantity ability] -> [CopyException.CopyException Integer ability]
+settleCopyExceptions eval = fmap (Identity.runIdentity . Children.copyExceptionChildren (Identity.Identity . Quantity.determineWith eval) Children.copyLeaves)
 
 -- CR 111.3 / 111.4: one modification a Create's rider defines, written onto
 -- the token's face; bakeTokenCharacteristics says why.
@@ -2700,7 +2713,7 @@ sourceObjectOf src = case src of
 -- creatures refers to both of them, and CR 609.7a asks for every object
 -- referred to. Player recipients drop out, the rule's classes all being objects.
 --
--- THREE SLOTS ARE DROPPED, by NAME rather than by comparing ids. Binding.thisAbility
+-- FOUR SLOTS ARE DROPPED, by NAME rather than by comparing ids. Binding.thisAbility
 -- holds the ability's OWN id (CR 602.2a, 603.3), which parun stamps so a card can
 -- read the ability's own record -- the mana that paid for an activation, and how
 -- many times it has resolved this turn -- not because any printed text names the ability as
@@ -2723,7 +2736,14 @@ sourceObjectOf src = case src of
 -- collected, which is all CR 701.59c's
 -- linked text asks, and no text names the exiled cards through it. The scenario
 -- cr-609-7a-the-evidence-the-inspector-collected-is-not-a-source-it-refers-to
--- proves it. The other paid-cost slots stay, whether or not the effect reads
+-- proves it.
+--
+-- Binding.sacrificedBeside is the FOURTH: what another effect's added cost
+-- sacrificed, which that effect's text names and this object's does not; a
+-- foraged Food (docs/decisions/whether-forage-refers-to-the-food-it-sacrificed.md);
+-- and what "sacrifice this" took, which `sourceObjectOf` already names. The
+-- cr-609-7a-*-is-not-a-source-* scenarios in data/scenarios/cost prove the
+-- first two. The other paid-cost slots stay, whether or not the effect reads
 -- them again: the cost's own words refer to the object it
 -- paid with ("Sacrifice a creature", "Discard a creature card"), and the
 -- ability on the stack carries that text. Fling and Necromancer's Stockpile
@@ -2731,7 +2751,7 @@ sourceObjectOf src = case src of
 -- refers to all the same.
 referentsOfBindings :: Map.Map SlotName.SlotName Binding.Type.Binding -> [ObjectId.ObjectId]
 referentsOfBindings bindings =
-  let named = Map.withoutKeys bindings (Set.fromList [Binding.thisAbility, Binding.collectedEvidence, Binding.announcedTargets])
+  let named = Map.withoutKeys bindings (Set.fromList [Binding.thisAbility, Binding.collectedEvidence, Binding.announcedTargets, Binding.sacrificedBeside])
    in foldMap Set.toList (Binding.slotObjects named)
 
 -- CR 608.2h for an entry rider's counts: the card writes a Quantity per counter
@@ -4864,14 +4884,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
                  in positive quantity && (noneNamed can ref || choosesFromNone can ref)
            in Foldable.all nothingLands (PutCounters.parts put)
         Effect.Divide {} -> False
-        -- CR 122.1 / 608.2d: permanents bearing none of the kind, or gone, have
-        -- none of them to lose. A ref naming nothing stays open, the arm's no-op.
+        -- CR 122.1 / 608.2d: permanents bearing none of the kind, or none that can
+        -- be removed (CR 101.2), or gone, have none of them to lose. A ref naming nothing stays open, the arm's no-op.
         -- data/scenarios/verazol-killed-in-response-offers-no-counters-to-remove-and-copies-nothing.json
         -- proves the second.
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref _) -> case Slots.objectRefObjects legal resolving controller source gs ref of
           [] -> False
           targets -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
-            Just n | n > 0 -> Foldable.all (\target -> maybe True ((== 0) . Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)) targets
+            Just n | n > 0 -> Foldable.null (carrying gs kind targets)
             _ -> False
         -- CR 608.2d: "remove three" is not an option where fewer are there. "Up to"
         -- and "any number" always are, none being an answer, and "all" takes what
@@ -5030,7 +5050,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- CR 608.2d: nothing named has the mark to lose, being gone or without it.
         -- data/scenarios/cr-608-2d-deadly-complication-destroying-its-own-suspect-asks-nothing.json
         -- proves the first.
-        Effect.Undesignate (Undesignate.MkUndesignate designation ref) -> noneNamed (maybe False (Set.member designation . Object.designations) . flip Game.lookupObject gs) ref
+        Effect.Undesignate (Undesignate.MkUndesignate designation ref) -> case designation of
+          LosableDesignation.Mark mark -> noneNamed (maybe False (Set.member mark . Object.designations) . flip Game.lookupObject gs) ref
+          LosableDesignation.Goaded -> noneNamed (\oid -> not (Set.null (Goad.goadedBy oid gs))) ref
         -- CR 709.5f/g: locking chooses an UNLOCKED half of the Room and unlocking a
         -- locked one, so a Room holding no half of the wanted kind has nothing to
         -- choose among. Both readers are the executing arm's.
@@ -5259,14 +5281,14 @@ countersHad viewOf resolving legal gs fromSlot kind =
         Just moved -> moved
         Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
 
--- The kinds on the first object that can cross: present, and not refused by
--- the second (CR 122.5's second and third impossibilities). The MoveCounters
--- arm's `onFrom`.
+-- The kinds on the first object that can cross: present and removable, and not
+-- refused by the second (CR 122.5's second and third impossibilities). The
+-- MoveCounters arm's `onFrom`.
 movableCounters :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
 movableCounters gs from to =
   Map.filterWithKey
-    (\kind n -> n > 0 && not (CounterRestriction.prohibited to kind gs))
-    (maybe Map.empty Object.counters (Game.lookupObject from gs))
+    (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put to kind gs))
+    (CounterRestriction.removable gs from)
 
 -- Whether any kind the MovedKinds arm would move is among movableCounters: the
 -- named kind for the arms naming one, an absent kind for EachAbsentKind, and any
@@ -5835,7 +5857,7 @@ bindOrDetach holder slot binding gs =
         then gs {GameState.objects = Map.adjust put holder (GameState.objects gs)}
         else gs {GameState.detachedBindings = Map.insertWith Map.union holder (Map.singleton slot binding) (GameState.detachedBindings gs)}
 
--- The counters of the kinds a removal reaches on each of these permanents, by
+-- The counters of the kinds a removal can take off each of these permanents, by
 -- kind, the ones carrying none dropped.
 removableAmong :: GameState.GameState -> WhichCounters.WhichCounters Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 removableAmong gs which candidates = Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, Cost.removableCounters which candidate gs)) candidates))
@@ -5861,10 +5883,10 @@ distributes fewest total offered answer =
     && Foldable.all (> 0) answer
     && Foldable.all (\x -> Foldable.elem x offered) (Map.keys answer)
 
--- The objects a RemoveCountersAmong names that carry the kind, with how many
+-- The objects among these that carry the kind and can lose it, with how many
 -- each carries: Parun.Engine.Cost.spreadRemovalCandidates' shape.
 carrying :: GameState.GameState -> CounterKind.CounterKind Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId Natural.Type.Natural
-carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -> (candidate, Replacement.countersOn kind candidate gs)) candidates))
+carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -> (candidate, Map.findWithDefault 0 kind (CounterRestriction.removable gs candidate))) candidates))
 
 -- CR 608.2c: a loop's bindings joined across its runs, for an instruction
 -- after it to name everything the body produced, over the fields a
@@ -6396,7 +6418,7 @@ applySurveil settle (pid, decision) = fmap Foldable.fold . Traversable.for decis
   -- into a library.
   Event.simultaneously $ do
     before <- State.get
-    arrived <- traverse (\c -> Event.changeZoneInBatchReturning settle before c Zone.Graveyard) toGraveyard
+    arrived <- traverse (\c -> Event.removing Removal.Surveil c (Event.changeZoneInBatchReturning settle before c Zone.Graveyard)) toGraveyard
     State.modify' (Event.arrangedAlready (Foldable.fold arrived))
     pure (Foldable.toList (Foldable.fold arrived))
 
@@ -6427,10 +6449,13 @@ fatesealOne source n pid = do
       State.modify' (Event.reorderLibrary owner looked (onTop <> beneath <> toBottom))
 
 -- CR 701.30b: "Clash with an opponent" -- the controller chooses an opponent,
--- and the two of them clash (CR 701.30c). Answers 1 where the CONTROLLER won the
--- clash and 0 otherwise, which is what the opcode binds at its slot, beside the
--- opponent chosen, Nothing where there was none; each clashing player's outcome
--- is recorded for a "whenever you clash" trigger.
+-- and the two of them clash (CR 701.30c). `named` is the player a card names
+-- instead (Marvo, Deep Operative's "defending player"), and nobody is chosen; a
+-- named player who has left leaves the controller clashing alone
+-- (docs/decisions/whether-you-clash-with-a-player-who-has-left.md). Answers 1
+-- where the CONTROLLER won the clash and 0 otherwise, which is what the opcode
+-- binds at its slot, beside the player clashed with, none where there was none;
+-- each clashing player's outcome is recorded for a "whenever you clash" trigger.
 --
 -- Every decision here is a player's, in this order: which opponent (the
 -- controller's, elided at one candidate by CR 102.2 and filtered rather than
@@ -6451,19 +6476,21 @@ fatesealOne source n pid = do
 -- An EMPTY library reveals nothing and so cannot win (CR 701.30d asks for a card
 -- that player revealed). CR 609.3 leaves the rest of the instruction to do what
 -- it can.
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Natural.Type.Natural, Maybe PlayerId.PlayerId)
-clash resolving source controller = do
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe [PlayerId.PlayerId] -> Game.Type.Game (Natural.Type.Natural, [PlayerId.PlayerId])
+clash resolving source controller named = do
   gs <- State.get
-  chosen <- Players.chooseOne controller source Nothing (Players.offer controller gs PlayerRelation.Opponent)
-  case chosen of
+  with <- case named of
+    Just pids -> pure (Just pids)
+    Nothing -> fmap (fmap List.singleton) (Players.chooseOne controller source Nothing (Players.offer controller gs PlayerRelation.Opponent))
+  case with of
     -- Every other seat has left (CR 104.2a): nobody to clash with, so rule
     -- 701.30b's instruction does nothing and nobody won.
-    Nothing -> pure (0, Nothing)
-    Just opponent -> do
+    Nothing -> pure (0, [])
+    Just opponents -> do
       -- Re-read rather than reusing the state the opponent choice was made
       -- against: a prompt is the one place this function yields.
       before <- State.get
-      let clashers = filter (\pid -> Foldable.elem pid [controller, opponent]) (Game.apnapOrder before)
+      let clashers = filter (\pid -> Foldable.elem pid (controller : opponents)) (Game.apnapOrder before)
           topOf pid = case Game.cardsIn Zone.Library pid before of
             top : _ -> Just (pid, top)
             [] -> Nothing
@@ -6515,7 +6542,7 @@ clash resolving source controller = do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
         Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
-      pure (if wonBy controller then 1 else 0, Just opponent)
+      pure (if wonBy controller then 1 else 0, opponents)
 
 -- CR 701.44a: one permanent's explore.
 --
@@ -6533,7 +6560,11 @@ clash resolving source controller = do
 -- (CR 613.1d) reaches it there. An id nothing is filed under projects no card
 -- types, so it is no land card -- the answer the printed face gave.
 exploreOne :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
-exploreOne settle resolving oid = do
+exploreOne settle resolving = exploreSpent settle resolving Set.empty
+
+-- exploreOne, offered to none of the rows in `spent` (CR 614.5).
+exploreSpent :: Settle.Settle -> ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> ObjectId.ObjectId -> Game.Type.Game ()
+exploreSpent settle resolving spent oid = do
   -- CR 122.6 through the one counter funnel, so a CR 614.1 counter replacement
   -- (Hardened Scales) gets its opportunity against this placement too.
   let grow pid = Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid CounterKind.PlusOnePlusOne 1)
@@ -6543,11 +6574,20 @@ exploreOne settle resolving oid = do
   -- standing. The scenario
   -- twists-and-turns-scries-before-a-creature-you-control-explores proves it.
   settled <- Traversable.for (Projection.controllerWithLastKnown oid known) $ \controller ->
-    Event.applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Explore (Just oid) controller 1)
-  case Monad.join settled >>= Replacement.asPerformed PlayerInstruction.Explore of
+    Event.applyReplacementsFully settle Nothing Set.empty Map.empty spent (ProposedEvent.WouldPerform PlayerInstruction.Explore (Just oid) controller 1)
+  let performed = do
+        (outcome, _, _, _, _, _, _, applied) <- settled
+        (pid, times) <- outcome >>= Replacement.asPerformed PlayerInstruction.Explore
+        pure (pid, times, applied)
+  case performed of
     -- An id nothing was ever filed under: nobody explores and nothing happens.
     Nothing -> pure ()
-    Just (pid, _) -> do
+    -- Topography Tracker's "it explores, then it explores again": each is an
+    -- explore of its own, which the rows not yet applied may replace;
+    -- docs/decisions/whether-twists-and-turns-replaces-each-of-topography-trackers-explores.md.
+    Just (_, times, applied)
+      | times /= 1 -> Monad.void (inTurn (List.genericReplicate times (exploreSpent settle resolving applied oid)))
+    Just (pid, _, _) -> do
       gs <- State.get
       revealed <- case Game.cardsIn Zone.Library pid gs of
         [] -> Nothing <$ grow pid

@@ -79,6 +79,7 @@ import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
@@ -178,6 +179,7 @@ import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -3892,6 +3894,17 @@ stillPlaying gs =
   let isPlaying entry = Player.status (snd entry) == Status.Playing
    in fmap fst (filter isPlaying (Map.toList (GameState.players gs)))
 
+-- CR 104.3: has this player lost the game? One who conceded has (CR 104.3a),
+-- and one for whom the game was a draw left without losing it (CR 104.5).
+hasLost :: PlayerId.PlayerId -> GameState.GameState -> Bool
+hasLost pid gs = case fmap Player.status (Map.lookup pid (GameState.players gs)) of
+  Just (Status.Departed why) -> case why of
+    Departure.Lost -> True
+    Departure.Conceded -> True
+    Departure.Drew -> False
+  Just Status.Playing -> False
+  Nothing -> False
+
 -- Who is still in the game, in SEATING order. stillPlaying reads the players
 -- map, so it comes back in PlayerId order; GameState.seating is the permanent
 -- seating roster (CR 800.5, CR 806.3). The order is load-bearing: CR 103.5 has
@@ -5562,6 +5575,15 @@ actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed PlayerId.PlayerId
 actOf event = case event of
   GameEvent.PlayerActed acted -> Just acted
   GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted}
+  _ -> Nothing
+
+-- | CR 603.2: the Parun.Types.PermanentAction an event records, and which
+-- permanent did it -- GameEvent.PermanentActed's own, and a
+-- GameEvent.TurnedFaceUp's (CR 708.7), which carries its turner and X.
+permanentActOf :: GameEvent.GameEvent -> Maybe (PermanentAction.PermanentAction, ObjectId.ObjectId)
+permanentActOf event = case event of
+  GameEvent.PermanentActed acted -> Just (PermanentActed.action acted, PermanentActed.permanent acted)
+  GameEvent.TurnedFaceUp turned -> Just (PermanentAction.TurnFaceUp, TurnedFaceUp.object turned)
   _ -> Nothing
 
 -- CR 603.1b / 608.2i: how many DISTINCT acts of these this player has done this

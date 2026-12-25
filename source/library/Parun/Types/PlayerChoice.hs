@@ -22,7 +22,7 @@ data PlayerChoice
     OtherChosenPlayers SlotName.SlotName
   | -- | CR 702.174a: the opponent this instance of this gift was promised to.
     Promised Gift.Gift KeywordInstance.KeywordInstance
-  | -- | The player who secretly made the object's choice (ChooseQuality.secret): A Killer Among Us's ruling.
+  | -- | The player who secretly made the object's choice (ChooseQuality.secret, ChoosePlayer.secret, EntryRewrite.ChoosePlayer): A Killer Among Us's ruling.
     SecretChooser
   | -- | CR 607.1: the players the object's named ability targets with a slot.
     Targeted AbilityName.AbilityName SlotName.SlotName

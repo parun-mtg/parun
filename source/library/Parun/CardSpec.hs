@@ -153,6 +153,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.BlockTrigger as BlockTrigger
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
@@ -198,6 +199,7 @@ import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenCounters as ChosenCounters
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.Clash as Clash
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Cloak as Cloak
@@ -243,6 +245,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
@@ -395,6 +398,7 @@ import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.KeywordTally as KeywordTally
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.Layout as Layout
@@ -415,6 +419,7 @@ import qualified Parun.Types.LimitUnless as LimitUnless
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MakeForetold as MakeForetold
@@ -564,6 +569,7 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
@@ -586,6 +592,7 @@ import qualified Parun.Types.SetBasePowerToughness as SetBasePowerToughness
 import qualified Parun.Types.SetClassLevel as SetClassLevel
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.SetOwner as SetOwner
+import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 import qualified Parun.Types.SetX as SetX
 import qualified Parun.Types.ShownDie as ShownDie
 import qualified Parun.Types.Shows as Shows
@@ -986,7 +993,7 @@ objectRefPositions =
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
         ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf")), [plantedRef "pf"]),
-        ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
+        ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
         ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
         ("set-half-locked", Effect.SetHalfLocked (SetHalfLocked.MkSetHalfLocked False False (plantedRef "hl")), [plantedRef "hl"]),
@@ -1007,7 +1014,7 @@ objectRefPositions =
         ("turn-face-up", Effect.TurnFaceUp (plantedRef "tu"), [plantedRef "tu"]),
         ("remove-from-combat", Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat (plantedRef "rc") Unblocking.StayBlocked), [plantedRef "rc"]),
         ("block-attacker", Effect.BlockAttacker (plantedRef "ba"), [plantedRef "ba"]),
-        ("reselect-attack", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (Set.singleton AttackTargetKind.OfPlayer)), [plantedRef "ra"]),
+        ("reselect-attack", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (ReselectedAttack.Among (Set.singleton AttackTargetKind.OfPlayer))), [plantedRef "ra"]),
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (PlayerRef.Relative PlayerRelation.You))), [plantedRef "ja"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.UntilEndOfTurn (plantedRef "gc") Nothing (PlayerRef.Relative PlayerRelation.You)), [plantedRef "gc"]),
         ("require-block", Effect.RequireBlock (RequireBlock.MkRequireBlock Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "rb-blocker")) (Just (RestrictedCreatures.Named (plantedRef "rb-attacker"))) RequirementArity.EachSubject), [plantedRef "rb-blocker", plantedRef "rb-attacker"]),
@@ -1015,7 +1022,7 @@ objectRefPositions =
         ("require-attack", Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "ra")) (Just (RecipientRef.Players (PlayerRef.Relative PlayerRelation.You)))), [plantedRef "ra"]),
         ("require-attack-permanent", Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "rp-attacker")) (Just (RecipientRef.Permanents (plantedRef "rp-defender")))), [plantedRef "rp-attacker", plantedRef "rp-defender"]),
         ("forbid-attack", Effect.ForbidAttack (ForbidAttack.MkForbidAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "fa")) Nothing), [plantedRef "fa"]),
-        ("undesignate", Effect.Undesignate (Undesignate.MkUndesignate Designation.Suspected (plantedRef "us")), [plantedRef "us"]),
+        ("undesignate", Effect.Undesignate (Undesignate.MkUndesignate (LosableDesignation.Mark Designation.Suspected) (plantedRef "us")), [plantedRef "us"]),
         ("shuffle-into-library", Effect.ShuffleIntoLibrary (ShuffleIntoLibrary.MkShuffleIntoLibrary Nothing (plantedRef "sl") Nothing), [plantedRef "sl"]),
         ("ante", Effect.Ante (Ante.MkAnte (PlayerRef.Relative PlayerRelation.You) (plantedRef "an") Nothing), [plantedRef "an"]),
         ("put-sticker", Effect.PutSticker (PutSticker.MkPutSticker (PlayerRef.Relative PlayerRelation.You) (plantedRef "ps") (Set.singleton StickerKind.Art) Nothing False Nothing False), [plantedRef "ps"]),
@@ -1063,6 +1070,7 @@ playerRefPositions =
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
         ("amass", Effect.Amass (Amass.MkAmass (plantedPlayer "as") one (AmassKind.Army Subtype.Goblin) Nothing), [plantedPlayer "as"]),
         ("fateseal", Effect.Fateseal (playerQuantity "fs"), [plantedPlayer "fs"]),
+        ("clash", Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.with = Just (plantedPlayer "cl")}, [plantedPlayer "cl"]),
         ("discover", Effect.Discover (Discover.MkDiscover (plantedPlayer "di") one Nothing), [plantedPlayer "di"]),
         ("reveal", Effect.Reveal (Reveal.MkReveal (plantedRef "rv") Nothing (Just (plantedPlayer "rv"))), [plantedPlayer "rv"]),
         ("look-at", Effect.LookAt (LookAt.MkLookAt (plantedRef "la") (SlotName.MkSlotName (Text.pack "seen")) (plantedPlayer "lk")), [plantedPlayer "lk"]),
@@ -1091,6 +1099,7 @@ playerRefPositions =
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.Every (Just (RecipientRef.Players (plantedPlayer "ct-onto"))) [RecipientRef.Players (plantedPlayer "ct-barred")] CardSelection.ByChoice), [plantedPlayer "ct-onto", plantedPlayer "ct-barred"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (plantedPlayer "cnt-chooser")), [plantedPlayer "cnt-chooser"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (plantedRef "gc") Nothing (plantedPlayer "gc")), [plantedPlayer "gc"]),
+        ("reselect-attack that player", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (ReselectedAttack.ThatPlayer (plantedPlayer "ra"))), [plantedPlayer "ra"]),
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (plantedPlayer "ja"))), [plantedPlayer "ja"]),
         ("join-attack that player", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.ThatPlayer (plantedPlayer "ja"))), [plantedPlayer "ja"]),
         ("blight", Effect.Blight (Blight.MkBlight (plantedPlayer "bl") one Nothing), [plantedPlayer "bl"]),
@@ -2446,6 +2455,13 @@ cardKindChoiceReachesPlayer =
           )
    in Foldable.any (Foldable.any offends . Modal.modes) . faceModals
 
+-- Unprinted: a counter prohibition refusing the removal of any kind but a stun
+-- counter, or of every kind (Parun.Types.CounterRestriction's `act`).
+cardForbidsOtherRemoval :: Face.Face Card.Type.Card -> Bool
+cardForbidsOtherRemoval card =
+  let offends restriction = CounterRestriction.act restriction == CounterAct.Remove && CounterRestriction.kind restriction /= Just CounterKind.Stun
+   in Foldable.any (Foldable.any offends . RuleAbilities.counterRestrictions) (Face.ruleAbilities card : grantedRuleAbilities card)
+
 -- Whether any player effect a face writes offends: its own, those it grants,
 -- and those its effects store.
 cardWritesPlayerEffect :: (PlayerEffect.PlayerEffect -> Bool) -> Face.Face Card.Type.Card -> Bool
@@ -2505,12 +2521,12 @@ cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
 
 -- Unprinted: a creature attacking (CR 508.3), a permanent leaving the
 -- battlefield (CR 603.6c), a spell cast or copied (CR 601.2i, 707.10), a card
--- drawn (CR 121.1) or a permanent turned face up (CR 708.8) that doesn't cause
--- abilities to trigger, which
+-- drawn (CR 121.1), a permanent turned face up (CR 708.8), combat damage dealt
+-- to a player (CR 510.2) or damage dealt to a permanent (CR 120.3) that doesn't cause abilities to trigger, which
 -- Parun.Engine.Event.Match.matchesTriggerGiven never reads.
 cardSilencesUnreadMove :: Face.Face Card.Type.Card -> Bool
 cardSilencesUnreadMove = cardWritesEntriesTrigger $ \e ->
-  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing, TriggeringMove.TurningFaceUp] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
+  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing, TriggeringMove.TurningFaceUp, TriggeringMove.DealingCombatDamageToPlayer, TriggeringMove.BeingDealtDamage] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
 
 -- Unprinted: a CounterR's barsAdditional on a pattern reaching a permanent,
 -- which Parun.Engine.Event.Core.apply's object and entry arms never read; Melira,
@@ -2955,6 +2971,7 @@ reservedSlots =
         Binding.blockingOrBlocked,
         Binding.attackingCreature,
         Binding.attackingCreatures,
+        Binding.attackedPlayers,
         Binding.blockCreatures,
         Binding.attackingPlayer,
         Binding.damagersController,
@@ -3206,14 +3223,20 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 -- Nalaar Aetherjet". The same half of rule 111.4 as the legendary case, but
 -- nothing in the card data marks it, so this is a hand-kept list rather than a
 -- predicate. CR 111.10's named predefined tokens are listed too (111.10j's
--- Cursed, 111.10k's Monster, 111.10m's Royal, 111.10q's Wicked, 111.10r's Young
--- Hero); 111.10d's Walker, the other Roles and the copy tokens of CR 111.4's own
+-- Cursed, 111.10k's Monster, 111.10m's Royal, 111.10p's Virtuous, 111.10q's
+-- Wicked, 111.10r's Young Hero); 111.10d's Walker, the other Roles and the copy tokens of CR 111.4's own
 -- Spitting Image example (named Doomed Dissenter, "not Human Token or Doomed
 -- Dissenter Token") will each want a line here as their cards arrive.
 namedTokens :: Set.Set CardName.CardName
 namedTokens =
   Set.fromList
-    [ -- Ajani, Strength of the Pride's "a 2/2 white Cat Soldier creature token
+    [ -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
+      -- Robot artifact creature token".
+      CardName.MkCardName (Text.pack "Laserbeak"),
+      -- Soundwave, Superior Captain's "create Ravage, a legendary 3/3 black
+      -- Robot artifact creature token".
+      CardName.MkCardName (Text.pack "Ravage"),
+      -- Ajani, Strength of the Pride's "a 2/2 white Cat Soldier creature token
       -- named Ajani's Pridemate".
       CardName.MkCardName (Text.pack "Ajani's Pridemate"),
       -- Dáin Ironfoot's "a colorless Equipment artifact token named Axe".
@@ -3278,6 +3301,9 @@ namedTokens =
       -- Ginger, Queen of Sweets' "a Gingerbrute token", its reminder text the
       -- card Gingerbrute's.
       CardName.MkCardName (Text.pack "Gingerbrute"),
+      -- Murmuration's "1/2 blue Bird creature token with flying named Storm
+      -- Crow".
+      CardName.MkCardName (Text.pack "Storm Crow"),
       -- Svella, Ice Shaper's "a colorless snow artifact token named Icy
       -- Manalith".
       CardName.MkCardName (Text.pack "Icy Manalith"),
@@ -3288,6 +3314,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Koma's Coil"),
       -- Goblin Kaboomist's "a colorless artifact token named Land Mine".
       CardName.MkCardName (Text.pack "Land Mine"),
+      -- Rite of the Raging Storm's "a 5/1 red Elemental creature token named
+      -- Lightning Rager".
+      CardName.MkCardName (Text.pack "Lightning Rager"),
       -- Kwia Vigorbloom's "a colorless artifact token named Lotus".
       CardName.MkCardName (Text.pack "Lotus"),
       -- Roxanne, Starfall Savant's "a tapped colorless artifact token named
@@ -3356,6 +3385,8 @@ namedTokens =
       -- The Hive's "a 1/1 colorless Insect artifact creature token with flying
       -- named Wasp".
       CardName.MkCardName (Text.pack "Wasp"),
+      -- CR 111.10p's Virtuous Role (Ellivere of the Wild Court).
+      CardName.MkCardName (Text.pack "Virtuous"),
       -- CR 111.10q's Wicked Role (Witch's Mark, Twisted Fealty).
       CardName.MkCardName (Text.pack "Wicked"),
       -- Wall of Kelp's "a 0/1 blue Plant Wall creature token with defender named
@@ -3383,7 +3414,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Spellgorger Weird"),
       -- Moira Brown, Guide Author's "a colorless Book Equipment artifact token
       -- named Wasteland Survival Guide".
-      CardName.MkCardName (Text.pack "Wasteland Survival Guide")
+      CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
+      -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
+      CardName.MkCardName (Text.pack "Scrap")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -5084,7 +5117,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- 605.1a's or 606.2's classification is a Filter. A `perEach` or per-target
   -- count's Filters are read with the same Context, so they take the same
   -- framing.
-  PlayerEffect.ModifyCost (CostModifier.MkCostModifier _ f targets perTarget perEach _ _ change) ->
+  PlayerEffect.ModifyCost (CostModifier.MkCostModifier _ f targets _ perTarget perEach _ _ change) ->
     f
       : Maybe.maybeToList targets <> foldMap (pure . PerTarget.matching) perTarget <> foldMap (fmap snd . quantityFilters) (Maybe.maybeToList (PerTarget.each =<< perTarget) <> Maybe.maybeToList perEach) <> case change of
         CostChange.Add addition -> Foldable.concatMap costComponentFilters (CostAddition.components addition)
@@ -5259,19 +5292,20 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.Precluded _ -> []
   PlayerEffect.Shows grant -> Foldable.toList (Shows.matching grant)
 
--- CR 707.9's "except ..." clauses. The GainKeywords arm reaches a Filter
--- through the keyword it names, and a defined power and toughness through its
--- Counts; CR 707.9b's other arms name a pair of literals or the copier's own, a
--- name, colours, the absence of a mana cost, and sets over the parts of CR
--- 205.1's type line, none of which narrows anything.
-copyExceptionFilters :: CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
-copyExceptionFilters exception = case exception of
-  CopyException.SetPowerToughness (CopyPowerToughness.Numbers _) -> []
+-- CR 707.9's "except ..." clauses. The keyword arms reach a Filter
+-- through the keyword they name, a defined power and toughness through its
+-- Counts, and a stated one through `statedFilters`; CR 707.9b's other arms name
+-- the copier's own pair, a name, colours, the absence of a mana cost, and sets
+-- over the parts of CR 205.1's type line, none of which narrows anything.
+copyExceptionFilters :: (count -> [(Framing, Filter.Type.Filter Keyword.Keyword)]) -> CopyException.CopyException count (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
+copyExceptionFilters statedFilters exception = case exception of
+  CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness power toughness)) -> frame Unframed (statedFilters power <> statedFilters toughness)
   CopyException.SetPowerToughness CopyPowerToughness.Own -> []
   -- AffectedSetFramed for cardFilters' characteristic-defining reason.
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) ->
     frame AffectedSetFramed (Foldable.concatMap quantityFilters [CharacteristicPT.power defined, CharacteristicPT.toughness defined])
   CopyException.GainKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
+  CopyException.LoseKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
   CopyException.CardTypes {} -> []
   CopyException.AddSubtypes _ -> []
   CopyException.SetSubtypes _ -> []
@@ -5355,7 +5389,7 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.ChoiceOf options -> Foldable.concatMap entryOptionFilters options
   EntryRewrite.ChoiceByCoinFlip f -> entryOptionFilters (EntryFlip.heads f) <> entryOptionFilters (EntryFlip.tails f)
   EntryRewrite.ChooseQuality _ quality -> chosenQualityFilters quality
-  EntryRewrite.ChoosePlayer _ _ -> []
+  EntryRewrite.ChoosePlayer {} -> []
   EntryRewrite.ReadAhead -> []
   -- CR 614.1c's amount is a Quantity (Undergrowth Scavenger's "equal to the number
   -- of creature cards in all graveyards"), so a Count inside it holds card text on
@@ -5449,7 +5483,7 @@ asCopyFilters asCopy =
 copyClauseFilters :: CopyClause.CopyClause (GrantedAbility.GrantedAbility Card.Type.Card) -> [(Framing, Filter.Type.Filter Keyword.Keyword)]
 copyClauseFilters part =
   foldMap conditionFilters (CopyClause.condition part)
-    <> Foldable.concatMap copyExceptionFilters (CopyClause.exceptions part)
+    <> Foldable.concatMap (copyExceptionFilters (const [])) (CopyClause.exceptions part)
     <> foldMap withCountersFilters (CopyClause.counters part)
 
 -- CR 614.1c-e: four replacement patterns narrow by a Filter. CounterPattern.onWhat
@@ -6411,7 +6445,7 @@ effectFilters effect = case effect of
   Effect.ExileThisSpell -> []
   -- Only the count's Filters: rule 701.39a describes the candidate pool, so no
   -- Filter on the card names it.
-  Effect.Bolster quantity -> frame Unframed (quantityFilters quantity)
+  Effect.Bolster (Bolster.MkBolster quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Adapt quantity -> frame Unframed (quantityFilters quantity)
   -- Only the count's Filters: rule 701.47a describes the candidate pool, so no
   -- Filter on the card names it.
@@ -6545,7 +6579,7 @@ effectFilters effect = case effect of
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) ->
     frame Unframed (quantityFilters quantity <> riderFilters ChosenEntryHostFramed riders <> copyOriginalReferenceFilters original)
       <> frame SourceHostFramed (copyOriginalFilters original)
-      <> Foldable.concatMap copyExceptionFilters exceptions
+      <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
       <> Foldable.concat
         ( do
             CopyOriginal.Defined card <- [original]
@@ -6558,7 +6592,7 @@ effectFilters effect = case effect of
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions _) ->
     frame SourceHostFramed (copyOriginalFilters original <> objectRefFilters subject)
       <> frame Unframed (foldMap durationFilters duration <> copyOriginalReferenceFilters original)
-      <> Foldable.concatMap copyExceptionFilters exceptions
+      <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
       <> Foldable.concat
         ( do
             CopyOriginal.Defined card <- [original]
@@ -6566,7 +6600,7 @@ effectFilters effect = case effect of
         )
   -- BOTH refs, CreateCopy's arm above: an EachMatching Filter is card text, and
   -- CR 707.10d's candidates are named by one.
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _ carrier) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets <> foldMap objectRefFilters carrier) <> Foldable.concatMap copyExceptionFilters exceptions
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject ref targets quantity _ exceptions _ carrier) -> frame Unframed (quantityFilters quantity) <> frame SourceHostFramed (objectRefFilters ref <> copyTargetsFilters targets <> foldMap objectRefFilters carrier) <> Foldable.concatMap (copyExceptionFilters quantityFilters) exceptions
   Effect.SetX (SetX.MkSetX value ref) -> frame Unframed (Foldable.concatMap quantityFilters (NewX.quantities value)) <> frame SourceHostFramed (objectRefFilters ref)
   -- The ROW's own Filters are framed for printedReplacementFilters' reason: a
   -- stored row is read through the same
@@ -6629,13 +6663,18 @@ effectFilters effect = case effect of
   -- sentence lets a card name, which may be a whole Keyword with a Filter under
   -- it; see #2728.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ kind ref) -> frame Unframed (foldMap counterKindFilters kind) <> frame SourceHostFramed (objectRefFilters ref)
-  -- Both sides ObjectRefs, MoveCounters' framing; no kind or count is written.
+  -- Both sides ObjectRefs, MoveCounters' framing; no count is written, and the
+  -- kinds offered instead are PutCounters' alternatives.
   -- A bound slot's kinds carry no Filter.
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) ->
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds _ ref) ->
     let kindFilters = case among of
           CounterKindsFrom.KindsOn objects -> objectRefFilters objects
           CounterKindsFrom.KindsBound _ -> mempty
-     in frame SourceHostFramed (kindFilters <> objectRefFilters ref)
+        offered = case kinds of
+          KindsPut.Every -> []
+          KindsPut.MayEach alternatives -> alternatives
+          KindsPut.OneChosen -> []
+     in frame Unframed (foldMap counterKindFilters offered) <> frame SourceHostFramed (kindFilters <> objectRefFilters ref)
   -- FOUR positions, PutCounters' framing: BOTH sides are ObjectRefs and carry a
   -- Filter apiece -- Spike Cannibal's "all creatures" on the first, Forgotten
   -- Ancient's "other creatures" on the second. The moved kinds hold the other
@@ -7022,7 +7061,7 @@ effectGrants =
       { Children.onModification = \modification -> Const.Const [modification],
         Children.onEntryRiders = Children.entryRidersChildren copyGrants,
         Children.onFaceDown = Children.faceDownChildren copyGrants,
-        Children.onCopyException = Children.copyExceptionChildren copyGrants,
+        Children.onCopyException = \onCount -> Children.copyExceptionChildren onCount copyGrants,
         Children.onReplacement = Const.Const . replacementGrants
       }
 
@@ -8267,6 +8306,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace puppet))) "Dramatist's Puppet targets a permanent, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace puppet))) "an another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace broker))) "Powerful Broker's another of each kind reaches a player, and is accepted"
+  Spec.it s "no card forbids removing any but a stun counter" $ do
+    ps <- S.allPrintings s corpus
+    Spec.assertEqWith s "no other removal is forbidden" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardForbidsOtherRemoval . Printing.card) ps)) []
+  Spec.it s "the lint itself catches a removal of another kind forbidden" $ do
+    fear <- fmap S.combinedFace (S.printingOf s registry "Fear of Sleep Paralysis")
+    solemnity <- fmap S.combinedFace (S.printingOf s registry "Solemnity")
+    let naming kind = fear {Face.counterRestrictions = fmap (\restriction -> restriction {CounterRestriction.kind = kind}) (Face.counterRestrictions fear)}
+    Spec.assertBool s (not (cardForbidsOtherRemoval fear)) "Fear of Sleep Paralysis names stun counters, and is accepted"
+    Spec.assertBool s (not (cardForbidsOtherRemoval solemnity)) "Solemnity forbids a placement, and is accepted"
+    Spec.assertBool s (cardForbidsOtherRemoval (naming (Just CounterKind.Loyalty))) "a loyalty counter's removal forbidden is rejected"
+    Spec.assertBool s (cardForbidsOtherRemoval (naming Nothing)) "every counter's removal forbidden is rejected"
   -- Demonic Pact's "that hasn't been chosen" on a spell or a mana ability is
   -- read by nothing, so a chosen mode would be offered again.
   Spec.it s "only a triggered or a non-mana activated ability remembers its chosen modes" $ do
@@ -8889,12 +8939,12 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardPlayerMoveNamesEntrant face)) "Teysa Karlov's creature dying is accepted"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.GainingLife)) "her creature entrant under GainingLife is rejected"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.Drawing)) "her creature entrant under Drawing is rejected"
-  -- Unprinted: an attack, a leaving, a cast, a draw or a turning face up that
-  -- doesn't cause abilities to trigger: the corpus half.
-  Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 no card keeps an attack, a leaving, a cast, a draw or a turning face up from causing abilities to trigger" $ do
-    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving, CastingOrCopying, Drawing or TurningFaceUp" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
+  -- Unprinted: an attack, a leaving, a cast, a draw, a turning face up or
+  -- damage that doesn't cause abilities to trigger: the corpus half.
+  Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 / 120.3 no card keeps an attack, a leaving, a cast, a draw, a turning face up or damage from causing abilities to trigger" $ do
+    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving, CastingOrCopying, Drawing, TurningFaceUp, DealingCombatDamageToPlayer or BeingDealtDamage" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
   -- And the rejecting direction, against Hushbringer misauthored on purpose.
-  Spec.it s "the lint itself catches an attack, a leaving, a cast, a draw or a turning face up that doesn't cause abilities to trigger" $ do
+  Spec.it s "the lint itself catches an attack, a leaving, a cast, a draw, a turning face up or damage that doesn't cause abilities to trigger" $ do
     hushbringer <- S.printingOf s registry "Hushbringer"
     isshin <- S.printingOf s registry "Isshin, Two Heavens as One"
     gandalf <- S.printingOf s registry "Gandalf the White"
@@ -8912,6 +8962,8 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.CastingOrCopying)) "its spells cast without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Drawing)) "its draws without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.TurningFaceUp)) "its creatures turned face up without triggering are rejected"
+    Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.DealingCombatDamageToPlayer)) "its creatures dealing combat damage without triggering are rejected"
+    Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.BeingDealtDamage)) "its creatures dealt damage without triggering are rejected"
   Spec.it s "CR 309.2c / 109.2 no bearer filter reaches a dungeon card or a spell unless it names one" $ do
     Spec.assertEqWith s "no bearers reaching a dungeon or a spell" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersOverreach . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.
@@ -9424,7 +9476,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- quantity, by all three checks.
   Spec.it s "the lint reaches a stored cost change's per-each count" $ do
     let ghost = SlotName.MkSlotName (Text.pack "ghost")
-        storing each = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells (Filter.Type.And []) Nothing Nothing (Just each) CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))))
+        storing each = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells (Filter.Type.And []) Nothing 1 Nothing (Just each) CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))))
     Spec.assertEqWith s "the counted slot is read" (Map.keysSet (Resolve.slotsOf (storing (Quantity.Type.InSlot ghost)))) (Set.singleton ghost)
     Spec.assertEqWith s "CR 603.3b a count hiding a target slot is not exhaustively reported" (Resolve.slotsAreExhaustive (storing (Quantity.Type.LifeTotal (PlayerRef.InSlot ghost)))) False
     Spec.assertEqWith s "CR 107.3 a count reading X makes the effect an X reader" (Resolve.hasRead StaticRead.ReadsX [storing (Quantity.Type.InSlot Binding.variableX)]) True
@@ -9433,6 +9485,26 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
       "and a literal count fires none of the three"
       (Map.keysSet (Resolve.slotsOf (storing (Quantity.Type.Literal 2))), Resolve.slotsAreExhaustive (storing (Quantity.Type.Literal 2)), Resolve.hasRead StaticRead.ReadsX [storing (Quantity.Type.Literal 2)])
       (Set.empty, True, False)
+  -- CR 608.2h / 707.9b: the numbers a copy exception states are measured as the
+  -- effect applies (Saw in Half's halves), so each copying effect reads them.
+  Spec.it s "the lint reaches a copy exception's power and toughness" $ do
+    let ghost = SlotName.MkSlotName (Text.pack "ghost")
+        subject = ObjectRef.EachMatching Filter.Type.IsSource
+        stated toughness = [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Type.Literal 1) toughness))]
+        copying toughness =
+          [ Effect.CreateCopy (CreateCopy.MkCreateCopy (Quantity.Type.Literal 1) (CopyOriginal.OfObject subject) EntryRiders.defaultValue Nothing (stated toughness) (PlayerRef.Relative PlayerRelation.You) False Nothing),
+            Effect.BecomeCopy (BecomeCopy.MkBecomeCopy (CopyOriginal.OfObject subject) subject Nothing (stated toughness) False),
+            Effect.CopyStackObject (CopyStackObject.MkCopyStackObject subject CopyTargets.Copied CopyStackObject.defaultQuantity CopyStackObject.defaultCopier (stated toughness) Nothing Nothing)
+          ]
+        thrice = replicate 3
+    Spec.assertEqWith s "the measured slot is read" (fmap (Map.keysSet . Resolve.slotsOf) (copying (Quantity.Type.InSlot ghost))) (thrice (Set.singleton ghost))
+    Spec.assertEqWith s "CR 603.3b a number hiding a target slot is not exhaustively reported" (fmap Resolve.slotsAreExhaustive (copying (Quantity.Type.LifeTotal (PlayerRef.InSlot ghost)))) (thrice False)
+    Spec.assertEqWith s "CR 107.3 a number reading X makes the effect an X reader" (fmap (Resolve.hasRead StaticRead.ReadsX . pure) (copying (Quantity.Type.InSlot Binding.variableX))) (thrice True)
+    Spec.assertEqWith
+      s
+      "and a literal number fires none of the three"
+      (fmap (\effect -> (Map.keysSet (Resolve.slotsOf effect), Resolve.slotsAreExhaustive effect, Resolve.hasRead StaticRead.ReadsX [effect])) (copying (Quantity.Type.Literal 2)))
+      (thrice (Set.empty, True, False))
   -- The SPELL half of CR 601.2b's contract: what a card's own modes read is
   -- announced against the card's own cost -- mana cost, additional costs and
   -- alternative costs together (`spellCostsOf`), since CR 107.3a names all of them.

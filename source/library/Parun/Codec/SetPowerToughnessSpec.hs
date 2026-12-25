@@ -4,6 +4,7 @@ module Parun.Codec.SetPowerToughnessSpec where
 
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.SetPowerToughness as SetPowerToughness
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.SetPowerToughness as SetPowerToughness
@@ -15,7 +16,7 @@ spec s = Spec.describe s "Parun.Codec.SetPowerToughness" $ do
   Spec.it s "MkSetPowerToughness, an asymmetric body" $
     CommonSpec.assertCodec
       s
-      SetPowerToughness.codec
+      (SetPowerToughness.codec Common.integer)
       (SetPowerToughness.MkSetPowerToughness {SetPowerToughness.power = 3, SetPowerToughness.toughness = 4})
       " {\"power\":3,\"toughness\":4} "
-  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SetPowerToughness.codec
+  Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (SetPowerToughness.codec Common.integer)

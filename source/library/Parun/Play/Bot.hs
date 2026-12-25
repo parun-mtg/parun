@@ -293,7 +293,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then NonEmpty.cons Nothing else id) (fmap Just choices))
   -- Any index into the offer.
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (Asked.prompt asked) (NonEmpty.toList events)
-  Prompt.ChooseDieResult _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
+  Prompt.ChooseDieResult _ _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
   Prompt.ChooseEntryOption _ _ _ options -> indexInto (Asked.prompt asked) options
   Prompt.ChooseReplacement _ _ entries -> indexInto (Asked.prompt asked) entries
   Prompt.ChooseRollModifier _ _ modifiers -> indexInto (Asked.prompt asked) (NonEmpty.toList modifiers)
@@ -308,7 +308,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseRerolledDie _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseEnlist _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseLearn _ _ _ modes -> orNone (NonEmpty.toList modes)
-  Prompt.ChooseMovedCounterOrNone _ _ _ _ kinds -> orNone (NonEmpty.toList kinds)
+  Prompt.ChooseCounterOrNone _ _ _ _ kinds -> orNone (NonEmpty.toList kinds)
   Prompt.ChooseRevealOnEntry _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseStickerOrNone _ _ _ stickers -> orNone (NonEmpty.toList stickers)
   Prompt.MulliganAction _ _ actions -> orNone actions

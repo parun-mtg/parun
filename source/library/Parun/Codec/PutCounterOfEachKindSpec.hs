@@ -10,6 +10,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PutCounterOfEachKind as PutCounterOfEachKind
 import qualified Parun.Types.SlotName as SlotName
@@ -22,8 +23,22 @@ spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
       PutCounterOfEachKind.codec
       ( PutCounterOfEachKind.MkPutCounterOfEachKind
           { PutCounterOfEachKind.among = CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And [])),
+            PutCounterOfEachKind.kinds = KindsPut.Every,
+            PutCounterOfEachKind.onlyLacking = False,
             PutCounterOfEachKind.ref = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))
           }
       )
       " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"OneChosenAmong\",\"value\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
+  Spec.it s "MkPutCounterOfEachKind of one chosen kind, where lacking" $
+    CommonSpec.assertCodec
+      s
+      PutCounterOfEachKind.codec
+      ( PutCounterOfEachKind.MkPutCounterOfEachKind
+          { PutCounterOfEachKind.among = CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And [])),
+            PutCounterOfEachKind.kinds = KindsPut.OneChosen,
+            PutCounterOfEachKind.onlyLacking = True,
+            PutCounterOfEachKind.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+          }
+      )
+      " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"kinds\":{\"type\":\"OneChosen\"},\"onlyLacking\":true,\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCounterOfEachKind.codec

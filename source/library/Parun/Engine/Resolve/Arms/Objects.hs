@@ -41,6 +41,7 @@ import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Monarch as Monarch
@@ -90,6 +91,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.Conjure as Conjure
@@ -145,6 +147,7 @@ import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
@@ -671,7 +674,7 @@ createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateC
             -- retained original belongs to an object that already existed,
             -- and a token minted by CR 707.1 did not. Both faces of a
             -- double-faced copy take them (CR 707.8a).
-            let except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing exceptions
+            let except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (Common.settleCopyExceptions (Quantity.evaluateFor viewOf context gs resolving source) exceptions)
                 shapeOf (src, board) =
                   let copied = Event.copiedToken src board
                    in fmap (\card -> (card, Just copied {TokenCopy.values = except (TokenCopy.values copied), TokenCopy.turned = fmap except (TokenCopy.turned copied)}, Integer.toNaturalSaturating n)) (Event.copiedTokenCard src board)
@@ -792,7 +795,8 @@ becomeCopy resolving source controller legal chosen (BecomeCopy.MkBecomeCopy ori
             -- the pre-effect `gs` like everything else here (CR 608.2f), so a
             -- subject written earlier in the fold does not change what a later
             -- one retains.
-            snapshotFor subject = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) (Just (Event.copiedSnapshot subject gs)) exceptions copied
+            snapshotFor subject = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) (Just (Event.copiedSnapshot subject gs)) settled copied
+            settled = Common.settleCopyExceptions (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source) exceptions
             write subject = Map.adjust (\o -> o {Object.bindings = Binding.setCopy (snapshotFor subject) (Object.bindings o)}) subject
             subjects = Slots.objectRefObjects legal resolving controller source gs subjectRef
             -- CR 707.2's second half, for a subject on the STACK: it acquires
@@ -914,7 +918,9 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
         -- it.
         let copiers = Common.apnapPlayersOf copierRef legal resolving source controller gs
             originals = Common.copyStackSubjects legal resolving controller source gs ref
-            copies = maybe 0 Integer.toIntSaturating (Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source quantity)
+            measure = Quantity.evaluateFor (Slots.effectViewOf resolving source legal gs) (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) gs resolving source
+            copies = maybe 0 Integer.toIntSaturating (measure quantity)
+            stated = Common.settleCopyExceptions measure exceptions
             overCopiers act = Event.inActiveTeamOrder (\_ _ -> True) copiers act []
         minted <- overCopiers $ \copier made -> do
           planned <- each originals $ \original ->
@@ -1009,7 +1015,7 @@ copyStackObject resolving source controller legal (CopyStackObject.MkCopyStackOb
                     --
                     -- A raised intensity is not among them:
                     -- docs/decisions/what-intensity-a-copy-of-a-spell-has.md.
-                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (fmap settled exceptions)
+                    except = Replacement.applyCopyExceptions (Common.thisAbilitySource resolving gs) Nothing (fmap settled stated)
                     -- CR 707.9b: a starting loyalty of X is the copied spell's X, a
                     -- number that copies of the copy take too:
                     -- docs/decisions/what-loyalty-a-copy-of-ob-nixilis-the-adversarys-token-enters-with.md.
@@ -1944,11 +1950,16 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
           _ -> ref
         -- CR 702.16k / 608.2h: a player a Filter names by its slot is fixed
         -- likewise, Filter.bakeBound's posture -- Eon Frolicker's "you gain
-        -- protection from that player". Its scenario proves it. So is a number
+        -- protection from that player". Its scenario proves it. So is the
+        -- source's chosen player, Keyword.withChosenPlayer's bake (Guardian
+        -- Archon's "you gain protection from the chosen player"), as the
+        -- scenario guardian-archon-gives-you-and-a-permanent-protection-from-the-chosen-opponent
+        -- proves. So is a number
         -- a slot holds (Filter.boundOperand), a bound object's measure read
         -- through effectContext's CR 608.2h last-known reader: Living
         -- Breakthrough's "the same mana value as that spell".
-        withPlayers = Functor.runIdentity (Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = Functor.Identity . Filter.bakeBound (Binding.playersIn legal) Map.empty Map.empty (Filter.boundOperand context)} (PlayerEffect.mapPlayerRefs atResolution playerEffect))
+        chosenPlayer = Game.firstChosenPlayer =<< Game.choiceWithLastKnown Chosen.Players (Game.readingAcquisition resolving source gs source) source gs
+        withPlayers = Functor.runIdentity (Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = Functor.Identity . Keyword.withChosenPlayer chosenPlayer . Filter.bakeBound (Binding.playersIn legal) Map.empty Map.empty (Filter.boundOperand context)} (PlayerEffect.mapPlayerRefs atResolution playerEffect))
         -- CR 608.2h / 611.2d: a number the stored effect counts with is
         -- determined once, now. Mutated Cultist's "for each counter removed
         -- this way" reads tallies that die with this resolution. One that
@@ -2389,7 +2400,7 @@ setClassLevel legal (SetClassLevel.MkSetClassLevel level slot) =
     _ -> pure ()
 
 -- CR 701.60a's and CR 723.3b's endings: undoes Designate's write for the one
--- designation named. Everything that reads a mark reads the set live -- CR
+-- mark named, or ends every goad on the permanent (Goad.ungoad). Everything that reads a mark reads the set live -- CR
 -- 701.60c's menace and can't-block, and Parun.Engine.Prepare.copyStands, whose
 -- CR 723.3c sweep then removes the prepare copy -- so nothing else has to be
 -- undone. An illegal slot (CR 608.2b), a player recipient and a set that matched
@@ -2397,11 +2408,10 @@ setClassLevel legal (SetClassLevel.MkSetClassLevel level slot) =
 undesignate :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Undesignate.Undesignate -> Game.Type.Game ()
 undesignate resolving source controller legal (Undesignate.MkUndesignate designation ref) =
   State.modify' $ \gs ->
-    let strip o = o {Object.designations = Set.delete designation (Object.designations o)}
-     in gs
-          { GameState.objects =
-              Foldable.foldr (Map.adjust strip) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
-          }
+    let strip = case designation of
+          LosableDesignation.Mark mark -> \oid g -> g {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.delete mark (Object.designations o)}) oid (GameState.objects g)}
+          LosableDesignation.Goaded -> Goad.ungoad
+     in Foldable.foldr strip gs (Slots.objectRefObjects legal resolving controller source gs ref)
 
 -- CR 709.5f and CR 709.5g, one arm because the two rules are one sentence with
 -- two words swapped: choose a half of each permanent the ref names that the

@@ -1,0 +1,202 @@
+{
+ "description": "CR 707.9b / 205.1a: the Effigy copies a creature, is only an artifact, and taps for blue",
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Plains",
+      "label": "m0",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "m1",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "m2",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "m3",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Machine God's Effigy",
+      "label": "effigy"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "timeline": [
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": {
+    "Cast": {
+     "object": "$effigy",
+     "mana": [
+      "$m0",
+      "$m1",
+      "$m2",
+      "$m3"
+     ]
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": "Pass"
+  },
+  {
+   "player": "bob",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": "Pass"
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": {
+    "ChooseCopyTarget": "$bears"
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "Names": {
+     "object": "Machine God's Effigy",
+     "names": [
+      "Grizzly Bears"
+     ]
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "Types": {
+     "object": "Machine God's Effigy",
+     "types": [
+      "Artifact"
+     ]
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "Subtypes": {
+     "object": "Machine God's Effigy",
+     "subtypes": []
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility Machine God's Effigy"
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Blue"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ],
+     "player": "alice"
+    }
+   }
+  }
+ ]
+}

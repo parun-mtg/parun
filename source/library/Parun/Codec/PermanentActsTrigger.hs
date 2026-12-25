@@ -2,6 +2,7 @@
 
 module Parun.Codec.PermanentActsTrigger where
 
+import qualified Control.Monad as Monad
 import qualified Data.Foldable as Foldable
 import qualified Data.Maybe as Maybe
 import qualified Data.Text as Text
@@ -24,11 +25,13 @@ import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 -- the payer's relation and the exert paragraph's name beside the batching; no
 -- Filter, no payer, no name and EachOccurrence write no key.
 --
+-- Refuses TurnFaceUp, which Parun.Types.TriggerCondition's TurnedFaceUp watches.
+--
 -- Unprinted: a payer beside an action nobody pays for, which no event would
 -- match.
 codec :: Codec.Codec PermanentActsTrigger.PermanentActsTrigger
 codec =
-  Fields.objectWith payerOnPayment $
+  Fields.objectWith (payerOnPayment Monad.>=> notTurnedFaceUp) $
     ( \action actor revealed payer linked batching ->
         PermanentActsTrigger.MkPermanentActsTrigger
           { PermanentActsTrigger.acted = PermanentActed.MkPermanentActed {PermanentActed.action = action, PermanentActed.permanent = actor, PermanentActed.revealed = revealed, PermanentActed.spent = (), PermanentActed.payer = payer, PermanentActed.linked = linked},
@@ -48,3 +51,9 @@ payerOnPayment watched =
    in if Maybe.isJust (PermanentActed.payer acted) && Foldable.notElem (PermanentActed.action acted) [PermanentAction.Type.PayEcho, PermanentAction.Type.PayCumulativeUpkeep]
         then Left (Text.pack "PermanentActs: a payer beside an action nobody pays for is unprinted and not supported")
         else Right watched
+
+notTurnedFaceUp :: PermanentActsTrigger.PermanentActsTrigger -> Either Text.Text PermanentActsTrigger.PermanentActsTrigger
+notTurnedFaceUp watched =
+  if PermanentActed.action (PermanentActsTrigger.acted watched) == PermanentAction.Type.TurnFaceUp
+    then Left (Text.pack "PermanentActs: a permanent turned face up is watched by TurnedFaceUp")
+    else Right watched

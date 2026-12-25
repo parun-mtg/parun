@@ -210,6 +210,7 @@ governing =
                   { CostModifier.subject = subject p,
                     CostModifier.matching = matching p,
                     CostModifier.whichTargets = targets p,
+                    CostModifier.leastTargets = 1,
                     CostModifier.perTarget = Nothing,
                     CostModifier.perEach = q,
                     CostModifier.countedAgainst = CountedAgainst.ChangeSource,
@@ -218,13 +219,14 @@ governing =
                   }
           }
       match a = case (PlayerStaticAbility.scope a, PlayerStaticAbility.effect a) of
-        (PlayerScope.Related relation, PlayerEffect.ModifyCost m) ->
-          Just
-            ( PlayerStaticAbility.condition a,
-              ( MkPriced {subject = CostModifier.subject m, matching = CostModifier.matching m, payer = relation, targets = CostModifier.whichTargets m, nth = CostModifier.onlyNth m},
-                (CostModifier.change m, CostModifier.perEach m)
-              )
-            )
+        (PlayerScope.Related relation, PlayerEffect.ModifyCost m)
+          | CostModifier.leastTargets m == 1 ->
+              Just
+                ( PlayerStaticAbility.condition a,
+                  ( MkPriced {subject = CostModifier.subject m, matching = CostModifier.matching m, payer = relation, targets = CostModifier.whichTargets m, nth = CostModifier.onlyNth m},
+                    (CostModifier.change m, CostModifier.perEach m)
+                  )
+                )
         _ -> Nothing
       body =
         Grammar.choice

@@ -13,7 +13,8 @@ data CopyDomain
     -- exile).
     InZone Zone.Zone
   | -- | CR 607.2a / 702.167c: the cards in exile linked to the source (Dinosaur
-    -- Headdress's "exiled creature card used to craft this Equipment").
+    -- Headdress's "exiled creature card used to craft this Equipment", The
+    -- Mimeoplasm's "one of those cards").
     InPile ExiledPile.ExiledPile
   | -- | CR 608.2h / 707.2: the object a slot of the installing resolution
     -- names, as it last existed if it has left (Mystic Reflection's "the

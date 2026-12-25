@@ -1,0 +1,205 @@
+{
+  "description": "CR 101.2 / 614.12a: under alice's Fear of Sleep Paralysis, bob's Sin, Unending Cataclysm takes the +1/+1 counters off his own creature and alice's stun counter off hers, not his stun counters",
+  "note": "bob's Bears have a stun counter alone, so they are not offered. Three counters removed make six; his Giant's stun counter would make eight.",
+  "board": {
+    "active": "bob",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Fear of Sleep Paralysis",
+            "label": "fear"
+          },
+          {
+            "card": "Llanowar Elves",
+            "label": "elves",
+            "counters": [
+              {
+                "key": {
+                  "type": "Stun"
+                },
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant",
+            "counters": [
+              {
+                "key": {
+                  "type": "Stun"
+                },
+                "value": 1
+              },
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 2
+              }
+            ]
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "counters": [
+              {
+                "key": {
+                  "type": "Stun"
+                },
+                "value": 1
+              }
+            ]
+          }
+        ],
+        "hand": [
+          {
+            "card": "Sin, Unending Cataclysm",
+            "label": "sin"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "manaPool": "GUGGGGG"
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "do": {
+        "Cast": {
+          "object": "$sin"
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseAnyNumberOfPermanents",
+            "offer": {
+              "source": "Sin, Unending Cataclysm",
+              "purpose": "Permanents",
+              "earlier": [],
+              "least": 0,
+              "among": [
+                "$elves",
+                "$giant"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAnyNumberOfPermanents",
+          "with": [
+            "$giant",
+            "$elves"
+          ]
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "check": {
+        "Counters": {
+          "object": "Sin, Unending Cataclysm",
+          "kind": {
+            "type": "PlusOnePlusOne"
+          },
+          "count": 6
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "check": {
+        "Counters": {
+          "object": "$giant",
+          "kind": {
+            "type": "Stun"
+          },
+          "count": 1
+        }
+      }
+    },
+    {
+      "player": "bob",
+      "turn": 1,
+      "step": "PrecombatMain",
+      "check": {
+        "Counters": {
+          "object": "$elves",
+          "kind": {
+            "type": "Stun"
+          },
+          "count": 0
+        }
+      }
+    }
+  ]
+}

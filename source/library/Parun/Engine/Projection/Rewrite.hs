@@ -35,7 +35,6 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Condition as Condition.Type
-import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.Devotion as Devotion
@@ -300,7 +299,7 @@ rewriteEffect pairs effect = case effect of
               Children.onPayGate = Identity.Identity . rewritePayGate pairs,
               Children.onEntryRiders = Identity.Identity . rewriteEntryRiders pairs,
               Children.onPlacement = Identity.Identity . rewritePlacement pairs,
-              Children.onCopyException = Identity.Identity . rewriteCopyException pairs,
+              Children.onCopyException = \onCount -> Children.copyExceptionChildren onCount (copyRewrites pairs),
               Children.onFaceDown = Identity.Identity . rewriteListing pairs,
               Children.onManaAddition = Identity.Identity . rewriteManaAddition pairs,
               Children.onChosenPermanents = Identity.Identity . rewriteChosenPermanents pairs,
@@ -738,8 +737,9 @@ rewriteReplacementEffect pairs =
 --
 -- Kept: a slot and a player name no word, and a CR 708.2 listing's power,
 -- toughness and keywords are left as written, as before this walk was shared.
--- So are, by Children, an exception's power and toughness (two literals), its
--- card types and supertypes (no text changer's family holds one,
+-- So are, by Children, an entry replacement's exception's power and toughness
+-- (two literals; a resolving effect's are quantities, and walked), an
+-- exception's card types and supertypes (no text changer's family holds one,
 -- Parun.Types.WordFamily), and its name, which CR 612.2's last sentence puts
 -- out of reach outright: the effects that change a name are CR 612.7-612.9's,
 -- in layer 3 (Modification's AddNamesMatching, SetName and InsertNameWords).
@@ -783,9 +783,6 @@ copyRewrites pairs =
       Children.copyToughness = pure,
       Children.copyListedKeyword = pure
     }
-
-rewriteCopyException :: [(TextWord.TextWord, TextWord.TextWord)] -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)
-rewriteCopyException pairs = Identity.runIdentity . Children.copyExceptionChildren (copyRewrites pairs)
 
 rewriteAsCopy :: [(TextWord.TextWord, TextWord.TextWord)] -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 rewriteAsCopy pairs = Identity.runIdentity . Children.asCopyChildren (copyRewrites pairs)

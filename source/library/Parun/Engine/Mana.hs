@@ -25,6 +25,7 @@ import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
@@ -653,8 +654,8 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
           | Foldable.any (Foldable.any (Set.member Binding.removedCounters . QuantitySlot.slots . ManaAddition.count) . Maybe.mapMaybe ManaAbility.manaProduced . Foldable.toList . Clause.effects . fst) (ManaOption.steps option) ->
               let context = Projection.sourceContext gs (Just pid) oid
                   carried candidate = case which of
-                    WhichCounters.OfKind kind -> Map.findWithDefault 0 kind (foldMap Object.counters (Game.lookupObject candidate gs))
-                    WhichCounters.OfAnyKind -> Foldable.sum (foldMap Object.counters (Game.lookupObject candidate gs))
+                    WhichCounters.OfKind kind -> Map.findWithDefault 0 kind (CounterRestriction.removable gs candidate)
+                    WhichCounters.OfAnyKind -> Foldable.sum (CounterRestriction.removable gs candidate)
                   carriers = fmap carried (filter (maybe False (\view -> Filter.matches context view criterion) . Projection.fullView gs) (Game.permanentsAnd partner gs))
                in Just $ case spread of
                     CounterSpread.FromAmongAtLeast -> [floor_ .. Foldable.sum carriers]

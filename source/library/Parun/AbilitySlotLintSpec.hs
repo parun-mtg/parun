@@ -100,6 +100,7 @@ import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BindAmount as BindAmount
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
@@ -2326,7 +2327,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> effect
         respellMode mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap respell (Clause.effects clause)}) (Mode.clauses mode)}
         respellAbility ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (TriggeredAbility.modal ability))}}
-        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
+        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
     Spec.assertBool s (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
     Spec.assertBool s (Foldable.any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
     Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"
@@ -2572,13 +2573,14 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Mint.oneModeTargeting (Map.singleton slot targetSlot) (Seq.fromList readers)
         modeWith targetSlot reader = modeReading targetSlot [reader]
         two = TargetSlot.upTo 2 Pool.Creatures Nothing
+        bolster quantity = Effect.Bolster (Bolster.MkBolster quantity Nothing)
         -- A NUMBER reading the same name: Quantity.InSlot asks for the slot's
         -- amount (Parun.Engine.Binding.amountOf), never for an object.
-        amountReader = Effect.Bolster (Quantity.Type.InSlot slot)
+        amountReader = bolster (Quantity.Type.InSlot slot)
         -- ONE number reading the same name both ways: the sum of that amount and
         -- an inner number aimed at the object the slot names.
         bothReader =
-          Effect.Bolster
+          bolster
             ( Quantity.Type.Arithmetic
                 ( Arithmetic.Plus
                     ( Plus.MkPlus

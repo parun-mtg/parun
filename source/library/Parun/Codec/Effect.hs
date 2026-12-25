@@ -33,6 +33,7 @@ import qualified Parun.Codec.BindLeaders as BindLeaders
 import qualified Parun.Codec.BindObjects as BindObjects
 import qualified Parun.Codec.BindPlayers as BindPlayers
 import qualified Parun.Codec.Blight as Blight
+import qualified Parun.Codec.Bolster as Bolster
 import qualified Parun.Codec.CastOffer as CastOffer
 import qualified Parun.Codec.ChangeTargets as ChangeTargets
 import qualified Parun.Codec.ChangeText as ChangeText
@@ -195,7 +196,7 @@ codec cardCodec abilityCodec =
           Arm.payload "ChooseQuality" ChooseQuality.codec Effect.ChooseQuality (\x -> case x of Effect.ChooseQuality y -> Just y; _ -> Nothing),
           Arm.payload "FromOutsideTheGame" FromOutsideTheGame.codec Effect.FromOutsideTheGame (\x -> case x of Effect.FromOutsideTheGame y -> Just y; _ -> Nothing),
           Arm.nullary "ExileThisSpell" Effect.ExileThisSpell,
-          Arm.payload "Bolster" Quantity.codec Effect.Bolster (\x -> case x of Effect.Bolster y -> Just y; _ -> Nothing),
+          Arm.payload "Bolster" Bolster.codec Effect.Bolster (\x -> case x of Effect.Bolster y -> Just y; _ -> Nothing),
           Arm.payload "Adapt" Quantity.codec Effect.Adapt (\x -> case x of Effect.Adapt y -> Just y; _ -> Nothing),
           Arm.payload "Amass" Amass.codec Effect.Amass (\x -> case x of Effect.Amass y -> Just y; _ -> Nothing),
           Arm.payload "Blight" Blight.codec Effect.Blight (\x -> case x of Effect.Blight y -> Just y; _ -> Nothing),

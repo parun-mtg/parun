@@ -302,7 +302,8 @@ passPriorityFrom gs pid =
 -- CR 122.1d's stun counters are NOT one of those and are not subtracted here: a
 -- replacement effect does not stop the permanent being determined to untap, it
 -- takes the untap event once it happens (CR 614.6). That is Event.proposeUntap's
--- job, one paragraph down.
+-- job, one paragraph down. One that can't be removed is a "can't"
+-- (UntapRestriction.gathered).
 --
 -- FOUR carriers, subtracted together. The printed static one is re-derived live,
 -- and a resolution's stored rows (StoredEffects.objectProhibitions) are read beside it,
@@ -2991,7 +2992,9 @@ fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
                 Just
                   TurnOpening.MkTurnOpening
                     { TurnOpening.objects = Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))),
-                      TurnOpening.lives = fmap Player.life (GameState.players gs)
+                      TurnOpening.lives = fmap Player.life (GameState.players gs),
+                      TurnOpening.crowns = GameState.crowns gs,
+                      TurnOpening.initiative = GameState.initiative gs
                     }
             }
       }

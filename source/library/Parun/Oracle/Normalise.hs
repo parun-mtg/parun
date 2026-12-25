@@ -79,11 +79,18 @@ fullReferences name = referring [Text.toLower (CardName.unwrap name)]
 nounReferences :: Text.Text -> Text.Text
 nounReferences = referring []
 
--- | Lowercase text with the names given and "this creature" written "~".
+-- | Lowercase text with the names given and "this creature" written "~". In a
+-- quoted ability "this creature" and "this token" are the object holding it, and
+-- the name is the object granting it (CR 201.5a), which is written "^".
 referring :: [Text.Text] -> Text.Text -> Text.Text
 referring names text =
   let nouns = fmap (\noun -> Text.pack ("this " <> noun)) ["creature", "spell", "artifact", "enchantment", "land", "permanent", "card", "planeswalker", "aura", "equipment", "vehicle", "scheme", "class", "case", "saga", "siege", "spacecraft"]
-      named = Foldable.foldl' (\t needle -> replaceWord needle (Text.pack "~") t) text (nouns <> names)
+      written symbol needles t = Foldable.foldl' (\u needle -> replaceWord needle (Text.pack symbol) u) t needles
+      unquoted = written "~" (nouns <> names)
+      quoted = written "^" names . written "~" (Text.pack "this token" : nouns)
+      -- A quotation never runs over a line break.
+      marked = Text.intercalate (Text.pack "\"") . List.zipWith id (cycle [unquoted, quoted]) . Text.Extra.splitOn (pure '"')
+      named = Text.intercalate (Text.pack "\n") (fmap marked (Text.Extra.splitOn (pure '\n') text))
       pronouns = fmap (\pronoun -> (pronoun, "it")) ["he", "she", "him"] <> [("counter on her", "counter on it"), ("counters on her", "counters on it"), ("his owner", "its owner"), ("her owner", "its owner")]
    in Foldable.foldl' (\t (pronoun, replacement) -> replaceWord (Text.pack pronoun) (Text.pack replacement) t) named pronouns
 

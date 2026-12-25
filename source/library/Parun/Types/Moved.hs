@@ -82,10 +82,10 @@ data Moved = MkMoved
     -- resolving spell or ability (Tamiyo, Collector of Tales'
     -- ruling of 2019-05-03).
     causedBy :: Maybe Cause.Cause,
-    -- | CR 701.8a / 701.21a / 614.6: the keyword action this move performs,
-    -- the permanent leaving the battlefield for its owner's graveyard or
-    -- wherever a replacement sends it (Scratch.removing; Rest in Peace's ruling
-    -- of 2018-03-16). Nothing for a CR 704.5 put-into-graveyard and every other
+    -- | CR 701.8a / 701.21a / 701.25a / 614.6: the keyword action this move
+    -- performs, the object bound for its owner's graveyard or wherever a
+    -- replacement sends it (Scratch.removing; Rest in Peace's ruling of
+    -- 2018-03-16). Nothing for a CR 704.5 put-into-graveyard and every other
     -- move.
     removal :: Maybe Removal.Removal,
     -- | CR 608.2i: the leading arrival as it stood once the move finished,

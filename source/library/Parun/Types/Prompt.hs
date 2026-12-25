@@ -217,15 +217,18 @@ data Prompt r where
   -- Krark's Thumb's coins is kept (the Thumb's "ignore one"), and which of
   -- rolls tied for the lowest CR 706.6 ignores where they differ in thrower,
   -- call, the rerolls they carry or, inside a reroll, face
-  -- (Parun.Engine.Dice.ignoreLowest), where no resolving object is at hand.
+  -- (Parun.Engine.Dice.ignoreLowest), where no resolving object is at hand;
+  -- and which planar die Ichor Elixir's "ignore one" ignores. The Bool is
+  -- whether the result chosen is ignored rather than used.
   --
   -- Each result is its number, the player who threw it, the events the die
   -- carries (the natural results it came up, a coin flipped for it), and the
   -- place of each reroll it carries among those the roll's dice carry,
   -- counted from 1 in the order made, which tell apart results reading the
-  -- same number: two rerolls differing only in the board they came up on, or
+  -- same number (a planar die's event tells its face, CR 901.3a): two
+  -- rerolls differing only in the board they came up on, or
   -- in the group they record under, differ in place.
-  ChooseDieResult :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> NonEmpty.NonEmpty (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural]) -> Prompt Natural.Natural
+  ChooseDieResult :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Bool -> NonEmpty.NonEmpty (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural]) -> Prompt Natural.Natural
   -- | CR 706.8b: how many of each stored result on the object the seat
   -- rerolls (Centaur of Attention's "reroll any number of this creature's
   -- stored results"); the Map is what the object has, the answer clamped to
@@ -412,9 +415,11 @@ data Prompt r where
   -- several destinations, the total the MoveSpread states; the sum comes off
   -- the first object, the tallies clamped in offered order.
   ChooseDistributedMovedCounters :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> MoveSpread.MoveSpread -> Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
-  -- | CR 122.5: a move's ChooseCounterKind with declining added ("up to one"); raised
-  -- for one candidate too, and an unoffered kind reads as declining.
-  ChooseMovedCounterOrNone :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword) -> Prompt (Maybe (CounterKind.CounterKind Keyword.Keyword))
+  -- | ChooseCounterKind with declining added, for the second object: a kind moved
+  -- off the first (CR 122.5's "up to one"), or put where there is no first (CR
+  -- 608.2d, Bribe Taker's "you may put your choice"). Raised for one candidate
+  -- too, and an unoffered kind reads as declining.
+  ChooseCounterOrNone :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword) -> Prompt (Maybe (CounterKind.CounterKind Keyword.Keyword))
   -- | CR 107.14: how much {E} the player pays to an energy Effect.PayAny as
   -- the object resolves; the Natural is their energy, enforced (CR 118.3),
   -- and zero declines the "may". Not raised for a bound of 0, where that same
@@ -885,7 +890,8 @@ data Prompt r where
   -- Island Sanctuary), step or turn (CR 614.10b, Fasting, Time Vault), token
   -- creation ("you may instead create", Mirrormind Crown) or permanent's entry
   -- (CR 614.1c, "you may have this land enter tapped", Mariposa Military Base).
-  -- Never elided, ChooseDredge's reason.
+  -- Never elided, ChooseDredge's reason, but where taking it is impossible (CR
+  -- 608.2d, The Mimeoplasm with one creature card to exile).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1a: which of the token kinds a token replacement whose source the
   -- ObjectId names offers ("that many ... Cat ... or that many ... Dog", Jinnie

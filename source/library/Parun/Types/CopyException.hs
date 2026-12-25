@@ -48,18 +48,17 @@ import qualified Parun.Types.Supertype as Supertype
 -- Parametric in the ABILITY for GainAbility's payload: a quoted ability is a
 -- Parun.Types.GrantedAbility, which reaches Parun.Types.Effect and so this module,
 -- the cycle Parun.Types.GrantedAbility's own variable exists to open.
-data CopyException ability
+-- Parametric in the NUMBER for Parun.Types.CopyPowerToughness's reason.
+data CopyException count ability
   = -- | CR 707.9a / 707.9b: the copy's power and toughness are these numbers
     -- ("except it's 7/7"), or what this characteristic-defining ability sets
     -- (Colossal Clone Master's "it has 'This creature's power and toughness are
     -- each equal to ...'"), instead of the copied object's.
     --
-    -- The numbers are two Integers rather than a Quantity, the position
-    -- Parun.Types.EntryOption's own pair takes: every printing of "except it's
-    -- N/N" states two literals, and CR 614.12a settles the copy before the
-    -- permanent enters, so there is no board for a variable to be measured
-    -- against yet. A variable P/T is a CR 604.3a(2) ability instead, measured
-    -- in layer 7a at every projection.
+    -- A computed number (Saw in Half's half, Benthic Anomaly's total) is
+    -- measured once, as the effect applies (CR 608.2h), and copied from then on
+    -- (CR 707.9b). One measured at every projection is a CR 604.3a(2) ability
+    -- instead, in layer 7a.
     --
     -- Applying the numbers ALSO clears the copied characteristic-defining P/T,
     -- which is CR 707.9d: an effect that "provides a specific set of values for
@@ -67,7 +66,7 @@ data CopyException ability
     -- half the CDA would win at layer 7a and a Gargantuan copying a Tarmogoyf
     -- would recompute rather than stay 7/7. The defined kind replaces it, for
     -- Parun.Types.CopyPowerToughness's reason.
-    SetPowerToughness CopyPowerToughness.CopyPowerToughness
+    SetPowerToughness (CopyPowerToughness.CopyPowerToughness count)
   | -- | CR 707.9a: the copy gains these abilities as part of the copying process
     -- ("except it has haste and dethrone"), so they join the copiable values.
     --
@@ -80,6 +79,9 @@ data CopyException ability
     -- picks up an excepted changeling at CR 613.3's start-of-layer moment rather
     -- than in timestamp order (Omni-Changeling).
     GainKeywords (Set.Set Keyword.Keyword)
+  | -- | CR 707.9b: the copy loses these keywords ("loses soulbond", Mirage
+    -- Phalanx), every instance of each (Parun.Engine.Keyword.leftAfterLosing).
+    LoseKeywords (Set.Set Keyword.Keyword)
   | -- | CR 707.9a again, one ability kind over: the copy gains the ability this
     -- copy effect is written inside ("except it has this ability", Unstable
     -- Shapeshifter), so that ability joins the copiable values.

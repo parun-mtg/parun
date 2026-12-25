@@ -38,7 +38,9 @@ data Scope keyword
     -- makes CR 800.4a's departed seat uncountable here for free: that function
     -- already folds through Game.stillPlaying, on the stated grounds that the
     -- first scope folding over players rather than over their objects would
-    -- observe the difference. This is that scope.
+    -- observe the difference. This is that scope. PlayerRef.LostTheGame names
+    -- the departed seats themselves, so it is read off
+    -- Parun.Engine.Count.historyPlayersFor instead.
     --
     -- The Filter runs over the players, and the atoms that answer for one split
     -- in two. Filter.IsPlayer is answered off the VIEW, relating the candidate to

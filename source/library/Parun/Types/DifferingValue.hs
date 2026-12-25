@@ -2,6 +2,7 @@
 
 module Parun.Types.DifferingValue where
 
+import qualified Data.Set as Set
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
@@ -20,6 +21,8 @@ data DifferingValue
     MkNumber Integer
   | -- | A card type (CR 205.2a).
     MkCardType CardType.CardType
+  | -- | An object's whole set of card types (CR 205.2a).
+    MkCardTypeSet (Set.Set CardType.CardType)
   | -- | A controller or owner (CR 110.2, 108.3).
     MkPlayer PlayerId.PlayerId
   | -- | A colour (CR 105.2).
