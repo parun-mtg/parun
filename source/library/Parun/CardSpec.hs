@@ -3418,7 +3418,12 @@ namedTokens =
       -- named Wasteland Survival Guide".
       CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
       -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
-      CardName.MkCardName (Text.pack "Scrap")
+      CardName.MkCardName (Text.pack "Scrap"),
+      -- Abby, Merciless Soldier's and Ellie, Brick Master's "1/1 black Fungus
+      -- Zombie creature token named Cordyceps Infected".
+      CardName.MkCardName (Text.pack "Cordyceps Infected"),
+      -- Estrid, the Masked's "a white Aura enchantment token named Mask".
+      CardName.MkCardName (Text.pack "Mask")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
