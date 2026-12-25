@@ -7004,6 +7004,8 @@ namesOneSeat player = case player of
   PlayerRef.InRole (PlayerRole.Holding _) -> True
   -- One seat -- the nearest on that side.
   PlayerRef.Neighbor _ -> True
+  -- A SET -- any number of players may have lost.
+  PlayerRef.LostTheGame -> False
   -- Several parts, so several seats.
   PlayerRef.Together _ -> False
 

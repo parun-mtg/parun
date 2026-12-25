@@ -243,7 +243,8 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
         -- one -- except where the per-member quantity tallies what players did:
         -- CR 800.4i finds a departed player's actions, so that fold reads
         -- historyPlayersFor's roster instead, as does a count of the players a
-        -- filter of what happened admits. The departure/cr-800-4i scenarios
+        -- filter of what happened admits, or of those who have lost
+        -- (PlayerRef.LostTheGame). The departure/cr-800-4i scenarios
         -- (Daybreak Ranger's casts, Savage Gorger's life lost, Teysa's
         -- investigations, Blitzball's damage) are the proof.
         --
@@ -266,7 +267,7 @@ evaluate viewOf quantityOf talliesWhatHappened candidateCounters context gs coun
                 Aggregation.Distinct _ -> False
                 Aggregation.MostSharing _ -> False
                 Aggregation.DistinctNames -> False
-          pids <- (if tallied then historyPlayersFor else playersFor) viewOf context gs ref
+          pids <- (if tallied || ref == PlayerRef.LostTheGame then historyPlayersFor else playersFor) viewOf context gs ref
           -- The predicate is baked PER CANDIDATE (see bakePerspective): CR 110.2's
           -- comparison is answered here, where the board is, and the match below is the
           -- same pure one every other scope makes.

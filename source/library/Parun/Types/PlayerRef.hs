@@ -235,4 +235,6 @@ data PlayerRef
   | -- | CR 103.1 / 800.5: this neighbor of the perspective -- Barroom Brawl's
     -- "the opponent to your left", Hithlain Rope's "the player to your right".
     Neighbor Neighbor.Neighbor
+  | -- | CR 104.3: the players who have lost the game, for a Scope.OverPlayers count (Rampant Frogantua).
+    LostTheGame
   deriving (Eq, Ord, Show)

@@ -79,6 +79,7 @@ import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
@@ -3891,6 +3892,17 @@ stillPlaying :: GameState.GameState -> [PlayerId.PlayerId]
 stillPlaying gs =
   let isPlaying entry = Player.status (snd entry) == Status.Playing
    in fmap fst (filter isPlaying (Map.toList (GameState.players gs)))
+
+-- CR 104.3: has this player lost the game? One who conceded has (CR 104.3a),
+-- and one for whom the game was a draw left without losing it (CR 104.5).
+hasLost :: PlayerId.PlayerId -> GameState.GameState -> Bool
+hasLost pid gs = case fmap Player.status (Map.lookup pid (GameState.players gs)) of
+  Just (Status.Departed why) -> case why of
+    Departure.Lost -> True
+    Departure.Conceded -> True
+    Departure.Drew -> False
+  Just Status.Playing -> False
+  Nothing -> False
 
 -- Who is still in the game, in SEATING order. stillPlaying reads the players
 -- map, so it comes back in PlayerId order; GameState.seating is the permanent
