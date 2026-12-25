@@ -4880,12 +4880,17 @@ dies change = ZoneChange.from change == Zone.Battlefield && ZoneChange.to change
 -- zone change from the id that left to every id that arrived -- several where a
 -- merged or melded permanent came apart, all of which the effect finds (CR
 -- 731.3c, 713.8c). None once every trail reaches an id that is gone with no
--- successor: the card left the game. The log is the whole game's: a delayed
--- ability can read a slot bound on an earlier turn (CR 603.7c).
+-- successor: the card left the game. A library card re-minted where it lay (CR
+-- 701.24a) is followed too, through LastKnown.remintedAs: the scenario
+-- ante-tempest-efreet-shuffled-into-a-library-in-response-is-still-traded
+-- proves it. The log is the whole game's: a delayed ability can read a slot
+-- bound on an earlier turn (CR 603.7c).
 currentIncarnations :: ObjectId.ObjectId -> GameState.GameState -> [ObjectId.ObjectId]
 currentIncarnations oid gs
   | Map.member oid (GameState.objects gs) = [oid]
-  | otherwise = Foldable.concatMap (\x -> currentIncarnations x gs) (arrivalsOf WhichTurn.ThisGame oid gs)
+  | otherwise =
+      let reminted = Map.lookup oid (Snapshots.lastKnown (GameState.snapshots gs)) >>= LastKnown.remintedAs
+       in Foldable.concatMap (\x -> currentIncarnations x gs) (arrivalsOf WhichTurn.ThisGame oid gs <> Foldable.toList reminted)
 
 -- CR 400.7j with no "from anywhere": the object this id is, or what its one
 -- logged zone change made of it where that change put it into a public zone
@@ -4934,6 +4939,17 @@ departures which gs =
         GameEvent.Moved m -> fmap (\arrival -> (arrival, ZoneChange.departed (Moved.change m))) (Foldable.toList (Moved.arrivals m))
         _ -> []
    in Map.fromList (Foldable.concatMap (departed . LoggedEvent.event) (turnLog which Nothing gs))
+
+-- CR 701.24a: each library card re-minted where it lay, keyed to the id it had
+-- before (LastKnown.remintedAs), beside the moves `departures` reads.
+remintedFrom :: GameState.GameState -> Map.Map ObjectId.ObjectId ObjectId.ObjectId
+remintedFrom gs =
+  Map.fromList
+    ( do
+        (oid, known) <- Map.toList (Snapshots.lastKnown (GameState.snapshots gs))
+        fresh <- Foldable.toList (LastKnown.remintedAs known)
+        pure (fresh, oid)
+    )
 
 -- CR 603.6c / 730.4a: whether an object leaving the game left its zone as a
 -- zone-change trigger event, and so as a count of such departures reads it.

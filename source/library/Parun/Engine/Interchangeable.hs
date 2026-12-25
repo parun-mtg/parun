@@ -173,7 +173,7 @@ objectsAmong :: Map.Map ObjectId.ObjectId PC.ProjectedCharacteristics -> GameSta
 objectsAmong pcs gs candidates =
   let grants = Projection.View.controlGrants gs
       isQuiet = quiet gs
-      parents = Game.departures WhichTurn.ThisGame gs
+      parents = Map.union (Game.departures WhichTurn.ThisGame gs) (Game.remintedFrom gs)
       targeted = Game.playersTargeted gs
       stamps = applications pcs gs
       built = Map.fromList (fmap (\oid -> (oid, lone pcs grants parents targeted gs oid)) candidates)
@@ -457,7 +457,8 @@ representatives picked pcs gs candidates =
 --     resolvedNames, expiredLastTurns) are keyed by or valued
 --     at a PLAYER and name no object.
 --   * Snapshots.lastKnown is about objects that have LEFT, bar the host each
---     record names, which namedByAnother searches.
+--     record names, which namedByAnother searches, and what a re-minted library
+--     card became (LastKnown.remintedAs), which lone follows back.
 --     Snapshots.stackArchive is keyed by stack objects that have left too, and
 --     its bindings are read on behalf of a stack object or a delayed trigger
 --     (CR 608.2h), which namedByAnother and namedByStored already cover, bar
@@ -526,8 +527,8 @@ representatives picked pcs gs candidates =
 --     publicIncarnations, through Game.turnLog ThisGame; CR 400.7j), which a
 --     delayed trigger reads on a later turn (CR 603.7c, Rescue from the
 --     Underworld): lone follows each candidate back through the same log
---     (Game.departures) and asks whether another object or a stored row names
---     any earlier id. Nothing else reads them yet; a reader owes a line here.
+--     (Game.departures) and shuffles (Game.remintedFrom), and asks whether
+--     another object or a stored row names any earlier id. Nothing else reads them yet; a reader owes a line here.
 --   * History.endedGames, the final turns' logs of the games that ended into
 --     this one (CR 728.1, 730.1a), is read by the per-seat view alone, so no
 --     choice can turn on it.

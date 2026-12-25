@@ -15,6 +15,7 @@ import qualified Numeric.Natural as Natural.Type
 import qualified Parun.Engine.Conspiracy as Conspiracy
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Carry as Carry
+import qualified Parun.Engine.Event.Leave as Leave
 import qualified Parun.Engine.Event.Record as Record
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Game as Game
@@ -170,10 +171,12 @@ reachedSeat :: Object.Object -> Bool
 reachedSeat obj = Object.exposed obj || not (Set.null (Object.revealed obj))
 
 -- A library card swapped into the same place in its pile under a fresh id,
--- through Object.newIncarnation. Not a zone change, so nothing is logged and no
--- last known information is filed; a perpetual effect follows it all the same
--- (perpetuated), as it follows a card across a zone change. Answers the id the
--- card now has. The scenario
+-- through Object.newIncarnation. Not a zone change, so nothing is logged, but
+-- the old id's CR 608.2h record is filed, naming the new one: a trigger scanned
+-- later reads the card a logged move put into the library (CR 603.10), as
+-- Parun.LeavesTriggerSpec's "a Wan Shi Tong token shuffled away" cases prove. A
+-- perpetual effect follows it (perpetuated), as it follows a card across a zone
+-- change. Answers the id the card now has. The scenario
 -- cr-701-20e-the-kavu-mine-security-conjured-keeps-its-perpetual-0-through-a-shuffle
 -- is the proof.
 remint :: ObjectId.ObjectId -> GameState.GameState -> (ObjectId.ObjectId, GameState.GameState)
@@ -183,6 +186,8 @@ remint oid gs = case Game.lookupObject oid gs of
         (ts, gs2) = Game.freshTimestamp gs1
         fresh = (Object.newIncarnation obj) {Object.zone = Zone.Library, Object.timestamp = ts}
         renamed member = if member == oid then newId else member
+        known = (Leave.lastKnownFrom gs oid obj) {LastKnown.remintedAs = Just newId}
+        snapshots = GameState.snapshots gs2
      in ( newId,
           Carry.perpetuated
             oid
@@ -190,7 +195,8 @@ remint oid gs = case Game.lookupObject oid gs of
             gs2
               { GameState.objects = Map.insert newId fresh (Map.delete oid (GameState.objects gs2)),
                 GameState.library = fmap (fmap renamed) (GameState.library gs2),
-                GameState.revealedTops = fmap renamed (GameState.revealedTops gs2)
+                GameState.revealedTops = fmap renamed (GameState.revealedTops gs2),
+                GameState.snapshots = snapshots {Snapshots.lastKnown = Map.insert oid known (Snapshots.lastKnown snapshots)}
               }
         )
   Nothing -> (oid, gs)

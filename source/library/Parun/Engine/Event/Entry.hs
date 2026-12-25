@@ -344,7 +344,11 @@ stayPut oid obj requestedDest position shuffling = case Object.zone obj of
     let owner = Object.owner obj
     State.modify' (Game.insertIntoZone Zone.Library position owner oid . Game.removeFromZones oid)
     placed <- State.state (Reveal.forgetShown oid)
-    Monad.when shuffling (Library.shuffleAroundArrivals owner)
+    -- The answer names the card a caller may log (GameEvent.Milled), so it is
+    -- re-minted once shuffled (CR 701.24a).
+    Monad.when shuffling $ do
+      Library.shuffleAroundArrivals owner
+      State.modify' (snd . Reveal.remint placed)
     Monad.when (requestedDest /= Zone.Library && not shuffling) $
       State.modify' (Record.noteArrival owner (ArrivalEnd.IntoLibrary position) (Seq.singleton placed))
     pure (Seq.singleton placed)

@@ -362,6 +362,11 @@ data LastKnown = MkLastKnown
     -- (Parun.Engine.Expiry.following), oldest first, which have since moved on
     -- to what it became. Parun.Engine.PlayerView.knownHand tells two copies of a
     -- card apart by them.
-    perpetual :: ![ContinuousEffect.ContinuousEffect Card.Card]
+    perpetual :: ![ContinuousEffect.ContinuousEffect Card.Card],
+    -- | CR 701.24a: the object this library card became where it lay
+    -- (Parun.Engine.Event.Reveal.remint), which no logged move names; Nothing
+    -- for an object that left its zone. Parun.Engine.Game.currentIncarnations
+    -- follows it.
+    remintedAs :: !(Maybe ObjectId.ObjectId)
   }
   deriving (Eq, Ord, Show)

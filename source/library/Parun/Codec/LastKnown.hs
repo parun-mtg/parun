@@ -94,3 +94,4 @@ codec =
       <*> Fields.defaulted "record" Map.empty Binding.codecMap LastKnown.record
       <*> Fields.defaulted "couldProduce" Set.empty (Common.set ManaType.codec) LastKnown.couldProduce
       <*> Fields.defaulted "perpetual" [] (Common.list (ContinuousEffect.codec Card.codec)) LastKnown.perpetual
+      <*> Fields.defaulted "remintedAs" Nothing (Common.maybe ObjectId.codec) LastKnown.remintedAs

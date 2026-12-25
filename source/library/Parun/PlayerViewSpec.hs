@@ -88,6 +88,7 @@ import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.Deck as Deck
 import qualified Parun.Types.Departure as Departure.Type
 import qualified Parun.Types.Designation as Designation
+import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.Discarded as Discarded
 import qualified Parun.Types.DraftNote as DraftNote
 import qualified Parun.Types.Drew as Drew
@@ -111,6 +112,7 @@ import qualified Parun.Types.Looked as Looked
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
+import qualified Parun.Types.Milled as Milled
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Move as Move
 import qualified Parun.Types.Moved as Moved
@@ -1309,6 +1311,82 @@ spec s registry = Spec.describe s "PlayerView" $ do
     Spec.assertEqWith s "CR 701.24a no card in alice's library carries the id bob holds from last turn's reveal" (filter (\x -> Foldable.elem x (Game.zoneMembers Zone.Library S.alice after)) heldByBob) []
     Spec.assertEqWith s "bob holds the Giant's id from last turn's reveal" heldByBob [giant]
     Spec.assertEqWith s "the Bears no seat saw keeps its id" (Game.zoneOf bears after) (Just Zone.Library)
+  -- The id a move into a library gave a card reaches every seat that witnessed
+  -- the move, and so does one a discard or a mill names.
+  Spec.describe s "CR 701.24a a card seen going into a library comes out of the shuffle a new object" $ do
+    let named event = case event of
+          GameEvent.Moved m -> Foldable.toList (Moved.arrivals m)
+          GameEvent.Discarded d -> [Discarded.card d]
+          GameEvent.Milled m -> Foldable.toList (Milled.cards m)
+          _ -> []
+        namedToBob gs = foldMap named (witnessedBy S.bob gs)
+        followed gs = filter (\oid -> Foldable.elem oid (Game.zoneMembers Zone.Library S.alice gs)) (namedToBob gs)
+        libraryNames gs = List.sort (fmap S.nameOf (Maybe.mapMaybe (\x -> Game.cardOf x gs) (Game.zoneMembers Zone.Library S.alice gs)))
+        cardNames :: [String] -> [CardName.CardName]
+        cardNames = fmap (CardName.MkCardName . Text.pack)
+        shuffled = Move.Answer . (\labels -> Answer.MkAnswer (Text.pack "Shuffle") (Reply.Array (fmap (Reply.Text . Text.pack) labels)) False)
+    Spec.it s "Elixir of Immortality and the graveyard it shuffles in" $ do
+      let mine =
+            (S.battlefield S.alice [S.settled "elixir" "Elixir of Immortality", S.settled "m1" "Mountain", S.settled "m2" "Mountain"])
+              { Seat.graveyard = Seq.singleton (S.cardSetup "Grizzly Bears"),
+                Seat.library = Seq.singleton (S.cardSetup "Island")
+              }
+          setup = S.board (mine :| [S.playerSetup S.bob]) S.alice S.precombatMain
+          choices = Choices.none {Choices.manaSources = Seq.fromList (fmap (Just . S.aliasRef) ["m1", "m2"])}
+          script =
+            S.turn
+              1
+              [ S.on S.precombatMain S.alice (S.activateAbility (S.aliasRef "elixir") 0 choices),
+                S.on S.precombatMain S.alice Move.Pass,
+                S.on S.precombatMain S.alice (shuffled ["Island", "Grizzly Bears", "Elixir of Immortality"])
+              ]
+      gs <- S.play s registry setup script S.priorityGame
+      Spec.assertEqWith s "no card in alice's library carries an id bob saw a card go there under" (followed gs) []
+      Spec.assertEqWith s "bob saw both go there" (Foldable.length (filter (\e -> case e of GameEvent.Moved m -> ZoneChange.to (Moved.change m) == Zone.Library; _ -> False) (witnessedBy S.bob gs))) 2
+      Spec.assertEqWith s "and both are there" (libraryNames gs) (cardNames ["Elixir of Immortality", "Grizzly Bears", "Island"])
+    -- The replacement's shuffle comes before the event naming the card is logged.
+    Spec.it s "Progenitus, shuffled in as it is destroyed" $ do
+      progenitus <- S.printingOf s registry "Progenitus"
+      island <- S.printingOf s registry "Island"
+      let (oid, g0) = S.addPermanent progenitus S.alice (snd (S.addLibraryCard island S.alice (Setup.emptyGame S.bothPlayers)))
+          gs = S.runPure S.identityAnswer g0 (Event.destroy Settle.none Regenerability.Regenerable [oid])
+      Spec.assertEqWith s "no card in alice's library carries an id bob saw" (followed gs) []
+      Spec.assertEqWith s "bob saw one card go there" (Foldable.length (namedToBob gs)) 1
+      Spec.assertEqWith s "and Progenitus is there" (libraryNames gs) (cardNames ["Island", "Progenitus"])
+    Spec.it s "Progenitus, shuffled where it lay as it is milled" $ do
+      progenitus <- S.printingOf s registry "Progenitus"
+      island <- S.printingOf s registry "Island"
+      let g0 = snd (S.addLibraryCard progenitus S.alice (snd (S.addLibraryCard island S.alice (Setup.emptyGame S.bothPlayers))))
+          gs = S.runPure S.identityAnswer g0 (Event.millFrom Settle.none S.alice 1)
+      Spec.assertEqWith s "no card in alice's library carries an id bob saw" (followed gs) []
+      Spec.assertEqWith s "the mill named one card" (Maybe.mapMaybe (\e -> case e of GameEvent.Milled m -> Just (Foldable.length (Milled.cards m)); _ -> Nothing) (witnessedBy S.bob gs)) [1]
+      Spec.assertEqWith s "and Progenitus is there" (libraryNames gs) (cardNames ["Island", "Progenitus"])
+    -- Milled where it lay, a move nothing logs: only the mill names the new id.
+    Spec.it s "a card milled to the bottom under Wheel of Sun and Moon" $ do
+      wheel <- S.printingOf s registry "Wheel of Sun and Moon"
+      bears <- S.printingOf s registry "Grizzly Bears"
+      let (wheelId, g0) = S.addPermanent wheel S.bob (Setup.emptyGame S.bothPlayers)
+          g1 = snd (S.addLibraryCard bears S.alice (S.attachTo wheelId (Recipient.ToPlayer S.alice) g0))
+          milled = S.runPure S.identityAnswer g1 (Event.millFrom Settle.none S.alice 1)
+          gs = S.runPure S.identityAnswer milled (Event.shuffleLibrary S.alice)
+      Spec.assertEqWith s "no card in alice's library carries the id the mill named" (followed gs) []
+      Spec.assertEqWith s "before the shuffle one did" (Foldable.length (followed milled)) 1
+      Spec.assertEqWith s "and the Bears are there" (libraryNames gs) (cardNames ["Grizzly Bears"])
+    -- Library of Leng's discard is put on top unseen, but the discard names it.
+    Spec.it s "a card Library of Leng put there unseen" $ do
+      leng <- S.printingOf s registry "Library of Leng"
+      bears <- S.printingOf s registry "Grizzly Bears"
+      let (_, g0) = S.addPermanent leng S.alice (Setup.emptyGame S.bothPlayers)
+          (oid, g1) = S.addHandCard bears S.alice g0
+          accepting :: Prompt.Prompt r -> r
+          accepting p = case p of
+            Prompt.ChooseRedirect {} -> OptionalDecision.Exercises
+            _ -> S.identityAnswer p
+          discarded = S.runPure accepting g1 (Event.discardReturning Settle.none DiscardCause.ByEffect Nothing S.alice oid)
+          gs = S.runPure S.identityAnswer discarded (Event.shuffleLibrary S.alice)
+      Spec.assertEqWith s "no card in alice's library carries the id the discard named" (followed gs) []
+      Spec.assertEqWith s "before the shuffle one did" (Foldable.length (followed discarded)) 1
+      Spec.assertEqWith s "and the Bears are there" (libraryNames gs) (cardNames ["Grizzly Bears"])
   Spec.describe s "CR 701.24a a card another game showed comes out of the next one's shuffle a new object" $ do
     let -- Every id the seat's view names an arrival by, this game's or an ended one's.
         arrivalsShown pid gs = do

@@ -389,6 +389,8 @@ lastKnownFrom gs oid obj =
         -- Before Carry.perpetuate hands them to the new object, each forced so
         -- the record keeps no board.
         (let followers = Expiry.following oid gs in Foldable.foldl' (flip seq) followers followers)
+        -- Event.Reveal.remint's to write.
+        Nothing
 
 -- | An object leaves the GAME rather than a zone -- CR 800.4a's first clause,
 -- or CR 730.4a's crossing into a subgame -- at the instant `asOf` describes,
