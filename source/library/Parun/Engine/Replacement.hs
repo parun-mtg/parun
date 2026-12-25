@@ -95,6 +95,7 @@ import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
+import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
@@ -4499,6 +4500,21 @@ applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics 
 applyCopyExceptions this own exceptions snapshot =
   let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
+
+-- CR 707.5 / 708.11: does the row make the object entering or turned face up a
+-- copy? One making its host a copy instead (Metamorphic Alteration) does not.
+copiesSubject :: ReplacementEffect.ReplacementEffect card ability effect -> Bool
+copiesSubject effect =
+  let onSubject asCopy = AsCopy.recipient asCopy == CopyRecipient.ThisObject
+      entering rewrite = case rewrite of
+        EntryRewrite.AsCopy asCopy -> onSubject asCopy
+        -- The Mimeoplasm exiles two cards and enters as a copy in one ability.
+        EntryRewrite.InOrder _ rewrites -> Foldable.any entering rewrites
+        _ -> False
+   in case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entering rewrite
+        ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> onSubject asCopy
+        _ -> False
 
 -- CR 707.5 / 614.12a: the objects an entering copy may choose. Members of the
 -- rewrite's domain matching its printed noun phrase, other than itself, minus
