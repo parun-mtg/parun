@@ -1379,7 +1379,7 @@ effectChildren c effect = case effect of
   Effect.Scry x -> fmap Effect.Scry (playerQuantityChildren c x)
   Effect.Surveil (Surveil.MkSurveil who quantity named) -> fmap Effect.Surveil (Surveil.MkSurveil <$> onPlayer c who <*> onQuantity c quantity <*> traverse (onSlot c) named)
   Effect.Fateseal x -> fmap Effect.Fateseal (playerQuantityChildren c x)
-  Effect.Clash (Clash.MkClash named opponent) -> fmap Effect.Clash (Clash.MkClash <$> onSlot c named <*> traverse (onSlot c) opponent)
+  Effect.Clash (Clash.MkClash named opponent with) -> fmap Effect.Clash (Clash.MkClash <$> onSlot c named <*> traverse (onSlot c) opponent <*> traverse (onPlayer c) with)
   Effect.AsYouCascade named -> fmap Effect.AsYouCascade (onSlot c named)
   Effect.Explore ref -> fmap Effect.Explore (onObjectRef c ref)
   Effect.Connive (Connive.MkConnive quantity ref) -> fmap Effect.Connive (Connive.MkConnive <$> onQuantity c quantity <*> onObjectRef c ref)

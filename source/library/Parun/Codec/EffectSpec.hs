@@ -850,14 +850,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"Guess\",\"value\":{\"subject\":{\"type\":\"SecretNumber\",\"value\":{\"least\":1,\"most\":5,\"slot\":\"guessed\"}},\"guesser\":{\"type\":\"Relative\",\"value\":\"You\"},\"right\":\"right\"}} "
   -- Pulling Teeth's "Clash with an opponent". The payload is the slot the outcome
-  -- is bound at and nothing else: rule 701.30b fixes who clashes, and which
-  -- opponent is chosen as the effect applies.
+  -- is bound at and nothing else: the opponent is chosen as the effect applies
+  -- (CR 701.30b).
   Spec.it s "Clash" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing})
+      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.with = Nothing})
       " {\"type\":\"Clash\",\"value\":{\"slot\":\"won\"}} "
   -- CR 702.85b's window over the slot cascade's walk binds; only
   -- Parun.Engine.Keyword.cascade mints it.

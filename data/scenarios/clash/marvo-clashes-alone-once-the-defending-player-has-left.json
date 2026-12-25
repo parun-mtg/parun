@@ -1,0 +1,186 @@
+{
+  "description": "CR 609.3 / 701.30d: Marvo, Deep Operative's controller clashes alone, and wins, once the defending player has left the game",
+  "note": "docs/decisions/whether-you-clash-with-a-player-who-has-left.md. Marvo attacks carol, who concedes with the clash on the stack. alice still reveals Scaled Wurm, wins with no other card revealed, draws it and casts it. bob, still an opponent, is not clashed with: his Blazing Archon (9) would have won.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Marvo, Deep Operative",
+            "label": "marvo",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blazing Archon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Scaled Wurm",
+            "label": "a-top"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Blazing Archon",
+            "label": "b-top"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [
+          {
+            "card": "Lightning Bolt",
+            "label": "c-top"
+          },
+          {
+            "card": "Plains"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$marvo"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      },
+      "source": "$marvo"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "carol",
+      "do": "Concede"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseClash",
+            "offer": {
+              "source": "$marvo",
+              "card": "$a-top",
+              "revealed": [
+                [
+                  "alice",
+                  "$a-top"
+                ]
+              ],
+              "earlier": [],
+              "options": [
+                "Top",
+                "Bottom"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClash",
+          "with": "Top"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of $marvo"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "OfferedCast",
+          "with": "Exercises"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Scaled Wurm"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "card": "Blazing Archon",
+          "zone": "Hand",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

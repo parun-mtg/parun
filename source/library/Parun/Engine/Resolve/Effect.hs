@@ -850,7 +850,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Scry payload -> Zones.scry (settleWith runSubgame) resolving source controller legal payload
   Effect.Surveil payload -> Zones.surveil (settleWith runSubgame) resolving source controller legal payload
   Effect.Fateseal payload -> Zones.fateseal resolving source controller legal payload
-  Effect.Clash payload -> Zones.clash resolving source controller payload
+  Effect.Clash payload -> Zones.clash resolving source controller legal payload
   Effect.AsYouCascade payload -> Zones.asYouCascade applyOneEffect runSubgame resolving source controller legal chosen payload
   Effect.Explore payload -> Zones.explore (settleWith runSubgame) resolving source controller legal payload
   Effect.Connive payload -> Zones.connive (settleWith runSubgame) resolving source controller legal payload
