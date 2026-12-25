@@ -135,7 +135,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.2 / 608.2e every player tied for the most lands sacrifices two and nobody else does",
+  "description": "CR 603.2 / 101.4 every player tied for the most lands sacrifices two and nobody else does",
   "timeline": [
     {
       "do": {
