@@ -120,6 +120,7 @@
                       {
                         "type": "MoveToZone",
                         "value": {
+                          "piling": "Piled",
                           "ref": {
                             "type": "AllOf",
                             "value": [
@@ -152,6 +153,7 @@
                       {
                         "type": "MoveToZone",
                         "value": {
+                          "piling": "Shuffled",
                           "ref": {
                             "type": "InSlot",
                             "value": "pile"
@@ -162,7 +164,6 @@
                               "reason": "Manifested"
                             }
                           },
-                          "shuffled": true,
                           "zone": "Battlefield"
                         }
                       }

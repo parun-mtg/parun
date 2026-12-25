@@ -6,6 +6,7 @@ import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Zone as Zone
@@ -17,8 +18,8 @@ import qualified Parun.Types.Zone as Zone
 -- bound slot when nothing looks back at the move, the origin zone when the
 -- effect names none (CR 113.6m), the placement when it is the default end (CR
 -- 401.2), the duration when the move is CR 610.1's plain one, which is every
--- move but the handful rule 610.3 covers, and the shuffle when no pile is
--- shuffled (CR 701.24a). On the wire those are absent KEYS. Before #1305 they were a
+-- move but the handful rule 610.3 covers, and the piling when the objects
+-- are no pile (CR 700.3). On the wire those are absent KEYS. Before #1305 they were a
 -- variable-length array tail, and which element was which had to be recovered
 -- from each one's JSON type.
 --
@@ -56,9 +57,8 @@ data MoveToZone ability = MkMoveToZone
     origin :: Maybe Zone.Zone,
     placement :: LibraryPlacement.LibraryPlacement,
     duration :: Maybe MoveDuration.MoveDuration,
-    -- | CR 701.24a: the objects move as a shuffled face-down pile, in the order
-    -- Prompt.Shuffle answers (Ghastly Conscription). Never into a library,
+    -- | CR 700.3 / 701.24a: whether they are a pile. Never Shuffled into a library,
     -- where LibraryPlacement.RandomOrder says it; Parun.EffectLintSpec fences it.
-    shuffled :: Bool
+    piling :: Piling.Piling
   }
   deriving (Eq, Ord, Show)

@@ -112,7 +112,6 @@ import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownCharacteristics as FaceDownCharacteristics
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
@@ -120,6 +119,8 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordInstance as KeywordInstance
@@ -5339,7 +5340,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
       -- CR 700.17: the chooser faced a dilemma. A rejection below rewinds it
       -- with the rest of the proposal.
       Monad.when (Modal.facesDilemma chosenModes modal) $
-        State.modify' (Event.recordEvent (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma modeChooser sid)))
+        State.modify' (Event.recordEvent (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just modeChooser) sid)))
       -- CR 601.2b: the cost to be paid is announced after the modes and before X
       -- and targets. Only PAYABLE candidates are offered (CR 118.9b makes an
       -- alternative optional, so a player who can afford both is really

@@ -617,11 +617,11 @@ records reading event = case reading of
   HistoryRead.Crimes -> Maybe.isJust (Game.criminal event)
   HistoryRead.Damage -> dealtDamage event
   HistoryRead.Deaths -> Maybe.isJust (Game.diedChange event)
-  HistoryRead.Dilemmas -> Maybe.isJust (Game.dilemmaFacer event)
   HistoryRead.Discards -> Maybe.isJust (Game.discardOf event)
   HistoryRead.Enlists -> enlisted event
   HistoryRead.Entries -> Maybe.isJust (Game.enteredBattlefieldChange event)
   HistoryRead.Expenditures -> expended event
+  HistoryRead.Instructions acts -> Maybe.isJust (Game.instructedAmong acts event)
   HistoryRead.LandPlays -> landPlayed event
   HistoryRead.LifeGains -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Gained event)
   HistoryRead.LifeLosses -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Lost event)

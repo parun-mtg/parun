@@ -82,7 +82,6 @@ import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
@@ -90,6 +89,8 @@ import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.Hybrid as Hybrid
 import qualified Parun.Types.HybridPhyrexian as HybridPhyrexian
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordExpansion as KeywordExpansion
 import qualified Parun.Types.LandPlayed as LandPlayed
@@ -858,7 +859,13 @@ event naming reader view logged =
         GameEvent.LeftTheGame l -> said [Maybe.fromMaybe (Text.pack ("A " <> departedNoun (LeftTheGame.from l))) (knownName view (LeftTheGame.object l)), Text.pack "leaves the game"]
         GameEvent.LostTheGame pid -> said [acts naming reader pid "loses the game"]
         GameEvent.ManifestedDread d -> said [acts naming reader (ManifestedDread.player d) "manifests dread"]
-        GameEvent.FacedDilemma d -> said [acts naming reader (FacedDilemma.player d) "faces a dilemma over", name (FacedDilemma.object d)]
+        GameEvent.Instructed d ->
+          let did predicate = said [maybe (Text.pack ("A player " <> predicate)) (\who -> acts naming reader who predicate) (Instructed.player d), name (Instructed.object d)]
+           in case Instructed.act d of
+                InstructedAct.FaceDilemma -> did "faces a dilemma over"
+                InstructedAct.GroupIntoPile -> did "makes a pile for"
+                -- The guess is said as it is announced.
+                InstructedAct.Guess -> Nothing
         GameEvent.CommittedCrime c -> said [acts naming reader (CommittedCrime.player c) "commits a crime with", name (CommittedCrime.object c)]
         GameEvent.Expended e -> said [acts naming reader (Expended.player e) "has spent", Text.pack (show (Expended.after e)), Text.pack "mana on spells this turn"]
         -- A roll is told by its result; its natural results beside it are not.

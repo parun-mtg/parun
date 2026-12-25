@@ -73,11 +73,12 @@ import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameExit as GameExit
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -744,13 +745,13 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       " {\"type\":\"ManifestedDread\",\"value\":{\"player\":1,\"cards\":[5]}} "
   -- CR 700.17. The chooser and the spell or ability, distinct numbers so a codec
   -- that swapped them would not round-trip.
-  Spec.it s "FacedDilemma" $
+  Spec.it s "Instructed" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 5)))
-      " {\"type\":\"FacedDilemma\",\"value\":{\"player\":1,\"object\":5}} "
-  -- CR 700.13, on FacedDilemma's terms.
+      (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just (PlayerId.MkPlayerId 1)) (ObjectId.MkObjectId 5)))
+      " {\"type\":\"Instructed\",\"value\":{\"act\":\"FaceDilemma\",\"player\":1,\"object\":5}} "
+  -- CR 700.13, on Instructed's terms.
   Spec.it s "CommittedCrime" $
     CommonSpec.assertCodec
       s

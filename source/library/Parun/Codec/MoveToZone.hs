@@ -7,6 +7,7 @@ import qualified Parun.Codec.EntryRiders as EntryRiders
 import qualified Parun.Codec.LibraryPlacement as LibraryPlacement
 import qualified Parun.Codec.MoveDuration as MoveDuration
 import qualified Parun.Codec.ObjectRef as ObjectRef
+import qualified Parun.Codec.Piling as Piling
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
@@ -15,10 +16,11 @@ import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.Piling as Piling
 
 -- | Six independently elided keys, each omitted when it is its default: the
 -- riders (CR 110.5b), the bound slot, CR 113.6m's origin zone, CR 401.2's
--- library placement, CR 610.3's duration and CR 701.24a's shuffle.
+-- library placement, CR 610.3's duration and CR 700.3's pile.
 --
 -- This is what retires @moveTail@. That function read a VARIABLE-LENGTH array
 -- tail and recovered which element was which from each one's JSON type, in a
@@ -37,4 +39,4 @@ codec abilityCodec =
       <*> Fields.defaulted "origin" Nothing (Common.maybe Zone.codec) MoveToZone.origin
       <*> Fields.defaulted "placement" LibraryPlacement.defaultValue LibraryPlacement.codec MoveToZone.placement
       <*> Fields.defaulted "duration" Nothing (Common.maybe MoveDuration.codec) MoveToZone.duration
-      <*> Fields.defaulted "shuffled" False Common.boolean MoveToZone.shuffled
+      <*> Fields.defaulted "piling" Piling.Unpiled Piling.codec MoveToZone.piling

@@ -42,6 +42,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Source as Source
 import qualified Parun.Types.Zone as Zone
@@ -70,7 +71,7 @@ exile ref =
         MoveToZone.origin = Nothing,
         MoveToZone.placement = LibraryPlacement.defaultValue,
         MoveToZone.duration = Nothing,
-        MoveToZone.shuffled = False
+        MoveToZone.piling = Piling.Unpiled
       }
 
 -- | CR 701.65a's second sentence: "for as long as it remains exiled, its owner

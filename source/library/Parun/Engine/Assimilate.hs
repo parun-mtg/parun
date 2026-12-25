@@ -35,6 +35,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
@@ -108,5 +109,5 @@ cardInstruction =
         MoveToZone.origin = Nothing,
         MoveToZone.placement = LibraryPlacement.defaultValue,
         MoveToZone.duration = Nothing,
-        MoveToZone.shuffled = False
+        MoveToZone.piling = Piling.Unpiled
       }

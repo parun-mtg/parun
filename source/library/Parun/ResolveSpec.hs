@@ -152,6 +152,7 @@ import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -516,7 +517,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 509.4 slotsOf finds the slot a MoveToZone's blocking rider names" $ do
     let slot = SlotName.MkSlotName (Text.pack "thatAttacker")
         moved = SlotName.MkSlotName (Text.pack "self")
-        move riders = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield riders Nothing Nothing LibraryPlacement.defaultValue Nothing False)
+        move riders = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield riders Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
     Spec.assertEqWith s "the rider is a read, beside the ref's own" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.Specified slot)})) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.One)])
     Spec.assertEqWith s "and a move stating no attacker names only what it moves" (Resolve.slotsOf (move EntryRiders.defaultValue)) (Map.singleton moved SlotArity.Many)
     Spec.assertEqWith s "as does one whose controller chooses the attacker" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.blocking = Just EntryBlock.Chosen})) (Map.singleton moved SlotArity.Many)
@@ -534,7 +535,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
   Spec.it s "CR 122.6 slotsOf finds the slot a MoveToZone's countersOf rider names" $ do
     let slot = SlotName.MkSlotName (Text.pack "noted")
         moved = SlotName.MkSlotName (Text.pack "self")
-        move riders = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield riders Nothing Nothing LibraryPlacement.defaultValue Nothing False)
+        move riders = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield riders Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
     Spec.assertEqWith s "the rider is a read, beside the ref's own" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.countersOf = Just slot})) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.One)])
   -- The same fence for CR 110.2a's division (Rootweaver Druid), whose slot an
   -- earlier effect of the card binds, so the pool cannot observe the read.
@@ -543,7 +544,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
         moved = SlotName.MkSlotName (Text.pack "found")
         seat = SlotName.MkSlotName (Text.pack "searcher")
         division = EntryController.Divided (EntryDivision.MkEntryDivision (PlayerRef.InSlot seat) slot (PlayerRef.Relative PlayerRelation.You))
-        move = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield EntryRiders.defaultValue {EntryRiders.under = division} Nothing Nothing LibraryPlacement.defaultValue Nothing False)
+        move = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot moved) Zone.Battlefield EntryRiders.defaultValue {EntryRiders.under = division} Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
     Spec.assertEqWith s "the group handed over and the putter are reads, beside the ref's own" (Resolve.slotsOf move) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.Many), (seat, SlotArity.One)])
   -- The same fence for CR 608.2h's copy domain (Mystic Reflection), whose card
   -- also names the slot in its eligible filter, so the pool cannot observe the

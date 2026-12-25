@@ -1793,13 +1793,16 @@ choosePermanents resolving source controller legal (ChoosePermanents.MkChoosePer
           State.modify' (Common.recordLoopPick (LoopPick.MkLoopPick seat (Set.fromList (filter public picked)) secret))
           Monad.when secret . Foldable.for_ picked $ \oid ->
             State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice seat source (AnnouncedChoice.MkCard oid)) (Decide.privyTo seat gs))))
+      Monad.when (Maybe.isJust rest) $
+        State.modify' (Common.recordPiles legal resolving source controller (ChosenPermanents.chooser choice) asked candidates)
       pure picked
     Just chooserRef -> do
       gs <- State.get
       let matching = Slots.chosenCandidates legal resolving controller source gs choice
-      split <- case matching of
-        [_] -> pure matching
-        _ -> snd <$> Common.chosenPermanents offered AnyNumberOf.IntoPile legal resolving controller source choice
+      (asked, split) <- case matching of
+        [_] -> pure (Nothing, matching)
+        _ -> Common.chosenPermanents offered AnyNumberOf.IntoPile legal resolving controller source choice
+      State.modify' (Common.recordPiles legal resolving source controller (ChosenPermanents.chooser choice) asked matching)
       Common.takePile resolving source controller legal chooserRef matching split
   Monad.unless (Foldable.null picked) (State.modify' (Common.bindObjectsSlot resolving slot (Seq.fromList picked)))
   let note g = Game.recordChoice Chosen.Objects (Game.readingAcquisition resolving source g source) (const (if Foldable.null picked then Nothing else Just (Set.fromList picked))) source g

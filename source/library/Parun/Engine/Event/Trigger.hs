@@ -119,7 +119,6 @@ import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
@@ -128,6 +127,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.HeldBoard as HeldBoard
+import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.LandPlayed as LandPlayed
@@ -806,7 +806,7 @@ movedOf event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
@@ -987,7 +987,7 @@ participants event =
         GameEvent.LandPlayed l -> ([LandPlayed.land l], [LandPlayed.player l])
         GameEvent.LostTheGame pid -> player pid
         GameEvent.ManifestedDread d -> (Foldable.toList (ManifestedDread.cards d), [ManifestedDread.player d])
-        GameEvent.FacedDilemma d -> ([FacedDilemma.object d], [FacedDilemma.player d])
+        GameEvent.Instructed d -> ([Instructed.object d], Maybe.maybeToList (Instructed.player d))
         GameEvent.CommittedCrime c -> ([CommittedCrime.object c], [CommittedCrime.player c])
         GameEvent.Expended e -> player (Expended.player e)
         GameEvent.DieResultSettled r -> player (DieResult.roller r)
@@ -1974,7 +1974,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.LandPlayed {} -> Map.empty
         GameEvent.LostTheGame _ -> Map.empty
         GameEvent.ManifestedDread {} -> Map.empty
-        GameEvent.FacedDilemma {} -> Map.empty
+        GameEvent.Instructed {} -> Map.empty
         GameEvent.CommittedCrime {} -> Map.empty
         GameEvent.Expended {} -> Map.empty
         GameEvent.DieResultSettled _ -> Map.empty
@@ -2593,7 +2593,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.LandPlayed {} -> Map.empty
         GameEvent.LostTheGame _ -> Map.empty
         GameEvent.ManifestedDread {} -> Map.empty
-        GameEvent.FacedDilemma {} -> Map.empty
+        GameEvent.Instructed {} -> Map.empty
         GameEvent.CommittedCrime {} -> Map.empty
         GameEvent.Expended {} -> Map.empty
         GameEvent.DieResultSettled _ -> Map.empty
@@ -2725,7 +2725,7 @@ eventTriggersGiven scope standing events gs =
         GameEvent.LandPlayed {} -> Map.empty
         GameEvent.LostTheGame _ -> Map.empty
         GameEvent.ManifestedDread {} -> Map.empty
-        GameEvent.FacedDilemma {} -> Map.empty
+        GameEvent.Instructed {} -> Map.empty
         GameEvent.CommittedCrime {} -> Map.empty
         GameEvent.Expended {} -> Map.empty
         GameEvent.DieResultSettled _ -> Map.empty
@@ -4780,7 +4780,7 @@ resnapshot gs without event =
         GameEvent.LandPlayed {} -> Just event
         GameEvent.LostTheGame {} -> Just event
         GameEvent.ManifestedDread {} -> Just event
-        GameEvent.FacedDilemma {} -> Just event
+        GameEvent.Instructed {} -> Just event
         GameEvent.CommittedCrime {} -> Just event
         GameEvent.Expended {} -> Just event
         GameEvent.DieResultSettled {} -> Just event

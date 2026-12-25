@@ -6460,6 +6460,7 @@ quantityReads q = case q of
   Quantity.Type.DamagePreventedThisWay -> Set.empty
   Quantity.Type.CardsExiledWithSource -> Set.empty
   Quantity.Type.SpellsCastUsingThisTurn _ -> Set.empty
+  Quantity.Type.InstructedThisTurn _ -> Set.empty
   Quantity.Type.PhasesBegunThisTurn _ -> Set.empty
   Quantity.Type.SubgamesThisMatch -> Set.empty
   Quantity.Type.Recorded _ _ -> Set.empty

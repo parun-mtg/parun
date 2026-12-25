@@ -144,6 +144,7 @@ import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.GuessSubject as GuessSubject
 import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeExchange as LifeExchange
@@ -172,6 +173,7 @@ import qualified Parun.Types.OnePer as OnePer
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -218,7 +220,7 @@ import qualified Parun.Types.ZonePair as ZonePair
 import qualified Parun.Types.ZoneScope as ZoneScope
 
 moveToZone :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> MoveToZone.MoveToZone (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
-moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration shuffled) =
+moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZone ref zone entry mSlot origin placement duration piling) =
   -- ONE object through CR 400.7's funnel, shared by the two arms below.
   let -- CR 400.7: the funnel mints a new incarnation in `zone`, owner-relative
       -- (CR 400.3). The riders (CR 110.5b), the library position (CR 401.2) and
@@ -489,7 +491,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- answers, the Cloak arm's channel, so the CR 400.7 incarnations
           -- arrive in no order a player knows. One card is one order.
           targets <- case present of
-            _ : _ : _ | shuffled -> Game.honourShuffle present <$> Game.ask (Prompt.Shuffle present)
+            _ : _ : _ | piling == Piling.Shuffled -> Game.honourShuffle present <$> Game.ask (Prompt.Shuffle present)
             _ -> pure present
           -- CR 608.2h: a depth's amount is read once, off the pre-move board.
           depthBoard <- State.get
@@ -621,6 +623,9 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           -- CR 400.7j: what arrived, for a later effect of this resolution or a
           -- delayed ability it arms (CR 603.7c).
           Common.bindObjects resolving mSlot (Foldable.concatMap Foldable.toList arrived)
+          -- CR 700.3 / 608.2c: the controller made them a pile.
+          Monad.unless (piling == Piling.Unpiled || Foldable.all Foldable.null arrived) $
+            State.modify' (Event.recordInstructed InstructedAct.GroupIntoPile (Just controller) resolving)
 
 -- CR 701.12d / 701.12f: every named player's two zones swap their cards, an
 -- empty zone included. Both zones are the player's own (CR 400.3), so every
@@ -2046,17 +2051,21 @@ guess :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map 
 guess resolving source controller legal chosen (Guess.MkGuess subject guesser right) = do
   let clear obj = obj {Object.bindings = Map.delete right (Object.bindings obj)}
       outcome correct = State.modify' (Common.bindAmountSlot resolving right (if correct then 1 else 0))
+      guessed = Common.recordInstructedBy legal resolving source controller InstructedAct.Guess guesser
   State.modify' (\gs -> gs {GameState.objects = Map.adjust clear resolving (GameState.objects gs)})
   case subject of
     GuessSubject.Cards (CardGuess.MkCardGuess cards over slot proposition) -> do
       named <- Common.askingObjects Common.Present Nothing resolving source controller legal chosen cards
       Common.bindObjects resolving (Just slot) named
       case (over, named) of
-        (GuessOver.TheCard, []) -> outcome False
+        (GuessOver.TheCard, []) -> do
+          State.modify' (guessed Nothing)
+          outcome False
         (GuessOver.TheCard, _ : _ : _) -> pure ()
         _ -> do
           asked <- Common.askedChooser resolving source controller legal guesser
           Foldable.for_ asked $ \pid -> do
+            State.modify' (guessed (Just pid))
             before <- State.get
             answer <- Game.choose (Prompt.ChooseGuess (Decide.deciderFor pid before) pid source proposition)
             Event.announce pid source [AnnouncedChoice.MkGuess answer]
@@ -2072,8 +2081,9 @@ guess resolving source controller legal chosen (Guess.MkGuess subject guesser ri
       Foldable.for_ (Event.secretChoiceOf acquisition source before) $ \secret -> do
         asked <- Common.askedChooser resolving source controller legal guesser
         Foldable.for_ asked $ \pid -> do
-          guessed <- Event.askNumber least (Just most) earlier pid source
-          Foldable.for_ guessed $ \n -> do
+          number <- Event.askNumber least (Just most) earlier pid source
+          Foldable.for_ number $ \n -> do
+            State.modify' (guessed (Just pid))
             Event.announce pid source [AnnouncedChoice.MkNumberGuess n]
             State.modify' (Common.bindAmountSlot resolving slot n)
             outcome (SecretChoice.choice secret == AnnouncedChoice.MkNumber n)
@@ -2237,7 +2247,7 @@ asYouCascade applyOneEffect runSubgame resolving source controller legal chosen 
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
       )
 

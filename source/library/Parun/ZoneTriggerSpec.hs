@@ -152,7 +152,6 @@ import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Face as Face
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipOutcome as FlipOutcome
 import qualified Parun.Types.FloatingCandidate as FloatingCandidate
@@ -162,6 +161,8 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordCost as KeywordCost
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -1939,7 +1940,7 @@ representativeEvents cond =
           noTable (GameEvent.ManifestedDread (ManifestedDread.MkManifestedDread S.bob Seq.empty))
             :| [noTable (GameEvent.ManifestedDread (ManifestedDread.MkManifestedDread S.bob (Seq.singleton arrived)))]
         -- CR 700.17's own event: facing a dilemma binds nothing.
-        TriggerCondition.PlayerFacesDilemma _ -> one (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma S.bob departed))
+        TriggerCondition.PlayerFacesDilemma _ -> one (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just S.bob) departed))
         -- CR 700.13's own event: committing a crime binds nothing.
         TriggerCondition.PlayerCommitsCrime _ -> one (GameEvent.CommittedCrime (CommittedCrime.MkCommittedCrime S.bob departed))
         -- CR 700.14's own event, crossing the amount the condition states.

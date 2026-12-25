@@ -80,6 +80,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -300,7 +301,7 @@ siegeDefeat =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
       -- "then you may cast it transformed without paying its mana cost": CR 608.2g's
       -- cast during a resolution, with CR 712.8a's face rider and CR 118.9's

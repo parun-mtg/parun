@@ -77,6 +77,7 @@ import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
@@ -1220,7 +1221,7 @@ jailerExile slot =
         Nothing
         LibraryPlacement.defaultValue
         (Just MoveDuration.Type.UntilAnOpponentBecomesTheMonarch)
-        False
+        Piling.Unpiled
     )
 
 -- CR 603.5 / 608.2d: an OPTIONAL effect -- "you may" -- decided as the ability

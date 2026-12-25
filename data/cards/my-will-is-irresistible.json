@@ -67,7 +67,6 @@
                               "value": "chosen"
                             }
                           },
-                          "rest": "rest",
                           "slot": "spared"
                         }
                       },
@@ -78,8 +77,23 @@
                             "type": "Indefinite"
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "rest"
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "IsBound",
+                                  "value": "chosen"
+                                },
+                                {
+                                  "type": "Not",
+                                  "value": {
+                                    "type": "IsBound",
+                                    "value": "spared"
+                                  }
+                                }
+                              ]
+                            }
                           }
                         }
                       }

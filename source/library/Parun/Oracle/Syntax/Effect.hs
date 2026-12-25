@@ -132,6 +132,7 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -321,7 +322,7 @@ moving zone origin placement ref =
         MoveToZone.origin = origin,
         MoveToZone.placement = placement,
         MoveToZone.duration = Nothing,
-        MoveToZone.shuffled = False
+        MoveToZone.piling = Piling.Unpiled
       }
 
 -- | What moves an object to another zone or destroys it (CR 400.7, CR 701.8).
@@ -966,7 +967,7 @@ impulse :: Grammar [Effect]
 impulse =
   let slot = SlotName.MkSlotName (Text.pack "exiled")
       top n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
-      exiled n = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = top n, MoveToZone.zone = Zone.Exile, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Just slot, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.shuffled = False}
+      exiled n = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = top n, MoveToZone.zone = Zone.Exile, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Just slot, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.piling = Piling.Unpiled}
       played duration =
         Effect.GrantPlayFromExile
           GrantPlayFromExile.MkGrantPlayFromExile

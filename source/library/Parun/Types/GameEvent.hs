@@ -42,8 +42,8 @@ import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.Enlisted as Enlisted
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Exploited as Exploited
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.Instructed as Instructed
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.LandPlayed as LandPlayed
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -490,10 +490,9 @@ data GameEvent
   | -- | CR 701.62b: a player manifested dread, once per CR 701.62a process and
     -- whether or not any of it was possible.
     ManifestedDread ManifestedDread.ManifestedDread
-  | -- | CR 700.17: a player faced a dilemma, choosing one or more modes for a
-    -- modal spell or ability (CR 700.2) as it was cast, activated or put on the
-    -- stack.
-    FacedDilemma FacedDilemma.FacedDilemma
+  | -- | CR 700.17 / 700.3: a spell or ability had a player do a
+    -- Parun.Types.InstructedAct.
+    Instructed Instructed.Instructed
   | -- | CR 700.13: a player committed a crime, once per spell or ability
     -- whose initial targets made it one.
     CommittedCrime CommittedCrime.CommittedCrime

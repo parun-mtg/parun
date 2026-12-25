@@ -112,6 +112,7 @@
                       {
                         "type": "MoveToZone",
                         "value": {
+                          "piling": "Shuffled",
                           "ref": {
                             "type": "InSlot",
                             "value": "found"
@@ -119,7 +120,6 @@
                           "riders": {
                             "exiledFaceDown": true
                           },
-                          "shuffled": true,
                           "zone": "Exile"
                         }
                       },

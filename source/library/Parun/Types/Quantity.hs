@@ -33,6 +33,7 @@ import qualified Parun.Types.Devotion as Devotion
 import qualified Parun.Types.DraftNoteTally as DraftNoteTally
 import qualified Parun.Types.EventTeamTally as EventTeamTally
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -411,6 +412,9 @@ data Quantity
     -- turn for the cost that keyword family offers -- "a spell was warped this
     -- turn" is this compared against 1.
     SpellsCastUsingThisTurn KeywordFamily.KeywordFamily
+  | -- | CR 608.2i: how many spells and abilities had one or more players do any
+    -- of these this turn, each counted once (The Celestial Toymaker).
+    InstructedThisTurn (Set.Set InstructedAct.InstructedAct)
   | -- | CR 500.1 \/ 608.2i: how many times this step or phase has begun this
     -- turn -- "if it's the first combat phase of the turn" is CombatPhase's
     -- count compared to 1.

@@ -157,7 +157,7 @@ witnessed viewpoint logged =
     GameEvent.LostTheGame {} -> Visibility.Visible
     GameEvent.LandPlayed {} -> Visibility.Visible
     GameEvent.ManifestedDread {} -> Visibility.Visible
-    GameEvent.FacedDilemma {} -> Visibility.Visible
+    GameEvent.Instructed {} -> Visibility.Visible
     GameEvent.CommittedCrime {} -> Visibility.Visible
     GameEvent.Expended {} -> Visibility.Visible
     GameEvent.DieResultSettled {} -> Visibility.Visible

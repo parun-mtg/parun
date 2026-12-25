@@ -3,6 +3,7 @@
 module Parun.Types.HistoryRead where
 
 import qualified Data.Set as Set
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.PairedAction as PairedAction
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PlayerAction as PlayerAction
@@ -41,8 +42,6 @@ data HistoryRead
     Damage
   | -- | Permanents that died (CR 700.4).
     Deaths
-  | -- | Dilemmas faced (CR 700.17).
-    Dilemmas
   | -- | Cards discarded (CR 701.9a).
     Discards
   | -- | Creatures that enlisted another (CR 702.154c).
@@ -73,6 +72,9 @@ data HistoryRead
     Regenerations
   | -- | Abilities that resolved (CR 608.2).
     Resolutions
+  | -- | What spells and abilities had players do (CR 700.17, 700.3),
+    -- Parun.Types.InstructedAct.
+    Instructions (Set.Set InstructedAct.InstructedAct)
   | -- | Permanents sacrificed (CR 701.21a).
     Sacrifices
   | -- | Acts of this kind one permanent did to another (CR 702.110b, 702.122c),

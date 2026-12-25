@@ -158,6 +158,7 @@
                       {
                         "type": "MoveToZone",
                         "value": {
+                          "piling": "Piled",
                           "ref": {
                             "type": "AllOf",
                             "value": [

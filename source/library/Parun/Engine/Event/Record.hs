@@ -45,6 +45,8 @@ import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GraveyardArrangement as GraveyardArrangement
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Looked as Looked
@@ -93,6 +95,13 @@ import qualified Parun.Types.ZoneChange as ZoneChange
 -- depth 0, which is what freezes it.
 recordEvent :: GameEvent.GameEvent -> GameState.GameState -> GameState.GameState
 recordEvent event gs = recordEventOver (Trigger.battlefieldCandidates gs) event gs
+
+-- CR 608.2i: record that this spell or ability had this player do this, once
+-- however many times it does: Game.instructedThisTurn counts the object.
+recordInstructed :: InstructedAct.InstructedAct -> Maybe PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+recordInstructed act who object gs =
+  let event = GameEvent.Instructed (Instructed.MkInstructed act who object)
+   in if Foldable.any ((== event) . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs)) then gs else recordEvent event gs
 
 -- CR 603.10a / 603.10b / 603.10d: file `before` as the board the next event's
 -- group looks back to.

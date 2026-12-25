@@ -50,6 +50,7 @@
                   {
                     "type": "MoveToZone",
                     "value": {
+                      "piling": "Piled",
                       "ref": {
                         "type": "ChosenPermanents",
                         "value": {
