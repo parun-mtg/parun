@@ -632,6 +632,7 @@ playerRefSlots ref = case ref of
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
   PlayerRef.Neighbor _ -> Map.empty
+  PlayerRef.LostTheGame -> Map.empty
   -- Each part's reads, joined.
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 

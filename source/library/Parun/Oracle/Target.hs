@@ -438,6 +438,8 @@ counting context c =
           [(one, many, ms)]
         (Aggregation.Members, Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent))
           | Count.filter c == Filter.Type.And [] -> [(Text.pack "opponent you have", Text.pack "opponents you have", [])]
+        (Aggregation.Members, Scope.OverPlayers PlayerRef.LostTheGame)
+          | Count.filter c == Filter.Type.And [] -> [(Text.pack "player who has lost the game", Text.pack "players who have lost the game", [])]
         _ -> []
 
 -- | A zone of a player's that cards are counted in: "in your hand", "in their

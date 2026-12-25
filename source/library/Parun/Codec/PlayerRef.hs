@@ -89,6 +89,9 @@ codec =
       -- A seat beside yours, which a card writes: Barroom Brawl's "the opponent
       -- to your left".
       Arm.payload "Neighbor" Neighbor.codec PlayerRef.Neighbor (\x -> case x of PlayerRef.Neighbor y -> Just y; _ -> Nothing),
+      -- The players gone from the table, which a card writes: Rampant
+      -- Frogantua's "each player who has lost the game".
+      Arm.nullary "LostTheGame" PlayerRef.LostTheGame,
       -- Several references together, which a card writes: Angel of Destiny's
       -- "you and that player".
       Arm.payload "Together" (Common.nonEmpty codec) PlayerRef.Together (\x -> case x of PlayerRef.Together y -> Just y; _ -> Nothing)
@@ -123,6 +126,7 @@ tagOf x = case x of
   PlayerRef.Superlative {} -> "Superlative"
   PlayerRef.InRole {} -> "InRole"
   PlayerRef.Neighbor {} -> "Neighbor"
+  PlayerRef.LostTheGame {} -> "LostTheGame"
   PlayerRef.Together {} -> "Together"
 
 -- | The relation, and the slot naming the player it is judged from.

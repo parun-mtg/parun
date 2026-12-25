@@ -1819,6 +1819,7 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
   PlayerRef.Neighbor _ -> True
+  PlayerRef.LostTheGame -> True
   -- Slotless when every part is.
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
@@ -1902,6 +1903,7 @@ forCandidate pid =
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
         PlayerRef.Neighbor _ -> ref
+        PlayerRef.LostTheGame -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
         Identity.runIdentity
@@ -1978,6 +1980,7 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
   PlayerRef.Neighbor _ -> ref
+  PlayerRef.LostTheGame -> ref
   -- Each part baked as it would be alone.
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 

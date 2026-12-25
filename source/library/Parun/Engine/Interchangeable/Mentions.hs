@@ -1445,6 +1445,7 @@ playerRefNames asking x = case x of
   PlayerRef.Superlative _ -> mempty
   PlayerRef.InRole _ -> mempty
   PlayerRef.Neighbor _ -> mempty
+  PlayerRef.LostTheGame -> mempty
   PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
 
 playerStaticAbilityNames :: (Monoid r) => Asking r -> PlayerStaticAbility.PlayerStaticAbility -> r
