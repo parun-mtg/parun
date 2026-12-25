@@ -994,7 +994,7 @@ objectRefPositions =
         ("remove-counters", Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.PlusOnePlusOne (Quantity.Type.Literal 1) (plantedRef "rc") Nothing), [plantedRef "rc"]),
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
-        ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf")), [plantedRef "pf"]),
+        ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf") Nothing), [plantedRef "pf"]),
         ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref")), [plantedRef "pk-among", plantedRef "pk-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
         ("untap", Effect.Untap (plantedRef "un"), [plantedRef "un"]),
@@ -1067,6 +1067,7 @@ playerRefPositions =
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing Nothing), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
+        ("put-counters-from-putter", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (ObjectRef.EachMatching (Filter.Type.And [])) (Just (plantedPlayer "pfp"))), [plantedPlayer "pfp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
@@ -2997,7 +2998,7 @@ reservedSlots =
         Binding.blockCreatures,
         Binding.attackingPlayer,
         Binding.damagersController,
-        Binding.entryPutter,
+        Binding.putter,
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.damagedPlayers,
@@ -6702,7 +6703,7 @@ effectFilters effect = case effect of
   -- SlotName and carries no Filter, and the kind is the one rule 122.8's second
   -- sentence lets a card name, which may be a whole Keyword with a Filter under
   -- it; see #2728.
-  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ kind ref) -> frame Unframed (foldMap counterKindFilters kind) <> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ kind ref _) -> frame Unframed (foldMap counterKindFilters kind) <> frame SourceHostFramed (objectRefFilters ref)
   -- Both sides ObjectRefs, MoveCounters' framing; no count is written, and the
   -- kinds offered instead are PutCounters' alternatives.
   -- A bound slot's kinds carry no Filter.

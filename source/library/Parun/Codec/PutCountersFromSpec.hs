@@ -9,6 +9,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.SlotName as SlotName
 
@@ -23,7 +24,8 @@ spec s = Spec.describe s "Parun.Codec.PutCountersFrom" $ do
       ( PutCountersFrom.MkPutCountersFrom
           { PutCountersFrom.from = SlotName.MkSlotName (Text.pack "self"),
             PutCountersFrom.kind = Nothing,
-            PutCountersFrom.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+            PutCountersFrom.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            PutCountersFrom.putter = Nothing
           }
       )
       " {\"from\":\"self\",\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
@@ -35,8 +37,21 @@ spec s = Spec.describe s "Parun.Codec.PutCountersFrom" $ do
       ( PutCountersFrom.MkPutCountersFrom
           { PutCountersFrom.from = SlotName.MkSlotName (Text.pack "self"),
             PutCountersFrom.kind = Just CounterKind.PlusOnePlusOne,
-            PutCountersFrom.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+            PutCountersFrom.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            PutCountersFrom.putter = Nothing
           }
       )
       " {\"from\":\"self\",\"kind\":{\"type\":\"PlusOnePlusOne\"},\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+  Spec.it s "MkPutCountersFrom, a putter named" $
+    CommonSpec.assertCodec
+      s
+      PutCountersFrom.codec
+      ( PutCountersFrom.MkPutCountersFrom
+          { PutCountersFrom.from = SlotName.MkSlotName (Text.pack "thoseKinds"),
+            PutCountersFrom.kind = Nothing,
+            PutCountersFrom.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self")),
+            PutCountersFrom.putter = Just (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPutter")))
+          }
+      )
+      " {\"from\":\"thoseKinds\",\"ref\":{\"type\":\"InSlot\",\"value\":\"self\"},\"putter\":{\"type\":\"InSlot\",\"value\":\"thatPutter\"}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCountersFrom.codec

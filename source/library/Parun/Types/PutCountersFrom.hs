@@ -5,6 +5,7 @@ module Parun.Types.PutCountersFrom where
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.SlotName as SlotName
 
 -- | The payload of Parun.Types.Effect's PutCountersFrom arm (CR 122.8).
@@ -50,6 +51,9 @@ import qualified Parun.Types.SlotName as SlotName
 data PutCountersFrom = MkPutCountersFrom
   { from :: SlotName.SlotName,
     kind :: Maybe (CounterKind.CounterKind Keyword.Keyword),
-    ref :: ObjectRef.ObjectRef
+    ref :: ObjectRef.ObjectRef,
+    -- | CR 608.2c: who puts them, Parun.Types.PutCounters' putter: Bold
+    -- Plagiarist's "they put"; Nothing is the resolution's controller.
+    putter :: Maybe PlayerRef.PlayerRef
   }
   deriving (Eq, Ord, Show)

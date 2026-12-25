@@ -1067,7 +1067,7 @@ effectPlayerRefs effect = case effect of
   Effect.RemoveCounters {} -> []
   Effect.RemoveCountersAmong {} -> []
   Effect.MoveCounters {} -> []
-  Effect.PutCountersFrom {} -> []
+  Effect.PutCountersFrom x -> Maybe.maybeToList (PutCountersFrom.putter x)
   Effect.PutCounterOfEachKind {} -> []
   Effect.GainPlayerCounters gain -> [PlayerCounters.player gain]
   Effect.RemovePlayerCounters removal -> [RemovePlayerCounters.player removal]
@@ -1607,7 +1607,7 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CR 122.8 reads its tally off ONE object (or one event's, under
   -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
-  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> oneSlot from
+  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> oneSlot from
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _) -> case among of
     CounterKindsFrom.KindsOn _ -> Map.empty
     CounterKindsFrom.KindsBound slot -> oneSlot slot

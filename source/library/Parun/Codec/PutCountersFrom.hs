@@ -5,6 +5,7 @@ module Parun.Codec.PutCountersFrom where
 import qualified Parun.Codec.CounterKind as CounterKind
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.ObjectRef as ObjectRef
+import qualified Parun.Codec.PlayerRef as PlayerRef
 import qualified Parun.Codec.SlotName as SlotName
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
@@ -24,3 +25,4 @@ codec =
       <$> Fields.required "from" SlotName.codec PutCountersFrom.from
       <*> Fields.defaulted "kind" Nothing (Common.maybe (CounterKind.codec Keyword.codec)) PutCountersFrom.kind
       <*> Fields.required "ref" ObjectRef.codec PutCountersFrom.ref
+      <*> Fields.defaulted "putter" Nothing (Common.maybe PlayerRef.codec) PutCountersFrom.putter

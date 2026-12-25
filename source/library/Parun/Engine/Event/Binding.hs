@@ -93,6 +93,7 @@ import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -246,6 +247,28 @@ watchesPlayers counterTrigger = case (CounterTrigger.holder counterTrigger, Coun
 watchesOnlyPlayers :: CounterTrigger.CounterTrigger -> Bool
 watchesOnlyPlayers counterTrigger = watchesPlayers counterTrigger && Either.isLeft (CounterTrigger.kind counterTrigger)
 
+-- CR 122.6a: the player who put an event's counters on an object.
+counterPutter :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+counterPutter event = case event of
+  GameEvent.CountersPut placed -> Just (CountersPlaced.putter placed)
+  _ -> Nothing
+
+-- CR 122.6a / 603.2c: whether a counter trigger names one permanent that its
+-- Filter requires the putter to control, Bold Plagiarist's "on a creature they
+-- control". One permanent's counters may be put by several players at once
+-- (Parun.Engine.Event.Trigger's `batchScoped`), but it has one controller, so
+-- only then is the occurrence's putter one player. Only a conjunct proves it,
+-- `entersAttacking`'s reason.
+heldByPutter :: CounterTrigger.CounterTrigger -> Bool
+heldByPutter counterTrigger =
+  let requiresPutter f = case f of
+        Filter.Type.HeldByBound Holder.Controller slot -> slot == Binding.putter
+        Filter.Type.And fs -> Foldable.any requiresPutter fs
+        _ -> False
+   in case (CounterTrigger.motion counterTrigger, CounterTrigger.holder counterTrigger) of
+        (CounterMotion.Put _, CounterHolder.Permanent f Nothing) -> CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch && requiresPutter f
+        _ -> False
+
 -- `eventBindings` given the event's CR 603.10 sample (Event.Trigger.battlefieldAt),
 -- the board matchesTriggerGiven read the same event against, and the game it
 -- left (Event.Match.gameAfter); an empty sample answers every id off the live
@@ -327,6 +350,9 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- holder. A player holder is stamped under `triggerPlayer` instead, the key
   -- batchPartition splits players by.
   --
+  -- Who put them (CR 122.6a), where the holder's Filter makes it one player
+  -- (heldByPutter): Bold Plagiarist's "they".
+  --
   -- A DEAD ID IS POSSIBLE and is the payload's problem, `became`'s standing
   -- posture: matchesTrigger admits the CR 704.5f victim a -1/-1 counter made
   -- through postEventView.
@@ -346,7 +372,8 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
               CounterGrouping.EachCounter -> 1
               _ -> amount
             withKinds = maybe id (\kind -> Binding.setThoseKinds (Map.singleton kind number)) (objectCounterKind event)
-         in withKinds (withObject (withAmount Map.empty))
+            withPutter = if heldByPutter counterTrigger then maybe id Binding.setPutter (counterPutter event) else id
+         in withPutter (withKinds (withObject (withAmount Map.empty)))
   -- CR 603.2c's batch reading: the damagers' CONTROLLER, Norn's Decree's "that
   -- opponent", off the same `postEventView` the matcher read the Filter
   -- through, so "whose was it" and "did it qualify" come from one sample. And
@@ -1543,7 +1570,7 @@ arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
 -- Binding.triggerPlayer, off the sample the match read: Confounding Conundrum's
 -- "if that player had another land enter ... they return a land" is the
 -- reader. Guaranteed given a match, a permanent always having a controller (CR
--- 108.4). Who PUT it there is its own slot, Binding.entryPutter, since CR
+-- 108.4). Who PUT it there is its own slot, Binding.putter, since CR
 -- 110.2a lets the two differ. A OneOrMore batch binds neither: its entrants may
 -- have several.
 entersSlots :: EntersTrigger.EntersTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
@@ -1552,7 +1579,7 @@ entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
     Batching.EachOccurrence ->
       ( Set.fromList
-          (Binding.became : Binding.triggerPlayer : Binding.entryPutter : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
+          (Binding.became : Binding.triggerPlayer : Binding.putter : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
         Set.empty
       )
     Batching.OneOrMore -> (Set.singleton Binding.became, Set.empty)
@@ -1577,7 +1604,7 @@ entersBindings board atEvent gs t moved =
         ActingPermanent.Matching f -> case EntersTrigger.batching t of
           Batching.EachOccurrence ->
             maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board atEvent gs entrant)
-              . maybe id Binding.setEntryPutter (Moved.putBy moved)
+              . maybe id Binding.setPutter (Moved.putBy moved)
               . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
               $ Binding.setBecame entrant Map.empty
           Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
@@ -2170,7 +2197,8 @@ eventBindingSlots cond = case cond of
   -- always so for a player's kind. A batch binds no object, a OneOrMore Leaves'
   -- answer: Cloaked Cadet names none of the permanents, and a printing whose
   -- payload said "it" would refute this.
-  -- The kinds always, where no player's counters can match.
+  -- The kinds always, where no player's counters can match, and the putter
+  -- where heldByPutter makes it one.
   TriggerCondition.CountersChange counterTrigger ->
     let object = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger) of
           (CounterHolder.Permanent {}, CounterGrouping.EachCounter) | not (watchesPlayers counterTrigger) -> Set.singleton Binding.became
@@ -2182,7 +2210,8 @@ eventBindingSlots cond = case cond of
           CounterGrouping.EachCounter -> Set.empty
           _ -> Set.singleton Binding.eventAmount
         kinds = if watchesPlayers counterTrigger then Set.empty else Set.singleton Binding.thoseKinds
-     in object <> amount <> kinds
+        putter = if heldByPutter counterTrigger then Set.singleton Binding.putter else Set.empty
+     in object <> amount <> kinds <> putter
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
   -- CR 709.5h names the permanent and the half, and CR 113.7a's source slot
   -- already names the permanent. The HALF is not bound: no printing says "that
