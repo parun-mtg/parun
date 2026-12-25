@@ -29,7 +29,7 @@
                             "type": "UntilUsed"
                           },
                           "effect": {
-                            "type": "NextSpell",
+                            "type": "SpellsYouCast",
                             "value": {
                               "keywords": [
                                 {

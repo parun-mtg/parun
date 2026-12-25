@@ -2762,7 +2762,7 @@ playerEffectChildren c effect = case effect of
     fmap PlayerEffect.MayTapForMana (TapForMana.MkTapForMana <$> playerFilter c permanents <*> traverse (playerManaRestriction c) restriction)
   PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition countered counterers) ->
     fmap PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition <$> playerFilter c countered <*> playerFilter c counterers)
-  PlayerEffect.NextSpell filter_ keywords -> PlayerEffect.NextSpell <$> playerFilter c filter_ <*> traverse (playerKeyword c) keywords
+  PlayerEffect.SpellsYouCast filter_ keywords -> PlayerEffect.SpellsYouCast <$> playerFilter c filter_ <*> traverse (playerKeyword c) keywords
   PlayerEffect.AdaptIgnoringCounters filter_ -> PlayerEffect.AdaptIgnoringCounters <$> playerFilter c filter_
   PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers only stance) ->
     fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> traverse (playerFilter c) only <*> pure stance)
