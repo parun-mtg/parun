@@ -31,7 +31,8 @@ data ChosenCardInGraveyard = MkChosenCardInGraveyard
     filter :: Filter.Filter Keyword.Keyword,
     count :: HowMany.HowMany,
     -- | CR 608.2d: the most each chooser's picks may sum to -- Lively Dirge's
-    -- "with total mana value 4 or less". Read only beside a count of UpTo.
+    -- "with total mana value 4 or less". Beside a count of UpTo only
+    -- (Parun.EffectLintSpec).
     total :: Maybe TotalCap.TotalCap,
     -- | CR 608.2d: characteristics no two of a chooser's picks share, Eerie
     -- Ultimatum's "with different names" (CR 201.2b); empty is no such bound.

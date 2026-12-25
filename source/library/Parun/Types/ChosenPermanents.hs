@@ -42,7 +42,8 @@ data ChosenPermanents = MkChosenPermanents
     chooser :: PlayerRef.PlayerRef,
     count :: HowMany.HowMany,
     -- | CR 608.2d: the most the picks may sum to -- Destined Confrontation's
-    -- "with total power 4 or less". Read only beside a count of UpTo.
+    -- "with total power 4 or less". Beside a count of UpTo only
+    -- (Parun.EffectLintSpec).
     total :: Maybe TotalCap.TotalCap,
     -- | CR 400.1: the shared zone the candidates are in -- the battlefield, or
     -- Mirror of Fate's exile. Parun.Codec.ChosenPermanents refuses any other.
@@ -56,7 +57,8 @@ data ChosenPermanents = MkChosenPermanents
     -- chosen at random". Proved by its scenarios.
     selection :: CardSelection.CardSelection,
     -- | CR 608.2d: the characteristics no two picks may share -- Running Is
-    -- Useless's "with different mana values". Proved by its scenario.
+    -- Useless's "with different mana values". Proved by its scenario, and
+    -- beside an exact count by Celestial Judgment's.
     differentIn :: Set.Set DifferentIn.DifferentIn
   }
   deriving (Eq, Ord, Show)
