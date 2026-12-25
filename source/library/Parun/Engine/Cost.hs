@@ -2387,16 +2387,19 @@ chosenSplit chosen splits = case splits of
 -- that last part: Soul Burn is the one spell reading its share.
 paidSplits :: ManaCost.ManaCost -> (ManaCost.ManaCost, ManaCost.ManaCost) -> [(ManaCost.ManaCost, ManaCost.ManaCost)]
 paidSplits paid (rest, onX) =
-  let isConfined symbol = case symbol of
-        ManaSymbol.ConfinedX _ -> True
-        _ -> False
-      generic = CostAdjustments.Engine.genericIn
-      (confined, others) = List.partition isConfined (ManaCost.unwrap paid)
+  let generic = CostAdjustments.Engine.genericIn
+      (confined, others) = List.partition isConfinedX (ManaCost.unwrap paid)
       substituted = Natural.minusSaturating (generic rest + generic onX) (generic paid)
       unconfined n = (withoutMana (ManaSymbol.Generic 0) n paid, ManaCost.MkManaCost [ManaSymbol.Generic n])
-   in if Foldable.any isConfined (ManaCost.unwrap onX)
+   in if Foldable.any isConfinedX (ManaCost.unwrap onX)
         then [(ManaCost.MkManaCost others, ManaCost.MkManaCost confined)]
         else fmap unconfined [Natural.minusSaturating (generic onX) substituted .. min (generic onX) (generic paid)]
+
+-- CR 601.2h: one generic mana of a confined X (`splitX`).
+isConfinedX :: ManaSymbol.ManaSymbol -> Bool
+isConfinedX symbol = case symbol of
+  ManaSymbol.ConfinedX _ -> True
+  _ -> False
 
 -- CR 601.2h / 602.2b: record that each of these permanents was tapped to pay a
 -- cost of `source`, once for each keyword the cost belongs to, each as it
@@ -2422,8 +2425,10 @@ recordTapsToPay source keywords permanents = do
 -- permission ("Soul Burn cast through Kotose").
 --
 -- An assisting player's mana is on the record and not in `payment`, and paid
--- generic mana (CR 702.132a), so that much is put back. No test observes it: no
--- spell with assist reads its share.
+-- generic mana (CR 702.132a), so that much is put back. Where X is confined
+-- `payAssist` has stored what of theirs paid it, and only the caster's own is
+-- left to split: the scenario
+-- soul-burn/bob-s-black-mana-paid-through-assist-is-black-spent-on-x proves it.
 --
 -- No rule assigns mana to symbols, so where the payment leaves several shares
 -- the split is the payer's, asked here and stored once (Illusionary Mask's
@@ -2435,9 +2440,13 @@ recordTapsToPay source keywords permanents = do
 recordXShares :: Maybe ManaPayment.ManaPayment -> PlayerId.PlayerId -> ObjectId.ObjectId -> Bool -> Maybe (ManaCost.ManaCost, ManaCost.ManaCost) -> Game.Type.Game ()
 recordXShares payment pid oid readsIt split = Foldable.for_ ((,) <$> payment <*> split) $ \(paid, halves) -> do
   recorded <- State.gets (maybe (Mana.Type.MkMana []) Object.manaSpent . Game.lookupObject oid)
+  helped <- State.gets (Maybe.fromMaybe (Mana.Type.MkMana []) . (Object.manaSpentOnX Monad.<=< Game.lookupObject oid))
   let assisted = Natural.minusSaturating (Natural.length (Mana.Type.unwrap recorded)) (Natural.length (ManaPayment.units paid))
-      byMana = ManaCost.MkManaCost (ManaCost.unwrap (ManaPayment.cost paid) <> [ManaSymbol.Generic assisted])
-      shares = ListUtils.nubOrd (Foldable.concatMap (\(rest, onX) -> Mana.xShares (ManaPayment.clauses paid) (ManaPayment.spending paid) rest onX recorded) (paidSplits byMana halves))
+      (byMana, spent)
+        | Foldable.any isConfinedX (ManaCost.unwrap (snd halves)) = (ManaPayment.cost paid, Mana.Type.MkMana (ManaPayment.units paid))
+        | otherwise = (ManaCost.MkManaCost (ManaCost.unwrap (ManaPayment.cost paid) <> [ManaSymbol.Generic assisted]), recorded)
+      withHelped (Mana.Type.MkMana own) = Mana.Type.MkMana (Mana.Type.unwrap helped <> own)
+      shares = fmap withHelped (ListUtils.nubOrd (Foldable.concatMap (\(rest, onX) -> Mana.xShares (ManaPayment.clauses paid) (ManaPayment.spending paid) rest onX spent) (paidSplits byMana halves)))
   chosen <-
     if readsIt
       then Game.chooseAmong (\decider who -> Prompt.ChooseManaSpentOnX decider who oid) pid shares
@@ -10420,9 +10429,18 @@ chooseSource covered cost pid candidates withdrawn gs = do
 -- CR 107.4b: how much GENERIC mana a cost states -- the amount CR 702.132a's
 -- chosen player may pay any part of. Only the generic symbol: CR 107.4e's {2/B}
 -- is one symbol two mana pay rather than a generic component, and rule 702.132a
--- names the component.
+-- names the component. A confined X's mana is generic too (CR 107.4b).
 genericMana :: Cost.Cost Keyword.Type.Keyword -> Natural.Type.Natural
-genericMana = maybe 0 CostAdjustments.Engine.genericIn . Cost.mana
+genericMana = maybe 0 (\mana -> CostAdjustments.Engine.genericIn mana + Natural.length (filter isConfinedX (ManaCost.unwrap mana))) . Cost.mana
+
+-- CR 702.132a / 601.2h: the parts of a cost's confined X a player could pay for,
+-- none of it first, each once however many of its symbols are equal.
+confinedParts :: ManaCost.ManaCost -> [[ManaSymbol.ManaSymbol]]
+confinedParts = fmap Foldable.concat . traverse (List.inits . Foldable.toList) . NonEmpty.group . List.sort . filter isConfinedX . ManaCost.unwrap
+
+-- A cost less these symbols of it.
+withoutSymbols :: [ManaSymbol.ManaSymbol] -> ManaCost.ManaCost -> ManaCost.ManaCost
+withoutSymbols symbols (ManaCost.MkManaCost whole) = ManaCost.MkManaCost (whole List.\\ symbols)
 
 -- CR 702.132a's first three sentences: before the caster activates mana
 -- abilities they may choose another player, and that player then has a chance to
@@ -10480,21 +10498,50 @@ offerAssist perform subject pid sid cost = do
 -- neither payment can spend what the other's needs, and paying more of the
 -- generic only makes the caster's residual easier.
 --
+-- One residual where nothing confines X, the helper with the most mana being the
+-- best placed; otherwise one for each helper and each most of the confined X
+-- they could pay, since the mana one of them has for it another may not. The
+-- most of it is enough: whatever pays X pays the unconfined generic mana too, so
+-- X first leaves the caster the easier rest.
+--
 -- `spell` is asSpellProjected's answer on `gs`, as spellAdjustments takes it.
-assistable :: PC.ProjectedCharacteristics -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> ManaCost.ManaCost
+assistable :: PC.ProjectedCharacteristics -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> ManaCost.ManaCost -> [ManaCost.ManaCost]
 assistable spell subject pid oid gs manaCost
-  | not (Map.member Keyword.Type.Assist (PC.keywords spell)) = manaCost
+  | not (Map.member Keyword.Type.Assist (PC.keywords spell)) = [manaCost]
   | otherwise =
       let generic = CostAdjustments.Engine.genericIn manaCost
-          pays helper symbol = canPaySomeCompletion Map.empty subject ManaSpending.AsProduced helper oid pure (\_ mc -> [(mc, [])]) (Cost.MkCost (Just (ManaCost.MkManaCost [symbol])) []) gs
-          capacity helper = Natural.length (takeWhile (pays helper . ManaSymbol.Generic) [1 .. generic])
+          pays helper symbols = canPaySomeCompletion Map.empty subject ManaSpending.AsProduced helper oid pure (\_ mc -> [(mc, [])]) (Cost.MkCost (Just (ManaCost.MkManaCost symbols)) []) gs
+          capacity helper onX = Natural.length (takeWhile (\n -> pays helper (ManaSymbol.Generic n : onX)) [1 .. generic])
           helpers = filter (/= pid) (Game.stillPlaying gs)
-          best = Foldable.maximum (0 : fmap capacity helpers)
-          -- Any number of generic mana (`endlessX`), and so all of it.
-          (unending, ending) = List.partition (\symbol -> Foldable.elem symbol [ManaSymbol.Endless ManaSymbol.Variable, ManaSymbol.Endless (ManaSymbol.Generic 1)]) (ManaCost.unwrap manaCost)
-       in if not (Foldable.null unending) && Foldable.any (\helper -> pays helper (ManaSymbol.Endless (ManaSymbol.Generic 1))) helpers
-            then withoutMana (ManaSymbol.Generic 0) generic (ManaCost.MkManaCost ending)
-            else withoutMana (ManaSymbol.Generic 0) best manaCost
+          best = Foldable.maximum (0 : fmap (\helper -> capacity helper []) helpers)
+          -- Any number of generic mana (`endlessX`), and so all of it: X's
+          -- own, unconfined or confined (`confineX`), or the mana beside it.
+          endless symbol = case symbol of
+            ManaSymbol.Endless ManaSymbol.Variable -> Just (ManaSymbol.Endless (ManaSymbol.Generic 1))
+            ManaSymbol.Endless (ManaSymbol.Generic 1) -> Just symbol
+            ManaSymbol.Endless (ManaSymbol.ConfinedX _) -> Just symbol
+            _ -> Nothing
+          unending = Maybe.mapMaybe endless (ManaCost.unwrap manaCost)
+          ending = ManaCost.MkManaCost (filter (Maybe.isNothing . endless) (ManaCost.unwrap manaCost))
+          endlessly helper = not (Foldable.null unending) && Foldable.all (pays helper . pure) unending
+          parts = confinedParts manaCost
+          mostOfX helper =
+            let payable = filter (\part -> Foldable.null part || pays helper part) parts
+                most = Foldable.maximum (0 : fmap Foldable.length payable)
+             in filter ((== most) . Foldable.length) payable
+          confinedLeft helper = do
+            onX <- mostOfX helper
+            pure $
+              if endlessly helper
+                then withoutMana (ManaSymbol.Generic 0) generic (withoutSymbols onX ending)
+                else withoutMana (ManaSymbol.Generic 0) (capacity helper onX) (withoutSymbols onX manaCost)
+          confines = Foldable.any isConfinedX (ManaCost.unwrap manaCost) || Foldable.any (/= ManaSymbol.Endless (ManaSymbol.Generic 1)) unending
+       in if confines
+            then manaCost : foldMap confinedLeft helpers
+            else
+              if Foldable.any endlessly helpers
+                then [withoutMana (ManaSymbol.Generic 0) generic ending]
+                else [withoutMana (ManaSymbol.Generic 0) best manaCost]
 
 -- CR 702.132a's last sentence: before the caster begins to pay the total cost,
 -- the player they chose may pay for any amount of the generic mana in it.
@@ -10508,6 +10555,13 @@ assistable spell subject pid oid gs manaCost
 -- The BOUND offered is what their pool actually pays, walked up from one rather
 -- than named as a ceiling: CR 118.3 governs what a player may pay, and a generic
 -- demand any unit serves makes the payable amounts a prefix.
+--
+-- Where the total holds a confined X (CR 601.2h's "Spend only black mana on X"),
+-- which of the generic mana they pay for matters beside how much, so the parts
+-- their pool pays are offered as costs instead, nothing first. What of theirs
+-- paid X is stored (Object.manaSpentOnX) for `recordXShares` to add to. The
+-- scenarios soul-burn/bob-s-black-mana-paid-through-assist-is-black-spent-on-x
+-- and its -control prove it.
 --
 -- CLAMPED, not rejected -- Prompt.ChoosePaidEnergy's posture: rule 702.132a
 -- states an amount a player may pay rather than an announcement the cast rests
@@ -10528,22 +10582,44 @@ payAssist helper subject sid cost = case Cost.mana cost of
   Just manaCost -> do
     gs <- State.get
     let asThough = PlayerEffect.spendManaAsThough helper gs
+        decider = Decide.deciderFor helper gs
         (available, withheld) = Mana.spendableFor subject manaCost helper gs
-        generic amount = ManaCost.MkManaCost [ManaSymbol.Generic amount]
-        planFor amount = Mana.plan asThough ManaSpending.AsProduced 0 (generic amount) (Mana.Type.MkMana available)
-        bound = Natural.length (takeWhile (Maybe.isJust . planFor) [1 .. genericMana cost])
-    if bound == 0
+        planFor symbols = Mana.plan asThough ManaSpending.AsProduced 0 (ManaCost.MkManaCost symbols) . Mana.Type.MkMana
+        amountsBeside onX = takeWhile (\n -> Maybe.isJust (planFor (ManaSymbol.Generic n : onX) available)) [1 .. CostAdjustments.Engine.genericIn manaCost]
+        bound = Natural.length (amountsBeside [])
+        -- Each part of the generic mana the pool pays: of the confined X, and
+        -- how much beside it.
+        parts = do
+          onX <- filter (\part -> Maybe.isJust (planFor part available)) (confinedParts manaCost)
+          amount <- 0 : amountsBeside onX
+          pure (onX, amount)
+        offer (onX, amount) = untagged (Cost.MkCost (Just (ManaCost.MkManaCost (filter (/= ManaSymbol.Generic 0) [ManaSymbol.Generic amount] <> onX))) [])
+        spending symbols units = case planFor symbols units of
+          Nothing -> pure (units, [])
+          Just (steps, _) -> do
+            (Mana.Type.MkMana left, spent) <- Mana.spendChosen helper asThough steps (Mana.Type.MkMana units)
+            pure (left, Mana.Type.unwrap spent)
+    (onX, amount) <-
+      if Foldable.any isConfinedX (ManaCost.unwrap manaCost)
+        then case parts of
+          first : rest@(_ : _) -> do
+            answer <- Game.choose (Prompt.ChooseCost decider helper sid (fmap offer (first : rest)) Seq.empty CostStep.Elsewhere)
+            pure (Maybe.fromMaybe first (Foldable.find ((== answer) . offer) parts))
+          _ -> pure ([], 0)
+        else
+          if bound == 0
+            then pure ([], 0)
+            else fmap ((,) [] . min bound) (Game.choose (Prompt.ChooseAssistAmount decider helper sid bound))
+    if Foldable.null onX && amount == 0
       then pure cost
       else do
-        answer <- Game.choose (Prompt.ChooseAssistAmount (Decide.deciderFor helper gs) helper sid bound)
-        let amount = min answer bound
-        case planFor amount of
-          Nothing -> pure cost
-          Just (steps, _) -> do
-            (Mana.Type.MkMana left, spent) <- Mana.spendChosen helper asThough steps (Mana.Type.MkMana available)
-            State.modify' (Mana.setPool helper (Mana.Type.MkMana (withheld <> left)))
-            State.modify' (recordPayment sid spent)
-            pure cost {Cost.mana = Just (withoutMana (ManaSymbol.Generic 0) amount manaCost)}
+        (beside, spentOnX) <- spending onX available
+        (left, spentBeside) <- spending [ManaSymbol.Generic amount] beside
+        State.modify' (Mana.setPool helper (Mana.Type.MkMana (withheld <> left)))
+        State.modify' (recordPayment sid (Mana.Type.MkMana (spentOnX <> spentBeside)))
+        Monad.unless (Foldable.null onX) $
+          State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.manaSpentOnX = Just (Mana.Type.MkMana spentOnX)}) sid (GameState.objects g)})
+        pure cost {Cost.mana = Just (withoutMana (ManaSymbol.Generic 0) amount (withoutSymbols onX manaCost))}
 
 -- CR 106.12's "tap [a permanent] for mana" -- activate one of its mana
 -- abilities, which by CR 602.2b means paying that ability's whole cost and then

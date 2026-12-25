@@ -65,6 +65,7 @@ import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EndingStep as EndingStep
 import qualified Parun.Types.EntersTrigger as EntersTrigger
 import qualified Parun.Types.EntryRiders as EntryRiders
+import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownReason as FaceDownReason
 import qualified Parun.Types.FaceDownState as FaceDownState
@@ -1141,9 +1142,11 @@ becameSlotSpec s registry =
               pinState = withRepresentativeEntrant placed pikerId $ case Map.lookup pikerId (Snapshots.lastKnown (GameState.snapshots bounced)) of
                 Just lk -> empty {GameState.snapshots = (GameState.snapshots empty) {Snapshots.lastKnown = Map.singleton ZoneTriggerSpec.representativeDeparted lk}}
                 Nothing -> empty
+              -- CR 702.132a: the representative cast, helped along by bob's mana.
+              helped = Event.recordEvent (GameEvent.Expended (Expended.MkExpended S.bob (ObjectId.MkObjectId 2) 0 1)) pinState
           Foldable.traverse_
             ( \cond ->
-                let stamped = fmap (\(arrivals, event) -> Map.keysSet (Event.eventBindings pinState bearerBecame arrivals (ObjectId.MkObjectId 0) S.alice cond event)) (ZoneTriggerSpec.representativeEvents cond)
+                let stamped = fmap (\(arrivals, event) -> Map.keysSet (Event.eventBindings helped bearerBecame arrivals (ObjectId.MkObjectId 0) S.alice cond event)) (ZoneTriggerSpec.representativeEvents cond)
                  in Spec.assertEqWith
                       s
                       ("the slots ever bound for " <> show cond)
