@@ -81,6 +81,7 @@ import qualified Parun.Types.AttackCost as AttackCost
 import qualified Parun.Types.AttackCostScope as AttackCostScope
 import qualified Parun.Types.AttackTargetKind as AttackTargetKind
 import qualified Parun.Types.AttackTrigger as AttackTrigger
+import qualified Parun.Types.AttackWindow as AttackWindow
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BecomesTapState as BecomesTapState
@@ -2630,17 +2631,20 @@ enchantedAttackedCounts card
               (fmap (\(_, f) -> relationAtomsIn sourceRelation (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
        in (atoms sourceFramed, atoms (not . sourceFramed))
 
--- How many IsAttackingPlayer atoms naming a slot's player this card asks of an
--- effect's own ObjectRef, whose Resolve.Slots.effectContext fills
--- Filter.Context.slotPlayers (Namor, Atlantean King), and how many elsewhere.
+-- How many IsAttackingPlayer atoms naming a slot's player this card asks where
+-- Filter.Context.slotPlayers is filled -- an effect's own ObjectRef, by
+-- Resolve.Slots.effectContext (Namor, Atlantean King), or a CR 603.4
+-- intervening "if", by the trigger's bindings (Ramses, Assassin Lord) -- and
+-- how many elsewhere.
 slotAttackedCounts :: CardSpec.Surveyed -> (Int, Int)
 slotAttackedCounts card
   | not (holdsRelationAtoms card) = (0, 0)
   | otherwise =
-      let atoms framing =
+      let slotsFilled position = Foldable.elem position [CardSpec.SourceHostFramed, CardSpec.InterveningFramed]
+          atoms framing =
             Foldable.sum
               (fmap (\(_, f) -> slotAttackedAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-       in (atoms (== CardSpec.SourceHostFramed), atoms (/= CardSpec.SourceHostFramed))
+       in (atoms slotsFilled, atoms (not . slotsFilled))
 
 slotAttackedAtoms :: Value.Value -> Int
 slotAttackedAtoms = decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot _) -> True; _ -> False)
@@ -3204,6 +3208,28 @@ departedFaceDownReads value =
    in here + case value of
         Value.Array a -> Foldable.sum (fmap departedFaceDownReads (Array.unwrap a))
         Value.Object o -> Foldable.sum (fmap (departedFaceDownReads . Pair.value) (Object.unwrap o))
+        Value.String _ -> 0
+        Value.Null _ -> 0
+        Value.Boolean _ -> 0
+        Value.Number _ -> 0
+
+-- Unprinted: how many IsAttacking, IsAttackingPlaneswalker and
+-- IsAttackingBattle atoms an encoding asks of an EventShape.AttackerDeclared
+-- look-back's member, whose view (Count.snapshotView) answers for the attack
+-- declared only the player attacked. A Count's payload and a
+-- Parun.Types.KeywordTally both encode as an untagged {scope, filter}
+-- (departedFaceDownReads).
+attackLookBackMisreads :: Value.Value -> Int
+attackLookBackMisreads value =
+  let here = case value of
+        Value.Object o | Foldable.notElem (String.MkString (Text.pack "type")) (fmap Pair.name (Object.unwrap o)) -> either (const 0) misreads (Codec.decode (KeywordTally.Codec.codec Keyword.Codec.codec) value)
+        _ -> 0
+      misreads tally = case KeywordTally.scope tally of
+        Scope.InHistory (EventShape.AttackerDeclared _) -> Foldable.sum (fmap (\tag -> jsonAtoms (Text.pack tag) (atomJson (KeywordTally.filter tally))) ["IsAttacking", "IsAttackingPlaneswalker", "IsAttackingBattle"])
+        _ -> 0
+   in here + case value of
+        Value.Array a -> Foldable.sum (fmap attackLookBackMisreads (Array.unwrap a))
+        Value.Object o -> Foldable.sum (fmap (attackLookBackMisreads . Pair.value) (Object.unwrap o))
         Value.String _ -> 0
         Value.Null _ -> 0
         Value.Boolean _ -> 0
@@ -4562,12 +4588,12 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Their InSlot and Among relations name a resolution's
   -- players, which no filter is baked with, so a card writing either is an
   -- offence too, but for an attacked player a slot names in an effect's own
-  -- ObjectRef. See attackedPlayerOffends.
+  -- ObjectRef or an intervening "if". See attackedPlayerOffends.
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
-    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Namor, Atlantean King", 1), ("Within Range", 1)]
+    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Namor, Atlantean King", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -7681,6 +7707,27 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and so is a pick's tally" (asked (picking fromHand)) 1
     Spec.assertEqWith s "but not a mobilize tally over permanents that left the battlefield" (asked (mobilizing leftBattlefield)) 0
     Spec.assertEqWith s "nor a pick's" (asked (picking leftBattlefield)) 0
+  -- See attackLookBackMisreads.
+  Spec.it s "CR 508.1b no card asks an attack look-back what its member is attacking but a player" $ do
+    let misreads = attackLookBackMisreads . CardSpec.encodeFace
+    Spec.assertEqWith
+      s
+      "no look-back asks it"
+      (fmap (\(p, _) -> S.nameOf (Printing.card p)) (filter (\(_, faces) -> Foldable.any ((/= 0) . misreads . CardSpec.surveyedFace) faces) pool))
+      []
+    -- The rejected side: Ramses's own count, asked each unanswered atom.
+    ramses <- S.printingOf s registry "Ramses, Assassin Lord"
+    let counting atom =
+          (S.combinedFace ramses)
+            { Face.spell =
+                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.InSlot Binding.you) (Quantity.Type.Count (Count.Type.MkCount (Scope.InHistory (EventShape.AttackerDeclared AttackWindow.ThisTurn)) (Filter.Type.And [Filter.Type.Not atom]) Aggregation.Members)) Nothing Nothing Nothing Nothing)))
+            }
+    Spec.assertEqWith s "Ramses, Assassin Lord as printed is accepted" (misreads (S.combinedFace ramses)) 0
+    Spec.assertEqWith
+      s
+      "each planted atom is seen"
+      (fmap (misreads . counting) [Filter.Type.IsAttacking Nothing, Filter.Type.IsAttackingPlaneswalker PlayerRelation.You, Filter.Type.IsAttackingBattle Holder.Protector PlayerRelation.You])
+      [1, 1, 1]
 
 spec :: (Stack.HasCallStack, Monad n) => Spec.Spec IO n -> Registry.Registry IO -> [(FilePath, Either Text.Text Card.Type.Card)] -> [(Printing.Printing, [CardSpec.Surveyed])] -> n ()
 spec s registry corpus pool = Spec.describe s "Parun.Engine.Card" $ do
