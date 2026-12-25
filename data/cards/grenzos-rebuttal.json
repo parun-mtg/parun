@@ -179,8 +179,10 @@
                       "order": {
                         "type": "StartingWith",
                         "value": {
-                          "type": "Relative",
-                          "value": "You"
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          }
                         }
                       },
                       "ref": {
