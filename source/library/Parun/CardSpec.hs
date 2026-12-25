@@ -1614,6 +1614,7 @@ payGateBound modal =
           [Binding.sacrificedPermanent]
       )
         <> (Monad.guard (Foldable.any exilesCardAsCost (payGateCostsOf modal)) *> [Binding.exiledCard])
+        <> (Monad.guard (Foldable.any exilesTotallingAsCost (payGateCostsOf modal)) *> [Binding.totalledExiles])
         <> ( do
                gate <- payGatesOf modal
                Just (GateX.Chosen slot _) <- [PayGate.x gate]
@@ -1649,6 +1650,18 @@ exilesPermanentsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesPermanentsAsCost =
   let isExile component = case component of
         CostComponent.ExilePermanents {} -> True
+        _ -> False
+   in Foldable.any isExile . Cost.Type.components
+
+-- Does this cost exile cards to reach a THRESHOLD? exilesPermanentsAsCost's
+-- shape: CR 601.2h's payment binds Binding.totalledExiles (Cost.payComponent's
+-- ExileCardsTotalling arm), so Baron Helmut Zemo's "copy those exiled cards" and
+-- Winter, Cynical Opportunist's "a permanent card from among them" are ordinary
+-- slot reads. Asked of an activation's cost and of a CR 118.12 one.
+exilesTotallingAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
+exilesTotallingAsCost =
+  let isExile component = case component of
+        CostComponent.ExileCardsTotalling {} -> True
         _ -> False
    in Foldable.any isExile . Cost.Type.components
 

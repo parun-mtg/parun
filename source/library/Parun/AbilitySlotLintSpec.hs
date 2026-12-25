@@ -529,7 +529,7 @@ activatedAbilityOffendsGiven armed ability =
           then Set.singleton Binding.exiledPermanent
           else Set.empty
       totalled =
-        if exilesTotallingAsCost (ActivatedAbility.cost ability)
+        if CardSpec.exilesTotallingAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.totalledExiles
           else Set.empty
       discarded =
@@ -610,17 +610,6 @@ millsAsCost =
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Graveyard
         _ -> False
    in Foldable.any isMill . Cost.Type.components
-
--- Does this cost exile cards to reach a THRESHOLD? CardSpec.exilesPermanentsAsCost's
--- shape: CR 601.2h's payment binds Binding.totalledExiles (Cost.payComponent's
--- ExileCardsTotalling arm), so Baron Helmut Zemo's "copy those exiled cards" is
--- an ordinary slot read.
-exilesTotallingAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
-exilesTotallingAsCost =
-  let isExile component = case component of
-        CostComponent.ExileCardsTotalling {} -> True
-        _ -> False
-   in Foldable.any isExile . Cost.Type.components
 
 -- Does this cost exile cards Parun.Engine.Cost.linkPaidExiles links to its
 -- source on the activated road (CR 607.2a)? Its ExilePermanents,

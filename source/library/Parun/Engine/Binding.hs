@@ -686,7 +686,8 @@ craftMaterials = SlotName.MkSlotName (Text.pack "thoseCraftMaterials")
 -- CR 601.2h: the reserved slot under which a CostComponent.ExileCardsTotalling
 -- payment binds the cards' EXILE incarnations, craftMaterials' reason -- Baron
 -- Helmut Zemo's "copy those exiled cards". Folded onto the ability by
--- Parun.Engine.Activate as every payment's slots are.
+-- Parun.Engine.Activate, or by Parun.Engine.Resolve.Common.foldPaid for a CR
+-- 118.12 cost (Winter, Cynical Opportunist), as every payment's slots are.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
