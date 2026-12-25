@@ -422,6 +422,7 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
 import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
+import qualified Parun.Types.LoyaltyClause as LoyaltyClause
 import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
@@ -1122,7 +1123,7 @@ playerRefPositions =
         ("choose-card-name", Effect.ChooseCardName (ChooseCardName.MkChooseCardName (plantedPlayer "cn") (Filter.Type.And []) Nothing CardSelection.ByChoice EarlierChoices.Forgotten), [plantedPlayer "cn"]),
         ("choose-quality", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.Player (plantedPlayer "cq")) Nothing), [plantedPlayer "cq"]),
         ("choose-quality-each", Effect.ChooseQuality (ChooseQuality.MkChooseQuality ChosenQuality.Parity False False (QualityChooser.EachPlayer (plantedPlayer "cqe") ChoiceDistinct.MayRepeat) Nothing), [plantedPlayer "cqe"]),
-        ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start"))), [plantedPlayer "fe-start"]),
+        ("for-each-starting-with", Effect.ForEach (ForEach.MkForEach (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) LoopMembers.Every (SlotName.MkSlotName (Text.pack "each")) Seq.empty False Nothing Map.empty (LoopOrder.StartingWith (plantedPlayer "fe-start") Nothing)), [plantedPlayer "fe-start"]),
         ("repeat", Effect.Repeat (Repeat.MkRepeat (Again.AskPlayer (plantedPlayer "rp-chooser")) Seq.empty Seq.empty Nothing (Just (plantedPlayer "rp-other")) Seq.empty Nothing Set.empty), [plantedPlayer "rp-chooser", plantedPlayer "rp-other"]),
         ("pay-any", Effect.PayAny (PayAny.MkPayAny PaidResource.Life (SlotName.MkSlotName (Text.pack "pa")) False (plantedPlayer "pa-payer") Nothing), [plantedPlayer "pa-payer"]),
         ("choose-number", Effect.ChooseNumber (ChooseNumber.MkChooseNumber (SlotName.MkSlotName (Text.pack "number")) 0 Nothing (plantedPlayer "cn-chooser") CardSelection.ByChoice), [plantedPlayer "cn-chooser"]),
@@ -1623,10 +1624,12 @@ payGateBound modal =
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
 -- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom,
--- MoveCardsFromGraveyard, MoveCardsFromHand and MoveTopOfLibrary arms, folded on
--- by Activate, Cast and Resolve.Common.foldPaid), so CR 702.167a's "Return this
--- card to the battlefield", Lamplight Phoenix's and Corpse Explosion's "the
--- exiled card's power" are ordinary slot reads. Asked of both halves of the lint.
+-- MoveCardsFromGraveyard, MoveCardsFromHand, MoveTopOfLibrary and
+-- ExilePermanents arms, folded on by Activate, Cast and
+-- Resolve.Common.foldPaid), so CR 702.167a's "Return this card to the
+-- battlefield", Lamplight Phoenix's, Primordial Mist's "that card" and Corpse
+-- Explosion's "the exiled card's power" are ordinary slot reads. Asked of both
+-- halves of the lint.
 exilesCardAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesCardAsCost =
   let isExile component = case component of
@@ -1634,6 +1637,7 @@ exilesCardAsCost =
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Exile
+        CostComponent.ExilePermanents {} -> True
         _ -> False
    in Foldable.any isExile . Cost.Type.components
 
@@ -2591,6 +2595,22 @@ cardCastLimitCountedOutOfTurn card =
    in Foldable.any (maybe False (/= CastsCounted.EachTurn) . counted) printed
         || Foldable.any (\(duration, effect) -> maybe False (\c -> baked c || (c == CastsCounted.FromNow && duration /= Duration.UntilEndOfTurn)) (counted effect)) resolved
 
+-- Every CR 606.3 grant a face prints or its resolutions make.
+cardLoyaltyGrants :: Face.Face Card.Type.Card -> [LoyaltyGrant.LoyaltyGrant]
+cardLoyaltyGrants card =
+  let resolved = do
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ effect) <- cardAuthoredEffects card
+        pure effect
+   in do
+        PlayerEffect.LoyaltyGrant grant <- fmap PlayerStaticAbility.effect (Face.playerAbilities card <> grantedPlayerAbilities card) <> resolved
+        pure grant
+
+-- Unprinted: a grant naming one ability beside a clause other than CR 606.3's
+-- one more activation (Parun.Engine.Activatable.unspentLoyalty).
+cardNamesAbilityBesideOtherClause :: Face.Face Card.Type.Card -> Bool
+cardNamesAbilityBesideOtherClause =
+  Foldable.any (\grant -> Maybe.isJust (LoyaltyGrant.ability grant) && LoyaltyGrant.relaxes grant /= LoyaltyClause.OncePerTurn) . cardLoyaltyGrants
+
 -- Does a face hand a combat declaration to the defending player
 -- (Parun.Types.PlayerEffect.YouChoose)?
 cardHandsDeclarationToDefender :: Face.Face Card.Type.Card -> Bool
@@ -2948,6 +2968,7 @@ reservedSlots =
         Binding.revealedCard,
         Binding.revealedThisWay,
         Binding.definingCard,
+        Binding.unattachedPermanent,
         Binding.beheldObject,
         Binding.collectedEvidence,
         Binding.waterbendCost,
@@ -3231,7 +3252,14 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 namedTokens :: Set.Set CardName.CardName
 namedTokens =
   Set.fromList
-    [ -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
+    [ -- Arzakon's "Create a Black Lotus token", and the like from Feroz,
+      -- Greensleeves, Thomil and Worzel.
+      CardName.MkCardName (Text.pack "Black Lotus"),
+      CardName.MkCardName (Text.pack "Feroz's Ban"),
+      CardName.MkCardName (Text.pack "Giant Badger"),
+      CardName.MkCardName (Text.pack "Lord of the Pit"),
+      CardName.MkCardName (Text.pack "Scryb Sprites"),
+      -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
       -- Robot artifact creature token".
       CardName.MkCardName (Text.pack "Laserbeak"),
       -- Soundwave, Superior Captain's "create Ravage, a legendary 3/3 black
@@ -3422,6 +3450,11 @@ namedTokens =
       CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
       -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
       CardName.MkCardName (Text.pack "Scrap"),
+      -- Abby, Merciless Soldier's and Ellie, Brick Master's "1/1 black Fungus
+      -- Zombie creature token named Cordyceps Infected".
+      CardName.MkCardName (Text.pack "Cordyceps Infected"),
+      -- Estrid, the Masked's "a white Aura enchantment token named Mask".
+      CardName.MkCardName (Text.pack "Mask"),
       -- Zagorka, Mother of Sanctum's "a tapped land token named Sanctum".
       CardName.MkCardName (Text.pack "Sanctum")
     ]
@@ -6221,7 +6254,7 @@ framedSlotsReadSingly (framing, predicate)
 -- Whether a loop names the player its walk starts with (Thieves' Auction).
 startsWithAPlayer :: ForEach.ForEach effect -> Bool
 startsWithAPlayer loop = case ForEach.order loop of
-  LoopOrder.StartingWith _ -> True
+  LoopOrder.StartingWith _ _ -> True
   LoopOrder.Apnap -> False
   LoopOrder.ByController -> False
 
@@ -9077,6 +9110,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
         doctorFeat duration counted = featFace {Face.spell = (Face.spell featFace) {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap (reshaped duration counted) (Clause.effects clause)}) (Mode.clauses mode)}) (Modal.modes (Face.spell featFace))}}
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.UntilEndOfTurn (CastsCounted.Since EventGroup.first))) "a limit card data bakes itself is rejected"
     Spec.assertBool s (cardCastLimitCountedOutOfTurn (doctorFeat Duration.Indefinite CastsCounted.FromNow)) "a limit counted from now past this turn is rejected"
+  -- Unprinted: one ability named beside another clause of CR 606.3, and the
+  -- rejecting direction against Comet, Stellar Pup misauthored on purpose.
+  Spec.it s "CR 606.3 no card grants one ability another clause of CR 606.3" $ do
+    Spec.assertEqWith s "no ability named beside another clause" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardNamesAbilityBesideOtherClause . snd) pool)) []
+    comet <- S.printingOf s registry "Comet, Stellar Pup"
+    let face = S.combinedFace comet
+        reworded clause effect = case effect of
+          Effect.AffectPlayers affect | PlayerEffect.LoyaltyGrant grant <- AffectPlayers.effect affect -> Effect.AffectPlayers affect {AffectPlayers.effect = PlayerEffect.LoyaltyGrant grant {LoyaltyGrant.relaxes = clause}}
+          other -> other
+        rewordedModal clause modal = modal {Modal.modes = fmap (\mode -> mode {Mode.clauses = fmap (\c -> c {Clause.effects = fmap (reworded clause) (Clause.effects c)}) (Mode.clauses mode)}) (Modal.modes modal)}
+        doctored clause = face {Face.activatedAbilities = fmap (\ability -> ability {ActivatedAbility.modal = rewordedModal clause (ActivatedAbility.modal ability)}) (Face.activatedAbilities face)}
+    Spec.assertBool s (not (cardNamesAbilityBesideOtherClause face)) "Comet's one more activation is accepted"
+    Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored (LoyaltyClause.TimesEachTurn 2))) "a raised count of one ability is rejected"
+    Spec.assertBool s (cardNamesAbilityBesideOtherClause (doctored LoyaltyClause.Window)) "a window for one ability is rejected"
   -- Unprinted: a combat declaration handed to the defending player
   -- (Parun.Engine.Combat.rowChooser).
   Spec.it s "CR 509.1a no card hands a combat declaration to the defending player" $ do

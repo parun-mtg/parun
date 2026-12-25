@@ -83,6 +83,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaRider as ManaRider
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
+import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
@@ -137,6 +138,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCounters as ChosenCounters
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
@@ -316,6 +318,7 @@ import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Threshold as Threshold
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
@@ -3257,6 +3260,31 @@ definedXOf reader player chosen aimed pid oid quantity gs =
 definingCandidates :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe [ObjectId.ObjectId]
 definingCandidates pid oid ability gs = abilityPile pid oid ability gs <$> (DefinedX.choice =<< ActivatedAbility.definedX ability)
 
+-- | CR 601.2d / 602.2b: the permanents this ability's cost may unattach, where a
+-- target slot divides a number read off the one it does (dividesByUnattached),
+-- or Nothing where none does. The division is announced before the cost is paid
+-- (CR 601.2h), so which one is chosen ahead of the targets, as CR 601.2b makes
+-- a later choice that defines X.
+unattachChoices :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe [ObjectId.ObjectId]
+unattachChoices board pid oid ability gs
+  | dividesByUnattached ability = Just $ do
+      CostComponent.Unattach criterion <- Cost.components (ActivatedAbility.cost ability)
+      unattachCandidatesGiven board Map.empty pid oid criterion gs
+  | otherwise = Nothing
+
+-- | CR 601.2d: does a target slot of this ability divide a number read off the
+-- permanent its cost unattaches (Binding.unattachedPermanent)?
+dividesByUnattached :: ActivatedAbility.ActivatedAbility card ability -> Bool
+dividesByUnattached = Foldable.any (Foldable.any (Set.member Binding.unattachedPermanent . QuantitySlot.allSlots) . TargetSlot.divided) . Modal.Engine.allTargetSlots . ActivatedAbility.modal
+
+-- | CR 601.2h: this cost, unattaching `chosen` (unattachChoices) and no other.
+unattaching :: ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+unattaching chosen cost =
+  let named component = case component of
+        CostComponent.Unattach criterion -> CostComponent.Unattach (Filter.Type.And [criterion, Filter.Type.IsObject chosen])
+        _ -> component
+   in cost {Cost.components = fmap named (Cost.components cost)}
+
 -- | CR 107.3c: is the X this ability's own text defines undefined, so the
 -- ability can't be activated? So where its defining choice (definingCandidates)
 -- or the pile its value is read off (Quantity.aimedPile) holds no card
@@ -3781,7 +3809,7 @@ revealFromHandCandidates = discardCandidates
 beholdCandidates :: Maybe Subtype.Type.Subtype -> Zone.Zone -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 beholdCandidates supposed cardZone slots pid oid criterion gs =
   let framed = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
-      context = maybe framed (\subtype -> framed {Filter.sourceChosenSubtype = Just (NonEmpty.singleton subtype)}) supposed
+      context = maybe framed (\subtype -> framed {Filter.sourceChosenSubtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype))}) supposed
       viewOf = Projection.viewsOf gs
       matches candidate = Filter.matches context (viewOf candidate) criterion
    in filter matches (beholdPool cardZone pid oid gs)
@@ -4935,6 +4963,10 @@ claimOfGiven board slots pid oid component gs =
           claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile gs)) n
         -- Its own axis: CR 701.3d leaves the permanent on the battlefield, so a
         -- removal paid after it still finds it, but a second unattach does not.
+        -- One a mana ability takes first is gone (Mana.keepings), which the
+        -- scenario
+        -- captain-america-first-avenger-is-not-offered-when-its-mana-takes-his-only-equipment
+        -- proves.
         -- A FENCE: Toralf's Hammer's cost states one object-claiming component.
         CostComponent.Unattach criterion ->
           claim ClaimAxis.Unattaching (Set.fromList (unattachCandidatesGiven board slots pid oid criterion gs)) 1
@@ -10256,24 +10288,19 @@ recordPayment sid spent gs =
       recorded = gs {GameState.objects = Map.adjust add sid (GameState.objects gs)}
    in ManaRider.granted sid spent recorded
 
--- CR 106.6 / 603.7a: each delayed ability on the mana spent to cast `sid`
--- (Object.manaSpent, an assisting player's included) triggers where its filter,
--- "you" its controller (CR 603.7e), matches the spell -- one per unit (CR
--- 106.6a), with "that spell" bound as Binding.castSpell. Armed as a reflexive entry, whose existence is the trigger
+-- CR 106.6 / 603.7a: each delayed ability on this mana, held by the player who
+-- spent it, triggers where it watches this spending (`watches`) and its
+-- controller is the one it says must spend it (SpendTrigger.spender) -- one per
+-- unit (CR 106.6a). Armed as a reflexive entry, whose existence is the trigger
 -- (Parun.Engine.Event.Trigger.isReflexive), so it goes on the stack the next
 -- time a player would receive priority (CR 603.3).
 --
 -- The entry's creation moment is minted here rather than at production. Only
 -- CR 701.27g reads it, and no spend trigger in data/cards/ transforms anything.
---
--- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
--- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
--- types "immediately after you cast", when the whole cost is paid.
--- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
-armSpendTriggers :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-armSpendTriggers sid gs =
-  let spent = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
-      fires trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
+armSpendTriggers :: (SpendTrigger.SpendTrigger -> Bool) -> Map.Map SlotName.SlotName Binding.Type.Binding -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> GameState.GameState -> GameState.GameState
+armSpendTriggers watches captured spent gs =
+  let spentBy payer trigger = PlayerRelation.holds (Game.teams gs) (SpendTrigger.spender trigger) (SpendTrigger.controller trigger) payer
+      fired = Foldable.concatMap (\(payer, units) -> filter (\trigger -> spentBy payer trigger && watches trigger) (Maybe.mapMaybe ManaUnit.spendTrigger units)) spent
       arm g trigger =
         Event.armDelayed
           DelayedKind.Ordinary
@@ -10283,11 +10310,38 @@ armSpendTriggers sid gs =
           (Game.acquisitionOf (SpendTrigger.source trigger) g)
           Nothing
           (SpendTrigger.controller trigger)
-          (Map.singleton Binding.castSpell (Binding.toObject sid))
+          captured
           (Just TurnWindow.AnyTurn)
           Nothing
           g
-   in Foldable.foldl' arm gs (filter fires (Maybe.mapMaybe ManaUnit.spendTrigger spent))
+   in Foldable.foldl' arm gs fired
+
+-- `armSpendTriggers` for the mana spent to cast `sid` (Object.manaSpent): what
+-- the caster's own payment holds, and the rest the assisting player's (CR
+-- 702.132a), recorded ahead of it and spent by them to cast it
+-- (docs/decisions/mana-paid-through-assist-is-the-helpers-expend.md). Each filter is matched with "you" its
+-- controller (CR 603.7e), and "that spell" is bound as Binding.castSpell.
+--
+-- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
+-- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
+-- types "immediately after you cast", when the whole cost is paid.
+-- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
+armSpentOnSpell :: PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Maybe ManaPayment.ManaPayment -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpentOnSpell caster helper payment sid gs =
+  let recorded = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
+      own = foldMap ManaPayment.units payment
+      assisted = take (Foldable.length recorded - Foldable.length own) recorded
+      watches trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
+   in armSpendTriggers watches (Map.singleton Binding.castSpell (Binding.toObject sid)) (foldMap (\x -> [(x, assisted)]) helper <> [(caster, own)]) gs
+
+-- `armSpendTriggers` for the mana this player spent to activate an ability (CR
+-- 602.2b), called as it becomes activated. "That ability" is bound as
+-- Binding.thatAbility where one is on the stack. A mana ability never is (CR
+-- 605.3b), so the trigger copies nothing: Sunken Palace's "Mana abilities can't
+-- be copied."
+armSpentOnAbility :: PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpentOnAbility activator units abilId =
+  armSpendTriggers SpendTrigger.activations (foldMap (Map.singleton Binding.thatAbility . Binding.toObject) abilId) [(activator, units)]
 
 payMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
 payMana perform = payManaExcept perform Set.empty Nothing
@@ -10762,6 +10816,8 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- CR 602.2b / 605.3b: the activation, at the same moment and for
                   -- the same reason, with no stack object to name.
                   State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
+                  -- CR 106.6: the delayed abilities on the mana spent to activate it.
+                  State.modify' (armSpentOnAbility controller nestedSpent Nothing)
                   -- CR 107.3a / 608.2h: the other effects read the amounts the cost
                   -- paid, as the yield does -- Springjack Pasture's "You gain X
                   -- life" (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
@@ -11216,9 +11272,11 @@ exiledFor paidFor pid oid component chosen arrived = case component of
   CostComponent.MoveThisFrom _ -> pure (bindExiled arrived)
   _ -> do
     linkPaidExiles pid paidFor oid component (Foldable.toList arrived)
-    case component of
-      CostComponent.ExilePermanents _ -> pure (Payment.Paid (Binding.paidObjects Binding.exiledPermanent (Set.map Recipient.ToObject chosen)))
-      _ -> State.gets (\after -> bindFindable Binding.exiledCard after arrived)
+    after <- State.get
+    let found = bindFindable Binding.exiledCard after arrived
+    pure $ case component of
+      CostComponent.ExilePermanents _ -> mergeBound (Binding.paidObjects Binding.exiledPermanent (Set.map Recipient.ToObject chosen)) found
+      _ -> found
 
 -- CR 101.4b: what a payment's prompts tell the payer the earlier payers of the
 -- same offer took, nobody's at a moment with no offer.
@@ -11500,7 +11558,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- posture, and the exiles are ONE event, its reason. Binds
   -- Binding.exiledPermanent, the ids as they were BEFORE the move: "the exiled
   -- creature's mana value" is CR 608.2h's last known information of the
-  -- permanent.
+  -- permanent. Binds Binding.exiledCard too, the cards they became (CR 400.7j):
+  -- Primordial Mist's "that card".
   CostComponent.ExilePermanents _ -> do
     picked <- chosenFor moment slots pid oid (const True) component
     case picked of
@@ -11510,7 +11569,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
         exiledFor paidFor pid oid component chosen (Foldable.fold arrived)
   -- CR 701.3d as a cost: the payer chooses which permanent, asked only between
   -- two or more (Game.chooseAmong), and Event.detach records the
-  -- becomes-unattached event. Binds nothing.
+  -- becomes-unattached event. Binds nothing: a division reading it was bound
+  -- at the announcement (unattachChoices).
   CostComponent.Unattach criterion -> do
     gs <- State.get
     chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (unattachCandidates slots pid oid criterion gs)
@@ -11718,7 +11778,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     Foldable.for_ (Behold.chosenType behold) $ \family -> do
       gs <- State.get
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) pid (beholdableTypes slots pid oid behold family gs)
-      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton subtype))) oid g)
+      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype)))) oid g)
     beheld <- beholdObjects paidFor (Behold.cardZone behold) slots pid oid n criterion
     pure (maybe Payment.Unpaid (Payment.Paid . Binding.paidObjects Binding.beheldObject . Set.fromList . fmap Recipient.ToObject) beheld)
   -- CR 701.4a's behold of ONE object, `beholdObjects` as the arm above, then CR

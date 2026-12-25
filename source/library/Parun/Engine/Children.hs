@@ -1104,7 +1104,7 @@ quantityChildren children quantity =
         Quantity.LifeChanged (LifeTally.MkLifeTally ref direction turn) -> fmap (\renamed -> Quantity.LifeChanged (LifeTally.MkLifeTally renamed direction turn)) (player children ref)
         Quantity.PlayersDealtDamage (DamageTally.MkDamageTally dealt turn) -> fmap (\renamed -> Quantity.PlayersDealtDamage (DamageTally.MkDamageTally renamed turn)) (dealtDamageChildren children dealt)
         Quantity.DamageDealtToPlayersThisTurn dealt -> fmap Quantity.DamageDealtToPlayersThisTurn (dealtDamageChildren children dealt)
-        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to) -> (\visited renamed -> Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction visited kind renamed)) <$> traverse (nest children) by <*> traverse (player children) to
+        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to extent) -> (\visited renamed -> Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction visited kind renamed extent)) <$> traverse (nest children) by <*> traverse (player children) to
         Quantity.SpellsCast (SpellTally.MkSpellTally ref turn) -> fmap (\renamed -> Quantity.SpellsCast (SpellTally.MkSpellTally renamed turn)) (player children ref)
         Quantity.TimesHappened _ -> pure quantity
         Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn ref source criteria) -> fmap Quantity.ActivationsThisTurn (ActivationsThisTurn.MkActivationsThisTurn <$> player children ref <*> nest children source <*> activationCriteriaChildren children criteria)
@@ -1577,7 +1577,7 @@ effectChildren c effect = case effect of
   Effect.ItBecomes _ -> pure effect
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
   Effect.PlaySubgame named -> fmap Effect.PlaySubgame (onSlot c named)
-  Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
+  Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
@@ -1903,7 +1903,7 @@ castOfferChildren c offer = case offer of
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of
   LoopOrder.Apnap -> pure order
-  LoopOrder.StartingWith who -> LoopOrder.StartingWith <$> onPlayer c who
+  LoopOrder.StartingWith who toward -> (\who' -> LoopOrder.StartingWith who' toward) <$> onPlayer c who
   LoopOrder.ByController -> pure order
 
 -- | How many casts an offer allows: the cap, where Quantities state one, or the
@@ -2739,13 +2739,13 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MayPlayAsThoughItHadFlash filter_ -> PlayerEffect.MayPlayAsThoughItHadFlash <$> playerFilter c filter_
   PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant abilities relaxes permanents) ->
     fmap PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant <$> playerDesignator c abilities <*> pure relaxes <*> playerFilter c permanents)
-  PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes permanents) ->
+  PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes permanents ability) ->
     let -- CR 606.3: a once-per-turn grant is spent off the turn's activations.
         looksBack = case relaxes of
           LoyaltyClause.Window -> pure ()
           LoyaltyClause.OncePerTurn -> playerLooksBack c HistoryRead.Activations
           LoyaltyClause.TimesEachTurn _ -> playerLooksBack c HistoryRead.Activations
-     in fmap PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes <$ looksBack <*> playerFilter c permanents)
+     in fmap PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes <$ looksBack <*> playerFilter c permanents <*> pure ability)
   PlayerEffect.MayTapForMana (TapForMana.MkTapForMana permanents restriction) ->
     fmap PlayerEffect.MayTapForMana (TapForMana.MkTapForMana <$> playerFilter c permanents <*> traverse (playerManaRestriction c) restriction)
   PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition countered counterers) ->
@@ -4481,7 +4481,7 @@ manaAdditionChildren c (ManaAddition.MkManaAddition adder production count reten
     <*> pure retention
     <*> traverse (manaRestrictionChildren c) restriction
     <*> traverse (manaRiderChildren c) rider
-    <*> traverse (\(WhenSpent.MkWhenSpent casts ability) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure ability) whenSpent
+    <*> traverse (\(WhenSpent.MkWhenSpent casts activations spender ability duration) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure activations <*> pure spender <*> pure ability <*> traverse (manaDuration c) duration) whenSpent
     <*> pure choosesColor
 
 -- | A mana production's children. The types a permanent could produce (CR

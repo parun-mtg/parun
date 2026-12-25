@@ -631,7 +631,7 @@ returnedPermanent = SlotName.MkSlotName (Text.pack "thatReturnedPermanent")
 -- CR 601.2h: the reserved slot under which the permanents a COST payment
 -- exiled are bound -- Food Chain's "the exiled creature". returnedPermanent's
 -- posture: the ids as they were BEFORE the move, so every read is CR 608.2h's
--- last known information of the permanent, not the card in exile.
+-- last known information of the permanent. The card in exile is exiledCard's.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
@@ -657,14 +657,15 @@ exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 --
 -- Bound by Parun.Engine.Cost.payComponent's MoveThisFrom arm's exile, the
 -- component that exiles the object the cost is on, and by its
--- MoveCardsFromGraveyard, MoveCardsFromHand and MoveTopOfLibrary arms' exiles
--- (CR 400.7j) -- Lamplight Phoenix's "exile it" names the card its dies
--- trigger's `became` found, Jhoira of the Ghitu's "the exiled card" the one
--- from hand, Phyrexian Devourer's the one from the library. A cost holding
--- both binds both; Say Its Name does and reads neither. Left
--- UNBOUND where nothing arrived in exile -- a replacement effect may have sent
--- the object elsewhere, and a slot naming the object that did not arrive would
--- be read as CR 608.2h information the rules never granted.
+-- MoveCardsFromGraveyard, MoveCardsFromHand, MoveTopOfLibrary and
+-- ExilePermanents arms' exiles (CR 400.7j) -- Lamplight Phoenix's "exile it"
+-- names the card its dies trigger's `became` found, Jhoira of the Ghitu's "the
+-- exiled card" the one from hand, Phyrexian Devourer's the one from the library,
+-- Primordial Mist's "that card" the permanent's. A cost holding several binds
+-- them all (The Book of Vile Darkness's "the exiled cards"); Say Its Name does
+-- and reads none. Left UNBOUND where nothing arrived in exile -- a replacement
+-- effect may have sent the object elsewhere, and a slot naming the object that
+-- did not arrive would be read as CR 608.2h information the rules never granted.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
@@ -1095,6 +1096,16 @@ revealedThisWay = SlotName.MkSlotName (Text.pack "thatCardRevealedThisWay")
 definingCard :: SlotName.SlotName
 definingCard = SlotName.MkSlotName (Text.pack "thatDefiningCard")
 
+-- CR 601.2d / 602.2b: the reserved slot under which Parun.Engine.Activate binds
+-- the permanent its activator chose to unattach for the cost, where a target
+-- slot divides a number read off it (Parun.Engine.Cost.unattachChoices) --
+-- Captain America, First Avenger's "that Equipment's mana value".
+--
+-- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
+-- card's targetSlots may name it" sweep as the slots above.
+unattachedPermanent :: SlotName.SlotName
+unattachedPermanent = SlotName.MkSlotName (Text.pack "thatUnattachedPermanent")
+
 beheldObject :: SlotName.SlotName
 beheldObject = SlotName.MkSlotName (Text.pack "thatBeheldObject")
 
@@ -1489,7 +1500,7 @@ assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 -- counterspell, or a second Presence of the Master), which is the case CR 608.2h
 -- is about, and CR 701.6a's funnel no-ops on an id that names nothing.
 --
--- Parun.Engine.Cost.armSpendTriggers binds it too, for the same object: the
+-- Parun.Engine.Cost.armSpentOnSpell binds it too, for the same object: the
 -- spell CR 106.6's spend-triggering mana was spent to cast (Pyromancer's
 -- Goggles' "copy that spell").
 --
@@ -1626,7 +1637,8 @@ targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 -- Ancient's and Firebender Ascension's "copy that ability". `castSpell`'s
 -- posture: not a target. An ability countered while the
 -- trigger waits is still copied, from what Parun.Engine.Game.cease filed in
--- Snapshots.stackArchive (CR 608.2h).
+-- Snapshots.stackArchive (CR 608.2h). Parun.Engine.Cost.armSpentOnAbility binds
+-- it too: the ability Sunken Palace's mana was spent to activate.
 thatAbility :: SlotName.SlotName
 thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
 

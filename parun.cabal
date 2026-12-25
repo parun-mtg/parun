@@ -542,6 +542,7 @@ library
     Parun.Codec.ChosenPermanents
     Parun.Codec.ChosenQuality
     Parun.Codec.ChosenQualitySpec
+    Parun.Codec.ChosenSubtype
     Parun.Codec.ChoseSecretly
     Parun.Codec.Clash
     Parun.Codec.ClashSpec
@@ -822,6 +823,8 @@ library
     Parun.Codec.DamagedPartySpec
     Parun.Codec.DamageEvent
     Parun.Codec.DamageEventSpec
+    Parun.Codec.DamageExtent
+    Parun.Codec.DamageExtentSpec
     Parun.Codec.DamageIs
     Parun.Codec.DamageIsSpec
     Parun.Codec.DamageKind
@@ -3234,6 +3237,7 @@ library
     Parun.Types.ChosenCounters
     Parun.Types.ChosenPermanents
     Parun.Types.ChosenQuality
+    Parun.Types.ChosenSubtype
     Parun.Types.ChoseSecretly
     Parun.Types.Claim
     Parun.Types.ClaimAxis
@@ -3391,6 +3395,7 @@ library
     Parun.Types.DamageDirection
     Parun.Types.DamagedParty
     Parun.Types.DamageEvent
+    Parun.Types.DamageExtent
     Parun.Types.DamageIs
     Parun.Types.DamageKind
     Parun.Types.DamagePart

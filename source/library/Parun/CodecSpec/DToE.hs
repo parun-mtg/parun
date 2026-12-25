@@ -6,6 +6,7 @@ module Parun.CodecSpec.DToE where
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.DamageDirectionSpec
 import qualified Parun.Codec.DamageEventSpec
+import qualified Parun.Codec.DamageExtentSpec
 import qualified Parun.Codec.DamageIsSpec
 import qualified Parun.Codec.DamageKindSpec
 import qualified Parun.Codec.DamagePartSpec
@@ -166,6 +167,7 @@ spec s = do
   Parun.Codec.DamageDirectionSpec.spec s
   Parun.Codec.DamageEventSpec.spec s
   Parun.Codec.DamageIsSpec.spec s
+  Parun.Codec.DamageExtentSpec.spec s
   Parun.Codec.DamageKindSpec.spec s
   Parun.Codec.DamageRecipientSpec.spec s
   Parun.Codec.DamageTriggerSpec.spec s

@@ -93,6 +93,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
@@ -235,7 +236,7 @@ gathered perSeat gs =
 -- attackableOpponents for one attacking player, `pid`.
 attackableBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 attackableBy pid gs =
-  let others = drop 1 (Game.seatsFrom pid gs)
+  let others = drop 1 (Game.seatsFrom SeatSide.Leftward pid gs)
       opponents = opponentsInRangeOf pid gs
       seatedAt neighbour = filter (\p -> Just p == neighbour) opponents
       beside = filter (\p -> Foldable.elem p (Game.neighbours pid gs))

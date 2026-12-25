@@ -5,8 +5,9 @@ The run censused the open sets' missing cards together, so this one doc stands
 for all of them; later finishes extend it.
 
 Rows derived 2026-12-25 from MTGJSON's set lists (AllPrintings 5.3.0+20261224)
-against `data/cards/` at b78690096, by whole card name, a meld card by its
-front's face name and the melded card dropped (#16080). Each set list is
+against `data/cards/`, at b78690096 for the first finish (#16080) and 9aa233958
+for the second (#16110), by whole card name, a meld card by its front's face
+name and the melded card dropped. Each set list is
 `data/decks/sets/<code>/all.txt`, which the suite reads, so every card of the
 set stays in the pool. The decks column counts the deck lists the set's
 directory already held.
@@ -27,12 +28,28 @@ directory already held.
 | March of the Machine Commander | MOC | 2023-04-21 | 388 | 0 |
 | Phyrexia: All Will Be One Commander | ONC | 2023-02-10 | 144 | 0 |
 | The Brothers' War Commander | BRC | 2022-11-18 | 176 | 0 |
+| Transformers | BOT | 2022-11-18 | 15 | 0 |
+| Neon Dynasty Commander | NEC | 2022-02-18 | 139 | 0 |
+| Kaldheim Commander | KHC | 2021-02-05 | 119 | 0 |
+| Zendikar Rising Commander | ZNC | 2020-09-25 | 140 | 0 |
 | M19 Gift Pack | G18 | 2018-11-16 | 5 | 0 |
+| Kaladesh Inventions | MPS | 2016-09-30 | 54 | 0 |
 
 ## Standalone paper products
 
 | Set | Code | Released | Cards | Decks |
 | --- | --- | --- | --- | --- |
+| The Zeta Set | SLZ | 2026-09-02 | 128 | 0 |
+| Innistrad Remastered | INR | 2025-01-24 | 297 | 0 |
+| Ravnica Remastered | RVR | 2024-01-12 | 313 | 0 |
+| Special Guests | SPG | 2023-11-17 | 149 | 0 |
+| Starter Commander Decks | SCD | 2022-12-02 | 337 | 0 |
+| Secret Lair Countdown | SLC | 2022-11-01 | 89 | 0 |
+| Game Night: Free-for-All | GN3 | 2022-10-14 | 125 | 0 |
+| Double Masters 2022 | 2X2 | 2022-07-08 | 332 | 0 |
+| Time Spiral Remastered | TSR | 2021-03-19 | 410 | 0 |
 | Game Night 2019 | GN2 | 2019-11-15 | 59 | 2 |
+| Signature Spellbook: Gideon | SS2 | 2019-06-28 | 8 | 0 |
 | Explorers of Ixalan | E02 | 2017-11-24 | 47 | 1 |
 | Duel Decks: Speed vs. Cunning | DDN | 2014-09-05 | 71 | 1 |
+| Commander's Arsenal | CM1 | 2012-11-02 | 18 | 0 |

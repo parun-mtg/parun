@@ -46,6 +46,7 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveCopy as ActiveCopy
+import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
@@ -122,7 +123,8 @@ import qualified Text.Read as Read
 -- `repeatPicks`, which a RepeatIf's runs compare digests to fill, CR 734.1's
 -- `undone`, which only a client reads, and CR 603.12's `fellShort`; CR 104.4b's
 -- `loopInvolvement`; and the scan state keyed off the log (`scannedThrough`,
--- `damageScannedThrough`, `stackedIn`, a delayed entry's `armedIn`) with
+-- `damageScannedThrough`, `stackedIn`, a delayed entry's `armedIn`, a player
+-- row's `began`, read against the activations below alone) with
 -- GameState.snapshots whole. Its
 -- `lastKnown` and `stackArchive` are keyed by ids that have left (CR 400.7), so
 -- only the entries of the ids the rest of
@@ -175,7 +177,7 @@ digest gs =
             GameState.cardsPlayed = Map.empty,
             -- Canonical rather than dropped, so CR 733.3's own example recurs,
             -- and a loop that moves a counter back.
-            GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = effects, StoredEffects.delayedTriggers = fmap (\entry -> entry {DelayedTrigger.armedIn = EventGroup.first}) (StoredEffects.delayedTriggers (GameState.stored gs))},
+            GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = effects, StoredEffects.delayedTriggers = fmap (\entry -> entry {DelayedTrigger.armedIn = EventGroup.first}) (StoredEffects.delayedTriggers (GameState.stored gs)), StoredEffects.playerEffects = fmap (\row -> row {ActivePlayerEffect.began = EventGroup.first}) (StoredEffects.playerEffects (GameState.stored gs))},
             GameState.objects = objects,
             GameState.exiledWith = fmap (\link -> link {ExileLink.acquisition = reacquire (ExileLink.acquisition link)}) (GameState.exiledWith gs),
             GameState.enteredWith = fmap (Set.map (\link -> link {EntryLink.acquisition = reacquire (EntryLink.acquisition link)})) (GameState.enteredWith gs),

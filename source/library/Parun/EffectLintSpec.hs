@@ -175,6 +175,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.DamageDirection as DamageDirection
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -1985,8 +1986,10 @@ effectObjectRefs effect =
         -- cards from your hand" its controller.
         Effect.Reveal (Reveal.MkReveal ref _ _) -> [(AnyCardsFromAmong : CardInHand : AnyCardsInHand : shownQuestions, ref)]
         -- Urza's Bauble's "a card at random in target player's hand" and
-        -- Deadbridge Chant's "a card at random in your graveyard" ask here.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([RandomInHand, RandomInGraveyard], ref)]
+        -- Deadbridge Chant's "a card at random in your graveyard" ask here, and
+        -- Extract Brain's "target opponent chooses X cards from their hand" asks
+        -- the hand's owner.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of
@@ -3575,6 +3578,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "a sought card is allowed by a move alone"
       (inert [moves sought, looks sought, reveals sought, discardsThese sought, Effect.Tap (Tap.plain sought)])
+      [False, True, True, True, True]
+    -- Extract Brain's "chooses X cards from their hand", the one choice a look
+    -- allows: its other questions are random.
+    Spec.assertEqWith
+      s
+      "a look allows a card chosen from hand and no other chosen arm"
+      (inert (fmap looks [inHand, inGraveyard, fromAmong, anyNumber, onePermanent]))
       [False, True, True, True, True]
     -- CR 701.28a's convert, classified with Transform because it IS Transform
     -- (Parun.Engine.Resolve.Common.turnPermanentsOver).
@@ -5636,7 +5646,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let planted direction =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing Nothing Nothing)))
+                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)) DamageExtent.Overall)) Nothing Nothing Nothing Nothing)))
             }
     Spec.assertBool s (not ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
     Spec.assertBool s ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
@@ -6125,7 +6135,7 @@ allowedBlockersOffends card =
 -- itself the recipient.
 damageRecipientOffends :: CardSpec.Surveyed -> Bool
 damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> case quantity of
-  Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _)) -> True
+  Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _) _) -> True
   _ -> False
 
 -- Unprinted: a redirection to the damaged permanent's controller

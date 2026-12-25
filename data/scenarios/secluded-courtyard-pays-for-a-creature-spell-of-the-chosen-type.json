@@ -216,7 +216,7 @@
                 },
                 "rider": null,
                 "sourceChoices": {
-                  "subtype": ["Goblin"]
+                  "subtype": [{ "chooser": 0, "subtype": "Goblin" }]
                 }
               }
             ]

@@ -3,6 +3,7 @@
 module Parun.Types.ObjectDamage where
 
 import qualified Parun.Types.DamageDirection as DamageDirection
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
@@ -24,6 +25,9 @@ data ObjectDamage = MkObjectDamage
     -- (Vessel of the All-Consuming's "to that player"), or to anything when
     -- Nothing. Beside DealtTo the object is the recipient, so no card writes it
     -- (Parun.EffectLintSpec).
-    to :: Maybe PlayerRef.PlayerRef
+    to :: Maybe PlayerRef.PlayerRef,
+    -- | CR 120.1: all the damage the fields above admit, or the most of it
+    -- between the object and one other side (Impact Resonance).
+    extent :: DamageExtent.DamageExtent
   }
   deriving (Eq, Ord, Show)

@@ -128,6 +128,7 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal.Type
@@ -2548,7 +2549,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
   State.modify' (Event.nowActivating activation)
   announced <- Cost.announceNonManaActivation paying 0 pid oid ability gathered before cost
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
+  (payment, manaPayment) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2559,6 +2560,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)
       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots activation)))
+      State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) Nothing)
       let modal = ActivatedAbility.modal ability
           every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
           bound =

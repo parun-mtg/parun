@@ -6,6 +6,7 @@ import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -72,6 +73,10 @@ data ActivePlayerEffect = MkActivePlayerEffect
     -- so a later choice by the same permanent leaves this row's alone.
     choices :: SourceChoices.SourceChoices,
     timestamp :: Timestamp.Timestamp,
+    -- | Bookkeeping.nextEventGroup as the effect began, which orders it among
+    -- the turn's logged activations (Parun.Types.PastActivation.loggedAt), as
+    -- `timestamp` cannot.
+    began :: EventGroup.EventGroup,
     expiry :: Expiry.Expiry,
     scope :: AffectedPlayers.AffectedPlayers PlayerId.PlayerId,
     effect :: PlayerEffect.PlayerEffect,
