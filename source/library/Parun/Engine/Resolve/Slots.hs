@@ -1021,7 +1021,7 @@ effectPlayerRefs effect = case effect of
   Effect.Scry (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.Surveil (Surveil.MkSurveil ref _ _) -> [ref]
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
-  Effect.Clash {} -> []
+  Effect.Clash clash -> Maybe.maybeToList (Clash.with clash)
   Effect.AsYouCascade {} -> []
   Effect.Explore {} -> []
   Effect.Assemble {} -> []

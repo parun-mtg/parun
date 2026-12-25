@@ -6448,10 +6448,13 @@ fatesealOne source n pid = do
       State.modify' (Event.reorderLibrary owner looked (onTop <> beneath <> toBottom))
 
 -- CR 701.30b: "Clash with an opponent" -- the controller chooses an opponent,
--- and the two of them clash (CR 701.30c). Answers 1 where the CONTROLLER won the
--- clash and 0 otherwise, which is what the opcode binds at its slot, beside the
--- opponent chosen, Nothing where there was none; each clashing player's outcome
--- is recorded for a "whenever you clash" trigger.
+-- and the two of them clash (CR 701.30c). `named` is the player a card names
+-- instead (Marvo, Deep Operative's "defending player"), and nobody is chosen; a
+-- named player who has left leaves the controller clashing alone
+-- (docs/decisions/whether-you-clash-with-a-player-who-has-left.md). Answers 1
+-- where the CONTROLLER won the clash and 0 otherwise, which is what the opcode
+-- binds at its slot, beside the player clashed with, none where there was none;
+-- each clashing player's outcome is recorded for a "whenever you clash" trigger.
 --
 -- Every decision here is a player's, in this order: which opponent (the
 -- controller's, elided at one candidate by CR 102.2 and filtered rather than
@@ -6472,19 +6475,21 @@ fatesealOne source n pid = do
 -- An EMPTY library reveals nothing and so cannot win (CR 701.30d asks for a card
 -- that player revealed). CR 609.3 leaves the rest of the instruction to do what
 -- it can.
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Game.Type.Game (Natural.Type.Natural, Maybe PlayerId.PlayerId)
-clash resolving source controller = do
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Maybe [PlayerId.PlayerId] -> Game.Type.Game (Natural.Type.Natural, [PlayerId.PlayerId])
+clash resolving source controller named = do
   gs <- State.get
-  chosen <- Players.chooseOne controller source Nothing (Players.offer controller gs PlayerRelation.Opponent)
-  case chosen of
+  with <- case named of
+    Just pids -> pure (Just pids)
+    Nothing -> fmap (fmap List.singleton) (Players.chooseOne controller source Nothing (Players.offer controller gs PlayerRelation.Opponent))
+  case with of
     -- Every other seat has left (CR 104.2a): nobody to clash with, so rule
     -- 701.30b's instruction does nothing and nobody won.
-    Nothing -> pure (0, Nothing)
-    Just opponent -> do
+    Nothing -> pure (0, [])
+    Just opponents -> do
       -- Re-read rather than reusing the state the opponent choice was made
       -- against: a prompt is the one place this function yields.
       before <- State.get
-      let clashers = filter (\pid -> Foldable.elem pid [controller, opponent]) (Game.apnapOrder before)
+      let clashers = filter (\pid -> Foldable.elem pid (controller : opponents)) (Game.apnapOrder before)
           topOf pid = case Game.cardsIn Zone.Library pid before of
             top : _ -> Just (pid, top)
             [] -> Nothing
@@ -6536,7 +6541,7 @@ clash resolving source controller = do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
         Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
-      pure (if wonBy controller then 1 else 0, Just opponent)
+      pure (if wonBy controller then 1 else 0, opponents)
 
 -- CR 701.44a: one permanent's explore.
 --
