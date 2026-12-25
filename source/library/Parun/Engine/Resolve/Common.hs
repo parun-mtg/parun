@@ -1550,13 +1550,18 @@ loopMembers resolving source controller legal chosen ref = case ref of
 -- One event group across the seats, CR 101.4's "simultaneously", whose close
 -- asks CR 401.4's arrangement of what a redirect put into a library and CR
 -- 404.3's of what reached a graveyard. The cause
--- is Event.resolvingDiscardCause's: a CR 118.12 cost is no effect.
-buryDiscards :: Settle.Settle -> ObjectId.ObjectId -> Maybe SlotName.SlotName -> [(PlayerId.PlayerId, [ObjectId.ObjectId])] -> Game.Type.Game ()
-buryDiscards settle resolving mDiscarded doomed = do
+-- is Event.resolvingDiscardCause's: a CR 118.12 cost is no effect. `selection`
+-- is whether the instruction drew the cards at random (CR 701.9b).
+buryDiscards :: CardSelection.CardSelection -> Settle.Settle -> ObjectId.ObjectId -> Maybe SlotName.SlotName -> [(PlayerId.PlayerId, [ObjectId.ObjectId])] -> Game.Type.Game ()
+buryDiscards selection settle resolving mDiscarded doomed = do
   cause <- State.gets Event.resolvingDiscardCause
   moved <-
-    Event.simultaneously . fmap Foldable.concat . Traversable.for doomed $ \(victim, oids) ->
-      fmap (Foldable.concatMap Foldable.toList) (traverse (Event.discardReturning settle cause Nothing victim) oids)
+    Event.simultaneously $ do
+      buried <- Traversable.for doomed $ \(victim, oids) ->
+        fmap ((,) victim . Foldable.concatMap Foldable.toList) (traverse (Event.discardReturning settle cause Nothing victim) oids)
+      -- Once per seat: a seat's cards can come one entry each (Discard.These).
+      Foldable.for_ (Map.toAscList (Map.fromListWith (<>) buried)) (uncurry (Event.discardedBy selection))
+      pure (Foldable.concatMap snd buried)
   -- The cards "discarded this way", for a later effect of the same resolution
   -- to look back at -- Psychic Miasma's "if a land card is discarded this way".
   -- The CR 400.7 incarnations the funnel MINTED, never the hand ids it was
@@ -3948,25 +3953,25 @@ chooseNewTargetsFor unannounced source chooser controller copyId = do
 -- player the arm passes -- the resolving controller (Redirect's and
 -- Deflection's "you"), or Psychic Battle's revealer -- and judged from the
 -- object's own controller, which is the re-aim's second argument. `picked`
--- is retargetOne's.
-retargetEach :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game ()
+-- is retargetOne's. Answers what each re-aim did.
+retargetEach :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a) -> Bool -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectRef.ObjectRef -> Game.Type.Game [a]
 retargetEach reaim picked legal resolving controller source ref = do
   gs <- State.get
-  Foldable.for_ (Slots.objectRefObjects legal resolving controller source gs ref) (retargetOne reaim picked source)
+  Maybe.catMaybes <$> traverse (retargetOne reaim picked source) (Slots.objectRefObjects legal resolving controller source gs ref)
 
 -- One spell or ability still on the stack re-aimed by `source`'s effect, the
 -- re-aim given the object's controller: retargetEach's step, and
 -- Transcantation's "its controller may choose new targets for it". `picked`
 -- is whether a player picks the new targets (BecameTarget.chosen), not a draw
 -- at random or the effect naming them.
-retargetOne :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()) -> Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
+retargetOne :: (PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game a) -> Bool -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe a)
 retargetOne reaim picked source oid = do
   g <- State.get
-  Foldable.for_ (Foldable.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)) $ \obj ->
-    Foldable.for_ (copyOnStackOf (Object.source obj)) $ \(_, kind) -> do
+  fmap Monad.join . Traversable.for (Foldable.find ((== Zone.Stack) . Object.zone) (Game.lookupObject oid g)) $ \obj ->
+    Traversable.for (copyOnStackOf (Object.source obj)) $ \(_, kind) -> do
       let aimer = Maybe.fromMaybe (Projection.defaultControllerOf obj) (Projection.controllerOf oid g)
           before = Slots.targetsOnStack oid g
-      reaim aimer oid
+      answer <- reaim aimer oid
       -- A recipient CR 115.7 newly chose becomes a target of the object (CR
       -- 601.2c's event), so CR 702.21a's ward fires on it. Only what CHANGED,
       -- per slot: unlike the copy arm, the object already held the targets it
@@ -3981,6 +3986,7 @@ retargetOne reaim picked source oid = do
       after <- State.get
       let changed = Map.differenceWith (\new old -> let fresh = Recipient.withoutReferents new old in if Set.null fresh then Nothing else Just fresh) (Slots.targetsOnStack oid after) before
       Monad.unless (Map.null changed) (Event.becameTarget after oid kind aimer (Just source) picked changed)
+      pure answer
 
 -- CR 115.7a: "each target can be changed only to another legal target", a
 -- target that can't be "is unchanged, even if the original target is itself
@@ -4021,14 +4027,14 @@ retargetOne reaim picked source oid = do
 -- rulings of 2021-06-18: each instance of "target" is reselected, and one with
 -- no new legal target "will remain unchanged"). A draw that makes the final set
 -- jointly illegal leaves every target unchanged, a REGRESSION FENCE: no
--- test drives it. data/scenarios/grip-of-chaos and
+-- test drives it. Answers whether any target was so drawn. data/scenarios/grip-of-chaos and
 -- data/scenarios/chefs-kiss prove the draw. Unprinted:
 -- AtRandom under One or EveryAlike; Parun.EffectLintSpec's "no card changes one
 -- target, or every target alike, at random" keeps both out of card data.
-changeTargetsFor :: ChangeCount.ChangeCount -> (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+changeTargetsFor :: ChangeCount.ChangeCount -> (Recipient.Recipient -> Bool) -> CardSelection.CardSelection -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
 changeTargetsFor count named selection source chooser controller oid = do
   gs <- State.get
-  Foldable.for_ (Game.lookupObject oid gs) $ \obj -> do
+  fmap (Maybe.fromMaybe False) . Traversable.for (Game.lookupObject oid gs) $ \obj -> do
     let slots = Slots.stackTargetSlots obj oid gs
         current = Map.filter (not . Set.null) (Slots.targetsOnStack oid gs)
         seed = Map.withoutKeys (Object.bindings obj) (Map.keysSet slots)
@@ -4064,7 +4070,7 @@ changeTargetsFor count named selection source chooser controller oid = do
       -- "may"), so an answer that is not an option, "unchanged" included,
       -- takes the first, Game.chooseAmong's posture. The Spellskite scenario
       -- answering its targets unchanged proves it.
-      ChangeCount.One -> do
+      ChangeCount.One -> fmap (const False) $ do
         let options =
               Set.toList . Set.fromList $
                 do
@@ -4091,7 +4097,7 @@ changeTargetsFor count named selection source chooser controller oid = do
       -- REGRESSION FENCE: a spell targeting only one thing holds one target
       -- per slot. data/scenarios/target's Torchling and Silver Wyvern cases
       -- prove the rest.
-      ChangeCount.EveryAlike -> Foldable.for_ (Map.lookupMin (Map.mapWithKey swapsIn current)) $ \(asked, offered) -> do
+      ChangeCount.EveryAlike -> fmap (const False) . Foldable.for_ (Map.lookupMin (Map.mapWithKey swapsIn current)) $ \(asked, offered) -> do
         let options = Map.mapMaybe alike (Map.fromSet id offered)
             alike new = do
               picked <- traverse (fmap Set.singleton . Foldable.find (Recipient.sameReferent new)) (Map.mapWithKey swapsIn current)
@@ -4114,7 +4120,8 @@ changeTargetsFor count named selection source chooser controller oid = do
         -- refuses one, and with it every other slot. A REGRESSION FENCE.
         let moved = Map.filterWithKey (\slot new -> fmap (Set.map Recipient.referent) (Map.lookup slot current) /= Just (Set.map Recipient.referent new)) drawn
         Monad.unless (causes (Map.union moved current)) (rebind (changeDivisions chooser oid) moved)
-      ChangeCount.Every -> do
+        pure (not (Foldable.all Set.null drawn))
+      ChangeCount.Every -> fmap (const False) $ do
         let -- CR 406.4's draws capped at the slot's count, chooseNewTargetsFor's
             -- cap. A REGRESSION FENCE: no test drives a pile through this road.
             offer slot old = (Natural.length old, Target.piledOffer (Just (Natural.length old)) (Just chooser) gs (Target.inChooserRange source chooser gs (Set.filter named (candidates old (Map.findWithDefault Set.empty slot fresh)))))

@@ -13,6 +13,7 @@ module Parun.Engine.Resolve.Effect where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -1439,7 +1440,8 @@ proposeDice runSubgame controller sides named ignore perDie = do
   settled <- Event.proposeDiceRoll (reflipWindow runSubgame) controller sides named ignore
   pure $ case settled of
     Left land -> flip fmap land . LandedThrow.finishing $ \flipped -> do
-      Foldable.for_ flipped (State.modify' . Event.recordEvent . snd)
+      let events = fmap snd flipped
+      Foldable.for_ (events <> Foldable.toList (Event.flipAct events)) (State.modify' . Event.recordEvent)
       pure (fmap fst flipped, fmap (const (controller, [])) flipped, [])
     Right roll ->
       -- A roll standing for Pokey's flip throws with no modifier of the
@@ -1917,7 +1919,14 @@ throwSettled runSubgame roll perDie = do
                       )
                       <> settled by face landed
                       <> groups (Set.insert key seen) rest
-         in Foldable.for_ (groups Set.empty pending) $ \(event, landed) ->
+            -- The coins one reroll flipped share its stamp, and are one
+            -- PlayerAction.FlipCoin.
+            flips =
+              fmap snd . ListUtils.nubOrdOn fst $ do
+                (stamp, _, Left event, landed) <- pending
+                act <- Foldable.toList (Event.flipAct [event])
+                pure (stamp, (act, landed))
+         in Foldable.for_ (groups Set.empty pending <> flips) $ \(event, landed) ->
               State.modify' (Event.recordEventOver landed event)
       planarRolled by face = GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by face PlanarRollCause.Instruction)
       rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))

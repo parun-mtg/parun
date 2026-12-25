@@ -3711,9 +3711,12 @@ componentStatesHiddenQuality component = case component of
 -- CR 701.9a's discards of a DiscardCards cost, as ONE event group, binding
 -- Binding.discardedCard off what ARRIVED in a public zone (CR 400.7j),
 -- DiscardThis's posture: Necromancer's Stockpile's "the discarded card".
-discardsBound :: Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game Payment.Payment
-discardsBound settle pid cards = do
-  arrived <- Event.simultaneously (fmap Foldable.fold (traverse (Event.discardReturning settle DiscardCause.Ordinary Nothing pid) cards))
+discardsBound :: CardSelection.CardSelection -> Settle.Settle -> PlayerId.PlayerId -> [ObjectId.ObjectId] -> Game.Type.Game Payment.Payment
+discardsBound selection settle pid cards = do
+  arrived <- Event.simultaneously $ do
+    discarded <- fmap Foldable.fold (traverse (Event.discardReturning settle DiscardCause.Ordinary Nothing pid) cards)
+    Event.discardedBy selection pid discarded
+    pure discarded
   State.gets (\after -> bindFindable Binding.discardedCard after arrived)
 
 -- What a sacrifice or a discard may take, as `candidates` reads it off the one
@@ -11220,7 +11223,7 @@ payTogether perform moment paidFor slots pid oid parts = do
           Event.sacrificeAll settle (fmap ((,) pid) members)
           let slotOf part = if Maybe.isNothing (sourceOnly part) then Binding.sacrificedPermanent else Binding.sacrificedBeside
           pure (Foldable.foldr (\(part, chosen) -> mergeBound (Binding.paidObjects (slotOf part) (Set.map Recipient.ToObject chosen))) bindsNothing picks)
-        CausedAct.Discard -> discardsBound settle pid members
+        CausedAct.Discard -> discardsBound CardSelection.ByChoice settle pid members
         CausedAct.Exile -> do
           arrived <- Event.changeZonesTogether settle (fmap (\member -> (member, Zone.Exile)) members)
           let became = Map.fromList (zip members arrived)
@@ -11627,15 +11630,15 @@ payPayable perform moment paidFor slots pid oid component = case component of
   --
   -- A shared name (CR 201.2a) is asked of the chosen cards, TapPermanents'
   -- reject-not-repair: Sphinx of the Chimes's two names are unpaid.
-  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ _ _) -> do
+  CostComponent.DiscardCards (DiscardCards.MkDiscardCards (ObjectCount.Exactly _) _ how _) -> do
     picked <- chosenFor moment slots pid oid (const True) component
-    maybe (pure Payment.Unpaid) (discardsBound (ManaAbilityPerformer.settle perform) pid . Set.toAscList) picked
+    maybe (pure Payment.Unpaid) (discardsBound how (ManaAbilityPerformer.settle perform) pid . Set.toAscList) picked
   -- Every matching card, Slate of Ancestry's "Discard your hand": nothing is
   -- chosen, so nothing is asked (CR 701.9b's choice has one answer), and the
   -- cards go as ONE event group and are bound, the arm above's reasons.
   CostComponent.DiscardCards (DiscardCards.MkDiscardCards ObjectCount.Every criterion _ _) -> do
     gs <- State.get
-    discardsBound (ManaAbilityPerformer.settle perform) pid (discardCandidates slots pid oid criterion gs)
+    discardsBound CardSelection.ByChoice (ManaAbilityPerformer.settle perform) pid (discardCandidates slots pid oid criterion gs)
   -- CR 701.9a's move, through the funnel DiscardCards uses above. No prompt: the
   -- cost names this card.
   --

@@ -74,4 +74,16 @@ data PlayerAction
   | -- | CR 901.11: the player planeswalked, once however many cards they
     -- turned face up at once.
     Planeswalk
+  | -- | CR 705.1, once for the coins a player flips at once, however many;
+    -- recorded beside each coin's Parun.Types.GameEvent CoinFlipped.
+    FlipCoin
+  | -- | CR 701.9b: one or more cards the player discarded at random, once per
+    -- instruction or cost, recorded beside each card's
+    -- Parun.Types.GameEvent Discarded.
+    DiscardAtRandom
+  | -- | CR 601.2c, 603.3d, 115.7: one or more targets drawn at random, once per
+    -- announcement or change of targets, whichever targets came up.
+    SelectTargetAtRandom
+  | -- | CR 700.2b: one or more modes drawn at random, once per instruction.
+    ChooseModeAtRandom
   deriving (Bounded, Enum, Eq, Ord, Show)

@@ -64,6 +64,7 @@ exist and on an entry the index misses.
 - [Whether Flesh Duplicate judges vanishing on the copied creature](whether-flesh-duplicate-judges-vanishing-on-the-copied-creature.md)
 - [Whether two "an additional time" grants stack](whether-two-an-additional-time-grants-stack.md)
 - [What follows a replaced entry is its own event](what-follows-a-replaced-entry-is-its-own-event.md)
+- [How often Chira triggers for one instruction doing two of the things it names](how-often-chira-triggers-for-one-instruction-doing-two-of-the-things-it-names.md)
 - [A state trigger watching several objects triggers per object](a-state-trigger-watching-several-objects-triggers-per-object.md)
 - [A state between a lost game's replacement instructions triggers](a-state-between-a-lost-games-replacement-instructions-triggers.md)
 - [Which targets trigger Psychic Battle](which-targets-trigger-psychic-battle.md)
