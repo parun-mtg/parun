@@ -701,7 +701,7 @@ data Prompt r where
   -- assisting player pays, asked of THEM once CR 601.2g's windows have closed;
   -- the Natural is the most their pool pays, enforced (CR 118.3), and zero
   -- declines. Not raised for a bound of 0, where zero is the only payable
-  -- amount.
+  -- amount, nor where only some mana may pay the cost's X (ChooseCost).
   ChooseAssistAmount :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt Natural.Natural
   -- | CR 903.9a: whether the owner returns their commander from a graveyard or
   -- exile; declining leaves it until it moves there afresh. The Seq is
@@ -1033,7 +1033,7 @@ data Prompt r where
   -- printed "you may attach it"; never elided, declining leaving it to CR
   -- 704.5m.
   ChooseTurnUpAttachment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | Which of several costs the named player pays. Asked at five moments, all
+  -- | Which of several costs the named player pays. Asked at six moments, all
   -- of them "which cost", which is why one constructor serves all: CR 118.12\'s
   -- choice among a resolution-time cost\'s options, ahead of Prompt.ChooseToPay
   -- (Parun.Engine.Resolve.Common.payGateAgreed); CR 601.2b\'s payable alternative and additional costs, after modes and
@@ -1044,8 +1044,11 @@ data Prompt r where
   -- card printing more than one (Parun.Engine.FaceDown.turnFaceUp); and CR
   -- 616.1\'s choice of which CR 702.35a madness ability exiled a discarded card,
   -- offered as the costs they settle to and unfiltered, since nothing is paid yet
-  -- (Parun.Engine.Event.Caused.madnessChoice). The candidates are filtered by
-  -- payability at the first four, and an answer outside them is rejected.
+  -- (Parun.Engine.Event.Caused.madnessChoice); and which part of a total
+  -- cost's generic mana CR 702.132a's assisting player pays, where some of it is
+  -- an X only some mana may pay (Parun.Engine.Cost.payAssist). The candidates are
+  -- filtered by payability at all but the fifth, and an answer outside them is
+  -- rejected.
   -- Each carries the keyword ability that offered it, so two equal costs
   -- offered by different abilities are two answers (CR 601.2b, 702.152a), and so
   -- are two equal instances of blitz (CR 702.152b).

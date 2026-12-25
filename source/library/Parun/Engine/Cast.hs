@@ -955,7 +955,7 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
       askWith adjustments aiming =
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
-            totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement spell oid gs) confinedX adjustments m)
+            totals m = foldMap (assisted . snd) (Cost.resolvedTotals (xConfinement spell oid gs) confinedX adjustments m)
          in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions pricedSpell (Cost.Type.components totalled) slots pid oid) totalled priced
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
@@ -5918,10 +5918,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- a Phyrexian symbol offered without the added "Sacrifice a
                   -- Swamp" in view would be offered against a board that has one
                   -- Swamp too many. CR 702.132a's assisting player likewise
-                  -- (Cost.assistable), which payableCost counts. A fence, not a
-                  -- proof: no printing states assist beside a hybrid or
-                  -- Phyrexian symbol (Scryfall keyword:assist, 2026-09-23), so
-                  -- no announcement here has a choice it could change.
+                  -- (Cost.assistable), which payableCost counts: the scenario
+                  -- yume-chronicler-of-valor-offers-both-halves-of-a-hybrid-symbol-a-helper-makes-payable
+                  -- proves it.
                   --
                   -- No targets yet, so an adjustment reading them
                   -- (Cost.readsTargets) is totalled under every aiming CR
@@ -5953,7 +5952,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       routeTotals mana = Foldable.concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
-                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (fmap assistedTotal . routeTotals)) totalledCost
+                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (foldMap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
                   -- Parun.Engine.Event.Core.changeZoneAttaching, `Object.paidCosts`'s

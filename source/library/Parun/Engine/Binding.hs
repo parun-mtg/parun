@@ -585,6 +585,18 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 sacrificedBeside :: SlotName.SlotName
 sacrificedBeside = SlotName.MkSlotName (Text.pack "thatPermanentSacrificedBeside")
 
+-- CR 702.132a: the reserved slot under which a SpellCast trigger binds the
+-- player other than its caster who spent mana to cast the spell -- Yume,
+-- Chronicler of Valor's "that player". Unbound where nobody else spent any.
+-- One player, assist choosing one, and beside `triggerPlayer`, the caster. Not a
+-- target (CR 115.10a).
+assistingPlayer :: SlotName.SlotName
+assistingPlayer = SlotName.MkSlotName (Text.pack "thatAssistingPlayer")
+
+-- Bind the player who helped pay under assistingPlayer; nothing where none did.
+setAssistingPlayer :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setAssistingPlayer = maybe id (Map.insert assistingPlayer . toPlayer)
+
 -- CR 119.4: the reserved slot under which a payment binds how much life it
 -- paid, as payLife settled it, and an AbilityActivated trigger the life paid
 -- for its ability (Verrak, Warped Sengir). Unbound where that is none
