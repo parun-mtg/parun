@@ -40,6 +40,7 @@ import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost
@@ -410,6 +411,15 @@ chosen naming view o =
           let list = joined (fmap (Text.unpack . CardName.unwrap) (Set.toList ns))
           let label = "Named " <> list
           pure (label, if Map.size byPlayer > 1 then seat p <> " named " <> list else label)
+      -- The chosen types in order, each under its chooser where several players
+      -- chose, `named`'s wording.
+      typed types =
+        let word = typeWord . ChosenSubtype.subtype
+            w = joined (fmap word (NonEmpty.toList types))
+            several = Set.size (Set.fromList (fmap ChosenSubtype.chooser (NonEmpty.toList types))) > 1
+         in if several
+              then fmap (\t -> (word t, seat (ChosenSubtype.chooser t) <> " chose " <> word t)) (NonEmpty.toList types)
+              else [(w, "Chosen type: " <> w)]
       picked which p = case which of
         PlayerChoice.ChosenPlayer _ -> (seat p, "Chosen player: " <> seat p)
         PlayerChoice.OtherChosenPlayers _ -> (seat p, "Chosen player: " <> seat p)
@@ -417,7 +427,7 @@ chosen naming view o =
         PlayerChoice.SecretChooser -> ("Chosen secretly", seat p <> " chose secretly")
         PlayerChoice.Targeted _ _ -> (seat p, "Targeted player: " <> seat p)
    in ListUtils.nubOrd $
-        each ObjectChoices.subtype (\ts -> let w = joined (fmap typeWord (NonEmpty.toList ts)) in [(w, "Chosen type: " <> w)])
+        each ObjectChoices.subtype typed
           <> each
             ObjectChoices.colors
             ( \cs ->

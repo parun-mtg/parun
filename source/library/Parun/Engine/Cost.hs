@@ -138,6 +138,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCounters as ChosenCounters
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
@@ -3808,7 +3809,7 @@ revealFromHandCandidates = discardCandidates
 beholdCandidates :: Maybe Subtype.Type.Subtype -> Zone.Zone -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 beholdCandidates supposed cardZone slots pid oid criterion gs =
   let framed = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
-      context = maybe framed (\subtype -> framed {Filter.sourceChosenSubtype = Just (NonEmpty.singleton subtype)}) supposed
+      context = maybe framed (\subtype -> framed {Filter.sourceChosenSubtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype))}) supposed
       viewOf = Projection.viewsOf gs
       matches candidate = Filter.matches context (viewOf candidate) criterion
    in filter matches (beholdPool cardZone pid oid gs)
@@ -11749,7 +11750,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     Foldable.for_ (Behold.chosenType behold) $ \family -> do
       gs <- State.get
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) pid (beholdableTypes slots pid oid behold family gs)
-      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton subtype))) oid g)
+      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype)))) oid g)
     beheld <- beholdObjects paidFor (Behold.cardZone behold) slots pid oid n criterion
     pure (maybe Payment.Unpaid (Payment.Paid . Binding.paidObjects Binding.beheldObject . Set.fromList . fmap Recipient.ToObject) beheld)
   -- CR 701.4a's behold of ONE object, `beholdObjects` as the arm above, then CR

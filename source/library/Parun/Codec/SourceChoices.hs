@@ -7,10 +7,10 @@ import qualified Data.Set as Set
 import qualified Parun.Codec.Acquisition as Acquisition
 import qualified Parun.Codec.CardName as CardName
 import qualified Parun.Codec.CardType as CardType
+import qualified Parun.Codec.ChosenSubtype as ChosenSubtype
 import qualified Parun.Codec.Color as Color
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerId as PlayerId
-import qualified Parun.Codec.Subtype as Subtype
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
@@ -23,7 +23,7 @@ codec =
     SourceChoices.MkSourceChoices
       <$> Fields.defaulted "names" Map.empty (Common.naturalMap PlayerId.codec (Common.set CardName.codec)) SourceChoices.names
       <*> Fields.defaulted "colors" Set.empty (Common.set Color.codec) SourceChoices.colors
-      <*> Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty Subtype.codec)) SourceChoices.subtype
+      <*> Fields.defaulted "subtype" Nothing (Common.maybe (Common.nonEmpty ChosenSubtype.codec)) SourceChoices.subtype
       <*> Fields.defaulted "cardType" Nothing (Common.maybe (Common.nonEmpty CardType.codec)) SourceChoices.cardType
       <*> Fields.defaulted "number" Nothing (Common.maybe Common.natural) SourceChoices.number
       <*> Fields.defaulted "acquisition" Acquisition.Own Acquisition.codec SourceChoices.acquisition

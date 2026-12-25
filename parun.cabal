@@ -542,6 +542,7 @@ library
     Parun.Codec.ChosenPermanents
     Parun.Codec.ChosenQuality
     Parun.Codec.ChosenQualitySpec
+    Parun.Codec.ChosenSubtype
     Parun.Codec.ChoseSecretly
     Parun.Codec.Clash
     Parun.Codec.ClashSpec
@@ -3236,6 +3237,7 @@ library
     Parun.Types.ChosenCounters
     Parun.Types.ChosenPermanents
     Parun.Types.ChosenQuality
+    Parun.Types.ChosenSubtype
     Parun.Types.ChoseSecretly
     Parun.Types.Claim
     Parun.Types.ClaimAxis

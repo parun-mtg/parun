@@ -138,9 +138,7 @@
                 "retention": "Ordinary",
                 "rider": null,
                 "sourceChoices": {
-                  "subtype": [
-                    "Insect"
-                  ]
+                  "subtype": [{ "chooser": 0, "subtype": "Insect" }]
                 },
                 "tags": [
                   {
