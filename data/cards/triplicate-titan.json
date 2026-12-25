@@ -1,0 +1,178 @@
+{
+  "faces": [
+    {
+      "keywords": [
+        {
+          "type": "Flying"
+        },
+        {
+          "type": "Trample"
+        },
+        {
+          "type": "Vigilance"
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 9
+        }
+      ],
+      "name": "Triplicate Titan",
+      "oracleText": "Flying, vigilance, trample\nWhen this creature dies, create a 3/3 colorless Golem artifact creature token with flying, a 3/3 colorless Golem artifact creature token with vigilance, and a 3/3 colorless Golem artifact creature token with trample.",
+      "power": {
+        "type": "Literal",
+        "value": 9
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 9
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Leaves",
+            "value": {
+              "destinations": [
+                {
+                  "zone": "Graveyard"
+                }
+              ]
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "also": [
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Vigilance"
+                                      }
+                                    ],
+                                    "name": "Golem Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Golem"
+                                      ],
+                                      "types": [
+                                        "Artifact",
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            },
+                            {
+                              "card": {
+                                "faces": [
+                                  {
+                                    "keywords": [
+                                      {
+                                        "type": "Trample"
+                                      }
+                                    ],
+                                    "name": "Golem Token",
+                                    "power": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "toughness": {
+                                      "type": "Literal",
+                                      "value": 3
+                                    },
+                                    "typeLine": {
+                                      "subtypes": [
+                                        "Golem"
+                                      ],
+                                      "types": [
+                                        "Artifact",
+                                        "Creature"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              },
+                              "quantity": {
+                                "type": "Literal",
+                                "value": 1
+                              }
+                            }
+                          ],
+                          "card": {
+                            "faces": [
+                              {
+                                "keywords": [
+                                  {
+                                    "type": "Flying"
+                                  }
+                                ],
+                                "name": "Golem Token",
+                                "power": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "toughness": {
+                                  "type": "Literal",
+                                  "value": 3
+                                },
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Golem"
+                                  ],
+                                  "types": [
+                                    "Artifact",
+                                    "Creature"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Golem"
+        ],
+        "types": [
+          "Artifact",
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
