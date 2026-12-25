@@ -368,9 +368,11 @@ revealSecretChoice acquisition secret = do
 -- and vice versa", where the one word left is forced and so not asked
 -- (Game.chooseAmong). Each player's exclusion is read before anyone answers,
 -- the choices happening simultaneously (CR 101.4). Each word is announced
--- (CR 608.2d).
-chooseWordEach :: [PlayerId.PlayerId] -> ChoiceDistinct.ChoiceDistinct -> NonEmpty.NonEmpty Text.Text -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
-chooseWordEach seated distinct offered acquisition oid = do
+-- (CR 608.2d): in the open as it is chosen (CR 101.4b), and secretly
+-- (Prisoner's Dilemma) once every player has chosen, as in chooseNumberEach.
+-- Proved by data/scenarios/prisoners-dilemma-*.json.
+chooseWordEach :: [PlayerId.PlayerId] -> Bool -> ChoiceDistinct.ChoiceDistinct -> NonEmpty.NonEmpty Text.Text -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
+chooseWordEach seated secret distinct offered acquisition oid = do
   gs <- State.get
   let earlier = Maybe.fromMaybe Map.empty (Game.choiceWithLastKnown Chosen.NumberBy acquisition oid gs)
       numbered = zip [1 :: Natural.Type.Natural ..] (NonEmpty.toList offered)
@@ -380,13 +382,16 @@ chooseWordEach seated distinct offered acquisition oid = do
       open chooser = case distinct of
         ChoiceDistinct.MayRepeat -> numbered
         ChoiceDistinct.Distinct -> filter (\(n, _) -> Just n /= Map.lookup chooser earlier) numbered
-  Foldable.for_ choosers $ \chooser -> do
-    let offer = open chooser
-    picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd offer)
-    let position = picked >>= \word -> fst <$> Foldable.find ((== word) . snd) offer
-    Foldable.for_ position $ \n ->
-      State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
-    announce chooser oid (fmap AnnouncedChoice.MkWord (Maybe.maybeToList (picked <* position)))
+      ask chooser = do
+        let offer = open chooser
+        picked <- Game.chooseAmong (\decider who anchors -> Prompt.ChooseWord decider who oid anchors) chooser (fmap snd offer)
+        pure (chooser, picked >>= \word -> Foldable.find ((== word) . snd) offer)
+      settle (chooser, picked) = Foldable.for_ picked $ \(n, word) -> do
+        State.modify' (Game.recordChoice Chosen.NumberBy acquisition (Just . Map.insert chooser n . Maybe.fromMaybe Map.empty) oid)
+        announce chooser oid [AnnouncedChoice.MkWord word]
+  if secret
+    then Traversable.traverse ask choosers >>= Foldable.traverse_ settle
+    else Foldable.for_ choosers (ask Monad.>=> settle)
 
 -- CR 101.4 / 608.2d: each player in `seated`, the caller's APNAP order, chooses a number
 -- from `least` through `most` (unbounded above where Nothing) for `oid`,

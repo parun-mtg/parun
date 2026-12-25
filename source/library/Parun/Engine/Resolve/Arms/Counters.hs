@@ -632,7 +632,7 @@ chooseQuality resolving source controller legal choice = do
   let acquisition = Game.readingAcquisition resolving source gs source
       seats ref = Common.apnapDecidersOf ref legal resolving source controller gs
   Foldable.for_ confined $ \offer -> case (ChooseQuality.chooser choice, offer) of
-    (QualityChooser.EachPlayer ref distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (seats ref) distinct offered acquisition source
+    (QualityChooser.EachPlayer ref distinct, ChosenQuality.Word offered) -> Event.chooseWordEach (seats ref) (ChooseQuality.secret choice) distinct offered acquisition source
     (QualityChooser.EachPlayer ref _, quality@ChosenQuality.Subtype {}) -> Event.chooseSubtypeEach (seats ref) quality (Slots.resolvingAbilityName resolving gs) acquisition source
     -- Menacing Ogre's "each player secretly chooses a number", Expert-Level
     -- Safe's "you and target opponent each secretly choose".

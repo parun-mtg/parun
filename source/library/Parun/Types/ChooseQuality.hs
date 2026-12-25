@@ -21,13 +21,14 @@ data ChooseQuality = MkChooseQuality
     -- recorded on the source (PlayerChoice.SecretChooser), so that only they
     -- can reveal it (CostComponent.RevealSecretChoice, GuessSubject.SecretNumber). EachPlayer's are each
     -- hidden from the other choosers until all have chosen, then revealed at once
-    -- (Menacing Ogre, Expert-Level Safe).
+    -- (Menacing Ogre, Expert-Level Safe, Prisoner's Dilemma).
     secret :: Bool,
     -- | Whose choice it is.
     --
-    -- Unprinted: each player choosing anything but a word or one subtype
-    -- (Harsh Mercy) in the open, the subtype at an ordinal past the first or
-    -- Distinct, or a number in the open. Parun.Codec.ChooseQuality refuses each.
+    -- Unprinted: each player choosing anything but a word, one subtype
+    -- (Harsh Mercy) or a number; the subtype in secret, at an ordinal past the
+    -- first or Distinct; a Distinct word in secret; or a number in the
+    -- open. Parun.Codec.ChooseQuality refuses each.
     chooser :: QualityChooser.QualityChooser,
     -- | CR 205.3m: confines a choice of a subtype to those the objects in that
     -- slot have (Volo's Journal's "one of its creature types").

@@ -267,7 +267,8 @@ subdirectory named for that spec.
   them, CR 701.38a, as `"alice voted Hill Giant"` -- an object by its name as
   voted for, a word bare -- with a secret vote's reveal one such entry per
   ballot, in voting order; and each guess announced, CR 608.2d, as `"bob
-  guessed yes"` or `"bob guessed no"`, or `"bob guessed 4"` for a number, and each number as `"bob chose 4"`), `WitnessedEndedGames` (the same, for the final turn of each
+  guessed yes"` or `"bob guessed no"`, or `"bob guessed 4"` for a number, and
+  each number or word as `"bob chose 4"`), `WitnessedEndedGames` (the same, for the final turn of each
   game that ended into this one this turn or last, restarted, CR 728.1, or a
   subgame, CR 730.1a; its end-of-game reveals, CR 708.9, included), `ChosenNumbers` (each player's
   number chosen for an `object`, as a `player`'s view of it shows them, as
