@@ -1438,13 +1438,13 @@ attackSlots trigger = case trigger of
     Batching.OneOrMore -> Set.singleton Binding.attackingPlayer
 
 -- Whether every target the subject admits is a player, so that "that player"
--- is bound for each match. A Related subject a planeswalker answers (Rigo,
+-- is bound for each match. A subject a planeswalker answers too (Rigo,
 -- Streetwise Mentor's "a player or planeswalker") binds it only when a player
 -- was attacked, which eventBindingSlotsSometimes claims.
 attacksPlayersAlone :: AttackedSubject.AttackedSubject -> Bool
 attacksPlayersAlone subject = case subject of
   AttackedSubject.Related _ kinds -> kinds == Set.singleton AttackTargetKind.OfPlayer
-  AttackedSubject.NamedBySource _ -> True
+  AttackedSubject.NamedBySource _ kinds -> kinds == Set.singleton AttackTargetKind.OfPlayer
   AttackedSubject.Source -> False
   AttackedSubject.PlayerWho _ -> True
 
@@ -2430,10 +2430,11 @@ eventBindingSlotsSometimes cond = case cond of
   -- one, under "to a player or battle": the arm binds whichever was hit.
   TriggerCondition.PermanentsDealDamageToPlayer p
     | PermanentsDealDamageToPlayer.orBattle p -> if PermanentsDealDamageToPlayer.oneOrMorePlayers p then Set.singleton Binding.damagedPlayers else Set.fromList [Binding.triggerPlayer, Binding.became]
-  -- The attacked player under a Related subject a planeswalker also answers
-  -- (attacksPlayersAlone). Rigo, Streetwise Mentor reads nothing under it.
+  -- The attacked player under a subject a planeswalker also answers
+  -- (attacksPlayersAlone). Neither Rigo, Streetwise Mentor nor Tenuous Truce
+  -- reads it.
   TriggerCondition.Attacks (AttackTrigger.Attacked t)
-    | AttackedSubject.Related {} <- AttackedTrigger.attacked t,
+    | AttackedTrigger.attacked t /= AttackedSubject.Source,
       not (attacksPlayersAlone (AttackedTrigger.attacked t)) ->
         Set.singleton Binding.triggerPlayer
   -- Binding.handArrival, bound when the move a destination-free condition
