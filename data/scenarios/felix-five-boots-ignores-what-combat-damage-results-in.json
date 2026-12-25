@@ -14,7 +14,8 @@
           },
           {
             "attached": "hawk",
-            "card": "Curiosity"
+            "card": "Curiosity",
+            "label": "cur"
           },
           {
             "card": "Ajani's Pridemate",
@@ -99,6 +100,18 @@
       },
       "player": "alice",
       "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "$cur",
+          "$cur",
+          "$mate"
+        ]
+      },
+      "player": "alice",
+      "step": "CombatDamage",
       "turn": 1
     },
     {

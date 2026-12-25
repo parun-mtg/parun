@@ -12,7 +12,8 @@
             "counters": [
               {
                 "key": {
-                  "type": "Filibuster"
+                  "type": "Named",
+                  "value": "filibuster"
                 },
                 "value": 6
               }
@@ -101,6 +102,14 @@
       "turn": 1
     },
     {
+      "do": {
+        "Block": {}
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
       "check": {
         "Life": {
           "life": 18,
@@ -116,7 +125,8 @@
         "Counters": {
           "count": 5,
           "kind": {
-            "type": "Filibuster"
+            "type": "Named",
+            "value": "filibuster"
           },
           "object": "$elocutors"
         }

@@ -16,7 +16,8 @@
           },
           {
             "attached": "tusk",
-            "card": "Curiosity"
+            "card": "Curiosity",
+            "label": "cur"
           }
         ],
         "library": [
@@ -123,6 +124,30 @@
       },
       "player": "bob",
       "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$r1": 3,
+          "$r2": 2
+        }
+      },
+      "player": "alice",
+      "source": "$felix",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$bob": 3,
+          "$r3": 1
+        }
+      },
+      "player": "alice",
+      "source": "$tusk",
+      "step": "CombatDamage",
       "turn": 1
     },
     {

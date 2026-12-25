@@ -102,6 +102,17 @@
     },
     {
       "do": {
+        "OrderTriggers": [
+          "$trygon",
+          "$trygon"
+        ]
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
         "ChooseTargets": {
           "target": [
             "$gallery"

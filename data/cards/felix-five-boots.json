@@ -3,9 +3,6 @@
     {
       "keywords": [
         {
-          "type": "Menace"
-        },
-        {
           "type": "Ward",
           "value": {
             "cost": {
@@ -17,6 +14,9 @@
               ]
             }
           }
+        },
+        {
+          "type": "Menace"
         }
       ],
       "manaCost": [

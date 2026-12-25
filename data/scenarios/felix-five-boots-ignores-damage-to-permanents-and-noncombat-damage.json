@@ -125,6 +125,18 @@
     },
     {
       "do": {
+        "ChooseTargets": {
+          "target": [
+            "$bob"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "ChooseOptional": "Exercises"
       },
       "player": "alice",
@@ -180,6 +192,19 @@
       },
       "player": "bob",
       "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "$enforcer",
+          "$zebra",
+          "$thief",
+          "$thief"
+        ]
+      },
+      "player": "alice",
+      "step": "CombatDamage",
       "turn": 1
     },
     {
