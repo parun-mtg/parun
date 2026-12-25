@@ -510,7 +510,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           answers <- traverse (Protocol.decodeAnswer prompt) options
           if Foldable.all (Scenario.withinOffer prompt) answers then Right (answers, field "entries" offer) else Left (Text.pack "an option outside the offer")
         entries = Just . R.Array
-        came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
+        came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.sides = 12, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
         carried who face = R.Object [(Text.pack "thrower", Reply.encode Reply.player Protocol.namer who), (Text.pack "events", R.Array [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (came who face)])]
         ballot = BallotChoice.ForWord . SlotName.MkSlotName . Text.pack
         tapped = ReplacementEntry.MkReplacementEntry looked (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Nothing

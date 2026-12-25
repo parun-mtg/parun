@@ -1274,10 +1274,10 @@ expansionOf keyword = case keyword of
         -- the same projection this list is minted from.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Reconfigure cost ->
+  Keyword.Reconfigure costs ->
     mempty
       { -- CR 702.151a states TWO abilities, both minted per instance, equip's reading.
-        KeywordExpansion.onBattlefield = \count -> Foldable.concat (List.genericReplicate count [reconfigure cost, reconfigureOff cost])
+        KeywordExpansion.onBattlefield = \count -> Foldable.concat (List.genericReplicate count [reconfigure costs, reconfigureOff costs])
       }
   Keyword.Blitz _ ->
     mempty
@@ -3361,15 +3361,16 @@ fortifyTarget = SlotName.MkSlotName (Text.pack "fortified")
 --
 -- CR 702.151b's "stops being a creature" is not here: it is a static ability,
 -- minted by mintedStaticAbilitiesOf below.
-reconfigure :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-reconfigure cost =
-  let slot =
+reconfigure :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+reconfigure costs =
+  let (cost, choices) = choosingCost costs
+      slot =
         TargetSlot.required
           Pool.Creatures
           (Just (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsSource]))
       effect = Effect.Attach reconfigureTarget
    in ActivatedAbility.MkActivatedAbility
-        { ActivatedAbility.costChoices = [],
+        { ActivatedAbility.costChoices = choices,
           ActivatedAbility.cost = cost,
           ActivatedAbility.modal =
             Mint.oneModeTargeting (Map.singleton reconfigureTarget slot) (Seq.singleton effect),
@@ -3387,6 +3388,14 @@ reconfigure cost =
           ActivatedAbility.chosenPlayer = Nothing
         }
 
+-- A keyword's [cost] as a minted ability carries it: one cost alone is the
+-- ability's own, and a printed choice (Razorfield Ripper's "Pay {2} or
+-- {E}{E}{E}") is announced over a cost of nothing (CR 602.2b).
+choosingCost :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword) -> (Cost.Cost Keyword.Keyword, [CostChoice.CostChoice])
+choosingCost costs = case costs of
+  cost :| [] -> (cost, [])
+  _ -> (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, [CostChoice.MkCostChoice costs])
+
 -- The slot rule 702.151a's one target is chosen into, equipTarget's position.
 reconfigureTarget :: SlotName.SlotName
 reconfigureTarget = SlotName.MkSlotName (Text.pack "reconfigured")
@@ -3399,40 +3408,41 @@ reconfigureTarget = SlotName.MkSlotName (Text.pack "reconfigured")
 -- "Attached to a creature" is a count of the source among the battlefield's
 -- permanents attached to one, boast's spelling of a self-test below, so the
 -- host's creature-ness is read off the projection as it is activated (CR 602.5).
-reconfigureOff :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-reconfigureOff cost =
-  ActivatedAbility.MkActivatedAbility
-    { ActivatedAbility.costChoices = [],
-      ActivatedAbility.cost = cost,
-      ActivatedAbility.modal =
-        Mint.oneMode (Seq.singleton (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))),
-      ActivatedAbility.maximumX = [],
-      ActivatedAbility.definedX = Nothing,
-      ActivatedAbility.restrictions =
-        [ ActivationRestriction.OnlyIf
-            ( Condition.Compares
-                ( Compares.MkCompares
-                    ( Quantity.Count
-                        ( Count.MkCount
-                            (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-                            (Filter.And [Filter.IsSource, Filter.AttachedTo (Filter.HasCardType CardType.Creature)])
-                            Aggregation.Members
+reconfigureOff :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+reconfigureOff costs =
+  let (cost, choices) = choosingCost costs
+   in ActivatedAbility.MkActivatedAbility
+        { ActivatedAbility.costChoices = choices,
+          ActivatedAbility.cost = cost,
+          ActivatedAbility.modal =
+            Mint.oneMode (Seq.singleton (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))),
+          ActivatedAbility.maximumX = [],
+          ActivatedAbility.definedX = Nothing,
+          ActivatedAbility.restrictions =
+            [ ActivationRestriction.OnlyIf
+                ( Condition.Compares
+                    ( Compares.MkCompares
+                        ( Quantity.Count
+                            ( Count.MkCount
+                                (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+                                (Filter.And [Filter.IsSource, Filter.AttachedTo (Filter.HasCardType CardType.Creature)])
+                                Aggregation.Members
+                            )
                         )
+                        Comparison.AtLeast
+                        (Quantity.Literal 1)
                     )
-                    Comparison.AtLeast
-                    (Quantity.Literal 1)
-                )
-            ),
-          ActivationRestriction.SorcerySpeed
-        ],
-      ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-      ActivatedAbility.condition = Nothing,
-      ActivatedAbility.name = Nothing,
-      -- Written by `mintedBy` at the roster, reconfigure's reason.
-      ActivatedAbility.keyword = Nothing,
-      ActivatedAbility.copyability = Copyability.Copyable,
-      ActivatedAbility.chosenPlayer = Nothing
-    }
+                ),
+              ActivationRestriction.SorcerySpeed
+            ],
+          ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+          ActivatedAbility.condition = Nothing,
+          ActivatedAbility.name = Nothing,
+          -- Written by `mintedBy` at the roster, reconfigure's reason.
+          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.copyability = Copyability.Copyable,
+          ActivatedAbility.chosenPlayer = Nothing
+        }
 
 -- CR 702.65a: "[Cost]: You may exchange this permanent with an Aura card in
 -- your hand." No timing restriction, the rule stating none, and no target: the

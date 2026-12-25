@@ -15,8 +15,7 @@ import qualified Parun.Types.ConjureEntry as ConjureEntry
 --
 -- @Battlefield@ is 'Arm.optionalPayload' rather than 'Arm.payload' for
 -- Parun.Codec.Conjure's reason: "onto the battlefield" states nothing about the
--- arrival, so it writes the bare tag and only "tapped" or "attacking" writes a
--- value. An explicit default still decodes, and encodes back to the bare tag,
+-- arrival, so it writes the bare tag and only a stated rider writes a value. An explicit default still decodes, and encodes back to the bare tag,
 -- which is the canonical spelling Parun.CardSpec's corpus round trip holds every
 -- card file to.
 codec :: Codec.Codec ConjureDestination.ConjureDestination

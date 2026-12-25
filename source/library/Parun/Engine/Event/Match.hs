@@ -189,6 +189,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
@@ -1263,8 +1264,9 @@ additionalPlayerTriggers gs you bearer group looksBack event =
         GameEvent.SpellCopied copied -> Just (yours (Just (SpellWasCopied.player copied)), TriggeringMove.CastingOrCopying, [SpellWasCopied.copy copied])
         GameEvent.CommittedCrime crime -> Just (yours (Just (CommittedCrime.player crime)), TriggeringMove.CastingOrCopying, [CommittedCrime.object crime])
         -- Keyed on the spell's controller: an assisting player's expend is not
-        -- their cast (CR 702.132a). A FENCE: the assist cards in `data/cards/`
-        -- are creature spells, which Veyran's filter refuses either way.
+        -- their cast (CR 702.132a). data/scenarios's
+        -- veyran-voice-of-duality-doubles-no-expend-made-helping-another-player-s-sorcery
+        -- proves it.
         GameEvent.Expended expended -> Just (yours (ProjectionView.controllerOf (Expended.spell expended) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [Expended.spell expended])
         -- Keyed on the spell's controller: the chooser can differ (CR 700.2e).
         GameEvent.FacedDilemma dilemma -> Just (yours (ProjectionView.controllerOf (FacedDilemma.object dilemma) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [FacedDilemma.object dilemma])
@@ -1483,6 +1485,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- bearerContext with CR 602.2a's activator in Binding.triggerPlayer: "an
       -- artifact THEY control" (Avalanche of Sector 7).
       activatorContext pid = bearerContext {Filter.slotPlayers = Map.insert Binding.triggerPlayer (Set.singleton pid) (Filter.slotPlayers bearerContext)}
+      -- bearerContext with CR 122.6a's putter in Binding.putter: "a creature
+      -- THEY control" (Bold Plagiarist).
+      putterContext = maybe bearerContext (\pid -> bearerContext {Filter.slotPlayers = Map.insert Binding.putter (Set.singleton pid) (Filter.slotPlayers bearerContext)})
       admitsTurn scope = Turn.duringRunningTurn scopeNamed gs Nothing scope you
       -- "An opponent WHO CONTROLS ...": asked of the event's player in the game
       -- the event left (CR 603.2) and never re-checked, as attackerTargetHolds
@@ -1889,6 +1894,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                           ),
                       DamageTrigger.comparison = Comparison.AtLeast,
                       DamageTrigger.amount = 0,
+                      DamageTrigger.perRecipient = False,
                       DamageTrigger.frequency = TriggerFrequency.EveryTime,
                       DamageTrigger.batching = Batching.EachOccurrence
                     }
@@ -2180,7 +2186,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           Just (holder, before, after) ->
             ( case (CounterTrigger.holder counterTrigger, holder) of
                 (CounterHolder.Self, _) -> holder == Right bearer
-                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs oid)
+                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches (putterContext (Event.Binding.counterPutter event)) view f) (Event.Binding.postEventView board atEvent gs oid)
                 (CounterHolder.Permanent _ players, Left pid) -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) players
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of
@@ -3071,17 +3077,21 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           _ -> False
         -- CR 706.2: one die's RESULT, after every modifier, or one roll's
         -- natural result where the condition reads that, compares as stated with
-        -- the stated number, the roller read against CR 109.5's "you" as
-        -- PlayerActs does. Per die rather than per instruction, since each die
+        -- the stated number or the die's highest, the roller read against CR
+        -- 109.5's "you" as PlayerActs does. Per die rather than per instruction, since each die
         -- is its own roll, and each reroll is one too, read at the face it came up
         -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). A roll to
         -- visit is a die roll (CR 701.52a), so any roll reads its die too; only
         -- a roll to visit reads RolledToVisit, the one result CR 706.6 leaves
         -- it.
         TriggerCondition.PlayerRollsResult watched ->
-          let rolledBy settled =
+          let statedFor settled number = case number of
+                RolledNumber.Stated n -> n
+                -- CR 706.1a: a dN's outcomes run from 1 to N.
+                RolledNumber.Highest -> DieResult.sides settled
+              rolledBy settled =
                 DieResult.reading settled == RollTrigger.reading watched
-                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (RollTrigger.result watched))
+                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (statedFor settled (RollTrigger.result watched)))
                   && PlayerRelation.holds (Game.teams gs) (RollTrigger.roller watched) you (DieResult.roller settled)
            in case (RollTrigger.roll watched, event) of
                 (RollKind.AnyRoll, GameEvent.DieResultSettled settled) -> rolledBy settled

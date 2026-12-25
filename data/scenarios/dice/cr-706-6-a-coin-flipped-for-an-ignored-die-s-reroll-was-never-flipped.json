@@ -185,6 +185,7 @@
                       "type": "DieResultSettled",
                       "value": {
                         "roller": 0,
+                        "sides": 20,
                         "result": 20,
                         "reading": "NaturalResult"
                       }
@@ -198,6 +199,7 @@
                       "type": "DieResultSettled",
                       "value": {
                         "roller": 0,
+                        "sides": 20,
                         "result": 5,
                         "reading": "NaturalResult"
                       }

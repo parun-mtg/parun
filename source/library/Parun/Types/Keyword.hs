@@ -2,6 +2,7 @@
 
 module Parun.Types.Keyword where
 
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Backup as Backup
 import qualified Parun.Types.BeamMeUp as BeamMeUp
@@ -696,9 +697,9 @@ data Keyword
     -- EntryRewrite row, so it can be ordered against CR 614.16's multipliers
     -- under CR 616.1e.
     Compleated
-  | -- | 702.151a / 702.151b: reconfigure [cost] -- an attach and an unattach
-    -- ability, and no creature type while attached.
-    Reconfigure (Cost.Cost Keyword)
+  | -- | 702.151a / 702.151b: reconfigure [cost], or a printed choice of costs --
+    -- an attach and an unattach ability, and no creature type while attached.
+    Reconfigure (NonEmpty.NonEmpty (Cost.Cost Keyword))
   | -- | 702.152a: blitz [cost] -- an alternative cost; the permanent has haste
     -- and a dies-draw, and is sacrificed at the next end step.
     Blitz (Cost.Cost Keyword)

@@ -22,7 +22,6 @@ import qualified Data.Traversable as Traversable
 import qualified Parun.Engine.Attach as Attach
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Children as Children
-import qualified Parun.Engine.Combat as Combat
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Damage as Damage
 import qualified Parun.Engine.Daytime as Daytime
@@ -393,12 +392,12 @@ withLentTriggers gs lenders card =
 -- 603.7c's "that card"), Create's bindObjects.
 -- data/scenarios/conjure/thendar-the-overminer-conjures-wastes-for-the-controller-of-the-destroyed-land.json
 -- proves the conjurer is the land's controller rather than Thendar's.
-conjure :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Conjure.Conjure Card.Type.Card -> Game.Type.Game ()
-conjure settle resolving source controller legal payload =
+conjure :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Conjure.Conjure Card.Type.Card -> Game.Type.Game ()
+conjure settle resolving source controller legal chosen payload =
   let -- One conjurer's share of the arm: `conjuring` is who the cards are
       -- conjured for, owned by and, on the battlefield, controlled by, and `gs` the
-      -- pre-effect board every count and pick reads.
-      conjureFor gs (Conjure.MkConjure quantity cards selection drafted destination _ _) conjuring = do
+      -- pre-effect board every count and pick reads, `attached` the hosts it names.
+      conjureFor gs attached (Conjure.MkConjure quantity cards selection drafted destination _ _) conjuring = do
         let viewOf = Slots.effectViewOf resolving source legal gs
             context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
             -- Four of the five arrivals are no zone change -- the card was in no
@@ -529,13 +528,12 @@ conjure settle resolving source controller legal payload =
                     | reach < 2 -> pure 1
                     | otherwise -> fmap (max 1 . min reach) (Game.ask (Prompt.RandomNumber 1 reach))
               State.modify' (Game.sinkInLibrary (Natural.toIntSaturating ordinal - 1) conjuring oid)
-            onto entry n (card, copied) = do
-              made <- Foldable.toList <$> Event.conjureOntoBattlefield settle conjuring card copied (Integer.toNaturalSaturating n) (ConjureEntry.tapped entry)
-              -- CR 508.4, Create's arm's posture and in the same place: after the
-              -- entry loops, with the controller choosing what it attacks, and CR
-              -- 508.3a's attack triggers seeing nothing.
-              Monad.when (ConjureEntry.attacking entry) (Foldable.traverse_ (Combat.putOntoBattlefieldAttacking AttackChoice.Any) made)
-              pure made
+            -- CR 508.4: into combat once the cards have entered, Create's road.
+            onto entry n (card, copied) =
+              Common.creatingIntoCombat
+                (if ConjureEntry.attacking entry then Just AttackChoice.Any else Nothing)
+                Nothing
+                (Foldable.toList <$> Event.conjureOntoBattlefield settle conjuring card copied (Integer.toNaturalSaturating n) (ConjureEntry.tapped entry) attached)
         case Common.evaluateForRecipient viewOf context gs resolving source conjuring quantity of
           Just n
             | n > 0 -> case destination of
@@ -573,7 +571,12 @@ conjure settle resolving source controller legal payload =
             batch = case Conjure.destination payload of
               ConjureDestination.Battlefield {} -> Event.simultaneously . Event.together
               _ -> id
-        conjured <- batch (Foldable.concat <$> traverse (conjureFor gs payload) conjurers)
+        -- CR 303.4i's "attached to", read once ahead of the minting, Create's
+        -- mAttached.
+        attached <- case Conjure.destination payload of
+          ConjureDestination.Battlefield entry -> traverse (hostsNamed resolving legal chosen) (ConjureEntry.attachedTo entry)
+          _ -> pure Nothing
+        conjured <- batch (Foldable.concat <$> traverse (conjureFor gs attached payload) conjurers)
         Common.bindObjects resolving (Conjure.slot payload) conjured
 
 -- | CR 303.4i / 301.5e: the hosts an entry rider's slot names, for
@@ -586,7 +589,11 @@ specifiedHosts :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipi
 specifiedHosts resolving legal chosen entry = case EntryRiders.attachedTo entry of
   Nothing -> pure Nothing
   Just (EntryHost.Chosen {}) -> pure Nothing
-  Just (EntryHost.Specified slot) -> Just . fmap Recipient.ToObject <$> Common.fromAmongMembers legal resolving chosen slot
+  Just (EntryHost.Specified slot) -> Just <$> hostsNamed resolving legal chosen slot
+
+-- | CR 303.4i: every object a slot names, as hosts.
+hostsNamed :: ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> SlotName.SlotName -> Game.Type.Game [Recipient.Recipient]
+hostsNamed resolving legal chosen slot = fmap Recipient.ToObject <$> Common.fromAmongMembers legal resolving chosen slot
 
 createCopy :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> CreateCopy.CreateCopy Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()
 createCopy settle resolving source controller legal chosen (CreateCopy.MkCreateCopy quantity original entry mSlot exceptions creator linked linkExiled) = do

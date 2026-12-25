@@ -1656,11 +1656,13 @@ data Context = MkContext
     -- atom that asks (HeldByRecipient) --
     -- Biorhythm's "the number of creatures they control", Stronghold Discipline's "1 life for each creature
     -- they control". Supplied by the caller for defendingPlayer's reason, and by
-    -- two callers: Parun.Engine.Resolve's evaluateForRecipient, which every
+    -- three callers: Parun.Engine.Resolve's evaluateForRecipient, which every
     -- per-player opcode evaluates its amount through, once per recipient with this
-    -- field pointed at each in turn; and Parun.Engine.PlayerEffect.printedRows,
+    -- field pointed at each in turn; Parun.Engine.PlayerEffect.printedRows,
     -- which asks a player static ability's condition once per affected player
-    -- (Ethersworn Canonist's "each player who has cast a nonartifact spell").
+    -- (Ethersworn Canonist's "each player who has cast a nonartifact spell");
+    -- and Parun.Engine.Replacement.matchesDamageSource, the player dealt the
+    -- damage or controlling the permanent dealt it (Bitter Feud).
     -- Parun.Engine.Quantity's Count arm re-points it at the member of a fold
     -- over players whose quantity it is reading (Jace's Archivist).
     --
@@ -3384,7 +3386,7 @@ matches context view predicate = case predicate of
   -- below replaces the atom before either of CR 115's moments judges the slot; a
   -- COUNT is matched unbaked, so the atom reads the Context's slotPlayers there --
   -- Mana Cache's "for each untapped land that player controls" (data/scenarios/mana/cr-122-1-at-bob-s-end-step-the-cache-gets-a-counter-per-untapped-land-bob.json) --
-  -- and so is an AbilityActivated trigger's Filter, its activator bound (Avalanche of Sector 7). False unless the slot names exactly one player, bakeBound's
+  -- and so is an AbilityActivated trigger's Filter, its activator bound (Avalanche of Sector 7), and a counter trigger's holder Filter, the putter bound (Bold Plagiarist). False unless the slot names exactly one player, bakeBound's
   -- own posture and the vacuous one every player-referencing atom takes.
   Filter.HeldByBound holder slot -> case fmap Set.toList (Map.lookup slot (slotPlayers context)) of
     Just [pid] -> heldBy holder view == Just pid
@@ -3397,7 +3399,8 @@ matches context view predicate = case predicate of
   -- effect has got rather than about the candidate. False unless both are
   -- readable, ControlledByRole's posture: a candidate with no such player has
   -- nothing to compare, and no recipient at all is every position but a
-  -- per-recipient effect's quantity and a fold over players' member quantity.
+  -- per-recipient effect's quantity, a fold over players' member quantity and a
+  -- damage pattern's source.
   Filter.HeldByRecipient holder -> case (heldBy holder view, recipient context) of
     (Just c, Just r) -> c == r
     _ -> False

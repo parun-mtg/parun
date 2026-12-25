@@ -585,6 +585,18 @@ sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 sacrificedBeside :: SlotName.SlotName
 sacrificedBeside = SlotName.MkSlotName (Text.pack "thatPermanentSacrificedBeside")
 
+-- CR 702.132a: the reserved slot under which a SpellCast trigger binds the
+-- player other than its caster who spent mana to cast the spell -- Yume,
+-- Chronicler of Valor's "that player". Unbound where nobody else spent any.
+-- One player, assist choosing one, and beside `triggerPlayer`, the caster. Not a
+-- target (CR 115.10a).
+assistingPlayer :: SlotName.SlotName
+assistingPlayer = SlotName.MkSlotName (Text.pack "thatAssistingPlayer")
+
+-- Bind the player who helped pay under assistingPlayer; nothing where none did.
+setAssistingPlayer :: Maybe PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setAssistingPlayer = maybe id (Map.insert assistingPlayer . toPlayer)
+
 -- CR 119.4: the reserved slot under which a payment binds how much life it
 -- paid, as payLife settled it, and an AbilityActivated trigger the life paid
 -- for its ability (Verrak, Warped Sengir). Unbound where that is none
@@ -1834,8 +1846,14 @@ damagersController = SlotName.MkSlotName (Text.pack "thatDamagersController")
 -- player puts a Forest onto the battlefield ... that player". Stamped by
 -- Parun.Engine.Event.Binding.eventBindings. Not `triggerPlayer`, which holds the
 -- player it entered under: Yavimaya Dryad puts a Forest under another's control.
-entryPutter :: SlotName.SlotName
-entryPutter = SlotName.MkSlotName (Text.pack "thatPutter")
+--
+-- CR 122.6a: or the player who put a counter trigger's counters, Bold
+-- Plagiarist's "they"; `triggerPlayer` there is the player who GOT counters.
+-- Its holder's Filter reads the slot too, "a creature THEY control"
+-- (Parun.Engine.Event.Match), and binding it for the payload waits on that
+-- conjunct (Parun.Engine.Event.Binding.heldByPutter).
+putter :: SlotName.SlotName
+putter = SlotName.MkSlotName (Text.pack "thatPutter")
 
 -- CR 120.1: the reserved slot under which the OBJECT THAT DEALT the damage --
 -- its source -- is bound: Aragorn, Hornburg Hero's "double the number of +1/+1
@@ -2189,9 +2207,9 @@ setAttackingPlayer pid = Map.insert attackingPlayer (toPlayer pid)
 setDamagersController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
 setDamagersController pid = Map.insert damagersController (toPlayer pid)
 
--- Bind a player under the reserved entryPutter slot (CR 110.2a).
-setEntryPutter :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
-setEntryPutter pid = Map.insert entryPutter (toPlayer pid)
+-- Bind a player under the reserved putter slot (CR 110.2a, 122.6a).
+setPutter :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setPutter pid = Map.insert putter (toPlayer pid)
 
 -- Bind a player under the reserved causingController slot (CR 609.1).
 setCausingController :: PlayerId.PlayerId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding

@@ -99,6 +99,7 @@ import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.SlotName as SlotName
@@ -160,7 +161,7 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence))
+      (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence))
       " {\"type\":\"DealsDamage\",\"value\":{\"actor\":{\"type\":\"Self\"},\"kind\":\"Combat\",\"recipients\":[{\"type\":\"Player\",\"value\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}]}} "
   -- CR 120.3: the same history read the other way round -- the permanent was
   -- DEALT damage.
@@ -776,8 +777,8 @@ spec s = Spec.describe s "Parun.Codec.TriggerCondition" $ do
     CommonSpec.assertCodec
       s
       TriggerCondition.codec
-      (TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 6 RollKind.AnyRoll RollReading.FinalResult))
-      " {\"type\":\"PlayerRollsResult\",\"value\":{\"roller\":\"You\",\"result\":6}} "
+      (TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll RollReading.FinalResult))
+      " {\"type\":\"PlayerRollsResult\",\"value\":{\"roller\":\"You\",\"result\":{\"type\":\"Stated\",\"value\":6}}} "
   -- CR 702.159a: nullary, the lights being the printing's.
   Spec.it s "Visit" $
     CommonSpec.assertCodec

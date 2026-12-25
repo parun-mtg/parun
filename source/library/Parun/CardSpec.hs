@@ -995,7 +995,7 @@ objectRefPositions =
         ("remove-counters", Effect.RemoveCounters (RemoveCounters.MkRemoveCounters CounterKind.PlusOnePlusOne (Quantity.Type.Literal 1) (plantedRef "rc") Nothing), [plantedRef "rc"]),
         ("divide", Effect.Divide (Divide.MkDivide (Quantity.Type.Literal 3) (plantedRef "dv") (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.Literal 0) (SlotName.MkSlotName (Text.pack "split"))), [plantedRef "dv"]),
         ("move-counters", Effect.MoveCounters (MoveCounters.MkMoveCounters (plantedRef "mc-from") MovedKinds.Every Nothing (plantedRef "mc-to")), [plantedRef "mc-from", plantedRef "mc-to"]),
-        ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf")), [plantedRef "pf"]),
+        ("put-counters-from", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (plantedRef "pf") Nothing), [plantedRef "pf"]),
         ("put-counter-of-each-kind", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (plantedRef "pk-among")) KindsPut.Every False (plantedRef "pk-ref") Nothing), [plantedRef "pk-among", plantedRef "pk-ref"]),
         ("put-counter-of-each-keyword", Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KeywordsOn (KeywordDesignator.OfFamily KeywordFamily.Hexproof) (plantedRef "pw-among")) KindsPut.Every False (plantedRef "pw-ref") Nothing), [plantedRef "pw-among", plantedRef "pw-ref"]),
         ("tap", Effect.Tap (Tap.plain (plantedRef "ta")), [plantedRef "ta"]),
@@ -1069,6 +1069,7 @@ playerRefPositions =
         ("draw", Effect.Draw (Draw.MkDraw (plantedPlayer "dr") one Nothing Nothing Nothing Nothing), [plantedPlayer "dr"]),
         ("note-number", Effect.Note (NoteKind.Number one (Just (plantedPlayer "nn"))), [plantedPlayer "nn"]),
         ("put-counters-putter", Effect.PutCounters (PutCounters.MkPutCounters CounterKind.PlusOnePlusOne [] one (ObjectRef.EachMatching (Filter.Type.And [])) Nothing Nothing (Just (plantedPlayer "pp")) []), [plantedPlayer "pp"]),
+        ("put-counters-from-putter", Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "giver")) Nothing (ObjectRef.EachMatching (Filter.Type.And [])) (Just (plantedPlayer "pfp"))), [plantedPlayer "pfp"]),
         ("mill", Effect.Mill (Mill.MkMill (plantedPlayer "mi") one Nothing Nothing), [plantedPlayer "mi"]),
         ("scry", Effect.Scry (playerQuantity "sc"), [plantedPlayer "sc"]),
         ("surveil", Effect.Surveil (Surveil.MkSurveil (plantedPlayer "su") one Nothing), [plantedPlayer "su"]),
@@ -2965,6 +2966,7 @@ reservedSlots =
         Binding.sacrificedPermanent,
         Binding.sacrificedBeside,
         Binding.lifePaid,
+        Binding.assistingPlayer,
         Binding.emergeSacrifice,
         Binding.returnedPermanent,
         Binding.exiledPermanent,
@@ -3012,7 +3014,7 @@ reservedSlots =
         Binding.blockCreatures,
         Binding.attackingPlayer,
         Binding.damagersController,
-        Binding.entryPutter,
+        Binding.putter,
         Binding.combatDamager,
         Binding.combatDamagers,
         Binding.damagedPlayers,
@@ -4027,7 +4029,7 @@ keywordPayloadFilters keyword = case keyword of
   -- CR 702.151a's payload is equip's: a COST, whose Filters are its components'.
   -- The "another target creature you control" filter its minted ability carries
   -- is the ENGINE's, never a card's.
-  Keyword.Reconfigure cost -> costFilters cost
+  Keyword.Reconfigure costs -> foldMap costFilters costs
   Keyword.ReadAhead -> []
   Keyword.BedtimeStory -> []
   Keyword.Training -> []
@@ -5220,7 +5222,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- CR 601.3b's "a spell with certain qualities", which is a Filter over the
   -- spell exactly as a cost modifier's is (Vedalken Orrery's is `And []`).
   PlayerEffect.CastAsThoughItHadFlash f _ -> [f]
-  PlayerEffect.NextSpell f _ -> [f]
+  PlayerEffect.SpellsYouCast f _ -> [f]
   PlayerEffect.AdaptIgnoringCounters f -> [f]
   -- CR 601.1a / 601.3b's play-scoped sibling, the same shape (Scout's Warning's
   -- is HasCardType Creature).
@@ -6720,7 +6722,7 @@ effectFilters effect = case effect of
   -- SlotName and carries no Filter, and the kind is the one rule 122.8's second
   -- sentence lets a card name, which may be a whole Keyword with a Filter under
   -- it; see #2728.
-  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ kind ref) -> frame Unframed (foldMap counterKindFilters kind) <> frame SourceHostFramed (objectRefFilters ref)
+  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ kind ref _) -> frame Unframed (foldMap counterKindFilters kind) <> frame SourceHostFramed (objectRefFilters ref)
   -- Both sides ObjectRefs, MoveCounters' framing; no count is written, and the
   -- kinds offered instead are PutCounters' alternatives.
   -- A bound slot's kinds carry no Filter.
@@ -8973,17 +8975,6 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (writes (survey face))) "the real Drain Life is accepted"
     Spec.assertBool s (writes (survey (doctored (ManaSymbol.ConfinedX (Set.singleton (ManaType.Colored Color.Black)))))) "its cost doctored to a confined X symbol is rejected"
     Spec.assertBool s (writes (survey (doctored (ManaSymbol.Endless ManaSymbol.Variable)))) "and to an endless one"
-  -- Unprinted: assist (CR 702.132a) beside a spend-only-on-X restriction,
-  -- which would let the chosen player pay the confined X (CostAdjustments.costGenericOf).
-  Spec.it s "no card has assist and spends only some mana on X" $ do
-    let offends face = Map.member Keyword.Assist (Face.keywords face) && Foldable.any (\restriction -> case restriction of CastingRestriction.SpendOnlyOnX _ -> True; _ -> False) (Face.castingRestrictions face)
-    Spec.assertEqWith s "no card has assist and spends only some mana on X" (fmap (S.nameOf . Printing.card . fst) (filter (Foldable.any (offends . surveyedFace) . snd) pool)) []
-    drain <- S.printingOf s registry "Drain Life"
-    binox <- S.printingOf s registry "Charging Binox"
-    let face = S.combinedFace drain
-    Spec.assertBool s (not (offends face)) "the real Drain Life is accepted"
-    Spec.assertBool s (not (offends (S.combinedFace binox))) "the real Charging Binox is accepted"
-    Spec.assertBool s (offends face {Face.keywords = Map.insert Keyword.Assist 1 (Face.keywords face)}) "Drain Life doctored with assist is rejected"
   -- Unprinted: a life gain's doubler naming an entrant, which
   -- PlayerEffect.moveTriggerings never reads (CR 119.9): the corpus half.
   -- Unprinted: an enters trigger's target filter reading CR 107.3m's X through

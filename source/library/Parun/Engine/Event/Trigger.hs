@@ -4540,18 +4540,37 @@ triggerFrame live pending =
 -- data/scenarios/innocent-bystander-investigates-for-3-damage-not-2-and-sums-two-blockers.json
 -- the recipient's floor. An exact amount is each recipient's own (CR 603.2c):
 -- data/scenarios/ghyrson-starn-answers-each-recipient-goblin-chainwhirler-deals-1.json.
+-- Matoc, Lavamancer's is asked once of all of them (`perRecipient`). It prints
+-- an "if", but one about damage already dealt, which CR 608.2a's re-check
+-- would answer alike:
+-- data/scenarios/matoc-lavamancer-exiles-once-for-each-source-dealing-exactly-2.json.
 dealtAmount :: PendingTrigger.PendingTrigger -> Bool
-dealtAmount pending = admitsAmount (Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending))) (TriggeredAbility.condition (PendingTrigger.ability pending))
+dealtAmount pending =
+  admitsAmount
+    (Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending)))
+    (dealtToEach (foldMap (fmap LoggedEvent.event . NonEmpty.toList) (PendingTrigger.firedBy pending)))
+    (TriggeredAbility.condition (PendingTrigger.ability pending))
 
--- Whether a condition's trigger event may deal this much damage: an AnyOf's
--- where any disjunct's may, since an amount binds only the disjunct printing
--- it.
-admitsAmount :: Natural.Type.Natural -> TriggerCondition.TriggerCondition -> Bool
-admitsAmount dealt cond = case cond of
-  TriggerCondition.DealsDamage watched -> Filter.compares (DamageTrigger.comparison watched) (toInteger dealt) (toInteger (DamageTrigger.amount watched))
+-- The damage one source's simultaneous events dealt each recipient, one event
+-- each: Replacement.oneEventPerRecipient has joined what landed on one, as
+-- data/scenarios/matoc-lavamancer-counts-the-1-damage-redirected-to-a-creature-dealt-1.json
+-- shows.
+dealtToEach :: [GameEvent.GameEvent] -> [Natural.Type.Natural]
+dealtToEach events = do
+  GameEvent.DamageDealt ev <- events
+  pure (DamageEvent.amount ev)
+
+-- Whether a condition's trigger event may deal this much damage, given also
+-- what it dealt each recipient: an AnyOf's where any disjunct's may, since an
+-- amount binds only the disjunct printing it.
+admitsAmount :: Natural.Type.Natural -> [Natural.Type.Natural] -> TriggerCondition.TriggerCondition -> Bool
+admitsAmount dealt each cond = case cond of
+  TriggerCondition.DealsDamage watched ->
+    let admits n = Filter.compares (DamageTrigger.comparison watched) (toInteger n) (toInteger (DamageTrigger.amount watched))
+     in if DamageTrigger.perRecipient watched then Foldable.any admits each else admits dealt
   TriggerCondition.IsDealtDamage watched -> dealt >= PermanentIsDealtDamage.atLeast watched
-  TriggerCondition.CausedBy narrowed -> admitsAmount dealt (CausedBy.condition narrowed)
-  TriggerCondition.AnyOf conditions -> Foldable.any (admitsAmount dealt) conditions
+  TriggerCondition.CausedBy narrowed -> admitsAmount dealt each (CausedBy.condition narrowed)
+  TriggerCondition.AnyOf conditions -> Foldable.any (admitsAmount dealt each) conditions
   _ -> True
 
 -- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed

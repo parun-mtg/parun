@@ -1493,7 +1493,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
   PlayerEffect.CantBeCountered _ -> False
-  PlayerEffect.NextSpell _ _ -> False
+  PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
@@ -1588,7 +1588,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
   PlayerEffect.CantBeCountered _ -> False
-  PlayerEffect.NextSpell _ _ -> False
+  PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
@@ -2090,7 +2090,7 @@ effectObjectRefs effect =
         -- A READ: which of the swept objects get a part is asked of the
         -- answer (Prompt.ChooseDistribution), not of the ref.
         Effect.Divide divide -> read_ [Divide.among divide]
-        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref) -> read_ [ref]
+        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref _) -> read_ [ref]
         -- The kinds are a READ; the recipient goes through askingObjects once
         -- per kind, Exotic Pets' "either of those tokens".
         Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ ref _) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []; CounterKindsFrom.KeywordsOn _ objects -> [objects]) <> [([ChosenAmong], ref)]
@@ -2796,7 +2796,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           -- slotBoundObjects, which reads slotGroup first and exiles every member.
           Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]
           -- CR 122.8's read.
-          Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> [from]
+          Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> [from]
           -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
           -- slot whole.
           Effect.ExchangeControl (ControlSides.WithSource slot) -> [slot]
@@ -2923,7 +2923,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         exiledSlot = SlotName.MkSlotName (Text.pack "exiled")
         destroyedSlot = SlotName.MkSlotName (Text.pack "destroyed")
         elsewhereSlot = SlotName.MkSlotName (Text.pack "elsewhere")
-        giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)))
+        giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         destruction = Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Destroyed destroyedSlot)))
         -- An opcode whose ObjectRef carries a Filter, so effectFilters reports it
         -- (its Tap arm is `frame SourceHostFramed (objectRefFilters ref)`).
@@ -5568,6 +5568,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (untilUsedOffends . CardSpec.survey) (Printing.card berserker))) "the real Hardened Berserker is accepted"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted prohibition)) "a prohibition no cast uses up is rejected"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
+  -- Unprinted: PlayerEffect.SpellsYouCast anywhere but a stored row. See
+  -- spellsYouCastOffends.
+  Spec.it s "no card prints SpellsYouCast on a static ability" $ do
+    let offenders = fmap fst (filter (Foldable.any spellsYouCastOffends . snd) pool)
+    Spec.assertEqWith s "SpellsYouCast sits only on a resolving effect" (fmap (S.nameOf . Printing.card) offenders) []
+    yidris <- S.printingOf s registry "Yidris, Maelstrom Wielder"
+    let face = S.combinedFace yidris
+        rows = do
+          Effect.AffectPlayers affect <- CardSpec.cardAuthoredEffects face
+          pure (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related PlayerRelation.You) Nothing Set.empty Nothing (AffectPlayers.effect affect))
+        printed = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.playerAbilities = rows}
+    Spec.assertBool s (not (spellsYouCastOffends (CardSpec.survey face))) "the real Yidris is accepted"
+    Spec.assertBool s (spellsYouCastOffends (CardSpec.survey printed)) "its effect printed as a static ability is rejected"
   -- Unprinted: a clause about a mana cost in any shape but North Star's. See
   -- manaCostClauseOffends.
   Spec.it s "no card writes a mana-cost clause North Star does not" $ do
@@ -6539,6 +6552,18 @@ ownPowerToughnessOffends card =
 -- than a blind spot.
 untilUsedOffends :: CardSpec.Surveyed -> Bool
 untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
+
+-- Unprinted: a static ability printing PlayerEffect.SpellsYouCast, which
+-- Parun.Engine.PlayerEffect.spellKeywords reads off stored rows alone; Quandrix,
+-- the Proof's is a Modification of the spells. Counted against the encoding, so
+-- a carrier cardAuthoredEffects misses offends.
+spellsYouCastOffends :: CardSpec.Surveyed -> Bool
+spellsYouCastOffends card =
+  let stored = do
+        Effect.AffectPlayers affect <- CardSpec.cardAuthoredEffects (CardSpec.surveyedFace card)
+        PlayerEffect.SpellsYouCast _ _ <- [AffectPlayers.effect affect]
+        pure ()
+   in CardSpec.surveyedAtoms (Text.pack "SpellsYouCast") card /= Foldable.length stored
 
 -- Unprinted: a SpendManaAsThough clause about a mana cost
 -- (SpendManaAsThough.manaCost) in any shape but North Star's: every mana as

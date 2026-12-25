@@ -239,6 +239,7 @@ import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollReading as RollReading
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.RoomIndex as RoomIndex
 import qualified Parun.Types.SacrificeCause as SacrificeCause
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
@@ -1945,12 +1946,12 @@ representativeEvents cond =
         -- CR 706.2's per-die event, or CR 701.52a's for a roll to visit,
         -- carrying the number the condition states, read as it reads it.
         TriggerCondition.PlayerRollsResult watched ->
-          let rolled = DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.result = RollTrigger.result watched, DieResult.reading = RollTrigger.reading watched}
+          let rolled = DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 20, DieResult.result = case RollTrigger.result watched of RolledNumber.Stated n -> n; RolledNumber.Highest -> 20, DieResult.reading = RollTrigger.reading watched}
            in case RollTrigger.roll watched of
                 RollKind.AnyRoll -> one (GameEvent.DieResultSettled rolled)
                 RollKind.ToVisit -> one (GameEvent.RolledToVisit rolled)
         -- CR 701.52a's own event, and the only one this condition admits.
-        TriggerCondition.Visit -> one (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.result = 3, DieResult.reading = RollReading.FinalResult})
+        TriggerCondition.Visit -> one (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = S.bob, DieResult.sides = 6, DieResult.result = 3, DieResult.reading = RollReading.FinalResult})
         -- CR 311.7's own event, chaos ensuing.
         TriggerCondition.ChaosEnsues -> one (GameEvent.ChaosEnsued Nothing)
         -- CR 732.1a's own event, day becoming night.
@@ -2016,20 +2017,20 @@ everyTriggerCondition =
     TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Beginning BeginningStep.Upkeep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.StateIs (StateTrigger.ofSelf (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))),
     TriggerCondition.StateIs (StateTrigger.MkStateTrigger (ActingPermanent.Matching (Filter.Type.HasCardType CardType.Creature)) (Condition.Type.All [])),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Noncombat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.OneOrMore),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.HasAttached Filter.Type.IsSource)) Nothing Set.empty Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
-    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Planeswalker (Filter.Type.And [])]) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Battle (Filter.Type.And [])]) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Noncombat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.OneOrMore),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Permanent CardType.Creature (Filter.Type.And []))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.HasAttached Filter.Type.IsSource)) Nothing Set.empty Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
+    TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) (Just DamageKind.Combat) (Set.fromList [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer), DamageRecipient.Permanent CardType.Planeswalker (Filter.Type.And [])]) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence),
     TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime),
     TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.EachOccurrence False False 0 TriggerFrequency.EveryTime),
     TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage (ActingPermanent.Matching (Filter.Type.And [])) Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime),
@@ -2184,6 +2185,8 @@ everyTriggerCondition =
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind CounterKind.MinusOneMinusOne)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.And []) Nothing) Nothing CounterGrouping.EachCounter TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.And []) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.And []) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.FirstTimeEachTurn (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
+    -- Bold Plagiarist's "a creature they control", which binds the putter.
+    TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.Opponent) (CounterHolder.Permanent (Filter.Type.HeldByBound Holder.Controller Binding.putter) Nothing) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
     -- All Will Be One's "a permanent or player", whose player half binds
     -- neither `became` nor the floor's object.
     TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right WhichCounters.OfAnyKind) (CounterMotion.Put PlayerRelation.You) (CounterHolder.Permanent (Filter.Type.And []) (Just PlayerRelation.AnyPlayer)) Nothing CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer))),
@@ -2370,14 +2373,16 @@ everyTriggerCondition =
     TriggerCondition.PlayerFacesDilemma PlayerRelation.You,
     TriggerCondition.PlayerCommitsCrime PlayerRelation.You,
     TriggerCondition.PlayerExpends (PlayerExpends.MkPlayerExpends PlayerRelation.You 4),
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 6 RollKind.AnyRoll RollReading.FinalResult),
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent Comparison.Exactly 6 RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.Opponent Comparison.Exactly (RolledNumber.Stated 6) RollKind.AnyRoll RollReading.FinalResult),
     -- Critical Hit's natural 20.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 20 RollKind.AnyRoll RollReading.NaturalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 20) RollKind.AnyRoll RollReading.NaturalResult),
+    -- Netherese Puzzle-Ward's highest natural result.
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly RolledNumber.Highest RollKind.AnyRoll RollReading.NaturalResult),
     -- Mr. House, President and CEO's 4 or higher.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.AtLeast 4 RollKind.AnyRoll RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.AtLeast (RolledNumber.Stated 4) RollKind.AnyRoll RollReading.FinalResult),
     -- "Lifetime" Pass Holder's roll to visit.
-    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly 6 RollKind.ToVisit RollReading.FinalResult),
+    TriggerCondition.PlayerRollsResult (RollTrigger.MkRollTrigger PlayerRelation.You Comparison.Exactly (RolledNumber.Stated 6) RollKind.ToVisit RollReading.FinalResult),
     TriggerCondition.Visit,
     TriggerCondition.ChaosEnsues,
     TriggerCondition.DaytimeChanges,

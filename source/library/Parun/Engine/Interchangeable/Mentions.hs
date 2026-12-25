@@ -882,6 +882,7 @@ costVisitors asking =
     { Children.costFilter = Const.Const . filterNames asking,
       Children.costCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
       Children.costSlot = Const.Const . slotNames asking,
+      Children.costPlayer = Const.Const . playerRefNames asking,
       -- A colour or creature type names no object and reads no history.
       Children.costColor = const (Const.Const mempty),
       Children.costSubtype = const (Const.Const mempty),

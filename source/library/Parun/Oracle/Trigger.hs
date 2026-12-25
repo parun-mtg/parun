@@ -225,7 +225,7 @@ event context creature c =
           (subject, that) <- described context f
           word <- ["it", that]
           [other ("Whenever " <> subject <> " attacks and isn't blocked") [(attackingCreature, word), (thatPlayer, "defending player")]]
-        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) (Just DamageKind.Combat) recipients Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) (Just DamageKind.Combat) recipients Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)
           | [DamageRecipient.Player relation] <- Set.toList recipients -> do
               (one, that) <- described context f
               (whom, player') <- player relation
@@ -239,7 +239,7 @@ event context creature c =
               [other ("Whenever " <> one <> " deals combat damage") [(combatDamager, word)]]
         -- A source other than this one, whatever kind of object (CR 120.3):
         -- "a source you control other than this artifact" (Talon of Pain).
-        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And fs)) Nothing recipients Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And fs)) Nothing recipients Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)
           | [DamageRecipient.Player relation] <- Set.toList recipients,
             Foldable.elem (Filter.Type.Not Filter.Type.IsSource) fs -> do
               p <- Filter.phrase (Filter.Type.And (filter (/= Filter.Type.Not Filter.Type.IsSource) fs)) (Target.keyword context)
@@ -248,14 +248,14 @@ event context creature c =
               [other ("Whenever " <> Text.unpack (Prose.article one) <> " " <> Text.unpack one <> " other than " <> Text.unpack (Target.self context) <> " deals damage to " <> whom) [(thatPlayer, player')]]
         -- Stensia's "one or more players": the first time is one occurrence however
         -- many players that damage reached.
-        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing recipients Comparison.AtLeast 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching f) Nothing recipients Comparison.AtLeast 0 False TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)
           | [DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)] <- Set.toList recipients -> do
               (one, that) <- described context f
               word <- ["it", that]
               [other ("Whenever " <> one <> " deals damage to one or more players for the first time each turn") [(combatDamager, word)]]
         -- CR 603.2c: one damage event is one source's damage to one player, all at
         -- once, so the floor reads "by a single source" (Pain Magnification).
-        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing recipients Comparison.AtLeast atLeast TriggerFrequency.EveryTime Batching.EachOccurrence)
+        TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.Type.And [])) Nothing recipients Comparison.AtLeast atLeast False TriggerFrequency.EveryTime Batching.EachOccurrence)
           | [DamageRecipient.Player relation] <- Set.toList recipients,
             atLeast > 0 -> do
               (whom, that) <- player relation
@@ -425,13 +425,13 @@ selfEvent context creature c = case c of
   TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False 0 TriggerFrequency.FirstTimeEachTurn) -> [(recurring, "is dealt damage for the first time each turn", [])]
   TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self Nothing Nothing) Batching.OneOrMore False False atLeast TriggerFrequency.EveryTime) -> [(recurring, "is dealt " <> show atLeast <> " or more damage", [])]
   TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage (DealtDamage.MkDealtDamage ActingPermanent.Self (Just DamageKind.Combat) Nothing) Batching.OneOrMore False False 0 TriggerFrequency.EveryTime) -> [(recurring, "is dealt combat damage", [])]
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing recipients Comparison.AtLeast atLeast TriggerFrequency.EveryTime Batching.EachOccurrence)
+  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing recipients Comparison.AtLeast atLeast False TriggerFrequency.EveryTime Batching.EachOccurrence)
     | Set.null recipients, atLeast > 0 -> [(recurring, "deals " <> show atLeast <> " or more damage", [])]
     | [DamageRecipient.Player relation] <- Set.toList recipients,
       atLeast > 0 -> do
         (whom, that) <- player relation
         [(recurring, "deals " <> show atLeast <> " or more damage to " <> whom, [(thatPlayer, that)])]
-  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind recipients Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)
+  TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self kind recipients Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)
     | Set.null recipients, Nothing <- kind -> [(recurring, "deals damage", [])]
     | Set.null recipients, Just DamageKind.Combat <- kind -> [(recurring, "deals combat damage", [])]
     | [DamageRecipient.Player relation] <- Set.toList recipients,

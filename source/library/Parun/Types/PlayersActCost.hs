@@ -4,18 +4,19 @@ module Parun.Types.PlayersActCost where
 
 import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
-import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerRef as PlayerRef
 
 -- | The payload of Parun.Types.CostComponent's PlayersAct arm: which players
 -- other than the payer act, and what each does.
 data PlayersActCost = MkPlayersActCost
-  { -- | What each of them does: gains life (Wall of Shards) or creates a token
-    -- (Varchild's War-Riders).
+  { -- | What each of them does: gains life (Wall of Shards), creates a token
+    -- (Varchild's War-Riders) or draws (Tresserhorn's Lord, Returned).
     action :: PlayerCostAction.PlayerCostAction,
-    -- | CR 109.5 / 102.1: the players, relative to the payer, they come from.
-    players :: PlayerRelation.PlayerRelation,
+    -- | CR 109.5 / 102.1: the players they come from, relative to the payer, or
+    -- the target a slot names (Tresserhorn's Lord, Returned).
+    players :: PlayerRef.PlayerRef,
     -- | One of them the payer chooses (Wall of Shards), or each of them
-    -- (Reverent Silence).
+    -- (Reverent Silence; a named target, who is not chosen again).
     quantifier :: GroupQuantifier.GroupQuantifier
   }
   deriving (Eq, Ord, Show)

@@ -401,19 +401,19 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       (PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition (Filter.Not Filter.IsAbility) (Filter.HasColor Color.Blue)))
       " {\"type\":\"CantBeCountered\",\"value\":{\"countered\":{\"type\":\"Not\",\"value\":{\"type\":\"IsAbility\"}},\"counterers\":{\"type\":\"HasColor\",\"value\":\"Blue\"}}} "
   -- CR 611.2a / Theorist's Proxy: the marker the next spell's cast uses up.
-  Spec.it s "NextSpell" $
+  Spec.it s "SpellsYouCast" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.NextSpell (Filter.And []) [])
-      " {\"type\":\"NextSpell\",\"value\":{\"matching\":{\"type\":\"And\",\"value\":[]}}} "
+      (PlayerEffect.SpellsYouCast (Filter.And []) [])
+      " {\"type\":\"SpellsYouCast\",\"value\":{\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 611.2f / Wand of the Worldsoul: the keywords the next spell has.
-  Spec.it s "NextSpell, giving a keyword" $
+  Spec.it s "SpellsYouCast, giving a keyword" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.NextSpell (Filter.And []) [Keyword.Convoke])
-      " {\"type\":\"NextSpell\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
+      (PlayerEffect.SpellsYouCast (Filter.And []) [Keyword.Convoke])
+      " {\"type\":\"SpellsYouCast\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 701.46a / 609.4 / Biomancer's Familiar: the bound target, as a Filter.
   Spec.it s "AdaptIgnoringCounters" $
     CommonSpec.assertCodec
