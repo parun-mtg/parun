@@ -1,0 +1,125 @@
+1 Abrade
+1 Ancestral Blade
+1 Ancient Hellkite
+1 Angler Drake
+1 Angler Turtle
+1 Argentum Armor
+1 Banisher Priest
+1 Beast Whisperer
+1 Blaze
+1 Bloodsoaked Altar
+1 Bloodthirsty Blade
+1 Brineborn Cutthroat
+1 Broken Wings
+1 Bushmeat Poacher
+1 Captain of the Watch
+1 Colossus Hammer
+1 Counterspell
+1 Crucible of Fire
+1 Danitha Capashen, Paragon
+1 Demon of Loathing
+1 Demonic Embrace
+1 Diluvian Primordial
+1 Doom Blade
+1 Doomed Dissenter
+1 Dragon Egg
+1 Dragon Hatchling
+1 Dragon Mage
+1 Dragon Tempest
+1 Dragonspeaker Shaman
+1 Drakuseth, Maw of Flames
+1 Dusk Legion Zealot
+1 Dwynen's Elite
+1 Elven Ambush
+1 Elvish Archdruid
+1 Elvish Rejuvenator
+1 Elvish Skysweeper
+1 Elvish Visionary
+1 End-Raze Forerunners
+1 Fact or Fiction
+1 Flameblast Dragon
+1 Flametongue Kavu
+1 Fleshbag Marauder
+1 Fog Bank
+1 Forbidding Spirit
+1 Forest
+1 Furnace Whelp
+1 Gavony Unhallowed
+1 Gifted Aetherborn
+1 Goblin Motivator
+1 Gravewaker
+1 Greatsword
+1 Heavenly Blademaster
+1 Howling Golem
+1 Illusory Ambusher
+1 Imaryll, Elfhame Elite
+1 Immaculate Magistrate
+1 Impulse
+1 Invigorate
+1 Island
+1 Jeering Homunculus
+1 Joraga Visionary
+1 Kargan Dragonrider
+1 Kitesail Apprentice
+1 Knollspine Dragon
+1 Kor Duelist
+1 Kor Outfitter
+1 Lightning Bolt
+1 Liliana's Mastery
+1 Llanowar Elves
+1 Llanowar Tribe
+1 Lord of the Accursed
+1 Maalfeld Twins
+1 Maeve, Insidious Singer
+1 Mana Geyser
+1 Moan of the Unhallowed
+1 Moonsilver Spear
+1 Mountain
+1 Murmuring Mystic
+1 Nogi, Draco-Zealot
+1 Overrun
+1 Path to Exile
+1 Pilgrim of the Ages
+1 Plains
+1 Plea for Power
+1 Precognitive Perception
+1 Priest of the Blood Rite
+1 Pull from Tomorrow
+1 Rabid Bite
+1 Ram Through
+1 Rapacious Dragon
+1 Ravenous Chupacabra
+1 Reassembling Skeleton
+1 Regrowth
+1 Repulse
+1 Ring of Thune
+1 Run Away Together
+1 Sea Gate Oracle
+1 Seize the Spoils
+1 Serra Angel
+1 Shivan Dragon
+1 Sign in Blood
+1 Split Decision
+1 Strength of Arms
+1 Supernatural Stamina
+1 Supreme Will
+1 Swamp
+1 Sword of Vengeance
+1 Swords to Plowshares
+1 Sylvan Messenger
+1 Talrand's Invocation
+1 Taunting Elf
+1 Thorn Lieutenant
+1 Thornweald Archer
+1 Trusty Machete
+1 Valorous Stance
+1 Vilis, Broker of Blood
+1 Village Rites
+1 Vogar, Necropolis Tyrant
+1 Vow of Duty
+1 Vow of Flight
+1 Vow of Lightning
+1 Vow of Torment
+1 Vow of Wildness
+1 Wirewood Pride
+1 Zamriel, Seraph of Steel

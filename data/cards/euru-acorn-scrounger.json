@@ -1,0 +1,467 @@
+{
+  "faces": [
+    {
+      "delayedAbilities": {
+        "conjure when you do": {
+          "condition": {
+            "type": "Reflexive"
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "activatedAbilities": [
+                                      {
+                                        "cost": {
+                                          "components": [
+                                            {
+                                              "type": "TapThis"
+                                            }
+                                          ],
+                                          "mana": [
+                                            {
+                                              "type": "OfType",
+                                              "value": {
+                                                "type": "Colored",
+                                                "value": "Green"
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "Create",
+                                                      "value": {
+                                                        "card": {
+                                                          "faces": [
+                                                            {
+                                                              "colorIndicator": [
+                                                                "Green"
+                                                              ],
+                                                              "name": "Squirrel Token",
+                                                              "power": {
+                                                                "type": "Literal",
+                                                                "value": 1
+                                                              },
+                                                              "toughness": {
+                                                                "type": "Literal",
+                                                                "value": 1
+                                                              },
+                                                              "typeLine": {
+                                                                "subtypes": [
+                                                                  "Squirrel"
+                                                                ],
+                                                                "types": [
+                                                                  "Creature"
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ],
+                                    "manaCost": [
+                                      {
+                                        "type": "Generic",
+                                        "value": 2
+                                      },
+                                      {
+                                        "type": "OfType",
+                                        "value": {
+                                          "type": "Colored",
+                                          "value": "Green"
+                                        }
+                                      }
+                                    ],
+                                    "name": "Chitterspitter",
+                                    "oracleText": "At the beginning of your upkeep, you may sacrifice a token. If you do, put an acorn counter on this artifact.\nSquirrels you control get +1/+1 for each acorn counter on this artifact.\n{G}, {T}: Create a 1/1 green Squirrel creature token.",
+                                    "staticAbilities": [
+                                      {
+                                        "affected": {
+                                          "type": "Matching",
+                                          "value": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasSubtype",
+                                                "value": "Squirrel"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "modifications": [
+                                          {
+                                            "type": "ModifyPowerToughness",
+                                            "value": {
+                                              "power": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Total",
+                                                    "value": {
+                                                      "type": "ObjectCounters",
+                                                      "value": {
+                                                        "type": "Named",
+                                                        "value": "acorn"
+                                                      }
+                                                    }
+                                                  },
+                                                  "filter": {
+                                                    "type": "IsSource"
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              },
+                                              "toughness": {
+                                                "type": "Count",
+                                                "value": {
+                                                  "aggregation": {
+                                                    "type": "Total",
+                                                    "value": {
+                                                      "type": "ObjectCounters",
+                                                      "value": {
+                                                        "type": "Named",
+                                                        "value": "acorn"
+                                                      }
+                                                    }
+                                                  },
+                                                  "filter": {
+                                                    "type": "IsSource"
+                                                  },
+                                                  "scope": {
+                                                    "type": "InZone",
+                                                    "value": {
+                                                      "player": {
+                                                        "type": "Relative",
+                                                        "value": "AnyPlayer"
+                                                      },
+                                                      "zone": "Battlefield"
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "triggeredAbilities": [
+                                      {
+                                        "condition": {
+                                          "type": "StepBegins",
+                                          "value": {
+                                            "phase": {
+                                              "type": "Beginning",
+                                              "value": "Upkeep"
+                                            },
+                                            "scope": {
+                                              "type": "PlayersTurn",
+                                              "value": {
+                                                "type": "Relative",
+                                                "value": "You"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "PutCounters",
+                                                      "value": {
+                                                        "kind": {
+                                                          "type": "Named",
+                                                          "value": "acorn"
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        },
+                                                        "ref": {
+                                                          "type": "InSlot",
+                                                          "value": "self"
+                                                        }
+                                                      }
+                                                    }
+                                                  ],
+                                                  "payGate": {
+                                                    "branch": "IfPaid",
+                                                    "cost": {
+                                                      "components": [
+                                                        {
+                                                          "type": "Sacrifice",
+                                                          "value": {
+                                                            "count": {
+                                                              "type": "Fixed",
+                                                              "value": 1
+                                                            },
+                                                            "whichPermanents": {
+                                                              "type": "IsToken"
+                                                            }
+                                                          }
+                                                        }
+                                                      ],
+                                                      "mana": []
+                                                    },
+                                                    "payer": {
+                                                      "type": "InSlot",
+                                                      "value": "you"
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ],
+                                    "typeLine": {
+                                      "types": [
+                                        "Artifact"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "destination": {
+                            "type": "Battlefield"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Euru, Acorn Scrounger",
+      "oracleText": "When Euru enters, you may forage. When you do, conjure a card named Chitterspitter onto the battlefield. (To forage, exile three cards from your graveyard or sacrifice a Food.)\nWhenever one or more Squirrels you control deal combat damage to a player, you may sacrifice a token. If you do, put an acorn counter on each permanent you control named Chitterspitter.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Forage"
+                      }
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "ArmDelayedTrigger",
+                        "value": {
+                          "name": "conjure when you do"
+                        }
+                      }
+                    ],
+                    "ifTaken": {
+                      "type": "AnyTaken",
+                      "value": [
+                        0
+                      ]
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "PermanentsDealDamageToPlayer",
+            "value": {
+              "filter": {
+                "type": "And",
+                "value": [
+                  {
+                    "type": "HasSubtype",
+                    "value": "Squirrel"
+                  },
+                  {
+                    "type": "HeldBy",
+                    "value": {
+                      "holder": "Controller",
+                      "relation": "You"
+                    }
+                  }
+                ]
+              },
+              "kind": "Combat",
+              "recipient": "AnyPlayer"
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "Named",
+                            "value": "acorn"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasName",
+                                  "value": "Chitterspitter"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "Sacrifice",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "whichPermanents": {
+                                "type": "IsToken"
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Squirrel",
+          "Soldier"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

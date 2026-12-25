@@ -1,0 +1,140 @@
+1 Abundance
+1 Abzan Falconer
+1 Acidic Slime
+1 Admonition Angel
+1 Aetherize
+1 Anowon, the Ruin Thief
+1 Arcane Signet
+1 Armorcraft Judge
+1 Banishing Light
+1 Beanstalk Giant // Fertile Footsteps
+1 Blackblade Reforged
+1 Blighted Woodland
+1 Bonehoard
+1 Boros Garrison
+1 Boros Guildgate
+1 Changeling Outcast
+1 Circuitous Route
+1 Command Tower
+1 Commander's Sphere
+1 Condemn
+1 Consuming Aberration
+1 Crush Contraband
+1 Cryptic Caves
+1 Dimir Aqueduct
+1 Dimir Guildgate
+1 Dimir Keyrune
+1 Dimir Locket
+1 Dimir Signet
+1 Dismal Backwater
+1 Distant Melody
+1 Elite Scaleguard
+1 Elvish Rejuvenator
+1 Embodiment of Insight
+1 Emeria Angel
+1 Emeria Shepherd
+1 Endless Obedience
+1 Enigma Thief
+1 Evolution Sage
+1 Evolving Wilds
+1 Extract from Darkness
+1 Fact or Fiction
+1 Faerie Vandal
+1 Far Wanderings
+1 Fated Return
+1 Fertilid
+1 Frogtosser Banneret
+1 Geode Rager
+1 Gonti, Lord of Luxury
+1 Ground Assault
+1 Gruul Guildgate
+1 Gruul Turf
+1 Harmonize
+1 Harrow
+1 Heirloom Blade
+1 Hour of Revelation
+1 In Garruk's Wake
+1 Inspiring Call
+1 Invisible Stalker
+1 Jungle Shrine
+1 Jwar Isle Refuge
+1 Keeper of Fables
+1 Khalni Heart Expedition
+1 Kodama's Reach
+1 Kor Cartographer
+1 Krosan Verge
+1 Latchkey Faerie
+1 Lazav, Dimir Mastermind
+1 Living Twister
+1 Marang River Prowler
+1 Marsh Flitter
+1 Master Thief
+1 Military Intelligence
+1 Mina and Denn, Wildborn
+1 Mind Stone
+1 Multani, Yavimaya's Avatar
+1 Murder
+1 Myriad Landscape
+1 Naya Charm
+1 Naya Panorama
+1 Necromantic Selection
+1 Needle Spires
+1 Nighthowler
+1 Nightveil Sprite
+1 Nissa's Renewal
+1 Notion Thief
+1 Notorious Throng
+1 Obelisk of Urd
+1 Obuun, Mul Daya Ancestor
+1 Ogre Slumlord
+1 Omnath, Locus of Rage
+1 Oona's Blackguard
+1 Oona, Queen of the Fae
+1 Open into Wonder
+1 Planar Outburst
+1 Price of Fame
+1 Rampaging Baloths
+1 Retreat to Emeria
+1 Retreat to Kazandu
+1 Return of the Wildspeaker
+1 Rise from the Grave
+1 Rites of Flourishing
+1 Rogue's Passage
+1 Sandstone Oracle
+1 Satyr Wayfinder
+1 Scaretiller
+1 Scourge of Fleets
+1 Scytheclaw
+1 Seer's Sundial
+1 Selesnya Guildgate
+1 Selesnya Sanctuary
+1 Sepulchral Primordial
+1 Silumgar's Command
+1 Slither Blade
+1 Sol Ring
+1 Soul Manipulation
+1 Spinal Embrace
+1 Sporemound
+1 Springbloom Druid
+1 Stinkdrinker Bandit
+1 Stolen Identity
+1 Struggle // Survive
+1 Submerged Boneyard
+1 Sun Titan
+1 Sygg, River Cutthroat
+1 Sylvan Advocate
+1 Sylvan Reclamation
+1 Syr Konrad, the Grim
+1 Terramorphic Expanse
+1 The Mending of Dominaria
+1 Together Forever
+1 Treacherous Terrain
+1 Triton Shorestalker
+1 Trove Warden
+1 Tuskguard Captain
+1 Waker of the Wilds
+1 Whirler Rogue
+1 Whispersteel Dagger
+1 Yavimaya Elder
+1 Zendikar's Roil
+1 Zulaport Cutthroat

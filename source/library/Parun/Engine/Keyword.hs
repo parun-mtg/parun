@@ -8546,7 +8546,7 @@ demonstrate =
           Nothing
           False
           ( Seq.fromList
-              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing demonstrateOpponent Nothing False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
+              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing demonstrateOpponent Nothing Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
                 copyBy (PlayerRef.InSlot demonstrateOpponent)
               ]
           )
