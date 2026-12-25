@@ -531,12 +531,21 @@ subject number = case number of
       ]
   Oracle.Filter.Plural ->
     Grammar.choice
-      [ inSlot (Grammar.after (Grammar.choice [targetPermanent number, pronouns "they"]) " each"),
+      [ sourceAndTarget,
+        inSlot (Grammar.after (Grammar.choice [targetPermanent number, pronouns "they"]) " each"),
         inSlot (Grammar.choice [pronouns "they", pronouns "those creatures", targetPermanent number]),
         gathered ["they", "those creatures"],
         every "" number,
         every "all " number
       ]
+
+-- | "~ and up to one other target creature each" (Razorgrass Invoker).
+sourceAndTarget :: Grammar ObjectRef.ObjectRef
+sourceAndTarget =
+  Grammar.partial
+    (\(a, b) -> Just (ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b])))
+    (\r -> case r of ObjectRef.AllOf (ObjectRef.InSlot a :| [ObjectRef.InSlot b]) -> Just (a, b); _ -> Nothing)
+    (Grammar.after (Grammar.both (Grammar.after source " and ") (targetPermanent Oracle.Filter.Singular)) " each")
 
 -- | What damage is dealt to (CR 120.1).
 damaged :: Grammar ObjectRef.ObjectRef
