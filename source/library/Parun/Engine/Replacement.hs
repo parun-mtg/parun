@@ -1067,6 +1067,12 @@ matchesPrinted viewOf gs event candidate =
         -- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature,
         -- hallowed-moonlight-judges-heliod-on-the-devotion-of-the-player-it-enters-under
         -- and hallowed-moonlight-leaves-a-caged-creature-card-in-the-graveyard.
+        --
+        -- CR 614.12: the subject's own row applies only where it is confined to
+        -- it, as in the entry arm below: Primeval Spawn's does, and Containment
+        -- Priest's does not (its ruling of 2021-03-19). Proved by the scenarios
+        -- cr-614-12-a-reanimated-primeval-spawn-is-exiled-instead and
+        -- thwart-the-grave-s-containment-priest-lets-the-other-creature-enter.
         (ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR pat _ _ _ _ _ _ _), ProposedEvent.WouldChangeZone zc discarded _ resolving) ->
           let oid = ZoneChange.object zc
               entering = Map.member oid (Scratch.enteringSubjects (GameState.scratch gs))
@@ -1076,6 +1082,7 @@ matchesPrinted viewOf gs event candidate =
               -- cr-400-7a-a-spell-that-became-no-permanent-carries-no-text proves it.
               judgedView o = if entering && o == oid then (viewOf o) {Filter.zone = Just (ZoneChange.from zc)} else viewOf o
            in namesBattlefield == entering
+                && (not entering || src /= oid || Filter.confinedToSource (ZoneChangePattern.whatObject pat))
                 && maybe True (== ZoneChange.to zc) (ZoneChangePattern.whenDestination pat)
                 && Foldable.all (admitsDiscard discarded) (ZoneChangePattern.whenDiscarded pat)
                 && Foldable.all (\relation -> maybe False (PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) . Just . Cause.controller) (Scratch.causing (GameState.scratch gs))) (ZoneChangePattern.causedBy pat)
