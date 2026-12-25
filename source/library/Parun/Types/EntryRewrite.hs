@@ -207,7 +207,8 @@ data EntryRewrite ability effect
   | -- | CR 614.1c / Monstrous War-Leech: "As [this permanent] enters, [do
     -- something]", or CR 614.1a / Land Equilibrium: "instead puts [it] onto the
     -- battlefield then [does something]" -- the one arm that RUNS effects, in
-    -- printed order, deferred onto StoredEffects.pendingEntryEffects for
-    -- Parun.Engine.Resolve.Effect.runEntryEffects to drain.
+    -- printed order, through StoredEffects.pendingEntryEffects, which
+    -- Parun.Engine.Resolve.Effect.runEntryEffects drains: as the rewrite applies
+    -- for EntryRun.AsEnters (CR 616.1f), after the entry for the other.
     RunEffects EntryRun.EntryRun (Seq.Seq effect)
   deriving (Eq, Ord, Show)

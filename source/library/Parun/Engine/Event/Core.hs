@@ -2375,8 +2375,10 @@ apply settle batch applied batchPrevented candidate event =
       -- Parun.Engine.Combat, which asks CR 508.4's choice and owns its guards,
       -- sits above this module. Resolve.runEntryEffects drains it where
       -- Create's attacking rider is applied, after the entry and before the
-      -- next instruction or the trigger scan. Its controller is read now, for
-      -- RunEffects' reason; the attacking player is Combat's question.
+      -- next instruction or the trigger scan. Its controller is read now,
+      -- because a later rewrite in the same CR 616.1 loop may hand the permanent
+      -- to someone else (UnderControlOf); the attacking player is Combat's
+      -- question.
       EntryRewrite.EntersAttacking -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
@@ -2606,19 +2608,19 @@ apply settle batch applied batchPrevented candidate event =
       -- War-Leech's "mill four cards". The one entry rewrite that runs an EFFECT
       -- rather than changing what the permanent is; see #1416.
       --
-      -- QUEUED, not run here, and the module boundary is the reason: this module
-      -- is below Parun.Engine.Resolve and cannot run a card's effects, exactly as
-      -- Parun.Engine.Damage cannot run CR 615.5's rider. So the effects go onto
-      -- StoredEffects.pendingEntryEffects with the environment they need and
-      -- Resolve.runEntryEffects performs them; see that field for where it drains
-      -- and what the deferral costs.
+      -- Run through `settle`, this module sitting below Parun.Engine.Resolve and
+      -- unable to run a card's effects itself: the effects go onto
+      -- StoredEffects.pendingEntryEffects with the environment they need, and
+      -- Resolve.runEntryEffects performs an EntryRun.AsEnters row's at once
+      -- (Entry.runEntryEffectNow), so that CR 616.1f's next search reads what
+      -- they left. The scenario
+      -- deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box
+      -- proves it. EntryRun.ThenByPutter's follow the entry, so they wait there.
       --
       -- CR 109.5's "you" is the ENTERING object's controller, read live off the
       -- board rather than off the candidate -- Bloodthirst's and
       -- ActOnPermanents's posture, and what makes `readsApplier` answer False
-      -- for this arm. Read NOW rather than at the drain, because a later rewrite
-      -- in the same CR 616.1 loop may hand the permanent to someone else
-      -- (UnderControlOf).
+      -- for this arm.
       --
       -- NO CONDITION asked here. Rule 702.54a's is Bloodthirst's and lives in
       -- Replacement.admitsEntry; this arm's producer states its own on an "as
@@ -2641,7 +2643,10 @@ apply settle batch applied batchPrevented candidate event =
           -- picking a performer.
           Nothing -> pure (Just event)
           Just controller -> do
-            State.modify' (Entry.queueEntryEffect PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = effects, PendingEntryEffect.run = run, PendingEntryEffect.attacking = False})
+            let pending = PendingEntryEffect.MkPendingEntryEffect {PendingEntryEffect.object = oid, PendingEntryEffect.controller = controller, PendingEntryEffect.effects = effects, PendingEntryEffect.run = run, PendingEntryEffect.attacking = False}
+            case run of
+              EntryRun.AsEnters -> Entry.runEntryEffectNow settle pending
+              EntryRun.ThenByPutter -> State.modify' (Entry.queueEntryEffect pending)
             pure (Just event)
       -- CR 614.1c / 614.12: one ability's rewrites, each applied to what the
       -- one before left, inside this one application. CR 614.12's re-check
@@ -4371,7 +4376,8 @@ apply settle batch applied batchPrevented candidate event =
 -- the zone its cards were in for a meld.
 --
 -- `settle` is drawSeries', for the draws a life payment on entry can become
--- (CR 614.11a), and carries the roll and reflip window of an as-enters flip
+-- (CR 614.11a), and carries the as-enters effects, what the road notes of the
+-- entrant (Settle.entering) and the roll and reflip window of an as-enters flip
 -- (Molten Sentry), handed down by every door that moves an object. A door passes
 -- Settle.none only where its move cannot become an entry: a state-based action's,
 -- a departure's, a mulligan's, ante's and CR 725.1b's exile. The one redirect
@@ -4388,7 +4394,9 @@ apply settle batch applied batchPrevented candidate event =
 -- replacement effects apply to it, and the pre-batch board does not hold it;
 -- proved by copy/cr-614-12-a-clone-reanimated-by-a-sweep-collects-its-own-copy-effect-from-the-live-board.
 runEntry :: Settle.Settle -> Maybe (ObjectId.ObjectId -> GameState.GameState -> [Recipient.Recipient] -> Game.Type.Game (Maybe Recipient.Recipient)) -> Maybe Zone.Zone -> Maybe EntryOrigin.EntryOrigin -> Set.Set ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game (Maybe EntryRefusal.EntryRefusal)
-runEntry settle seat diverting origin given oid = do
+runEntry door seat diverting origin given oid = do
+  Settle.entering door oid
+  let settle = door {Settle.entering = \_ -> pure ()}
   batch <- State.gets (Game.entryBatch given oid)
   -- CR 113.6 / 614.12: for the span of this loop, the batch's OTHER members are
   -- materialized but not entered, so Parun.Engine.Projection gathers no continuous

@@ -250,7 +250,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
-          Just seed -> Event.changeZoneEnteringIn settle (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe controller under) frozen) source target zone position frozen under putter
+          Just seed -> Event.changeZoneEnteringIn settle {Settle.entering = State.modify' . Common.linkCraftMaterials resolving} (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe controller under) frozen) source target zone position frozen under putter
         -- CR 614.6: the move was cancelled, or the id was already gone (CR
         -- 603.7c). Nothing entered, so there is nothing to bind.
         Foldable.for_ mNew $ \newId -> do
@@ -304,7 +304,6 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           Monad.when (landed == Just Zone.Battlefield) $ do
             State.modify' (Common.linkEntrant resolving source newId)
             State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.enteredUsing = Common.resolvingKeyword resolving g}) newId (GameState.objects g)})
-            State.modify' (Common.linkCraftMaterials resolving newId)
         -- CR 614.1c with CR 616.1g's Voice of All example: the member's
         -- as-enters effects run before the next member's entry applies, in the
         -- order Event.orderEntries settled. What follows an entry waits for

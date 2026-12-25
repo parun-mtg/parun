@@ -1369,7 +1369,7 @@ pendingEntryEffectNames asking = Const.getConst . Children.pendingEntryEffectChi
 
 permanentCandidateNames :: (Monoid r) => Asking r -> PermanentCandidate.PermanentCandidate -> r
 permanentCandidateNames asking x = case x of
-  PermanentCandidate.MkPermanentCandidate source _provenance effect _ordinal -> names asking (== source) <> replacementEffectNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty))) effect
+  PermanentCandidate.MkPermanentCandidate source _provenance effect _ordinal textBox -> names asking (== source) <> foldMap (\holder -> names asking (== holder)) textBox <> replacementEffectNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty))) effect
 
 activationCriteriaNames :: (Monoid r) => Asking r -> ActivationCriteria.ActivationCriteria Keyword.Keyword -> r
 activationCriteriaNames asking x = case x of
