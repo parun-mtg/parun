@@ -1,0 +1,174 @@
+{
+ "description": "CR 701.20a, 508.1: Woodvine Elemental's attack reveals each player's top card and pumps your attackers per nonland card",
+ "note": "Alice and bob reveal nonland cards and carol a land, so the attacking Elemental and Bears get +2/+2 and the Giant at home nothing.",
+ "board": {
+  "active": "alice",
+  "step": "Untap",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Craw Wurm"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Woodvine Elemental",
+      "label": "elem"
+     },
+     {
+      "card": "Grizzly Bears",
+      "label": "bears"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "home"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Shock"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$elem",
+     "$bears"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseAttackTarget",
+     "with": [
+      "Player",
+      "bob"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseAttackTarget",
+     "with": [
+      "Player",
+      "bob"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$elem",
+     "power": 6,
+     "toughness": 6
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$bears",
+     "power": 4,
+     "toughness": 4
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$home",
+     "power": 3,
+     "toughness": 3
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Craw Wurm",
+     "count": 1,
+     "player": "alice",
+     "zone": "Hand"
+    }
+   }
+  }
+ ]
+}

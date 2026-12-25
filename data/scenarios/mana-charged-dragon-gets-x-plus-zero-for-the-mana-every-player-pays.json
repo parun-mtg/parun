@@ -1,0 +1,182 @@
+{
+ "description": "CR 608.2c, 118.3: each player starting with its controller may pay any amount, and the Dragon gets +X/+0 until end of turn",
+ "note": "Alice pays 2 and bob 1, so the 5/5 Dragon is 8/5.",
+ "board": {
+  "active": "alice",
+  "step": "Untap",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Mana-Charged Dragon",
+      "label": "dragon"
+     },
+     {
+      "card": "Mountain",
+      "label": "m1"
+     },
+     {
+      "card": "Mountain",
+      "label": "m2"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Forest",
+      "label": "f1"
+     },
+     {
+      "card": "Forest",
+      "label": "f2"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$dragon"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseNumber",
+     "with": 2
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseManaSource",
+     "with": "$m1"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseManaSource",
+     "with": "$m2"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseNumber",
+     "with": 1
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseManaSource",
+     "with": "$f1"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseExtraManaSource",
+     "with": null
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "$dragon",
+     "power": 8,
+     "toughness": 5
+    }
+   }
+  }
+ ]
+}
