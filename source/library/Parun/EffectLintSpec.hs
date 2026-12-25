@@ -734,6 +734,7 @@ phasePatternOffends replacement = case replacement of
     (ControllerRelation.NamedBySource SourcePlayer.Defending) -> False
     (ControllerRelation.NamedBySource SourcePlayer.Attacking) -> False
     (ControllerRelation.NamedBySource SourcePlayer.AttackedThisTurn) -> False
+    (ControllerRelation.NamedBySource SourcePlayer.Owner) -> False
     ControllerRelation.Neighbor _ _ -> False
   ReplacementEffect.CounterR {} -> False
   ReplacementEffect.CounterLossR {} -> False
@@ -6925,7 +6926,7 @@ namesOneGraveyard scope = case scope of
   -- CR 726.3 / 727.3: at most one seat.
   ZoneScope.Scoped (PlayerScope.InRole (PlayerRole.Holding _)) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Chosen) -> True
-  ZoneScope.Scoped PlayerScope.SourceOwner -> True
+  ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Owner) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.Enchanted) -> True
   ZoneScope.Scoped (PlayerScope.NamedBySource SourcePlayer.HostController) -> True
   -- CR 508.5a: one specific defending player.

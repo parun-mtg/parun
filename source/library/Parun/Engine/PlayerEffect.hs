@@ -223,7 +223,6 @@ inScopeWithin source reach pid controller gs scope = case scope of
   PlayerScope.Superlative leading -> maybe False (Foldable.elem pid) (leaders source reach (Just controller) gs leading)
   PlayerScope.InRole role -> Foldable.elem pid (Turn.roleHolders role gs)
   PlayerScope.NamedBySource which -> Foldable.any (\oid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) source
-  PlayerScope.SourceOwner -> (source >>= \oid -> fmap Object.owner (Game.lookupObject oid gs)) == Just pid
   PlayerScope.AttackedYou during kinds -> Game.attacked gs during kinds pid controller
 
 -- The same question over a CARRIER's affected set rather than over a bare scope:
@@ -286,9 +285,6 @@ playersInScope source reach perspective gs scope = case scope of
   -- attacks. Proved by the scenario
   -- drana-the-last-bloodchief-asks-only-the-player-it-attacks.
   PlayerScope.NamedBySource which -> fmap (\oid -> filter (\pid -> Set.member pid (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which oid gs)) (Players.table reach gs)) source
-  -- No card asks for its source's owner as a set: undeterminable,
-  -- PlayerRef.Candidate's posture.
-  PlayerScope.SourceOwner -> Nothing
   PlayerScope.AttackedYou during kinds -> fmap (\you -> filter (\pid -> Game.attacked gs during kinds pid you) (Players.table reach gs)) perspective
 
 -- CR 707.2a: the player abilities this permanent's copiable rules text gives it
@@ -4150,8 +4146,6 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
             PlayerScope.InRole _ -> False
             -- No source names a sourceless caster.
             PlayerScope.NamedBySource _ -> False
-            -- Nor owns one.
-            PlayerScope.SourceOwner -> False
             -- Nor attacked anyone.
             PlayerScope.AttackedYou {} -> False
         PlayerEffect.CantCastSpells -> False

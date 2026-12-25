@@ -4128,7 +4128,6 @@ playerScopeReads players = case players of
   PlayerScope.Superlative _ -> Nothing
   PlayerScope.InRole _ -> Nothing
   PlayerScope.NamedBySource which -> sourcePlayerReads which
-  PlayerScope.SourceOwner -> Nothing
   PlayerScope.AttackedYou _ _ -> Just HistoryRead.Attacks
 
 -- | playerScopeReads for the players a source names.
@@ -4141,6 +4140,7 @@ sourcePlayerReads which = case which of
   SourcePlayer.Defending -> Nothing
   SourcePlayer.Attacking -> Nothing
   SourcePlayer.AttackedThisTurn -> Just HistoryRead.Attacks
+  SourcePlayer.Owner -> Nothing
 
 -- | A RuleAbilities' children (CR 613.11), row by row.
 ruleAbilitiesChildren :: (Applicative f) => RuleChildren f -> RuleAbilities.RuleAbilities -> f RuleAbilities.RuleAbilities

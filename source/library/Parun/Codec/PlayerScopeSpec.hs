@@ -66,12 +66,12 @@ spec s = Spec.describe s "Parun.Codec.PlayerScope" $ do
       (PlayerScope.NamedBySource SourcePlayer.Chosen)
       " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
   -- Elrond of the White Council's "its owner" (CR 108.3).
-  Spec.it s "SourceOwner" $
+  Spec.it s "NamedBySource Owner" $
     CommonSpec.assertCodec
       s
       PlayerScope.codec
-      PlayerScope.SourceOwner
-      " {\"type\":\"SourceOwner\"} "
+      (PlayerScope.NamedBySource SourcePlayer.Owner)
+      " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Owner\"}} "
   -- Grievous Wound's "enchanted player" (CR 303.4b).
   Spec.it s "NamedBySource Enchanted" $
     CommonSpec.assertCodec

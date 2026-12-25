@@ -25,7 +25,6 @@ codec =
         <> [ Arm.payload "Superlative" Superlative.codec PlayerScope.Superlative (\x -> case x of PlayerScope.Superlative y -> Just y; _ -> Nothing),
              Arm.payload "InRole" PlayerRole.codec PlayerScope.InRole (\x -> case x of PlayerScope.InRole y -> Just y; _ -> Nothing),
              Arm.payload "NamedBySource" SourcePlayer.codec PlayerScope.NamedBySource (\x -> case x of PlayerScope.NamedBySource y -> Just y; _ -> Nothing),
-             Arm.nullary "SourceOwner" PlayerScope.SourceOwner,
              Arm.payload "AttackedYou" attackedYou (uncurry PlayerScope.AttackedYou) (\x -> case x of PlayerScope.AttackedYou during kinds -> Just (during, kinds); _ -> Nothing)
            ]
     )
@@ -36,7 +35,6 @@ tagOf x = case x of
   PlayerScope.Superlative {} -> "Superlative"
   PlayerScope.InRole {} -> "InRole"
   PlayerScope.NamedBySource {} -> "NamedBySource"
-  PlayerScope.SourceOwner {} -> "SourceOwner"
   PlayerScope.AttackedYou {} -> "AttackedYou"
 
 -- | PlayerScope.AttackedYou's two keys, "kinds" required for Parun.Codec.AimedAt's reason.
