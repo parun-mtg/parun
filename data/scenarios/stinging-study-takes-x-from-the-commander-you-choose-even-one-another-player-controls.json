@@ -1,0 +1,138 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "commander": true,
+            "controller": "bob",
+            "label": "giant"
+          }
+        ],
+        "command": [
+          {
+            "card": "Goblin Piker",
+            "commander": true,
+            "label": "piker"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Stinging Study",
+            "label": "study"
+          }
+        ],
+        "library": [
+          {
+            "card": "Plains",
+            "label": "a0"
+          },
+          {
+            "card": "Plains",
+            "label": "a1"
+          },
+          {
+            "card": "Plains",
+            "label": "a2"
+          },
+          {
+            "card": "Plains",
+            "label": "a3"
+          },
+          {
+            "card": "Plains",
+            "label": "a4"
+          },
+          {
+            "card": "Plains",
+            "label": "a5"
+          },
+          {
+            "card": "Plains",
+            "label": "a6"
+          },
+          {
+            "card": "Plains",
+            "label": "a7"
+          }
+        ],
+        "manaPool": "BCCCC",
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 903.3 / 608.2d Stinging Study reads the mana value of the one commander you choose, among those you own on the battlefield, whoever controls it, or in the command zone",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$study"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseCardFromAmong",
+          "with": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 16,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Plains",
+          "count": 4,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
