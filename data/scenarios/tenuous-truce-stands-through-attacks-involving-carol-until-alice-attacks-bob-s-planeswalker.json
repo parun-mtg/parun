@@ -25,11 +25,6 @@
             "attached": "bob",
             "card": "Tenuous Truce",
             "label": "truce"
-          },
-          {
-            "card": "Llanowar Elves",
-            "label": "alice-elves-2",
-            "ready": true
           }
         ],
         "library": [
@@ -159,14 +154,13 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 508.3b / 508.3e: Tenuous Truce on bob outlasts alice attacking carol and carol's planeswalker, bob attacking carol's planeswalker and carol attacking alice's, and is sacrificed when alice attacks bob's planeswalker",
+  "description": "CR 508.3b / 508.3e: Tenuous Truce on bob outlasts alice and then bob attacking carol's planeswalker and carol attacking alice's, and is sacrificed when alice attacks bob's planeswalker",
   "note": "By turn 3 bob has drawn for turn 2 and for the Truce at their end step, alice for the Truce alone, and carol for turn 3 alone.",
   "timeline": [
     {
       "do": {
         "Attack": [
-          "$alice-elves",
-          "$alice-elves-2"
+          "$alice-elves"
         ]
       },
       "player": "alice",
@@ -175,19 +169,10 @@
     },
     {
       "do": {
-        "ChooseAttackTarget": "$carol"
-      },
-      "player": "alice",
-      "source": "$alice-elves",
-      "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": {
         "ChooseAttackTarget": "$carol-ajani"
       },
       "player": "alice",
-      "source": "$alice-elves-2",
+      "source": "$alice-elves",
       "step": "DeclareAttackers",
       "turn": 1
     },
@@ -201,6 +186,14 @@
         }
       },
       "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "carol",
       "step": "DeclareBlockers",
       "turn": 1
     },
@@ -272,6 +265,14 @@
         }
       },
       "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 2
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "carol",
       "step": "DeclareBlockers",
       "turn": 2
     },

@@ -25,11 +25,6 @@
             "attached": "bob",
             "card": "Tenuous Truce",
             "label": "truce"
-          },
-          {
-            "card": "Llanowar Elves",
-            "label": "alice-elves-2",
-            "ready": true
           }
         ],
         "library": [
@@ -190,6 +185,14 @@
         }
       },
       "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {}
+      },
+      "player": "alice",
       "step": "DeclareBlockers",
       "turn": 1
     }
