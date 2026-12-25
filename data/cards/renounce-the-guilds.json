@@ -36,7 +36,6 @@
                           }
                         }
                       },
-                      "permanents": "sacrificed",
                       "players": {
                         "type": "Relative",
                         "value": "AnyPlayer"

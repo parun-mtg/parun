@@ -13,6 +13,7 @@ import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
 import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
@@ -38,6 +39,8 @@ import qualified Parun.Types.ActivationProhibition as ActivationProhibition
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedUnless as AffectedUnless
 import qualified Parun.Types.AloneUnless as AloneUnless
+import qualified Parun.Types.Anchor as Anchor
+import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttackLimitScope as AttackLimitScope
 import qualified Parun.Types.AttackLimitUnless as AttackLimitUnless
 import qualified Parun.Types.AttackRequirement as AttackRequirement
@@ -65,6 +68,8 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.ControllerRelation as ControllerRelation
+import qualified Parun.Types.CopyDomain as CopyDomain
+import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.EntryR as EntryR
 import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.Face as Face
@@ -356,7 +361,7 @@ statics =
       saying number = Grammar.admitting (const ofItself) (Grammar.both (Grammar.after (subject number) " ") (Grammar.chunked joint (part number)))
       ofItself (who, said) = who == Affected.Matching Filter.IsSource || Foldable.notElem (Right (CantBeBlocked PairwiseFrame.Source (outpowered Comparison.GreaterThan))) said
       joint = Grammar.choice (fmap Grammar.word [" and ", ", and ", ", "])
-      plain = Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, luring, outmatched, walking]
+      plain = Grammar.choice [saying Oracle.Filter.Singular, saying Oracle.Filter.Plural, luring, outmatched, walking, bonded]
       gated :: Grammar (a, Gate) -> Grammar (a, Maybe Gate)
       gated = Grammar.partial (\(a, c) -> Just (a, Just c)) (\(a, c) -> fmap ((,) a) c)
       swapped = Grammar.partial (\(c, a) -> Just (a, c)) (\(a, c) -> Just (c, a))
@@ -393,6 +398,13 @@ closing =
 
 whiles :: Grammar Condition.Type.Condition -> Grammar Gate
 whiles = Grammar.embed While (\g -> case g of While c -> Just c; _ -> Nothing)
+
+-- | "As long as ~ is paired with another creature, each of those creatures has
+-- flying" (CR 702.95a).
+bonded :: Grammar (Affected.Affected, [Either Modification Rule])
+bonded =
+  let pair = Affected.Matching (Filter.And [Filter.HasCardType CardType.Creature, Filter.IsPaired, Filter.Or [Filter.IsSource, Filter.IsPairedWith Anchor.Source]])
+   in Grammar.partial (Just . (,) pair) (\(who, said) -> Monad.guard (who == pair) *> Just said) (Grammar.before ("As long as " <> Reference.self <> " is paired with another creature, each of those creatures ") (Grammar.chunked (Grammar.word " and ") (part Oracle.Filter.Singular)))
 
 -- | "All creatures able to block ~ do so", "all Walls able to block ~ do so" (CR
 -- 509.1c).
@@ -695,10 +707,11 @@ host =
 -- | The source's own entering, changed (CR 614.1d, CR 723.3a).
 entering :: Grammar Replacement
 entering =
-  let make (rewrite, gate) =
+  let make = making Filter.IsSource
+      making whom (rewrite, gate) =
         PrintedReplacement.MkPrintedReplacement
           { PrintedReplacement.condition = gate,
-            PrintedReplacement.effect = ReplacementEffect.EntryR EntryR.MkEntryR {EntryR.matching = Filter.IsSource, EntryR.rewrite = rewrite},
+            PrintedReplacement.effect = ReplacementEffect.EntryR EntryR.MkEntryR {EntryR.matching = whom, EntryR.rewrite = rewrite},
             PrintedReplacement.functionsFrom = Set.empty,
             PrintedReplacement.name = Nothing
           }
@@ -717,9 +730,20 @@ entering =
       named g =
         let known s = if Set.member Scope.Player (Scope.choices s) then s {Scope.whom = Just Reference.chosenPlayer} else s
          in g {Grammar.parse = Grammar.parse g . known, Grammar.render = Grammar.render g . known}
-   in Grammar.embed make match $
+      -- CR 707.5.
+      copying f = EntryRewrite.AsCopy AsCopy.MkAsCopy {AsCopy.eligible = f, AsCopy.amount = Nothing, AsCopy.clauses = [], AsCopy.tapped = False, AsCopy.whenYouDo = Seq.empty, AsCopy.among = CopyDomain.InZone Zone.Battlefield, AsCopy.duration = Nothing, AsCopy.recipient = CopyRecipient.ThisObject, AsCopy.optional = True}
+      copied r = case r of
+        EntryRewrite.AsCopy c -> Just (AsCopy.eligible c)
+        _ -> Nothing
+      -- CR 400.7d: asked of the spell it was, not once it has entered.
+      you = ControllerRelation.Related PlayerRelation.You
+      handCast = Filter.And [Filter.IsSource, Filter.WasCastFrom (Just Zone.Hand), Filter.HeldBy Holder.CastFromPile you, Filter.HeldBy Holder.Caster you]
+      fromHand :: Grammar Replacement
+      fromHand = Grammar.embed (\r -> making handCast (r, Nothing)) (fmap fst . match) (Grammar.before (Reference.self <> " enters ") (Grammar.after with " if you cast it from your hand"))
+   in Grammar.choice . (: [fromHand]) . Grammar.embed make match $
         Grammar.choice
-          [ named . Grammar.before (Reference.self <> " enters ") $
+          [ always (Grammar.embed copying copied (Grammar.before ("you may have " <> Reference.self <> " enter as a copy of any ") (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Singular)) " on the battlefield"))),
+            named . Grammar.before (Reference.self <> " enters ") $
               Grammar.choice
                 [ always (Grammar.exactly "tapped" tapped),
                   always (Grammar.exactly "prepared" EntryRewrite.Prepared),

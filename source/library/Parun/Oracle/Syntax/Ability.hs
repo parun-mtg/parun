@@ -46,6 +46,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.SpentOn as SpentOn
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TriggerLimit as TriggerLimit
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -143,24 +144,25 @@ restrictions =
 -- | A triggered ability (CR 603.1).
 triggered :: Grammar (TriggeredAbility.TriggeredAbility Card.Card Effect.Ability)
 triggered =
-  let make ((c, gate), m) =
+  let make (((c, gate), m), limit) =
         TriggeredAbility.MkTriggeredAbility
           { TriggeredAbility.condition = c,
             TriggeredAbility.modal = m,
             TriggeredAbility.intervening = gate,
             TriggeredAbility.checked = InterveningCheck.OnTriggerAndResolution,
             TriggeredAbility.name = Nothing,
-            TriggeredAbility.limit = TriggerLimit.Unlimited,
+            TriggeredAbility.limit = limit,
             TriggeredAbility.functionsFrom = Set.empty,
             TriggeredAbility.keyword = Nothing,
             TriggeredAbility.fixed = []
           }
-      match t = Just ((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t)
+      match t = Just (((TriggeredAbility.condition t, TriggeredAbility.intervening t), TriggeredAbility.modal t), TriggeredAbility.limit t)
+      limited = Grammar.choice [Grammar.exactly "" TriggerLimit.Unlimited, Grammar.exactly " This ability triggers only once each turn." (TriggerLimit.PerTurn (SpentOn.Triggering 1))]
       -- An X in the source's mana cost is no triggered ability's.
       unannounced = Reference.noting (\_ s -> s {Scope.announced = False}) Trigger.condition
       -- "If [condition]" after the event (CR 603.4).
       intervening = Grammar.choice [Grammar.exactly "" Nothing, Grammar.embed Just id (Grammar.before "if " (Grammar.after Condition.resolving ", "))]
-   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) Effect.modal)
+   in Grammar.embed make match (Grammar.both (Grammar.both (Grammar.both (Grammar.after (Trigger.speaking unannounced) ", ") intervening) Effect.modal) limited)
 
 ability :: Grammar Ability
 ability =

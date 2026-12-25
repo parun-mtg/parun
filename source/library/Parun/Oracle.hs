@@ -36,6 +36,7 @@ import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
+import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
@@ -141,9 +142,11 @@ attachedTo face = do
   slot' <-
     Face.enchant face <> (Monad.guard (Foldable.null (Face.enchant face)) *> [TargetSlot.required Pool.Creatures Nothing])
   let context = contextOf (CardName.unwrap (Face.name face)) []
+      unheld = TargetSlot.filter slot' >>= conjoined . filter (not . Noun.isHeld) . Noun.conjuncts
+      conjoined fs = Monad.guard (not (Foldable.null fs)) *> Just (Noun.conjunction fs)
   -- Free: a later reference leaves out what the enchant ability asks of
   -- the creature's controller (Aquitect's Defenses).
-  (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = Nothing}
+  (one, _) <- Target.described context slot' <> Target.described context slot' {TargetSlot.filter = unheld} <> Target.described context slot' {TargetSlot.filter = Nothing}
   -- Free: a later reference may be "that creature" (Unstable Mutation).
   [word <> Text.pack " " <> one, Text.pack "that " <> one]
 

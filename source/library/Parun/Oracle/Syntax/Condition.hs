@@ -22,6 +22,8 @@ import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.BoundReading as BoundReading
+import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CastFrom as CastFrom
 import qualified Parun.Types.CastWindow as CastWindow
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
@@ -31,10 +33,12 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Daytime as Daytime
+import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DistinctOf as DistinctOf
 import qualified Parun.Types.EventShape as EventShape
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.LifeDirection as LifeDirection
@@ -166,8 +170,24 @@ conditionOver ofSource sourceStatus =
       monarch who = compares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) who))
       -- CR 107.1: a life total is an integer, so rounding the half down loses none.
       halfLife = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal Reference.you) Comparison.AtMost (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal Reference.you LifeStart.AsGameBegan)) (Quantity.Literal 2)))))
+      -- CR 601.2a: from where, or from anywhere.
+      castFrom from = compares (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = fmap (\zone -> InZone.MkInZone zone Reference.you) from, CastFrom.ordinal = Nothing}) Comparison.AtLeast 1
+      wasCast literal from = Grammar.partial (const (Just (castFrom from))) (\c -> Monad.guard (c == castFrom from) *> Just ()) (Grammar.before "you cast " (Grammar.after (itself "it") literal))
+      monstrous = compares (Quantity.HasDesignation Designation.Monstrous) Comparison.AtLeast 1
+      powers = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Powers})
+      coven = Grammar.embed (uncurry (compares powers)) (\c -> case c of Condition.Compares (Compares.MkCompares _ comparison (Quantity.Literal k)) -> Just (comparison, k); _ -> Nothing)
+      -- CR 903.3: yours by ownership.
+      commanding = compares (Quantity.Count (permanents (Filter.And [Filter.IsCommander, Filter.HeldBy Holder.Owner (ControllerRelation.Related PlayerRelation.You), held PlayerRelation.You]))) Comparison.AtLeast 1
    in Grammar.choice
         [ Grammar.exactly "it's your turn" yourTurn,
+          wasCast "" Nothing,
+          wasCast " from your hand" (Just Zone.Hand),
+          Grammar.exactly "you control your commander" commanding,
+          -- CR 701.37b.
+          Grammar.partial (const (Just monstrous)) (\c -> Monad.guard (c == monstrous) *> Just Target.selfSlot) (Grammar.after Reference.source " is monstrous"),
+          coven (Grammar.before "you control " (Grammar.after quantifier " creatures with different powers")),
+          -- CR 102.4.
+          holding permanents (controlling PlayerRelation.YourTeam (Grammar.before "your team controls " (one Noun.Permanent))),
           Grammar.exactly "it's not your turn" (compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0),
           Grammar.exactly "you're the monarch" (monarch Reference.you Comparison.AtLeast 1),
           Grammar.exactly "you have the initiative" (compares (Quantity.IsMonarch (Crowned.MkCrowned SoleDesignation.Initiative Reference.you)) Comparison.AtLeast 1),

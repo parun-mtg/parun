@@ -242,8 +242,9 @@ amounts context q = case q of
           Monad.guard (replaced /= one)
           [replaced]
         -- Free: a plural instant-or-sorcery count reads "and" (Enigma Drake's
-        -- power, Cosmic Epiphany's draw), and so may a singular one (Tribute
-        -- to Urborg's "for each instant and sorcery card").
+        -- power, Cosmic Epiphany's draw), and so may a singular one of
+        -- any two kinds of card (Tribute to Urborg's "for each instant and
+        -- sorcery card").
         jointly = do
           let replaced = Text.Extra.replace ('i' :| "nstant or sorcery cards") (Text.pack "instant and sorcery cards") many
           Monad.guard (replaced /= many)
@@ -256,9 +257,10 @@ amounts context q = case q of
           Monad.guard (replaced /= many)
           [replaced]
         each' = do
-          let replaced = Text.Extra.replace ('i' :| "nstant or sorcery card") (Text.pack "instant and sorcery card") one
-          Monad.guard (replaced /= one)
-          [replaced]
+          let (before, after) = Text.Extra.breakOn (Text.pack " or ") one
+              rest = Text.drop 4 after
+          Monad.guard (fmap (Text.isPrefixOf (Text.pack "card")) (take 1 (drop 1 (Text.words rest))) == [True])
+          [before <> Text.pack " and " <> rest]
         -- Free: a singular list of kinds reads "and" with its serial comma
         -- (Toil to Renown's "for each tapped artifact, creature, and land").
         serial = do

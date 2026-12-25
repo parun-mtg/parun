@@ -81,7 +81,7 @@ repeated act =
   let one = ManaCost.MkManaCost [ManaSymbol.Generic 1]
       changed = Grammar.both amount (Grammar.after direction act)
       -- What counts things, not what measures one.
-      tallied = Grammar.choice [Count.counting Oracle.Filter.Singular, counters]
+      tallied = Count.counting Oracle.Filter.Singular
    in Grammar.choice
         [ Grammar.partial (\c -> Just (c, Nothing)) (\(c, q) -> Monad.guard (Maybe.isNothing q) *> Just c) changed,
           Grammar.partial (Just . fmap Just) sequenceA (Grammar.both changed (Grammar.before " for each " tallied)),
@@ -90,10 +90,6 @@ repeated act =
             (\((k, d), q) -> Monad.guard (k == one) *> fmap ((,) d) q)
             (Grammar.both (Grammar.before "{X}" (Grammar.after direction act)) (Grammar.before ", where X is " Count.amount))
         ]
-
--- | "Charge counter on ~" (CR 122.1).
-counters :: Grammar Quantity.Quantity
-counters = Grammar.embed Quantity.ObjectCounters (\q -> case q of Quantity.ObjectCounters k -> Just k; _ -> Nothing) (Grammar.after Cost.counterKind (" counter on " <> Reference.self))
 
 -- | When a change applies: a turn, or anything a static ability may ask.
 turns :: Grammar Condition.Type.Condition

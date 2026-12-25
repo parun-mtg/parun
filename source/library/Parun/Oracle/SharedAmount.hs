@@ -13,11 +13,13 @@ import qualified Data.Monoid as Monoid
 import qualified Data.Text as Text
 import qualified Parun.Types.BindAmount as BindAmount
 import qualified Parun.Types.Count as Count
+import qualified Parun.Types.Create as Create
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.LifeLoss as LifeLoss
+import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.Mill as Mill
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PutCounters as PutCounters
@@ -25,10 +27,13 @@ import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Scope as Scope
 import qualified Parun.Types.SlotName as SlotName
 
--- | The amounts an instruction on players, or of damage or counters, states.
+-- | The amounts an instruction on players, or of damage, counters, tokens or
+-- mana, states.
 -- Any other instruction shares none.
 amounts :: (Applicative f) => (Quantity.Quantity -> f Quantity.Quantity) -> Effect.Effect card ability -> f (Effect.Effect card ability)
 amounts f effect = case effect of
+  Effect.AddMana x -> fmap (\q -> Effect.AddMana x {ManaAddition.count = q}) (f (ManaAddition.count x))
+  Effect.Create x -> fmap (\q -> Effect.Create x {Create.quantity = q}) (f (Create.quantity x))
   Effect.DealDamage x -> fmap (\ps -> Effect.DealDamage x {DealDamage.parts = ps}) (traverse (\p -> fmap (\q -> p {DamagePart.quantity = q}) (f (DamagePart.quantity p))) (DealDamage.parts x))
   Effect.Draw x -> fmap (\q -> Effect.Draw x {Draw.quantity = q}) (f (Draw.quantity x))
   Effect.GainLife x -> fmap (\q -> Effect.GainLife x {PlayerQuantity.quantity = q}) (f (PlayerQuantity.quantity x))

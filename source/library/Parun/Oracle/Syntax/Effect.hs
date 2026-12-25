@@ -6,7 +6,9 @@ module Parun.Oracle.Syntax.Effect where
 
 import qualified Control.Monad as Monad
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
 import qualified Data.List.NonEmpty as NonEmpty
@@ -39,6 +41,7 @@ import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
+import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -47,8 +50,11 @@ import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
+import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CopyTargets as CopyTargets
 import qualified Parun.Types.Cost as Cost.Type
@@ -58,6 +64,7 @@ import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
@@ -82,6 +89,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForEach as ForEach
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.GateX as GateX
+import qualified Parun.Types.GrantPlayFromExile as GrantPlayFromExile
+import qualified Parun.Types.GrantZone as GrantZone
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
@@ -100,6 +109,7 @@ import qualified Parun.Types.ManaAmong as ManaAmong
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.ManaRetention as ManaRetention
+import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManifestDread as ManifestDread
@@ -120,11 +130,15 @@ import qualified Parun.Types.PayBranch as PayBranch
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
+import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
+import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerSacrifices as PlayerSacrifices
+import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Prohibit as Prohibit
 import qualified Parun.Types.Prohibition as Prohibition
 import qualified Parun.Types.PutCounters as PutCounters
@@ -136,6 +150,7 @@ import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
+import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SacrificeEffect as SacrificeEffect
 import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Search as Search
@@ -145,9 +160,14 @@ import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.Surveil as Surveil
 import qualified Parun.Types.TakeExtraTurn as TakeExtraTurn
 import qualified Parun.Types.Tap as Tap
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TheseDiscard as TheseDiscard
+import qualified Parun.Types.Times as Times
+import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.Uses as Uses
+import qualified Parun.Types.Vote as Vote
+import qualified Parun.Types.VoteChoices as VoteChoices
 import qualified Parun.Types.Zone as Zone
 
 type Ability = GrantedAbility.GrantedAbility Card.Card
@@ -177,7 +197,7 @@ instruction mood =
       statements = [only (damage mood), only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing]) : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
+        Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
         Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
 
@@ -536,6 +556,7 @@ special =
   let spell = Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell])
       copied = Grammar.before "copy " (Grammar.choice (fmap (Grammar.after spell) [". you may choose new targets for the copy", ", and you may choose new targets for the copy"]))
       copy r = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = r, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+      replicated how = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.EachOnStack Filter.IsSource, CopyStackObject.targets = how, CopyStackObject.quantity = Quantity.Recorded PlayerRecord.CommanderCasts Reference.you, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
       empower n = Effect.Amass Amass.MkAmass {Amass.player = Reference.you, Amass.quantity = n, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}
       numbered name make match = Grammar.embed make match (Grammar.before (name <> " ") Number.amount)
    in Grammar.choice
@@ -560,6 +581,9 @@ special =
             (\e -> case e of Effect.PutCounters p | ObjectRef.InSlot slot <- PutCounters.ref p -> Just slot; _ -> Nothing)
             (Grammar.before "support " Reference.supported),
           Grammar.embed copy (\e -> case e of Effect.CopyStackObject c -> Just (CopyStackObject.ref c); _ -> Nothing) copied,
+          -- CR 903.8. A spell copies itself on the stack.
+          Grammar.before "copy it for each time you've cast your commander from the command zone this game" $
+            Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.choice [Grammar.exactly "" (replicated CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copies" (replicated CopyTargets.ChosenByController)]),
           Grammar.embed empower (\e -> case e of Effect.Amass a -> Just (Amass.quantity a); _ -> Nothing) (Grammar.before "empower Jace " Number.amount)
         ]
 
@@ -805,10 +829,25 @@ action person who =
         _ -> Monad.guard (who == Reference.you) *> [MonarchTarget.TheController]
       leading = Monad.guard (who == Reference.you) *> [Grammar.exactly "take the initiative" (Effect.TakeTheInitiative InitiativeTarget.TheController)]
       gets = Grammar.before (verb "get" "gets") (Grammar.choice (fmap (tokened who) [minBound .. maxBound]))
+      spoken = [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets] <> keyworded <> crowned <> leading
+      sacrifices :: Grammar Effect
+      -- CR 701.21a: the player chooses, whether or not the words say so.
+      sacrifices =
+        Grammar.embed
+          (\(n, f) -> Effect.PlayerSacrifices PlayerSacrifices.MkPlayerSacrifices {PlayerSacrifices.players = case who of PlayerRef.InSlot slot -> PlayerRef.EachInSlot slot; _ -> who, PlayerSacrifices.who = Nothing, PlayerSacrifices.filter = f, PlayerSacrifices.also = [], PlayerSacrifices.quantity = n, PlayerSacrifices.permanents = Nothing, PlayerSacrifices.buried = Nothing, PlayerSacrifices.selection = CardSelection.ByChoice})
+          (\e -> case e of Effect.PlayerSacrifices c -> Just (PlayerSacrifices.quantity c, PlayerSacrifices.filter c); _ -> Nothing)
+          (Grammar.admitting (const (Foldable.notElem (Filter.Not Filter.IsSource) . Noun.conjuncts . snd)) . Grammar.before "sacrifices " $ Grammar.choice [Grammar.after offerings " of their choice", Grammar.heard offerings])
+      offerings :: Grammar (Quantity.Quantity, Noun.Conjunct)
+      offerings =
+        Grammar.choice
+          [ Grammar.partial (\f -> Just (Quantity.Literal 1, f)) (\(n, f) -> Monad.guard (n == Quantity.Literal 1) *> Just f) (Syntax.Cost.articled Noun.Permanent),
+            Grammar.both (Grammar.after Number.manifold " ") (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural))
+          ]
    in Grammar.choice $ case person of
         -- "Gain 3 life" is no instruction Oracle text gives; "you gain" is.
         Imperative -> [draws, discards, mills, scries, surveils, randomly, searches] <> keyworded
-        _ -> [gains, loses, draws, discards, mills, scries, surveils, forfeits, wins, randomly, searches, gets] <> keyworded <> crowned <> leading
+        Third -> sacrifices : spoken
+        _ -> spoken
 
 -- | The counters of one kind a player gets (CR 122.1), of which energy and
 -- tickets go by their symbols (CR 107.14, CR 107.17).
@@ -897,10 +936,6 @@ performed person who =
       -- One "create" is one instruction, however many kinds it lists (CR 608.2f),
       -- its kinds entering alike.
       make (tapped, (n, c) :| more) = Effect.Create (creating who EntryRiders.defaultValue {EntryRiders.tapped = tapped} n c) {Create.also = fmap (uncurry CreatePart.MkCreatePart) more}
-      counted es = case es of
-        _ | person /= Imperative -> Nothing
-        [e@(Effect.Create c)] | Quantity.Count n <- Create.quantity c, tapped <- EntryRiders.tapped (Create.riders c), e == make (tapped, (Quantity.Count n, Create.card c) :| []) -> Just (n, (Quantity.Literal 1, (tapped, Create.card c)))
-        _ -> Nothing
       alike ks = do
         (_, (tapped, _)) :| _ <- NonEmpty.nonEmpty ks
         Monad.guard (Foldable.all ((== tapped) . fst . snd) ks)
@@ -914,11 +949,113 @@ performed person who =
    in Grammar.choice
         [ only g,
           Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only created)),
+          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
-          Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g),
-          Grammar.before "for each " (Grammar.partial (\(c, (q, (tapped, card))) -> Monad.guard (q == Quantity.Literal 1) *> Just [make (tapped, (Quantity.Count c, card) :| [])]) counted (Grammar.both (Grammar.after (Count.objects Oracle.Filter.Singular) ", ") (Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting Token.tokens))))
+          Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g)
         ]
+
+-- | "A token that's a copy of target artifact" (CR 707.2).
+duplicate :: PlayerRef.PlayerRef -> Grammar Effect
+duplicate who =
+  let make (tapped, r) =
+        Effect.CreateCopy
+          CreateCopy.MkCreateCopy
+            { CreateCopy.quantity = CreateCopy.defaultQuantity,
+              CreateCopy.original = CopyOriginal.OfObject r,
+              CreateCopy.riders = EntryRiders.defaultValue {EntryRiders.tapped = tapped},
+              CreateCopy.slot = Nothing,
+              CreateCopy.exceptions = [],
+              CreateCopy.creator = who,
+              CreateCopy.linked = False,
+              CreateCopy.linkExiled = Nothing
+            }
+      match e = case e of
+        Effect.CreateCopy c | CopyOriginal.OfObject r <- CreateCopy.original c -> Just (EntryRiders.tapped (CreateCopy.riders c), r)
+        _ -> Nothing
+      article = Grammar.choice [Grammar.exactly "a token that's a copy of " TapState.Untapped, Grammar.exactly "a tapped token that's a copy of " TapState.Tapped]
+      original = Reference.inSlot (Reference.lastKnown (Grammar.choice [Reference.source, Grammar.admitting (\s slot -> Foldable.notElem slot (Scope.targeted s)) (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]))
+   in Grammar.embed make match (Grammar.both article original)
+
+-- | "Exile the top card of your library. You may play that card this turn."
+impulse :: Grammar [Effect]
+impulse =
+  let slot = SlotName.MkSlotName (Text.pack "exiled")
+      top n = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = Reference.you, TopOfLibrary.count = n, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
+      exiled n = Effect.MoveToZone MoveToZone.MkMoveToZone {MoveToZone.ref = top n, MoveToZone.zone = Zone.Exile, MoveToZone.riders = EntryRiders.defaultValue, MoveToZone.slot = Just slot, MoveToZone.origin = Nothing, MoveToZone.placement = LibraryPlacement.defaultValue, MoveToZone.duration = Nothing, MoveToZone.shuffled = False}
+      played duration =
+        Effect.GrantPlayFromExile
+          GrantPlayFromExile.MkGrantPlayFromExile
+            { GrantPlayFromExile.duration = duration,
+              GrantPlayFromExile.player = Reference.you,
+              GrantPlayFromExile.ref = ObjectRef.InSlot slot,
+              GrantPlayFromExile.spending = ManaSpending.AsProduced,
+              GrantPlayFromExile.alternativeCost = Nothing,
+              GrantPlayFromExile.condition = Nothing,
+              GrantPlayFromExile.verb = PermissionVerb.Play,
+              GrantPlayFromExile.increase = 0,
+              GrantPlayFromExile.increaseUnless = Nothing,
+              GrantPlayFromExile.landEnters = TapState.Untapped,
+              GrantPlayFromExile.spellEnters = TapState.Untapped,
+              GrantPlayFromExile.upTo = Nothing,
+              GrantPlayFromExile.keywords = [],
+              GrantPlayFromExile.zone = GrantZone.Exile,
+              GrantPlayFromExile.matching = Filter.And []
+            }
+      match es = case es of
+        [Effect.MoveToZone m, Effect.GrantPlayFromExile g] | ObjectRef.TopOfLibrary t <- MoveToZone.ref m -> Just (TopOfLibrary.count t, GrantPlayFromExile.duration g)
+        _ -> Nothing
+      lasting those =
+        Grammar.choice
+          [ Grammar.exactly ("you may play " <> those <> " this turn") Duration.UntilEndOfTurn,
+            Grammar.exactly ("until the end of your next turn, you may play " <> those) Duration.UntilEndOfYourNextTurn,
+            Grammar.exactly ("until end of turn, you may play " <> those) Duration.UntilEndOfTurn,
+            Grammar.exactly ("you may play " <> those <> " until the end of your next turn") Duration.UntilEndOfYourNextTurn
+          ]
+      phrased g those also = Grammar.both (Grammar.after g ". ") (Grammar.choice [lasting those, lasting also])
+   in Reference.forgetting . Grammar.embed (\(n, duration) -> [exiled n, played duration]) match $
+        Grammar.choice
+          [ phrased (Grammar.exactly "exile the top card of your library" (Quantity.Literal 1)) "that card" "it",
+            phrased (Grammar.before "exile the top " (Grammar.after Number.manifold " cards of your library")) "those cards" "them"
+          ]
+
+-- | "Starting with you, each player votes for time or knowledge" (CR 701.38a),
+-- after which the words are votes.
+vote :: Grammar Effect
+vote =
+  let letters =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.anything,
+            Grammar.parse = \s t ->
+              let (word, rest) = Text.span Char.isAlpha t
+               in Attempt.at t (Monad.guard (not (Text.null word)) *> [(SlotName.MkSlotName word, s, rest)]),
+            Grammar.render = \s slot -> [(SlotName.unwrap slot, s)]
+          }
+      make (a, b) = Effect.Vote Vote.MkVote {Vote.starter = Reference.you, Vote.choices = VoteChoices.Words (a :| [b]), Vote.secret = False, Vote.upToOne = False}
+      match e = case e of
+        Effect.Vote v | VoteChoices.Words (a :| [b]) <- Vote.choices v -> Just (a, b)
+        _ -> Nothing
+   in Reference.noting (\e s -> s {Scope.ballot = foldMap (\(a, b) -> [a, b]) (match e)}) . Reference.forgetting $
+        Grammar.embed make match (Grammar.before "starting with you, each player votes for " (Grammar.both (Grammar.after letters " or ") letters))
+
+-- | "Each player reveals the top card of their library" (CR 701.20a).
+parley :: Grammar Effect
+parley =
+  let top = ObjectRef.TopOfLibrary TopOfLibrary.MkTopOfLibrary {TopOfLibrary.player = PlayerRef.Relative PlayerRelation.AnyPlayer, TopOfLibrary.count = Quantity.Literal 1, TopOfLibrary.deck = Nothing, TopOfLibrary.end = LibraryPosition.Top}
+   in Reference.noting (\_ s -> s {Scope.shown = Just Pile.revealedSlot}) . Reference.forgetting $
+        Grammar.exactly "each player reveals the top card of their library" (Effect.Reveal Reveal.MkReveal {Reveal.ref = top, Reveal.slot = Just Pile.revealedSlot, Reveal.revealer = Nothing})
+
+-- | "Time gets more votes", "knowledge gets more votes or the vote is tied".
+prevailing :: Grammar Condition.Type.Condition
+prevailing =
+  let votes = Quantity.InSlot
+      more a b = Condition.Type.Compares (Compares.MkCompares (votes a) Comparison.AtLeast (Quantity.Arithmetic (Arithmetic.Plus (Plus.MkPlus (votes b) (Quantity.Literal 1)))))
+      tied a b = Condition.Type.Compares (Compares.MkCompares (votes a) Comparison.AtLeast (votes b))
+      said a b = let name = Text.unpack (SlotName.unwrap a) in [Grammar.exactly (name <> " gets more votes") (more a b), Grammar.exactly (name <> " gets more votes or the vote is tied") (tied a b)]
+      among s = case Scope.ballot s of
+        [a, b] -> Grammar.choice (said a b <> said b a)
+        _ -> Grammar.choice []
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s c -> Grammar.render (among s) s c}
 
 -- | Whom one of 'action''s effects is about.
 actor :: Effect -> [PlayerRef.PlayerRef]
@@ -934,6 +1071,8 @@ actor e = case e of
   Effect.Discard (Discard.These d) | ObjectRef.RandomCard c <- TheseDiscard.cards d -> [RandomCard.player c]
   Effect.Search x -> [Search.searcher x]
   Effect.Create c -> [Create.creator c]
+  Effect.CreateCopy c -> [CreateCopy.creator c]
+  Effect.PlayerSacrifices c -> [case PlayerSacrifices.players c of PlayerRef.EachInSlot slot -> PlayerRef.InSlot slot; p -> p]
   Effect.GainPlayerCounters c -> [PlayerCounters.player c]
   Effect.BecomeMonarch c -> case Crowned.player c of
     MonarchTarget.InSlot slot -> [PlayerRef.InSlot slot]
@@ -1009,7 +1148,8 @@ units place =
       effects = Foldable.toList . Clause.effects
       defining :: Grammar [Effect] -> Grammar [Effect]
       defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
-      sentence = Grammar.distinct . defining $ Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
+      sentence = Grammar.distinct $ Grammar.choice [defining together, overall together]
+      together = Grammar.chunked (Grammar.choice [apart ", then ", Grammar.word " and ", Grammar.heard (apart ", ")]) (instruction Stated)
       sentences = Grammar.distinct $ Grammar.sentenced (Grammar.choice (fmap apart [". ", ". then "])) sentence
       -- "You may" governs what is joined to it, not the next sentence.
       offered = defining . Grammar.chunked (Grammar.choice (fmap Grammar.word [" and ", ", then "]))
@@ -1022,7 +1162,9 @@ units place =
       yours = Grammar.partial (Just . (,) youSlot) (\(p, cs) -> Monad.guard (p == youSlot) *> Just cs)
       -- "If it's a land card, you may ...", which governs its own sentence alone.
       asking :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
-      asking g = Grammar.partial (\(c, x) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)) (Grammar.both (Grammar.before "if " (Grammar.after Pile.condition ", ")) g)
+      asking g = Grammar.partial (\(c, x) -> Monad.guard (Maybe.isNothing (Clause.condition x)) *> Just x {Clause.condition = Just c}) (\x -> fmap (\c -> (c, x {Clause.condition = Nothing})) (Clause.condition x)) (Grammar.both (Grammar.before "if " (Grammar.after (Grammar.choice [Pile.condition, prevailing, general]) ", ")) g)
+      -- Of a triggered ability's first words it would be its own (CR 603.4).
+      general = Grammar.admitting (\s _ -> place > 0 || not (Scope.permanent s)) (Reference.sourceAlone Condition.resolving)
       told = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects) sentence
       -- What revealing the card is followed by, since nothing stops a reveal.
       revealed = Reference.laxly (Grammar.partial (\(a, b) -> Just a {Clause.effects = Clause.effects a <> Clause.effects b}) (const Nothing) (Grammar.both (asking optional) following))
@@ -1071,6 +1213,52 @@ units place =
         MkUnit {size = 1, bare = False, closing = False, grammar = only refused},
         MkUnit {size = 1, bare = False, closing = False, grammar = only monstrosity}
       ]
+
+-- | "For each creature you control, create a 1/1 white Soldier creature token and
+-- you gain 1 life": each instruction as many times over as there are, where "it"
+-- would be one of them.
+overall :: Grammar [Effect] -> Grammar [Effect]
+overall g =
+  let make (q, es) = fmap (SharedAmount.bind SharedAmount.counted q) (traverse (scale q) es)
+      match es = case SharedAmount.unbind es of
+        Just (q, counting) -> fmap ((,) q) (traverse (unscale q) counting)
+        Nothing -> do
+          q <- Maybe.listToMaybe es >>= Maybe.listToMaybe . amount
+          let one = case q of
+                Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal _) n)) -> n
+                _ -> q
+          fmap ((,) one) (traverse (unscale one) es)
+      amount :: Effect -> [Quantity.Quantity]
+      amount = Const.getConst . SharedAmount.amounts (Const.Const . pure)
+      unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing}
+      body = g {Grammar.parse = Grammar.parse g . unnamed, Grammar.render = Grammar.render g . unnamed}
+   in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.both (Grammar.before "for each " (Grammar.after (Count.counting Oracle.Filter.Singular) ", ")) body)
+
+-- | An instruction so many times over, where that is one instruction of as much.
+-- Damage dealt so many times is not.
+scale :: Quantity.Quantity -> Effect -> Maybe Effect
+scale q e =
+  let times n = case n of
+        Quantity.Literal 1 -> Just q
+        Quantity.Literal k | k > 1 -> Just (Count.times k q)
+        _ -> Nothing
+   in Monad.guard (scalable e) *> SharedAmount.amounts times e
+
+unscale :: Quantity.Quantity -> Effect -> Maybe Effect
+unscale q e =
+  let once n = case n of
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) m)) | m == q -> Just (Quantity.Literal k)
+        _ -> Monad.guard (n == q) *> Just (Quantity.Literal 1)
+   in Monad.guard (scalable e) *> SharedAmount.amounts once e
+
+scalable :: Effect -> Bool
+scalable e = case e of
+  Effect.AddMana _ -> True
+  Effect.Create c -> Foldable.null (Create.also c)
+  Effect.Draw _ -> True
+  Effect.GainLife _ -> True
+  Effect.PutCounters p -> Foldable.null (PutCounters.also p)
+  _ -> False
 
 -- | What a cost paid as an ability resolves has named after it: the one creature
 -- sacrificed is "that creature", and nothing else is.
@@ -1197,12 +1385,16 @@ ofMana =
 chosen :: Grammar (Modal.Modal Card.Card Ability)
 chosen =
   let dash t = Text.pack (t <> " \8212 ")
+      -- CR 700.2d.
+      repeating t = Text.pack (t <> ". you may choose the same mode more than once. ")
       exactly n = const (Just (ModeSelection.ChooseExactly n))
       between n = Just (ModeSelection.ChooseBetween (ChooseBetween.MkChooseBetween 1 n))
       headers =
         [ (dash "choose one", ModeMemory.NoMemory, exactly 1),
           (dash "choose two", ModeMemory.NoMemory, exactly 2),
           (dash "choose three", ModeMemory.NoMemory, exactly 3),
+          (repeating "choose two", ModeMemory.NoMemory, const (Just (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 2)))),
+          (repeating "choose three", ModeMemory.NoMemory, const (Just (ModeSelection.ChooseExactlyWithRepeats (Quantity.Literal 3)))),
           (dash "choose one or both", ModeMemory.NoMemory, \n -> if n == 2 then between 2 else Nothing),
           (dash "choose one or more", ModeMemory.NoMemory, \n -> if n > 2 then between n else Nothing),
           (dash "choose one that hasn't been chosen", ModeMemory.ObjectLifetime, exactly 1),

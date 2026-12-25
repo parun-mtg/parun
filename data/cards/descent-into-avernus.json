@@ -62,6 +62,19 @@
                   {
                     "effects": [
                       {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "ObjectCounters",
+                            "value": {
+                              "type": "Named",
+                              "value": "descent"
+                            }
+                          },
+                          "slot": "counters"
+                        }
+                      },
+                      {
                         "type": "Create",
                         "value": {
                           "card": {
@@ -119,11 +132,8 @@
                             "value": "AnyPlayer"
                           },
                           "quantity": {
-                            "type": "ObjectCounters",
-                            "value": {
-                              "type": "Named",
-                              "value": "descent"
-                            }
+                            "type": "InSlot",
+                            "value": "counters"
                           }
                         }
                       },
@@ -133,11 +143,8 @@
                           "parts": [
                             {
                               "quantity": {
-                                "type": "ObjectCounters",
-                                "value": {
-                                  "type": "Named",
-                                  "value": "descent"
-                                }
+                                "type": "InSlot",
+                                "value": "counters"
                               },
                               "ref": {
                                 "type": "Players",

@@ -57,26 +57,15 @@
                   {
                     "effects": [
                       {
-                        "type": "ForEach",
+                        "type": "PutCounters",
                         "value": {
-                          "body": [
-                            {
-                              "type": "PutCounters",
-                              "value": {
-                                "kind": {
-                                  "type": "PlusOnePlusOne"
-                                },
-                                "quantity": {
-                                  "type": "Literal",
-                                  "value": 1
-                                },
-                                "ref": {
-                                  "type": "InSlot",
-                                  "value": "creature"
-                                }
-                              }
-                            }
-                          ],
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
                           "ref": {
                             "type": "EachMatching",
                             "value": {
@@ -95,8 +84,7 @@
                                 }
                               ]
                             }
-                          },
-                          "slot": "creature"
+                          }
                         }
                       }
                     ]

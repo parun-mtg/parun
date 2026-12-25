@@ -59,18 +59,6 @@
                   {
                     "effects": [
                       {
-                        "type": "ChoosePlayer",
-                        "value": {
-                          "scope": {
-                            "type": "NamedBySource",
-                            "value": {
-                              "type": "Defending"
-                            }
-                          },
-                          "slot": "defender"
-                        }
-                      },
-                      {
                         "type": "PlayerSacrifices",
                         "value": {
                           "filter": {
@@ -79,7 +67,7 @@
                           },
                           "players": {
                             "type": "EachInSlot",
-                            "value": "defender"
+                            "value": "thatPlayer"
                           },
                           "quantity": {
                             "type": "Literal",

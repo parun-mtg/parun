@@ -10,7 +10,10 @@ import qualified Data.List as List
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Data.Text as Text
+import qualified Numeric.Natural as Natural
+import qualified Parun.Extra.Integer as Integer
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
@@ -24,6 +27,7 @@ import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.AttackerTrigger as AttackerTrigger
 import qualified Parun.Types.Batching as Batching
+import qualified Parun.Types.BecomesTapState as BecomesTapState
 import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockRole as BlockRole
@@ -52,6 +56,7 @@ import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
+import qualified Parun.Types.LeavesZoneTrigger as LeavesZoneTrigger
 import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTrigger as LifeTrigger
@@ -63,14 +68,18 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermanentActsTrigger as PermanentActsTrigger
 import qualified Parun.Types.PermanentBecomesDesignated as PermanentBecomesDesignated
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PermanentsDealDamageToPlayer as PermanentsDealDamageToPlayer
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieTrigger as PlanarDieTrigger
+import qualified Parun.Types.PlayerActsOn as PlayerActsOn
+import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Scope as Scope.Type
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SourcePlayer as SourcePlayer
@@ -78,6 +87,7 @@ import qualified Parun.Types.SpellCast as SpellCast
 import qualified Parun.Types.StateTrigger as StateTrigger
 import qualified Parun.Types.StepBegins as StepBegins
 import qualified Parun.Types.Subtype as Subtype
+import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 import qualified Parun.Types.TurnScope as TurnScope
@@ -210,6 +220,7 @@ recurring =
       -- A "face-down" permanent is face up once the event is looked at.
       turning = (TriggerCondition.TurnedFaceUp . TurnedFaceUpTrigger.matching . Noun.conjunction . List.delete Filter.IsFaceDown . Noun.conjuncts, \c -> case c of TriggerCondition.TurnedFaceUp t | ActingPermanent.Matching f <- TurnedFaceUpTrigger.permanent t, t == TurnedFaceUpTrigger.matching f -> Just f; _ -> Nothing)
       dying = (TriggerCondition.Leaves . LeavesTrigger.dies . LeavingPermanent.Matching, \c -> case c of TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just f; _ -> Nothing)
+      leaving = (\f -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = LeavingPermanent.Matching f}, snd dying)
    in Grammar.choice
         [ attacking (own "attacks" attacks),
           attacking (own "attacks and isn't blocked" (TriggerCondition.Attacks (AttackTrigger.Unblocked UnblockedTrigger.defaultValue))),
@@ -269,7 +280,27 @@ recurring =
             "attacks"
             (\f -> TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = f}))
             (\c -> case c of TriggerCondition.Attacks (AttackTrigger.Attacker t) -> Just (AttackerTrigger.creature t); _ -> Nothing),
-          Grammar.before "you cast " (castBy (ControllerRelation.Related PlayerRelation.You))
+          Grammar.before "you cast " (castBy (ControllerRelation.Related PlayerRelation.You)),
+          Grammar.before "you cast your " (castNth (ControllerRelation.Related PlayerRelation.You)),
+          befalling (Grammar.before "an opponent casts their " (castNth (ControllerRelation.Related PlayerRelation.Opponent))),
+          befalling (Grammar.before "a player casts their " (castNth (ControllerRelation.Related PlayerRelation.AnyPlayer))),
+          draws "you draw" "your" PlayerRelation.You,
+          befalling (draws "an opponent draws" "their" PlayerRelation.Opponent),
+          befalling (draws "a player draws" "their" PlayerRelation.AnyPlayer),
+          sacrificed "you sacrifice " PlayerRelation.You,
+          befalling (sacrificed "an opponent sacrifices " PlayerRelation.Opponent),
+          befalling (sacrificed "a player sacrifices " PlayerRelation.AnyPlayer),
+          massed,
+          discarded "you discard " PlayerRelation.You,
+          befalling (discarded "an opponent discards " PlayerRelation.Opponent),
+          befalling (discarded "a player discards " PlayerRelation.AnyPlayer),
+          turned "becomes tapped" TapState.Tapped,
+          turned "becomes untapped" TapState.Untapped,
+          exhumed,
+          departing Trigger.departedPermanent $ uncurry (permanent Target.becameSlot "leaves the battlefield") leaving,
+          departing Trigger.departedPermanent $ uncurry (apart "leaves the battlefield" (TriggerCondition.Leaves LeavesTrigger.defaultValue)) leaving,
+          about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " enters or dies") (TriggerCondition.AnyOf [enters, TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self)])),
+          about [Target.becameSlot, Target.selfSlot] (Grammar.exactly (Reference.self <> " enters or leaves the battlefield") (TriggerCondition.AnyOf [enters, TriggerCondition.Leaves LeavesTrigger.defaultValue]))
         ]
 
 -- | "~ or another creature".
@@ -412,6 +443,94 @@ castingBy relation =
             _ -> Nothing
         )
         (Cost.articled Noun.Spell)
+
+-- | "Second spell each turn", "first spell during each opponent's turn": what
+-- such a player casts, by its place among the turn's casts of it.
+castNth :: ControllerRelation.ControllerRelation -> Grammar TriggerCondition.TriggerCondition
+castNth relation =
+  let theirs = Monad.guard (relation /= ControllerRelation.Related PlayerRelation.AnyPlayer) *> [Filter.HeldBy Holder.Controller relation]
+      make ((n, f), whose) = TriggerCondition.SpellCast (SpellCast.matching (Noun.conjunction (Noun.conjuncts f <> theirs))) {SpellCast.ordinal = Just n, SpellCast.scope = TurnScope.PlayersTurn (PlayerRef.Relative whose)}
+      match c = case c of
+        TriggerCondition.SpellCast t
+          | Just n <- SpellCast.ordinal t,
+            ActingPermanent.Matching f <- SpellCast.spell t,
+            TurnScope.PlayersTurn (PlayerRef.Relative whose) <- SpellCast.scope t ->
+              Just ((n, Noun.conjunction (Noun.conjuncts f List.\\ theirs)), whose)
+        _ -> Nothing
+      turns = Grammar.choice [Grammar.exactly " each turn" PlayerRelation.AnyPlayer, Grammar.exactly " during each opponent's turn" PlayerRelation.Opponent, Grammar.exactly " during each of your turns" PlayerRelation.You]
+   in noting (\s -> s {Scope.called = [Text.pack "spell"]}) . about [Trigger.castSpell] $
+        Grammar.embed make match (Grammar.both (Grammar.both (Grammar.after nth " ") (Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Singular))) turns)
+
+-- | "First", "second".
+nth :: Grammar Natural.Natural
+nth = Grammar.spelled (Foldable.concatMap (\n -> fmap (\word -> (word, Integer.toNaturalSaturating n)) (Prose.ordinal n)) [1 .. 10])
+
+-- | "You draw a card", "an opponent draws their second card each turn" (CR
+-- 121.1).
+draws :: String -> String -> PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+draws opened their relation =
+  let make n = TriggerCondition.PlayerDrawsNthCard (PlayerDrawsNthCard.MkPlayerDrawsNthCard {PlayerDrawsNthCard.player = PlayerScope.Related relation, PlayerDrawsNthCard.nth = n, PlayerDrawsNthCard.within = Nothing, PlayerDrawsNthCard.exceptFirstInDrawStep = False, PlayerDrawsNthCard.playerWho = Nothing})
+      match c = case c of
+        TriggerCondition.PlayerDrawsNthCard t -> Just (PlayerDrawsNthCard.nth t)
+        _ -> Nothing
+      counted = Grammar.embed Just id (Grammar.before (" " <> their <> " ") (Grammar.after nth " card each turn"))
+   in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.embed make match (Grammar.before opened (Grammar.choice [Grammar.exactly " a card" Nothing, counted])))
+
+-- | "An opponent sacrifices a creature" (CR 701.21a), after which no permanent
+-- is "it".
+sacrificed :: String -> PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+sacrificed opened relation =
+  let make f = TriggerCondition.PermanentSacrificed (SacrificeTrigger.MkSacrificeTrigger {SacrificeTrigger.acts = PlayerActsOn.MkPlayerActsOn relation f, SacrificeTrigger.batching = Batching.EachOccurrence, SacrificeTrigger.cause = Nothing, SacrificeTrigger.whileCasting = Nothing})
+      match c = case c of
+        TriggerCondition.PermanentSacrificed t -> Just (PlayerActsOn.filter (SacrificeTrigger.acts t))
+        _ -> Nothing
+   in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) (Grammar.embed make match (Grammar.before opened (Cost.articled Noun.Permanent)))
+
+-- | "You discard a card" (CR 701.9a), after which no permanent is "it".
+discarded :: String -> PlayerRelation.PlayerRelation -> Grammar TriggerCondition.TriggerCondition
+discarded opened relation =
+  let make batching f = TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger (DiscardSubject.Discarder (PlayerActsOn.MkPlayerActsOn relation f)) DiscardWay.AnyDiscard batching TriggerFrequency.EveryTime)
+      match c = case c of
+        TriggerCondition.Discards t | DiscardSubject.Discarder acts <- DiscardTrigger.subject t -> Just (PlayerActsOn.filter acts)
+        _ -> Nothing
+      cards batching = Grammar.embed (make batching) match
+   in noting (\s -> s {Scope.antecedent = [], Scope.befallen = []}) . Grammar.before opened $
+        Grammar.choice
+          [ cards Batching.EachOccurrence (Cost.articled Noun.Card),
+            cards Batching.OneOrMore (Grammar.before "one or more " (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)))
+          ]
+
+-- | "~ becomes tapped" (CR 701.26a).
+turned :: String -> TapState.TapState -> Grammar TriggerCondition.TriggerCondition
+turned verb status =
+  let make actor = TriggerCondition.BecomesTapState (BecomesTapState.MkBecomesTapState {BecomesTapState.status = status, BecomesTapState.actor = actor, BecomesTapState.batching = Batching.EachOccurrence, BecomesTapState.paying = Nothing, BecomesTapState.tapper = Nothing, BecomesTapState.cause = Nothing, BecomesTapState.while = Nothing})
+      match c = case c of
+        TriggerCondition.BecomesTapState t | ActingPermanent.Matching f <- BecomesTapState.actor t -> Just f
+        _ -> Nothing
+   in Grammar.choice [own verb (make ActingPermanent.Self), about [Trigger.tappedPermanent] (attached verb make), permanent Trigger.tappedPermanent verb (make . ActingPermanent.Matching) match]
+
+-- | "One or more creature cards leave your graveyard" (CR 404.1).
+exhumed :: Grammar TriggerCondition.TriggerCondition
+exhumed =
+  let -- A token is no card (CR 111.6), which a card type leaves unsaid.
+      make f = TriggerCondition.LeavesZone (LeavesZoneTrigger.self Zone.Graveyard) {LeavesZoneTrigger.card = ActingPermanent.Matching (if f == Filter.And [] then token else f), LeavesZoneTrigger.whose = Just PlayerRelation.You, LeavesZoneTrigger.batching = Batching.OneOrMore}
+      match c = case c of
+        TriggerCondition.LeavesZone t | ActingPermanent.Matching f <- LeavesZoneTrigger.card t -> Just (if f == token then Filter.And [] else f)
+        _ -> Nothing
+      token = Filter.Not Filter.IsToken
+   in about [] (Grammar.embed make match (Grammar.before "one or more " (Grammar.after (Noun.filtered (Noun.phrase Noun.Card Oracle.Filter.Plural)) " leave your graveyard")))
+
+-- | "One or more creatures you control deal combat damage to a player", once for
+-- each player dealt it, or "to one or more players", once for them all.
+massed :: Grammar TriggerCondition.TriggerCondition
+massed =
+  let make (f, (whom, several)) = TriggerCondition.PermanentsDealDamageToPlayer (PermanentsDealDamageToPlayer.MkPermanentsDealDamageToPlayer {PermanentsDealDamageToPlayer.filter = f, PermanentsDealDamageToPlayer.kind = Just DamageKind.Combat, PermanentsDealDamageToPlayer.recipient = whom, PermanentsDealDamageToPlayer.oneOrMorePlayers = several, PermanentsDealDamageToPlayer.anyController = False, PermanentsDealDamageToPlayer.orBattle = False, PermanentsDealDamageToPlayer.while = Nothing})
+      match c = case c of
+        TriggerCondition.PermanentsDealDamageToPlayer t -> Just (PermanentsDealDamageToPlayer.filter t, (PermanentsDealDamageToPlayer.recipient t, PermanentsDealDamageToPlayer.oneOrMorePlayers t))
+        _ -> Nothing
+      whoever = Grammar.choice [befalling (Grammar.exactly "a player" (PlayerRelation.AnyPlayer, False)), befalling (Grammar.exactly "an opponent" (PlayerRelation.Opponent, False)), Grammar.exactly "one or more players" (PlayerRelation.AnyPlayer, True)]
+   in about [] $
+        Grammar.embed make match (Grammar.before "one or more " (Grammar.both (Grammar.after (Noun.filtered (Noun.phrase Noun.Permanent Oracle.Filter.Plural)) " deal combat damage to ") whoever))
 
 -- | A step of the turn of the player controlling the source's host.
 hosted :: Grammar TriggerCondition.TriggerCondition

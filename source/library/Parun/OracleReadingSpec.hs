@@ -58,6 +58,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
 import qualified Parun.Types.Destroy as Destroy
+import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
@@ -632,6 +633,102 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Whenever a creature deals damage to a player, you gain that much life."
       ]
       (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+
+  -- Events of players and of permanents together (CR 603.2).
+  Spec.it s "reads what players and permanents do" $
+    Foldable.for_
+      [ "Whenever you cast your second spell each turn, draw a card.",
+        "Whenever you cast your first enchantment spell each turn, draw a card.",
+        "Whenever you cast your first spell during each opponent's turn, copy that spell. You may choose new targets for the copy.",
+        "Whenever an opponent casts their second spell each turn, that player loses 2 life.",
+        "Whenever you draw a card, ~ gets +1/+1 until end of turn.",
+        "Whenever an opponent draws their second card each turn, that player loses 2 life.",
+        "Whenever you sacrifice a token, scry 1.",
+        "Whenever an opponent sacrifices a nontoken creature, that player gets two poison counters.",
+        "Whenever you discard a noncreature, nonland card, draw a card.",
+        "Whenever a player discards one or more cards, that player loses 1 life.",
+        "Whenever one or more creatures you control deal combat damage to a player, goad target creature that player controls.",
+        "Whenever one or more creatures you control deal combat damage to one or more players, proliferate.",
+        "Whenever one or more creature cards leave your graveyard, draw a card.",
+        "Whenever ~ becomes tapped, target player mills a card.",
+        "Whenever equipped creature becomes tapped, untap it.",
+        "Whenever another creature you control leaves the battlefield, you gain 1 life.",
+        "When ~ enters or dies, draw a card.",
+        "When ~ enters or leaves the battlefield, draw a card.",
+        "Whenever a creature you control with a +1/+1 counter on it dies, draw a card.",
+        "Whenever ~ attacks, draw a card. This ability triggers only once each turn."
+      ]
+      (inWording Scope.empty {Scope.permanent = True, Scope.kinds = Set.singleton (Filter.HasCardType CardType.Creature), Scope.host = [Text.pack "equipped creature"]})
+
+  -- CR 603.4, CR 608.2c: a condition of the ability, or of an instruction.
+  Spec.it s "reads what an ability or an instruction asks first" $
+    Foldable.for_
+      [ "When ~ enters, if you cast it, draw a card.",
+        "When ~ enters, if you cast it from your hand, draw a card.",
+        "Whenever ~ attacks, if your team controls another Warrior, draw a card.",
+        "At the beginning of your end step, if you control three or more creatures with different powers, draw a card.",
+        "At the beginning of your upkeep, create a Food token. Then if you're the monarch, draw a card.",
+        "As long as you control your commander, other creatures you control have melee.",
+        "As long as ~ is monstrous, it has hexproof.",
+        "As long as ~ is paired with another creature, each of those creatures has flying.",
+        "Creatures you control with counters on them have trample.",
+        "Warriors your team controls have haste.",
+        "~ enters with an indestructible counter on it if you cast it from your hand.",
+        "You may have ~ enter as a copy of any creature on the battlefield."
+      ]
+      (inWording Scope.empty {Scope.permanent = True})
+
+  Spec.it s "reads instructions given for each of something" $
+    Foldable.for_
+      [ "Create a token that's a copy of target artifact.",
+        "Create a tapped token that's a copy of target creature you control.",
+        "Each opponent sacrifices a creature of their choice.",
+        "Target player sacrifices two creatures of their choice.",
+        "Each other player draws a card.",
+        "Create a number of Food tokens equal to the number of opponents you have.",
+        "Exile the top card of your library. You may play that card this turn.",
+        "Exile the top two cards of your library. Until the end of your next turn, you may play those cards.",
+        "Each creature gets -X/-X until end of turn, where X is the amount of life you gained this turn.",
+        "For each creature you control, add {G} and you gain 1 life.",
+        "Each player reveals the top card of their library. For each nonland card revealed this way, create a Map token. Then each player draws a card.",
+        "Starting with you, each player votes for time or knowledge. If time gets more votes, take an extra turn after this one. If knowledge gets more votes or the vote is tied, draw three cards.",
+        "Starting with you, each player votes for sprout or harvest. You gain 3 life for each harvest vote.",
+        "Choose three. You may choose the same mode more than once. \8226 Draw a card. \8226 Proliferate."
+      ]
+      (inWording Scope.empty)
+
+  Spec.it s "reads nothing where words would be taken for others" $ do
+    Foldable.for_
+      [ -- One of those counted, not the source.
+        "Whenever ~ attacks, for each creature you control, put a +1/+1 counter on it.",
+        -- Dealt so many times, not once of as much.
+        "For each creature you control, ~ deals 1 damage to any target.",
+        -- One besides the creature just sacrificed, not besides the source.
+        "Whenever ~ attacks, each opponent sacrifices another creature of their choice.",
+        -- Each opponent, not whose turn it is.
+        "At the beginning of each player's upkeep, each opponent loses 2 life unless they pay {1}.",
+        -- No creature that died before it.
+        "Destroy target creature. If another creature died this turn, draw a card.",
+        -- Nothing was voted for, or revealed.
+        "You gain 3 life for each harvest vote.",
+        "For each nonland card revealed this way, draw a card."
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+    -- CR 603.4: once, as the ability's own.
+    let intervening = do
+          Ability.Triggered t <- Ability.parse Scope.empty [] (Text.pack "whenever ~ attacks, if you're the monarch, draw a card.")
+          [Maybe.isJust (TriggeredAbility.intervening t)]
+    Spec.assertEqWith s "an intervening condition" intervening [True]
+
+  -- Whom an event befell is no "other" player.
+  Spec.it s "reads the other players as those an event did not befall" $ do
+    let drawers text = do
+          Ability.Triggered t <- Ability.parse Scope.empty [] (Text.pack text)
+          m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
+          Effect.Draw d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses m)
+          [Draw.player d]
+    Spec.assertEqWith s "than that player" (drawers "whenever a player casts a spell, each other player draws a card.") [PlayerRef.EachPlayerExcept (SlotName.MkSlotName (Text.pack "thatPlayer"))]
+    Spec.assertEqWith s "than you" (drawers "whenever ~ attacks, each other player draws a card.") [PlayerRef.Relative PlayerRelation.AnotherPlayer]
 
   -- The creature dealt damage, not the one that dealt it.
   Spec.it s "reads that creature as the one dealt damage" $ do
