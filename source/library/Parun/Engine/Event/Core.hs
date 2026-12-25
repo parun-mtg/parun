@@ -823,7 +823,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
       | Just from <- diverting,
         ProposedEvent.WouldEnter oid <- event,
         Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) bucket -> do
-          let redirects = snd (Step.freshCandidates here gathered gs (Set.insert oid batch) Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
+          let redirects = snd (Step.freshCandidates here gathered gs batch Map.empty Set.empty mempty Map.empty (Mint.enteringFrom from oid))
               isRedirect candidate = Foldable.any ((== ReplacementCandidate.identity candidate) . ReplacementCandidate.identity) redirects
               continue (redirected, shuffles) = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
@@ -836,7 +836,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered (Set.insert oid batch) Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
+                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered batch Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
                       continue (redirected, shuffles)
                   | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
@@ -6759,13 +6759,12 @@ removing removal oid move = do
 -- `loop` from inside runEntry's span, once CR 616.1a-d's entry rewrites have
 -- applied, so the redirect's filter reads the object as it will exist on the
 -- battlefield (CR 614.12), a copy and its entry controller included. `batch` is
--- runEntry's and `sources` the board `loop` gathers the entry's rows from; the
--- subject joins `batch`, since it is not yet there to offer its own
--- rows (Containment Priest's ruling of 2021-03-19). The Bool is CR 701.24's
--- shuffle, as resolveZoneChange reports it.
+-- runEntry's and `sources` the board `loop` gathers the entry's rows from, the
+-- subject's own among them (Replacement.matchesPrinted). The Bool is CR
+-- 701.24's shuffle, as resolveZoneChange reports it.
 divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Bool)
 divertEntry sources batch from oid = do
-  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources (Set.insert oid batch) Map.empty Set.empty (Mint.enteringFrom from oid)
+  (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources batch Map.empty Set.empty (Mint.enteringFrom from oid)
   pure (redirected, shuffles)
 
 -- CR 121.2 / 614.11a: `n` individual draws by `pid`, with `settle` run after
