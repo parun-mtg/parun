@@ -393,6 +393,7 @@ exist and on an entry the index misses.
 - [Whether Cultivate puts a land in hand when neither can enter](whether-cultivate-puts-a-land-in-hand-when-neither-can-enter.md)
 - [Whether Breath of Fury moves when its host can't be sacrificed](whether-breath-of-fury-moves-when-its-host-cant-be-sacrificed.md)
 - [Whether a player who can't be made to discard may choose to discard an empty hand](whether-a-player-who-cant-be-made-to-discard-may-choose-to-discard-an-empty-hand.md)
+- [Whether a permanent whose stun counter can't be removed can untap](whether-a-permanent-whose-stun-counter-cant-be-removed-can-untap.md)
 - [Whether a hidden discard is a nonland card](whether-a-hidden-discard-is-a-nonland-card.md)
 - [Whether an undefined mana value rivals the greatest](whether-an-undefined-mana-value-rivals-the-greatest.md)
 - [Suspend X's floor outside the special action](suspend-x-floor-outside-the-special-action.md)

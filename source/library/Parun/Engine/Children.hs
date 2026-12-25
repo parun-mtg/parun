@@ -4184,8 +4184,8 @@ blockRequirementChildren c (BlockRequirement.MkBlockRequirement subject attacker
 
 -- | A counter restriction's children (CR 122.1).
 counterRestrictionChildren :: (Applicative f) => RuleChildren f -> CounterRestriction.CounterRestriction -> f CounterRestriction.CounterRestriction
-counterRestrictionChildren c (CounterRestriction.MkCounterRestriction affected kind) =
-  CounterRestriction.MkCounterRestriction <$> ruleAffected c affected <*> traverse (ruleCounterKind c) kind
+counterRestrictionChildren c (CounterRestriction.MkCounterRestriction act affected kind) =
+  CounterRestriction.MkCounterRestriction act <$> ruleAffected c affected <*> traverse (ruleCounterKind c) kind
 
 -- | A counter limit's children (CR 122.4). Its N is left as it is.
 counterLimitChildren :: (Applicative f) => RuleChildren f -> CounterLimit.CounterLimit -> f CounterLimit.CounterLimit

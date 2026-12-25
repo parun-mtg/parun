@@ -143,6 +143,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterGrouping as CounterGrouping
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
@@ -3375,7 +3376,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The lint's own proof: the same atom in a static restriction's affected set.
     auction <- S.printingOf s registry "Thieves' Auction"
     let face = S.combinedFace auction
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching Filter.Type.CanEnterBattlefield) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching Filter.Type.CanEnterBattlefield) Nothing]}
     Spec.assertBool s (canEnterBattlefieldOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (canEnterBattlefieldCounts (CardSpec.survey restricted)) (2, 1)
   -- CR 115.1's "could target": answerable only in an intervening "if" or an
@@ -3388,7 +3389,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The lint's own proof: the same atom in a static restriction's affected set.
     mage <- S.printingOf s registry "Beamsplitter Mage"
     let face = S.combinedFace mage
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching (Filter.Type.CouldBeTargetedBy (SlotName.MkSlotName (Text.pack "thatSpell")))) Nothing]}
     Spec.assertBool s (couldBeTargetedByOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldBeTargetedByCounts (CardSpec.survey restricted)) (2, 1)
   Spec.it s "CR 106.7 no card asks CouldProduceTypeOf outside a target slot, an effect's ref or a spell's own cost reduction" $ do
@@ -3400,7 +3401,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- The lint's own proof: the same atom in a static restriction's affected set.
     web <- S.printingOf s registry "Mana Web"
     let face = S.combinedFace web
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching (Filter.Type.CouldProduceTypeOf (ProducedType.OfSlot (SlotName.MkSlotName (Text.pack "thatManaSource"))))) Nothing]}
     Spec.assertBool s (couldProduceTypeOfOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
     Spec.assertEqWith s "counted outside the admitted position" (couldProduceTypeOfCounts (CardSpec.survey restricted)) (1, 1)
     -- And in the target test of a spell's reduction of its own cost.
@@ -3564,7 +3565,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
         bound = Filter.Type.And [Filter.Type.Or [creatures, Filter.Type.IsBound slot]]
     Spec.assertBool s (isBoundOffends (CardSpec.survey (base {Face.keywords = Map.singleton (equipping (Just bound)) 1}))) "IsBound in an equip quality offends too"
-    Spec.assertBool s (not (isBoundOffends (CardSpec.survey (base {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching bound) Nothing]})))) "and the same atom at an unframed position does not"
+    Spec.assertBool s (not (isBoundOffends (CardSpec.survey (base {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching bound) Nothing]})))) "and the same atom at an unframed position does not"
   -- CR 701.23a: a search looks through a zone, so one naming none can find
   -- nothing. Nothing else catches an empty set. Search.zones is defaulted-absent
   -- to the library, so a card file has to write "zones": [] on purpose -- and the
@@ -3800,7 +3801,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     clanger <- S.printingOf s registry "Mudbutton Clanger"
     let face = S.combinedFace clanger
         atom = Filter.Type.Shares Trait.CreatureType (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "self")))
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching atom) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching atom) Nothing]}
     Spec.assertEqWith s "Mudbutton Clanger's one atom is in its clause's gate" (boundCreatureTypeCounts (CardSpec.survey face)) (1, 0)
     unbury <- S.printingOf s registry "Unbury"
     Spec.assertEqWith s "Unbury's two atoms are in its target slots, one naming each sibling" (boundCreatureTypeCounts (CardSpec.survey (S.combinedFace unbury))) (2, 0)
@@ -3843,7 +3844,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     path <- S.printingOf s registry "Path of Ancestry"
     let face = S.combinedFace path
         atom = Filter.Type.Shares Trait.CreatureType Anchor.YourCommander
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching atom) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching atom) Nothing]}
     Spec.assertEqWith s "Path of Ancestry's one atom is in its spend trigger" (yourCommanderCounts (CardSpec.survey face)) (1, 0)
     Spec.assertBool s (yourCommanderOffends (CardSpec.survey restricted)) "the atom in an affected set offends"
   -- CR 208.1's bound comparison in the arm above's frame, one Filter.Context field
@@ -3857,7 +3858,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     profaner <- S.printingOf s registry "Profaner of the Dead"
     let face = S.combinedFace profaner
         atom = Filter.Type.Measures (Measures.MkMeasures Measure.Toughness Comparison.LessThan (Operand.OfBound (BoundMeasure.MkBoundMeasure (SlotName.MkSlotName (Text.pack "thatExploitedCreature")) Measure.Toughness)))
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching atom) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching atom) Nothing]}
     Spec.assertEqWith s "Profaner of the Dead's one atom is in its ObjectRef" (ofBoundCounts (CardSpec.survey face)) (1, 0)
     ring <- S.printingOf s registry "Boxing Ring"
     Spec.assertEqWith s "Boxing Ring's one atom is in its target slot, framed by its CR 603.2 binding" (ofBoundCounts (CardSpec.survey (S.combinedFace ring))) (1, 0)
@@ -3883,7 +3884,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     guildmage <- S.printingOf s registry "Simic Guildmage"
     let face = S.combinedFace guildmage
         atom = Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Host (SlotName.MkSlotName (Text.pack "target"))
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching atom) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching atom) Nothing]}
     Spec.assertEqWith s "Simic Guildmage's one atom is in its attach destination" (hostRelatesToBoundCounts (CardSpec.survey face)) (1, 0)
     -- The lint's own proof, the pair differing in one position: the same atom in
     -- a static restriction's affected set, read through a bare contextFor.
@@ -3902,7 +3903,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     alteration <- S.printingOf s registry "Enchantment Alteration"
     let face = S.combinedFace alteration
         atom = Filter.Type.HostOfSubjectHasCardType CardType.Creature
-        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching atom) Nothing]}
+        restricted = face {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching atom) Nothing]}
     Spec.assertEqWith s "Enchantment Alteration's two atoms are in its attach destination" (hostOfSubjectCardTypeCounts (CardSpec.survey face)) (2, 0)
     -- The lint's own proof, the pair differing in one position: the same atom in
     -- a static restriction's affected set, read through a bare contextFor.
@@ -5384,7 +5385,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         keywordOf f = Keyword.Hexproof (Just f)
         kindOf f = CounterKind.Keyword (keywordOf f)
         plain = CounterKind.PlusOnePlusOne
-        prohibiting kind = [CounterRestriction.MkCounterRestriction (Affected.Matching creatures) (Just kind)]
+        prohibiting kind = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching creatures) (Just kind)]
         granting keyword =
           [ StaticAbility.MkStaticAbility
               (Affected.Matching creatures)
@@ -5440,7 +5441,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- ordinary unframed position, where the resolution's slots are supplied and
     -- the atom is accepted. So the lint is reading the keyword and not rejecting
     -- every plant.
-    let besideIt = base {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching boundAtom) (Just plain)]}
+    let besideIt = base {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching boundAtom) (Just plain)]}
     Spec.assertEqWith s "the same atom beside the kind rather than under it is not" (isBoundCounts (CardSpec.survey besideIt)) (0, 1)
     Spec.assertBool s (not (isBoundOffends (CardSpec.survey besideIt))) "and the lint accepts it"
     -- CR 303.4b, the first position #2733 named: a CR 614.1 replacement row's own
@@ -5617,7 +5618,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         prohibiting =
           base
             { Face.counterRestrictions =
-                [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (Just kind)]
+                [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (Just kind)]
             }
     Spec.assertEqWith s "a prohibition's kind is counted outside a search" (canAttachToSubjectCounts (CardSpec.survey prohibiting)) (0, 1)
     -- NOT vacuous: the codec sees exactly one atom in that face, so the pair above
@@ -5626,7 +5627,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (canAttachToSubjectOffends (CardSpec.survey prohibiting)) "and the lint says so"
     -- The pair that differs in one thing again: the same prohibition over a
     -- plain kind carries no atom, so the face is accepted.
-    let plainly = base {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (Just plain)]}
+    let plainly = base {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching (Filter.Type.HasCardType CardType.Creature)) (Just plain)]}
     Spec.assertEqWith s "a prohibition naming a plain kind carries none" (canAttachToSubjectCounts (CardSpec.survey plainly)) (0, 0)
     Spec.assertBool s (not (canAttachToSubjectOffends (CardSpec.survey plainly))) "and the lint accepts it"
     -- The gate's OTHER position, end to end over a printing rather than a
@@ -6179,7 +6180,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "and in a target slot it is accepted" (elsewhere planted) 0
     -- Three: the same atom in a counter restriction's affected set is an
     -- offence, which is what says neither subtraction drops the rest of the face.
-    let affected = (S.combinedFace piker) {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching buried) Nothing]}
+    let affected = (S.combinedFace piker) {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching buried) Nothing]}
     Spec.assertEqWith s "and outside both positions it is still seen" (elsewhere affected) 1
     -- Four: Gaea's Liege's statics carry the atom and are accepted, and the same
     -- abilities affecting anything but their source, an anthem's shape, are not.
@@ -6225,7 +6226,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     serpent <- S.printingOf s registry "Veiled Serpent"
     let serpentFace = S.combinedFace serpent
         grantRules rules = (S.combinedFace piker) {Face.spell = Mint.oneMode (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.UntilEndOfTurn (Modification.GainAbility (GrantedAbility.Rules rules)) (ObjectRef.EachMatching Filter.Type.IsSource) Nothing)))}
-        grantedCounter = grantRules mempty {RuleAbilities.counterRestrictions = [CounterRestriction.MkCounterRestriction (Affected.Matching buried) Nothing]}
+        grantedCounter = grantRules mempty {RuleAbilities.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put (Affected.Matching buried) Nothing]}
     Spec.assertEqWith s "the Serpent's granted gate carries the atom" (atoms serpentFace) 1
     Spec.assertEqWith s "and as a granted gate it is accepted" (elsewhere serpentFace) 0
     Spec.assertEqWith s "and in a granted counter restriction it is not" (elsewhere grantedCounter) 1

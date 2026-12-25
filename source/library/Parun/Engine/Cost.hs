@@ -161,6 +161,7 @@ import qualified Parun.Types.CostReduction as CostReduction
 import qualified Parun.Types.CostRole as CostRole
 import qualified Parun.Types.CostScale as CostScale
 import qualified Parun.Types.CostStep as CostStep
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterClaim as CounterClaim
 import qualified Parun.Types.CounterKind as CounterKind
@@ -4358,7 +4359,7 @@ exilePermanentsCandidatesGiven board slots pid oid exile gs =
 -- hexproof and protection do not enter into it.
 plainCounterPool :: Snapshot.Snapshot -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ChosenCounters.ChosenCounters Keyword.Type.Keyword -> PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
 plainCounterPool board slots oid chosen pid gs =
-  filter (\candidate -> not (CounterRestriction.prohibited candidate (ChosenCounters.kind chosen) gs)) (criterionPoolGiven board slots pid oid (ChosenCounters.whichPermanent chosen) gs)
+  filter (\candidate -> not (CounterRestriction.prohibited CounterAct.Put candidate (ChosenCounters.kind chosen) gs)) (criterionPoolGiven board slots pid oid (ChosenCounters.whichPermanent chosen) gs)
 
 -- The players who may act toward a PlayersAct component, or Nothing where it
 -- can't be paid: CR 801.5a's offer (Players.offer) in the cost's relation, and
@@ -4450,11 +4451,14 @@ removalPool :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Player
 removalPool slots pid oid partner criterion gs =
   criterionAmongGiven (Snapshot.onDemand gs) slots pid oid criterion gs (Game.permanentsAnd partner gs)
 
--- The counters of the kinds `which` reaches on one object, by kind.
+-- The counters of the kinds `which` reaches that can be removed from one object
+-- (CR 101.2, 118.3), by kind.
 removableCounters :: WhichCounters.WhichCounters Keyword.Type.Keyword -> ObjectId.ObjectId -> GameState.GameState -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
-removableCounters which candidate gs = Map.filter (> 0) $ case which of
-  WhichCounters.OfKind kind -> Map.singleton kind (Replacement.countersOn kind candidate gs)
-  WhichCounters.OfAnyKind -> maybe Map.empty Object.counters (Game.lookupObject candidate gs)
+removableCounters which candidate gs =
+  let removable = CounterRestriction.removable gs candidate
+   in case which of
+        WhichCounters.OfKind kind -> Map.restrictKeys removable (Set.singleton kind)
+        WhichCounters.OfAnyKind -> removable
 
 -- The division of `owed` counters that takes them off the candidates in
 -- ascending order, emptying each before the next. It is the ONLY division where
@@ -7774,7 +7778,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
   CostComponent.AddLoyaltyToThis n ->
     Set.member oid (GameState.battlefield gs)
       && Projection.controllerOf oid gs == Just pid
-      && (n == 0 || Event.loyaltyAsToughness oid CounterKind.Loyalty gs || not (CounterRestriction.prohibited oid CounterKind.Loyalty gs))
+      && (n == 0 || Event.loyaltyAsToughness oid CounterKind.Loyalty gs || not (CounterRestriction.prohibited CounterAct.Put oid CounterKind.Loyalty gs))
   -- CR 606.6: a negative loyalty cost can't be activated unless the permanent
   -- has at least that many loyalty counters -- its loyalty,
   -- Projection.loyaltyOn. "At least that many" is >=, so a -1 at exactly 1
@@ -7802,7 +7806,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
     Nothing -> False
     Just holder ->
       Set.member holder (GameState.battlefield gs)
-        && Replacement.countersOn (CountersOnThis.kind removal) holder gs >= n
+        && Foldable.sum (removableCounters (WhichCounters.OfKind (CountersOnThis.kind removal)) holder gs) >= n
   -- CR 118.3 again, asked of the payer's BOARD rather than of `oid`: payable
   -- only while some permanent the criterion admits carries at least that many
   -- +1\/+1 counters. What it decides is the OFFER -- an activated ability whose
@@ -7843,7 +7847,7 @@ canPayComponentGiven board slots pid oid component gs = case component of
     Nothing -> False
     Just holder ->
       Set.member holder (GameState.battlefield gs)
-        && not (CounterRestriction.prohibited holder (CountersOnThis.kind placement) gs)
+        && not (CounterRestriction.prohibited CounterAct.Put holder (CountersOnThis.kind placement) gs)
   -- PutCountersOnThis' gate on CR 122.1's other holder: CR 118.3 with CR 101.2
   -- makes it unpayable while an effect says the payer can't get counters of
   -- that kind (Melira, Sylvok Outcast; Solemnity's ruling of 2017-07-14).

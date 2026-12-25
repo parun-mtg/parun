@@ -122,6 +122,7 @@ import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostAmount as CostAmount
 import qualified Parun.Types.CostComponent as CostComponent
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterKindFor as CounterKindFor
@@ -4541,7 +4542,7 @@ putSharesTogether totalAtMost placements = do
   resolved <- Traversable.for placements $ \(oid, asked) -> do
     gs <- State.gets Game.eventBoard
     let split = fmap (Map.partitionWithKey (\kind _ -> Counters.loyaltyAsToughness oid kind gs)) asked
-        allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited oid kind gs)) . snd) split)
+        allowed = Map.filter (not . Map.null) (fmap (Map.filterWithKey (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put oid kind gs)) . snd) split)
     settled <- if Map.null allowed then pure Nothing else resolveCounters oid allowed
     pure (oid, fmap fst split, settled)
   board <- State.get

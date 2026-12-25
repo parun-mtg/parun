@@ -46,6 +46,7 @@ import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CouldProduce as CouldProduce
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterR as CounterR
@@ -265,7 +266,7 @@ instruction asCost you acquisition oid foreseen effect =
           pure (changing (Game.recordChoice Chosen.Colors acquisition (const (Just (Set.singleton color))) oid), Happens)
         Just (Settled.CountersPut put) ->
           let (own, others) = List.partition (isSource . PutCountersPart.ref) (Foldable.toList (PutCounters.parts put))
-              allowed part = filter (\kind -> not (CounterRestriction.prohibited oid kind gs)) (PutCountersPart.kind part : PutCountersPart.alternatives part)
+              allowed part = filter (\kind -> not (CounterRestriction.prohibited CounterAct.Put oid kind gs)) (PutCountersPart.kind part : PutCountersPart.alternatives part)
               open = filter (not . Foldable.null . allowed) own
               putters = maybe (Maybe.maybeToList you) playersOf (PutCounters.putter put)
               cause = if asCost then CounterCause.ByPayment else CounterCause.ByEffect
@@ -284,13 +285,13 @@ instruction asCost you acquisition oid foreseen effect =
         Just (Settled.CountersRemoved removal)
           | isSource (RemoveCounters.ref removal) ->
               let kind = RemoveCounters.kind removal
-                  present = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject oid gs)
+                  present = Map.findWithDefault 0 kind (CounterRestriction.removable gs oid)
                   asked = amountOf (RemoveCounters.quantity removal)
                   outcome
                     | min asked present > 0 = Happens
                     | asked > 0 = Impossible
                     | otherwise = Idle
-               in [(changing (overCounters (Map.adjust (\n -> Natural.minusSaturating n asked) kind) oid), outcome)]
+               in [(changing (overCounters (Map.adjust (\n -> Natural.minusSaturating n (min asked present)) kind) oid), outcome)]
           | otherwise -> unjudged
         -- CR 123.3b: only its owner puts a sticker on it.
         Just (Settled.StickerPut put)

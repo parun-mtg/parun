@@ -244,6 +244,7 @@ import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAgainst as CountedAgainst
 import qualified Parun.Types.CountedDiscard as CountedDiscard
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterHolder as CounterHolder
 import qualified Parun.Types.CounterKind as CounterKind
@@ -2451,6 +2452,13 @@ cardKindChoiceReachesPlayer =
               pure (maybe True (Card.poolWithin Pool.Players . TargetSlot.pool) (Map.lookup named (Mode.targetSlots mode)))
           )
    in Foldable.any (Foldable.any offends . Modal.modes) . faceModals
+
+-- Unprinted: a counter prohibition refusing the removal of any kind but a stun
+-- counter, or of every kind (Parun.Types.CounterRestriction's `act`).
+cardForbidsOtherRemoval :: Face.Face Card.Type.Card -> Bool
+cardForbidsOtherRemoval card =
+  let offends restriction = CounterRestriction.act restriction == CounterAct.Remove && CounterRestriction.kind restriction /= Just CounterKind.Stun
+   in Foldable.any (Foldable.any offends . RuleAbilities.counterRestrictions) (Face.ruleAbilities card : grantedRuleAbilities card)
 
 -- Whether any player effect a face writes offends: its own, those it grants,
 -- and those its effects store.
@@ -8293,6 +8301,17 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace puppet))) "Dramatist's Puppet targets a permanent, and is accepted"
     Spec.assertBool s (cardKindChoiceReachesPlayer (widened (S.combinedFace puppet))) "an another-or-one-fewer slot admitting players is rejected"
     Spec.assertBool s (not (cardKindChoiceReachesPlayer (S.combinedFace broker))) "Powerful Broker's another of each kind reaches a player, and is accepted"
+  Spec.it s "no card forbids removing any but a stun counter" $ do
+    ps <- S.allPrintings s corpus
+    Spec.assertEqWith s "no other removal is forbidden" (fmap (S.nameOf . Printing.card) (filter (anyFaceOrMinted cardForbidsOtherRemoval . Printing.card) ps)) []
+  Spec.it s "the lint itself catches a removal of another kind forbidden" $ do
+    fear <- fmap S.combinedFace (S.printingOf s registry "Fear of Sleep Paralysis")
+    solemnity <- fmap S.combinedFace (S.printingOf s registry "Solemnity")
+    let naming kind = fear {Face.counterRestrictions = fmap (\restriction -> restriction {CounterRestriction.kind = kind}) (Face.counterRestrictions fear)}
+    Spec.assertBool s (not (cardForbidsOtherRemoval fear)) "Fear of Sleep Paralysis names stun counters, and is accepted"
+    Spec.assertBool s (not (cardForbidsOtherRemoval solemnity)) "Solemnity forbids a placement, and is accepted"
+    Spec.assertBool s (cardForbidsOtherRemoval (naming (Just CounterKind.Loyalty))) "a loyalty counter's removal forbidden is rejected"
+    Spec.assertBool s (cardForbidsOtherRemoval (naming Nothing)) "every counter's removal forbidden is rejected"
   -- Demonic Pact's "that hasn't been chosen" on a spell or a mana ability is
   -- read by nothing, so a chosen mode would be offered again.
   Spec.it s "only a triggered or a non-mana activated ability remembers its chosen modes" $ do
