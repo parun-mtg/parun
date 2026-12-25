@@ -1,0 +1,312 @@
+1 Abrade
+1 Academy Manufactor
+1 Adarkar Wastes
+1 Aether Channeler
+1 Aetherize
+1 Agate Instigator
+1 Alchemist's Talent
+1 An Offer You Can't Refuse
+1 Angel of the Ruins
+1 Ant Queen
+1 Arasta of the Endless Web
+1 Arcane Signet
+1 Arthur, Marigold Knight
+1 Azorius Signet
+1 Baird, Steward of Argive
+1 Baleful Strix
+1 Barren Moor
+1 Bastion of Remembrance
+1 Battlefield Forge
+1 Beast Within
+1 Beastmaster Ascension
+1 Beledros Witherbloom
+1 Bello, Bard of the Brambles
+1 Berserkers' Onslaught
+1 Bident of Thassa
+1 Big Score
+1 Binding the Old Gods
+1 Birds of Paradise
+1 Blade Splicer
+1 Blasphemous Act
+1 Bloodroot Apothecary
+1 Body of Knowledge
+1 Bojuka Bog
+1 Bootleggers' Stash
+1 Boros Signet
+1 Boss's Chauffeur
+1 Brightcap Badger // Fungus Frolic
+1 Broken Wings
+1 Brushland
+1 Burnished Hart
+1 Calamity of Cinders
+1 Canopy Vista
+1 Cascade Bluffs
+1 Castle Ardenvale
+1 Casualties of War
+1 Chaos Warp
+1 Chart a Course
+1 Chasm Skulker
+1 Chatterfang, Squirrel General
+1 Chatterstorm
+1 Chittering Witch
+1 Chitterspitter
+1 Cinder Glade
+1 Circuit Mender
+1 Clifftop Retreat
+1 Cloudblazer
+1 Coiling Oracle
+1 Combat Celebrant
+1 Command Tower
+1 Communal Brewing
+1 Copperline Gorge
+1 Coveted Jewel
+1 Cultivate
+1 Curiosity Crafter
+1 Cut a Deal
+1 Deadly Dispute
+1 Decimate
+1 Decree of Pain
+1 Deep Forest Hermit
+1 Derevi, Empyrial Tactician
+1 Devilish Valet
+1 Domri, Anarch of Bolas
+1 Dusk // Dawn
+1 Echoing Assault
+1 Elspeth, Sun's Champion
+1 End-Raze Forerunners
+1 Esika's Chariot
+1 Etali, Primal Storm
+1 Evercoat Ursine
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explore
+1 Faeburrow Elder
+1 Farseek
+1 Fellwar Stone
+1 Ferrous Lake
+1 Fisher's Talent
+1 Flooded Grove
+1 Flubs, the Fool
+1 Forgotten Ancient
+1 Forgotten Cave
+1 Fortune Teller's Talent
+1 Game Trail
+1 Garruk's Packleader
+1 Garruk's Uprising
+1 Garruk, Cursed Huntsman
+1 Generous Gift
+1 Ghalta, Primal Hunger
+1 Ghirapur Orrery
+1 Gilded Goose
+1 Gilded Lotus
+1 Glacial Fortress
+1 Golgari Rot Farm
+1 Golgari Signet
+1 Goreclaw, Terror of Qal Sisma
+1 Gourmand's Talent
+1 Gratuitous Violence
+1 Greater Good
+1 Grim Backwoods
+1 Grothama, All-Devouring
+1 Grumgully, the Generous
+1 Gruul Signet
+1 Gruul Turf
+1 Hanged Executioner
+1 Harmonize
+1 Haunted Mire
+1 Haywire Mite
+1 Hazel of the Rootbloom
+1 Hazel's Brewmaster
+1 Hedron Archive
+1 Helm of the Host
+1 Hinterland Harbor
+1 Hoofprints of the Stag
+1 Idol of Oblivion
+1 Illusionist's Gambit
+1 Illusory Ambusher
+1 Inferno Titan
+1 Ink-Eyes, Servant of Oni
+1 Insatiable Frugivore
+1 Inspiring Overseer
+1 Intellectual Offering
+1 Ishai, Ojutai Dragonspeaker
+1 Izzet Signet
+1 Jace, the Mind Sculptor
+1 Jacked Rabbit
+1 Jazal Goldmane
+1 Jolrael, Mwonvuli Recluse
+1 Jungle Hollow
+1 Junk Winder
+1 Kalonian Hydra
+1 Karn, the Great Creator
+1 Karplusan Forest
+1 Kodama of the East Tree
+1 Kwain, Itinerant Meddler
+1 Kykar, Wind's Fury
+1 Liliana of the Dark Realms
+1 Llanowar Loamspeaker
+1 Llanowar Wastes
+1 Loran of the Third Path
+1 Lotus Cobra
+1 Loyal Warhound
+1 Luminous Broodmoth
+1 Maelstrom Pulse
+1 Managorger Hydra
+1 Mangara, the Diplomat
+1 Marrow-Gnawer
+1 Martial Coup
+1 Martial Impetus
+1 Maskwood Nexus
+1 Mind Stone
+1 Moldervine Reclamation
+1 Moonstone Eulogist
+1 Morbid Opportunist
+1 Mossfire Valley
+1 Mosswort Bridge
+1 Mr. Foxglove
+1 Ms. Bumbleflower
+1 Murmuration
+1 Mystic Monastery
+1 Nadier's Nightblade
+1 Narset, Parter of Veils
+1 Necroblossom Snarl
+1 Nested Shambler
+1 Nissa, Who Shakes the World
+1 Octomancer
+1 Ogre Slumlord
+1 Oran-Rief, the Vastwood
+1 Ornithopter of Paradise
+1 Outpost Siege
+1 Overflowing Basin
+1 Path of Ancestry
+1 Path of Discovery
+1 Path to Exile
+1 Perch Protection
+1 Perplexing Test
+1 Plaguecrafter
+1 Plumb the Forbidden
+1 Poison-Tip Archer
+1 Pollywog Prodigy
+1 Prairie Stream
+1 Primeval Bounty
+1 Promise of Loyalty
+1 Prosperous Bandit
+1 Prosperous Innkeeper
+1 Psychosis Crawler
+1 Pull from Tomorrow
+1 Putrefy
+1 Pyreswipe Hawk
+1 Raging Ravine
+1 Rain of Riches
+1 Rampaging Baloths
+1 Rampant Growth
+1 Rapid Augmenter
+1 Rapid Hybridization
+1 Ravenous Squirrel
+1 Razorverge Thicket
+1 Realm-Cloaked Giant // Cast Off
+1 Reliquary Tower
+1 Restoration Angel
+1 Riot Control
+1 Rishkar, Peema Renegade
+1 Rites of Flourishing
+1 Rolling Hamsphere
+1 Rootbound Crag
+1 Rootcast Apprenticeship
+1 Rose Room Treasurer
+1 Rowdy Research
+1 Rugged Prairie
+1 Sakura-Tribe Elder
+1 Saw in Half
+1 Scurry of Squirrels
+1 Seachrome Coast
+1 Seaside Citadel
+1 Second Harvest
+1 Secret Rendezvous
+1 Selfless Spirit
+1 Selvala, Explorer Returned
+1 Shamanic Revelation
+1 Sheltered Thicket
+1 Shield Broker
+1 Shivan Reef
+1 Siege-Gang Commander
+1 Simic Ascendancy
+1 Skullclamp
+1 Skyclave Apparition
+1 Skycloud Expanse
+1 Skyfisher Spider
+1 Sol Ring
+1 Solemn Simulacrum
+1 Sphinx of Enlightenment
+1 Spine of Ish Sah
+1 Spirited Companion
+1 Spore Frog
+1 Squirrel Mob
+1 Squirrel Nest
+1 Squirrel Sovereign
+1 Starstorm
+1 Steelburr Champion
+1 Stolen by the Fae
+1 Storm of Souls
+1 Sulfur Falls
+1 Sun Titan
+1 Sunbird's Invocation
+1 Sungrass Prairie
+1 Sunpetal Grove
+1 Sunscorch Regent
+1 Sunscorched Divide
+1 Swarmyard
+1 Swarmyard Massacre
+1 Swiftfoot Boots
+1 Sword of the Squeak
+1 Swords to Plowshares
+1 Tainted Wood
+1 Talisman of Impulse
+1 Talisman of Resilience
+1 Tamiyo, Field Researcher
+1 Tear Asunder
+1 Teferi, Time Raveler
+1 Temple of Abandon
+1 Temple of Enlightenment
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Mystery
+1 Temple of Plenty
+1 Temple of Triumph
+1 Tempt with Bunnies
+1 Tempt with Discovery
+1 Tendershoot Dryad
+1 Tenuous Truce
+1 Terramorphic Expanse
+1 Tetsuko Umezawa, Fugitive
+1 The Gitrog Monster
+1 The Odd Acorn Gang
+1 Thickest in the Thicket
+1 Thopter Engineer
+1 Thought Vessel
+1 Thran Dynamo
+1 Thriving Bluff
+1 Thriving Grove
+1 Thriving Heath
+1 Thriving Isle
+1 Time Wipe
+1 Tireless Provisioner
+1 Toski, Bearer of Secrets
+1 Trailtracker Scout
+1 Tranquil Thicket
+1 Triskaidekaphile
+1 Twenty-Toed Toad
+1 Twilight Mire
+1 Unnatural Growth
+1 Viridescent Bog
+1 Warstorm Surge
+1 Wildsear, Scouring Maw
+1 Windgrace's Judgment
+1 Wizard Class
+1 Woe Strider
+1 Wolfwillow Haven
+1 Wooded Ridgeline
+1 Woodland Cemetery
+1 Yavimaya Coast
+1 Zinnia, Valley's Voice
+1 Zulaport Cutthroat

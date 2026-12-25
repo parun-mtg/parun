@@ -1,0 +1,313 @@
+1 Admiral Beckett Brass
+1 Admiral Brass, Unsinkable
+1 Aetherize
+1 Akroma's Will
+1 Alchemist's Refuge
+1 Altar of the Wretched // Wretched Bonemass
+1 Amphin Mutineer
+1 Amulet of Vigor
+1 Angrath's Marauders
+1 Apex Altisaur
+1 Arcane Signet
+1 Arch of Orazca
+1 Archaeomancer's Map
+1 Arm-Mounted Anchor
+1 Atzocan Seer
+1 Austere Command
+1 Azure Fleet Admiral
+1 Beast Within
+1 Bellowing Aegisaur
+1 Benthic Biomancer
+1 Bident of Thassa
+1 Black Market Connections
+1 Blade of the Bloodchief
+1 Blasphemous Act
+1 Blood Artist
+1 Blood Money
+1 Bloodghast
+1 Bloodline Necromancer
+1 Bloodtracker
+1 Bojuka Bog
+1 Branching Evolution
+1 Breeches, Brazen Plunderer
+1 Broadside Bombardiers
+1 Bronzebeak Foragers
+1 Butcher of Malakir
+1 Bygone Marvels
+1 Canopy Vista
+1 Captain Lannery Storm
+1 Captivating Crew
+1 Carmen, Cruel Skymarcher
+1 Chalice of the Void
+1 Champion of Dusk
+1 Chandra's Ignition
+1 Chaos Warp
+1 Charismatic Conqueror
+1 Chimil, the Inner Sun
+1 Choked Estuary
+1 Chromatic Orrery
+1 Cinder Glade
+1 Clavileño, First of the Blessed
+1 Clifftop Retreat
+1 Coat of Arms
+1 Coercive Portal
+1 Coercive Recruiter
+1 Cold-Eyed Selkie
+1 Colossus Hammer
+1 Command Tower
+1 Commander's Sphere
+1 Commit // Memory
+1 Contest of Claws
+1 Coralhelm Commander
+1 Cordial Vampire
+1 Corsair Captain
+1 Crossway Troublemakers
+1 Cruel Celebrant
+1 Crumbling Necropolis
+1 Cultivate
+1 Curious Altisaur
+1 Curse of the Swine
+1 Damn
+1 Daring Saboteur
+1 Deathgorge Scavenger
+1 Deeproot Elite
+1 Deeproot Historian
+1 Deeproot Waters
+1 Departed Deckhand
+1 Descendants' Path
+1 Desolate Lighthouse
+1 Dimir Signet
+1 Dinosaur Egg
+1 Dire Fleet Daredevil
+1 Dire Fleet Ravager
+1 Distant Melody
+1 Don Andres, the Renegade
+1 Drana, Liberator of Malakir
+1 Drover of the Mighty
+1 Dusk Legion Sergeant
+1 Dusk Legion Zealot
+1 Elenda's Hierophant
+1 Elenda, the Dusk Rose
+1 Emperor Mihail II
+1 Etali, Primal Storm
+1 Etchings of the Chosen
+1 Evacuation
+1 Everflowing Chalice
+1 Evolution Sage
+1 Evolving Wilds
+1 Exotic Orchard
+1 Expedition Map
+1 Explore
+1 Exquisite Blood
+1 Eye of Ojer Taq // Apex Observatory
+1 Faithless Looting
+1 Falkenrath Noble
+1 Farseek
+1 Fathom Fleet Captain
+1 Feed the Swarm
+1 Fiery Confluence
+1 Fist of Suns
+1 Foreboding Ruins
+1 Fortified Village
+1 Francisco, Fowl Marauder
+1 From the Rubble
+1 Frostboil Snarl
+1 Furycalm Snarl
+1 Game Trail
+1 Geier Reach Sanitarium
+1 Gemcutter Buccaneer
+1 Generous Gift
+1 Ghost of Ramirez DePietro
+1 Glass-Cast Heart
+1 Growth Spiral
+1 Hakbal of the Surging Soul
+1 Hardened Scales
+1 Heirloom Blade
+1 Herald of Secret Streams
+1 Herald's Horn
+1 Hinterland Harbor
+1 Hostage Taker
+1 Icon of Ancestry
+1 Illustrious Wanderglyph
+1 Indulgent Aristocrat
+1 Inspiring Call
+1 Isolated Chapel
+1 Izzet Signet
+1 Jungle Shrine
+1 Kari Zev, Skyship Raider
+1 Karn's Bastion
+1 Kessig Wolf Run
+1 Kindred Boon
+1 Kindred Discovery
+1 King Narfi's Betrayal
+1 Kinjalli's Sunwing
+1 Kiora's Follower
+1 Kodama's Reach
+1 Kopala, Warden of Waves
+1 Kumena, Tyrant of Orazca
+1 Legion Lieutenant
+1 Lethal Scheme
+1 Lifecrafter's Bestiary
+1 Lightning Greaves
+1 Llanowar Reborn
+1 Majestic Heliopterus
+1 Malcolm, Keen-Eyed Navigator
+1 Marauding Raptor
+1 March of the Canonized
+1 Martyr of Dusk
+1 Master of Dark Rites
+1 Master of the Pearl Trident
+1 Mavren Fein, Dusk Apostle
+1 Merchant Raiders
+1 Merfolk Mistbinder
+1 Merfolk Skydiver
+1 Merfolk Sovereign
+1 Merrow Reejerey
+1 Metallic Mimic
+1 Migration Path
+1 Mimic Vat
+1 Mind Stone
+1 Mist Dancer
+1 Mosswort Bridge
+1 Myriad Landscape
+1 Nephalia Drownyard
+1 New Blood
+1 Nighthawk Scavenger
+1 Oathsworn Vampire
+1 Olivia's Wrath
+1 Order of Sacred Dusk
+1 Ore-Rich Stalactite // Cosmium Catalyst
+1 Orzhov Basilica
+1 Orzhov Signet
+1 Otepec Huntmaster
+1 Pact of the Serpent
+1 Paleontologist's Pick-Axe // Dinosaur Headdress
+1 Pantlaza, Sun-Favored
+1 Path of Ancestry
+1 Path to Exile
+1 Patron of the Vein
+1 Pitiless Plunderer
+1 Port Razer
+1 Port of Karfell
+1 Prime Speaker Zegana
+1 Prismari Command
+1 Progenitor's Icon
+1 Promise of Aclazotz // Foul Rebirth
+1 Quandrix Command
+1 Quartzwood Crasher
+1 Radiant Destiny
+1 Raging Regisaur
+1 Raging Swordtooth
+1 Rakdos Charm
+1 Rakdos Signet
+1 Ramirez DePietro, Pillager
+1 Rampaging Brontodon
+1 Rampant Growth
+1 Ranging Raptors
+1 Rapid Hybridization
+1 Ravenform
+1 Realmwalker
+1 Redemption Choir
+1 Reflections of Littjara
+1 Regal Behemoth
+1 Regisaur Alpha
+1 Reliquary Tower
+1 Return of the Wildspeaker
+1 Return to Dust
+1 Rhythm of the Wild
+1 Ripjaw Raptor
+1 Ripples of Potential
+1 Rishkar's Expertise
+1 Rogue's Passage
+1 Ruinous Intrusion
+1 Runic Armasaur
+1 Sage of Fables
+1 Sanctum Seeker
+1 Savage Stomp
+1 Scion of Calamity
+1 Seafloor Oracle
+1 Secluded Courtyard
+1 Shared Animosity
+1 Shifting Ceratops
+1 Shineshadow Snarl
+1 Simic Ascendancy
+1 Simic Growth Chamber
+1 Simic Signet
+1 Singer of Swift Rivers
+1 Siren Stormtamer
+1 Skeleton Crew
+1 Smoldering Marsh
+1 Sol Ring
+1 Sorin, Lord of Innistrad
+1 Spectral Sailor
+1 Stonybrook Banneret
+1 Storm Fleet Negotiator
+1 Strionic Resonator
+1 Sulfur Falls
+1 Sunfrill Imitator
+1 Sunken Hollow
+1 Surgespanner
+1 Svyelun of Sea and Sky
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Tainted Field
+1 Talisman of Hierarchy
+1 Tatyova, Benthic Druid
+1 Temple Altisaur
+1 Temple Bell
+1 Temple of Mystery
+1 Temple of Silence
+1 Temple of the False God
+1 Terramorphic Expanse
+1 Tetzin, Gnome Champion // The Golden-Gear Colossus
+1 Thassa, God of the Sea
+1 The Grim Captain's Locker
+1 The Indomitable
+1 Thieving Skydiver
+1 Thought Vessel
+1 Thriving Bluff
+1 Thriving Grove
+1 Thriving Heath
+1 Thriving Isle
+1 Thriving Moor
+1 Thunderherd Migration
+1 Thundering Spineback
+1 Timestream Navigator
+1 Timothar, Baron of Bats
+1 Tishana, Voice of Thunder
+1 Topiary Stomper
+1 Topography Tracker
+1 Tributary Instructor
+1 Twilight Prophet
+1 Unclaimed Territory
+1 Utter End
+1 Vanquisher's Banner
+1 Vault of the Archangel
+1 Verdant Sun's Avatar
+1 Village Rites
+1 Vineglimmer Snarl
+1 Viscera Seer
+1 Voldaren Estate
+1 Vona, Butcher of Magan
+1 Vorel of the Hull Clade
+1 Wakening Sun's Avatar
+1 Warkite Marauder
+1 Wave Goodbye
+1 Wayfarer's Bauble
+1 Wayta, Trainer Prodigy
+1 Wayward Swordtooth
+1 Wedding Ring
+1 Welcoming Vampire
+1 Whispersilk Cloak
+1 Windbrisk Heights
+1 Windfall
+1 Worn Powerstone
+1 Wrathful Raptors
+1 Xavier Sal, Infested Captain
+1 Xenagos, God of Revels
+1 Xolatoyac, the Smiling Flood
+1 Yahenni, Undying Partisan
+1 Zacama, Primal Calamity
+1 Zara, Renegade Recruiter
+1 Zegana, Utopian Speaker
+1 Zetalpa, Primal Dawn

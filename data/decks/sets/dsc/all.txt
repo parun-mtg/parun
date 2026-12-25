@@ -1,0 +1,346 @@
+1 A Premonition of Your Demise
+1 Adarkar Wastes
+1 Aesi, Tyrant of Gyre Strait
+1 Aether Gale
+1 Aminatou's Augury
+1 Aminatou, Veil Piercer
+1 Ancient Cellarspawn
+1 Arachnogenesis
+1 Arcane Denial
+1 Arcane Sanctum
+1 Arcane Signet
+1 Archetype of Imagination
+1 Archon of Cruelty
+1 Arixmethes, Slumbering Isle
+1 Arvinox, the Mind Flail
+1 Ash Barrens
+1 Ashaya, Soul of the Wild
+1 Athreos, Shroud-Veiled
+1 Augur of Autumn
+1 Auramancer
+1 Azorius Chancery
+1 Azorius Signet
+1 Barbflare Gremlin
+1 Barren Moor
+1 Basilisk Collar
+1 Bastion of Remembrance
+1 Beanstalk Giant // Fertile Footsteps
+1 Beast Within
+1 Bedevil
+1 Behold the Power of Destruction
+1 Binding the Old Gods
+1 Biomass Mutation
+1 Blackcleave Cliffs
+1 Blasphemous Act
+1 Blood Artist
+1 Blood Pact
+1 Blood Seeker
+1 Bloodfell Caves
+1 Body of Knowledge
+1 Bojuka Bog
+1 Braids, Arisen Nightmare
+1 Brainstone
+1 Brainstorm
+1 Brash Taunter
+1 Burnished Hart
+1 Cackling Counterpart
+1 Canyon Slough
+1 Carrion Grub
+1 Cast Out
+1 Castle Vantress
+1 Caves of Koilos
+1 Cemetery Tampering
+1 Chaos Is My Plaything
+1 Chaos Warp
+1 Choose Your Champion
+1 Choose Your Demise
+1 Citanul Hierophants
+1 Combustible Gearhulk
+1 Command Tower
+1 Commander's Sphere
+1 Convert to Slime
+1 Counterspell
+1 Cramped Vents // Access Maze
+1 Crawling Sensation
+1 Crypt Ghast
+1 Culling Ritual
+1 Cultivate
+1 Curator Beastie
+1 Damn
+1 Dark Wings Bring Your Downfall
+1 Darkmoss Bridge
+1 Deadbridge Chant
+1 Deathcap Cultivator
+1 Deathmist Raptor
+1 Deathreap Ritual
+1 Decree of Pain
+1 Deluge of Doom
+1 Demolisher Spawn
+1 Demon of Fate's Design
+1 Demonic Covenant
+1 Diabolic Vision
+1 Dig Through Time
+1 Dimir Aqueduct
+1 Disorienting Choice
+1 Doomwake Giant
+1 Dragonskull Summit
+1 Dream Eater
+1 Drownyard Temple
+1 Dryad Arbor
+1 Enchanter's Bane
+1 Entreat the Angels
+1 Eureka Moment
+1 Evolving Wilds
+1 Exhume
+1 Exotic Orchard
+1 Experimental Lab // Staff Room
+1 Explosive Vegetation
+1 Extravagant Replication
+1 Ezuri's Predation
+1 Falkenrath Noble
+1 Fate Unraveler
+1 Fear My Authority
+1 Fear of Sleep Paralysis
+1 Feed the Swarm
+1 Fellwar Stone
+1 Flooded Grove
+1 Florian, Voldaren Scion
+1 Foreboding Ruins
+1 Formless Genesis
+1 Geothermal Bog
+1 Giant Adephage
+1 Giggling Skitterspike
+1 Gleeful Arsonist
+1 Glitch Interpreter
+1 Gnarlwood Dryad
+1 Golgari Rot Farm
+1 Golgari Signet
+1 Goryo's Vengeance
+1 Grapple with the Past
+1 Graven Cairns
+1 Gray Merchant of Asphodel
+1 Greater Tanuki
+1 Grim Backwoods
+1 Grim Flayer
+1 Grisly Salvage
+1 Grist, the Hunger Tide
+1 Growth Spiral
+1 Halimar Depths
+1 Hall of Heliod's Generosity
+1 Harmonize
+1 Harrow
+1 Harsh Mentor
+1 Haywire Mite
+1 Hinterland Harbor
+1 Hornet Queen
+1 Hydra Omnivore
+1 I Am Duskmourn
+1 I Am Never Alone
+1 I Am Untouchable
+1 I Call for Slaughter
+1 I Will Savor Your Agony
+1 Infernal Grasp
+1 Inkshield
+1 Inscription of Abundance
+1 Into the Pit
+1 Ishkanah, Grafwidow
+1 Jungle Hollow
+1 Kaervek the Merciless
+1 Kardur, Doomscourge
+1 Kederekt Parasite
+1 Kefnet the Mindful
+1 Kheru Spellsnatcher
+1 Kianne, Corrupted Memory
+1 Kneel Before My Legions
+1 Leechridden Swamp
+1 Life Insurance
+1 Light Up the Stage
+1 Lightning Greaves
+1 Living Death
+1 Llanowar Wastes
+1 Mask of Griselbrand
+1 Massacre Girl
+1 Massacre Wurm
+1 Mayhem Devil
+1 Mesa Enchantress
+1 Metamorphosis Fanatic
+1 Mind Stone
+1 Mine Is the Only Truth
+1 Mirrormade
+1 Mogis, God of Slaughter
+1 Moldgraf Millipede
+1 Moldgraf Monstrosity
+1 Monologue Tax
+1 Moon-Blessed Cleric
+1 Morbid Opportunist
+1 Mosswort Bridge
+1 Mulch
+1 Multani, Yavimaya's Avatar
+1 My Champion Stands Supreme
+1 My Crushing Masterstroke
+1 My Followers Ascend
+1 My Laughter Echoes
+1 My Tendrils Run Deep
+1 My Wealth Will Bury You
+1 My Will Is Irresistible
+1 My Wings Enfold All
+1 Myriad Landscape
+1 Necroblossom Snarl
+1 Night's Whisper
+1 Nightmare Shepherd
+1 Nightshade Harvester
+1 No Secret Is Hidden from Me
+1 Noxious Gearhulk
+1 Nyx Weaver
+1 Ob Nixilis Reignited
+1 Obscura Storefront
+1 Obsessive Skinner
+1 Old Stickfingers
+1 Ondu Spiritdancer
+1 One with the Multiverse
+1 Only I Know What Awaits
+1 Orzhov Basilica
+1 Orzhov Signet
+1 Otherworldly Gaze
+1 Overflowing Basin
+1 Oversimplify
+1 Overwhelming Stampede
+1 Persistent Constrictor
+1 Phenomenon Investigators
+1 Plots That Span Centuries
+1 Polluted Cistern // Dim Oubliette
+1 Ponder
+1 Portent
+1 Power Without Equal
+1 Primordial Mist
+1 Professor Onyx
+1 Prognostic Sphinx
+1 Putrefy
+1 Quandrix Campus
+1 Rakdos Charm
+1 Rakdos Signet
+1 Rakdos, Lord of Riots
+1 Rampaging Ferocidon
+1 Rampant Growth
+1 Rashmi, Eternities Crafter
+1 Read the Bones
+1 Reality Is Mine to Control
+1 Reality Shift
+1 Reanimate
+1 Redress Fate
+1 Reliquary Tower
+1 Rendmaw, Creaking Nest
+1 Retreat to Coralhelm
+1 Return to Dust
+1 Rot Like the Scum You Are
+1 Running Is Useless
+1 Sadistic Shell Game
+1 Sakura-Tribe Elder
+1 Sandwurm Convergence
+1 Scavenging Ooze
+1 Scroll of Fate
+1 Scute Swarm
+1 Secret Arcade // Dusty Parlor
+1 Shadowblood Ridge
+1 Shark Typhoon
+1 Shigeki, Jukai Visionary
+1 Shivan Gorge
+1 Shriekwood Devourer
+1 Sigil of the Empty Throne
+1 Sign in Blood
+1 Simic Growth Chamber
+1 Simic Signet
+1 Skaab Ruinator
+1 Skola Grovedancer
+1 Smoldering Marsh
+1 Soaring Lightbringer
+1 Sol Ring
+1 Solemn Simulacrum
+1 Sphere of Safety
+1 Spiked Corridor // Torture Pit
+1 Spinerock Knoll
+1 Spirit-Sister's Call
+1 Spiteful Visions
+1 Star Athlete
+1 Starfield Mystic
+1 Stitcher's Supplier
+1 Stormfist Crusader
+1 Sulfurous Springs
+1 Suspended Sentence
+1 Suspicious Bookcase
+1 Swords to Plowshares
+1 Syr Konrad, the Grim
+1 Séance Board
+1 Tainted Field
+1 Tainted Isle
+1 Tainted Peak
+1 Tainted Wood
+1 Talisman of Indulgence
+1 Talisman of Resilience
+1 Tangled Islet
+1 Tatyova, Benthic Druid
+1 Tectonic Giant
+1 Telling Time
+1 Temple of Deceit
+1 Temple of Enlightenment
+1 Temple of Malady
+1 Temple of Malice
+1 Temple of Mystery
+1 Temple of Silence
+1 Temple of the False God
+1 Temur War Shaman
+1 Terminus
+1 The Eldest Reborn
+1 The Lord of Pain
+1 The Master of Keys
+1 Theater of Horrors
+1 They Came from the Pipes
+1 Thirst for Meaning
+1 Thornwood Falls
+1 Thought Vessel
+1 Thriving Heath
+1 Thriving Isle
+1 Thriving Moor
+1 Thunderfoot Baloth
+1 Time Bends to My Will
+1 Time Wipe
+1 Timely Ward
+1 Titania, Nature's Force
+1 Trail of Mystery
+1 Tranquil Thicket
+1 Tree of Tales
+1 Trygon Predator
+1 Twilight Mire
+1 Underground River
+1 Ursine Monstrosity
+1 Utter End
+1 Valgavoth, Harrower of Souls
+1 Vault of Whispers
+1 Verge Rangers
+1 Vial Smasher the Fierce
+1 Vineglimmer Snarl
+1 Viridescent Bog
+1 When Will You Learn?
+1 Whip of Erebos
+1 Whispersilk Cloak
+1 Whisperwood Elemental
+1 Wilderness Reclamation
+1 Winter, Cynical Opportunist
+1 Witch's Clinic
+1 Woodland Cemetery
+1 Worldspine Wurm
+1 Wrenn and Seven
+1 Yavimaya Coast
+1 Yavimaya Elder
+1 Yedora, Grave Gardener
+1 You Are Unworthy of Mercy
+1 You Cannot Hide from Me
+1 You Exist Only to Amuse
+1 You Live Only Because I Will It
+1 You Will Know True Suffering
+1 Your Mistake Is My Triumph
+1 Your Nightmares Are Delicious
+1 Your Own Face Mocks You
+1 Your Plans Mean Nothing
+1 Zimone's Hypothesis
+1 Zimone, Mystery Unraveler

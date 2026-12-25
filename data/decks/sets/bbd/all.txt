@@ -1,0 +1,254 @@
+1 Aim High
+1 Angel of Retribution
+1 Angelic Chorus
+1 Angelic Gift
+1 Apocalypse Hydra
+1 Arcane Artisan
+1 Archfiend of Despair
+1 Archon of Valor's Reach
+1 Arena Rector
+1 Assassin's Strike
+1 Assassinate
+1 Auger Spree
+1 Aurora Champion
+1 Azra Bladeseeker
+1 Azra Oddsmaker
+1 Bathe in Dragonfire
+1 Battle Mastery
+1 Battle Rampart
+1 Battle-Rattle Shaman
+1 Beast Within
+1 Benthic Giant
+1 Blaring Captain
+1 Blaring Recruiter
+1 Blaze
+1 Blood Feud
+1 Bloodborn Scoundrels
+1 Boldwyr Intimidator
+1 Bonus Round
+1 Borderland Marauder
+1 Bountiful Promenade
+1 Bramble Sovereign
+1 Brightling
+1 Bring Down
+1 Bull-Rush Bruiser
+1 Call to Heel
+1 Canopy Spider
+1 Centaur Healer
+1 Chain Lightning
+1 Chakram Retriever
+1 Chakram Slinger
+1 Champion of Arashin
+1 Charging Binox
+1 Charging Rhino
+1 Cheering Fanatic
+1 Claustrophobia
+1 Combo Attack
+1 Consulate Skygate
+1 Coralhelm Guide
+1 Cowl Prowler
+1 Culling Dais
+1 Daggerback Basilisk
+1 Daggerdrome Imp
+1 Decorated Champion
+1 Diabolic Intent
+1 Dinrova Horror
+1 Doomed Dissenter
+1 Doomed Traveler
+1 Doubling Season
+1 Dragon Breath
+1 Dragon Hatchling
+1 Dwarven Lightsmith
+1 Eager Construct
+1 Earth Elemental
+1 Elvish Visionary
+1 Ember Beast
+1 Enduring Scalelord
+1 Enthralling Victor
+1 Evil Twin
+1 Expedite
+1 Expedition Raptor
+1 Eyeblight Assassin
+1 Fan Favorite
+1 Feral Hydra
+1 Fertile Ground
+1 Fertilid
+1 Fill with Fright
+1 Flamewave Invoker
+1 Fog Bank
+1 Forest
+1 Frost Lynx
+1 Fumble
+1 Game Plan
+1 Gang Up
+1 Generous Patron
+1 Genesis Chamber
+1 Giant Growth
+1 Goblin Razerunners
+1 Gold-Forged Sentinel
+1 Gorm the Great
+1 Greater Good
+1 Grotesque Mutation
+1 Grothama, All-Devouring
+1 Gwafa Hazid, Profiteer
+1 Hand of Silumgar
+1 Hexplate Golem
+1 Huddle Up
+1 Hunted Wumpus
+1 Impetuous Protege
+1 Impulse
+1 Inner Demon
+1 Island
+1 Jelenn Sphinx
+1 Jubilant Mascot
+1 Juggernaut
+1 Jungle Wayfinder
+1 Karametra's Favor
+1 Khorvath Brightflame
+1 Khorvath's Fury
+1 Kiss of the Amesha
+1 Kitesail Corsair
+1 Kor Spiritdancer
+1 Kraken Hatchling
+1 Kraul Warrior
+1 Krav, the Unredeemed
+1 Land Tax
+1 Last Gasp
+1 Last One Standing
+1 Lava-Field Overlord
+1 Lead by Example
+1 Ley Weaver
+1 Lightning Talons
+1 Lightwalker
+1 Liturgy of Blood
+1 Long Road Home
+1 Lore Weaver
+1 Loyal Pegasus
+1 Luxury Suite
+1 Magma Hellion
+1 Magmatic Force
+1 Magus of the Candelabra
+1 Mangara of Corondor
+1 Midnight Guard
+1 Millennial Gargoyle
+1 Mind's Eye
+1 Mindblade Render
+1 Morbid Curiosity
+1 Morphic Pool
+1 Mountain
+1 Mycosynth Lattice
+1 Mystic Confluence
+1 Najeela, the Blade-Blossom
+1 Negate
+1 Night Market Guard
+1 Nimbus Champion
+1 Nimbus of the Isles
+1 Nirkana Revenant
+1 Noosegraf Mob
+1 Noxious Dragon
+1 Nyxathid
+1 Okaun, Eye of Chaos
+1 Omenspeaker
+1 Opportunity
+1 Oracle's Insight
+1 Oreskos Explorer
+1 Out of Bounds
+1 Pacifism
+1 Painful Lesson
+1 Pathmaker Initiate
+1 Peace Strider
+1 Peregrine Drake
+1 Phantom Warrior
+1 Pierce Strider
+1 Pir's Whim
+1 Pir, Imaginative Rascal
+1 Plains
+1 Plated Crusher
+1 Play of the Game
+1 Prakhata Club Security
+1 Primal Huntbeast
+1 Proud Mentor
+1 Pulse of Murasa
+1 Quest for the Gravelord
+1 Raptor Companion
+1 Rebuke
+1 Reckless Reveler
+1 Reckless Scholar
+1 Regna's Sanction
+1 Regna, the Redeemer
+1 Relentless Hunter
+1 Return to the Earth
+1 Rhox Brute
+1 Riptide Crab
+1 Rotfeaster Maggot
+1 Rowan Kenrith
+1 Royal Trooper
+1 Rushblade Commander
+1 Saddleback Lagac
+1 Saltwater Stalwart
+1 Savage Ventmaw
+1 Screeching Buzzard
+1 Sea of Clouds
+1 Seedborn Muse
+1 Seer's Lantern
+1 Sentinel Tower
+1 Shambling Ghoul
+1 Shock
+1 Shoulder to Shoulder
+1 Sickle Dancer
+1 Silverchase Fox
+1 Skyshroud Claim
+1 Skystreamer
+1 Slum Reaper
+1 Soaring Show-Off
+1 Solemn Offering
+1 Soulblade Corrupter
+1 Soulblade Renewer
+1 Sower of Temptation
+1 Sparring Mummy
+1 Spectral Searchlight
+1 Spell Snare
+1 Spellseeker
+1 Spellweaver Duo
+1 Spire Garden
+1 Stadium Vendors
+1 Steppe Glider
+1 Stolen Strategy
+1 Stone Golem
+1 Stunning Reversal
+1 Swamp
+1 Swarm of Bloodflies
+1 Switcheroo
+1 Swords to Plowshares
+1 Sylvia Brightspear
+1 Take Up Arms
+1 Tandem Tactics
+1 Tavern Swindler
+1 Tenacious Dead
+1 The Crowd Goes Wild
+1 Thrasher Brute
+1 Thrilling Encore
+1 Thunder Strike
+1 Tidespout Tyrant
+1 Together Forever
+1 Toothy, Imaginary Friend
+1 Totally Lost
+1 True-Name Nemesis
+1 Trumpet Blast
+1 Tyrant's Machine
+1 Unflinching Courage
+1 Urborg Drake
+1 Vampire Charmseeker
+1 Veteran Explorer
+1 Victory Chimes
+1 Vigor
+1 Virtus the Veiled
+1 Virtus's Maneuver
+1 Wandering Wolf
+1 War's Toll
+1 Watercourser
+1 Will Kenrith
+1 Wrap in Flames
+1 Yotian Soldier
+1 Zndrsplt's Judgment
+1 Zndrsplt, Eye of Wisdom
