@@ -4253,13 +4253,18 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     --
     -- At most, against the mana value, in a dies trigger's slot counting the
     -- counters on the creature that died: Puca's Covenant.
+    -- At most, against the mana value, in an end-step trigger's slot counting
+    -- life lost: Betor, Ancestor's Voice. The same in a cast trigger's slot
+    -- reading the spell's mana value: Hammerhead Tyrant.
     assertAuthors
       s
       registry
       pool
       "each author's one operand is in the slot that names its bound"
       enclosingAmountCounts
-      [ ("Celestine, the Living Saint", 1),
+      [ ("Betor, Ancestor's Voice", 1),
+        ("Hammerhead Tyrant", 1),
+        ("Celestine, the Living Saint", 1),
         ("HELIOS One", 1),
         ("Puca's Covenant", 1),
         ("Puca's Mischief", 1),
