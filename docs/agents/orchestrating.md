@@ -48,6 +48,23 @@ of each set the tracker completes, and ticks those; a mixed set keeps its own
 run, whose census finds the type's cards already in the pool. Its doc is
 `docs/sets/<line>.md`.
 
+A **pool run** covers many sets of a ladder under one tracker, for sets whose
+missing cards overlap. Each missing card is censused once, whichever sets
+print it. It differs from a set's run in this:
+
+- The census is several issues of about 100 cards, each a few neighbouring
+  sets of the ladder; a card is censused with the first set in ladder order
+  that prints it. Each files its own batch and capability issues, after
+  searching the run's other open issues: a card needing a capability already
+  filed is a comment there. Its batch 1 is for shapes its own cards share.
+- An issue holds at most 100 sub-issues, so each census issue is a
+  parent of the issues it files, and "a sub-issue of the tracker" reads as
+  "of the census issue". The orchestrator writes the snapshot.
+- A finish covers every set of the run whose cards are all in the pool, one
+  finish at a time, and writes one doc for the run, `docs/sets/<run>.md`,
+  which later finishes extend. A set printing cards the run excludes is ticked
+  with the exclusions listed there.
+
 A **companion** on #8355 (MTGJSON `parentCode` names an expansion or core
 set) runs only once its parent is ticked on its ladder. Rank a capability issue
 by the cards it unlocks across every censused set, not the run's alone.
