@@ -13,6 +13,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
@@ -43,12 +44,12 @@ spec s = Spec.describe s "Parun.Codec.SourceChoices" $ do
       SourceChoices.MkSourceChoices
         { SourceChoices.names = Map.singleton (PlayerId.MkPlayerId 4) (Set.fromList [CardName.MkCardName (Text.pack "Shock"), CardName.MkCardName (Text.pack "Lightning Bolt")]),
           SourceChoices.colors = Set.singleton Color.Red,
-          SourceChoices.subtype = Just (Subtype.Goblin :| [Subtype.Elf]),
+          SourceChoices.subtype = Just (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) Subtype.Elf]),
           SourceChoices.cardType = Just (CardType.Creature :| [CardType.Land]),
           SourceChoices.number = Just 5,
           SourceChoices.acquisition = Acquisition.Copied (Timestamp.MkTimestamp 3),
           SourceChoices.resolution = Just (ObjectId.MkObjectId 6)
         }
-      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[\"Goblin\",\"Elf\"],\"cardType\":[\"Creature\",\"Land\"],\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
+      " {\"names\":{\"4\":[\"Lightning Bolt\",\"Shock\"]},\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}],\"cardType\":[\"Creature\",\"Land\"],\"number\":5,\"acquisition\":{\"type\":\"Copied\",\"value\":3},\"resolution\":6} "
   Spec.it s "has a schema" $
     CommonSpec.assertHasSchema s SourceChoices.codec

@@ -802,7 +802,7 @@ copyNames oid row = case row of
 
 playerEffectRowNames :: ObjectId.ObjectId -> ActivePlayerEffect.ActivePlayerEffect -> Bool
 playerEffectRowNames oid row = case row of
-  ActivePlayerEffect.MkActivePlayerEffect source _controller _choices _timestamp expiry _scope effect ability slots ->
+  ActivePlayerEffect.MkActivePlayerEffect source _controller _choices _timestamp _began expiry _scope effect ability slots ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.playerEffectNames (unread oid) effect) || Foldable.any (Binding.isAcquiredFrom oid) ability || Foldable.any (Set.member oid) slots
 
 blockRequirementNames :: ObjectId.ObjectId -> ActiveBlockRequirement.ActiveBlockRequirement -> Bool
@@ -994,7 +994,7 @@ namedByRelation oid gs =
         || Foldable.any (Foldable.any (spentActivationNames oid . snd) . Map.keys) (Map.elems (TurnRegisters.activatedThisTurn (GameState.turn gs)))
         || Foldable.any (Foldable.any (spentActivationNames oid . snd) . Map.keys . Object.activatedOnce) (Map.elems (GameState.objects gs))
         || Foldable.any (activationNames oid) (TurnRegisters.activationsThisTurn (GameState.turn gs))
-        || Foldable.any (castTargetNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
+        || Foldable.any (castNames oid . LoggedEvent.event) (TurnRegisters.events (GameState.turn gs))
         || Foldable.any (rollNames oid) (TurnRegisters.rollsThisTurn (GameState.turn gs))
         -- CR 807.4b: each parked Grand Melee turn's own, as the fields above.
         || Foldable.any (keyed . TurnRegisters.activatedThisTurn) parked
@@ -1013,7 +1013,7 @@ namedByRelation oid gs =
           )
         || Foldable.any (Foldable.any (Foldable.any (spentActivationNames oid . snd) . Map.keys) . Map.elems . TurnRegisters.activatedThisTurn) parked
         || Foldable.any (Foldable.any (activationNames oid) . TurnRegisters.activationsThisTurn) parked
-        || Foldable.any (Foldable.any (castTargetNames oid . LoggedEvent.event) . TurnRegisters.events) parked
+        || Foldable.any (Foldable.any (castNames oid . LoggedEvent.event) . TurnRegisters.events) parked
         || Foldable.any (Foldable.any (rollNames oid) . TurnRegisters.rollsThisTurn) parked
         || Foldable.any (Foldable.any (attackedLastTurnNames oid) . Game.attacksInOwnLastTurn gs) (GameState.seating gs)
         || Foldable.any (Foldable.any (declaredEarlierNames oid . LoggedEvent.event) . declaredBeforeThisTurn gs) (GameState.seating gs)
@@ -1111,11 +1111,13 @@ activationNames oid entry = case entry of
   PastActivation.MkPastActivation _activator source _ability _kind targets _loggedAt ->
     Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (source : targets)
 
--- Whether a CR 601.2i cast this turn names this object among its recorded
--- targets (SpellWasCast.targets), activationNames' twin.
-castTargetNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
-castTargetNames oid event = case event of
-  GameEvent.SpellCast cast -> Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (SpellWasCast.targets cast)
+-- Whether a CR 601.2i cast this turn names this object, among its recorded
+-- targets (SpellWasCast.targets) or as the producer of mana spent on it (CR
+-- 601.2h, SpellWasCast.manaSpent), activationNames' twin. The producer read is
+-- a regression fence: no card in data/cards/ asks it of a past cast.
+castNames :: ObjectId.ObjectId -> GameEvent.GameEvent -> Bool
+castNames oid event = case event of
+  GameEvent.SpellCast cast -> Foldable.any (\snapshot -> ObjectSnapshot.object snapshot == oid) (SpellWasCast.targets cast) || producedBy oid (SpellWasCast.manaSpent cast)
   _ -> False
 
 -- Whether a roll an ability made this turn (CR 706.1) names this object, as

@@ -1291,7 +1291,7 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
@@ -1303,7 +1303,12 @@ snapshotView viewOf context gs shape event = case event of
         -- CR 601.2b: the costs announced for it are the event's too, so Vine
         -- Gecko's "the first kicked spell" sees an earlier kicked cast
         -- (data/scenarios/vine-gecko-discounts-only-the-first-kicked-spell-each-turn.json).
-        castView = (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        --
+        -- CR 601.2h: so is the mana spent on it, so Rain of Riches' "the first
+        -- spell ... that mana from a Treasure was spent to cast" sees an earlier
+        -- Treasure-paid cast
+        -- (data/scenarios/rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json).
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: "that player becomes its controller", so the caster the event
           -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
@@ -2642,11 +2647,12 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       -- CR 716.2b / 721.2b / 723.2b: copiable values, which the snapshot carries.
       Filter.insetFrames = insetFramesOf snapshot,
       -- CR 400.7d's mana record is a field of an OBJECT, which a
-      -- ProjectedCharacteristics does not carry -- `designations` above, same
-      -- sentence -- so a past event reports none.
+      -- ProjectedCharacteristics does not carry; the SpellCast arm supplies it
+      -- off the event, as `castFrom`.
       Filter.manaSpentTagColors = Map.empty,
       -- The same field one question over -- `manaSpentTagColors` above, same sentence.
       Filter.manaSpent = Mana.MkMana [],
+      -- `tributePaid` above.
       Filter.manaSpentOnX = Mana.MkMana [],
       -- CR 602.1 / 605.1a off the snapshot, which is what it reads for `keywords`
       -- and `power` too -- so this answers what the object HAD at the event,

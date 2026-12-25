@@ -66,10 +66,12 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -5040,7 +5042,7 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- does not aim a quality at. CR 607.2a's "each of
 -- the exiled card's card types" likewise (Mirror Golem), whose pile only the
 -- granter's frame holds.
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
 grantedBy granter chosen colorless subtype cardType number chosenPlayer you already shared keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
@@ -5081,13 +5083,19 @@ grantedBy granter chosen colorless subtype cardType number chosenPlayer you alre
 -- Nemesis's as protection from that player (CR 702.1c); the scenario
 -- concerted-effort-shares-true-name-nemesis-s-protection-from-the-chosen-player
 -- proves it.
+--
+-- Unprinted: a granted Filter.HasChosenSubtype CandidateOwner is left as it
+-- stands. Parun.FilterPositionLintSpec's "CR 607.2d no card asks" lint keeps it
+-- out of card data.
+--
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number chosenPlayer keyword =
   let subtypeWritten criterion = case criterion of
-        Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading) subtype of
+        Filter.HasChosenSubtype ChoiceReading.CandidateOwner -> criterion
+        Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading (const False)) subtype of
           [written] -> Filter.HasSubtype written
           written -> Filter.Or (fmap Filter.HasSubtype written)
         Filter.And filters -> Filter.And (fmap subtypeWritten filters)
@@ -8546,7 +8554,7 @@ demonstrate =
           Nothing
           False
           ( Seq.fromList
-              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing demonstrateOpponent Nothing False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
+              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing demonstrateOpponent Nothing Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
                 copyBy (PlayerRef.InSlot demonstrateOpponent)
               ]
           )

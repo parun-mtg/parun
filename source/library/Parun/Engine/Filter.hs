@@ -48,6 +48,8 @@ import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.ChoiceReading as ChoiceReading
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
@@ -2197,7 +2199,7 @@ data Context = MkContext
     --
     -- Vacuously False everywhere else, sourceChosenColors's posture, and fenced by
     -- the same lint's subtype twin.
-    sourceChosenSubtype :: Maybe (NonEmpty.NonEmpty Subtype.Subtype),
+    sourceChosenSubtype :: Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype),
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors above is, and Nothing
     -- everywhere else, so the atom is vacuously False there.
@@ -2543,7 +2545,7 @@ readsUndefinedChoice :: Context -> Filter.Filter keyword -> Bool
 readsUndefinedChoice context predicate = case predicate of
   Filter.HasChosenName _ -> Map.null (sourceChosenNames context)
   Filter.HasChosenColor _ | Set.null (sourceChosenColors context) -> True
-  Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading (const True)) (sourceChosenSubtype context))
   Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
@@ -3549,7 +3551,9 @@ matches context view predicate = case predicate of
   -- wearing is what CR 607.2d's link is compared against. A source that has
   -- chosen none matches nothing, so "isn't of the chosen type" spares nothing
   -- (docs/decisions/a-lent-callous-oppressor-ability-spares-no-creature-type.md).
-  Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  -- CandidateOwner reads only what the candidate's owner chose, HasChosenName's
+  -- reading above.
+  Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading (\pid -> owner view == Just pid)) (sourceChosenSubtype context))
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
   Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
@@ -4317,12 +4321,13 @@ bakeRelations related predicate = case predicate of
 -- and its reason for not entering a keyword.
 --
 -- Unprinted: an anchored HasChosenColor in a stored class, which no Filter atom
--- could bake it to, or a HasChosenCardType there; each is left reading the
--- source.
+-- could bake it to, a HasChosenCardType there, or a HasChosenSubtype
+-- CandidateOwner; each is left reading the source.
 bakeChosen :: Context -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeChosen context predicate = case predicate of
   Filter.HasChosenColor Nothing -> Filter.Or (fmap Filter.HasColor (Set.toList (sourceChosenColors context)))
-  Filter.HasChosenSubtype reading -> Filter.Or (fmap Filter.HasSubtype (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context)))
+  Filter.HasChosenSubtype ChoiceReading.CandidateOwner -> predicate
+  Filter.HasChosenSubtype reading -> Filter.Or (fmap Filter.HasSubtype (foldMap (ChoiceOrdinal.chosenBy reading (const False)) (sourceChosenSubtype context)))
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeChosen context)) predicate)
 
 -- CR 601.2h / 609.7b: every Shares Color SpentMana named outright as the

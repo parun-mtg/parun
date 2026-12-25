@@ -28,7 +28,7 @@ codec =
       <*> Fields.defaulted "who" Nothing (Common.maybe (Filter.codec Keyword.codec)) ChoosePlayer.who
       <*> Fields.required "slot" SlotName.codec ChoosePlayer.slot
       <*> Fields.defaulted "excluding" Nothing (Common.maybe SlotName.codec) ChoosePlayer.excluding
-      <*> Fields.defaulted "attaching" False Common.boolean ChoosePlayer.attaching
+      <*> Fields.defaulted "attaching" Nothing (Common.maybe SlotName.codec) ChoosePlayer.attaching
       <*> Fields.defaulted "linked" False Common.boolean ChoosePlayer.linked
       <*> Fields.defaulted "secret" False Common.boolean ChoosePlayer.secret
       <*> Fields.defaulted "chooser" (PlayerRef.Type.Relative PlayerRelation.You) PlayerRef.codec ChoosePlayer.chooser

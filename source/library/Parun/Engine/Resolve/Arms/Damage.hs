@@ -610,7 +610,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.retention = retention,
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
-            ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
+            ManaUnit.spendTrigger = Production.spendTriggerOf (Just resolving) legal (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
             ManaUnit.sourceChoices = Production.sourceChoicesOf restriction (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.sourceLastExiled = Production.lastExiledWith restriction (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.producer = Production.producerOf sourceHere source gs0,
@@ -1614,10 +1614,12 @@ playSubgame runSubgame resolving slot = do
 -- each member never repeats one. Proved by the scenario
 -- dack-fayden-helping-hand-gives-each-creature-to-a-different-opponent.
 --
--- An `attaching` choice offers only players the source could become attached
--- to (CR 701.3a, 608.2d), so Curse of Leeches is never put onto a player it
--- cannot enchant. Proved by the scenario
--- curse-of-leeches-is-not-offered-a-player-with-protection-from-its-controller.
+-- An `attaching` choice offers only players the objects that slot names could
+-- become attached to (CR 701.3a, 608.2d), so Curse of Leeches is never put onto
+-- a player it cannot enchant, nor is an Aura The Unluckiest Planeswalker moves.
+-- Proved by the scenarios
+-- curse-of-leeches-is-not-offered-a-player-with-protection-from-its-controller
+-- and the-unluckiest-planeswalker-offers-each-aura-only-opponents-it-can-enchant.
 --
 -- A `linked` choice is also written to the source as "the chosen player"
 -- (CR 607.2d), under the acquisition its abilities read, replacing an earlier
@@ -1645,7 +1647,8 @@ choosePlayer resolving source controller legal choice = do
   gs <- State.get
   let slot = ChoosePlayer.slot choice
       excluded = foldMap (\name -> Map.findWithDefault Set.empty name (Binding.slotPlayers (Slots.slotBindings resolving gs))) (ChoosePlayer.excluding choice)
-      hosts pid = not (ChoosePlayer.attaching choice) || Attach.canHostPlayer source pid gs
+      attached = foldMap (Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (ChoosePlayer.attaching choice)
+      hosts pid = Foldable.all (\mover -> Attach.canHostPlayer mover pid gs) attached
       -- CR 109.5: the scope's "you", one seat; naming nobody or several offers nobody (CR 101.3).
       perspective = case ChoosePlayer.perspective choice of
         PlayerRef.Relative PlayerRelation.You -> Just controller

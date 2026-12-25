@@ -182,6 +182,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LifeDirection as LifeDirection
 import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.LookAt as LookAt
+import qualified Parun.Types.LoyaltyGrant as LoyaltyGrant
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaCostSource as ManaCostSource
@@ -1259,6 +1260,9 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- (namedGrantedActivationCriteria) must name an activated ability the SAME
   -- static ability grants, since both land on the grantee (CR 613.1f): The
   -- Dominion Bracelet's "This ability costs {X} less to activate".
+  --
+  -- LoyaltyGrant.ability is another (namedLoyaltyGrants), and must name an
+  -- ACTIVATED ability: a grant naming anything else covers nothing.
   --
   -- A removal may name any carrier, the rule and player abilities CR 116.2d's
   -- ignore names included (Synthetic Grounded Sentry, Synthetic Hushed Warden),
@@ -2338,7 +2342,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> effect
         respellMode mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap respell (Clause.effects clause)}) (Mode.clauses mode)}
         respellAbility ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (TriggeredAbility.modal ability))}}
-        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
+        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
     Spec.assertBool s (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
     Spec.assertBool s (Foldable.any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
     Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"
@@ -3411,7 +3415,7 @@ abilityNameOffends surveyed =
   let face = CardSpec.surveyedFace surveyed
       removed = namedRemovals surveyed
       declared = Set.union (declaredAbilityNames face) (declaredIgnorableAbilityNames face)
-      activatedOnly = Set.union (namedExileReferences surveyed) (namedActivationCriteria face)
+      activatedOnly = Set.unions [namedExileReferences surveyed, namedActivationCriteria face, namedLoyaltyGrants face]
       targetedSlots = namedTargetedReferences surveyed
       targeted = Set.map fst targetedSlots
       declaresTarget (name, slot) = Foldable.any (\t -> TriggeredAbility.name t == Just name && Map.member slot (Modal.allTargetSlots (TriggeredAbility.modal t))) (Face.triggeredAbilities face)
@@ -3478,6 +3482,11 @@ namedActivationCriteria face =
           Just name <- [ActivationCriteria.whichAbility (ActivationsThisTurn.criteria tally)]
           pure name
     )
+
+-- Every AbilityName a loyalty grant of the face covers: Comet, Stellar Pup's
+-- "you may activate Comet's loyalty ability two more times".
+namedLoyaltyGrants :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
+namedLoyaltyGrants = Set.fromList . Maybe.mapMaybe LoyaltyGrant.ability . CardSpec.cardLoyaltyGrants
 
 -- Every AbilityName a face's CR 607.2a references name: the exiling ability
 -- each OfAbility pile reads, wherever one is written. Parun.CardSpec.cardFilters

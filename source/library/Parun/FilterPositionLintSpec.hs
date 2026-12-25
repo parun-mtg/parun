@@ -1938,11 +1938,11 @@ bareColor k = case k of
   _ -> False
 
 -- grantedChosen's subtype atom: a landwalk criterion or a protection
--- quality, bare or a conjunct.
+-- quality, bare or a conjunct. The candidate's owner's choice is never baked.
 bareSubtype :: Keyword.Keyword -> Bool
 bareSubtype k =
   let baked criterion = case criterion of
-        Filter.Type.HasChosenSubtype _ -> True
+        Filter.Type.HasChosenSubtype reading -> reading /= ChoiceReading.CandidateOwner
         Filter.Type.And filters -> Foldable.any baked filters
         _ -> False
    in case k of
@@ -4060,7 +4060,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Hateful Eidolon", 1), -- its draw amount
         ("Curse of Misfortunes", 1), -- its search's filter, at AnyPermanent
         ("Witchbane Orb", 1), -- its Destroy's EachMatching
-        ("Lynde, Cheerful Tormentor", 1) -- its BindObjects' EachMatching
+        ("Lynde, Cheerful Tormentor", 1), -- its BindObjects' EachMatching
+        ("The Unluckiest Planeswalker", 1) -- its ForEach's EachMatching
       ]
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.IsAttachedTo (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "from")))
@@ -4301,6 +4302,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Islands: Vedalken Shackles.
     -- Less than, against power, in a spell's slot counting your graveyard:
     -- Temporary Insanity.
+    -- At most, against the mana value, in an attack trigger's slot counting the
+    -- opponents attacked: Custodi Soulcaller.
     --
     -- Less than, against a count of +1/+1 counters (Filter.HasCounters), on an
     -- ACTIVATED ability whose X CR 602.2b announces: Figure of Destiny Avatar.
@@ -4344,6 +4347,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Fabrication Foundry", 1),
         ("Sundering Archaic", 1),
         ("Astelli Reclaimer", 1),
+        ("Custodi Soulcaller", 1),
         ("Squirming Emergence", 1),
         ("Lay Down Arms", 1),
         ("Drown in the Loch", 2),
@@ -4521,6 +4525,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Juxtapose", 2),
             ("Kraven the Hunter", 1), -- a Leaves trigger
             ("Myrkul's Edict", 1),
+            ("Padishah Emperor Shaddam IV", 1), -- a target slot
             ("Papalymo Totolymo", 1),
             ("Penregon Besieged", 1),
             ("Porphyry Nodes", 1),
@@ -4616,7 +4621,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
     assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation naming a sibling in a target slot.
@@ -4674,7 +4679,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 110.2 no card asks HeldByMatching outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any heldByMatchingOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Sheltering Prayers", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" heldByMatchingCounts [("Admiral Beckett Brass", 1), ("Land Equilibrium", 1), ("Myth Unbound", 1), ("Sheltering Prayers", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -7432,6 +7437,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
         buriedGrant = (S.combinedFace emissary) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap bury (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace emissary))}
     Spec.assertEqWith s "a buried granted card-type quality is rejected" (hasChosenCardTypeCounts (CardSpec.survey buriedGrant)) (1, 1)
+    -- Nor is a granted quality reading the candidate's owner's choice.
+    riders <- S.printingOf s registry "Riders of Gavony"
+    let owners filter_ = case filter_ of
+          Filter.Type.HasChosenSubtype _ -> Filter.Type.HasChosenSubtype ChoiceReading.CandidateOwner
+          Filter.Type.And filters -> Filter.Type.And (fmap owners filters)
+          other -> other
+        ownersIn m = case m of
+          Modification.GainKeyword (Keyword.Protection protection) -> Modification.GainKeyword (Keyword.Protection protection {Protection.quality = owners (Protection.quality protection)})
+          other -> other
+        ownersGrant = (S.combinedFace riders) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap ownersIn (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace riders))}
+    Spec.assertEqWith s "a granted quality of the chosen type is baked, of the owner's chosen type rejected" (fmap (hasChosenSubtypeCounts . CardSpec.survey) [S.combinedFace riders, ownersGrant]) [(1, 0), (0, 1)]
   -- A colorless pick is baked only into a granted protection or hexproof
   -- quality (Parun.Engine.Keyword.withChoices); Parun.Engine.Event's
   -- chooseQuality names the readers that cannot see it.

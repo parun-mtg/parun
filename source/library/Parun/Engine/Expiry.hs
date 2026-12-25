@@ -81,6 +81,8 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.IgnoredAbility as IgnoredAbility
+import qualified Parun.Types.Mana as Mana
+import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.NextStepOf as NextStepOf
 import qualified Parun.Types.NextWindow as NextWindow
 import qualified Parun.Types.NextWindowOf as NextWindowOf
@@ -97,6 +99,7 @@ import qualified Parun.Types.PreventionRider as PreventionRider
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Snapshots as Snapshots
+import qualified Parun.Types.SpendTrigger as SpendTrigger
 import qualified Parun.Types.StepBegan as StepBegan
 import qualified Parun.Types.StepEdge as StepEdge
 import qualified Parun.Types.StepOccurrence as StepOccurrence
@@ -857,7 +860,10 @@ settleUnbegun resolution gs =
         else (True, restored {GameState.snapshots = (GameState.snapshots restored) {Snapshots.unbegunRows = kept}})
 
 -- `gs` holding only the rows `keep` names: every row without an expiry, and
--- every other stored row and play permission, dropped.
+-- every other stored row and play permission, dropped, with all mana.
+--
+-- Unprinted: a spend trigger (ManaUnit.spendTrigger) whose duration has not
+-- begun would need its mana kept here.
 onlyWhere :: (ObjectId.ObjectId -> Expiry.Expiry -> Bool) -> GameState.GameState -> GameState.GameState
 onlyWhere keep gs =
   let row :: StoredKind.StoredKind r -> r -> Maybe r
@@ -867,7 +873,8 @@ onlyWhere keep gs =
       permission p = keep (ExilePlayPermission.source p) (ExilePlayPermission.expiry p)
    in gs
         { GameState.stored = Identity.runIdentity (Stored.traverseRows (\kind -> Identity.Identity . row kind) (GameState.stored gs)),
-          GameState.objects = fmap (\o -> o {Object.playPermissions = filter permission (Object.playPermissions o)}) (GameState.objects gs)
+          GameState.objects = fmap (\o -> o {Object.playPermissions = filter permission (Object.playPermissions o)}) (GameState.objects gs),
+          GameState.manaPool = Map.empty
         }
 
 -- `into` with `from`'s stored rows after its own, and each of its objects with
@@ -1054,14 +1061,23 @@ windowReached gs afterObjectTurn =
 -- source and expiry and answers the expiry the row keeps, or Nothing to end it.
 --
 -- A row ended is DROPPED from its list, an object's play permissions (CR
--- 601.3, Object.playPermissions) included.
+-- 601.3, Object.playPermissions) included. Unspent mana is walked for the
+-- delayed ability it carries (CR 603.7b, ManaUnit.spendTrigger), and only that
+-- goes: the mana stays (CR 106.4). Proved by the scenario
+-- the-unluckiest-planeswalker-s-mana-kept-past-the-turn-makes-no-gremlin.
 traverseExpiries :: (Applicative f) => (ObjectId.ObjectId -> Expiry.Expiry -> f (Maybe Expiry.Expiry)) -> GameState.GameState -> f GameState.GameState
 traverseExpiries edit gs =
   let permission p = fmap (fmap (\e -> p {ExilePlayPermission.expiry = e})) (edit (ExilePlayPermission.source p) (ExilePlayPermission.expiry p))
       object o = fmap (\kept -> o {Object.playPermissions = Maybe.catMaybes kept}) (traverse permission (Object.playPermissions o))
-   in (\stored objects -> gs {GameState.stored = stored, GameState.objects = objects})
+      spend trigger = case SpendTrigger.expiry trigger of
+        Nothing -> pure (Just trigger)
+        Just e -> fmap (fmap (\e' -> trigger {SpendTrigger.expiry = Just e'})) (edit (SpendTrigger.source trigger) e)
+      unit u = maybe (pure u) (fmap (\kept -> u {ManaUnit.spendTrigger = kept}) . spend) (ManaUnit.spendTrigger u)
+      pool = fmap Mana.MkMana . traverse unit . Mana.unwrap
+   in (\stored objects manaPool -> gs {GameState.stored = stored, GameState.objects = objects, GameState.manaPool = manaPool})
         <$> Stored.traverseRows (rowExpiry edit) (GameState.stored gs)
         <*> traverse object (GameState.objects gs)
+        <*> traverse pool (GameState.manaPool gs)
 
 -- One stored row under traverseExpiries' edit: the row kept under the expiry
 -- `edit` answers, or ended.

@@ -2,6 +2,7 @@
 
 module Parun.Types.LoyaltyGrant where
 
+import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LoyaltyClause as LoyaltyClause
@@ -12,6 +13,10 @@ data LoyaltyGrant = MkLoyaltyGrant
   { relaxes :: LoyaltyClause.LoyaltyClause,
     -- | Which permanents, asked from the effect's source, so `IsSource` is "her
     -- loyalty abilities".
-    permanents :: Filter.Filter Keyword.Keyword
+    permanents :: Filter.Filter Keyword.Keyword,
+    -- | Only the ability of this Parun.Types.ActivatedAbility.name, read as the
+    -- granting ability means it (CR 607.5); Nothing is every loyalty ability
+    -- (Comet, Stellar Pup's ruling). Read beside OncePerTurn alone.
+    ability :: Maybe AbilityName.AbilityName
   }
   deriving (Eq, Ord, Show)

@@ -42,7 +42,7 @@
                   {
                     "type": "ChoosePlayer",
                     "value": {
-                      "attaching": true,
+                      "attaching": "self",
                       "scope": {
                         "type": "AnyPlayer"
                       },
