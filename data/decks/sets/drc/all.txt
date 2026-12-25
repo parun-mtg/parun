@@ -1,0 +1,163 @@
+1 Academy Ruins
+1 Accursed Duneyard
+1 Adaptive Omnitool
+1 Adarkar Wastes
+1 Aether Hub
+1 Aetherflux Conduit
+1 Aetheric Amplifier
+1 Aethersquall Ancient
+1 Aethertide Whale
+1 Aetherwind Basker
+1 Aetherworks Marvel
+1 Angel of Sanctions
+1 Arcane Denial
+1 Arcane Sanctum
+1 Arcane Signet
+1 Archfiend of Ifnir
+1 Architect of the Untamed
+1 Ash Barrens
+1 Attune with Aether
+1 Bespoke Battlewagon
+1 Binding Mummy
+1 Blasphemous Act
+1 Bontu's Monument
+1 Bootleggers' Stash
+1 Cast Out
+1 Caves of Koilos
+1 Cemetery Reaper
+1 Chain Reaction
+1 Champion of Wits
+1 Chaos Warp
+1 Chromatic Lantern
+1 Combustible Gearhulk
+1 Command Tower
+1 Commander's Sphere
+1 Commence the Endgame
+1 Confiscation Coup
+1 Conjurer's Closet
+1 Corpse Augur
+1 Corpse Knight
+1 Crowded Crypt
+1 Cryptbreaker
+1 Cultivator's Caravan
+1 Damn
+1 Decoction Module
+1 Desert of the Glorified
+1 Desert of the Mindful
+1 Desert of the True
+1 Despark
+1 Dimir Signet
+1 Disallow
+1 Dread Summons
+1 Dreadhorde Invasion
+1 Drowned Catacomb
+1 Druid of Purification
+1 Duplicant
+1 Dusk // Dawn
+1 Elder Gargaroth
+1 Era of Innovation
+1 Eternal Skylord
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explosive Vegetation
+1 Fetid Pools
+1 Fleshbag Marauder
+1 Forgotten Creation
+1 Frontier Bivouac
+1 Frostboil Snarl
+1 Gate to the Afterlife
+1 Gempalm Polluter
+1 Glacial Fortress
+1 Gleaming Overseer
+1 Glimmer of Genius
+1 God-Eternal Oketra
+1 God-Pharaoh's Gift
+1 Grave Titan
+1 Gravecrawler
+1 Hashaton, Scarab's Fist
+1 Hinterland Harbor
+1 Irrigated Farmland
+1 Isolated Chapel
+1 Karplusan Forest
+1 Lazotep Chancellor
+1 Lightning Greaves
+1 Lightning Runner
+1 Liliana, Death's Majesty
+1 Lord of the Accursed
+1 Lost Monarch of Ifnir
+1 Loyal Apprentice
+1 Maskwood Nexus
+1 Midnight Clock
+1 Midnight Reaper
+1 Murderous Rider // Swift End
+1 Never // Return
+1 Nissa, Worldsoul Speaker
+1 On Wings of Gold
+1 One with the Machine
+1 Ornithopter of Paradise
+1 Orzhov Basilica
+1 Orzhov Signet
+1 Overflowing Basin
+1 Panharmonicon
+1 Path of Ancestry
+1 Peema Aether-Seer
+1 Peema Trailblazer
+1 Pia Nalaar, Chief Mechanic
+1 Pia and Kiran Nalaar
+1 Plague Belcher
+1 Prairie Stream
+1 Priest of the Crossing
+1 Prophet of the Scarab
+1 Pull from Tomorrow
+1 Rampaging Aetherhood
+1 Reality Shift
+1 Reckless Fireweaver
+1 Renewed Solidarity
+1 Retrofitter Foundry
+1 Rhet-Tomb Mystic
+1 Rogue Refiner
+1 Rootbound Crag
+1 Rot Hulk
+1 Saheeli, Radiant Creator
+1 Saheeli, Sublime Artificer
+1 Sai, Master Thopterist
+1 Servant of the Conduit
+1 Sheltered Thicket
+1 Shivan Reef
+1 Slagwoods Bridge
+1 Sol Ring
+1 Solar Transformer
+1 Solemn Simulacrum
+1 Soul-Guide Lantern
+1 Spire of Industry
+1 Stridehangar Automaton
+1 Sulfur Falls
+1 Sunken Hollow
+1 Swords to Plowshares
+1 Talisman of Curiosity
+1 Talisman of Dominance
+1 Talisman of Hierarchy
+1 Tanglepool Bridge
+1 Temmet, Naktamun's Will
+1 Temple of Deceit
+1 Temple of Epiphany
+1 Temple of Silence
+1 Terramorphic Expanse
+1 Territorial Aetherkite
+1 The Scarab God
+1 Thopter Spy Network
+1 Timeless Dragon
+1 Treasure Vault
+1 Triplicate Titan
+1 Twisted Abomination
+1 Undead Augur
+1 Underground River
+1 Unholy Grotto
+1 Vineglimmer Snarl
+1 Vizier of Many Faces
+1 Wayward Servant
+1 Whirler Rogue
+1 Whirler Virtuoso
+1 Wizened Mentor
+1 Yavimaya Coast
+1 Zombie Master

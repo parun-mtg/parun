@@ -1,0 +1,373 @@
+1 Abrade
+1 Access Tunnel
+1 Adaptive Training Post
+1 Adarkar Wastes
+1 Adeline, Resplendent Cathar
+1 Afterlife from the Loam
+1 Ainok Strike Leader
+1 Aligned Heart
+1 Amphin Mutineer
+1 Ancestral Vision
+1 Angel of Invention
+1 Anguished Unmaking
+1 Arasta of the Endless Web
+1 Arbor Adherent
+1 Arboreal Grazer
+1 Arcane Signet
+1 Archmage Emeritus
+1 Aron, Benalia's Ruin
+1 Ash Barrens
+1 Assault Formation
+1 Atarka, World Render
+1 Atsushi, the Blazing Sky
+1 Avenger of Zendikar
+1 Axebane Guardian
+1 Azorius Signet
+1 Baldin, Century Herdmaster
+1 Baral and Kari Zev
+1 Baral's Expertise
+1 Bastion of Remembrance
+1 Battlefield Forge
+1 Beast Within
+1 Become the Avalanche
+1 Beetleback Chief
+1 Behind the Scenes
+1 Betor, Ancestor's Voice
+1 Big Score
+1 Bitter Triumph
+1 Blade of Selves
+1 Blasphemous Act
+1 Blight Pile
+1 Bojuka Bog
+1 Bone Devourer
+1 Boros Signet
+1 Bountiful Landscape
+1 Broodcaller Scourge
+1 Caldera Pyremaw
+1 Canopy Gargantuan
+1 Canopy Vista
+1 Canyon Slough
+1 Carven Caryatid
+1 Cascade Bluffs
+1 Castle Ardenvale
+1 Castle Embereth
+1 Casualties of War
+1 Caves of Koilos
+1 Cephalid Coliseum
+1 Chaos Warp
+1 Chittering Witch
+1 Cinder Glade
+1 Clifftop Retreat
+1 Colfenor's Urn
+1 Colossal Grave-Reaver
+1 Command Beacon
+1 Command Tower
+1 Commander's Insignia
+1 Compulsive Research
+1 Conduit of Worlds
+1 Consider
+1 Consuming Aberration
+1 Contaminated Aquifer
+1 Crashing Drawbridge
+1 Crawling Sensation
+1 Crypt of Agadeem
+1 Cultivate
+1 Curse of Opulence
+1 Curse of the Swine
+1 Darkwater Catacombs
+1 Dauthi Voidwalker
+1 Deadly Dispute
+1 Deceptive Frostkite
+1 Deceptive Landscape
+1 Deep Analysis
+1 Despark
+1 Disciple of Bolas
+1 Dismantling Wave
+1 Divine Visitation
+1 Diviner of Mist
+1 Draconic Lore
+1 Dragon Tempest
+1 Dragon's Hoard
+1 Dragonlord Atarka
+1 Dragonlord Dromoka
+1 Dragonlord's Servant
+1 Dragonmaster Outcast
+1 Dragonskull Summit
+1 Dreamroot Cascade
+1 Drownyard Temple
+1 Electrodominance
+1 Elemental Bond
+1 Eliminate the Competition
+1 Elsha, Threefold Master
+1 Emeria Angel
+1 Eshki, Temur's Roar
+1 Exotic Orchard
+1 Expansion // Explosion
+1 Expel the Interlopers
+1 Expressive Iteration
+1 Faeburrow Elder
+1 Faithless Looting
+1 Farseek
+1 Feed the Swarm
+1 Fellwar Stone
+1 Felothar the Steadfast
+1 Ferrous Lake
+1 Fetid Heath
+1 Fetid Pools
+1 Flooded Grove
+1 Floral Evoker
+1 Forbidden Alchemy
+1 Foreboding Landscape
+1 Fortified Village
+1 Frantic Search
+1 Frontier Siege
+1 Gadrak, the Crown-Scourge
+1 Ghostly Prison
+1 Gix, Yawgmoth Praetor
+1 Glacial Fortress
+1 Glorybringer
+1 Goblin Electromancer
+1 Goldlust Triad
+1 Goldnight Commander
+1 Golgari Rot Farm
+1 Grand Crescendo
+1 Grapple with the Past
+1 Gravecrawler
+1 Grenzo, Havoc Raiser
+1 Grisly Salvage
+1 Guttersnipe
+1 Hammerhead Tyrant
+1 Harbinger of the Hunt
+1 Harrow
+1 Haughty Djinn
+1 Haunted Mire
+1 Haven of the Spirit Dragon
+1 Hedron Crab
+1 Hellkite Courser
+1 Hero of Bladehold
+1 Hinterland Harbor
+1 Hornet Nest
+1 Hour of Reckoning
+1 Idol of Oblivion
+1 Ikra Shidiqi, the Usurper
+1 Indomitable Ancients
+1 Indulging Patrician
+1 Infantry Shield
+1 Infernal Grasp
+1 Ironwill Forger
+1 Irrigated Farmland
+1 Isolated Chapel
+1 Izzet Signet
+1 Jaddi Offshoot
+1 Jarad, Golgari Lich Lord
+1 Jaws of Defeat
+1 Junji, the Midnight Sky
+1 Karplusan Forest
+1 Kaya, Geist Hunter
+1 Keiga, the Tide Star
+1 Kessig Wolf Run
+1 Kodama's Reach
+1 Kotis, Sibsig Champion
+1 Lathliss, Dragon Queen
+1 Legion Loyalty
+1 Legion Warboss
+1 Lethal Scheme
+1 Leyline Tyrant
+1 Lier, Disciple of the Drowned
+1 Life from the Loam
+1 Lightning Greaves
+1 Lingering Souls
+1 Living Death
+1 Llanowar Wastes
+1 Lord of Extinction
+1 Lord of the Forsaken
+1 Loyal Apprentice
+1 Magma Opus
+1 Mana Geyser
+1 Manaform Hellkite
+1 Mangara, the Diplomat
+1 Memorial to Folly
+1 Meren of Clan Nel Toth
+1 Migration Path
+1 Millikin
+1 Mindblade Render
+1 Monastery Mentor
+1 Morbid Opportunist
+1 Mossfire Valley
+1 Mosswort Bridge
+1 Multani, Yavimaya's Avatar
+1 Myr Battlesphere
+1 Myriad Landscape
+1 Narset's Reversal
+1 Necromantic Selection
+1 Necropolis Fiend
+1 Neriv, Crackling Vanguard
+1 Nesting Dragon
+1 Nogi, Draco-Zealot
+1 Noxious Gearhulk
+1 Nyx Weaver
+1 Nyx-Fleece Ram
+1 Ob Nixilis, the Fallen
+1 Ogre Battledriver
+1 Ophiomancer
+1 Opportunistic Dragon
+1 Opt
+1 Orzhov Signet
+1 Overgrown Battlement
+1 Overgrown Farmland
+1 Parapet Thrasher
+1 Path of Ancestry
+1 Perilous Landscape
+1 Phyrexian Reclamation
+1 Ponder
+1 Pongify
+1 Prairie Stream
+1 Preordain
+1 Prismari Command
+1 Protector of the Wastes
+1 Putrefy
+1 Radiant Grove
+1 Rampant Growth
+1 Rampart Architect
+1 Rapacious Dragon
+1 Rapid Hybridization
+1 Reality Shift
+1 Reassembling Skeleton
+1 Redoubled Stormsinger
+1 Reflections of Littjara
+1 Release the Dogs
+1 Reliquary Tower
+1 Reunion of the House
+1 Rhox Faithmender
+1 Rite of Replication
+1 River Kelpie
+1 Rockfall Vale
+1 Rootbound Crag
+1 Rugged Prairie
+1 Sakura-Tribe Elder
+1 Sarkhan, Soul Aflame
+1 Satyr Wayfinder
+1 Scourge of the Throne
+1 Seedborn Muse
+1 Selesnya Signet
+1 Selfless Spirit
+1 Selvala's Stampede
+1 Shadow Summoning
+1 Shadrix Silverquill
+1 Shalai, Voice of Plenty
+1 Shattered Landscape
+1 Shattered Sanctum
+1 Sheltered Thicket
+1 Shigeki, Jukai Visionary
+1 Shiko and Narset, Unified
+1 Shiny Impetus
+1 Shivan Reef
+1 Sidar Kondo of Jamuraa
+1 Siege-Gang Commander
+1 Skarrgan Hellkite
+1 Skull Prophet
+1 Skullclamp
+1 Skycloud Expanse
+1 Slaughter the Strong
+1 Smoldering Marsh
+1 Sol Ring
+1 Solemn Simulacrum
+1 Spit Flame
+1 Springbloom Druid
+1 Staff of Compleation
+1 Steel Hellkite
+1 Steward of the Harvest
+1 Stitcher's Supplier
+1 Storm's Wrath
+1 Storm-Kiln Artist
+1 Stormbreath Dragon
+1 Stroke of Midnight
+1 Sublime Epiphany
+1 Sulfur Falls
+1 Sun Titan
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Sunpetal Grove
+1 Swiftfoot Boots
+1 Swords to Plowshares
+1 Sylvan Caryatid
+1 Talisman of Conviction
+1 Talisman of Creativity
+1 Talisman of Hierarchy
+1 Talisman of Impulse
+1 Talisman of Progress
+1 Tasigur, the Golden Fang
+1 Taurean Mauler
+1 Tear Asunder
+1 Tempest Technique
+1 Temple of Abandon
+1 Temple of Enlightenment
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Mystery
+1 Temple of Plenty
+1 Temple of Silence
+1 Temple of Triumph
+1 Temple of the Dragon Queen
+1 Tempt with Vengeance
+1 Temur Ascendancy
+1 Terramorphic Expanse
+1 Territorial Hellkite
+1 Teval's Judgment
+1 Teval, the Balanced Scale
+1 Thalisse, Reverent Medium
+1 Think Twice
+1 Third Path Iconoclast
+1 Thunderbreak Regent
+1 Thundermane Dragon
+1 Time Wipe
+1 Timeless Witness
+1 Tip the Scales
+1 Tocasia's Welcome
+1 Tower Defense
+1 Towering Titan
+1 Transcendent Dragon
+1 Transforming Flourish
+1 Treasure Cruise
+1 Tree of Redemption
+1 Twilight Drover
+1 Twilight Mire
+1 Ureni of the Unwritten
+1 Vanquish the Horde
+1 Vault of the Archangel
+1 Velomachus Lorehold
+1 Vengeful Ancestor
+1 Verix Bladewing
+1 Veyran, Voice of Duality
+1 Victimize
+1 Viscera Seer
+1 Voracious Bibliophile
+1 Wakestone Gargoyle
+1 Walking Bulwark
+1 Wall of Blossoms
+1 Wall of Limbs
+1 Wall of Omens
+1 Wall of Reverence
+1 Wall of Roots
+1 Wayfarer's Bauble
+1 Weathered Sentinels
+1 Welcome the Dead
+1 Welcoming Vampire
+1 Whirlwind of Thought
+1 Will of the Abzan
+1 Will of the Jeskai
+1 Will of the Mardu
+1 Will of the Sultai
+1 Will of the Temur
+1 Windbrisk Heights
+1 Wingmantle Chaplain
+1 Within Range
+1 Woe Strider
+1 Wonder
+1 Woodland Cemetery
+1 Yahenni, Undying Partisan
+1 Yavimaya Coast
+1 Young Pyromancer
+1 Zenith Festival
+1 Zetalpa, Primal Dawn
+1 Zurgo Stormrender
