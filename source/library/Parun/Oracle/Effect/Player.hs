@@ -366,6 +366,18 @@ dealDamage context d
           n <- Target.amount amount
           let text = Text.pack "If that Equipment was attached to a creature, " <> Target.wording source <> Text.pack " deals " <> n <> Text.pack " damage to that creature"
           [Predicate.MkPredicate Nothing text [] (Target.names a) Nothing False]
+        -- "For each player, ... damage to that player and each creature that
+        -- player controls equal to ..." (Incite Rebellion): one count, read
+        -- for each recipient's controller.
+        [DamagePart.MkDamagePart (ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative PlayerRelation.AnyPlayer) Nothing Nothing)) q, DamagePart.MkDamagePart creatures@(ObjectRef.EachMatching _) q']
+          | q == q' -> do
+              ref <- Target.object context Target.Each creatures
+              Monad.guard (Target.wording ref == Text.pack "each creature")
+              a <- Target.amounts measured q
+              Target.EqualTo e <- [Target.reading a]
+              Monad.guard (Text.isSuffixOf (Text.pack " they control") e)
+              let text = Text.pack "For each player, " <> Target.wording source <> Text.pack " deals damage to that player and each creature that player controls equal to " <> e
+              [Predicate.MkPredicate Nothing text [] (Target.names a) Nothing False]
         parts -> do
           let shared = Foldable.all (groupable . DamagePart.ref) parts
               groups
