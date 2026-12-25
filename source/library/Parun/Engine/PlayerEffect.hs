@@ -664,11 +664,11 @@ applyingGiven printed pid gs =
 
 -- A printed row's source: its choices are read off the object live (CR 611.3a).
 liveSource :: Maybe ObjectId.ObjectId -> RowSource.RowSource
-liveSource source = RowSource.MkRowSource source Nothing Nothing Map.empty Nothing
+liveSource source = RowSource.MkRowSource source Nothing Nothing Map.empty Nothing Nothing
 
 -- A stored row's source, carrying the choices baked as it began (CR 608.2h).
 storedSource :: ActivePlayerEffect.ActivePlayerEffect -> RowSource.RowSource
-storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source active)) (Just (ActivePlayerEffect.choices active)) (ActivePlayerEffect.ability active) (ActivePlayerEffect.slots active) (Just (ActivePlayerEffect.controller active))
+storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source active)) (Just (ActivePlayerEffect.choices active)) (ActivePlayerEffect.ability active) (ActivePlayerEffect.slots active) (Just (ActivePlayerEffect.controller active)) (Just (ActivePlayerEffect.began active))
 
 -- CR 601.2i: how many spells matching `criterion` this player has cast this
 -- turn, each judged as it was cast (CR 608.2i). The whole log is exactly "this
@@ -2992,13 +2992,15 @@ keywordRiderGrantsGiven effects stamp srcId gs =
 -- loyalty abilities of `srcId`, one per grant -- The Wandering Emperor's window,
 -- each The Chain Veil resolution a row of its own. The criterion is asked of the
 -- permanent, from the effect's source, so `IsSource` is "her loyalty
--- abilities".
-loyaltyGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [LoyaltyClause.LoyaltyClause]
+-- abilities". Each comes with the row it is from and the one ability it covers,
+-- if it names one, as the ability that made the row means the name
+-- (Binding.nameAsRead).
+loyaltyGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, Maybe AbilityName.AbilityName, LoyaltyClause.LoyaltyClause)]
 loyaltyGrants pid srcId gs =
   do
     (source, PlayerEffect.LoyaltyGrant grant) <- applying pid gs
     Monad.guard (matchesObjectFrom source (LoyaltyGrant.permanents grant) srcId gs)
-    pure (LoyaltyGrant.relaxes grant)
+    pure (source, fmap (Binding.nameAsRead (RowSource.ability source)) (LoyaltyGrant.ability grant), LoyaltyGrant.relaxes grant)
 
 -- CR 116.2c: the life the player may pay for mana now, each beside an object the effect
 -- came from, one per distinct price and mana: two Channels offer one action, since

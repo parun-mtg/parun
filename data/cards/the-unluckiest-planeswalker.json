@@ -32,7 +32,8 @@
                             },
                             "duration": {
                               "type": "UntilEndOfTurn"
-                            }
+                            },
+                            "spender": "You"
                           }
                         }
                       }

@@ -101,7 +101,8 @@ data ManaUnit = MkManaUnit
     rider :: Maybe ManaRider.ManaRider,
     -- | CR 106.6's third shape: the delayed triggered ability (CR 603.7a) this
     -- mana's production created, which triggers when the mana is spent to cast
-    -- a spell its filter matches -- Pyromancer's Goggles. Nothing for almost
+    -- a spell its filter matches -- Pyromancer's Goggles -- or to activate an
+    -- ability (Sunken Palace). Nothing for almost
     -- every mana. Stamped by both producers off the ADDITION's
     -- Parun.Types.WhenSpent, and read off the spent units by
     -- Parun.Engine.Cost.armSpendTriggers.

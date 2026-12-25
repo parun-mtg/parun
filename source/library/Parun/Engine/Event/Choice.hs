@@ -41,6 +41,7 @@ import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorlessOption as ColorlessOption
 import qualified Parun.Types.EntryOption as EntryOption
@@ -232,7 +233,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
       )
   ChosenQuality.Subtype (SubtypeChoice.MkSubtypeChoice ordinal distinct family except among) -> do
     gs <- State.get
-    let earlier = ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs)
+    let earlier = fmap ChosenSubtype.subtype (ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs))
         -- docs/decisions/illusionary-terrains-two-basic-land-types-differ.md.
         excluded = case distinct of
           ChoiceDistinct.MayRepeat -> except
@@ -243,7 +244,7 @@ chooseQuality quality chooser reader acquisition oid = case quality of
         | otherwise -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\subtype -> Subtype.Engine.offered family Nothing subtype && Foldable.notElem subtype excluded) [minBound .. maxBound])
       -- CR 612.1: a text change can leave the list naming one type twice, which is one option.
       Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\x -> Foldable.notElem x excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
-    Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal subtype) oid)
+    Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal (ChosenSubtype.MkChosenSubtype chooser subtype)) oid)
     pure (fmap AnnouncedChoice.MkSubtype (Maybe.maybeToList picked))
   ChosenQuality.CardType ordinal distinct except offer -> do
     gs <- State.get
@@ -344,7 +345,7 @@ secretChoiceOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.Game
 secretChoiceOf acquisition oid gs = do
   players <- Game.choiceWithLastKnown Chosen.Players acquisition oid gs
   chooser <- Map.lookup PlayerChoice.SecretChooser players
-  let subtype = AnnouncedChoice.MkSubtype . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs
+  let subtype = AnnouncedChoice.MkSubtype . ChosenSubtype.subtype . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs
       number = AnnouncedChoice.MkNumber . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition oid gs
       player = AnnouncedChoice.MkPlayer <$> Game.firstChosenPlayer players
   SecretChoice.MkSecretChoice chooser oid <$> Foldable.asum [subtype, number, player]
@@ -408,15 +409,16 @@ chooseNumberEach seated least most acquisition oid = do
 -- CR 101.4: each player in `seated`, the caller's APNAP order, chooses `quality`, a
 -- subtype, for `oid` (chooseQuality, announced), each knowing the choices
 -- before theirs (CR 101.4b). Each is written at the first ordinal and so replaces the last; the
--- whole of them is then written in that order, for Filter.HasChosenSubtype's
--- ChoiceReading.AnyChoice ("a type chosen this way", Harsh Mercy).
+-- whole of them is then written in that order, each with its chooser, for
+-- Filter.HasChosenSubtype's ChoiceReading.AnyChoice ("a type chosen this way",
+-- Harsh Mercy) and CandidateOwner ("that type from their graveyard", Grave Sifter).
 -- `seated` is chooseWordEach's.
 chooseSubtypeEach :: [PlayerId.PlayerId] -> ChosenQuality.ChosenQuality Keyword.Type.Keyword -> Maybe AbilityName.AbilityName -> Acquisition.Acquisition -> ObjectId.ObjectId -> Game.Type.Game ()
 chooseSubtypeEach seated quality reader acquisition oid = do
   picked <- fmap Foldable.concat . Traversable.for seated $ \chooser -> do
     chosen <- chooseQuality quality chooser reader acquisition oid
     announce chooser oid chosen
-    pure (Maybe.mapMaybe (\x -> case x of AnnouncedChoice.MkSubtype subtype -> Just subtype; _ -> Nothing) chosen)
+    pure (Maybe.mapMaybe (\x -> case x of AnnouncedChoice.MkSubtype subtype -> Just (ChosenSubtype.MkChosenSubtype chooser subtype); _ -> Nothing) chosen)
   State.modify' (Game.recordChoice Chosen.Subtype acquisition (const (NonEmpty.nonEmpty picked)) oid)
 
 -- CR 608.2d: `chooser` announces each of `choices`, made for `oid`, to every

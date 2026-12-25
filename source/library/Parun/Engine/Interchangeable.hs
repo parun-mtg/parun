@@ -802,7 +802,7 @@ copyNames oid row = case row of
 
 playerEffectRowNames :: ObjectId.ObjectId -> ActivePlayerEffect.ActivePlayerEffect -> Bool
 playerEffectRowNames oid row = case row of
-  ActivePlayerEffect.MkActivePlayerEffect source _controller _choices _timestamp expiry _scope effect ability slots ->
+  ActivePlayerEffect.MkActivePlayerEffect source _controller _choices _timestamp _began expiry _scope effect ability slots ->
     source == oid || Monoid.getAny (Mentions.expiryNames (unread oid) expiry) || Monoid.getAny (Mentions.playerEffectNames (unread oid) effect) || Foldable.any (Binding.isAcquiredFrom oid) ability || Foldable.any (Set.member oid) slots
 
 blockRequirementNames :: ObjectId.ObjectId -> ActiveBlockRequirement.ActiveBlockRequirement -> Bool

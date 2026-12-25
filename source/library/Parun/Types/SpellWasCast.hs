@@ -79,6 +79,10 @@ data SpellWasCast = MkSpellWasCast
     -- | CR 601.2h: the mana spent to cast it, copied off Object.manaSpent as it
     -- became cast, for `castUsing`'s reason -- Rain of Riches' "the first spell
     -- you cast each turn that mana from a Treasure was spent to cast".
-    manaSpent :: Mana.Mana
+    manaSpent :: Mana.Mana,
+    -- | CR 708.4: it was cast face down. A status, so `characteristics` does not
+    -- hold it (CR 110.5a) -- Kadena, Slinking Sorcerer's "the first face-down
+    -- creature spell you cast each turn".
+    faceDown :: Bool
   }
   deriving (Eq, Ord, Show)

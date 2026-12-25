@@ -2561,6 +2561,7 @@ costComponentChildren c component = case component of
   CostComponent.PutCountersOnPayer _ -> pure component
   CostComponent.Blight (BlightCost.MkBlightCost amount plain) -> fmap CostComponent.Blight (BlightCost.MkBlightCost <$> costAmountChildren c amount <*> traverse (chosenCountersChildren c) plain)
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
+  CostComponent.RollDie _ -> pure component
   CostComponent.FlipCoin -> pure component
   CostComponent.PlayersAct acting -> (\action -> CostComponent.PlayersAct acting {PlayersActCost.action = action}) <$> playerCostActionChildren c (PlayersActCost.action acting)
   CostComponent.AddMana _ -> pure component
@@ -2739,13 +2740,13 @@ playerEffectChildren c effect = case effect of
   PlayerEffect.MayPlayAsThoughItHadFlash filter_ -> PlayerEffect.MayPlayAsThoughItHadFlash <$> playerFilter c filter_
   PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant abilities relaxes permanents) ->
     fmap PlayerEffect.KeywordRiderGrant (KeywordRiderGrant.MkKeywordRiderGrant <$> playerDesignator c abilities <*> pure relaxes <*> playerFilter c permanents)
-  PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes permanents) ->
+  PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes permanents ability) ->
     let -- CR 606.3: a once-per-turn grant is spent off the turn's activations.
         looksBack = case relaxes of
           LoyaltyClause.Window -> pure ()
           LoyaltyClause.OncePerTurn -> playerLooksBack c HistoryRead.Activations
           LoyaltyClause.TimesEachTurn _ -> playerLooksBack c HistoryRead.Activations
-     in fmap PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes <$ looksBack <*> playerFilter c permanents)
+     in fmap PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant relaxes <$ looksBack <*> playerFilter c permanents <*> pure ability)
   PlayerEffect.MayTapForMana (TapForMana.MkTapForMana permanents restriction) ->
     fmap PlayerEffect.MayTapForMana (TapForMana.MkTapForMana <$> playerFilter c permanents <*> traverse (playerManaRestriction c) restriction)
   PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition countered counterers) ->
@@ -4481,7 +4482,7 @@ manaAdditionChildren c (ManaAddition.MkManaAddition adder production count reten
     <*> pure retention
     <*> traverse (manaRestrictionChildren c) restriction
     <*> traverse (manaRiderChildren c) rider
-    <*> traverse (\(WhenSpent.MkWhenSpent casts ability duration) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure ability <*> traverse (manaDuration c) duration) whenSpent
+    <*> traverse (\(WhenSpent.MkWhenSpent casts activations spender ability duration) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure activations <*> pure spender <*> pure ability <*> traverse (manaDuration c) duration) whenSpent
     <*> pure choosesColor
 
 -- | A mana production's children. The types a permanent could produce (CR

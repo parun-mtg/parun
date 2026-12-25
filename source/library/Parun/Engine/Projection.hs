@@ -90,6 +90,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorScope as ColorScope
@@ -980,7 +981,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- proves it. A resolution stores this arm already baked
         -- (freezeQuantities).
         Modification.ChosenSubtype ordinal mode family ->
-          case ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs of
+          case ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs) of
             Nothing -> pc
             Just s -> applyModification lenderOf viewOf src stamp gs oid unitTypes affected (chosenSubtypeAs mode family s) pc
         -- CR 612.1/612.2: a text-changing effect swaps a subtype word in the type
@@ -2705,7 +2706,7 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- by data/scenarios/'s Mystic Compass scenario, which Disenchants the
         -- Compass after it resolves.
         Modification.ChosenSubtype ordinal mode family ->
-          chosenSubtypeAs mode family <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.choiceWithLastKnown Chosen.Subtype (Game.readingAcquisition announcedOn source gs source) source gs)
+          chosenSubtypeAs mode family . ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.choiceWithLastKnown Chosen.Subtype (Game.readingAcquisition announcedOn source gs source) source gs)
         Modification.CreatureSubtype {} -> Just m
         Modification.AddEverySubtype _ -> Just m
         Modification.LoseEverySubtype _ -> Just m

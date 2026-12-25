@@ -82,6 +82,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casting as Casting
 import qualified Parun.Types.Choices as Choices
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -967,7 +968,7 @@ withEffectFromAt src oid ts m gs =
 -- Mirage test, and this exists so a projection test does not have to cast.
 withChosenSubtype :: Subtype.Subtype -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withChosenSubtype subtype oid gs =
-  let set obj = obj {Object.chosen = (Object.chosen obj) {ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton subtype)}}
+  let set obj = obj {Object.chosen = (Object.chosen obj) {ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (Object.owner obj) subtype))}}
    in gs {GameState.objects = Map.adjust set oid (GameState.objects gs)}
 
 -- withEffectAt, allocating its own fresh timestamp -- the convenience shape for
@@ -1601,7 +1602,7 @@ withLastTurn events gs =
 -- for.
 afterCasting :: Natural.Type.Natural -> GameState.GameState -> GameState.GameState
 afterCasting n gs =
-  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []))
+  let spell = GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (TurnRegisters.activePlayer (GameState.turn gs)) noSource emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False)
    in withLastTurn (TurnRegisters.events (GameState.turn (withEvents (List.genericReplicate n spell) gs))) gs
 
 -- Each event gets its OWN EventGroup, which is what a hand-built list means: the
@@ -1740,6 +1741,7 @@ addPlayerEffect expiry scope effect controller gs =
             ActivePlayerEffect.controller = controller,
             ActivePlayerEffect.choices = SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.empty, SourceChoices.subtype = Nothing, SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
             ActivePlayerEffect.timestamp = ts,
+            ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = expiry,
             ActivePlayerEffect.scope = scope,
             ActivePlayerEffect.effect = effect,

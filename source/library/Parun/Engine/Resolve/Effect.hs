@@ -128,6 +128,7 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal.Type
@@ -1262,7 +1263,7 @@ runReplacementEffects runSubgame = do
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued
 
 -- The Parun.Types.Settle every road below Resolve takes from a resolution:
--- runReplacementEffects, runEntryEffects, throwRecorded, reflipWindow and
+-- runReplacementEffects, runEntryEffects, throwRecorded, rollOne, reflipWindow and
 -- Common.observeAction around CR 730.1a's subgame runner.
 settleWith :: Game.Type.Game Result.Result -> Settle.Settle
 settleWith runSubgame =
@@ -1270,6 +1271,7 @@ settleWith runSubgame =
     { Settle.queued = runReplacementEffects runSubgame,
       Settle.entryEffects = runEntryEffects runSubgame,
       Settle.throwRecorded = Just (throwRecorded runSubgame),
+      Settle.rollDie = rollOne runSubgame,
       Settle.reflipWindow = reflipWindow runSubgame,
       Settle.observed = Common.observeAction (settleWith runSubgame) Nothing
     }
@@ -1392,11 +1394,18 @@ performHandAction runSubgame source player =
 -- roll like any other (CR 706), then the result the Visit triggers read.
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
-  (results, throwers, rolled) <- throwDice runSubgame pid 6 1 0 (pure 0)
+  rolled <- rollOne runSubgame pid 6
+  Foldable.for_ rolled $ \result ->
+    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+
+-- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect -- a roll
+-- to visit, or a cost's (Settle.rollDie) -- and recorded; answers its result.
+rollOne :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Maybe Natural.Type.Natural)
+rollOne runSubgame pid sides = do
+  (results, throwers, rolled) <- throwDice runSubgame pid sides 1 0 (pure 0)
   Monad.unless (Foldable.null rolled) (Common.recordRoll pid throwers rolled)
   -- CR 706.6 can throw a second die and ignore the lower; one is left.
-  Foldable.for_ (Maybe.listToMaybe results) $ \result ->
-    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+  pure (Maybe.listToMaybe results)
 
 -- | CR 706.1-706.6: throw `named` dice with `sides` sides for `controller`,
 -- through every modification rule 706 names -- CR 614.1a's replacements, CR
@@ -1407,7 +1416,7 @@ rollToVisit runSubgame pid = do
 -- `ignore` is the instruction's own CR 706.6 ignore (what
 -- Parun.Types.RollDie's `keep` leaves out), and
 -- `perDie` its own modifier (CR 706.2). Shared by
--- Effect.RollDie's arm and CR 701.52a's roll to visit, which records nothing
+-- Effect.RollDie's arm and `rollOne`, and records nothing
 -- here: each caller records its own events.
 --
 -- Answers what the INSTRUCTION reads, the throwers, and what was actually
@@ -2548,7 +2557,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
   State.modify' (Event.nowActivating activation)
   announced <- Cost.announceNonManaActivation paying 0 pid oid ability gathered before cost
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
+  (payment, manaPayment) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2559,6 +2568,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)
       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots activation)))
+      State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) Nothing)
       let modal = ActivatedAbility.modal ability
           every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
           bound =
