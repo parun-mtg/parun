@@ -1218,6 +1218,8 @@ library
     Parun.Codec.HalfUnlockedSpec
     Parun.Codec.HandAction
     Parun.Codec.HandActionSpec
+    Parun.Codec.HandedChoice
+    Parun.Codec.HandedChoiceSpec
     Parun.Codec.HandSight
     Parun.Codec.HandSightSpec
     Parun.Codec.Happening
@@ -3626,6 +3628,7 @@ library
     Parun.Types.HandAction
     Parun.Types.HandActionIndex
     Parun.Types.HandActionPerformer
+    Parun.Types.HandedChoice
     Parun.Types.HandSight
     Parun.Types.HandWindowCap
     Parun.Types.Happening

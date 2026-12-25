@@ -8,6 +8,7 @@ import qualified Parun.Types.CoinFace as CoinFace
 import qualified Parun.Types.EntryRun as EntryRun
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.LandedThrow as LandedThrow
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Throw as Throw
@@ -29,6 +30,9 @@ data Settle = MkSettle
     -- (Resolve.runEntryEffects), so a member of a batch acts as it enters,
     -- before the next member's entry applies; the rest wait, and
     -- EntryRun.ThenByPutter's while an event is open.
+    --
+    -- Called too as each EntryRun.AsEnters rewrite applies (CR 616.1f,
+    -- Parun.Engine.Event.Entry.runEntryEffectNow).
     entryEffects :: (EntryRun.EntryRun -> Bool) -> Game.Game (),
     -- | CR 706.1: throw a roll settled below Resolve -- Pokey, the
     -- Scallywagg's instead of a coin flip (CR 614.6), the planar die (CR 901.9)
@@ -48,7 +52,13 @@ data Settle = MkSettle
     -- | CR 610.3 / 610.4: what the event just over ends or returns, observed
     -- before the next one (Resolve.Common.observeAction) -- as each part of a
     -- cost paid outside a resolution is, and the untap step's phasing.
-    observed :: Game.Game ()
+    observed :: Game.Game (),
+    -- | CR 607.1: what the road notes of the object it puts onto the
+    -- battlefield before the entry's replacements apply, for the as-enters
+    -- effects that read it (Apex Observatory's craft materials). Run once, by
+    -- Parun.Engine.Event.Core.runEntry, which hands an entry nested in that one
+    -- none.
+    entering :: ObjectId.ObjectId -> Game.Game ()
   }
 
 -- | A road that reaches no resolver: nothing queued runs, no roll is thrown and
@@ -61,5 +71,6 @@ none =
       throwRecorded = Nothing,
       rollDie = \_ _ -> pure Nothing,
       reflipWindow = \_ _ _ -> pure Nothing,
-      observed = pure ()
+      observed = pure (),
+      entering = \_ -> pure ()
     }

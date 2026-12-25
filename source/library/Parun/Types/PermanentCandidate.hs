@@ -27,6 +27,9 @@ data PermanentCandidate = MkPermanentCandidate
   { source :: ObjectId.ObjectId,
     provenance :: ReplacementProvenance.ReplacementProvenance,
     effect :: ReplacementEffect.ReplacementEffect Card.Card (GrantedAbility.GrantedAbility Card.Card) (Effect.Effect Card.Card (GrantedAbility.GrantedAbility Card.Card)),
-    ordinal :: InstanceOrdinal.InstanceOrdinal
+    ordinal :: InstanceOrdinal.InstanceOrdinal,
+    -- | CR 612.5: the other object this row's text box is printed on, where an
+    -- exchange put it on the source; Nothing for the source's own text.
+    textBox :: Maybe ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

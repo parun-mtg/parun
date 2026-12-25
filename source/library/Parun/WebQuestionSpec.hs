@@ -3246,6 +3246,13 @@ multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.descr
     -- Two votes for bob, one for carol, at 2 damage each.
     Spec.assertEqWith s "life" (fmap Player.life (Map.elems (GameState.players gs))) [20, 16, 18]
 
+  Spec.it s "CR 701.38a a player choosing how each player votes is told whose vote each form is" $ do
+    -- Player 2's Illusion of Choice over Player 1's Plea for Power.
+    (asked, _) <- playedThrough dataRoot s registry "vote/cr-701-38a-illusion-of-choice-s-caster-chooses-each-player-s-vote" 5 "ChooseVote" [["time"], ["knowledge"], ["time"]]
+    Spec.assertEqWith s "one seat asked throughout" (fmap (Question.seat . Request.question) asked) [S.bob, S.bob, S.bob]
+    let headed heading request = Text.isInfixOf (Text.pack heading) (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
+    Spec.assertEqWith s "whose vote" (zipWith headed ["Choose Player 1's vote for Plea for Power.", "Vote for Plea for Power.", "Choose Player 3's vote for Plea for Power."] asked) [True, True, True]
+
   Spec.it s "CR 101.4 / 118.12a each opponent decides on their own form in turn order, the hand-off naming them" $ do
     -- Acererak the Archlich: for each opponent, a Zombie unless that player sacrifices a creature.
     (asked, gs) <- playedThrough dataRoot s registry "acererak-the-archlich-makes-a-zombie-for-each-of-two-opponents-who-do-not-sacrifice" 2 "ChooseToPay" [["Don't pay"], ["Don't pay"]]

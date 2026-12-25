@@ -65,6 +65,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TypeLine as TypeLine
@@ -419,3 +420,17 @@ findDeclinedMadness old new gs =
 queueEntryEffect :: PendingEntryEffect.PendingEntryEffect -> GameState.GameState -> GameState.GameState
 queueEntryEffect pending g =
   g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = StoredEffects.pendingEntryEffects (GameState.stored g) |> pending}}
+
+-- CR 614.1c / 616.1f: run an as-enters rewrite's work where it applies, inside
+-- the entry loop, so the search for applicable effects repeats over what it
+-- left (a text box exchanged by Deadpool, Trading Card). Alone: what else is
+-- queued (EntryRewrite.EntersAttacking's CR 508.4 entry into combat) waits for
+-- the entry, a fence no scenario observes. A road whose Settle reaches no
+-- resolver leaves it queued.
+runEntryEffectNow :: Settle.Settle -> PendingEntryEffect.PendingEntryEffect -> Game.Type.Game ()
+runEntryEffectNow settle pending = do
+  let setQueue q g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = q}}
+  waiting <- State.gets (StoredEffects.pendingEntryEffects . GameState.stored)
+  State.modify' (queueEntryEffect pending . setQueue Seq.empty)
+  Settle.entryEffects settle (== PendingEntryEffect.run pending)
+  State.modify' (\g -> setQueue (waiting <> StoredEffects.pendingEntryEffects (GameState.stored g)) g)

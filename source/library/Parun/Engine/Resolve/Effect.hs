@@ -814,7 +814,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.RerollStoredResults payload -> Damage.rerollStoredResults throwDice runSubgame resolving source controller legal payload
   Effect.FlipCoin payload -> Damage.flipCoinArm settleWith runSubgame resolving source controller legal chosen payload
   Effect.Guess payload -> Zones.guess resolving source controller legal chosen payload
-  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext controller legal payload
+  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext resolving source controller legal payload
   Effect.ControlPlayerThisResolution payload -> Damage.controlPlayerThisResolution controller legal payload
   Effect.Destroy payload -> Damage.destroy (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.Sacrifice payload -> Damage.sacrifice (settleWith runSubgame) resolving source controller legal chosen payload
@@ -1156,7 +1156,11 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
 -- -- runPreventionRiders above in every structural respect and for the same
 -- reason. Emptied before the effects run.
 --
--- Three callers. Settle.entryEffects runs it before a land play files its board
+-- Four callers. Settle.entryEffects runs it as each EntryRun.AsEnters rewrite
+-- applies, inside the entry loop, so that CR 616.1f's next search reads the
+-- permanent as the effects left it (Event.Entry.runEntryEffectNow; the scenario
+-- deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box
+-- proves it), before a land play files its board
 -- (Cast.playLandAs) and after each member of a batch
 -- entering the battlefield, so the next member's entry applies after it (CR
 -- 616.1g's Voice of All example, Event.orderEntries), for EntryRun.AsEnters
@@ -1281,7 +1285,8 @@ settleWith runSubgame =
       Settle.throwRecorded = Just (throwRecorded runSubgame),
       Settle.rollDie = rollOne runSubgame,
       Settle.reflipWindow = reflipWindow runSubgame,
-      Settle.observed = Common.observeAction (settleWith runSubgame) Nothing
+      Settle.observed = Common.observeAction (settleWith runSubgame) Nothing,
+      Settle.entering = \_ -> pure ()
     }
 
 -- One queued row's effects, in printed order: for damage, one run for all of a

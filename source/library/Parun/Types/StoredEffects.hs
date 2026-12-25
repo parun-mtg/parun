@@ -103,7 +103,9 @@ data StoredEffects = MkStoredEffects
     -- Parun.Engine.Engine.startStep as that step begins.
     pendingSkipEffects :: Seq.Seq PendingSkipEffect.PendingSkipEffect,
     -- | CR 614.1c: as-enters rewrites whose effects, or CR 508.4 entry into
-    -- combat, have not run yet. Drained after each member of a batch moving
+    -- combat, have not run yet. An EntryRun.AsEnters rewrite's effects drain as
+    -- it applies (Parun.Engine.Event.Entry.runEntryEffectNow, CR 616.1f), and the
+    -- rest here: after each member of a batch moving
     -- onto the battlefield (Settle.entryEffects, CR 616.1g's Voice of All
     -- example) for EntryRun.AsEnters and once no event is open for the rest,
     -- as the instruction that entered the permanent finishes

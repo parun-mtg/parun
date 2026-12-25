@@ -11,7 +11,6 @@ import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.Codec.CastsCounted as CastsCounted
 import qualified Parun.Codec.Color as Color
-import qualified Parun.Codec.CombatDeclaration as CombatDeclaration
 import qualified Parun.Codec.CostModifier as CostModifier
 import qualified Parun.Codec.CounterProhibition as CounterProhibition
 import qualified Parun.Codec.DamagePattern as DamagePattern
@@ -22,6 +21,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.ForbiddenAct as ForbiddenAct
 import qualified Parun.Codec.FreeCast as FreeCast
 import qualified Parun.Codec.GameOutcome as GameOutcome
+import qualified Parun.Codec.HandedChoice as HandedChoice
 import qualified Parun.Codec.HexproofExemption as HexproofExemption
 import qualified Parun.Codec.InZone as InZone
 import qualified Parun.Codec.Keyword as Keyword
@@ -85,11 +85,11 @@ codec =
             <$> Fields.required "matching" filterCodec fst
             <*> Fields.defaulted "onlyFirst" Nothing (Common.maybe TurnScope.codec) snd
       -- The chooser absent is CR 109.5's "you" of the row (Master Warcraft).
-      handedDeclaration =
+      handedChoice =
         Fields.object $
           (,)
             <$> Fields.defaulted "chooser" Nothing (Common.maybe PlayerRole.codec) fst
-            <*> Fields.required "declaration" CombatDeclaration.codec snd
+            <*> Fields.required "choice" HandedChoice.codec snd
       -- The filter absent is every spell, the counted absent every cast this
       -- turn (Rule of Law).
       castLimit =
@@ -176,7 +176,7 @@ codec =
           Arm.payload "BearersTrigger" BearersTrigger.codec PlayerEffect.BearersTrigger (\x -> case x of PlayerEffect.BearersTrigger y -> Just y; _ -> Nothing),
           Arm.nullary "ControlledWhileSearching" PlayerEffect.ControlledWhileSearching,
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
-          Arm.payload "YouChoose" handedDeclaration (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
+          Arm.payload "YouChoose" handedChoice (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
           Arm.payload "CostToAttack" AttackCost.codec PlayerEffect.CostToAttack (\x -> case x of PlayerEffect.CostToAttack y -> Just y; _ -> Nothing),

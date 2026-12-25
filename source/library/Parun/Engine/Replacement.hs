@@ -226,6 +226,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.Timestamp as Timestamp
@@ -327,7 +328,8 @@ collect affecting keeps sources floating =
                     -- Parun.Types.ReplacementProvenance and `printedBy`.
                     PermanentCandidate.provenance = provenance,
                     PermanentCandidate.effect = re,
-                    PermanentCandidate.ordinal = instance_
+                    PermanentCandidate.ordinal = instance_,
+                    PermanentCandidate.textBox = exchangedFrom src re
                   },
             ReplacementCandidate.effect = re,
             ReplacementCandidate.source = src,
@@ -358,6 +360,13 @@ collect affecting keeps sources floating =
             -- 611.3a).
             ReplacementCandidate.choices = Nothing
           }
+      -- CR 612.5 / 614.5: the text another object lent the source is a new
+      -- effect, even one equal to a row of its own that has applied (a Deadpool,
+      -- Trading Card exchanged with another).
+      exchangedFrom src re = do
+        (_, box) <- Game.textBoxOn src sources
+        Monad.guard (TextBox.holder box /= src && Foldable.any ((== re) . PrintedReplacement.effect) (PC.replacementEffects (TextBox.text box)))
+        pure (TextBox.holder box)
       costRecordObjects bindings =
         let record = Binding.paidCostRecord bindings
          in Binding.objectsBySlot (Binding.targetsOf record) record
@@ -446,7 +455,8 @@ collect affecting keeps sources floating =
                   { PermanentCandidate.source = src,
                     PermanentCandidate.provenance = ReplacementProvenance.Minted,
                     PermanentCandidate.effect = protectionShield pid quality,
-                    PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0
+                    PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0,
+                    PermanentCandidate.textBox = Nothing
                   },
             ReplacementCandidate.effect = protectionShield pid quality,
             ReplacementCandidate.source = src,
@@ -2007,8 +2017,17 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- controller it last had (CR 113.7a), not by CR 108.4a's owner fallback for the
 -- card it left behind. Proved by Parun.DamageSpec's "a stolen Fire-Eater sacrificed at a
 -- Nemesis naming its owner still deals its damage".
+--
+-- The context's recipient is the player dealt the damage, or the controller of
+-- the permanent dealt it (CR 120.3), so HeldByRecipient relates the source to
+-- them: Bitter Feud's "the other chosen player". The scenarios named for Bitter
+-- Feud prove it.
 matchesDamageSource :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> DamageEvent.DamageEvent -> Bool
-matchesDamageSource viewOf gs context filter_ de = Filter.matches context (damageSourceView viewOf gs de) filter_
+matchesDamageSource viewOf gs context filter_ de =
+  let struck = case Recipient.objectOf (DamageEvent.target de) of
+        Just oid -> Filter.controller (viewOf oid)
+        Nothing -> Recipient.playerOf (DamageEvent.target de)
+   in Filter.matches context {Filter.recipient = struck} (damageSourceView viewOf gs de) filter_
 
 -- CR 113.7a: the damage's source as it deals the damage -- as it last existed
 -- if it has departed, zone included, so a dead permanent's record answers a

@@ -487,7 +487,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext (SlotName.MkSlotName (Text.pack "target")) ControlSpan.NextTurn))
+      (Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext (SlotName.MkSlotName (Text.pack "target")) ControlSpan.NextTurn (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ControlPlayerNext\",\"value\":{\"slot\":\"target\",\"during\":\"NextTurn\"}} "
   -- CR 724.2's arm, with rule 724.7's restriction written: Word of Command's.
   Spec.it s "ControlPlayerThisResolution" $
