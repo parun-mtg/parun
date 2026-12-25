@@ -671,7 +671,7 @@ data Effect card ability
     -- this Class is level N-1" half rides the ability's own
     -- ActivationRestriction.OnlyIf, CR 602.5's rider.
     SetClassLevel SetClassLevel.SetClassLevel
-  | -- | CR 701.60a and CR 723.3b: the named permanents lose a designation.
+  | -- | CR 701.60a, CR 723.3b and CR 701.15b: the named permanents lose a designation.
     Undesignate Undesignate.Undesignate
   | -- | CR 709.5f and CR 709.5g: lock or unlock halves of the slot's permanent
     -- (Keys to the House). One opcode over a setting, the two rules being one

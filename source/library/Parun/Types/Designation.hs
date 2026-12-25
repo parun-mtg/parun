@@ -54,6 +54,7 @@ module Parun.Types.Designation where
 --   objections at once: Object.goadedBy is a set of seats, since CR 701.15c lets
 --   several players goad one creature, and CR 701.15a ends each entry at that
 --   player's next turn rather than when the permanent leaves the battlefield.
+--   Effect.Undesignate still ends it, by Parun.Types.LosableDesignation.
 --
 -- * CR 717.2b's level is a NUMBER -- "a level is a designation that any permanent
 --   can have" -- so it is Object.classLevel, a Maybe Parun.Types.ClassLevel, read

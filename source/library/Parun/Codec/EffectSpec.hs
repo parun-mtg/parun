@@ -177,6 +177,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -2547,8 +2548,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Undesignate (Undesignate.MkUndesignate Designation.Suspected (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
-      " {\"type\":\"Undesignate\",\"value\":{\"designation\":\"Suspected\",\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
+      (Effect.Undesignate (Undesignate.MkUndesignate (LosableDesignation.Mark Designation.Suspected) (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
+      " {\"type\":\"Undesignate\",\"value\":{\"designation\":{\"type\":\"Mark\",\"value\":\"Suspected\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   -- CR 709.5g's lock. Keys to the House prints both settings, so the one wire
   -- key that tells them apart is what a round trip has to carry.
   Spec.it s "SetHalfLocked" $

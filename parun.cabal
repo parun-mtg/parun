@@ -1389,6 +1389,8 @@ library
     Parun.Codec.LoopPoolSpec
     Parun.Codec.LoopTally
     Parun.Codec.LoopTallySpec
+    Parun.Codec.LosableDesignation
+    Parun.Codec.LosableDesignationSpec
     Parun.Codec.Loyalty
     Parun.Codec.LoyaltyClause
     Parun.Codec.LoyaltyClauseSpec
@@ -3707,6 +3709,7 @@ library
     Parun.Types.LoopPool
     Parun.Types.LoopTally
     Parun.Types.LoopTrail
+    Parun.Types.LosableDesignation
     Parun.Types.LossCause
     Parun.Types.Loyalty
     Parun.Types.LoyaltyClause

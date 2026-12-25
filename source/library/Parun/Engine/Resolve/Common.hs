@@ -61,6 +61,7 @@ import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Forage as Forage
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.LinkReaders as LinkReaders
 import qualified Parun.Engine.LoopTally as LoopTally
@@ -241,6 +242,7 @@ import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopPick as LoopPick
 import qualified Parun.Types.LoopPool as LoopPool
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -5047,7 +5049,9 @@ effectIsImpossible asked resolving source controller legal gs effect =
         -- CR 608.2d: nothing named has the mark to lose, being gone or without it.
         -- data/scenarios/cr-608-2d-deadly-complication-destroying-its-own-suspect-asks-nothing.json
         -- proves the first.
-        Effect.Undesignate (Undesignate.MkUndesignate designation ref) -> noneNamed (maybe False (Set.member designation . Object.designations) . flip Game.lookupObject gs) ref
+        Effect.Undesignate (Undesignate.MkUndesignate designation ref) -> case designation of
+          LosableDesignation.Mark mark -> noneNamed (maybe False (Set.member mark . Object.designations) . flip Game.lookupObject gs) ref
+          LosableDesignation.Goaded -> noneNamed (\oid -> not (Set.null (Goad.goadedBy oid gs))) ref
         -- CR 709.5f/g: locking chooses an UNLOCKED half of the Room and unlocking a
         -- locked one, so a Room holding no half of the wanted kind has nothing to
         -- choose among. Both readers are the executing arm's.
