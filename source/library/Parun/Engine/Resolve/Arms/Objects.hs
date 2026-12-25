@@ -90,6 +90,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
+import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.Conjure as Conjure
@@ -1944,11 +1945,16 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
           _ -> ref
         -- CR 702.16k / 608.2h: a player a Filter names by its slot is fixed
         -- likewise, Filter.bakeBound's posture -- Eon Frolicker's "you gain
-        -- protection from that player". Its scenario proves it. So is a number
+        -- protection from that player". Its scenario proves it. So is the
+        -- source's chosen player, Keyword.withChosenPlayer's bake (Guardian
+        -- Archon's "you gain protection from the chosen player"), as the
+        -- scenario guardian-archon-gives-you-and-a-permanent-protection-from-the-chosen-opponent
+        -- proves. So is a number
         -- a slot holds (Filter.boundOperand), a bound object's measure read
         -- through effectContext's CR 608.2h last-known reader: Living
         -- Breakthrough's "the same mana value as that spell".
-        withPlayers = Functor.runIdentity (Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = Functor.Identity . Filter.bakeBound (Binding.playersIn legal) Map.empty Map.empty (Filter.boundOperand context)} (PlayerEffect.mapPlayerRefs atResolution playerEffect))
+        chosenPlayer = Game.firstChosenPlayer =<< Game.choiceWithLastKnown Chosen.Players (Game.readingAcquisition resolving source gs source) source gs
+        withPlayers = Functor.runIdentity (Children.playerEffectChildren Children.playerEffectLeaves {Children.playerFilter = Functor.Identity . Keyword.withChosenPlayer chosenPlayer . Filter.bakeBound (Binding.playersIn legal) Map.empty Map.empty (Filter.boundOperand context)} (PlayerEffect.mapPlayerRefs atResolution playerEffect))
         -- CR 608.2h / 611.2d: a number the stored effect counts with is
         -- determined once, now. Mutated Cultist's "for each counter removed
         -- this way" reads tallies that die with this resolution. One that

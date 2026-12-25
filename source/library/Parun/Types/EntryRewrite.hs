@@ -62,8 +62,10 @@ data EntryRewrite ability effect
     ChoiceByCoinFlip EntryFlip.EntryFlip
   | -- | CR 614.1c / Painter's Servant, Callous Oppressor: a player in this relation to the controller, picked by the controller, chooses this quality as this enters.
     ChooseQuality PlayerRelation.PlayerRelation (ChosenQuality.ChosenQuality Keyword.Keyword)
-  | -- | CR 614.1c / 607.2d: the controller chooses a player in this relation to them, other than the earlier choices', written to ObjectChoices.players at the ordinal, replacing it and every later one (Stuffy Doll, Sower of Discord).
-    ChoosePlayer ChoiceOrdinal.ChoiceOrdinal PlayerRelation.PlayerRelation
+  | -- | CR 614.1c / 607.2d: the controller chooses a player in this relation to them, other than the earlier choices', written to ObjectChoices.players at the ordinal, replacing it and every later one (Stuffy Doll, Sower of Discord), in secret where the Bool says so (Guardian Archon).
+    --
+    -- Unprinted: a later choice in secret, which Parun.Codec.EntryRewrite spells no tag for.
+    ChoosePlayer ChoiceOrdinal.ChoiceOrdinal PlayerRelation.PlayerRelation Bool
   | -- | CR 614.1c with CR 201.4a / Null Chamber: this object's controller and one
     -- opponent each choose a card name matching the Filter, both written to
     -- ObjectChoices.names.

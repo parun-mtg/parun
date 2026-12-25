@@ -1620,6 +1620,10 @@ playSubgame runSubgame resolving slot = do
 -- one; choosing nobody leaves it as it was. Proved by the scenario
 -- imprison-this-insolent-wretch-keeps-the-chosen-opponent-s-permanents-tapped.
 --
+-- A `secret` one is shown to its chooser alone, who may reveal it later
+-- (Event.recordSecretChoice). Proved by the scenario
+-- stalking-leonin-reveals-the-chosen-opponent-and-exiles-their-attacker.
+--
 -- The `chooser` picks (CR 608.2d); the offer is still read against "you", the
 -- controller. Proved by the scenario
 -- choose-your-champion-lets-only-you-and-the-chosen-player-cast-and-attack.
@@ -1648,10 +1652,14 @@ choosePlayer resolving source controller legal choice = do
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Foldable.for_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
-    -- CR 608.2d: announced.
-    Foldable.for_ seat $ \who -> Event.announce who source [AnnouncedChoice.MkPlayer pid]
+    acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
     Monad.when (ChoosePlayer.linked choice) $
-      State.modify' (\g -> Game.recordChoice Chosen.Players (Game.readingAcquisition resolving source g source) (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source g)
+      State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source)
+    -- CR 608.2d: announced, unless secret.
+    Foldable.for_ seat $ \who ->
+      if ChoosePlayer.secret choice
+        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who source (AnnouncedChoice.MkPlayer pid))
+        else Event.announce who source [AnnouncedChoice.MkPlayer pid]
 
 -- ChoosePlayer's twin with the decision replaced by randomness (Ruhan of the
 -- Fomori's "choose an opponent at random", Strax, Sontaran Nurse's "choose a

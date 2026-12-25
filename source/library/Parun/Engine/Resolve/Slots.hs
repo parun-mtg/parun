@@ -2000,7 +2000,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> ([], [])
   EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
   EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
-  EntryRewrite.ChoosePlayer _ _ -> ([], [])
+  EntryRewrite.ChoosePlayer {} -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
   -- CR 614.1c's count per kind, evaluated as the row applies and against the ROW's
   -- Context (Parun.Engine.Event's WithCounters arm), so a Quantity.InSlot in one
@@ -2311,7 +2311,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> []
   EntryRewrite.ChoiceByCoinFlip _ -> []
   EntryRewrite.ChooseQuality {} -> []
-  EntryRewrite.ChoosePlayer _ _ -> []
+  EntryRewrite.ChoosePlayer {} -> []
   EntryRewrite.ChooseCardNames _ -> []
   EntryRewrite.WithCounters _ -> []
   EntryRewrite.ChoiceOfCounters _ -> []

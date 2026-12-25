@@ -1990,14 +1990,18 @@ nameStartsLikeCarrierStickerTag :: Text.Text
 nameStartsLikeCarrierStickerTag = Text.pack "NameStartsLikeCarrierSticker"
 
 -- CR 607.2d's "protection from the chosen player": answerable only as the bare
--- quality of a granted keyword, where Parun.Engine.Keyword.withChoices bakes it.
+-- quality of a granted keyword or of a player's protection a resolution stores,
+-- where Parun.Engine.Keyword.withChosenPlayer bakes it.
 -- hasChosenCardTypeCounts' two numbers, with no source-framed position.
 ofChosenPlayerCounts :: CardSpec.Surveyed -> (Int, Int)
 ofChosenPlayerCounts card =
   let bare k = case k of
         Keyword.Protection protection -> Protection.quality protection == Filter.Type.OfChosenPlayer
         _ -> False
-      granted = grantedChosen bare (CardSpec.surveyedFace card)
+      stored = Foldable.length $ do
+        Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ (PlayerEffect.HasProtectionFrom Filter.Type.OfChosenPlayer)) <- CardSpec.cardResolutionEffects (CardSpec.surveyedFace card)
+        pure ()
+      granted = grantedChosen bare (CardSpec.surveyedFace card) + stored
    in (granted, CardSpec.surveyedAtoms ofChosenPlayerTag card - granted)
 
 -- How many carrier atoms tagged `tag` this card carries inside a KEYWORD's
@@ -3463,13 +3467,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Curse of Silence", 2), -- Anointed Peacekeeper's tax and its trigger condition
         ("Gideon's Intervention", 3) -- its printed player ability and its two damage rows' sources
       ]
-  -- CR 702.16k's chosen player: answerable only where Keyword.withChoices bakes
-  -- it, a bare quality granted by a static ability or a resolution.
+  -- CR 702.16k's chosen player: answerable only where Keyword.withChosenPlayer
+  -- bakes it, a bare quality granted by a static ability or a resolution, or
+  -- the quality of a player's protection a resolution stores.
   Spec.it s "CR 702.16k no card asks OfChosenPlayer but as a granted bare protection quality" $ do
     let offends = (/= 0) . snd . ofChosenPlayerCounts
         offenders = fmap fst (filter (Foldable.any offends . snd) pool)
     Spec.assertEqWith s "the atom sits only in a granted keyword" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "its author grants it" ofChosenPlayerCounts [("True-Name Nemesis", 1)]
+    assertAuthors s registry pool "its author grants it" ofChosenPlayerCounts [("Guardian Archon", 2), ("True-Name Nemesis", 1)]
     -- The same atom printed as a keyword, or buried in a granted one, which
     -- nothing bakes.
     piker <- S.printingOf s registry "Goblin Piker"
