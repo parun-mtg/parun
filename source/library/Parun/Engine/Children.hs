@@ -156,6 +156,8 @@ import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -1405,7 +1407,7 @@ effectChildren c effect = case effect of
   Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders individually also) ->
     fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders <*> pure individually <*> traverse (createPartChildren c) also)
   Effect.Conjure (Conjure.MkConjure quantity cards selection drafted destination named conjurer) ->
-    fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> pure destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
+    fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> conjureDestinationChildren c destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders named exceptions creator linked linkExiled) ->
     fmap Effect.CreateCopy (CreateCopy.MkCreateCopy <$> onQuantity c quantity <*> copyOriginalChildren c original <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> traverse (onCopyException c (onQuantity c)) exceptions <*> onPlayer c creator <*> pure linked <*> traverse (onSlot c) linkExiled)
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions newTargets) ->
@@ -1798,6 +1800,16 @@ conjureCardsChildren c cards = case cards of
   ConjureCards.Written written -> fmap ConjureCards.Written (traverse (onConjured c) written)
   ConjureCards.Duplicate ref -> fmap ConjureCards.Duplicate (onObjectRef c ref)
   ConjureCards.Reference from -> fmap ConjureCards.Reference (fromReferenceChildren c from)
+
+-- | Where a conjure puts its card: the host it enters attached to (CR 303.4i),
+-- by the slot visit.
+conjureDestinationChildren :: (Applicative f) => EffectChildren card ability f -> ConjureDestination.ConjureDestination -> f ConjureDestination.ConjureDestination
+conjureDestinationChildren c destination = case destination of
+  ConjureDestination.Hand -> pure destination
+  ConjureDestination.Library _ -> pure destination
+  ConjureDestination.Graveyard -> pure destination
+  ConjureDestination.Exile -> pure destination
+  ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host) -> fmap (ConjureDestination.Battlefield . ConjureEntry.MkConjureEntry tapped attacking) (traverse (onSlot c) host)
 
 -- | A copy's original: the object it is read off, a name, a card the effect
 -- defines, or a reference pick (CR 707.2).

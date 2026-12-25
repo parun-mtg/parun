@@ -108,11 +108,14 @@ import qualified Parun.Types.Zone as Zone
 -- player who has left the game" drives both funnels directly, as the
 -- createTokens case beside it does.
 --
+-- `attached` is createTokens': what the effect named as the cards' host (CR
+-- 303.4i, seatSpecified), Nothing where it named none.
+--
 -- Inline rather than delegating to a `conjureOntoBattlefieldFor` body, which is
 -- createTokens' reason: the project writes no export lists, so a second
 -- top-level name would be a public door past the check.
-conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
-conjureOntoBattlefield settle controller card copied count tapped = do
+conjureOntoBattlefield :: Settle.Settle -> PlayerId.PlayerId -> Card.Type.Card -> Maybe PC.ProjectedCharacteristics -> Natural.Type.Natural -> TapState.TapState -> Maybe [Recipient.Recipient] -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+conjureOntoBattlefield settle controller card copied count tapped attached = do
   gs <- State.get
   if Foldable.notElem controller (Game.stillPlaying gs)
     then pure Seq.empty
@@ -120,20 +123,10 @@ conjureOntoBattlefield settle controller card copied count tapped = do
       printingId <- State.state (Game.intern (Printing.ofCard card))
       ids <- Monad.replicateM (Natural.toIntSaturating count) (State.state (Mint.mintCard controller (Just controller) printingId Zone.Battlefield LibraryPosition.defaultValue tapped))
       Foldable.for_ copied (\snapshot -> Foldable.traverse_ (\x -> Mint.markDuplicate x snapshot) ids)
-      let siblingsOf oid = Set.delete oid (Set.fromList ids)
-      refusals <- traverse (\oid -> (,) oid <$> Core.runEntry settle Nothing (Just Zone.Battlefield) Nothing (siblingsOf oid) oid) ids
-      let entered = do
-            (oid, Nothing) <- refusals
-            pure oid
-      Foldable.traverse_
-        Mint.unmake
-        ( do
-            (oid, Just refusal) <- refusals
-            Monad.guard (not (Mint.isDiverted refusal))
-            pure oid
-        )
-      settleMinted (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) entered
-      pure (Seq.fromList entered)
+      seated <- seatSpecified controller attached ids
+      if seated
+        then Seq.fromList <$> enterOrDefer settle (Bookkeeping.nextTimestamp (GameState.bookkeeping gs)) [ids]
+        else Seq.empty <$ State.put gs
 
 -- CR 305.1 / 400.11b: play the land a stand-in names (`offerOutside`), its card
 -- brought in onto the battlefield under `pid` with the face `shown` up (CR
@@ -346,61 +339,12 @@ createTokens settle controller shapes die tapped entering attached marks = do
           barred <- State.gets (\x -> barredIn x ids)
           Foldable.traverse_ Mint.unmake barred
           let kept = filter (\x -> Foldable.notElem x barred) ids
-          minted <- State.get
-
-          -- CR 303.4i, and CR 303.4g's last sentence with it: what the effect named
-          -- as this token's host, judged as rule 701.3a judges every attachment
-          -- (Attach.attachmentFor), which is also what re-tags the recipient into the
-          -- one the token's OWN enchant slot offers -- the pair Sba.stillLegalEnchant
-          -- compares against later.
-          --
-          -- ASKED OF `minted`, which is why it is asked here and not before a token
-          -- exists: the legality reading is about the token's subtypes and its enchant
-          -- ability, and Parun.Engine.Projection answers for an object that is on the
-          -- board. So the token is minted, judged, and unmade again -- CR 111.5's
-          -- shape above, here back to `unminted`, rule 303.4i ending in the same
-          -- words rule 111.5 does. Only the original lot's token can be an Aura, and
-          -- then the event can't happen, so an unhostable one refuses all of it.
-          --
-          -- THE AURA TEST is the rule's own scope and not a card-identity read: CR
-          -- 303.4i refuses the token, while CR 301.5e says an Equipment in the same
-          -- position "is created and enters the battlefield unattached", which
-          -- is the fallthrough below. The scenario
-          -- cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies
-          -- proves it.
-          --
-          -- SEVERAL named is Dunbarrow Revivalist's "attached to one of them": CR
-          -- 608.2d offers only the hosts this token could legally enchant, so the
-          -- legality reading comes first and the creator picks among what is left,
-          -- through Attach.chooseHost (elided at one, filtered rather than trusted).
-          -- Asked here for the reason above: legality needs the token to exist.
-          hosts <- Traversable.for kept $ \tok -> case attached of
-            Nothing -> pure (tok, Nothing)
-            Just named -> do
-              let legalHosts = Maybe.mapMaybe (\destination -> Attach.attachmentFor tok destination minted) named
-              picked <- Attach.chooseHost controller tok (Maybe.mapMaybe Recipient.objectOf legalHosts)
-              pure
-                ( tok,
-                  case legalHosts of
-                    [only] -> Just only
-                    _ -> picked >>= \oid -> Foldable.find ((== Just oid) . Recipient.objectOf) legalHosts
-                )
-          let hostFor tok = Monad.join (List.lookup tok hosts)
-              unhostable tok = Maybe.isNothing (hostFor tok) && Set.member Subtype.Aura (Projection.subtypesOf tok minted)
-          if Maybe.isJust attached && Foldable.any unhostable kept
+          seated <- seatSpecified controller attached kept
+          if not seated
             then do
               State.put unminted
               pure []
             else do
-              -- CR 303.4: an Aura ENTERS attached, so the host is written before the
-              -- entry loop and before the CR 111.2 minted entry below, with no fresh
-              -- timestamp, which is rule 701.3c's for a permanent that MOVES onto a
-              -- host. settleMinted records that it became attached. The move funnel's
-              -- own door (changeZoneEntering's entrySeed) writes the same field the same
-              -- way, one incarnation earlier.
-              Foldable.for_ kept $ \tok ->
-                Foldable.for_ (hostFor tok) $ \host ->
-                  State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just host}) tok (GameState.objects g)})
               -- CR 122.6a: the counters the EFFECT says these tokens enter with, gathered
               -- into the pending map -- so CR 614.16 applies inside each token's own entry
               -- loop and Vorinclex sees them -- exactly as changeZoneEntering's door does
@@ -418,23 +362,84 @@ createTokens settle controller shapes die tapped entering attached marks = do
               -- enterLots' `siblingsOf` then hands each entry loop.
               Foldable.traverse_ (\x -> Monad.void (Counters.placeRiderCounters x entering)) kept
               let keptLots = filter (not . Foldable.null) (fmap (filter (\x -> Foldable.elem x kept)) byLot)
-              -- Inside enteringAtOnce the lots wait for the action's other
-              -- creations, and enter with them as it ends.
-              deferring <- State.gets (Scratch.deferredLots . GameState.scratch)
-              case deferring of
-                Just pending -> do
-                  let lotOf lot = DeferredLot.MkDeferredLot {DeferredLot.tokens = lot, DeferredLot.attacking = Nothing, DeferredLot.blocking = Nothing}
-                  State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.deferredLots = Just (pending <> Seq.fromList (fmap lotOf keptLots))}})
-                  pure kept
-                Nothing -> enterLots settle (Bookkeeping.nextTimestamp (GameState.bookkeeping unminted)) keptLots
+              enterOrDefer settle (Bookkeeping.nextTimestamp (GameState.bookkeeping unminted)) keptLots
       -- After every rollback above, and after resolveTokens, whose rows ask
       -- about the creations BEFORE this one. CR 614.1a's "one or more": no
       -- caller passes zero, so the guard is a fence.
       Monad.when (Foldable.any ((> 0) . TokenLot.count) originals) (Record.noteWouldCreate controller)
       pure made
 
--- CR 614.12: run the entry loops of token lots minted onto the battlefield
--- together, answering the tokens that entered; createTokens' tail, and
+-- CR 303.4i, and CR 303.4g's last sentence with it: what the effect named as
+-- the host of each permanent of one lot, minted but not entered, judged as rule
+-- 701.3a judges every attachment (Attach.attachmentFor), which is also what
+-- re-tags the recipient into the one the permanent's OWN enchant slot offers --
+-- the pair Sba.stillLegalEnchant compares against later -- and written onto it.
+-- False where one is an Aura with no legal host, and then nothing is written
+-- and the caller rolls the lot back: a token "isn't created" (createTokens), and
+-- a conjured card, which was in no zone to remain in
+-- (docs/decisions/whether-conjuring-a-card-is-a-zone-change.md), is not conjured
+-- (conjureOntoBattlefield). The scenario
+-- conjure/cr-303-4i-perforator-crocodile-conjures-nothing-for-a-creature-with-protection-from-black
+-- proves the second.
+--
+-- ASKED OF THE MINTED OBJECT: the legality reading is about its subtypes and its
+-- enchant ability, and Parun.Engine.Projection answers for an object that is on
+-- the board. Only the original lot's token can be an Aura, and then the event
+-- can't happen, so an unhostable one refuses all of it.
+--
+-- THE AURA TEST is the rule's own scope and not a card-identity read: CR 303.4i
+-- refuses the Aura, while CR 301.5e says an Equipment in the same position
+-- enters unattached. The scenario
+-- cr-301-5e-arna-copies-an-equipment-unattached-once-the-attacker-dies proves it.
+--
+-- SEVERAL named is Dunbarrow Revivalist's "attached to one of them": CR 608.2d
+-- offers only the hosts this permanent could legally enchant, so the legality
+-- reading comes first and `controller` picks among what is left, through
+-- Attach.chooseHost (elided at one, filtered rather than trusted).
+--
+-- CR 303.4: an Aura ENTERS attached, so the host is written before the entry
+-- loop and before the minted entry, with no fresh timestamp, which is rule
+-- 701.3c's for a permanent that MOVES onto a host. settleMinted records that it
+-- became attached. The move funnel's own door (changeZoneEntering's entrySeed)
+-- writes the same field the same way, one incarnation earlier.
+seatSpecified :: PlayerId.PlayerId -> Maybe [Recipient.Recipient] -> [ObjectId.ObjectId] -> Game.Type.Game Bool
+seatSpecified controller attached kept = case attached of
+  Nothing -> pure True
+  Just named -> do
+    minted <- State.get
+    hosts <- Traversable.for kept $ \oid -> do
+      let legalHosts = Maybe.mapMaybe (\destination -> Attach.attachmentFor oid destination minted) named
+      picked <- Attach.chooseHost controller oid (Maybe.mapMaybe Recipient.objectOf legalHosts)
+      pure
+        ( oid,
+          case legalHosts of
+            [only] -> Just only
+            _ -> picked >>= \host -> Foldable.find ((== Just host) . Recipient.objectOf) legalHosts
+        )
+    let unhostable (oid, host) = Maybe.isNothing host && Set.member Subtype.Aura (Projection.subtypesOf oid minted)
+    if Foldable.any unhostable hosts
+      then pure False
+      else do
+        Foldable.for_ hosts $ \(oid, chosen) ->
+          Foldable.for_ chosen $ \host ->
+            State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.attachedTo = Just host}) oid (GameState.objects g)})
+        pure True
+
+-- Run the entry loops of lots minted onto the battlefield (enterLots), or,
+-- inside enteringAtOnce, leave them to wait for the action's other creations
+-- and enter with them as it ends.
+enterOrDefer :: Settle.Settle -> Timestamp.Timestamp -> [[ObjectId.ObjectId]] -> Game.Type.Game [ObjectId.ObjectId]
+enterOrDefer settle start lots = do
+  deferring <- State.gets (Scratch.deferredLots . GameState.scratch)
+  case deferring of
+    Just pending -> do
+      let lotOf lot = DeferredLot.MkDeferredLot {DeferredLot.tokens = lot, DeferredLot.attacking = Nothing, DeferredLot.blocking = Nothing}
+      State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.deferredLots = Just (pending <> Seq.fromList (fmap lotOf lots))}})
+      pure (Foldable.concat lots)
+    Nothing -> enterLots settle start lots
+
+-- CR 614.12: run the entry loops of lots of tokens or conjured cards minted onto
+-- the battlefield together, answering those that entered; enterOrDefer's, and
 -- enteringAtOnce's over an action's creations. Every lot's tokens are each
 -- loop's siblings, which is what lets none copy another (CR 614.12's "as it
 -- would exist").
@@ -472,8 +477,8 @@ enterLots settle start lots = do
   settleMinted start entered
   pure entered
 
--- CR 616.1 / 608.2f: run `body`, one action that may create tokens in several
--- createTokens calls -- a ForEach's iterations -- and enter every lot they
+-- CR 616.1 / 608.2f: run `body`, one action that may create tokens or conjure
+-- cards in several calls -- a ForEach's iterations -- and enter every lot they
 -- mint at once as it ends, so one CR 616.1 order (enterLots) covers them all.
 -- `afterEntry` is then handed each lot, in creation order, with its tokens
 -- that entered: a CR 508.4 / 509.4 rider puts them into combat

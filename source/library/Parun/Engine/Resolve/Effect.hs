@@ -878,7 +878,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Vote payload -> Zones.vote resolving source controller legal payload
   Effect.Bid payload -> Zones.bid resolving source controller legal payload
   Effect.Create payload -> Objects.create (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolving source controller legal payload
+  Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.CreateCopy payload -> Objects.createCopy (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.BecomeCopy payload -> Objects.becomeCopy resolving source controller legal chosen payload
   Effect.CopyStackObject payload -> Objects.copyStackObject resolving source controller legal payload
