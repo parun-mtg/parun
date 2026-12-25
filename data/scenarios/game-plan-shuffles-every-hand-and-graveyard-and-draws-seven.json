@@ -1,0 +1,233 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "graveyard": [
+          {
+            "card": "Hill Giant",
+            "label": "ag"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Game Plan",
+            "label": "gp"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "ah"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "x1"
+          },
+          {
+            "card": "Island",
+            "label": "x2"
+          },
+          {
+            "card": "Island",
+            "label": "x3"
+          },
+          {
+            "card": "Island",
+            "label": "x4"
+          },
+          {
+            "card": "Island",
+            "label": "x5"
+          },
+          {
+            "card": "Island",
+            "label": "x6"
+          },
+          {
+            "card": "Island",
+            "label": "x7"
+          }
+        ],
+        "manaPool": "UUUUUU",
+        "name": "alice"
+      },
+      {
+        "graveyard": [
+          {
+            "card": "Craw Wurm",
+            "label": "bg"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island",
+            "label": "y1"
+          },
+          {
+            "card": "Island",
+            "label": "y2"
+          },
+          {
+            "card": "Island",
+            "label": "y3"
+          },
+          {
+            "card": "Island",
+            "label": "y4"
+          },
+          {
+            "card": "Island",
+            "label": "y5"
+          },
+          {
+            "card": "Island",
+            "label": "y6"
+          },
+          {
+            "card": "Island",
+            "label": "y7"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 701.24: each player shuffles hand and graveyard away and draws seven, then Game Plan exiles itself",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$gp"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ChooseAssistant",
+          "with": null
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$x1",
+            "$x2",
+            "$x3",
+            "$x4",
+            "$x5",
+            "$x6",
+            "$x7",
+            "Grizzly Bears",
+            "Hill Giant"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "Shuffle",
+          "with": [
+            "$y1",
+            "$y2",
+            "$y3",
+            "$y4",
+            "$y5",
+            "$y6",
+            "$y7",
+            "Craw Wurm"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 7,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 7,
+          "player": "bob",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Game Plan",
+          "count": 1,
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 0,
+          "player": "alice",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Craw Wurm",
+          "count": 0,
+          "player": "bob",
+          "zone": "Graveyard"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
