@@ -30,7 +30,7 @@
                                       "type": "Measure",
                                       "value": "Toughness"
                                     },
-                                    "slot": "thatSacrificedPermanent"
+                                    "slot": "victim"
                                   }
                                 }
                               },
@@ -43,7 +43,7 @@
                                       "type": "Measure",
                                       "value": "Toughness"
                                     },
-                                    "slot": "thatSacrificedPermanent"
+                                    "slot": "victim"
                                   }
                                 }
                               }
@@ -90,7 +90,7 @@
                   {
                     "type": "Sacrifice",
                     "value": {
-                      "permanents": "thatSacrificedPermanent",
+                      "permanents": "victim",
                       "ref": {
                         "type": "ChosenPermanents",
                         "value": {

@@ -91,6 +91,31 @@
                         "value": {
                           "body": [
                             {
+                              "type": "BindObjects",
+                              "value": {
+                                "objects": {
+                                  "type": "EachMatching",
+                                  "value": {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
+                                      },
+                                      {
+                                        "type": "IsAttackingPlayer",
+                                        "value": {
+                                          "type": "InSlot",
+                                          "value": "opponent"
+                                        }
+                                      }
+                                    ]
+                                  }
+                                },
+                                "slot": "attackers"
+                              }
+                            },
+                            {
                               "type": "LoseLife",
                               "value": {
                                 "player": {
@@ -105,29 +130,11 @@
                                     },
                                     "filter": {
                                       "type": "And",
-                                      "value": [
-                                        {
-                                          "type": "HasCardType",
-                                          "value": "Creature"
-                                        },
-                                        {
-                                          "type": "IsAttackingPlayer",
-                                          "value": {
-                                            "type": "InSlot",
-                                            "value": "opponent"
-                                          }
-                                        }
-                                      ]
+                                      "value": []
                                     },
                                     "scope": {
-                                      "type": "InZone",
-                                      "value": {
-                                        "player": {
-                                          "type": "Relative",
-                                          "value": "AnyPlayer"
-                                        },
-                                        "zone": "Battlefield"
-                                      }
+                                      "type": "OverBound",
+                                      "value": "attackers"
                                     }
                                   }
                                 }

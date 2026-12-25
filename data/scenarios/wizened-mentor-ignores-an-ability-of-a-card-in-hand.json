@@ -104,7 +104,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 109.2 Wizened Mentor counts only abilities of permanents, so an opponent's cycling makes nothing",
+  "description": "CR 110.1 Wizened Mentor counts only abilities of permanents, so an opponent's cycling makes nothing",
   "note": "Bob cycles Barren Moor from hand.",
   "timeline": [
     {
