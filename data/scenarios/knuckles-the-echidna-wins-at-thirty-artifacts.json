@@ -1,0 +1,215 @@
+{
+  "description": "CR 104.2b / 603.4: thirty artifacts win the game in your upkeep",
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Knuckles the Echidna",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "Untap",
+    "turn": 1
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "Upkeep",
+      "player": "alice",
+      "do": "Pass"
+    }
+  ],
+  "final": [
+    {
+      "View": {
+        "of": "Result",
+        "is": {
+          "won": "alice"
+        }
+      }
+    }
+  ]
+}

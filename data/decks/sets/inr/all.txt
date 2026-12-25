@@ -1,0 +1,297 @@
+1 Aberrant Researcher // Perfected Form
+1 Abrade
+1 Abundant Growth
+1 Abundant Maw
+1 Aim High
+1 Alchemist's Greeting
+1 Altered Ego
+1 Ambitious Farmhand // Seasoned Cathar
+1 Ambush Viper
+1 Ancestral Anger
+1 Angel's Tomb
+1 Angelfire Ignition
+1 Angelic Purge
+1 Apothecary Geist
+1 Archangel Avacyn // Avacyn, the Purifier
+1 Archghoul of Thraben
+1 Arlinn Kord // Arlinn, Embraced by the Moon
+1 Asylum Visitor
+1 Avacyn, Angel of Hope
+1 Avacynian Priest
+1 Balefire Dragon
+1 Battleground Geist
+1 Bedlam Reveler
+1 Biolume Egg // Biolume Serpent
+1 Bladestitched Skaab
+1 Blazing Torch
+1 Blood Artist
+1 Blood Mist
+1 Blood Petal Celebrant
+1 Bloodhall Priest
+1 Bloodline Keeper // Lord of Lineage
+1 Bloodmad Vampire
+1 Bloodtithe Harvester
+1 Boarded Window
+1 Borrowed Hostility
+1 Bound by Moonsilver
+1 Bramble Wurm
+1 Bruna, the Fading Light
+1 Burning Vengeance
+1 Butcher Ghoul
+1 Butcher's Cleaver
+1 Cackling Counterpart
+1 Captivating Vampire
+1 Cathar Commando
+1 Cathar's Call
+1 Cathars' Crusade
+1 Chalice of Life // Chalice of Death
+1 Chandra, Dressed to Kill
+1 Clear Shot
+1 Cobbled Lancer
+1 Cobbled Wings
+1 Collective Brutality
+1 Collective Defiance
+1 Compelling Deterrence
+1 Conduit of Storms // Conduit of Emrakul
+1 Conjurer's Closet
+1 Covetous Castaway // Ghostly Castigator
+1 Craterhoof Behemoth
+1 Crawl from the Cellar
+1 Crusader of Odric
+1 Cryptolith Fragment // Aurora of Emrakul
+1 Cryptolith Rite
+1 Cultivator Colossus
+1 Dauntless Cathar
+1 Dawnhart Disciple
+1 Deadeye Navigator
+1 Deadly Allure
+1 Deathcap Glade
+1 Decimator of the Provinces
+1 Delver of Secrets // Insectile Aberration
+1 Demonic Taskmaster
+1 Demonmail Hauberk
+1 Deranged Assistant
+1 Deserted Beach
+1 Desperate Farmer // Depraved Harvester
+1 Distended Mindbender
+1 Docent of Perfection // Final Iteration
+1 Dreamroot Cascade
+1 Drogskol Shieldmate
+1 Drunau Corpse Trawler
+1 Duel for Dominance
+1 Duskwatch Recruiter // Krallenhorde Howler
+1 Eaten Alive
+1 Eccentric Farmer
+1 Ecstatic Awakener // Awoken Demon
+1 Edgar Markov
+1 Edgar's Awakening
+1 Elder Deep-Fiend
+1 Eldritch Evolution
+1 Emrakul, the Promised End
+1 Epitaph Golem
+1 Essence Flux
+1 Evolving Wilds
+1 Faith Unbroken
+1 Faithless Looting
+1 Falkenrath Gorger
+1 Falkenrath Torturer
+1 Festerhide Boar
+1 Festival Crasher
+1 Fiend Hunter
+1 Fiery Temper
+1 Fleshtaker
+1 Forbidden Alchemy
+1 Forest
+1 Furyblade Vampire
+1 Galvanic Iteration
+1 Galvanic Juggernaut
+1 Garruk Relentless // Garruk, the Veil-Cursed
+1 Gather the Townsfolk
+1 Geier Reach Bandit // Vildin-Pack Alpha
+1 Geistcatcher's Rig
+1 Geistlight Snare
+1 Ghoulish Procession
+1 Ghoultree
+1 Gisa and Geralf
+1 Gisa's Bidding
+1 Gisela, the Broken Blade
+1 Gluttonous Guest
+1 Graf Rats
+1 Grapple with the Past
+1 Gravecrawler
+1 Grimgrin, Corpse-Born
+1 Griselbrand
+1 Grizzled Angler // Grisly Anglerfish
+1 Grizzly Ghoul
+1 Groundskeeper
+1 Gryff's Boon
+1 Guardian of Pilgrims
+1 Hamlet Captain
+1 Hanweir Battlements
+1 Hanweir Garrison
+1 Hanweir Watchkeep // Bane of Hanweir
+1 Harvest Hand // Scrounged Scythe
+1 Haunted Dead
+1 Haunted Ridge
+1 Heartless Summoning
+1 Helvault
+1 Hermit Druid
+1 Hinterland Logger // Timber Shredder
+1 Honeymoon Hearse
+1 Hopeful Initiate
+1 Howlpack Resurgence
+1 Hullbreaker Horror
+1 Hungry Ridgewolf
+1 Huntmaster of the Fells // Ravager of the Fells
+1 Imprisoned in the Moon
+1 Indulgent Aristocrat
+1 Infernal Grasp
+1 Inspiring Captain
+1 Intangible Virtue
+1 Intrepid Provisioner
+1 Invasion of Innistrad // Deluge of the Dead
+1 Island
+1 It of the Horrid Swarm
+1 Jace, Unraveler of Secrets
+1 Join the Dance
+1 Killing Wave
+1 Kruin Outlaw // Terror of Kruin Pass
+1 Laboratory Maniac
+1 Lantern Bearer // Lanterns' Lift
+1 Liesa, Forgotten Archangel
+1 Lightning Axe
+1 Lightning Mauler
+1 Liliana of the Veil
+1 Lingering Souls
+1 Lumberknot
+1 Lunarch Mantle
+1 Lunarch Veteran // Luminous Phantom
+1 Lupine Prototype
+1 Maelstrom Pulse
+1 Makeshift Mauler
+1 Markov Waltzer
+1 Mass Hysteria
+1 Mausoleum Guard
+1 Mausoleum Wanderer
+1 Mayor of Avabruck // Howlpack Alpha
+1 Memory Deluge
+1 Mentor of the Meek
+1 Metallic Mimic
+1 Midnight Scavengers
+1 Mirrorwing Dragon
+1 Mist Raven
+1 Moldgraf Millipede
+1 Moonlight Hunt
+1 Morbid Opportunist
+1 Morkrut Banshee
+1 Mountain
+1 Murderous Compulsion
+1 Mystic Retrieval
+1 Nebelgast Herald
+1 Necroduality
+1 Neglected Heirloom // Ashmouth Blade
+1 Neonate's Rush
+1 Niblis of the Urn
+1 Noose Constrictor
+1 Odric, Lunarch Marshal
+1 Olivia Voldaren
+1 Olivia's Dragoon
+1 Overcharged Amalgam
+1 Overgrown Farmland
+1 Pack Guardian
+1 Plains
+1 Rally the Peasants
+1 Reckless Scholar
+1 Reforge the Soul
+1 Restless Bloodseeker // Bloodsoaked Reveler
+1 Restoration Angel
+1 Rise from the Tides
+1 Rockfall Vale
+1 Rooftop Storm
+1 Runebound Wolf
+1 Sanitarium Skeleton
+1 Savage Alliance
+1 Scorned Villager // Moonscarred Werewolf
+1 Second Harvest
+1 Seize the Storm
+1 Sever the Bloodline
+1 Shattered Sanctum
+1 Shipwreck Marsh
+1 Shrill Howler // Howling Chorus
+1 Siege Zombie
+1 Sigarda, Host of Herons
+1 Silent Departure
+1 Skirsdag High Priest
+1 Slayer of the Wicked
+1 Smoldering Werewolf // Erupting Dreadwolf
+1 Snapcaster Mage
+1 Somberwald Sage
+1 Sorin, Imperious Bloodlord
+1 Soul Separator
+1 Soul-Guide Gryff
+1 Soulcipher Board // Cipherbound Spirit
+1 Spectral Shepherd
+1 Spell Queller
+1 Spider Spawning
+1 Splinterfright
+1 Spontaneous Mutation
+1 Spore Crawler
+1 Stensia Masquerade
+1 Stitched Mangler
+1 Stitcher's Graft
+1 Stormcarved Coast
+1 Strength of Arms
+1 Stromkirk Occultist
+1 Subjugator Angel
+1 Summary Dismissal
+1 Sundown Pass
+1 Swamp
+1 Syncopate
+1 Tamiyo's Journal
+1 Tamiyo, Field Researcher
+1 Temporal Mastery
+1 Thalia, Heretic Cathar
+1 The Gitrog Monster
+1 The Meathook Massacre
+1 Thermo-Alchemist
+1 Thing in the Ice // Awoken Horror
+1 Think Twice
+1 Thraben Inspector
+1 Through the Breach
+1 Tireless Tracker
+1 Torens, Fist of the Angels
+1 Tower Geist
+1 Town Gossipmonger // Incited Rabble
+1 Tragic Slip
+1 Travel Preparations
+1 Traveler's Amulet
+1 Traverse the Ulvenwald
+1 Tree of Perdition
+1 Triskaidekaphobia
+1 Twinblade Geist // Twinblade Invocation
+1 Ulrich's Kindred
+1 Ulvenwald Mysteries
+1 Uncaged Fury
+1 Unnatural Growth
+1 Valorous Stance
+1 Vanquish the Horde
+1 Vexing Devil
+1 Vilespawn Spider
+1 Village Messenger // Moonrise Intruder
+1 Village Rites
+1 Villagers of Estwald // Howlpack of Estwald
+1 Voice of the Blessed
+1 Voldaren Ambusher
+1 Voldaren Bloodcaster // Bloodbat Summoner
+1 Voldaren Duelist
+1 Voldaren Epicure
+1 Wandering Mind
+1 Wedding Announcement // Wedding Festivity
+1 Westvale Abbey // Ormendahl, Profane Prince
+1 Wild Hunger
+1 Wild-Field Scarecrow
+1 Wrenn and Seven
+1 Wretched Gryff
+1 Wretched Throng
+1 Young Wolf
+1 Zealous Conscripts

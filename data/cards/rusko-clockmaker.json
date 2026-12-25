@@ -1,0 +1,439 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Rusko, Clockmaker",
+      "oracleText": "When Rusko enters, conjure a card named Midnight Clock onto the battlefield.\nWhenever you cast a noncreature spell, put an hour counter on each permanent you control named Midnight Clock. Each opponent loses 1 life and you gain 1 life.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "activatedAbilities": [
+                                      {
+                                        "cost": {
+                                          "components": [
+                                            {
+                                              "type": "TapThis"
+                                            }
+                                          ],
+                                          "mana": []
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "AddMana",
+                                                      "value": {
+                                                        "production": {
+                                                          "type": "OfType",
+                                                          "value": {
+                                                            "type": "Colored",
+                                                            "value": "Blue"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "cost": {
+                                          "mana": [
+                                            {
+                                              "type": "Generic",
+                                              "value": 2
+                                            },
+                                            {
+                                              "type": "OfType",
+                                              "value": {
+                                                "type": "Colored",
+                                                "value": "Blue"
+                                              }
+                                            }
+                                          ]
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "PutCounters",
+                                                      "value": {
+                                                        "kind": {
+                                                          "type": "Named",
+                                                          "value": "hour"
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        },
+                                                        "ref": {
+                                                          "type": "InSlot",
+                                                          "value": "self"
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ],
+                                    "manaCost": [
+                                      {
+                                        "type": "Generic",
+                                        "value": 2
+                                      },
+                                      {
+                                        "type": "OfType",
+                                        "value": {
+                                          "type": "Colored",
+                                          "value": "Blue"
+                                        }
+                                      }
+                                    ],
+                                    "name": "Midnight Clock",
+                                    "oracleText": "{T}: Add {U}.\n{2}{U}: Put an hour counter on this artifact.\nAt the beginning of each upkeep, put an hour counter on this artifact.\nWhen the twelfth hour counter is put on this artifact, shuffle your hand and graveyard into your library, then draw seven cards. Exile this artifact.",
+                                    "triggeredAbilities": [
+                                      {
+                                        "condition": {
+                                          "type": "StepBegins",
+                                          "value": {
+                                            "phase": {
+                                              "type": "Beginning",
+                                              "value": "Upkeep"
+                                            },
+                                            "scope": {
+                                              "type": "PlayersTurn",
+                                              "value": {
+                                                "type": "Relative",
+                                                "value": "AnyPlayer"
+                                              }
+                                            }
+                                          }
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "PutCounters",
+                                                      "value": {
+                                                        "kind": {
+                                                          "type": "Named",
+                                                          "value": "hour"
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 1
+                                                        },
+                                                        "ref": {
+                                                          "type": "InSlot",
+                                                          "value": "self"
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      {
+                                        "condition": {
+                                          "type": "CountersChange",
+                                          "value": {
+                                            "kind": {
+                                              "type": "OfKind",
+                                              "value": {
+                                                "type": "Named",
+                                                "value": "hour"
+                                              }
+                                            },
+                                            "motion": {
+                                              "type": "Put",
+                                              "value": "AnyPlayer"
+                                            },
+                                            "threshold": 12
+                                          }
+                                        },
+                                        "modal": {
+                                          "modes": [
+                                            {
+                                              "clauses": [
+                                                {
+                                                  "effects": [
+                                                    {
+                                                      "type": "ShuffleIntoLibrary",
+                                                      "value": {
+                                                        "library": {
+                                                          "type": "Relative",
+                                                          "value": "You"
+                                                        },
+                                                        "ref": {
+                                                          "type": "AllOf",
+                                                          "value": [
+                                                            {
+                                                              "type": "EachCardInHiddenZone",
+                                                              "value": {
+                                                                "scope": {
+                                                                  "type": "Scoped",
+                                                                  "value": {
+                                                                    "type": "You"
+                                                                  }
+                                                                },
+                                                                "zone": "Hand"
+                                                              }
+                                                            },
+                                                            {
+                                                              "type": "EachCardInGraveyard",
+                                                              "value": {
+                                                                "filter": {
+                                                                  "type": "And",
+                                                                  "value": []
+                                                                },
+                                                                "graveyards": {
+                                                                  "type": "Scoped",
+                                                                  "value": {
+                                                                    "type": "You"
+                                                                  }
+                                                                }
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "Draw",
+                                                      "value": {
+                                                        "player": {
+                                                          "type": "Relative",
+                                                          "value": "You"
+                                                        },
+                                                        "quantity": {
+                                                          "type": "Literal",
+                                                          "value": 7
+                                                        }
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "MoveToZone",
+                                                      "value": {
+                                                        "ref": {
+                                                          "type": "InSlot",
+                                                          "value": "self"
+                                                        },
+                                                        "zone": "Exile"
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    ],
+                                    "typeLine": {
+                                      "types": [
+                                        "Artifact"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "destination": {
+                            "type": "Battlefield"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "Not",
+                      "value": {
+                        "type": "HasCardType",
+                        "value": "Creature"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "Named",
+                            "value": "hour"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          },
+                          "ref": {
+                            "type": "EachMatching",
+                            "value": {
+                              "type": "And",
+                              "value": [
+                                {
+                                  "type": "HasName",
+                                  "value": "Midnight Clock"
+                                },
+                                {
+                                  "type": "HeldBy",
+                                  "value": {
+                                    "holder": "Controller",
+                                    "relation": "You"
+                                  }
+                                }
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "Opponent"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      },
+                      {
+                        "type": "GainLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Human",
+          "Artificer"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}

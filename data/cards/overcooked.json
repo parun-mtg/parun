@@ -1,0 +1,378 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Overcooked",
+      "oracleText": "Players can't gain life.\nCelebration — At the beginning of your end step, create a Food token. If two or more nonland permanents entered the battlefield under your control this turn, instead conjure a card named Food Fight onto the battlefield.",
+      "playerAbilities": [
+        {
+          "effect": {
+            "type": "Cant",
+            "value": {
+              "type": "GainLife"
+            }
+          },
+          "scope": {
+            "type": "AnyPlayer"
+          }
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Ending",
+                "value": "EndStep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "You"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "BindAmount",
+                        "value": {
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "HasCardType",
+                                      "value": "Land"
+                                    }
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              },
+                              "scope": {
+                                "type": "InHistory",
+                                "value": {
+                                  "type": "CardArrivedIn",
+                                  "value": {
+                                    "to": "Battlefield"
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "slot": "entered"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtMost",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "entered"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 1
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "Create",
+                        "value": {
+                          "card": {
+                            "faces": [
+                              {
+                                "activatedAbilities": [
+                                  {
+                                    "cost": {
+                                      "components": [
+                                        {
+                                          "type": "TapThis"
+                                        },
+                                        {
+                                          "type": "SacrificeThis"
+                                        }
+                                      ],
+                                      "mana": [
+                                        {
+                                          "type": "Generic",
+                                          "value": 2
+                                        }
+                                      ]
+                                    },
+                                    "modal": {
+                                      "modes": [
+                                        {
+                                          "clauses": [
+                                            {
+                                              "effects": [
+                                                {
+                                                  "type": "GainLife",
+                                                  "value": {
+                                                    "player": {
+                                                      "type": "Relative",
+                                                      "value": "You"
+                                                    },
+                                                    "quantity": {
+                                                      "type": "Literal",
+                                                      "value": 3
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  }
+                                ],
+                                "name": "Food Token",
+                                "typeLine": {
+                                  "subtypes": [
+                                    "Food"
+                                  ],
+                                  "types": [
+                                    "Artifact"
+                                  ]
+                                }
+                              }
+                            ]
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "condition": {
+                      "type": "Compares",
+                      "value": {
+                        "comparison": "AtLeast",
+                        "measured": {
+                          "type": "InSlot",
+                          "value": "entered"
+                        },
+                        "threshold": {
+                          "type": "Literal",
+                          "value": 2
+                        }
+                      }
+                    },
+                    "effects": [
+                      {
+                        "type": "Conjure",
+                        "value": {
+                          "cards": {
+                            "type": "Written",
+                            "value": [
+                              {
+                                "faces": [
+                                  {
+                                    "manaCost": [
+                                      {
+                                        "type": "Generic",
+                                        "value": 1
+                                      },
+                                      {
+                                        "type": "OfType",
+                                        "value": {
+                                          "type": "Colored",
+                                          "value": "Red"
+                                        }
+                                      }
+                                    ],
+                                    "name": "Food Fight",
+                                    "oracleText": "Artifacts you control have \"{2}, Sacrifice this artifact: It deals damage to any target equal to 1 plus the number of permanents named Food Fight you control.\"",
+                                    "staticAbilities": [
+                                      {
+                                        "affected": {
+                                          "type": "Matching",
+                                          "value": {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasCardType",
+                                                "value": "Artifact"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": "You"
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "modifications": [
+                                          {
+                                            "type": "GainAbility",
+                                            "value": {
+                                              "type": "Activated",
+                                              "value": {
+                                                "cost": {
+                                                  "components": [
+                                                    {
+                                                      "type": "SacrificeThis"
+                                                    }
+                                                  ],
+                                                  "mana": [
+                                                    {
+                                                      "type": "Generic",
+                                                      "value": 2
+                                                    }
+                                                  ]
+                                                },
+                                                "modal": {
+                                                  "modes": [
+                                                    {
+                                                      "clauses": [
+                                                        {
+                                                          "effects": [
+                                                            {
+                                                              "type": "DealDamage",
+                                                              "value": {
+                                                                "parts": [
+                                                                  {
+                                                                    "quantity": {
+                                                                      "type": "Plus",
+                                                                      "value": {
+                                                                        "left": {
+                                                                          "type": "Literal",
+                                                                          "value": 1
+                                                                        },
+                                                                        "right": {
+                                                                          "type": "Count",
+                                                                          "value": {
+                                                                            "aggregation": {
+                                                                              "type": "Members"
+                                                                            },
+                                                                            "filter": {
+                                                                              "type": "And",
+                                                                              "value": [
+                                                                                {
+                                                                                  "type": "HeldBy",
+                                                                                  "value": {
+                                                                                    "holder": "Controller",
+                                                                                    "relation": "You"
+                                                                                  }
+                                                                                },
+                                                                                {
+                                                                                  "type": "HasName",
+                                                                                  "value": "Food Fight"
+                                                                                }
+                                                                              ]
+                                                                            },
+                                                                            "scope": {
+                                                                              "type": "InZone",
+                                                                              "value": {
+                                                                                "player": {
+                                                                                  "type": "Relative",
+                                                                                  "value": "AnyPlayer"
+                                                                                },
+                                                                                "zone": "Battlefield"
+                                                                              }
+                                                                            }
+                                                                          }
+                                                                        }
+                                                                      }
+                                                                    },
+                                                                    "ref": {
+                                                                      "type": "InSlot",
+                                                                      "value": "target"
+                                                                    }
+                                                                  }
+                                                                ]
+                                                              }
+                                                            }
+                                                          ]
+                                                        }
+                                                      ],
+                                                      "targetSlots": {
+                                                        "target": {
+                                                          "pool": {
+                                                            "type": "AnyTarget"
+                                                          }
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      }
+                                    ],
+                                    "typeLine": {
+                                      "types": [
+                                        "Enchantment"
+                                      ]
+                                    }
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "destination": {
+                            "type": "Battlefield"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

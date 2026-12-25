@@ -1623,10 +1623,12 @@ payGateBound modal =
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
 -- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom,
--- MoveCardsFromGraveyard, MoveCardsFromHand and MoveTopOfLibrary arms, folded on
--- by Activate, Cast and Resolve.Common.foldPaid), so CR 702.167a's "Return this
--- card to the battlefield", Lamplight Phoenix's and Corpse Explosion's "the
--- exiled card's power" are ordinary slot reads. Asked of both halves of the lint.
+-- MoveCardsFromGraveyard, MoveCardsFromHand, MoveTopOfLibrary and
+-- ExilePermanents arms, folded on by Activate, Cast and
+-- Resolve.Common.foldPaid), so CR 702.167a's "Return this card to the
+-- battlefield", Lamplight Phoenix's, Primordial Mist's "that card" and Corpse
+-- Explosion's "the exiled card's power" are ordinary slot reads. Asked of both
+-- halves of the lint.
 exilesCardAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesCardAsCost =
   let isExile component = case component of
@@ -1634,6 +1636,7 @@ exilesCardAsCost =
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Exile
+        CostComponent.ExilePermanents {} -> True
         _ -> False
    in Foldable.any isExile . Cost.Type.components
 
@@ -3232,7 +3235,14 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 namedTokens :: Set.Set CardName.CardName
 namedTokens =
   Set.fromList
-    [ -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
+    [ -- Arzakon's "Create a Black Lotus token", and the like from Feroz,
+      -- Greensleeves, Thomil and Worzel.
+      CardName.MkCardName (Text.pack "Black Lotus"),
+      CardName.MkCardName (Text.pack "Feroz's Ban"),
+      CardName.MkCardName (Text.pack "Giant Badger"),
+      CardName.MkCardName (Text.pack "Lord of the Pit"),
+      CardName.MkCardName (Text.pack "Scryb Sprites"),
+      -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
       -- Robot artifact creature token".
       CardName.MkCardName (Text.pack "Laserbeak"),
       -- Soundwave, Superior Captain's "create Ravage, a legendary 3/3 black
@@ -3423,6 +3433,11 @@ namedTokens =
       CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
       -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
       CardName.MkCardName (Text.pack "Scrap"),
+      -- Abby, Merciless Soldier's and Ellie, Brick Master's "1/1 black Fungus
+      -- Zombie creature token named Cordyceps Infected".
+      CardName.MkCardName (Text.pack "Cordyceps Infected"),
+      -- Estrid, the Masked's "a white Aura enchantment token named Mask".
+      CardName.MkCardName (Text.pack "Mask"),
       -- Zagorka, Mother of Sanctum's "a tapped land token named Sanctum".
       CardName.MkCardName (Text.pack "Sanctum")
     ]
