@@ -1,12 +1,8 @@
 {
-  "description": "CR 609.7a: Ashnod the Uncaring's \"if one or more permanents were sacrificed to activate it\" refers to the land Brutal Suppression had sacrificed",
-  "note": "Whipcorder's ability alone refers to no Forest; the scenario of the same board without Ashnod says so.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Ashnod the Uncaring",
@@ -40,10 +36,10 @@
             "card": "Island"
           }
         ],
-        "manaPool": "W"
+        "manaPool": "W",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Plains",
@@ -75,32 +71,33 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 609.7a: Ashnod the Uncaring's \"if one or more permanents were sacrificed to activate it\" refers to the land Brutal Suppression had sacrificed",
+  "note": "Whipcorder's ability alone refers to no Forest; the scenario of the same board without Ashnod says so.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$whip",
-          "targets": [
-            "$ashnod"
-          ],
           "costOrder": [
             0,
             1
+          ],
+          "object": "$whip",
+          "targets": [
+            "$ashnod"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Forest",
@@ -108,77 +105,89 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "trigger of $ashnod",
             "ability of $whip"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$grace",
           "mana": [
             "$plains"
           ],
+          "object": "$grace",
           "targets": [
             "$bob"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseDamageSource",
           "with": "departed Forest"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 23
+          "life": 23,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseOptional": "Declines"
+      },
+      "player": "alice",
+      "source": "$ashnod",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

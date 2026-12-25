@@ -1,16 +1,18 @@
 {
-  "description": "CR 609.7a, 701.61a: the Food sacrificed to forage for Feed the Cycle is not a source the spell refers to",
-  "note": "Feed the Cycle says only \"forage\". It is still on the stack as Healing Grace resolves; ChooseCost's candidate 0 forages, and with no graveyard the Golden Egg is the only way.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Golden Egg",
             "label": "egg"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Feed the Cycle",
+            "label": "feed"
           }
         ],
         "library": [
@@ -30,16 +32,10 @@
             "card": "Island"
           }
         ],
-        "hand": [
-          {
-            "card": "Feed the Cycle",
-            "label": "feed"
-          }
-        ],
-        "manaPool": "BB"
+        "manaPool": "BB",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Plains",
@@ -72,43 +68,29 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 609.7a, 701.61a: the Food sacrificed to forage for Feed the Cycle is not a source the spell refers to",
+  "note": "Feed the Cycle says only \"forage\". With no third mana and no graveyard, sacrificing the Golden Egg is the only way to pay. The spell is still on the stack as Healing Grace resolves.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
-      "do": {
-        "Answer": {
-          "prompt": "ChooseCost",
-          "with": 0
-        }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
-          "object": "$feed",
-          "targets": [
-            "$piker"
-          ],
           "mana": [
-            null,
             null
-          ]
+          ],
+          "object": "$feed"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Golden Egg",
@@ -116,77 +98,80 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
-            "$feed"
-          ]
+            "Feed the Cycle"
+          ],
+          "of": "Stack"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$grace",
           "mana": [
             "$plains"
           ],
+          "object": "$grace",
           "targets": [
             "$bob"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseDamageSource",
-          "with": "departed Golden Egg",
-          "unoffered": true
+          "unoffered": true,
+          "with": "departed Golden Egg"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 23
+          "life": 23,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

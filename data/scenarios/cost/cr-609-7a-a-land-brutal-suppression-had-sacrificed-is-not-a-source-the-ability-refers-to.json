@@ -1,12 +1,8 @@
 {
-  "description": "CR 609.7a, 607.2i: the Forest Brutal Suppression has Whipcorder's activation sacrifice is not a source the ability refers to",
-  "note": "\"Sacrifice a land\" is Brutal Suppression's text. Whipcorder's ability is still on the stack as Healing Grace resolves.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
         "battlefield": [
           {
             "card": "Whipcorder",
@@ -36,10 +32,10 @@
             "card": "Island"
           }
         ],
-        "manaPool": "W"
+        "manaPool": "W",
+        "name": "alice"
       },
       {
-        "name": "bob",
         "battlefield": [
           {
             "card": "Plains",
@@ -47,6 +43,10 @@
           },
           {
             "card": "Brutal Suppression"
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "piker"
           }
         ],
         "hand": [
@@ -71,32 +71,33 @@
           {
             "card": "Island"
           }
-        ]
+        ],
+        "name": "bob"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 609.7a, 607.2i: the Forest Brutal Suppression has Whipcorder's activation sacrifice is not a source the ability refers to",
+  "note": "\"Sacrifice a land\" is Brutal Suppression's text. Whipcorder's ability is still on the stack as Healing Grace resolves.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Activate": {
-          "object": "$whip",
-          "targets": [
-            "$whip"
-          ],
           "costOrder": [
             0,
             1
+          ],
+          "object": "$whip",
+          "targets": [
+            "$piker"
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
           "card": "Forest",
@@ -104,77 +105,80 @@
           "player": "alice",
           "zone": "Graveyard"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Stack",
           "is": [
             "ability of $whip"
-          ]
+          ],
+          "of": "Stack"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
-          "object": "$grace",
           "mana": [
             "$plains"
           ],
+          "object": "$grace",
           "targets": [
             "$bob"
           ]
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "bob",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "bob",
       "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseDamageSource",
-          "with": "departed Forest",
-          "unoffered": true
+          "unoffered": true,
+          "with": "departed Forest"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Life": {
-          "player": "bob",
-          "life": 23
+          "life": 23,
+          "player": "bob"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
