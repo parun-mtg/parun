@@ -78,6 +78,9 @@ data EntryRewrite ability effect
   | -- | CR 614.1c / Boot Nipper, Grimdancer: "[This permanent] enters with your
     -- choice of ..." counters, its controller picking the kinds as it enters.
     ChoiceOfCounters ChoiceOfCounters.ChoiceOfCounters
+  | -- | CR 614.1c / 122.1 / Blue, Loyal Raptor: "enters with a counter of that kind"
+    -- for each kind of counter among the permanents matching the Filter.
+    WithCounterOfEachKind (Filter.Filter Keyword.Keyword)
   | -- | CR 614.1c / Faerie Squadron: "[This permanent] enters with [counters] ...
     -- and with [keywords or quoted abilities]" or "as a [creature type]", one
     -- printed sentence as ONE row

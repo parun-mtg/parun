@@ -2990,6 +2990,7 @@ entryRewriteChildren c rewrite = case rewrite of
   EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count filter_ by) -> fmap EntryRewrite.PayToEnter (PayToEnter.MkPayToEnter count <$> replacementFilter c filter_ <*> pure by)
   EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard filter_ players count orGraveyard kinds each) ->
     fmap EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard <$> replacementFilter c filter_ <*> pure players <*> howManyChildren (replacementQuantity c) count <*> pure orGraveyard <*> traverse (replacementCounterKind c) kinds <*> replacementQuantity c each)
+  EntryRewrite.WithCounterOfEachKind filter_ -> EntryRewrite.WithCounterOfEachKind <$> replacementFilter c filter_
   EntryRewrite.EntersAttachedTo filter_ -> EntryRewrite.EntersAttachedTo <$> replacementFilter c filter_
   EntryRewrite.Riot -> pure rewrite
   EntryRewrite.ReadAhead -> pure rewrite

@@ -2003,7 +2003,9 @@ entryRewriteReads rewrite = case rewrite of
   -- reads the captured map. The KINDS beside them cannot name a slot.
   EntryRewrite.WithCounters counters -> ([], Map.elems (WithCounters.counters counters))
   EntryRewrite.ChoiceOfCounters choice -> ([], Map.elems (WithCounters.counters (ChoiceOfCounters.from choice)))
-  -- The counter half is the arm above's answer, and CR 614.1c's granted keywords
+  -- The permanents the kinds are read off, judged in the ROW's Context too.
+  EntryRewrite.WithCounterOfEachKind filter_ -> ([filter_], [])
+  -- The counter half is WithCounters' answer, and CR 614.1c's granted keywords
   -- name no slot: a keyword may CARRY a Filter (CR 702.14c's landwalk), and that
   -- Filter is judged against the board rather than against a resolution's
   -- bindings -- the answer AsCopy's exceptions get above, whose CR 707.9a
@@ -2309,6 +2311,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChooseCardNames _ -> []
   EntryRewrite.WithCounters _ -> []
   EntryRewrite.ChoiceOfCounters _ -> []
+  EntryRewrite.WithCounterOfEachKind _ -> []
   EntryRewrite.EntersWith _ -> []
   EntryRewrite.UnderControlOf _ -> []
   EntryRewrite.ActOnPermanents _ -> []

@@ -75,6 +75,7 @@ import qualified Parun.Types.ActOnPermanents as ActOnPermanents
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveCopy as ActiveCopy
 import qualified Parun.Types.ActiveReplacement as ActiveReplacement
+import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.AsCopy as AsCopy
 import qualified Parun.Types.AttachR as AttachR
 import qualified Parun.Types.AttachRewrite as AttachRewrite
@@ -1640,6 +1641,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChooseCardNames _ -> True
   EntryRewrite.WithCounters {} -> True
   EntryRewrite.ChoiceOfCounters _ -> True
+  EntryRewrite.WithCounterOfEachKind _ -> True
   -- CR 614.1c states no condition of its own: "it enters with flying" is
   -- unconditional, and Faerie Squadron's "if this creature was kicked" is the
   -- CARD's clause, which rides Parun.Types.PrintedReplacement (CR 611.3a) and
@@ -1828,6 +1830,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChooseCardNames _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
   EntryRewrite.ChoiceOfCounters _ -> Nothing
+  EntryRewrite.WithCounterOfEachKind _ -> Nothing
   EntryRewrite.EntersWith _ -> Nothing
   EntryRewrite.UnderControlOf _ -> Nothing
   EntryRewrite.ActOnPermanents _ -> Nothing
@@ -2420,14 +2423,34 @@ candidateContext gs candidate =
 entryAmount :: Count.ViewOf -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Quantity.Type.Quantity -> Maybe Integer
 entryAmount viewOf gs candidate oid quantity =
   let source = ReplacementCandidate.source candidate
-      ofItself = case quantity of
-        Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield _)) criterion _) -> Filter.confinedToSource criterion
-        _ -> False
       board = Projection.boardAsEntering gs
       lasting = case Snapshots.boardAsEntryBegan (GameState.snapshots gs) of
-        Just began | ofItself && Maybe.isNothing (Game.lookupObject source gs) && Set.member source (GameState.battlefield began) -> Game.putBack (Set.singleton source) began board
+        Just began | measuresSource quantity && Maybe.isNothing (Game.lookupObject source gs) && Set.member source (GameState.battlefield began) -> Game.putBack (Set.singleton source) began board
         _ -> board
    in Quantity.evaluate viewOf (candidateContext gs candidate) lasting oid quantity
+
+-- Whether an entry row's amount is its own source's measure.
+measuresSource :: Quantity.Type.Quantity -> Bool
+measuresSource quantity = case quantity of
+  Quantity.Type.Count (Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield _)) criterion _) -> Filter.confinedToSource criterion
+  _ -> False
+
+-- `entryAmount`'s reader of a permanent's view, for an entry under way in `gs`.
+enteringViewOf :: GameState.GameState -> Count.ViewOf
+enteringViewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere
+
+-- An aggregation over the permanents on the battlefield `among` matches.
+countAmong :: Filter.Type.Filter Keyword.Type.Keyword -> Aggregation.Aggregation Quantity.Type.Quantity -> Quantity.Type.Quantity
+countAmong among = Quantity.Type.Count . Count.Type.MkCount (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer))) among
+
+-- CR 122.1 / 614.12: the kinds of counter on the permanents `among` matches, as
+-- an entry row reads them: each kind any object bears that `entryAmount` counts
+-- there, so a source the same event took answers as it last was (CR 608.2h).
+kindsAmong :: Count.ViewOf -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Filter.Type.Filter Keyword.Type.Keyword -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword)
+kindsAmong viewOf gs candidate among =
+  let borne = foldMap (Map.keysSet . Object.counters) . GameState.objects
+      counted kind = entryAmount viewOf gs candidate (ReplacementCandidate.source candidate) (countAmong among (Aggregation.Total (Quantity.Type.ObjectCounters kind)))
+   in Set.filter (Foldable.any (> 0) . counted) (borne gs <> foldMap borne (Snapshots.boardAsEntryBegan (GameState.snapshots gs)))
 
 -- CR 614.16: whether a token row's "an effect would create" reaches `lot`: a
 -- lot made as CR 118.12's cost is no effect's (Library of Leng's ruling, "costs
@@ -2643,7 +2666,7 @@ bucketOfEffect re = case re of
   -- object is entering as a copy, which an excepted copy still is.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.AsCopy _)) -> ReplacementBucket.CopyOnEntry
   -- CR 616.1a-d name self-replacement, entering under a control effect, entering
-  -- as a copy and entering with the back face up. None of the next seven arms is
+  -- as a copy and entering with the back face up. None of the next eight arms is
   -- any of those, so CR 616.1e is what applies to each.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOf _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> ReplacementBucket.Other
@@ -2652,6 +2675,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounterOfEachKind _)) -> ReplacementBucket.Other
   -- CR 616.1e for the arm above's reason, one payload over: what the permanent
   -- enters WITH is neither whose it is, what it copies nor which face is up.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.EntersWith _)) -> ReplacementBucket.Other
@@ -2844,6 +2868,8 @@ readsApplier re = case re of
   -- The arm above's fields, chosen among by the ENTERING object's controller,
   -- read live off the board for ChooseQuality's reason.
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> False
+  -- The kinds are the source's, not the applier's (`placedCounters`).
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounterOfEachKind _)) -> False
   -- CR 614.1c's "enters with" one payload over: the counters and the keywords are
   -- the effect's own fields, and the CR 611.2 grant the keywords become names the
   -- ENTERING object as both its source and its affected set, so nothing here is
@@ -3522,6 +3548,7 @@ distinguishable gs =
           fmap (\choices -> choices {SourceChoices.resolution = Nothing}) (ReplacementCandidate.choices c),
           watchingShield gs c,
           movesTo gs c,
+          placedCounters gs c,
           performedSlots c,
           linkedSource gs c,
           fmap (\rider -> (PreventionRider.effects rider, Map.delete Binding.triggerSource (PreventionRider.targets rider), PreventionRider.controller rider)) (ReplacementCandidate.rider c)
@@ -3536,6 +3563,20 @@ movesTo :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> M
 movesTo gs c = case damageRewriteOf c of
   Just (DamageRewrite.RedirectMatching filter_) -> printedDestination gs c filter_
   _ -> Nothing
+
+-- CR 616.1: what an entry row reading its own source's measure or counters
+-- places, so that two Bloodspore Thrinaxes of different counts beside a Doubling
+-- Season are a choice and two alike are not. Proved by the scenarios
+-- cr-616-1-two-bloodspore-thrinaxes-beside-doubling-season-ask-which-is-doubled
+-- and two-blues-with-different-counters-beside-doubling-season-ask-which-is-doubled.
+placedCounters :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) (Maybe Integer)
+placedCounters gs c = case ReplacementCandidate.effect c of
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) ->
+    let viewOf = enteringViewOf gs
+        -- An amount read off the entering permanent is one number under either.
+        placed quantity = if measuresSource quantity then entryAmount viewOf gs c (ReplacementCandidate.source c) quantity else Nothing
+     in fmap placed (rewriteCounters (kindsAmong viewOf gs c) rewrite)
+  _ -> Map.empty
 
 -- CR 601.2c: what the slots its performed effects read hold, for a row whose
 -- installing resolution bound them. Proved by the scenarios
@@ -3749,6 +3790,8 @@ entryAccess counting gs seat oid =
         EntryRewrite.ChooseCardNames _ -> seeingEverything
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
+        -- The kinds are read as a count of the permanents bearing them is.
+        EntryRewrite.WithCounterOfEachKind among -> counting (countAmong among Aggregation.Members)
         EntryRewrite.EntersWith with -> countsFrom (EntersWith.counters with)
         EntryRewrite.UnderControlOf _ -> mempty
         EntryRewrite.ActOnPermanents (ActOnPermanents.MkActOnPermanents criterion _ _ act extent _) ->
@@ -3992,7 +4035,7 @@ entryMembers gs arriving seated =
       alone (oid, seat) =
         let own = entryMemberAccess gs seat oid
             rows = if outside then (let board = boardEntering gs arriving seat oid in fmap fst (outsideRows arriving kinds board oid board)) else []
-            kinds = foldMap (entryCounterKinds . fst) (ownEntryRows gs oid)
+            kinds = foldMap (entryCounterKinds (const Set.empty) . fst) (ownEntryRows gs oid)
             pools = foldMap (entryAccess outsideCount gs seat oid . ReplacementCandidate.effect) rows
          in ( oid,
               MkEntryMember
@@ -4049,13 +4092,13 @@ outsideRows arriving kinds lastly oid board =
         CandidateId.OfFloating _ -> True
       rowsOn on = filter theirs (applicable affecting (Game.withEntryDeparted on) on (ProposedEvent.WouldEnter oid))
       entries = rowsOn board
-      offered = Map.fromSet (const (1 :: Natural.Type.Natural)) (kinds <> foldMap (entryCounterKinds . ReplacementCandidate.effect) entries)
+      offered = Map.fromSet (const (1 :: Natural.Type.Natural)) (kinds <> foldMap (\c -> entryCounterKinds (kindsAmong viewOf board c) (ReplacementCandidate.effect c)) entries)
       countered = board {GameState.scratch = (GameState.scratch board) {Scratch.enteringCounters = Map.singleton oid (Map.singleton Nothing offered)}}
       -- Event.Counters.placeEntryCounters' reading.
       viewOf x = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere (if Maybe.isJust (Game.lookupObject x board) then board else lastly) x
       evaluated candidate = entryAmount viewOf board candidate oid
       placing candidate = case ReplacementCandidate.effect candidate of
-        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> fmap (evaluated candidate) (rewriteCounters rewrite)
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> fmap (evaluated candidate) (rewriteCounters (kindsAmong viewOf board candidate) rewrite)
         ReplacementEffect.CounterR (CounterR.MkCounterR pat scaling _) ->
           foldMap (fmap (Just . toInteger . scale countered candidate scaling)) (matchingEnteringCounters countered candidate pat oid)
         _ -> Map.empty
@@ -4089,21 +4132,24 @@ outsideChanged arriving kinds oid board access =
          in Foldable.any ((/= now) . answer . act) groups
    in changes died (takes access) || changes stripped (strips access)
 
--- The counters an entry rewrite states with their number.
-rewriteCounters :: EntryRewrite.EntryRewrite ability effect -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity
-rewriteCounters rewrite = case rewrite of
+-- The counters an entry rewrite states with their number, `kinds` reading those
+-- on the permanents a Filter matches (`kindsAmong`).
+rewriteCounters :: (Filter.Type.Filter Keyword.Type.Keyword -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword)) -> EntryRewrite.EntryRewrite ability effect -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity
+rewriteCounters kinds rewrite = case rewrite of
   EntryRewrite.WithCounters counters -> WithCounters.counters counters
   EntryRewrite.ChoiceOfCounters choice -> WithCounters.counters (ChoiceOfCounters.from choice)
+  EntryRewrite.WithCounterOfEachKind among -> Map.fromSet (const (Quantity.Type.Literal 1)) (kinds among)
   EntryRewrite.EntersWith with -> foldMap WithCounters.counters (EntersWith.counters with)
   EntryRewrite.OrTapped orTapped -> foldMap WithCounters.counters (OrTapped.counters orTapped)
-  EntryRewrite.InOrder _ rewrites -> foldMap rewriteCounters rewrites
+  EntryRewrite.InOrder _ rewrites -> foldMap (rewriteCounters kinds) rewrites
   _ -> Map.empty
 
 -- Every kind of counter an entry row could place on what enters: the stated
 -- ones and those a choice or a rule buys. None for a copy entry, which already
 -- reads the battlefield (`entryAccess`), so its order is asked regardless.
-entryCounterKinds :: ReplacementEffect.ReplacementEffect card ability effect -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword)
-entryCounterKinds effect =
+-- `kinds` is `rewriteCounters`'.
+entryCounterKinds :: (Filter.Type.Filter Keyword.Type.Keyword -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword)) -> ReplacementEffect.ReplacementEffect card ability effect -> Set.Set (CounterKind.CounterKind Keyword.Type.Keyword)
+entryCounterKinds kinds effect =
   let plusOne = Set.singleton CounterKind.PlusOnePlusOne
       bought rewrite = case rewrite of
         EntryRewrite.ActOnPermanents acting -> foldMap Set.singleton (ActOnPermanents.kind acting)
@@ -4117,7 +4163,7 @@ entryCounterKinds effect =
         EntryRewrite.Tribute _ -> plusOne
         EntryRewrite.ReadAhead -> Set.singleton CounterKind.Lore
         EntryRewrite.InOrder _ rewrites -> foldMap bought rewrites
-        _ -> Map.keysSet (rewriteCounters rewrite)
+        _ -> Map.keysSet (rewriteCounters kinds rewrite)
    in case effect of
         ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> bought rewrite
         _ -> Set.empty
@@ -4138,6 +4184,7 @@ recordsAChoice effect = case effect of
     EntryRewrite.ChoiceByCoinFlip _ -> False
     EntryRewrite.WithCounters {} -> False
     EntryRewrite.ChoiceOfCounters _ -> False
+    EntryRewrite.WithCounterOfEachKind _ -> False
     EntryRewrite.EntersWith _ -> False
     EntryRewrite.UnderControlOf _ -> False
     EntryRewrite.ActOnPermanents {} -> False

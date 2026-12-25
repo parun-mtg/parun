@@ -53,6 +53,7 @@ codec abilityCodec effectCodec =
       Arm.payload "ChoiceByCoinFlip" EntryFlip.codec EntryRewrite.ChoiceByCoinFlip (\x -> case x of EntryRewrite.ChoiceByCoinFlip y -> Just y; _ -> Nothing),
       Arm.payload "WithCounters" WithCounters.codec EntryRewrite.WithCounters (\x -> case x of EntryRewrite.WithCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChoiceOfCounters" ChoiceOfCounters.codec EntryRewrite.ChoiceOfCounters (\x -> case x of EntryRewrite.ChoiceOfCounters y -> Just y; _ -> Nothing),
+      Arm.payload "WithCounterOfEachKind" (Filter.codec Keyword.codec) EntryRewrite.WithCounterOfEachKind (\x -> case x of EntryRewrite.WithCounterOfEachKind y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" chooseQuality (uncurry EntryRewrite.ChooseQuality) (\x -> case x of EntryRewrite.ChooseQuality chooser quality -> Just (chooser, quality); _ -> Nothing),
       Arm.payload "ChoosePlayer" PlayerRelation.codec (EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First) (\x -> case x of EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y -> Just y; _ -> Nothing),
       -- A later one of several choices, which the bare relation above has no room for.
@@ -112,6 +113,7 @@ tagOf x = case x of
   EntryRewrite.ChoiceByCoinFlip {} -> "ChoiceByCoinFlip"
   EntryRewrite.WithCounters {} -> "WithCounters"
   EntryRewrite.ChoiceOfCounters {} -> "ChoiceOfCounters"
+  EntryRewrite.WithCounterOfEachKind {} -> "WithCounterOfEachKind"
   EntryRewrite.ChooseQuality {} -> "ChooseQuality"
   EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First _ -> "ChoosePlayer"
   EntryRewrite.ChoosePlayer {} -> "ChooseAnotherPlayer"
