@@ -29,6 +29,10 @@ data DamageTrigger = MkDamageTrigger
     -- | The number compared with, the damage summed over a batch the recipients
     -- leave whole (CR 603.2c); AtLeast 0 for any amount.
     amount :: Natural.Natural,
+    -- | Whether `amount` is asked of the damage dealt to each recipient, any one
+    -- sufficing, rather than of the sum: Matoc, Lavamancer's "if at least one
+    -- permanent or player was dealt exactly 2 of that damage".
+    perRecipient :: Bool,
     -- | FirstTimeEachTurn for Stensia's "for the first time each turn": one
     -- occurrence per damager per turn, whichever recipients the first damage
     -- reached.

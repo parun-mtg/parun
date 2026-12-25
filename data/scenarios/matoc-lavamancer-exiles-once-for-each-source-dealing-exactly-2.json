@@ -1,0 +1,160 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Matoc, Lavamancer",
+            "label": "matoc",
+            "ready": true
+          },
+          {
+            "card": "Dross Crocodile",
+            "label": "crocodile",
+            "ready": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears",
+            "ready": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Lightning Bolt"
+          },
+          {
+            "card": "Shock"
+          },
+          {
+            "card": "Divination"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          },
+          {
+            "card": "Gray Ogre",
+            "label": "ogre"
+          },
+          {
+            "card": "Runeclaw Bear",
+            "label": "cub"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 510.2 / 603.2c: Matoc, Lavamancer triggers once for each source of simultaneous combat damage that dealt some recipient exactly 2",
+  "note": "Dross Crocodile deals 2, 2 and 1 to its three blockers and Grizzly Bears 2 to bob: two sources, two triggers. Asked of each recipient apart it would be three, and of each source's sum, or of every recipient, one, for the Bears. The Ogre's 2 to the Crocodile is bob's source's.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$crocodile",
+          "$bears"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$cub": [
+            "$crocodile"
+          ],
+          "$giant": [
+            "$crocodile"
+          ],
+          "$ogre": [
+            "$crocodile"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "AssignDamage": {
+          "$cub": 1,
+          "$giant": 2,
+          "$ogre": 2
+        }
+      },
+      "player": "alice",
+      "source": "$crocodile",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "do": {
+        "OrderTriggers": [
+          "$matoc",
+          "$matoc"
+        ]
+      },
+      "player": "alice",
+      "step": "CombatDamage",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Lightning Bolt",
+            "Shock"
+          ],
+          "of": "Zone",
+          "player": "alice",
+          "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 18,
+          "player": "bob"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    }
+  ]
+}
