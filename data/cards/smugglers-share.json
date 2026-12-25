@@ -1,0 +1,245 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        }
+      ],
+      "name": "Smuggler's Share",
+      "oracleText": "At the beginning of each end step, draw a card for each opponent who drew two or more cards this turn, then create a Treasure token for each opponent who had two or more lands enter the battlefield under their control this turn.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "StepBegins",
+            "value": {
+              "phase": {
+                "type": "Ending",
+                "value": "EndStep"
+              },
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "Draw",
+                              "value": {
+                                "player": {
+                                  "type": "Relative",
+                                  "value": "You"
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          ],
+                          "individually": true,
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "Opponent"
+                              },
+                              "whose": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "AtLeast",
+                                  "measured": {
+                                    "type": "CardsDrawn",
+                                    "value": {
+                                      "player": {
+                                        "type": "Candidate"
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "slot": "that"
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
+                      {
+                        "type": "ForEach",
+                        "value": {
+                          "body": [
+                            {
+                              "type": "Create",
+                              "value": {
+                                "card": {
+                                  "faces": [
+                                    {
+                                      "activatedAbilities": [
+                                        {
+                                          "cost": {
+                                            "components": [
+                                              {
+                                                "type": "TapThis"
+                                              },
+                                              {
+                                                "type": "SacrificeThis"
+                                              }
+                                            ],
+                                            "mana": []
+                                          },
+                                          "modal": {
+                                            "modes": [
+                                              {
+                                                "clauses": [
+                                                  {
+                                                    "effects": [
+                                                      {
+                                                        "type": "AddMana",
+                                                        "value": {
+                                                          "production": {
+                                                            "type": "AnyColor"
+                                                          }
+                                                        }
+                                                      }
+                                                    ]
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        }
+                                      ],
+                                      "name": "Treasure Token",
+                                      "typeLine": {
+                                        "subtypes": [
+                                          "Treasure"
+                                        ],
+                                        "types": [
+                                          "Artifact"
+                                        ]
+                                      }
+                                    }
+                                  ]
+                                },
+                                "quantity": {
+                                  "type": "Literal",
+                                  "value": 1
+                                }
+                              }
+                            }
+                          ],
+                          "ref": {
+                            "type": "Players",
+                            "value": {
+                              "players": {
+                                "type": "Relative",
+                                "value": "Opponent"
+                              },
+                              "whose": {
+                                "type": "Compares",
+                                "value": {
+                                  "comparison": "AtLeast",
+                                  "measured": {
+                                    "type": "Count",
+                                    "value": {
+                                      "aggregation": {
+                                        "type": "Greatest",
+                                        "value": {
+                                          "type": "Count",
+                                          "value": {
+                                            "aggregation": {
+                                              "type": "Members"
+                                            },
+                                            "filter": {
+                                              "type": "And",
+                                              "value": [
+                                                {
+                                                  "type": "HasCardType",
+                                                  "value": "Land"
+                                                },
+                                                {
+                                                  "type": "HeldByRecipient",
+                                                  "value": "Controller"
+                                                }
+                                              ]
+                                            },
+                                            "scope": {
+                                              "type": "InHistory",
+                                              "value": {
+                                                "type": "CardArrivedIn",
+                                                "value": {
+                                                  "to": "Battlefield"
+                                                }
+                                              }
+                                            }
+                                          }
+                                        }
+                                      },
+                                      "filter": {
+                                        "type": "And",
+                                        "value": []
+                                      },
+                                      "scope": {
+                                        "type": "OverPlayers",
+                                        "value": {
+                                          "type": "Candidate"
+                                        }
+                                      }
+                                    }
+                                  },
+                                  "threshold": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "slot": "that"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
