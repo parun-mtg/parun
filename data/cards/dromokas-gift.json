@@ -25,8 +25,10 @@
                   {
                     "type": "Bolster",
                     "value": {
-                      "type": "Literal",
-                      "value": 4
+                      "quantity": {
+                        "type": "Literal",
+                        "value": 4
+                      }
                     }
                   }
                 ]
