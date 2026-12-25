@@ -24,11 +24,14 @@
                       "families": [
                         "CreatureType"
                       ],
-                      "forbidden": [
-                        {
-                          "type": "Wall"
-                        }
-                      ],
+                      "newWord": {
+                        "type": "Another",
+                        "value": [
+                          {
+                            "type": "Wall"
+                          }
+                        ]
+                      },
                       "slot": "target"
                     }
                   }

@@ -32,7 +32,10 @@
                         "BasicLandType",
                         "Color"
                       ],
-                      "forbidden": [],
+                      "newWord": {
+                        "type": "Another",
+                        "value": []
+                      },
                       "slot": "target"
                     }
                   },

@@ -1321,7 +1321,7 @@ effectChildren c effect = case effect of
   Effect.Fight (Fight.MkFight first second hop excessTally paired) -> fmap Effect.Fight (Fight.MkFight <$> onSlot c first <*> onSlot c second <*> pure hop <*> traverse (onSlot c) excessTally <*> pure paired)
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref each) ->
     fmap Effect.ModifyTarget (ModifyTarget.MkModifyTarget <$> onDuration c duration <*> onModification c modification <*> onObjectRef c ref <*> traverse (onSlot c) each)
-  Effect.ChangeText (ChangeText.MkChangeText families forbidden named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families forbidden <$> onSlot c named <*> onDuration c duration)
+  Effect.ChangeText (ChangeText.MkChangeText families newWord named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families newWord <$> onSlot c named <*> onDuration c duration)
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)

@@ -23,7 +23,10 @@
                       "families": [
                         "EnchantmentType"
                       ],
-                      "forbidden": [],
+                      "newWord": {
+                        "type": "Another",
+                        "value": []
+                      },
                       "slot": "target"
                     }
                   }

@@ -123,6 +123,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
@@ -369,7 +370,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         listed = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType (Just (Subtype.Treefolk :| [Subtype.Kithkin]))
         families = Set.fromList [WordFamily.BasicLandType, WordFamily.Color]
         forbidden = Set.singleton (TextWord.ColorWord Color.Black)
-        swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families forbidden)
+        swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families (NewWord.Another forbidden))
     Spec.assertEqWith s "CR 201.4a a name's restriction, beside its source" (field "source" naming, fmap Codec.Reply.toValue (field "filter" naming)) (Just (PromptOffer.object Protocol.namer o7), Just (Codec.encode (Codec.Filter.codec Codec.Keyword.codec) restriction))
     Spec.assertEqWith s "CR 101.4b the names earlier choosers chose" (field "earlier" naming) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Text (Text.pack "Hill Giant")]]))
     Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Forest, Subtype.Island, Subtype.Mountain, Subtype.Plains, Subtype.Swamp])
@@ -377,7 +378,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType [minBound ..])))
     Spec.assertBool s (either (const False) (Foldable.all (Scenario.withinOffer creature)) (options creature)) "every creature type within the offer"
     Spec.assertBool s (not (Foldable.any (Scenario.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
-    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) Set.empty)) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Another Set.empty))) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertEqWith s "CR 612.2 a swap to the one word a card names, any creature type replaced" (fmap (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire)))) [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Elf), (TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Vampire)]) [True, True, False, False]
     Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Kithkin, Subtype.Treefolk])
     Spec.assertBool s (not (Scenario.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
     Spec.assertEqWith s "CR 612.2 a swap's families and forbidden words, beside its source and slot" (fmap (\key -> field key swap) ["source", "slot", "families", "forbidden"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Text (Text.pack "target")), Just (R.Array [R.Text (Text.pack "BasicLandType"), R.Text (Text.pack "Color")]), Just (Reply.encode (Reply.list Reply.textWord) Protocol.namer [TextWord.ColorWord Color.Black])]

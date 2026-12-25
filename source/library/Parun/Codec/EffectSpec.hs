@@ -200,6 +200,7 @@ import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NamedCopySource as NamedCopySource
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
@@ -380,15 +381,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.BasicLandType) Set.empty (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
-      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"BasicLandType\"],\"forbidden\":[],\"slot\":\"target\"}} "
+      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.BasicLandType) (NewWord.Another Set.empty) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
+      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"BasicLandType\"],\"newWord\":{\"type\":\"Another\",\"value\":[]},\"slot\":\"target\"}} "
   Spec.it s "ChangeText, a creature type swap whose new word can't be Wall" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
-      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"CreatureType\"],\"forbidden\":[{\"type\":\"Wall\"}],\"slot\":\"target\"}} "
+      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
+      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"CreatureType\"],\"newWord\":{\"type\":\"Another\",\"value\":[{\"type\":\"Wall\"}]},\"slot\":\"target\"}} "
   Spec.it s "AddMana, a fixed type and any color" $ do
     CommonSpec.assertJsonCodec
       s

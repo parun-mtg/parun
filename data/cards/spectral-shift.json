@@ -41,7 +41,10 @@
                       "families": [
                         "BasicLandType"
                       ],
-                      "forbidden": [],
+                      "newWord": {
+                        "type": "Another",
+                        "value": []
+                      },
                       "slot": "land"
                     }
                   }
@@ -66,7 +69,10 @@
                       "families": [
                         "Color"
                       ],
-                      "forbidden": [],
+                      "newWord": {
+                        "type": "Another",
+                        "value": []
+                      },
                       "slot": "color"
                     }
                   }

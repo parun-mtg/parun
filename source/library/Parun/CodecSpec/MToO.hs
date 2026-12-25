@@ -73,6 +73,7 @@ import qualified Parun.Codec.NameSourceSpec
 import qualified Parun.Codec.NamedCopySourceSpec
 import qualified Parun.Codec.NamesAreSpec
 import qualified Parun.Codec.NeighborSpec
+import qualified Parun.Codec.NewWordSpec
 import qualified Parun.Codec.NextDamageOutcomeSpec
 import qualified Parun.Codec.NextStepOfSpec
 import qualified Parun.Codec.NextWindowOfSpec
@@ -223,6 +224,7 @@ spec s = do
   Parun.Codec.OwnPriceSpec.spec s
   Parun.Codec.OwnedZoneSpec.spec s
   Parun.Codec.ObjectDamageSpec.spec s
+  Parun.Codec.NewWordSpec.spec s
   Parun.Codec.NextDamageOutcomeSpec.spec s
   Parun.Codec.ObjectRestrictionSpec.spec s
   Parun.Codec.NoteKindSpec.spec s

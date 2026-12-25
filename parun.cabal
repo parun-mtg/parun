@@ -1550,6 +1550,8 @@ library
     Parun.Codec.NameStickerTest
     Parun.Codec.Neighbor
     Parun.Codec.NeighborSpec
+    Parun.Codec.NewWord
+    Parun.Codec.NewWordSpec
     Parun.Codec.NewX
     Parun.Codec.NextDamageInstance
     Parun.Codec.NextDamageOutcome
@@ -3819,6 +3821,7 @@ library
     Parun.Types.Naming
     Parun.Types.NeededAt
     Parun.Types.Neighbor
+    Parun.Types.NewWord
     Parun.Types.NewX
     Parun.Types.NextDamageInstance
     Parun.Types.NextDamageOutcome
