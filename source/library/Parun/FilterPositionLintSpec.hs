@@ -4041,7 +4041,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Fiery Annihilation", 1), -- its second target slot
         ("Hateful Eidolon", 1), -- its draw amount
         ("Curse of Misfortunes", 1), -- its search's filter, at AnyPermanent
-        ("Witchbane Orb", 1) -- its Destroy's EachMatching
+        ("Witchbane Orb", 1), -- its Destroy's EachMatching
+        ("Lynde, Cheerful Tormentor", 1) -- its BindObjects' EachMatching
       ]
     piker <- S.printingOf s registry "Goblin Piker"
     let atom = Filter.Type.IsAttachedTo (Anchor.Bound Nothing (SlotName.MkSlotName (Text.pack "from")))

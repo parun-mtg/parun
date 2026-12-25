@@ -1,0 +1,174 @@
+{
+  "faces": [
+    {
+      "enchant": [
+        {
+          "pool": {
+            "type": "Creatures"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Shifting Shadow",
+      "oracleText": "Enchant creature\nEnchanted creature has haste and \"At the beginning of your upkeep, destroy this creature. Reveal cards from the top of your library until you reveal a creature card. Put that card onto the battlefield and attach Shifting Shadow to it, then put all other cards revealed this way on the bottom of your library in a random order.\"",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Attached"
+          },
+          "modifications": [
+            {
+              "type": "GainKeyword",
+              "value": {
+                "type": "Haste"
+              }
+            },
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Triggered",
+                "value": {
+                  "condition": {
+                    "type": "StepBegins",
+                    "value": {
+                      "phase": {
+                        "type": "Beginning",
+                        "value": "Upkeep"
+                      },
+                      "scope": {
+                        "type": "PlayersTurn",
+                        "value": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    }
+                  },
+                  "modal": {
+                    "modes": [
+                      {
+                        "clauses": [
+                          {
+                            "effects": [
+                              {
+                                "type": "Destroy",
+                                "value": {
+                                  "ref": {
+                                    "type": "InSlot",
+                                    "value": "self"
+                                  },
+                                  "regenerability": "Regenerable"
+                                }
+                              },
+                              {
+                                "type": "Reveal",
+                                "value": {
+                                  "ref": {
+                                    "type": "TopOfLibraryUntil",
+                                    "value": {
+                                      "count": {
+                                        "type": "Literal",
+                                        "value": 1
+                                      },
+                                      "filter": {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
+                                      },
+                                      "player": {
+                                        "type": "Relative",
+                                        "value": "You"
+                                      }
+                                    }
+                                  },
+                                  "slot": "revealed"
+                                }
+                              },
+                              {
+                                "type": "Unattach",
+                                "value": {
+                                  "type": "InSlot",
+                                  "value": "thatGrantingPermanent"
+                                }
+                              },
+                              {
+                                "type": "MoveToZone",
+                                "value": {
+                                  "ref": {
+                                    "type": "EachCardFromAmong",
+                                    "value": {
+                                      "filter": {
+                                        "type": "HasCardType",
+                                        "value": "Creature"
+                                      },
+                                      "slot": "revealed"
+                                    }
+                                  },
+                                  "slot": "put",
+                                  "zone": "Battlefield"
+                                }
+                              },
+                              {
+                                "type": "AttachBound",
+                                "value": {
+                                  "destination": "put",
+                                  "subject": "thatGrantingPermanent"
+                                }
+                              },
+                              {
+                                "type": "MoveToZone",
+                                "value": {
+                                  "placement": {
+                                    "type": "RandomOrder",
+                                    "value": "Bottom"
+                                  },
+                                  "ref": {
+                                    "type": "EachCardFromAmong",
+                                    "value": {
+                                      "filter": {
+                                        "type": "Not",
+                                        "value": {
+                                          "type": "HasCardType",
+                                          "value": "Creature"
+                                        }
+                                      },
+                                      "slot": "revealed"
+                                    }
+                                  },
+                                  "zone": "Library"
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}
