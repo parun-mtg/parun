@@ -128,6 +128,7 @@ exist and on an entry the index misses.
 - [The seat of a departed attacker's planeswalker](the-seat-of-a-departed-attackers-planeswalker.md)
 - [What Jin Sakai's "no other creatures are attacking that player" asks](what-jin-sakais-no-other-creatures-are-attacking-that-player-asks.md)
 - [Whether a myriad token attacks an opponent who is not a defending player](whether-a-myriad-token-attacks-an-opponent-who-is-not-a-defending-player.md)
+- [Whether Portal Manipulator moves attackers onto a player who is not defending](whether-portal-manipulator-moves-attackers-onto-a-player-who-is-not-defending.md)
 - [Who may block a creature attacking nothing](who-may-block-a-creature-attacking-nothing.md)
 - [Attacks alone after a sacrificed co-attacker](attacks-alone-after-a-sacrificed-co-attacker.md)
 - [Which defending player Cunning Giant attacking nothing reads](which-defending-player-cunning-giant-attacking-nothing-reads.md)

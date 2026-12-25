@@ -574,9 +574,8 @@ data Effect card ability
   | -- | CR 508.4: an effect states that the named creatures are attacking, each
     -- what the payload says (Tahngarth, First Mate; Midnight Crusader Shuttle).
     JoinAttack JoinAttack.JoinAttack
-  | -- | CR 508.7: the resolving controller may reselect what each named
-    -- attacking creature is attacking, among the kinds the payload allows
-    -- (Capricopian, Portal Mage).
+  | -- | CR 508.7: what each named attacking creature is attacking changes, to
+    -- what the payload says (Capricopian, Portal Mage, Portal Manipulator).
     ReselectAttack ReselectAttack.ReselectAttack
   | -- | CR 509.3b's third road onto the battlefield's blocking side: an effect
     -- makes creatures ALREADY in combat block the other of two attacking

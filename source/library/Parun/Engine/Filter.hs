@@ -1807,7 +1807,8 @@ data Context = MkContext
     -- separate from `slotObjects` because an id
     -- is not a controller until a board has been asked, lazy so that a filter
     -- omitting the atom never forces the projection, and read through CR 608.2h's
-    -- last-known reader so a bound object that has left is still answerable.
+    -- last-known reader so a bound object that has left is still answerable. A
+    -- PLAYER a slot holds is here as themselves (Portal Manipulator).
     --
     -- What keeps a card out of the positions this is empty in is Parun.FilterPositionLintSpec's
     -- "CR 110.2 no card asks ControllerRelatesToBound outside a mode's target slot, an attach destination, a stored class, an effect's object, a clause's if or a resolution's amount",

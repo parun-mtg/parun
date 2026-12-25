@@ -257,6 +257,7 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RiderObligation as RiderObligation
@@ -2097,8 +2098,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ReselectAttack (ReselectAttack.MkReselectAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton AttackTargetKind.OfPlayer)))
-      " {\"type\":\"ReselectAttack\",\"value\":{\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"OfPlayer\"]}} "
+      (Effect.ReselectAttack (ReselectAttack.MkReselectAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (ReselectedAttack.Among (Set.singleton AttackTargetKind.OfPlayer))))
+      " {\"type\":\"ReselectAttack\",\"value\":{\"attacked\":{\"type\":\"Among\",\"value\":[\"OfPlayer\"]},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "JoinAttack" $
     CommonSpec.assertJsonCodec
       s

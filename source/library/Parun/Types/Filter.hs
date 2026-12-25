@@ -265,7 +265,8 @@ data Filter keyword
     CouldBeTargetedBy SlotName.SlotName
   | -- | CR 110.2 asked of TWO objects: the candidate's controller stands in this
     -- relation (CR 102.2 / 102.3) to the controller of the object this slot
-    -- holds, or under Hop.Host of the permanent that object is attached to (CR
+    -- holds, to the player it holds (Portal Manipulator's "their opponents
+    -- control"), or under Hop.Host of the permanent that object is attached to (CR
     -- 303.4b), that controller taking the relation's "you" -- Bioshift's "another
     -- target creature with the same controller" is You Itself, Necrotic Plague's
     -- "target creature one of their opponents controls" Opponent Itself, and
