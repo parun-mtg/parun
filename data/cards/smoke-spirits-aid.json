@@ -1,0 +1,221 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Variable"
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Red"
+          }
+        }
+      ],
+      "name": "Smoke Spirits' Aid",
+      "oracleText": "For each of up to X target creatures, create a red Aura enchantment token named Smoke Blessing attached to that creature. Those tokens have enchant creature and \"When enchanted creature dies, it deals 1 damage to its controller and you create a Treasure token.\"",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ForEach",
+                    "value": {
+                      "body": [
+                        {
+                          "type": "Create",
+                          "value": {
+                            "card": {
+                              "faces": [
+                                {
+                                  "colorIndicator": [
+                                    "Red"
+                                  ],
+                                  "enchant": [
+                                    {
+                                      "pool": {
+                                        "type": "Creatures"
+                                      }
+                                    }
+                                  ],
+                                  "name": "Smoke Blessing",
+                                  "triggeredAbilities": [
+                                    {
+                                      "condition": {
+                                        "type": "Leaves",
+                                        "value": {
+                                          "destinations": [
+                                            {
+                                              "zone": "Graveyard"
+                                            }
+                                          ],
+                                          "permanent": {
+                                            "type": "Attached"
+                                          }
+                                        }
+                                      },
+                                      "modal": {
+                                        "modes": [
+                                          {
+                                            "clauses": [
+                                              {
+                                                "effects": [
+                                                  {
+                                                    "type": "DealDamage",
+                                                    "value": {
+                                                      "dealer": "thatDepartedPermanent",
+                                                      "parts": [
+                                                        {
+                                                          "quantity": {
+                                                            "type": "Literal",
+                                                            "value": 1
+                                                          },
+                                                          "ref": {
+                                                            "type": "Players",
+                                                            "value": {
+                                                              "players": {
+                                                                "type": "HolderOfBound",
+                                                                "value": {
+                                                                  "holder": "Controller",
+                                                                  "hop": "Itself",
+                                                                  "slot": "thatDepartedPermanent"
+                                                                }
+                                                              }
+                                                            }
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  },
+                                                  {
+                                                    "type": "Create",
+                                                    "value": {
+                                                      "card": {
+                                                        "faces": [
+                                                          {
+                                                            "activatedAbilities": [
+                                                              {
+                                                                "cost": {
+                                                                  "components": [
+                                                                    {
+                                                                      "type": "TapThis"
+                                                                    },
+                                                                    {
+                                                                      "type": "SacrificeThis"
+                                                                    }
+                                                                  ],
+                                                                  "mana": []
+                                                                },
+                                                                "modal": {
+                                                                  "modes": [
+                                                                    {
+                                                                      "clauses": [
+                                                                        {
+                                                                          "effects": [
+                                                                            {
+                                                                              "type": "AddMana",
+                                                                              "value": {
+                                                                                "production": {
+                                                                                  "type": "AnyColor"
+                                                                                }
+                                                                              }
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  ]
+                                                                }
+                                                              }
+                                                            ],
+                                                            "name": "Treasure Token",
+                                                            "typeLine": {
+                                                              "subtypes": [
+                                                                "Treasure"
+                                                              ],
+                                                              "types": [
+                                                                "Artifact"
+                                                              ]
+                                                            }
+                                                          }
+                                                        ]
+                                                      },
+                                                      "quantity": {
+                                                        "type": "Literal",
+                                                        "value": 1
+                                                      }
+                                                    }
+                                                  }
+                                                ]
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  ],
+                                  "typeLine": {
+                                    "subtypes": [
+                                      "Aura"
+                                    ],
+                                    "types": [
+                                      "Enchantment"
+                                    ]
+                                  }
+                                }
+                              ]
+                            },
+                            "quantity": {
+                              "type": "Literal",
+                              "value": 1
+                            },
+                            "riders": {
+                              "attachedTo": {
+                                "type": "Specified",
+                                "value": "creature"
+                              }
+                            }
+                          }
+                        }
+                      ],
+                      "ref": {
+                        "type": "InSlot",
+                        "value": "targets"
+                      },
+                      "slot": "creature"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "targets": {
+                "count": {
+                  "type": "Computed",
+                  "value": {
+                    "type": "UpTo",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "X"
+                    }
+                  }
+                },
+                "pool": {
+                  "type": "Creatures"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
