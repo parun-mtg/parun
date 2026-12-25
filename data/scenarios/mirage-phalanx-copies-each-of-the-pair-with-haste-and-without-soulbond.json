@@ -72,7 +72,7 @@
     "turn": 1
   },
   "description": "CR 707.9b Mirage Phalanx's token copy has haste and no soulbond, its partner's has haste, and both are exiled at end of combat",
-  "note": "The Phalanx's token resolves first and the Giant's enters after it, both unpaired, so a token with soulbond would ask to pair (CR 702.95a) and the unscheduled prompt would fail the run. The Giant's token was lent nothing it keeps: the lent ability is no copiable value (CR 707.2).",
+  "note": "The Phalanx's token resolves first and the Giant's enters after it, both unpaired, so a token with soulbond would trigger (CR 702.95a) and the stack would not be empty. The Giant's token was lent nothing it keeps: the lent ability is no copiable value (CR 707.2).",
   "timeline": [
     {
       "do": {
@@ -143,6 +143,23 @@
       "turn": 1
     },
     {
+      "do": "Pass",
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
       "check": {
         "Keywords": {
           "count": 0,
@@ -185,25 +202,6 @@
       "turn": 1
     },
     {
-      "do": "Pass",
-      "player": "alice",
-      "step": "BeginningOfCombat",
-      "turn": 1
-    },
-    {
-      "check": {
-        "Count": {
-          "card": "Hill Giant",
-          "count": 2,
-          "player": "alice",
-          "zone": "Battlefield"
-        }
-      },
-      "player": "alice",
-      "step": "BeginningOfCombat",
-      "turn": 1
-    },
-    {
       "check": {
         "Keywords": {
           "count": 1,
@@ -225,6 +223,19 @@
             "type": "Haste"
           },
           "object": "$giant"
+        }
+      },
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Hill Giant",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
         }
       },
       "player": "alice",

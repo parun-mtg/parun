@@ -88,7 +88,7 @@
     "turn": 1
   },
   "description": "CR 707.2 / 707.9b a token copy of Mirage Phalanx's token has haste and no soulbond, and stays past end of combat",
-  "note": "Cackling Counterpart copies the token, whose exceptions are copiable values: a keyword taken from the token itself would come back on the copy, which would ask to pair with the unpaired token. The delayed trigger exiles only the token it made.",
+  "note": "Cackling Counterpart copies the token, whose exceptions are copiable values: a keyword taken from the token itself would come back on the copy, whose soulbond would trigger beside the unpaired token. The delayed trigger exiles only the token it made.",
   "timeline": [
     {
       "do": {
@@ -172,6 +172,17 @@
     },
     {
       "do": "Pass",
+      "player": "alice",
+      "step": "BeginningOfCombat",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [],
+          "of": "Stack"
+        }
+      },
       "player": "alice",
       "step": "BeginningOfCombat",
       "turn": 1
