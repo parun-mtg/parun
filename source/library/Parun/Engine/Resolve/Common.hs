@@ -332,6 +332,7 @@ import qualified Parun.Types.Sacrificer as Sacrificer
 import qualified Parun.Types.Scratch as Scratch
 import qualified Parun.Types.Search as Search
 import qualified Parun.Types.SearchDestination as SearchDestination
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SetHalfLocked as SetHalfLocked
 import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SideDeck as SideDeck
@@ -2007,11 +2008,11 @@ objectRefRecipients legal resolving controller source gs ref =
 --
 -- The seats' order is CR 101.4's APNAP order unless `start` names the seat a
 -- card says to start with (Thieves' Auction's "starting with you"), and then it
--- is turn order from that seat.
-forEachOrder :: ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe PlayerId.PlayerId -> (Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId) -> [Recipient.Recipient] -> Game.Type.Game [Recipient.Recipient]
+-- is Game.walkFrom from that seat: turn order, or toward the side the card names.
+forEachOrder :: ObjectId.ObjectId -> ObjectId.ObjectId -> Maybe (PlayerId.PlayerId, Maybe SeatSide.SeatSide) -> (Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId) -> [Recipient.Recipient] -> Game.Type.Game [Recipient.Recipient]
 forEachOrder resolving source start chooserFor recipients = do
   gs <- State.get
-  let order = maybe (Game.apnapOrder gs) (\x -> Game.turnOrderFrom x gs) start
+  let order = maybe (Game.apnapOrder gs) (\(seat, toward) -> Game.walkFrom toward seat gs) start
       last_ = Foldable.length order
       seatOf = recipientSeat source gs
       rank recipient = maybe last_ (\pid -> Maybe.fromMaybe last_ (List.elemIndex pid order)) (seatOf recipient)

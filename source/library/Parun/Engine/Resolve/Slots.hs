@@ -1232,7 +1232,7 @@ effectPlayerRefs effect = case effect of
   Effect.MakeWarped {} -> []
   Effect.ForEach loop -> case ForEach.order loop of
     LoopOrder.Apnap -> []
-    LoopOrder.StartingWith player -> [player]
+    LoopOrder.StartingWith player _ -> [player]
     LoopOrder.ByController -> []
   Effect.ForEachNumber {} -> []
   Effect.Repeat (Repeat.MkRepeat again _ _ _ otherChooser _ _ _) -> case again of
