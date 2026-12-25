@@ -33,8 +33,8 @@ tagOf x = case x of
   AttackedSubject.Source -> "Source"
   AttackedSubject.PlayerWho {} -> "PlayerWho"
 
--- | Whose player or permanent, under its own key, and "kinds", defaulting to the player alone, as "attacks
--- you" and "attack a player" read.
+-- | Whose player or permanent, under its own key, and "kinds", defaulting to
+-- the player alone, as "attacks you" and "attack a player" read.
 --
 -- Unprinted: a battle among the kinds, or none. Both are refused, and
 -- Parun.Codec.AttackedSubjectSpec proves the refusals.
