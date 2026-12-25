@@ -7,6 +7,10 @@
     "name": "Unlimited Edition",
     "releaseDate": "1993-12-01"
   },
+  "2X2": {
+    "name": "Double Masters 2022",
+    "releaseDate": "2022-07-08"
+  },
   "3ED": {
     "name": "Revised Edition",
     "releaseDate": "1994-04-11"
@@ -131,6 +135,10 @@
     "name": "Betrayers of Kamigawa",
     "releaseDate": "2005-02-04"
   },
+  "BOT": {
+    "name": "Transformers",
+    "releaseDate": "2022-11-18"
+  },
   "BRB": {
     "name": "Battle Royale Box Set",
     "releaseDate": "1999-11-12"
@@ -170,6 +178,10 @@
   "CLB": {
     "name": "Commander Legends: Battle for Baldur's Gate",
     "releaseDate": "2022-06-10"
+  },
+  "CM1": {
+    "name": "Commander's Arsenal",
+    "releaseDate": "2012-11-02"
   },
   "CMM": {
     "name": "Commander Masters",
@@ -479,6 +491,10 @@
     "name": "Game Night 2019",
     "releaseDate": "2019-11-15"
   },
+  "GN3": {
+    "name": "Game Night: Free-for-All",
+    "releaseDate": "2022-10-14"
+  },
   "GPT": {
     "name": "Guildpact",
     "releaseDate": "2006-02-03"
@@ -551,6 +567,10 @@
     "name": "Ikoria: Lair of Behemoths",
     "releaseDate": "2020-04-24"
   },
+  "INR": {
+    "name": "Innistrad Remastered",
+    "releaseDate": "2025-01-24"
+  },
   "INV": {
     "name": "Invasion",
     "releaseDate": "2000-10-02"
@@ -578,6 +598,10 @@
   "JVC": {
     "name": "Duel Decks Anthology: Jace vs. Chandra",
     "releaseDate": "2014-12-05"
+  },
+  "KHC": {
+    "name": "Kaldheim Commander",
+    "releaseDate": "2021-02-05"
   },
   "KHM": {
     "name": "Kaldheim",
@@ -743,6 +767,10 @@
     "name": "Amonkhet Invocations",
     "releaseDate": "2017-04-28"
   },
+  "MPS": {
+    "name": "Kaladesh Inventions",
+    "releaseDate": "2016-09-30"
+  },
   "MRD": {
     "name": "Mirrodin",
     "releaseDate": "2003-10-02"
@@ -758,6 +786,10 @@
   "MUL": {
     "name": "Multiverse Legends",
     "releaseDate": "2023-04-21"
+  },
+  "NEC": {
+    "name": "Neon Dynasty Commander",
+    "releaseDate": "2022-02-18"
   },
   "NEM": {
     "name": "Nemesis",
@@ -971,6 +1003,10 @@
     "name": "Return to Ravnica",
     "releaseDate": "2012-10-05"
   },
+  "RVR": {
+    "name": "Ravnica Remastered",
+    "releaseDate": "2024-01-12"
+  },
   "S00": {
     "name": "Starter 2000",
     "releaseDate": "2000-04-01"
@@ -978,6 +1014,10 @@
   "S99": {
     "name": "Starter 1999",
     "releaseDate": "1999-07-01"
+  },
+  "SCD": {
+    "name": "Starter Commander Decks",
+    "releaseDate": "2022-12-02"
   },
   "SCG": {
     "name": "Scourge",
@@ -999,9 +1039,17 @@
     "name": "Shadows of the Past",
     "releaseDate": "2023-03-21"
   },
+  "SLC": {
+    "name": "Secret Lair Countdown",
+    "releaseDate": "2022-11-01"
+  },
   "SLU": {
     "name": "Secret Lair: Ultimate Edition",
     "releaseDate": "2020-05-29"
+  },
+  "SLZ": {
+    "name": "The Zeta Set",
+    "releaseDate": "2026-09-02"
   },
   "SNC": {
     "name": "Streets of New Capenna",
@@ -1035,6 +1083,10 @@
     "name": "Marvel's Spider-Man Eternal",
     "releaseDate": "2025-09-26"
   },
+  "SPG": {
+    "name": "Special Guests",
+    "releaseDate": "2023-11-17"
+  },
   "SPM": {
     "name": "Marvel's Spider-Man",
     "releaseDate": "2025-09-26"
@@ -1042,6 +1094,10 @@
   "SS1": {
     "name": "Signature Spellbook: Jace",
     "releaseDate": "2018-06-15"
+  },
+  "SS2": {
+    "name": "Signature Spellbook: Gideon",
+    "releaseDate": "2019-06-28"
   },
   "SS3": {
     "name": "Signature Spellbook: Chandra",
@@ -1126,6 +1182,10 @@
   "TSP": {
     "name": "Time Spiral",
     "releaseDate": "2006-10-06"
+  },
+  "TSR": {
+    "name": "Time Spiral Remastered",
+    "releaseDate": "2021-03-19"
   },
   "UDS": {
     "name": "Urza's Destiny",
@@ -1258,6 +1318,10 @@
   "ZEN": {
     "name": "Zendikar",
     "releaseDate": "2009-10-02"
+  },
+  "ZNC": {
+    "name": "Zendikar Rising Commander",
+    "releaseDate": "2020-09-25"
   },
   "ZNE": {
     "name": "Zendikar Rising Expeditions",
