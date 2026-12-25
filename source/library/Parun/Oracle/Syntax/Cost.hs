@@ -363,6 +363,13 @@ component =
       sacrificed c = case c of
         CostComponent.Sacrifice s | ObjectCount.Exactly n <- Sacrifice.count s, sacrifice (n, Sacrifice.whichPermanents s) == c -> Just (n, Noun.conjunction (filter (/= Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (Sacrifice.whichPermanents s))))
         _ -> Nothing
+      sacrificedOwn c = case c of
+        CostComponent.Sacrifice s
+          | ObjectCount.Exactly n <- Sacrifice.count s,
+            sacrifice (n, Sacrifice.whichPermanents s) == c,
+            Foldable.elem (Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You)) (Noun.conjuncts (Sacrifice.whichPermanents s)) ->
+              Just (n, Noun.conjunction (Noun.conjuncts (Sacrifice.whichPermanents s)))
+        _ -> Nothing
       one :: Grammar (CostAmount.CostAmount, Noun.Conjunct)
       one = lone Noun.Permanent ""
       -- One object of a description or several, with the words after each.
@@ -441,6 +448,9 @@ component =
             Grammar.exactly "Discard your hand" everything,
             Grammar.exactly ("Exert " <> Reference.self) CostComponent.ExertThis,
             Grammar.partial (Just . sacrifice) sacrificed (Grammar.before "Sacrifice " (Grammar.choice [numbered Noun.Permanent "", Grammar.heard (Grammar.after one " of their choice")])),
+            -- Written only, for a description whose "you control" was printed
+            -- (Ruthless Technomancer).
+            Grammar.partial (const Nothing) sacrificedOwn (Grammar.before "Sacrifice " (numbered Noun.Permanent "")),
             Grammar.exactly ("Exile " <> Reference.self) (leaving Zone.Battlefield),
             Grammar.exactly ("Exile " <> Reference.self <> " from your graveyard") (leaving Zone.Graveyard),
             Grammar.exactly ("Exile " <> Reference.self <> " from your hand") (leaving Zone.Hand),

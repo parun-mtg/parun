@@ -4171,7 +4171,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- ACCEPTED here rather than skipped.
     --
     -- At most, against the mana value: Celestine, the Living Saint; Moseo,
-    -- Vein's New Dean, in an up-to-one slot; Ratchet, Field Medic, through a
+    -- Vein's New Dean, in an up-to-one slot; Rodolf Duskbringer, in a reflexive
+    -- trigger's slot bounded by the life gained this turn; Ratchet, Field Medic, through a
     -- DELAYED ability (CR 603.12's reflexive, whose slot is baked and matched
     -- exactly as an ordinary trigger's is); Venerable
     -- Warsinger, whose X is CR 603.2's own event amount; Stir the Grave, the first
@@ -4271,6 +4272,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Puca's Mischief", 1),
         ("Kozilek's Command", 1),
         ("Moseo, Vein's New Dean", 1),
+        ("Rodolf Duskbringer", 1),
         ("Ratchet, Field Medic", 1),
         ("Venerable Warsinger", 1),
         ("Stir the Grave", 1),

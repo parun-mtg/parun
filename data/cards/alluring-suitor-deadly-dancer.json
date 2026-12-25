@@ -151,33 +151,17 @@
                             }
                           },
                           "ref": {
-                            "type": "InSlot",
-                            "value": "self"
-                          }
-                        }
-                      },
-                      {
-                        "type": "ModifyTarget",
-                        "value": {
-                          "duration": {
-                            "type": "UntilEndOfTurn"
-                          },
-                          "modification": {
-                            "type": "ModifyPowerToughness",
-                            "value": {
-                              "power": {
-                                "type": "Literal",
-                                "value": 1
+                            "type": "AllOf",
+                            "value": [
+                              {
+                                "type": "InSlot",
+                                "value": "self"
                               },
-                              "toughness": {
-                                "type": "Literal",
-                                "value": 0
+                              {
+                                "type": "InSlot",
+                                "value": "target"
                               }
-                            }
-                          },
-                          "ref": {
-                            "type": "InSlot",
-                            "value": "target"
+                            ]
                           }
                         }
                       }
