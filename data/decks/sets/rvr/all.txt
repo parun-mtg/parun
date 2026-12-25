@@ -1,0 +1,313 @@
+1 Act of Treason
+1 Aetherize
+1 Aetherplasm
+1 Angelic Exaltation
+1 Arboreal Grazer
+1 Arclight Phoenix
+1 Armory Guard
+1 Arrester's Zeal
+1 Assemble the Legion
+1 Assure // Assemble
+1 Aurelia, Exemplar of Justice
+1 Azorius Arrester
+1 Azorius Guildgate
+1 Azorius Guildmage
+1 Azorius Justiciar
+1 Azorius Signet
+1 Balustrade Spy
+1 Band Together
+1 Basilica Guards
+1 Bedeck // Bedazzle
+1 Birds of Paradise
+1 Blade Juggler
+1 Bladebrand
+1 Blazing Archon
+1 Blind Hunter
+1 Blind Obedience
+1 Blood Crypt
+1 Bloodfray Giant
+1 Bomber Corps
+1 Borborygmos Enraged
+1 Boros Elite
+1 Boros Guildgate
+1 Boros Guildmage
+1 Boros Signet
+1 Bottled Cloister
+1 Breeding Pool
+1 Bruvac the Grandiloquent
+1 Bulwark Giant
+1 Burglar Rat
+1 Burn Bright
+1 Burning Prophet
+1 Burning-Tree Vandal
+1 Call of the Conclave
+1 Carom
+1 Cartel Aristocrat
+1 Cerulean Sphinx
+1 Chord of Calling
+1 Chromatic Lantern
+1 Cindervines
+1 Civic Saber
+1 Cloudfin Raptor
+1 Cloudstone Curio
+1 Coiling Oracle
+1 Compulsive Research
+1 Conclave Cavalier
+1 Conclave Equenaut
+1 Condemn
+1 Connive // Concoct
+1 Copy Enchantment
+1 Crackling Drake
+1 Creeping Chill
+1 Crocanura
+1 Crypt Ghast
+1 Cyclonic Rift
+1 Dark Confidant
+1 Darkblast
+1 Deathrite Shaman
+1 Debt to the Deathless
+1 Debtors' Transport
+1 Demolish
+1 Demonfire
+1 Deputy of Acquittals
+1 Devouring Light
+1 Dimir Guildgate
+1 Dimir Guildmage
+1 Dimir House Guard
+1 Dimir Signet
+1 Disembowel
+1 Divine Visitation
+1 Dogpile
+1 Domri Rade
+1 Downsize
+1 Dreadbore
+1 Dreadmalkin
+1 Drift of Phantasms
+1 Drudge Beetle
+1 Enter the Infinite
+1 Expansion // Explosion
+1 Experiment One
+1 Eyes Everywhere
+1 Eyes in the Skies
+1 Faith's Fetters
+1 Farseek
+1 Fblthp, the Lost
+1 Find // Finality
+1 Fists of Ironwood
+1 Footlight Fiend
+1 Forced Adaptation
+1 Forced Landing
+1 Fresh-Faced Recruit
+1 Frilled Mystic
+1 Fungal Rebirth
+1 Gate Colossus
+1 Gather Courage
+1 Ghostway
+1 Gideon Blackblade
+1 Gigantoplasm
+1 Glowspore Shaman
+1 Gobhobbler Rats
+1 Goblin Electromancer
+1 Godless Shrine
+1 Golgari Findbroker
+1 Golgari Grave-Troll
+1 Golgari Guildgate
+1 Golgari Guildmage
+1 Golgari Signet
+1 Golgari Thug
+1 Greater Forgeling
+1 Greater Mossdog
+1 Gruul Guildgate
+1 Gruul Guildmage
+1 Gruul Signet
+1 Guardian Project
+1 Guttersnipe
+1 Hallowed Fountain
+1 Helium Squirter
+1 Hellkite Tyrant
+1 Homing Lightning
+1 Horncaller's Chant
+1 Ilharg, the Raze-Boar
+1 Ill-Gotten Inheritance
+1 Illusionist's Bracers
+1 Infernal Tutor
+1 Izzet Charm
+1 Izzet Guildgate
+1 Izzet Guildmage
+1 Izzet Signet
+1 Judge's Familiar
+1 Junktroller
+1 Karlov of the Ghost Council
+1 Karn's Bastion
+1 Karn, the Great Creator
+1 Kasmina's Transmutation
+1 Kaya, Orzhov Usurper
+1 Keening Apparition
+1 Keymaster Rogue
+1 Kiora's Dambreaker
+1 Krenko's Command
+1 Krenko, Mob Boss
+1 Last Gasp
+1 Lavinia, Azorius Renegade
+1 Lazav, the Multifarious
+1 Leapfrog
+1 Legion Warboss
+1 Life from the Loam
+1 Light Up the Stage
+1 Lightning Helix
+1 Liliana, Dreadhorde General
+1 Loaming Shaman
+1 Lord of the Void
+1 Macabre Waltz
+1 Magewright's Stone
+1 Makeshift Battalion
+1 Massacre Girl
+1 Master of Cruelties
+1 Mausoleum Turnkey
+1 Mayhem Devil
+1 Maze's End
+1 Mephitic Vapors
+1 Merfolk of the Depths
+1 Midnight Reaper
+1 Mindleech Mass
+1 Ministrant of Obligation
+1 Mistral Charger
+1 Mizzix's Mastery
+1 Moldervine Cloak
+1 Moroii
+1 Mortus Strider
+1 Mourning Thrull
+1 Muddle the Mixture
+1 Mugging
+1 Murmuring Mystic
+1 Narcomoeba
+1 Nicol Bolas, Dragon-God
+1 Nightveil Predator
+1 Nightveil Sprite
+1 Niv-Mizzet Reborn
+1 Niv-Mizzet, Parun
+1 Niv-Mizzet, the Firemind
+1 Open the Gates
+1 Orzhov Enforcer
+1 Orzhov Euthanist
+1 Orzhov Guildgate
+1 Orzhov Guildmage
+1 Orzhov Signet
+1 Overgrown Tomb
+1 Overwhelm
+1 Pack Rat
+1 Pariah's Shield
+1 Perilous Forays
+1 Persistent Petitioners
+1 Petrahydrox
+1 Phytohydra
+1 Pithing Needle
+1 Plaguecrafter
+1 Priest of Forgotten Gods
+1 Prime Speaker Zegana
+1 Protean Hulk
+1 Pteramander
+1 Putrefy
+1 Quasiduplicate
+1 Quench
+1 Quicken
+1 Radical Idea
+1 Rakdos Firewheeler
+1 Rakdos Guildgate
+1 Rakdos Guildmage
+1 Rakdos Pit Dragon
+1 Rakdos Signet
+1 Rakdos, Lord of Riots
+1 Ral Zarek
+1 Rampaging Rendhorn
+1 Remand
+1 Repeal
+1 Repudiate // Replicate
+1 Response // Resurgence
+1 Rest in Peace
+1 Revival // Revenge
+1 Rhythm of the Wild
+1 Rising Populace
+1 Rootborn Defenses
+1 Rubblebelt Maaka
+1 Sacred Foundry
+1 Savra, Queen of the Golgari
+1 Scab-Clan Mauler
+1 Scorched Rusalka
+1 Seal of the Guildpact
+1 Selesnya Evangel
+1 Selesnya Guildgate
+1 Selesnya Guildmage
+1 Selesnya Signet
+1 Sewer Shambler
+1 Shadow Alley Denizen
+1 Shambling Shell
+1 Sharktocrab
+1 Shattering Spree
+1 Siege Wurm
+1 Siege of Towers
+1 Silent Dart
+1 Silhana Ledgewalker
+1 Simic Guildgate
+1 Simic Guildmage
+1 Simic Signet
+1 Sinister Sabotage
+1 Skewer the Critics
+1 Skullcrack
+1 Sky Hussar
+1 Skyknight Legionnaire
+1 Slitherhead
+1 Spark Double
+1 Sphere of Safety
+1 Sphinx of New Prahv
+1 Sphinx's Revelation
+1 Sprouting Renewal
+1 Stab Wound
+1 Stalking Vengeance
+1 Steam Vents
+1 Stitch in Time
+1 Stomping Ground
+1 Summary Judgment
+1 Sunder Shaman
+1 Sunhome Stalwart
+1 Supreme Verdict
+1 Sword of the Paruns
+1 Syndicate Messenger
+1 Tajic, Legion's Edge
+1 Taste for Mayhem
+1 Teferi, Time Raveler
+1 Temple Garden
+1 Teysa, Orzhov Scion
+1 Thespian's Stage
+1 Thrash // Threat
+1 Thrill-Kill Assassin
+1 Tidespout Tyrant
+1 Tin Street Dodger
+1 Titanic Brawl
+1 To Arms!
+1 Tolsimir Wolfblood
+1 Tomik, Distinguished Advokist
+1 Totally Lost
+1 Truefire Captain
+1 Turnabout
+1 Ultimate Price
+1 Unbreakable Formation
+1 Undercity's Embrace
+1 Urbis Protector
+1 Utopia Sprawl
+1 Utvara Hellkite
+1 Vedalken Mesmerist
+1 Vernadi Shieldmate
+1 Vindictive Vampire
+1 Voidslime
+1 Voyager Staff
+1 Warrant // Warden
+1 Wasteland Viper
+1 Watery Grave
+1 Whisper Agent
+1 Wild Cantor
+1 Wilderness Reclamation
+1 Woebringer Demon
+1 Wojek Bodyguard
+1 Wurmweaver Coil
+1 Yeva, Nature's Herald
