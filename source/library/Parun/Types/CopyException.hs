@@ -79,6 +79,9 @@ data CopyException count ability
     -- picks up an excepted changeling at CR 613.3's start-of-layer moment rather
     -- than in timestamp order (Omni-Changeling).
     GainKeywords (Set.Set Keyword.Keyword)
+  | -- | CR 707.9b: the copy loses these keywords ("loses soulbond", Mirage
+    -- Phalanx), every instance of each (Parun.Engine.Keyword.leftAfterLosing).
+    LoseKeywords (Set.Set Keyword.Keyword)
   | -- | CR 707.9a again, one ability kind over: the copy gains the ability this
     -- copy effect is written inside ("except it has this ability", Unstable
     -- Shapeshifter), so that ability joins the copiable values.

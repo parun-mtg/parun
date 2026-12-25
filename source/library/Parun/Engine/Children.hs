@@ -4682,6 +4682,7 @@ copyExceptionChildren onCount c exception = case exception of
   CopyException.SetPowerToughness CopyPowerToughness.Own -> pure (CopyException.SetPowerToughness CopyPowerToughness.Own)
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) -> CopyException.SetPowerToughness . CopyPowerToughness.Defined <$> characteristicPTChildren (copyQuantity c) defined
   CopyException.GainKeywords keywords -> CopyException.GainKeywords <$> traverseSet (copyKeyword c) keywords
+  CopyException.LoseKeywords keywords -> CopyException.LoseKeywords <$> traverseSet (copyKeyword c) keywords
   CopyException.GainThisAbility -> pure CopyException.GainThisAbility
   CopyException.CardTypes mode types -> pure (CopyException.CardTypes mode types)
   CopyException.AddSubtypes subtypes -> CopyException.AddSubtypes <$> traverseSet (copySubtype c) subtypes

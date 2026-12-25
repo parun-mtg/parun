@@ -339,19 +339,6 @@ wordSwapsOf src gs m = case m of
     _ -> []
   _ -> []
 
--- The object with what `left` leaves of each of its keywords, lent ones
--- included, every instance of one going together, and its printed words with it.
--- The last is a regression fence: no test takes a reworded evoke away by name.
-keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-keepingKeywords left pc =
-  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
-      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
-   in pc
-        { PC.keywords = rekeyed (+) (PC.keywords pc),
-          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
-          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
-        }
-
 -- A `keepingKeywords` that takes whole each keyword `taken` admits.
 unlessTaken :: (Keyword.Type.Keyword -> Bool) -> Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword
 unlessTaken taken keyword = if taken keyword then Nothing else Just keyword
@@ -872,7 +859,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- back, which is CR 613.7 and not this arm. Keyword.leftAfterLosing adds
         -- CR 702.22b's "bands with other" abilities to banding, and reads
         -- protection by its quality (CR 702.16h).
-        Modification.LoseKeyword k -> keepingKeywords (Keyword.leftAfterLosing k) pc
+        Modification.LoseKeyword k -> View.keepingKeywords (Keyword.leftAfterLosing k) pc
         -- CR 613.1f layer 6, scoped to CR 702.14a's generic term rather than to
         -- one written instance: every key whose family matches goes, so
         -- Hammerheim takes forestwalk and swampwalk off a Stalker Hag together.
@@ -882,11 +869,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Keyword.familyOf answers Nothing for a nullary keyword but trample, which
         -- the Just here keeps out: flying has no family, so no family removal reaches it.
         Modification.LoseKeywordFamily f ->
-          keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
+          View.keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
         -- CR 113.11: the object loses the keyword, as the two arms above take
         -- it, and `granting` adds it no more for as long as this applies.
         Modification.CantHaveKeyword d ->
-          (keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
+          (View.keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
         -- An absent half is not set at all (CR 613.4b's "and/or").
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) ->
           pc

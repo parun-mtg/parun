@@ -42,6 +42,9 @@ codec countCodec abilityCodec =
           Arm.payload "GainKeywords" (Common.set Keyword.codec) CopyException.GainKeywords $ \x -> case x of
             CopyException.GainKeywords y -> Just y
             _ -> Nothing,
+          Arm.payload "LoseKeywords" (Common.set Keyword.codec) CopyException.LoseKeywords $ \x -> case x of
+            CopyException.LoseKeywords y -> Just y
+            _ -> Nothing,
           Arm.nullary "GainThisAbility" CopyException.GainThisAbility,
           Arm.payload "CardTypes" cardTypes (uncurry CopyException.CardTypes) $ \x -> case x of
             CopyException.CardTypes mode y -> Just (mode, y)
@@ -80,6 +83,7 @@ tagOf :: CopyException.CopyException count ability -> String
 tagOf x = case x of
   CopyException.SetPowerToughness {} -> "SetPowerToughness"
   CopyException.GainKeywords {} -> "GainKeywords"
+  CopyException.LoseKeywords {} -> "LoseKeywords"
   CopyException.GainThisAbility {} -> "GainThisAbility"
   CopyException.CardTypes {} -> "CardTypes"
   CopyException.AddSubtypes {} -> "AddSubtypes"
