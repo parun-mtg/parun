@@ -71,6 +71,7 @@ import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NameReading as NameReading
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
@@ -584,9 +585,9 @@ data Prompt r where
   -- seat announcing those slots, not necessarily the controller.
   AnnounceTargets :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Prompt (Map.Map SlotName.SlotName Natural.Natural)
   -- | CR 612: the two words of one of these families a text-changing effect's
-  -- slot swaps, asked as the effect is applied (CR 608.2d); the second Set is
-  -- the words the new one may not be.
-  ChooseWordSwap :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> SlotName.SlotName -> Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> Prompt (TextWord.TextWord, TextWord.TextWord)
+  -- slot swaps, asked as the effect is applied (CR 608.2d), and what the new
+  -- one may be.
+  ChooseWordSwap :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> SlotName.SlotName -> Set.Set WordFamily.WordFamily -> NewWord.NewWord -> Prompt (TextWord.TextWord, TextWord.TextWord)
   -- | CR 205.3: the one subtype of the family a player chooses for an object,
   -- written to ObjectChoices.subtype. Nothing lists no candidates, every member
   -- of the family's closed list being legal (CR 305.6, 205.3m, 205.3j); a

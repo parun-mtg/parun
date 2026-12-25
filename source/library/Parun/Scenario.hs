@@ -1545,7 +1545,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.RandomNumber low high -> low <= chosen && chosen <= high
   Prompt.Type.ChooseMixedCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
   Prompt.Type.ChoosePlayerCounterRemoval _ _ _ _ _ bearers -> Map.isSubmapOfBy (Map.isSubmapOfBy (<=)) chosen bearers
-  Prompt.Type.ChooseWordSwap _ _ _ _ families forbidden -> Engine.TextWord.swappable families forbidden chosen
+  Prompt.Type.ChooseWordSwap _ _ _ _ families newWord -> Engine.TextWord.swappable families newWord chosen
   Prompt.Type.RandomFirstPlayer players -> Foldable.elem chosen players
   Prompt.Type.RandomObject objects -> Foldable.elem chosen objects
   Prompt.Type.RandomStickerSheet slots -> Foldable.elem chosen slots

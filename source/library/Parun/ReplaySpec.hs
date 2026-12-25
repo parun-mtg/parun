@@ -89,6 +89,7 @@ import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.NameReading as NameReading
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -630,7 +631,7 @@ combatReplaySpec s =
         -- of either kind replays as itself.
         Spec.it s "the CR 612 swap prompt records and replays both kinds of word" $ do
           let slot = SlotName.MkSlotName (Text.pack "target")
-              prompt = Prompt.ChooseWordSwap decider S.alice oid slot (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) Set.empty
+              prompt = Prompt.ChooseWordSwap decider S.alice oid slot (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) (NewWord.Another Set.empty)
               lands = (TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)
               colors = (TextWord.ColorWord Color.Black, TextWord.ColorWord Color.Blue)
           Spec.assertEqWith s "land round trip" (Replay.decode prompt (Replay.encode prompt lands)) (Just lands)
@@ -639,12 +640,13 @@ combatReplaySpec s =
         -- swap its card allows, Wall forbidden for the creature types.
         Spec.it s "defaultAnswer answers every CR 612 swap prompt with a legal swap" $ do
           let slot = SlotName.MkSlotName (Text.pack "target")
-              wall = Set.singleton (TextWord.SubtypeWord Subtype.Wall)
-              legal families forbidden = TextWord.Engine.swappable families forbidden (Replay.defaultAnswer (Prompt.ChooseWordSwap decider S.alice oid slot families forbidden))
-          Spec.assertEqWith s "a basic land swap" (legal (Set.singleton WordFamily.BasicLandType) Set.empty) True
+              wall = NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))
+              legal families newWord = TextWord.Engine.swappable families newWord (Replay.defaultAnswer (Prompt.ChooseWordSwap decider S.alice oid slot families newWord))
+          Spec.assertEqWith s "a basic land swap" (legal (Set.singleton WordFamily.BasicLandType) (NewWord.Another Set.empty)) True
           Spec.assertEqWith s "a creature swap to no Wall" (legal (Set.singleton WordFamily.CreatureType) wall) True
-          Spec.assertEqWith s "an enchantment swap" (legal (Set.singleton WordFamily.EnchantmentType) Set.empty) True
-          Spec.assertEqWith s "a colour swap" (legal (Set.singleton WordFamily.Color) Set.empty) True
+          Spec.assertEqWith s "an enchantment swap" (legal (Set.singleton WordFamily.EnchantmentType) (NewWord.Another Set.empty)) True
+          Spec.assertEqWith s "a creature swap to Vampire" (legal (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))) True
+          Spec.assertEqWith s "a colour swap" (legal (Set.singleton WordFamily.Color) (NewWord.Another Set.empty)) True
         Spec.it s "DeclareMulligan records and replays a MulliganDecision" $ do
           let offer = MulliganOffer.MkMulliganOffer {MulliganOffer.taken = 0, MulliganOffer.bottomCount = 1}
               p = Prompt.DeclareMulligan decider S.alice offer
