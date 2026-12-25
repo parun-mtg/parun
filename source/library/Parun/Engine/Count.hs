@@ -516,6 +516,15 @@ wasMilled gs oid =
         _ -> False
    in Foldable.any (milled . LoggedEvent.event) (Turn.eventsThisTurn gs)
 
+-- CR 701.25a: did a surveil this turn put this incarnation where it is, a
+-- graveyard or wherever a replacement sent it?
+wasSurveilled :: GameState.GameState -> ObjectId.ObjectId -> Bool
+wasSurveilled gs oid =
+  let surveilled event = case event of
+        GameEvent.Moved m -> Moved.removal m == Just Removal.Surveil && Foldable.elem oid (Moved.arrivals m)
+        _ -> False
+   in Foldable.any (surveilled . LoggedEvent.event) (Turn.eventsThisTurn gs)
+
 -- CR 701.9c / 109.3: does this count ask nothing of its members' characteristics,
 -- so that a member whose characteristics are undefined still answers it? A tally
 -- of members narrowed by identity, ownership and being a token alone (CR 109.3:
@@ -2093,13 +2102,15 @@ declaredBlockerThisCombat oid gs = Set.member oid (Combat.declaredBlockers (Turn
 hadToAttackThisCombat :: ObjectId.ObjectId -> GameState.GameState -> Bool
 hadToAttackThisCombat oid gs = Set.member oid (Combat.hadToAttack (TurnRegisters.combat (GameState.turn gs)))
 
--- CR 121.1, 701.17a, 608.2i: how this object left a library this turn. Only
--- a mill appends the event, so a surveil's or an explore's bin stays
--- out; only Event.drawCard stamps the tally, so a tutor stays out. The tally
--- is per player and in draw order, so its last entry is that player's latest.
+-- CR 121.1, 701.17a, 701.25a, 608.2i: how this object left a library this turn.
+-- Only a mill appends GameEvent.Milled and only a surveil stamps
+-- Removal.Surveil, so an explore's bin stays out; only Event.drawCard stamps the
+-- tally, so a tutor stays out. The tally is per player and in draw order, so its
+-- last entry is that player's latest.
 leftLibraryThisTurn :: ObjectId.ObjectId -> GameState.GameState -> Set.Set LibraryDeparture.LibraryDeparture
 leftLibraryThisTurn oid gs =
   let milled = wasMilled gs oid
+      surveilled = wasSurveilled gs oid
       drawn = Foldable.any (Foldable.elem oid) (Turn.drawsThisTurn gs)
       drawnLast = Foldable.any (\draws -> Seq.lookup (Seq.length draws - 1) draws == Just oid) (Turn.drawsThisTurn gs)
    in Set.fromList
@@ -2112,6 +2123,7 @@ leftLibraryThisTurn oid gs =
                    [LibraryDeparture.Drawn]
                )
             <> (Monad.guard drawnLast *> [LibraryDeparture.LastDrawn])
+            <> (Monad.guard surveilled *> [LibraryDeparture.Surveilled])
         )
 
 -- CR 120.1 / 608.2i: was this object dealt damage this turn? Never

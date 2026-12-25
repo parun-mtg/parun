@@ -61,9 +61,9 @@ data Scratch = MkScratch
     -- in its cost takes as its cause (Parun.Engine.Game.gainOrDrawCause). Nothing
     -- outside such a payment.
     payingFor :: !(Maybe Cause.Cause),
-    -- | CR 701.8a / 701.21a: the permanent whose destruction or sacrifice is
-    -- moving it, and which of the two (Parun.Engine.Event.Core.removing), which
-    -- Moved.removal records. Nothing outside one.
+    -- | CR 701.8a / 701.21a / 701.25a: the object a destruction, sacrifice or
+    -- surveil is moving, and which of them (Parun.Engine.Event.Core.removing),
+    -- which Moved.removal records. Nothing outside one.
     removing :: !(Maybe (ObjectId.ObjectId, Removal.Removal)),
     -- | CR 616.1 and Lich's Mirror's ruling: the objects a state-based action
     -- check moves, keyed to the source of the replacement whose effects run in

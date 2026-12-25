@@ -479,9 +479,9 @@ data Filter keyword
     -- TurnRegisters.couldAttackThisTurn.
     CouldAttackThisTurn
   | -- | The candidate is a card that left a library this way earlier this turn
-    -- (CR 121.1, 701.17a). Matches the incarnation that left (CR 400.7), so a card
+    -- (CR 121.1, 701.17a, 701.25a). Matches the incarnation that left (CR 400.7), so a card
     -- that has moved again does not answer. Proved by the scenarios under
-    -- sylvan-library and jandors-ring and the scenario
+    -- sylvan-library, jandors-ring and eye-of-duskmantle and the scenario
     -- cr-701-17a-a-card-milled-to-pay-a-cost-was-milled-this-turn.
     LeftLibraryThisTurn LibraryDeparture.LibraryDeparture
   | -- | CR 702.122d / 702.196b: an effect in force says this candidate can't

@@ -309,6 +309,7 @@ import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
 import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
+import qualified Parun.Types.Removal as Removal
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
 import qualified Parun.Types.RemoveCountersAmong as RemoveCountersAmong
@@ -6412,7 +6413,7 @@ applySurveil settle (pid, decision) = fmap Foldable.fold . Traversable.for decis
   -- into a library.
   Event.simultaneously $ do
     before <- State.get
-    arrived <- traverse (\c -> Event.changeZoneInBatchReturning settle before c Zone.Graveyard) toGraveyard
+    arrived <- traverse (\c -> Event.removing Removal.Surveil c (Event.changeZoneInBatchReturning settle before c Zone.Graveyard)) toGraveyard
     State.modify' (Event.arrangedAlready (Foldable.fold arrived))
     pure (Foldable.toList (Foldable.fold arrived))
 
