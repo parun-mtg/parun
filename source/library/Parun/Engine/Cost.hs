@@ -2846,6 +2846,29 @@ lifePart cost =
         pure component
     }
 
+-- CR 121.2b: the cards a cost has players other than its payer draw, alone,
+-- with {0} for its mana -- what an earlier opponent's agreed payment takes from
+-- what the same player may still draw this turn, which a later one's is measured
+-- against (docs/decisions/whether-one-opponents-draw-for-you-uses-up-another-opponents.md).
+drawPart :: Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+drawPart cost = Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = filter drawsForAnother (Cost.components cost)}
+
+-- Is having players other than the payer draw all there is to this cost? Its
+-- payer then chooses nothing more once they agree to it.
+onlyDraws :: Cost.Cost Keyword.Type.Keyword -> Bool
+onlyDraws cost =
+  Cost.mana cost == Just (ManaCost.MkManaCost [])
+    && not (Foldable.null (Cost.components cost))
+    && Foldable.all drawsForAnother (Cost.components cost)
+
+drawsForAnother :: CostComponent.CostComponent Keyword.Type.Keyword -> Bool
+drawsForAnother component = case component of
+  CostComponent.PlayersAct cost -> case PlayersActCost.action cost of
+    PlayerCostAction.DrawCards _ -> True
+    PlayerCostAction.GainLife _ -> False
+    PlayerCostAction.CreateToken _ -> False
+  _ -> False
+
 -- CR 702.24a's "[cost] for each age counter on it": N whole copies of this cost,
 -- as ONE cost. `plus` folded over itself, so the mana parts concatenate and the
 -- components are appended in order -- which is also rule 702.24a's "each choice
@@ -4427,9 +4450,6 @@ plainCounterPool board slots oid chosen pid gs =
 -- be any able to; each of them (EachMember) must all be able to, so one who
 -- can't makes the whole cost unpayable.
 --
--- Unprinted: two parts of one cost having the same player draw, whose draws
--- aren't weighed together as `jointlyPayable` weighs the payer's.
---
 -- Implementation-defined: no rule makes a cost of creating a token
 -- unpayable, so every offered player may create one; CR 111.5 refuses the
 -- token, not the payment.
@@ -5083,14 +5103,22 @@ claimOfGiven board slots pid oid component gs =
 -- The draws are weighed together too: CR 121.2b's limit applies to individual
 -- draws, and CR 601.2h allows no partial payment, so a player who may draw one
 -- more card this turn can't pay Psychic Vortex's upkeep for two age counters.
+-- So are the draws the cost has another player make, Decoy Gambit's among them
+-- an earlier opponent's (`drawPart`).
 --
 -- Each component's claim is read off the board `supposed` has it paid on, and
 -- `beside` are claims of no component (`selfFed`).
 jointlyPayable :: [Claim.Type.Claim] -> Supposition -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> [CostComponent.CostComponent Keyword.Type.Keyword] -> GameState.GameState -> Bool
 jointlyPayable beside supposed slots pid oid components gs =
-  let draws = Natural.length (filter (== CostComponent.DrawCard) components)
+  let drawnFor component = case component of
+        CostComponent.DrawCard -> Map.singleton pid 1
+        CostComponent.PlayersAct cost
+          | PlayerCostAction.DrawCards n <- PlayersActCost.action cost ->
+              Map.fromList (fmap (\player -> (player, n)) (Foldable.fold (costActors slots pid cost gs)))
+        _ -> Map.empty
+      draws = Map.filter (> 0) (Map.unionsWith (+) (fmap drawnFor components))
    in Claim.satisfiable (beside <> claimsUnder supposed slots pid oid components)
-        && (draws == 0 || not (PlayerEffect.prohibitsMore LimitedAct.Draw draws pid gs))
+        && Foldable.all (\(player, n) -> not (PlayerEffect.prohibitsMore LimitedAct.Draw n player gs)) (Map.toList draws)
 
 -- CR 601.2g-h: the board each component of a cost is judged on, the mana
 -- abilities activated for the cost resolving before any of it is paid.
