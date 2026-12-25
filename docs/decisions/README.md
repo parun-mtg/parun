@@ -179,6 +179,7 @@ exist and on an entry the index misses.
 - [Whether destroying all of only indestructible permanents can be chosen](whether-destroying-all-of-only-indestructible-permanents-can-be-chosen.md)
 - [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)
+- [Whether forage refers to the Food it sacrificed](whether-forage-refers-to-the-food-it-sacrificed.md)
 - [How a mana of any type rider combines with an only-clause](how-a-mana-of-any-type-rider-combines-with-an-only-clause.md)
 - [What moved a madness card](what-moved-a-madness-card.md)
 - [Whether a lingering static effect's set is fixed as its permanent leaves](whether-a-lingering-static-effects-set-is-fixed-as-its-permanent-leaves.md)
