@@ -17,8 +17,8 @@ module Parun.Types.PlayerCounterKind where
 --
 -- A new constructor owes data/cards/aetheric-amplifier.json an entry: its "each
 -- kind of counter you have" (CR 701.10e) is one PlayerCountersPart per kind.
--- It owes data/cards/suncleanser.json one too: its "loses all counters" is one
--- RemovePlayerCounters per kind.
+-- It owes data/cards/suncleanser.json and data/cards/final-act.json one too:
+-- their "loses all counters" is one RemovePlayerCounters per kind.
 data PlayerCounterKind
   = Energy -- CR 107.14
   | Ticket -- CR 107.17
@@ -45,4 +45,7 @@ data PlayerCounterKind
   | -- | CR 122.1's bare first sentence, Experience's posture: vocabulary only,
     -- read by nothing but card text -- Raiders' Allegiance's point counters.
     Point
+  | -- | CR 122.1's bare first sentence, Experience's posture: Miss Highwater's
+    -- contract counters.
+    Contract
   deriving (Bounded, Enum, Eq, Ord, Show)

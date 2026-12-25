@@ -145,6 +145,19 @@
                                   }
                                 }
                               }
+                            },
+                            {
+                              "kind": "Contract",
+                              "quantity": {
+                                "type": "PlayerCounters",
+                                "value": {
+                                  "kind": "Contract",
+                                  "player": {
+                                    "type": "Relative",
+                                    "value": "You"
+                                  }
+                                }
+                              }
                             }
                           ],
                           "kind": "Energy",

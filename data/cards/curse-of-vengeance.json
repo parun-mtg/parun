@@ -82,7 +82,8 @@
           "condition": {
             "type": "PlayerLosesGame",
             "value": {
-              "type": "AnyPlayer"
+              "type": "Relative",
+              "value": "AnyPlayer"
             }
           },
           "intervening": {

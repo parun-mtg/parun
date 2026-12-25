@@ -95,6 +95,7 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.CausingEntry as CausingEntry
 import qualified Parun.Types.ChapterMoment as ChapterMoment
+import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipTrigger as CoinFlipTrigger
@@ -212,6 +213,7 @@ import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
 import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
+import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersPlaced as PlayerCountersPlaced
 import qualified Parun.Types.PlayerDrawsNthCard as PlayerDrawsNthCard
@@ -2356,10 +2358,10 @@ everyTriggerCondition =
     -- Withengar Unbound's relation and Share the Spoils', on the
     -- PlayerBecomesMonarch pair's reasoning, Sengir, the Dark Baron's, and
     -- Shinryu, Transcendent Rival's chosen player.
-    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnyPlayer),
-    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.Opponent),
-    TriggerCondition.PlayerLosesGame (PlayerScope.Related PlayerRelation.AnotherPlayer),
-    TriggerCondition.PlayerLosesGame (PlayerScope.NamedBySource SourcePlayer.Chosen),
+    TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.AnyPlayer),
+    TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.Opponent),
+    TriggerCondition.PlayerLosesGame (PlayerRef.Relative PlayerRelation.AnotherPlayer),
+    TriggerCondition.PlayerLosesGame (PlayerRef.ChosenPlayerOfBound Binding.triggerSource (PlayerChoice.ChosenPlayer ChoiceOrdinal.First)),
     TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You (Just Zone.Exile) (Filter.Type.And []) False),
     -- Fastbond's play from any zone.
     TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand PlayerRelation.You Nothing (Filter.Type.And []) False),
