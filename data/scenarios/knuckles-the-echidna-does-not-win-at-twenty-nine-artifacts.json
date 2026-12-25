@@ -1,0 +1,217 @@
+{
+  "description": "CR 603.4: twenty-nine artifacts don't",
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Knuckles the Echidna",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          },
+          {
+            "card": "Memnite",
+            "ready": true
+          }
+        ],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [],
+        "hand": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "Untap",
+    "turn": 1
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "Upkeep",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": []
+      }
+    }
+  ],
+  "final": [
+    {
+      "View": {
+        "of": "Result",
+        "is": null
+      }
+    }
+  ]
+}
