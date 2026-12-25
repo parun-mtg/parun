@@ -10,7 +10,9 @@
               "type": "IsSource"
             }
           },
-          "blockers": "ExactlyOne"
+          "blockers": {
+            "type": "ExactlyOne"
+          }
         }
       ],
       "delayedAbilities": {
