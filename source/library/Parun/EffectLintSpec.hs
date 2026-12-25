@@ -189,6 +189,7 @@ import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.DestroyedPermanents as DestroyedPermanents
 import qualified Parun.Types.DestructionR as DestructionR
 import qualified Parun.Types.DestructionRewrite as DestructionRewrite
+import qualified Parun.Types.DifferentIn as DifferentIn
 import qualified Parun.Types.Discard as Discard
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWay
@@ -411,6 +412,7 @@ import qualified Parun.Types.TimesHappened as TimesHappened
 import qualified Parun.Types.TokenR as TokenR
 import qualified Parun.Types.TopOfGraveyard as TopOfGraveyard
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
+import qualified Parun.Types.TotalCap as TotalCap
 import qualified Parun.Types.Toughness as Toughness
 import qualified Parun.Types.TriggerCondition as TriggerCondition
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
@@ -3683,9 +3685,9 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- prints one.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any hides . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card exiling face down"
     Spec.assertEqWith s "only exile keeps a card face down (CR 406.3)" (fmap (S.nameOf . Printing.card) offenders) []
-  -- Parun.Types.ChosenCardFromAmong's total is read only by an "up to" count a
-  -- player picks, Game.pickCounted's bounded arm, so beside an exact count or a
-  -- random pick it is inert card data, and under a pile split no card proves it.
+  -- Parun.Types.ChosenCardFromAmong's total is proved only beside an "up to"
+  -- count a player picks: a random pick never reads it, an exact count's early
+  -- picks could strand it, and under a pile split no card proves it.
   -- Michelangelo's Technique keeps the sweep from being vacuous. Its onePer
   -- is read there too, and Sanar, Innovative First-Year and Portent of
   -- Calamity keep that half honest;
@@ -3736,10 +3738,30 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         -- Parun.Types.ChosenPermanents' total and differentIn, read the same
         -- way, and by a pick ByChoice only; Destined Confrontation and Running
         -- Is Useless keep this half from being vacuous.
+        --
+        -- Unprinted: beside an exact count, Game.pickCounted's picks reach the
+        -- count only under a bound no early pick can strand -- one axis giving
+        -- each permanent one value. A total, a second axis, or an axis giving a
+        -- permanent several values or none would need a search for picks that
+        -- can be completed. Celestial Judgment is the exact count, and
+        -- doctored below is the rejecting side.
         misreads chosen =
-          (Maybe.isJust (ChosenPermanents.total chosen) || not (Set.null (ChosenPermanents.differentIn chosen))) && case ChosenPermanents.count chosen of
-            HowMany.UpTo _ -> ChosenPermanents.selection chosen /= CardSelection.ByChoice
-            HowMany.Exactly _ -> True
+          (Maybe.isJust (ChosenPermanents.total chosen) || not (Set.null (ChosenPermanents.differentIn chosen)))
+            && ( ChosenPermanents.selection chosen /= CardSelection.ByChoice || case ChosenPermanents.count chosen of
+                   HowMany.UpTo _ -> False
+                   HowMany.Exactly _ -> Maybe.isJust (ChosenPermanents.total chosen) || not (Foldable.all oneValued (ChosenPermanents.differentIn chosen) && Set.size (ChosenPermanents.differentIn chosen) == 1)
+               )
+        oneValued axis = case axis of
+          DifferentIn.Names -> False
+          DifferentIn.Powers -> True
+          DifferentIn.ManaValues -> True
+          DifferentIn.Toughnesses -> True
+          DifferentIn.CardTypes -> False
+          DifferentIn.CreatureTypes -> False
+          DifferentIn.Controllers -> True
+        exact chosen = case ChosenPermanents.count chosen of
+          HowMany.UpTo _ -> False
+          HowMany.Exactly _ -> True
         apartPermanents chosen = not (Set.null (ChosenPermanents.differentIn chosen))
         choosing effect = case effect of
           Effect.ChoosePermanents choice -> Just (ChoosePermanents.permanents choice)
@@ -3760,6 +3782,20 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any keptApart refs) "the pool has a card keeping a choice's picks apart"
     Spec.assertBool s (Foldable.any apartPermanents choices) "the pool has a card keeping a choice of permanents' picks apart"
     Spec.assertEqWith s "a total beside a count that cannot read it" (fmap (S.nameOf . Printing.card) offenders) []
+    judgment <- Printing.card <$> S.printingOf s registry "Celestial Judgment"
+    let picks = filter exact (Maybe.mapMaybe choosing (Foldable.concatMap CardSpec.cardAuthoredEffects (Card.Type.faces judgment)))
+        doctored =
+          [ id,
+            \chosen -> chosen {ChosenPermanents.differentIn = Set.singleton DifferentIn.CardTypes},
+            \chosen -> chosen {ChosenPermanents.differentIn = Set.fromList [DifferentIn.Powers, DifferentIn.Toughnesses]},
+            \chosen -> chosen {ChosenPermanents.selection = CardSelection.AtRandom},
+            \chosen -> chosen {ChosenPermanents.total = Just (TotalCap.MkTotalCap (Quantity.Type.Literal 1) (Quantity.Type.Literal 1))}
+          ]
+    Spec.assertEqWith
+      s
+      "Celestial Judgment's exact pick is refused exactly when doctored with an axis or bound that could strand it, or a random pick"
+      (fmap (\doctor -> fmap (misreads . doctor) picks) doctored)
+      [[False], [True], [True], [True], [True]]
   -- Unprinted: Parun.Engine.Resolve.Common.chosenPermanents' random pick asks
   -- no seat and draws an "up to" count's whole ceiling, so a chooser other than
   -- the resolving controller, or an up-to count, beside it is card data the
