@@ -29,9 +29,10 @@ data ChoosePlayer = MkChoosePlayer
     -- over the loop's Parun.Engine.Binding.chosenForOthers. A slot naming
     -- nobody excludes nobody, as PlayerRef.EachPlayerExcept's does.
     excluding :: Maybe SlotName.SlotName,
-    -- | Whether only players the effect's source could become attached to are
-    -- offered -- Curse of Leeches' "attach it to a player" (CR 701.3a, 608.2d).
-    attaching :: Bool,
+    -- | The slot whose objects a player must be able to host to be offered
+    -- (CR 701.3a, 608.2d): @self@ for Curse of Leeches' "attach it to a player",
+    -- the loop's member for The Unluckiest Planeswalker's "for each Aura".
+    attaching :: Maybe SlotName.SlotName,
     -- | CR 607.2d: whether the choice is also written to the source as its
     -- PlayerChoice.ChosenPlayer, which its other abilities read as "the chosen
     -- player" (Imprison This Insolent Wretch).
