@@ -342,8 +342,8 @@ data Quantity
   | -- | CR 120.1 / 608.2i: the total damage, or combat or noncombat damage alone,
     -- dealt this turn to the players that reference names (rule 702.54b).
     DamageDealtToPlayersThisTurn (DealtDamage.DealtDamage PlayerRef.PlayerRef)
-  | -- | CR 120.1 / 608.2i: the total damage dealt this turn to, or by, the
-    -- object this quantity is evaluated against.
+  | -- | CR 120.1 / 608.2i: the damage dealt this turn to, or by, the object
+    -- this quantity is evaluated against, read as the payload's extent says.
     DamageDealtThisTurn ObjectDamage.ObjectDamage
   | -- | CR 601.2i / 608.2i: how many spells that player cast during the turn the
     -- tally names (not CR 502.2's active-player count).

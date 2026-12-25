@@ -790,6 +790,11 @@ costsFor effects pid srcId ability gs =
       alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
    in ListUtils.nubOrd (printed <> alternatives)
 
+-- CR 601.2d: what the announcement holds once `chosen` is the permanent the
+-- cost unattaches (Cost.unattachChoices).
+unattachSeed :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
+unattachSeed = Binding.paidObjects Binding.unattachedPermanent . Set.singleton . Recipient.ToObject
+
 -- CR 702.29a: the components of a keyword ability's activation cost that follow
 -- the [cost] its keyword states -- cycling's discard, which New Perspectives'
 -- "pay {0} rather than pay cycling costs" keeps (its 2017-04-18 ruling). Equip
@@ -858,14 +863,19 @@ activatableGiven pools sources pid srcId ability gs =
   let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
       modal = ActivatedAbility.modal ability
       -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
-      -- seed: empty, or one X (see `legalAt`). The cost conjunct is handed the
-      -- targets this activation could still name -- see aimingSomewhere --
-      -- shared with the mode conjunct's own fillable modes rather than taken
-      -- twice: they are the same question.
+      -- seed: one of `seeds`, with one X or none (see `legalAt`). The cost
+      -- conjunct is handed the targets this activation could still name -- see
+      -- aimingSomewhere -- shared with the mode conjunct's own fillable modes
+      -- rather than taken twice: they are the same question.
       announcement seed =
         let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal gs
          in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder gs)
-      (fillable, aimable) = announcement Map.empty
+      -- CR 601.2d: one seed per permanent the activator may choose to unattach
+      -- where a division reads it (Cost.unattachChoices), the empty one where
+      -- none does: the gate asks whether SOME choice is legal.
+      -- data/scenarios/captain-america-first-avenger-is-not-offered-with-only-an-equipment-of-mana-value-0.json
+      -- proves it.
+      seeds = maybe [Map.empty] (fmap unattachSeed) (Cost.unattachChoices (Target.board pools) pid srcId ability gs)
       -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
       -- an ability with too few left is not offered (Activate's `legal`).
       remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
@@ -882,11 +892,14 @@ activatableGiven pools sources pid srcId ability gs =
       -- "Blighted Nightmare is not offered where every target is past the X
       -- bound" and "Aryel, Knight of Windgrace is not offered where no X
       -- makes a target legal" prove it.
-      legalAt cost x
+      legalAt seed aimable cost x
         | boundReadsX modal =
-            let (fillableUnder, aimableUnder) = announcement (Map.singleton Binding.variableX (Binding.toAmount x))
+            let (fillableUnder, aimableUnder) = announcement (Map.insert Binding.variableX (Binding.toAmount x) seed)
              in selectable fillableUnder && payableAt aimableUnder x gs cost
         | otherwise = payableAt aimable x gs cost
+      legalUnder seed =
+        let (fillable, aimable) = announcement seed
+         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed aimable cost) (xsFor cost)) (costsFor rows pid srcId ability gs)
       xsFor cost = boundXs mCeiling floorX modal gs (gateXs mCeiling floorX pid srcId gs cost)
       -- The player rows and CR 602.5's prohibitions out of the enumeration's
       -- pools, each a walk of the board that does not depend on this ability.
@@ -934,7 +947,6 @@ activatableGiven pools sources pid srcId ability gs =
         && sicknessOkGiven grants pcs pid srcId ability gs
         && riderOk pid srcId ability gs
         && loyaltyOk pid srcId ability gs
-        && selectable fillable
         -- CR 107.3c: an X its text defines off no card is undefined.
         && not (Cost.undefinedX pid srcId ability gs)
-        && Foldable.any (\cost -> Foldable.any (legalAt cost) (xsFor cost)) (costsFor rows pid srcId ability gs)
+        && Foldable.any legalUnder seeds

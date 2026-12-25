@@ -2948,6 +2948,7 @@ reservedSlots =
         Binding.revealedCard,
         Binding.revealedThisWay,
         Binding.definingCard,
+        Binding.unattachedPermanent,
         Binding.beheldObject,
         Binding.collectedEvidence,
         Binding.waterbendCost,
@@ -3421,7 +3422,9 @@ namedTokens =
       -- named Wasteland Survival Guide".
       CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
       -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
-      CardName.MkCardName (Text.pack "Scrap")
+      CardName.MkCardName (Text.pack "Scrap"),
+      -- Zagorka, Mother of Sanctum's "a tapped land token named Sanctum".
+      CardName.MkCardName (Text.pack "Sanctum")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -4757,7 +4760,7 @@ modificationFilters amounts modification = case modification of
   Modification.LandSubtype {} -> []
   Modification.ChosenSubtype {} -> []
   Modification.CreatureSubtype {} -> []
-  Modification.AddEveryCreatureSubtype -> []
+  Modification.AddEverySubtype _ -> []
   Modification.LoseEverySubtype _ -> []
   -- Its Filter picks the card it reads, which is card text like any other.
   Modification.SetCreatureSubtypesOfLastCardExiledWith f -> unframed [f]
@@ -7748,7 +7751,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Modification.CreatureSubtype {} -> True
           Modification.LandSubtype {} -> True
           Modification.Subtype {} -> True
-          Modification.AddEveryCreatureSubtype -> True
+          Modification.AddEverySubtype _ -> True
           _ -> False
         shaped sa =
           StaticAbility.affected sa == Affected.MatchingAnywhere Filter.Type.IsSource

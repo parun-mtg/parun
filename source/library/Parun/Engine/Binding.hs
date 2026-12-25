@@ -1095,6 +1095,16 @@ revealedThisWay = SlotName.MkSlotName (Text.pack "thatCardRevealedThisWay")
 definingCard :: SlotName.SlotName
 definingCard = SlotName.MkSlotName (Text.pack "thatDefiningCard")
 
+-- CR 601.2d / 602.2b: the reserved slot under which Parun.Engine.Activate binds
+-- the permanent its activator chose to unattach for the cost, where a target
+-- slot divides a number read off it (Parun.Engine.Cost.unattachChoices) --
+-- Captain America, First Avenger's "that Equipment's mana value".
+--
+-- Not a target (CR 115.10a), so the same CR 608.2b posture and the same "no
+-- card's targetSlots may name it" sweep as the slots above.
+unattachedPermanent :: SlotName.SlotName
+unattachedPermanent = SlotName.MkSlotName (Text.pack "thatUnattachedPermanent")
+
 beheldObject :: SlotName.SlotName
 beheldObject = SlotName.MkSlotName (Text.pack "thatBeheldObject")
 
