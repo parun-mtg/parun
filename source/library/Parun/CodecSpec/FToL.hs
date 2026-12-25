@@ -9,7 +9,6 @@ import qualified Parun.Codec.FaceDownCharacteristicsSpec
 import qualified Parun.Codec.FaceDownReasonSpec
 import qualified Parun.Codec.FaceDownStateSpec
 import qualified Parun.Codec.FaceSpec
-import qualified Parun.Codec.FacedDilemmaSpec
 import qualified Parun.Codec.FacingSpec
 import qualified Parun.Codec.FightSpec
 import qualified Parun.Codec.FilterPerspectiveSpec
@@ -73,6 +72,8 @@ import qualified Parun.Codec.InherentTriggerSourceSpec
 import qualified Parun.Codec.InitiativeTargetSpec
 import qualified Parun.Codec.InstanceOrdinalSpec
 import qualified Parun.Codec.InsteadCostSpec
+import qualified Parun.Codec.InstructedActSpec
+import qualified Parun.Codec.InstructedSpec
 import qualified Parun.Codec.InstructionRSpec
 import qualified Parun.Codec.InstructionRewriteSpec
 import qualified Parun.Codec.InterveningCheckSpec
@@ -166,7 +167,8 @@ spec s = do
   Parun.Codec.KeepOneOfTopSpec.spec s
   Parun.Codec.KeptDrawUnrevealedSpec.spec s
   Parun.Codec.FromAnywhereSpec.spec s
-  Parun.Codec.FacedDilemmaSpec.spec s
+  Parun.Codec.InstructedActSpec.spec s
+  Parun.Codec.InstructedSpec.spec s
   Parun.Codec.FaceDownCharacteristicsSpec.spec s
   Parun.Codec.FaceDownReasonSpec.spec s
   Parun.Codec.FaceDownStateSpec.spec s

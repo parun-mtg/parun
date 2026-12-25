@@ -61,6 +61,7 @@ import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Optionality as Optionality
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -190,7 +191,7 @@ exileTop =
         MoveToZone.origin = Nothing,
         MoveToZone.placement = LibraryPlacement.defaultValue,
         MoveToZone.duration = Nothing,
-        MoveToZone.shuffled = False
+        MoveToZone.piling = Piling.Unpiled
       }
 playExiled =
   Effect.GrantPlayFromExile

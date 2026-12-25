@@ -47,8 +47,8 @@ import qualified Parun.Codec.Drew as Drew
 import qualified Parun.Codec.Enlisted as Enlisted
 import qualified Parun.Codec.Expended as Expended
 import qualified Parun.Codec.Exploited as Exploited
-import qualified Parun.Codec.FacedDilemma as FacedDilemma
 import qualified Parun.Codec.HalfUnlocked as HalfUnlocked
+import qualified Parun.Codec.Instructed as Instructed
 import qualified Parun.Codec.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Codec.LandPlayed as LandPlayed
 import qualified Parun.Codec.LeftTheGame as LeftTheGame
@@ -170,7 +170,7 @@ codec =
       Arm.payload "StartingPlayerDetermined" PlayerId.codec GameEvent.StartingPlayerDetermined (\x -> case x of GameEvent.StartingPlayerDetermined y -> Just y; _ -> Nothing),
       Arm.payload "LandPlayed" LandPlayed.codec GameEvent.LandPlayed (\x -> case x of GameEvent.LandPlayed y -> Just y; _ -> Nothing),
       Arm.payload "ManifestedDread" ManifestedDread.codec GameEvent.ManifestedDread (\x -> case x of GameEvent.ManifestedDread y -> Just y; _ -> Nothing),
-      Arm.payload "FacedDilemma" FacedDilemma.codec GameEvent.FacedDilemma (\x -> case x of GameEvent.FacedDilemma y -> Just y; _ -> Nothing),
+      Arm.payload "Instructed" Instructed.codec GameEvent.Instructed (\x -> case x of GameEvent.Instructed y -> Just y; _ -> Nothing),
       Arm.payload "CommittedCrime" CommittedCrime.codec GameEvent.CommittedCrime (\x -> case x of GameEvent.CommittedCrime y -> Just y; _ -> Nothing),
       Arm.payload "Expended" Expended.codec GameEvent.Expended (\x -> case x of GameEvent.Expended y -> Just y; _ -> Nothing),
       Arm.payload "DieResultSettled" (DieResult.codec PlayerId.codec) GameEvent.DieResultSettled (\x -> case x of GameEvent.DieResultSettled y -> Just y; _ -> Nothing),
@@ -267,7 +267,7 @@ tagOf x = case x of
   GameEvent.PlayerActed {} -> "PlayerActed"
   GameEvent.CountedAct {} -> "CountedAct"
   GameEvent.ManifestedDread {} -> "ManifestedDread"
-  GameEvent.FacedDilemma {} -> "FacedDilemma"
+  GameEvent.Instructed {} -> "Instructed"
   GameEvent.CommittedCrime {} -> "CommittedCrime"
   GameEvent.Expended {} -> "Expended"
   GameEvent.DieResultSettled {} -> "DieResultSettled"

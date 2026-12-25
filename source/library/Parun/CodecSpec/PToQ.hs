@@ -47,6 +47,7 @@ import qualified Parun.Codec.PhasedOutSpec
 import qualified Parun.Codec.PickedActSpec
 import qualified Parun.Codec.PileDrawSpec
 import qualified Parun.Codec.PileSpec
+import qualified Parun.Codec.PilingSpec
 import qualified Parun.Codec.PlacementSpec
 import qualified Parun.Codec.PlanarDieFaceSpec
 import qualified Parun.Codec.PlanarDieRolledSpec
@@ -179,6 +180,7 @@ spec s = do
   Parun.Codec.PickedActSpec.spec s
   Parun.Codec.PileDrawSpec.spec s
   Parun.Codec.PileSpec.spec s
+  Parun.Codec.PilingSpec.spec s
   Parun.Codec.PlacementSpec.spec s
   Parun.Codec.PlanarDieFaceSpec.spec s
   Parun.Codec.PlanarDieTriggerSpec.spec s

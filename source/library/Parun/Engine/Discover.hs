@@ -35,6 +35,7 @@ import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
@@ -115,5 +116,5 @@ move ref zone placement bound =
       MoveToZone.origin = Nothing,
       MoveToZone.placement = placement,
       MoveToZone.duration = Nothing,
-      MoveToZone.shuffled = False
+      MoveToZone.piling = Piling.Unpiled
     }

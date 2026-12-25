@@ -125,7 +125,7 @@ revealOf event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing

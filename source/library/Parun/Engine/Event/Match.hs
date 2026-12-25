@@ -124,12 +124,13 @@ import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.ExploitTrigger as ExploitTrigger
 import qualified Parun.Types.Exploited as Exploited
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.FlipOutcome as FlipOutcome
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.HalfUnlocked as HalfUnlocked
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -1267,7 +1268,7 @@ additionalPlayerTriggers gs you bearer group looksBack event =
         -- are creature spells, which Veyran's filter refuses either way.
         GameEvent.Expended expended -> Just (yours (ProjectionView.controllerOf (Expended.spell expended) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [Expended.spell expended])
         -- Keyed on the spell's controller: the chooser can differ (CR 700.2e).
-        GameEvent.FacedDilemma dilemma -> Just (yours (ProjectionView.controllerOf (FacedDilemma.object dilemma) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [FacedDilemma.object dilemma])
+        GameEvent.Instructed dilemma | Instructed.act dilemma == InstructedAct.FaceDilemma -> Just (yours (ProjectionView.controllerOf (Instructed.object dilemma) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [Instructed.object dilemma])
         GameEvent.Drew _ -> Just (True, TriggeringMove.Drawing, [])
         GameEvent.Moved moved
           | let change = Moved.change moved,
@@ -1377,7 +1378,7 @@ anyTriggerReads event = case event of
   GameEvent.LostTheGame {} -> True
   GameEvent.LandPlayed {} -> True
   GameEvent.ManifestedDread {} -> True
-  GameEvent.FacedDilemma {} -> True
+  GameEvent.Instructed {} -> True
   GameEvent.CommittedCrime {} -> True
   GameEvent.Expended {} -> True
   GameEvent.DieResultSettled {} -> True
@@ -3053,7 +3054,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- CR 700.17: "whenever you face a dilemma", the player who chose the modes
         -- read against CR 109.5's "you".
         TriggerCondition.PlayerFacesDilemma relation -> case event of
-          GameEvent.FacedDilemma ev -> PlayerRelation.holds (Game.teams gs) relation you (FacedDilemma.player ev)
+          GameEvent.Instructed ev -> Instructed.act ev == InstructedAct.FaceDilemma && Foldable.any (PlayerRelation.holds (Game.teams gs) relation you) (Instructed.player ev)
           _ -> False
         -- CR 700.13: "whenever you commit a crime", the criminal read against CR
         -- 109.5's "you".

@@ -281,7 +281,7 @@ data TriggerCondition
     -- GameEvent.ManifestedDread.
     PlayerManifestsDread PlayerRelation.PlayerRelation
   | -- | CR 700.17: "whenever you face a dilemma" (Melkotian Adjudicator),
-    -- against GameEvent.FacedDilemma.
+    -- against GameEvent.Instructed.
     PlayerFacesDilemma PlayerRelation.PlayerRelation
   | -- | CR 700.13: "whenever you commit a crime" (Vadmir, New Blood), against
     -- GameEvent.CommittedCrime.

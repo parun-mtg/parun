@@ -73,6 +73,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -4548,17 +4549,20 @@ declareBlockers perform = do
 pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
 pileBlocksFor declarers = do
   start <- State.get
-  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
+  let piled = Maybe.mapMaybe (\pid -> fmap ((,) pid . RowSource.object . fst) (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
   (divided, settled) <-
     Foldable.foldlM
-      ( \(acc, memo) p -> do
+      ( \(acc, memo) (p, piler) -> do
           let attacking = attackersOn p start
           (chooser, memo') <- pileChooser memo p
           piles <- dividePiles chooser p attacking
+          -- CR 608.2i: the spell whose row this is had the chooser make them.
+          Monad.unless (Foldable.all Set.null piles) $
+            Foldable.for_ piler (State.modify' . Event.recordInstructed InstructedAct.GroupIntoPile (Just chooser))
           pure (acc <> [(piles, attacking)], memo')
       )
       ([], Map.empty)
-      (Foldable.concatMap (\x -> sideOf x start) piled)
+      (Foldable.concatMap (\(x, piler) -> fmap (\p -> (p, piler)) (sideOf x start)) piled)
   assigned <- Traversable.for divided $ \(piles, attacking) -> do
     order <- Game.drawDistinct Prompt.RandomObject (List.genericLength attacking) attacking
     pure (Map.unionsWith (<>) (fmap (\(pile, attacker) -> Map.fromSet (const (Set.singleton attacker)) pile) (zip piles order)))

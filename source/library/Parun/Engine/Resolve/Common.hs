@@ -226,6 +226,7 @@ import qualified Parun.Types.History as History
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -3149,21 +3150,20 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
         Foldable.toList (fmap (withinTotal weighs amount) total) <> Foldable.toList (fmap oneEach onePer) <> (Monad.guard (not (Set.null differentIn)) *> [apart])
       admits = if Foldable.null bounds then Nothing else Just (\taken oid -> Foldable.all (\bound -> bound taken oid) bounds)
       pick purpose = case selection of
-        CardSelection.AtRandom -> \pool -> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength pool) amount (HowMany.quantity count)) pool
+        CardSelection.AtRandom -> \pool -> (,) Nothing <$> Game.drawDistinct Prompt.RandomObject (maybe (List.genericLength pool) amount (HowMany.quantity count)) pool
         CardSelection.ByChoice -> byChoice purpose
       byChoice purpose =
-        fmap snd
-          . pickByChooser
-            resolving
-            source
-            controller
-            legal
-            chooser
-            (Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source))
-            (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ Seq.empty)
-            amount
-            count
-            admits
+        pickByChooser
+          resolving
+          source
+          controller
+          legal
+          chooser
+          (Game.chooseAmong (\decider who -> Prompt.ChooseCardFromAmong decider who source))
+          (\decider who pool ceiling_ -> Prompt.ChooseAnyNumber decider who source purpose pool ceiling_ Seq.empty)
+          amount
+          count
+          admits
       -- The matching members the pick leaves out where the ref names the
       -- rest: Deliver Unto Evil's scenarios prove it.
       named picked = if rest then filter (\x -> Foldable.notElem x picked) matching else picked
@@ -3190,17 +3190,35 @@ chooseCardFromAmong offered resolving source controller legal chosen (ChosenCard
         | slot == Binding.became = (ListUtils.nubOrdOn permanentOf, foldMap (\oid -> filter ((== permanentOf oid) . permanentOf) matching))
         | otherwise = (id, id)
   fmap named $ case pileChooser of
-    Nothing -> fmap whole (pick AnyNumberOf.CardsFromAmong (leads (offerable matching)))
+    Nothing -> fmap (whole . snd) (pick AnyNumberOf.CardsFromAmong (leads (offerable matching)))
     -- CR 700.3: the chooser separates and the pile chooser takes a pile --
     -- Fact or Fiction. Proved by the scenario "CR 700.3 Sphinx of Uthuun".
     Just pileRef -> do
-      split <- case matching of
-        [_] | not faceUpPile -> pure matching
+      (asked, split) <- case matching of
+        [_] | not faceUpPile -> pure (Nothing, matching)
         _ -> pick AnyNumberOf.IntoPile matching
+      State.modify' (recordPiles legal resolving source controller chooser asked matching)
       -- The face-up pile is shown as a reveal is, the other staying with those
       -- who looked: every proof is a CR 700.3 Curator of Destinies scenario.
       Monad.when faceUpPile (Foldable.traverse_ (Event.revealResolving resolving controller) split)
       takePile resolving source controller legal pileRef matching split
+
+-- CR 700.3: the seat the ref names, or the one asked, grouped the objects into
+-- piles. No object is no pile
+-- (docs/decisions/whether-separating-nothing-groups-cards-into-a-pile.md).
+recordPiles :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> GameState.GameState -> GameState.GameState
+recordPiles legal resolving source controller ref asked objects gs =
+  if Foldable.null objects then gs else recordInstructedBy legal resolving source controller InstructedAct.GroupIntoPile ref asked gs
+
+-- CR 608.2i: the seat asked did this, or the one the ref names where nobody had
+-- to be; a ref naming nobody has nobody do it (CR 101.3).
+recordInstructedBy :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> InstructedAct.InstructedAct -> PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId -> GameState.GameState -> GameState.GameState
+recordInstructedBy legal resolving source controller act ref asked gs =
+  let named = case decidersOf legal resolving source controller gs ref of
+        [seat] -> Just seat
+        _ -> Nothing
+      made = Maybe.isJust asked || namesChooser legal resolving source controller gs ref
+   in if made then Event.recordInstructed act (Foldable.asum [asked, named]) resolving gs else gs
 
 -- CR 700.3: the separating player's pick is one pile and the rest of the
 -- matching objects the other (CR 700.3a), either possibly empty (CR 700.3d),

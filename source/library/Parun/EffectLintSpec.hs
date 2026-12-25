@@ -25,6 +25,7 @@ module Parun.EffectLintSpec where
 -- whole card written by somebody else and so an independent witness to the
 
 import qualified Control.Monad as Monad
+import qualified Data.Char as Char
 import qualified Data.Foldable as Foldable
 import qualified Data.Functor.Const as Const
 import Data.List ((\\))
@@ -316,6 +317,7 @@ import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlayAllowance as PlayAllowance
 import qualified Parun.Types.PlayerActsOn as PlayerActsOn
@@ -600,6 +602,7 @@ printedBoxQuantity quantity = case quantity of
   Quantity.Type.DamagePreventedThisWay -> False
   Quantity.Type.CardsExiledWithSource -> False
   Quantity.Type.SpellsCastUsingThisTurn {} -> False
+  Quantity.Type.InstructedThisTurn {} -> False
   Quantity.Type.PhasesBegunThisTurn {} -> False
   Quantity.Type.SubgamesThisMatch -> False
   Quantity.Type.Recorded {} -> False
@@ -3003,7 +3006,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool
       s
       ( clashes
-          [ Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Zone.Exile EntryRiders.defaultValue (Just exiledSlot) Nothing LibraryPlacement.defaultValue Nothing False),
+          [ Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Zone.Exile EntryRiders.defaultValue (Just exiledSlot) Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled),
             Effect.BecomesBlocked exiledSlot
           ]
       )
@@ -3212,21 +3215,54 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any asks . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a card leaving the end to each owner"
     Spec.assertEqWith s "only a library has ends" (fmap (S.nameOf . Printing.card) offenders) []
   -- A shuffled pile into a library is LibraryPlacement.RandomOrder's to say:
-  -- MoveToZone.shuffled orders the batch before settleArrivals, where CR 401.4
+  -- Piling.Shuffled orders the batch before settleArrivals, where CR 401.4
   -- hands any other placement's order to the owner anyway, so the shuffle
   -- would ask a question nothing reads.
   Spec.it s "no MoveToZone shuffles a pile into a library" $ do
     let shuffledInto effect = case effect of
-          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ _ _ shuffled) -> if shuffled then Just zone else Nothing
+          Effect.MoveToZone (MoveToZone.MkMoveToZone _ zone _ _ _ _ _ piling) -> if piling == Piling.Shuffled then Just zone else Nothing
           _ -> Nothing
         offends effect = shuffledInto effect == Just Zone.Library
         offenders = fmap fst (filter (Foldable.any (Foldable.any offends . CardSpec.surveyedResolutionEffects) . snd) pool)
-        doctored = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "pile"))) Zone.Library EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing True)
+        doctored = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "pile"))) Zone.Library EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Shuffled)
     -- Guards against a vacuous sweep: Ghastly Conscription shuffles its pile
     -- onto the battlefield.
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . shuffledInto) . CardSpec.surveyedResolutionEffects) . snd) pool) "the pool has a shuffled pile"
     Spec.assertBool s (offends doctored) "a shuffled pile into a library is rejected"
     Spec.assertEqWith s "no shuffled pile into a library" (fmap (S.nameOf . Printing.card) offenders) []
+  -- Quantity.InstructedThisTurn counts what these mark, so a card printing a
+  -- pile no field marks, or a mark on a card printing none, miscounts
+  -- (Parun.Types.InstructedAct). Reminder text is left out.
+  Spec.it s "a card marks a pile exactly where it prints one, and a guess likewise" $ do
+    let piles effect = case effect of
+          Effect.MoveToZone move -> MoveToZone.piling move /= Piling.Unpiled
+          Effect.ChoosePermanents choice -> Maybe.isJust (ChoosePermanents.pileChooser choice) || Maybe.isJust (ChoosePermanents.rest choice)
+          Effect.AffectPlayers (AffectPlayers.MkAffectPlayers _ _ playerEffect) -> playerEffect == PlayerEffect.BlocksFromPiles
+          _ -> False
+        separates ref = case ref of
+          ObjectRef.ChosenCardFromAmong choice -> Maybe.isJust (ChosenCardFromAmong.pileChooser choice)
+          _ -> False
+        marksPile effect = piles effect || Foldable.any (separates . snd) (effectObjectRefs effect)
+        guesses effect = case effect of
+          Effect.Guess _ -> True
+          _ -> False
+        prints stems surveyed =
+          let text = Text.toLower (maybe Text.empty Normalise.withoutReminders (Face.oracleText (CardSpec.surveyedFace surveyed)))
+           in Foldable.any (\stem -> Foldable.elem (Text.pack stem) (Text.words (Text.map (\c -> if Char.isAlpha c then c else ' ') text))) stems
+        -- The Celestial Toymaker's own count prints both words.
+        counts = Map.member (Text.pack "InstructedThisTurn") . CardSpec.surveyedStrings
+        marked p = Foldable.any (Foldable.any p . CardSpec.surveyedResolutionEffects)
+        mismatched stems p surveyed = Foldable.any (prints stems) (filter (not . counts) surveyed) /= marked p (filter (not . counts) surveyed)
+        offenders stems p = fmap (S.nameOf . Printing.card . fst) (filter (mismatched stems p . snd) pool)
+        pileWords = ["pile", "piles"]
+        guessWords = ["guess", "guesses", "guessed"]
+        doctored text = foldMap (fmap (\face -> CardSpec.survey face {Face.oracleText = Just (Text.pack text)}) . Foldable.toList . Card.Type.faces . Printing.card . fst) (take 1 pool)
+    Spec.assertBool s (Foldable.any (marked marksPile . snd) pool) "the pool has a pile"
+    Spec.assertBool s (Foldable.any (marked guesses . snd) pool) "the pool has a guess"
+    Spec.assertBool s (mismatched pileWords marksPile (doctored "Exile it in a face-down pile.")) "an unmarked pile is rejected"
+    Spec.assertBool s (mismatched guessWords guesses (doctored "An opponent guesses.")) "an unmarked guess is rejected"
+    Spec.assertEqWith s "a pile" (offenders pileWords marksPile) []
+    Spec.assertEqWith s "a guess" (offenders guessWords guesses) []
   -- Unprinted: a stated end on an Arrange of graveyard cards, which
   -- Parun.Engine.Event.Record.arrangeGraveyard has no reading of. Fossil Find
   -- keeps the sweep from being vacuous and, doctored, is the rejecting side.
@@ -3456,7 +3492,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         anyNumber = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) (HowMany.UpTo Nothing) Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         onePermanent = ObjectRef.ChosenPermanents (ChosenPermanents.MkChosenPermanents anyCard (PlayerRef.Relative PlayerRelation.You) HowMany.one Nothing Zone.Battlefield Set.empty CardSelection.ByChoice Set.empty)
         sourceAndOne = ObjectRef.AllOf (onePermanent :| [ObjectRef.EachMatching Filter.Type.IsSource])
-        moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing False)
+        moves ref = Effect.MoveToZone (MoveToZone.MkMoveToZone ref Zone.Battlefield EntryRiders.defaultValue Nothing Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
         reveals ref = Effect.Reveal (Reveal.MkReveal ref Nothing Nothing)
         looks ref = Effect.LookAt (LookAt.MkLookAt ref group (PlayerRef.Relative PlayerRelation.You))
         inert :: [Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)] -> [Bool]
@@ -5903,7 +5939,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let offends = mergedArrivalOffends . CardSpec.survey
         exiled = SlotName.MkSlotName (Text.pack "exiled")
         drawing ref = Effect.Draw (Draw.MkDraw ref (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
-        exiling from = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot from) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing False)
+        exiling from = Effect.MoveToZone (MoveToZone.MkMoveToZone (ObjectRef.InSlot from) Zone.Exile EntryRiders.defaultValue (Just exiled) Nothing LibraryPlacement.defaultValue Nothing Piling.Unpiled)
         planted effects = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.spell = Mint.oneMode (Seq.fromList effects)}
         targeting face = face {Face.spell = Mint.oneModeTargeting (Modal.allTargetSlots (Face.spell face)) (Seq.fromList [exiling (SlotName.MkSlotName (Text.pack "target")), drawing (one exiled)])}
         one = PlayerRef.HolderOfBound Holder.Owner Hop.Itself

@@ -153,6 +153,7 @@ import qualified Parun.Types.HistoryRead as HistoryRead
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordCostRestriction as KeywordCostRestriction
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
@@ -1499,7 +1500,7 @@ quantityNames asking x =
           TurnTally.CardsDiscarded discards -> turnHistory asking (DiscardTally.turn discards) HistoryRead.Discards <> turnHistory asking (DiscardTally.turn discards) HistoryRead.Moves
           TurnTally.CardsDrawn _ -> mempty
           TurnTally.ActionsDone acts -> history asking (HistoryRead.Acts acts)
-          TurnTally.DilemmasFaced -> history asking HistoryRead.Dilemmas
+          TurnTally.DilemmasFaced -> history asking (HistoryRead.Instructions (Set.singleton InstructedAct.FaceDilemma))
           TurnTally.CrimesCommitted -> history asking HistoryRead.Crimes
           TurnTally.LandsPlayed excluding
             | Set.null excluding -> mempty
@@ -1529,6 +1530,7 @@ quantityNames asking x =
         Quantity.DamagePreventedThisWay -> prevention asking
         Quantity.CardsExiledWithSource -> exilePile asking <> exileTally asking
         Quantity.SpellsCastUsingThisTurn _ -> history asking HistoryRead.Casts
+        Quantity.InstructedThisTurn acts -> history asking (HistoryRead.Instructions acts)
         Quantity.Measure measure -> measureNames asking measure
         Quantity.PhasesBegunThisTurn _ -> history asking HistoryRead.StepBegins
         Quantity.EnteredThisTurn -> history asking HistoryRead.Entries

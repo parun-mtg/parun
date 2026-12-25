@@ -236,6 +236,7 @@ import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCounters as PlayerCounters
@@ -1967,7 +1968,7 @@ craft spec =
               MoveToZone.origin = Just Zone.Exile,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2135,7 +2136,7 @@ ninjutsu (Ninjutsu.MkNinjutsu cost variant) =
               MoveToZone.placement = LibraryPlacement.defaultValue,
               -- CR 610.1's plain move; rule 702.49a states no "until".
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in ActivatedAbility.MkActivatedAbility
         { ActivatedAbility.costChoices = [],
@@ -2226,7 +2227,7 @@ unearth cost =
               MoveToZone.origin = Just Zone.Graveyard,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
       hasted =
         Effect.ModifyTarget
@@ -2325,7 +2326,7 @@ unearthExile =
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in Mint.trigger (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Ending EndingStep.EndStep) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))) (Seq.singleton effect)
 
@@ -6097,7 +6098,7 @@ ingest =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
    in Mint.trigger
         Mint.dealsCombatDamageToAPlayer
@@ -6140,7 +6141,7 @@ myriadExile =
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in Mint.trigger (TriggerCondition.StepBegins (StepBegins.MkStepBegins (Phase.Combat CombatStep.EndOfCombat) Nothing (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))) (Seq.singleton effect)
 
@@ -7112,7 +7113,7 @@ dashReturn =
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in atNextEndStep effect
 
@@ -7165,7 +7166,7 @@ warpExile =
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in atNextEndStepAll (Seq.fromList [exiled, Effect.MakeWarped (ObjectRef.InSlot warpedSlot)])
 
@@ -7301,7 +7302,7 @@ returns kind =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
    in Mint.triggerIf
         (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
@@ -7974,7 +7975,7 @@ hideaway n =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
       allow =
         Effect.GrantLookAtExiled
@@ -7993,7 +7994,7 @@ hideaway n =
               Nothing
               (LibraryPlacement.RandomOrder LibraryPosition.Bottom)
               Nothing
-              False
+              Piling.Unpiled
           )
       clause effects = Mint.mandatory (Seq.fromList effects)
    in Mint.triggerOf
@@ -8047,7 +8048,7 @@ soulshift n =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
    in ( Mint.triggerOf
           (TriggerCondition.Leaves (LeavesTrigger.dies LeavingPermanent.Self))
@@ -8349,7 +8350,7 @@ recover cost =
               MoveToZone.origin = Just Zone.Graveyard,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
       returned = Mint.mandatoryPaying (gate (PayBranch.IfPaid Nothing) Nothing) (Seq.singleton (moveTo Zone.Hand))
       exiled = Mint.mandatoryPaying (gate PayBranch.IfNotPaid (Just (ClauseIndex.MkClauseIndex 0))) (Seq.singleton (moveTo Zone.Exile))
@@ -8621,7 +8622,7 @@ cascade =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
       offer =
         Effect.OfferCast
@@ -8663,7 +8664,7 @@ cascade =
               Nothing
               (LibraryPlacement.RandomOrder LibraryPosition.Bottom)
               Nothing
-              False
+              Piling.Unpiled
           )
       clause effect = Mint.mandatory (Seq.singleton effect)
    in Mint.triggerOf
@@ -8767,7 +8768,7 @@ ripple n =
               Nothing
               (LibraryPlacement.Stated LibraryPosition.Bottom)
               Nothing
-              False
+              Piling.Unpiled
           )
       clause optionality effect = Mint.clause optionality (Seq.singleton effect)
    in Mint.triggerOf
@@ -9162,7 +9163,7 @@ madnessCast payload =
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
    in Mint.trigger (TriggerCondition.Discards (DiscardTrigger.MkDiscardTrigger DiscardSubject.Self DiscardWay.ExiledForMadness Batching.EachOccurrence TriggerFrequency.EveryTime)) (Seq.fromList [offer, toGraveyard])
 
@@ -9531,7 +9532,7 @@ championEnters quality =
                       Nothing
                       LibraryPlacement.defaultValue
                       Nothing
-                      False
+                      Piling.Unpiled
                   )
               )
           )
@@ -9564,7 +9565,7 @@ championLeaves =
               Nothing
               LibraryPlacement.defaultValue
               Nothing
-              False
+              Piling.Unpiled
           )
    in Mint.trigger (TriggerCondition.Leaves LeavesTrigger.defaultValue) (Seq.singleton effect)
 

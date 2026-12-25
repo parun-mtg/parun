@@ -31,6 +31,7 @@ import qualified Parun.Codec.EventTeamTally as EventTeamTally
 import qualified Parun.Codec.Exponentiation as Exponentiation
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.InZone as InZone
+import qualified Parun.Codec.InstructedAct as InstructedAct
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordDesignator as KeywordDesignator
 import qualified Parun.Codec.KeywordFamily as KeywordFamily
@@ -279,6 +280,7 @@ codec =
       Arm.nullary "DamagePreventedThisWay" Quantity.DamagePreventedThisWay,
       Arm.nullary "CardsExiledWithSource" Quantity.CardsExiledWithSource,
       Arm.payload "SpellsCastUsingThisTurn" KeywordFamily.codec Quantity.SpellsCastUsingThisTurn (\x -> case x of Quantity.SpellsCastUsingThisTurn y -> Just y; _ -> Nothing),
+      Arm.payload "InstructedThisTurn" (Common.set InstructedAct.codec) Quantity.InstructedThisTurn (\x -> case x of Quantity.InstructedThisTurn y -> Just y; _ -> Nothing),
       Arm.payload "PhasesBegunThisTurn" PhaseSelector.codec Quantity.PhasesBegunThisTurn (\x -> case x of Quantity.PhasesBegunThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "SubgamesThisMatch" Quantity.SubgamesThisMatch,
       -- The game-long tallies, one spelling per record and only a PlayerRef on
@@ -488,6 +490,7 @@ tagOf x = case x of
   Quantity.DamagePreventedThisWay {} -> "DamagePreventedThisWay"
   Quantity.CardsExiledWithSource {} -> "CardsExiledWithSource"
   Quantity.SpellsCastUsingThisTurn {} -> "SpellsCastUsingThisTurn"
+  Quantity.InstructedThisTurn {} -> "InstructedThisTurn"
   Quantity.PhasesBegunThisTurn {} -> "PhasesBegunThisTurn"
   Quantity.SubgamesThisMatch {} -> "SubgamesThisMatch"
   Quantity.Recorded PlayerRecord.DungeonsCompleted _ -> "DungeonsCompleted"

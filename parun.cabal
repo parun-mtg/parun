@@ -1121,8 +1121,6 @@ library
     Parun.Codec.ExtraVotes
     Parun.Codec.ExtraVotesSpec
     Parun.Codec.Face
-    Parun.Codec.FacedDilemma
-    Parun.Codec.FacedDilemmaSpec
     Parun.Codec.FaceDownCharacteristics
     Parun.Codec.FaceDownCharacteristicsSpec
     Parun.Codec.FaceDownReason
@@ -1260,6 +1258,10 @@ library
     Parun.Codec.InstanceOrdinalSpec
     Parun.Codec.InsteadCost
     Parun.Codec.InsteadCostSpec
+    Parun.Codec.Instructed
+    Parun.Codec.InstructedAct
+    Parun.Codec.InstructedActSpec
+    Parun.Codec.InstructedSpec
     Parun.Codec.InstructionR
     Parun.Codec.InstructionRewrite
     Parun.Codec.InstructionRewriteSpec
@@ -1738,6 +1740,8 @@ library
     Parun.Codec.PileDraw
     Parun.Codec.PileDrawSpec
     Parun.Codec.PileSpec
+    Parun.Codec.Piling
+    Parun.Codec.PilingSpec
     Parun.Codec.PlacedSticker
     Parun.Codec.Placement
     Parun.Codec.PlacementSpec
@@ -3560,7 +3564,6 @@ library
     Parun.Types.ExtraTurnPlacement
     Parun.Types.ExtraVotes
     Parun.Types.Face
-    Parun.Types.FacedDilemma
     Parun.Types.FaceDownCharacteristics
     Parun.Types.FaceDownReason
     Parun.Types.FaceDownState
@@ -3646,6 +3649,8 @@ library
     Parun.Types.InitiativeTarget
     Parun.Types.InstanceOrdinal
     Parun.Types.InsteadCost
+    Parun.Types.Instructed
+    Parun.Types.InstructedAct
     Parun.Types.InstructionR
     Parun.Types.InstructionRewrite
     Parun.Types.InterveningCheck
@@ -3938,6 +3943,7 @@ library
     Parun.Types.PickedAct
     Parun.Types.Pile
     Parun.Types.PileDraw
+    Parun.Types.Piling
     Parun.Types.PlacedSticker
     Parun.Types.Placement
     Parun.Types.PlacesSticker

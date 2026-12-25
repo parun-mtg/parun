@@ -58,6 +58,7 @@ import qualified Parun.Types.Exponentiation as Exponentiation
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Happening as Happening
 import qualified Parun.Types.InZone as InZone
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -1003,6 +1004,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.AttackersDeclaredThisCombat
       " {\"type\":\"AttackersDeclaredThisCombat\"} "
   -- CR 702.185c: the family is the payload, as CastUsing's is.
+  Spec.it s "InstructedThisTurn" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.InstructedThisTurn (Set.fromList [InstructedAct.Guess, InstructedAct.GroupIntoPile]))
+      " {\"type\":\"InstructedThisTurn\",\"value\":[\"Guess\",\"GroupIntoPile\"]} "
   Spec.it s "SpellsCastUsingThisTurn" $
     CommonSpec.assertCodec
       s

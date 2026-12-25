@@ -14,6 +14,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.MoveDuration as MoveDuration
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.TapState as TapState
@@ -34,7 +35,7 @@ bare =
       MoveToZone.origin = Nothing,
       MoveToZone.placement = LibraryPlacement.defaultValue,
       MoveToZone.duration = Nothing,
-      MoveToZone.shuffled = False
+      MoveToZone.piling = Piling.Unpiled
     }
 
 tapped :: EntryRiders.EntryRiders Quantity.Quantity Text.Text
@@ -78,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
           MoveToZone.origin = Just Zone.Exile,
           MoveToZone.placement = LibraryPlacement.Stated LibraryPosition.Top,
           MoveToZone.duration = Just (MoveDuration.UntilLeavesTheBattlefield Nothing),
-          MoveToZone.shuffled = False
+          MoveToZone.piling = Piling.Unpiled
         }
       " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Library\",\"riders\":{\"tapped\":\"Tapped\"},\"slot\":\"moved\",\"origin\":\"Exile\",\"placement\":{\"type\":\"Stated\",\"value\":\"Top\"},\"duration\":{\"type\":\"UntilLeavesTheBattlefield\"}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s (MoveToZone.codec Common.text)
@@ -87,5 +88,5 @@ spec s = Spec.describe s "Parun.Codec.MoveToZone" $ do
     CommonSpec.assertCodec
       s
       (MoveToZone.codec Common.text)
-      bare {MoveToZone.zone = Zone.Battlefield, MoveToZone.shuffled = True}
-      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Battlefield\",\"shuffled\":true} "
+      bare {MoveToZone.zone = Zone.Battlefield, MoveToZone.piling = Piling.Shuffled}
+      " {\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"zone\":\"Battlefield\",\"piling\":\"Shuffled\"} "

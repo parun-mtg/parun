@@ -1356,6 +1356,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
           let paidWith event = (Keyword.familyOf =<< SpellWasCast.castUsing =<< Game.castOf event) == Just family
               casts = filter paidWith (fmap LoggedEvent.event (Foldable.toList (Turn.eventsThisTurn gs)))
            in Just (toInteger (Foldable.length (Count.historyViews viewOf context gs (EventShape.SpellCast CastWindow.ThisTurn) casts)))
+        -- CR 608.2i: always a number, never Nothing, for PermanentsDiedThisTurn's
+        -- reason.
+        Quantity.InstructedThisTurn acts -> Just (toInteger (Game.instructedThisTurn acts gs))
         -- CR 500.1: how many times that step or phase has begun this turn, off
         -- the turn's log (Turn.phasesBegun). Always a number, never Nothing, for
         -- PermanentsDiedThisTurn's reason.
@@ -2179,6 +2182,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.DamagePreventedThisWay -> False
   Quantity.CardsExiledWithSource -> False
   Quantity.SpellsCastUsingThisTurn _ -> False
+  Quantity.InstructedThisTurn _ -> False
   Quantity.PhasesBegunThisTurn _ -> False
   Quantity.SubgamesThisMatch -> False
   Quantity.Recorded _ _ -> False

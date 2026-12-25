@@ -93,7 +93,6 @@ import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Expended as Expended
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.FaceDownState as FaceDownState
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Facing as Facing
 import qualified Parun.Types.Game as Game
 import qualified Parun.Types.GameEvent as GameEvent
@@ -104,6 +103,8 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.GraveyardOrder as GraveyardOrder
 import qualified Parun.Types.History as History
 import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Layout as Layout
 import qualified Parun.Types.LeftTheGame as LeftTheGame
@@ -4277,7 +4278,7 @@ castOf event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
@@ -4569,7 +4570,7 @@ abilityResolved event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
@@ -4677,7 +4678,7 @@ discardOf event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
@@ -5106,7 +5107,7 @@ movedChange event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
@@ -5233,7 +5234,7 @@ damageDealt event = case event of
   GameEvent.LandPlayed {} -> Nothing
   GameEvent.LostTheGame _ -> Nothing
   GameEvent.ManifestedDread {} -> Nothing
-  GameEvent.FacedDilemma {} -> Nothing
+  GameEvent.Instructed {} -> Nothing
   GameEvent.CommittedCrime {} -> Nothing
   GameEvent.Expended {} -> Nothing
   GameEvent.DieResultSettled _ -> Nothing
@@ -5532,7 +5533,7 @@ lifeChangeOf direction event =
         GameEvent.LandPlayed {} -> Nothing
         GameEvent.LostTheGame _ -> Nothing
         GameEvent.ManifestedDread {} -> Nothing
-        GameEvent.FacedDilemma {} -> Nothing
+        GameEvent.Instructed {} -> Nothing
         GameEvent.CommittedCrime {} -> Nothing
         GameEvent.Expended {} -> Nothing
         GameEvent.DieResultSettled _ -> Nothing
@@ -5612,7 +5613,7 @@ actionsDoneThisTurn acts gs pid =
 
 -- | How many of this turn's events the player is the one doing, off
 -- actionsDoneThisTurn's log: CR 700.17's dilemmas faced (one
--- GameEvent.FacedDilemma per spell or ability modes were chosen for) and CR
+-- GameEvent.Instructed per spell or ability modes were chosen for) and CR
 -- 700.13's crimes (one GameEvent.CommittedCrime per spell or ability).
 doneThisTurn :: (GameEvent.GameEvent -> Maybe PlayerId.PlayerId) -> GameState.GameState -> PlayerId.PlayerId -> Int
 doneThisTurn doer gs pid =
@@ -5621,7 +5622,19 @@ doneThisTurn doer gs pid =
 -- | CR 700.17: who faced this dilemma, for doneThisTurn.
 dilemmaFacer :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
 dilemmaFacer event = case event of
-  GameEvent.FacedDilemma faced -> Just (FacedDilemma.player faced)
+  GameEvent.Instructed faced | Instructed.act faced == InstructedAct.FaceDilemma -> Instructed.player faced
+  _ -> Nothing
+
+-- | CR 608.2i: how many spells and abilities had a player do any of these this
+-- turn, one that had several players or several of them done counting once.
+instructedThisTurn :: Set.Set InstructedAct.InstructedAct -> GameState.GameState -> Int
+instructedThisTurn acts gs =
+  Set.size (Set.fromList (fmap Instructed.object (Maybe.mapMaybe (instructedAmong acts . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs)))))
+
+-- | This event's record of a spell or ability having a player do any of these.
+instructedAmong :: Set.Set InstructedAct.InstructedAct -> GameEvent.GameEvent -> Maybe Instructed.Instructed
+instructedAmong acts event = case event of
+  GameEvent.Instructed instructed | Set.member (Instructed.act instructed) acts -> Just instructed
   _ -> Nothing
 
 -- | CR 700.13: who committed this crime, for doneThisTurn.

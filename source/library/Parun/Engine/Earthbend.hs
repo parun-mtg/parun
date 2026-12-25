@@ -51,6 +51,7 @@ import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.Onset as Onset
 import qualified Parun.Types.OwnedZone as OwnedZone
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PutCounters as PutCounters
 import qualified Parun.Types.Quantity as Quantity
@@ -152,7 +153,7 @@ returnAbility =
               MoveToZone.origin = Nothing,
               MoveToZone.placement = LibraryPlacement.defaultValue,
               MoveToZone.duration = Nothing,
-              MoveToZone.shuffled = False
+              MoveToZone.piling = Piling.Unpiled
             }
       -- CR 701.66a: "when that land dies or is put into exile".
       condition =

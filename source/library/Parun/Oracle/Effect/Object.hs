@@ -68,6 +68,7 @@ import qualified Parun.Types.OfferCast as OfferCast
 import qualified Parun.Types.Operand as Operand
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PhaseOut as PhaseOut
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -502,7 +503,7 @@ putFromHand context bound m = case MoveToZone.ref m of
       Maybe.isNothing (ChosenCardInHand.onePer c),
       MoveToZone.riders m == EntryRiders.defaultValue,
       Maybe.isNothing (MoveToZone.origin m),
-      not (MoveToZone.shuffled m) -> do
+      MoveToZone.piling m == Piling.Unpiled -> do
         (who, person) <- Target.player context (ChosenCardInHand.player c)
         let (kept, measured) = case ChosenCardInHand.filter c of
               Filter.Type.And fs -> List.partition (Maybe.isNothing . measuredBy) fs
@@ -557,7 +558,7 @@ revealedSplit context first second = do
   ObjectRef.EachCardFromAmong e <- [MoveToZone.ref first]
   ObjectRef.InSlot rest <- [MoveToZone.ref second]
   Monad.guard (rest == EachCardFromAmong.slot e)
-  Monad.guard (Foldable.all (\m -> MoveToZone.riders m == EntryRiders.defaultValue && Maybe.isNothing (MoveToZone.origin m) && Maybe.isNothing (MoveToZone.duration m) && not (MoveToZone.shuffled m)) [first, second])
+  Monad.guard (Foldable.all (\m -> MoveToZone.riders m == EntryRiders.defaultValue && Maybe.isNothing (MoveToZone.origin m) && Maybe.isNothing (MoveToZone.duration m) && MoveToZone.piling m == Piling.Unpiled) [first, second])
   let zoneOf zone = case zone of
         Zone.Hand -> [Text.pack "your hand"]
         Zone.Graveyard -> [Text.pack "your graveyard"]

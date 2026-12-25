@@ -25,6 +25,7 @@
                   {
                     "type": "MoveToZone",
                     "value": {
+                      "piling": "Piled",
                       "ref": {
                         "type": "TopOfLibrary",
                         "value": {
@@ -48,6 +49,7 @@
                   {
                     "type": "MoveToZone",
                     "value": {
+                      "piling": "Piled",
                       "ref": {
                         "type": "TopOfLibrary",
                         "value": {

@@ -45,11 +45,12 @@ import qualified Parun.Types.Completion as Completion
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.Crewing as Crewing
-import qualified Parun.Types.FacedDilemma as FacedDilemma
 import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Instructed as Instructed
+import qualified Parun.Types.InstructedAct as InstructedAct
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
@@ -234,7 +235,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- CR 700.17: the activating player faced a dilemma, rewound with the rest
       -- of the activation by a rejection below.
       Monad.when (Modal.facesDilemma chosenModes (ActivatedAbility.modal ability)) $
-        State.modify' (Event.recordEvent (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma pid abilId)))
+        State.modify' (Event.recordEvent (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just pid) abilId)))
       -- CR 700.2a: remembered as chosen once announced, so an activation
       -- countered later still bars its modes; a rejection below rewinds it.
       State.modify' (Target.rememberModes memoryKey (ActivatedAbility.modal ability) srcId chosenModes)

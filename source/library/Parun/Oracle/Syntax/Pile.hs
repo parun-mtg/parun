@@ -41,6 +41,7 @@ import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.Piling as Piling
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.SlotName as SlotName
@@ -425,5 +426,5 @@ putting ref (zone, (tapped, placement)) =
         MoveToZone.origin = Nothing,
         MoveToZone.placement = placement,
         MoveToZone.duration = Nothing,
-        MoveToZone.shuffled = False
+        MoveToZone.piling = Piling.Unpiled
       }
