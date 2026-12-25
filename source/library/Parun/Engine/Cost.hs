@@ -252,6 +252,7 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Payment as Payment
@@ -12087,7 +12088,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.ChooseOpponent gift -> do
     gs <- State.get
     let promise = nextPromise oid gift gs
-    chosen <- Players.chooseOne pid oid (Just promise) (Players.offer pid gs PlayerRelation.Opponent)
+    chosen <- Players.chooseOne pid oid (Just (OpponentPurpose.Records promise)) (Players.offer pid gs PlayerRelation.Opponent)
     case chosen of
       -- Unreachable behind `payComponent`'s guard, which reads the same offer;
       -- defensive, as CR 118.3 would have it.

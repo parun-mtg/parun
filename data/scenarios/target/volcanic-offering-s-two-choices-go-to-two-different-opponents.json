@@ -1,0 +1,92 @@
+{
+  "description": "CR 601.7a Volcanic Offering's two choices go to two different opponents",
+  "note": "The ruling of 2014-11-07: alice may choose a different opponent for each effect. She names carol for the creature and bob for the land; one choice shared by both slots would never ask bob. Each ChooseOpponent names the slot it is for.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "RRRRR",
+        "hand": [
+          {
+            "card": "Volcanic Offering",
+            "label": "offering"
+          }
+        ],
+        "battlefield": [
+          {
+            "card": "Strip Mine",
+            "label": "mine",
+            "tapped": true
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "bears"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Wasteland",
+            "label": "wasteland"
+          },
+          {
+            "card": "Rishadan Port",
+            "label": "port"
+          },
+          {
+            "card": "Darksteel Colossus",
+            "label": "colossus"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "battlefield": [
+          {
+            "card": "Bojuka Bog",
+            "label": "bog"
+          },
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Craw Wurm",
+            "label": "wurm"
+          },
+          {
+            "card": "Hill Giant",
+            "label": "giant"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$offering"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseTargets", "offer": {"source": "Volcanic Offering", "slots": [["creature", [1, [["Creature", "$colossus"], ["Creature", "$wurm"], ["Creature", "$giant"]]]], ["land", [1, [["Object", "$wasteland"], ["Object", "$port"], ["Object", "$bog"]]]]]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseTargets", "with": [["creature", [["Creature", "$wurm"]]], ["land", [["Object", "$wasteland"]]]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseOpponent", "offer": {"source": "Volcanic Offering", "slot": "opponentsCreature", "players": ["bob", "carol"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "carol"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseTargets", "offer": {"source": "Volcanic Offering", "slots": [["opponentsCreature", [1, [["Creature", "$colossus"], ["Creature", "$wurm"], ["Creature", "$giant"]]]]]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": {"Answer": {"prompt": "ChooseTargets", "with": [["opponentsCreature", [["Creature", "$colossus"]]]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseOpponent", "offer": {"source": "Volcanic Offering", "slot": "opponentsLand", "players": ["bob", "carol"]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseOpponent", "with": "bob"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseTargets", "offer": {"source": "Volcanic Offering", "slots": [["opponentsLand", [1, [["Object", "$wasteland"], ["Object", "$port"], ["Object", "$bog"]]]]]}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": {"Answer": {"prompt": "ChooseTargets", "with": [["opponentsLand", [["Object", "$bog"]]]]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "bob", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "carol", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Damage": {"object": "$colossus", "damage": 7}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Graveyard", "card": "Bojuka Bog", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Graveyard", "card": "Wasteland", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Graveyard", "card": "Craw Wurm", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Battlefield", "card": "Rishadan Port", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "carol", "zone": "Battlefield", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Battlefield", "card": "Strip Mine", "count": 1}}}
+  ]
+}

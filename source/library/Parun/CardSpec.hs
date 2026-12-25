@@ -8594,6 +8594,20 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (Foldable.any (Foldable.any (Foldable.any (Maybe.isJust . TargetSlot.chooser) . Mode.targetSlots) . Modal.modes . TriggeredAbility.modal) (Face.triggeredAbilities turnkey) && not (offending turnkey)) "Mausoleum Turnkey's trigger names a chooser binding no seat, and is accepted"
     Spec.assertBool s (offending doctored) "the lint itself catches a trigger binding its chooser's seat"
     Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
+  -- CR 601.7a: each slot's chooser is its own choice (Target.chooseTargets), so
+  -- two bound under one name would overwrite each other in Target.stampChoosers.
+  -- Evangelize doctored with a second slot of its own proves the lint is not
+  -- vacuous.
+  Spec.it s "CR 601.7a no ability binds two target choosers under one name" $ do
+    evangelize <- S.combinedFace <$> S.printingOf s registry "Evangelize"
+    let bound modal = foldMap (Maybe.mapMaybe (SlotChooser.slot Monad.<=< TargetSlot.chooser) . Map.elems . Mode.targetSlots) (Modal.modes modal)
+        offending = Foldable.any ((\names -> Set.size (Set.fromList names) /= Foldable.length names) . bound) . faceAndGrantedModals
+        beside slots = Map.union slots (Map.mapKeys (const (SlotName.MkSlotName (Text.pack "second"))) slots)
+        doctored = evangelize {Face.spell = (Face.spell evangelize) {Modal.modes = fmap (\m -> m {Mode.targetSlots = beside (Mode.targetSlots m)}) (Modal.modes (Face.spell evangelize))}}
+        offenders = fmap fst (filter (anySurveyedOrMinted offending . snd) pool)
+    Spec.assertBool s (Foldable.any (not . Foldable.null . bound) (faceAndGrantedModals evangelize) && not (offending evangelize)) "Evangelize binds its one chooser, and is accepted"
+    Spec.assertBool s (offending doctored) "the lint itself catches two choosers under one name"
+    Spec.assertEqWith s "no offenders" (fmap (S.nameOf . Printing.card) offenders) []
   -- Target.playerChose answers once for a whole announcement, so a target drawn
   -- at random beside a chosen one would count as chosen by a player. Scab-Clan
   -- Giant doctored to choose a second target proves the lint is not vacuous.

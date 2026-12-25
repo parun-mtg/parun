@@ -125,6 +125,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.KickerDecision as KickerDecision
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerChoice as PlayerChoice
@@ -310,7 +311,7 @@ pinTarget recipient p = case p of
 promisesCarol :: Prompt.Prompt r -> r
 promisesCarol p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays 1
-  Prompt.ChooseOpponent _ _ _ (Just PlayerChoice.Promised {}) offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== S.carol) (NonEmpty.toList offered))
+  Prompt.ChooseOpponent _ _ _ (Just (OpponentPurpose.Records PlayerChoice.Promised {})) offered -> Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== S.carol) (NonEmpty.toList offered))
   _ -> S.identityAnswer p
 
 -- The stack's top object, which after a cast is the spell just cast.

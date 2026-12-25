@@ -3860,6 +3860,7 @@ library
     Parun.Types.Onset
     Parun.Types.OpenSearch
     Parun.Types.Operand
+    Parun.Types.OpponentPurpose
     Parun.Types.OptionalCost
     Parun.Types.OptionalCostSource
     Parun.Types.OptionalDecision

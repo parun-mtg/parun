@@ -74,6 +74,7 @@ import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -82,7 +83,6 @@ import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -822,10 +822,11 @@ data Prompt r where
   -- is CR 109.5's "you" at entry, the rule's actor at the fateseal and the
   -- proliferate, and the ability's controller at the announcement.
   --
-  -- The PlayerChoice is the record the answer is written to, where it is one:
-  -- CR 702.174a's promise of one gift instance as its cost is paid, which tells
-  -- two gift abilities' promises apart. Nothing for every other choice.
-  ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
+  -- The OpponentPurpose is what the answer is for, where one object can ask
+  -- twice at once: the slot announced (Volcanic Offering), or CR 702.174a's
+  -- promise of one gift instance as its cost is paid. Nothing for every other
+  -- choice.
+  ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | CR 310.9a: which player protects the battle, chosen by its controller as
   -- it enters and again under CR 310.11's state-based action; the candidates
   -- are Parun.Engine.Battle.protectorCandidates. The Seq is ChooseLegend's,
