@@ -76,6 +76,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Phase as Phase
@@ -668,7 +669,7 @@ floodMawBoard s registry bears = do
 promisesByGift :: Prompt.Prompt r -> r
 promisesByGift p = case p of
   Prompt.ChooseKicker {} -> KickerDecision.Pays 1
-  Prompt.ChooseOpponent _ _ _ (Just (PlayerChoice.Promised gift _)) offered ->
+  Prompt.ChooseOpponent _ _ _ (Just (OpponentPurpose.Records (PlayerChoice.Promised gift _))) offered ->
     let wanted = if gift == Gift.Food then S.bob else S.carol
      in Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== wanted) (NonEmpty.toList offered))
   _ -> S.identityAnswer p
@@ -866,7 +867,7 @@ kickerSpec s registry = Spec.describe s "Kicker" $ do
         answer :: Prompt.Prompt r -> r
         answer p = case p of
           Prompt.ChooseKicker _ _ _ _ which _ -> KickerDecision.Pays (if Foldable.any grantedBySecond which then 1 else 0)
-          Prompt.ChooseOpponent _ _ _ (Just (PlayerChoice.Promised _ which)) offered ->
+          Prompt.ChooseOpponent _ _ _ (Just (OpponentPurpose.Records (PlayerChoice.Promised _ which))) offered ->
             let wanted = if grantedBySecond which then S.carol else S.bob
              in Maybe.fromMaybe (NonEmpty.head offered) (Foldable.find (== wanted) (NonEmpty.toList offered))
           _ -> S.identityAnswer p
