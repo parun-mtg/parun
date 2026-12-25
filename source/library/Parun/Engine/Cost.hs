@@ -4962,6 +4962,10 @@ claimOfGiven board slots pid oid component gs =
           claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile gs)) n
         -- Its own axis: CR 701.3d leaves the permanent on the battlefield, so a
         -- removal paid after it still finds it, but a second unattach does not.
+        -- One a mana ability takes first is gone (Mana.keepings), which the
+        -- scenario
+        -- captain-america-first-avenger-is-not-offered-when-its-mana-takes-his-only-equipment
+        -- proves.
         -- A FENCE: Toralf's Hammer's cost states one object-claiming component.
         CostComponent.Unattach criterion ->
           claim ClaimAxis.Unattaching (Set.fromList (unattachCandidatesGiven board slots pid oid criterion gs)) 1

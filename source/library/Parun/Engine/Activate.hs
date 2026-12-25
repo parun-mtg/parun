@@ -33,7 +33,6 @@ import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
-import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -205,20 +204,22 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
   -- the card revealed. Inside the rollback: every rejection restores `before`.
   Monad.when revealed (Event.stampReveal (revealWindowFor ability abilId gs) srcId)
   -- CR 601.2d: which permanent the cost unattaches, where a division reads it
-  -- (Cost.unattachChoices), offered only those some mode can be announced with:
-  -- one of mana value 0 leaves nothing to divide. Ahead of the modes, whose
-  -- targets read it. The scenario
-  -- captain-america-first-avenger-divides-the-chosen-equipment-s-mana-value
-  -- proves it.
+  -- (Cost.unattachChoices), offered only those the activation could be announced
+  -- and paid with (Activatable.announceable): one of mana value 0 leaves nothing
+  -- to divide, and one the mana must take can't be unattached. Ahead of the
+  -- modes, whose targets read it. The scenarios
+  -- captain-america-first-avenger-divides-the-chosen-equipment-s-mana-value and
+  -- captain-america-first-avenger-does-not-divide-for-an-equipment-its-mana-would-take
+  -- prove it.
   mUnattached <-
     Game.chooseAmong
       (\asked chooser offered -> Prompt.ChoosePermanent asked chooser srcId offered Seq.empty Nothing)
       pid
-      (filter (\chosen -> Modal.selectionPossible (legalUnder (Activatable.unattachSeed chosen)) selection) (Foldable.fold (Cost.unattachChoices (Snapshot.onDemand gs) pid srcId ability gs)))
+      (Maybe.catMaybes (if Cost.dividesByUnattached ability then Activatable.announceable pid srcId ability gs else []))
   let unattachedSeed = foldMap Activatable.unattachSeed mUnattached
       legal = legalUnder unattachedSeed
       -- CR 601.2h: the cost is then paid with that one.
-      costsFor = maybe id (fmap . Cost.unattaching) mUnattached (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
+      costsFor = Activatable.costsUnattaching mUnattached (PlayerEffect.applying pid gs) pid srcId ability gs
   -- Sorted on the way in, for the reason Cast.castProposed gives: printed order
   -- (CR 608.2c), with a repeated mode's instances adjacent (CR 700.2d).
   chosenModes <- case Modal.forcedSelection legal selection of
@@ -336,7 +337,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       printedCost <- case offeredCosts of
         _ : _ : _ -> CandidateCost.cost <$> Game.choose (Prompt.ChooseCost decider pid abilId (fmap Cost.untagged offeredCosts) Seq.empty CostStep.Announcement)
         [only] -> pure only
-        [] -> pure (Maybe.fromMaybe (ActivatedAbility.cost ability) (Maybe.listToMaybe (Cost.withManaCostsOf pid srcId gs =<< Cost.withChoices (ActivatedAbility.costChoices ability) (ActivatedAbility.cost ability))))
+        [] -> pure (Maybe.fromMaybe (ActivatedAbility.cost ability) (Maybe.listToMaybe costsFor))
       -- CR 601.2b: a choice that defines X is made as X would be announced
       -- rather than as the ability resolves (Caller of the Untamed's ruling of
       -- 2016-08-23), and bound below as Binding.definingCard. One candidate is
