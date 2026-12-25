@@ -2573,6 +2573,7 @@ measureOf measure = case measure of
   Measure.ManaValue -> manaValue
   Measure.ColorCount -> Just . toInteger . Set.size . colors
   Measure.CreatureTypeCount -> Just . toInteger . Set.size . Set.filter Subtype.Engine.isCreatureType . subtypes
+  Measure.CardTypeCount -> Just . toInteger . Set.size . cardTypes
   -- CR 306.5: only a planeswalker has loyalty. Off the battlefield it is the
   -- printed number (CR 306.5a, Fluros of Myra's Marvels' cast trigger); on it,
   -- CR 306.5c's counters (Drain Life's target), its toughness under
@@ -4367,6 +4368,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ManaValue -> [n]
       Measure.ColorCount -> []
       Measure.CreatureTypeCount -> []
+      Measure.CardTypeCount -> []
       Measure.Loyalty -> []
       Measure.UnlockedDoors -> []
       Measure.LockedDoors -> []

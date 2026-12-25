@@ -5457,6 +5457,9 @@ measureReads measure = case measure of
   -- layer 7c, where nothing writes a subtype, so answering Set.empty leaves
   -- its scenarios green (mutated 2026-11-13).
   Measure.CreatureTypeCount -> Set.singleton Subtypes
+  -- CR 205.2a's card types are layer 4's (CR 613.1d). A fence: Rendmaw,
+  -- Creaking Nest counts them in a trigger, which no layer reads.
+  Measure.CardTypeCount -> Set.singleton Types
   -- CR 306.5c's counters are no layer's; being a planeswalker is layer 4's.
   Measure.Loyalty -> Set.singleton Types
   -- CR 709.5c's designations are no layer's, and the halves they sit on are
