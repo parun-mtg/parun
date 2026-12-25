@@ -157,6 +157,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollEnd as RollEnd
@@ -2601,13 +2602,20 @@ joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref attack
     [pid] -> Foldable.traverse_ (join pid) (Slots.objectRefObjects legal resolving controller source gs ref)
     _ -> pure ()
 
--- CR 508.7 for each named creature, through Combat.reselectAttack, which owns
--- the candidates, the decline and the rewrite. The resolving controller
--- chooses (Capricopian's and Portal Mage's "you may").
+-- CR 508.7 for each named creature. Among goes through Combat.reselectAttack,
+-- which owns the candidates and the decline, the resolving controller choosing
+-- (Capricopian's and Portal Mage's "you may"). ThatPlayer is the effect
+-- specifying, so nobody chooses, joinAttack's reading: it names one player or
+-- nothing happens.
 reselectAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ReselectAttack.ReselectAttack -> Game.Type.Game ()
-reselectAttack resolving source controller legal (ReselectAttack.MkReselectAttack ref kinds) = do
+reselectAttack resolving source controller legal (ReselectAttack.MkReselectAttack ref attacked) = do
   gs <- State.get
-  Foldable.traverse_ (Combat.reselectAttack kinds controller) (Slots.objectRefObjects legal resolving controller source gs ref)
+  let move = case attacked of
+        ReselectedAttack.Among kinds -> Just (Combat.reselectAttack kinds controller)
+        ReselectedAttack.ThatPlayer player -> case Slots.playerRefPlayers legal resolving source controller gs player of
+          [pid] -> Just (Combat.redirectAttack (AttackTarget.OfPlayer pid))
+          _ -> Nothing
+  Foldable.for_ move $ \each -> Foldable.traverse_ each (Slots.objectRefObjects legal resolving controller source gs ref)
 
 -- CR 509.3b's third producer, through Combat.switchBlockers, which owns the
 -- whole reassignment: General Jarkeld's hypothetical legality test over CR

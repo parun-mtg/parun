@@ -2068,11 +2068,14 @@ departedDamageColors gs oid record =
 -- controller is the projected one, not its owner" in data/scenarios/aura
 -- proves.
 --
--- A key for every slot the map names, so a slot holding only a player, one
--- answered with no target (CR 601.2c's "up to"), or one CR 608.2b emptied
--- answers an EMPTY set and ControllerRelatesToBound and
--- Shares CreatureType Bound refuse there; only a slot nobody has answered yet
--- is absent, where they widen. slotObjects keeps only the slots naming an
+-- slotControllers holds a slot's player as themselves (Portal Manipulator's
+-- "their opponents").
+--
+-- A key for every slot the map names, so a slot answered with no target (CR
+-- 601.2c's "up to") or one CR 608.2b emptied answers an EMPTY set and
+-- ControllerRelatesToBound and Shares CreatureType Bound refuse there, the
+-- latter for a slot holding only a player too; only a slot nobody has answered
+-- yet is absent, where they widen. slotObjects keeps only the slots naming an
 -- object, its own doctrine. Measures only for a slot naming exactly ONE
 -- object: no printed comparison asks a group for one. All thunks: a filter
 -- naming none of the atoms forces no projection.
@@ -2103,7 +2106,7 @@ framedBySlots gs recipients context =
           Filter.slotPlayers = Binding.playersBySlot recipients,
           Filter.slotNames = over Filter.names,
           Filter.slotSplicedNames = fmap (foldMap (\oid -> Game.splicedNamesOf oid gs) . objectsOf) recipients,
-          Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
+          Filter.slotControllers = Map.unionWith Set.union (over (maybe Set.empty Set.singleton . Filter.controller)) (Binding.playersBySlot recipients),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
           -- CR 608.2h: beside the stack's objects, each stack object a slot

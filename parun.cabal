@@ -1955,6 +1955,8 @@ library
     Parun.Codec.RerollReachSpec
     Parun.Codec.ReselectAttack
     Parun.Codec.ReselectAttackSpec
+    Parun.Codec.ReselectedAttack
+    Parun.Codec.ReselectedAttackSpec
     Parun.Codec.RestartSignal
     Parun.Codec.RestartSignalSpec
     Parun.Codec.RestrictedAction
@@ -4044,6 +4046,7 @@ library
     Parun.Types.RequirementArity
     Parun.Types.RerollReach
     Parun.Types.ReselectAttack
+    Parun.Types.ReselectedAttack
     Parun.Types.Response
     Parun.Types.RestartSignal
     Parun.Types.RestrictedAction

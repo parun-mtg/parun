@@ -4212,6 +4212,24 @@ joinAttack chooser alongside oid = do
 -- declaration's requirements and restrictions, and nothing is paid. Its current target heads the offer as
 -- the decline, which is indistinguishable from reselecting it (CR 508.7a);
 -- elided at one candidate, and a no-op for a creature not attacking.
+reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+reselectAttack kinds chooser oid = do
+  gs <- State.get
+  let allowed = filter (\target -> Set.member (Game.attackTargetKind target) kinds) (reselectableTargets oid gs)
+  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
+    target <- announceAttackTarget chooser oid (current :| List.delete current allowed)
+    redirectAttack target oid
+
+-- CR 508.7c-e: what an attacking creature may be moved onto. CR 508.7e: under
+-- shared team turns, only the targets within its own controller's reach.
+reselectableTargets :: ObjectId.ObjectId -> GameState.GameState -> [AttackTarget.AttackTarget]
+reselectableTargets oid gs = filter (withinControllerReach oid gs) (declarableTargets gs)
+
+-- CR 508.7: the attacking creature is attacking `target` from now on, asking
+-- nobody: reselectAttack's rewrite, and the whole of an effect stating the
+-- target (Portal Manipulator). A no-op for a creature not attacking, one already
+-- attacking `target`, or a target outside reselectableTargets
+-- (docs/decisions/whether-portal-manipulator-moves-attackers-onto-a-player-who-is-not-defending.md).
 --
 -- Only the attack's present is rewritten: what it is attacking, and the seats
 -- recorded for it as it joined combat, which CR 508.5 and CR 802.2a move with
@@ -4226,15 +4244,11 @@ joinAttack chooser alongside oid = do
 --
 -- Its band moves with it (CR 702.22d, 702.22e):
 -- docs/decisions/a-reselected-attacker-takes-its-band-along.md.
-reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-reselectAttack kinds chooser oid = do
+redirectAttack :: AttackTarget.AttackTarget -> ObjectId.ObjectId -> Game.Type.Game ()
+redirectAttack target oid = do
   gs <- State.get
-  -- CR 508.7e: under shared team turns, only the targets within the
-  -- creature's own controller's reach.
-  let allowed target = Set.member (Game.attackTargetKind target) kinds && withinControllerReach oid gs target
-  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
-    target <- announceAttackTarget chooser oid (current :| List.delete current (filter allowed (declarableTargets gs)))
-    Monad.when (target /= current) . State.modify' $ \g ->
+  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current ->
+    Monad.when (target /= current && Foldable.elem target (reselectableTargets oid gs)) . State.modify' $ \g ->
       let seated = Defender.playerOf Projection.viewWithLastKnownAnywhere target g
           c = TurnRegisters.combat (GameState.turn g)
           moved = Set.insert oid (Game.bandmatesOf oid c)

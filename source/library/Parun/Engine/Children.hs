@@ -523,6 +523,7 @@ import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.ReturnPermanents as ReturnPermanents
 import qualified Parun.Types.Reveal as Reveal
@@ -1518,7 +1519,11 @@ effectChildren c effect = case effect of
   Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat removed unblocking) -> fmap (\rewritten -> Effect.RemoveFromCombat (RemoveFromCombat.MkRemoveFromCombat rewritten unblocking)) (onObjectRef c removed)
   Effect.BecomesBlocked named -> fmap Effect.BecomesBlocked (onSlot c named)
   Effect.BlockAttacker ref -> fmap Effect.BlockAttacker (onObjectRef c ref)
-  Effect.ReselectAttack (ReselectAttack.MkReselectAttack ref kinds) -> fmap (\r -> Effect.ReselectAttack (ReselectAttack.MkReselectAttack r kinds)) (onObjectRef c ref)
+  Effect.ReselectAttack (ReselectAttack.MkReselectAttack creature attacked) ->
+    let onReselected reselected = case reselected of
+          ReselectedAttack.Among kinds -> pure (ReselectedAttack.Among kinds)
+          ReselectedAttack.ThatPlayer who -> ReselectedAttack.ThatPlayer <$> onPlayer c who
+     in fmap Effect.ReselectAttack (ReselectAttack.MkReselectAttack <$> onObjectRef c creature <*> onReselected attacked)
   Effect.JoinAttack (JoinAttack.MkJoinAttack creature attacked) ->
     let onJoined joined = case joined of
           JoinedAttack.Alongside who -> JoinedAttack.Alongside <$> onPlayer c who

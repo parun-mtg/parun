@@ -321,6 +321,8 @@ import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
+import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
@@ -1090,7 +1092,9 @@ effectPlayerRefs effect = case effect of
   Effect.TurnFaceUp {} -> []
   Effect.RemoveFromCombat {} -> []
   Effect.BlockAttacker {} -> []
-  Effect.ReselectAttack {} -> []
+  Effect.ReselectAttack payload -> case ReselectAttack.attacked payload of
+    ReselectedAttack.Among _ -> []
+    ReselectedAttack.ThatPlayer player -> [player]
   Effect.JoinAttack payload -> case JoinAttack.attacked payload of
     JoinedAttack.Alongside player -> [player]
     JoinedAttack.ThatPlayer player -> [player]
