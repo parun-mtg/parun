@@ -89,21 +89,11 @@
       "turn": 1
     },
     {
-      "do": "Pass",
-      "player": "alice",
-      "step": "PrecombatMain",
-      "turn": 1
-    },
-    {
-      "check": {
-        "PowerToughness": {
-          "object": "$green",
-          "power": 4,
-          "toughness": 4
-        }
+      "do": {
+        "Attack": []
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "DeclareAttackers",
       "turn": 1
     },
     {
@@ -116,7 +106,7 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
       "turn": 1
     },
     {
@@ -128,7 +118,19 @@
         }
       },
       "player": "alice",
-      "step": "PrecombatMain",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "PowerToughness": {
+          "object": "$green",
+          "power": 4,
+          "toughness": 4
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
       "turn": 1
     }
   ]

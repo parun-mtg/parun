@@ -45,6 +45,10 @@
             "label": "stone"
           },
           {
+            "card": "Sol Ring",
+            "label": "ring"
+          },
+          {
             "card": "Glorious Anthem",
             "label": "anthem"
           },
@@ -127,6 +131,19 @@
           "count": 1,
           "player": "bob",
           "zone": "Exile"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Sol Ring",
+          "count": 1,
+          "player": "bob",
+          "zone": "Battlefield"
         }
       },
       "player": "alice",
