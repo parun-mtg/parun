@@ -61,6 +61,7 @@ import qualified Parun.Codec.RollModifierSpec
 import qualified Parun.Codec.RollReadingSpec
 import qualified Parun.Codec.RollTotalsThisTurnSpec
 import qualified Parun.Codec.RollTriggerSpec
+import qualified Parun.Codec.RolledNumberSpec
 import qualified Parun.Codec.RoomHalfSpec
 import qualified Parun.Codec.RoomIndexSpec
 import qualified Parun.Codec.RoundingSpec
@@ -151,6 +152,7 @@ spec s = do
   Parun.Codec.RollKindSpec.spec s
   Parun.Codec.RollReadingSpec.spec s
   Parun.Codec.RollTriggerSpec.spec s
+  Parun.Codec.RolledNumberSpec.spec s
   Parun.Codec.RuleFamilySpec.spec s
   Parun.Codec.SacrificeTriggerSpec.spec s
   Parun.Codec.SacrificeCauseSpec.spec s

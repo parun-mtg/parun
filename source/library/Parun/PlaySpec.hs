@@ -319,8 +319,8 @@ spec s registry = Spec.describe s "Play" $ do
           [ GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 2 Nothing),
             GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Surveil S.bob),
             GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 4 (Just 4)),
-            GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.result = 4, DieResult.reading = RollReading.FinalResult},
-            GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.result = 4, DieResult.reading = RollReading.NaturalResult}
+            GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.sides = 6, DieResult.result = 4, DieResult.reading = RollReading.FinalResult},
+            GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.sides = 6, DieResult.result = 4, DieResult.reading = RollReading.NaturalResult}
           ]
     Spec.assertEqWith s "told" (told (PlayerView.viewFor (Viewpoint.Seat S.bob) (witnessing (inOneGroup logged) gs))) [Text.pack "Player 1 scries.", Text.pack "Player 2 surveils.", Text.pack "Player 1 rolls 4."]
 

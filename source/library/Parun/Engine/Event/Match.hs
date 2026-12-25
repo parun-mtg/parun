@@ -189,6 +189,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
@@ -3075,17 +3076,21 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           _ -> False
         -- CR 706.2: one die's RESULT, after every modifier, or one roll's
         -- natural result where the condition reads that, compares as stated with
-        -- the stated number, the roller read against CR 109.5's "you" as
-        -- PlayerActs does. Per die rather than per instruction, since each die
+        -- the stated number or the die's highest, the roller read against CR
+        -- 109.5's "you" as PlayerActs does. Per die rather than per instruction, since each die
         -- is its own roll, and each reroll is one too, read at the face it came up
         -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). A roll to
         -- visit is a die roll (CR 701.52a), so any roll reads its die too; only
         -- a roll to visit reads RolledToVisit, the one result CR 706.6 leaves
         -- it.
         TriggerCondition.PlayerRollsResult watched ->
-          let rolledBy settled =
+          let statedFor settled number = case number of
+                RolledNumber.Stated n -> n
+                -- CR 706.1a: a dN's outcomes run from 1 to N.
+                RolledNumber.Highest -> DieResult.sides settled
+              rolledBy settled =
                 DieResult.reading settled == RollTrigger.reading watched
-                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (RollTrigger.result watched))
+                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (statedFor settled (RollTrigger.result watched)))
                   && PlayerRelation.holds (Game.teams gs) (RollTrigger.roller watched) you (DieResult.roller settled)
            in case (RollTrigger.roll watched, event) of
                 (RollKind.AnyRoll, GameEvent.DieResultSettled settled) -> rolledBy settled
