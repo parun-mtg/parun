@@ -3383,6 +3383,8 @@ namedTokens =
       -- The Hive's "a 1/1 colorless Insect artifact creature token with flying
       -- named Wasp".
       CardName.MkCardName (Text.pack "Wasp"),
+      -- Smoke Spirits' Aid's "a red Aura enchantment token named Smoke Blessing".
+      CardName.MkCardName (Text.pack "Smoke Blessing"),
       -- CR 111.10p's Virtuous Role (Ellivere of the Wild Court).
       CardName.MkCardName (Text.pack "Virtuous"),
       -- CR 111.10q's Wicked Role (Witch's Mark, Twisted Fealty).
