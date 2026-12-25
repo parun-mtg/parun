@@ -3421,7 +3421,9 @@ namedTokens =
       -- named Wasteland Survival Guide".
       CardName.MkCardName (Text.pack "Wasteland Survival Guide"),
       -- Farid, Enterprising Salvager's "a colorless artifact token named Scrap".
-      CardName.MkCardName (Text.pack "Scrap")
+      CardName.MkCardName (Text.pack "Scrap"),
+      -- Zagorka, Mother of Sanctum's "a tapped land token named Sanctum".
+      CardName.MkCardName (Text.pack "Sanctum")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
