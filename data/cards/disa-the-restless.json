@@ -160,103 +160,11 @@
                   {
                     "effects": [
                       {
-                        "type": "Create",
+                        "type": "CreateCopy",
                         "value": {
-                          "card": {
-                            "faces": [
-                              {
-                                "characteristicPT": {
-                                  "power": {
-                                    "type": "Count",
-                                    "value": {
-                                      "aggregation": {
-                                        "type": "Distinct",
-                                        "value": "CardTypes"
-                                      },
-                                      "filter": {
-                                        "type": "And",
-                                        "value": []
-                                      },
-                                      "scope": {
-                                        "type": "InZone",
-                                        "value": {
-                                          "player": {
-                                            "type": "Relative",
-                                            "value": "AnyPlayer"
-                                          },
-                                          "zone": "Graveyard"
-                                        }
-                                      }
-                                    }
-                                  },
-                                  "toughness": {
-                                    "type": "Count",
-                                    "value": {
-                                      "aggregation": {
-                                        "type": "Distinct",
-                                        "value": "CardTypes"
-                                      },
-                                      "filter": {
-                                        "type": "And",
-                                        "value": []
-                                      },
-                                      "scope": {
-                                        "type": "InZone",
-                                        "value": {
-                                          "player": {
-                                            "type": "Relative",
-                                            "value": "AnyPlayer"
-                                          },
-                                          "zone": "Graveyard"
-                                        }
-                                      }
-                                    }
-                                  }
-                                },
-                                "manaCost": [
-                                  {
-                                    "type": "Generic",
-                                    "value": 1
-                                  },
-                                  {
-                                    "type": "OfType",
-                                    "value": {
-                                      "type": "Colored",
-                                      "value": "Green"
-                                    }
-                                  }
-                                ],
-                                "name": "Tarmogoyf",
-                                "oracleText": "Tarmogoyf's power is equal to the number of card types among cards in all graveyards and its toughness is equal to that number plus 1.",
-                                "power": {
-                                  "type": "Star"
-                                },
-                                "toughness": {
-                                  "type": "Plus",
-                                  "value": {
-                                    "left": {
-                                      "type": "Literal",
-                                      "value": 1
-                                    },
-                                    "right": {
-                                      "type": "Star"
-                                    }
-                                  }
-                                },
-                                "typeLine": {
-                                  "subtypes": [
-                                    "Lhurgoyf"
-                                  ],
-                                  "types": [
-                                    "Creature"
-                                  ]
-                                }
-                              }
-                            ]
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
+                          "original": {
+                            "type": "Named",
+                            "value": "Tarmogoyf"
                           }
                         }
                       }
