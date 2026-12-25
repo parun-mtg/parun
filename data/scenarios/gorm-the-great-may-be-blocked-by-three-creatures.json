@@ -1,0 +1,85 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Gorm the Great",
+            "label": "gorm",
+            "ready": true
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "battlefield": [
+          {
+            "card": "Goblin Piker",
+            "label": "b1",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "b2",
+            "ready": true
+          },
+          {
+            "card": "Goblin Piker",
+            "label": "b3",
+            "ready": true
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "BeginningOfCombat"
+  },
+  "description": "CR 509.1c Gorm the Great may be blocked by more creatures than the two it must be",
+  "note": "Three Pikers obey \"two or more\" as two do; read as exactly two, the block would be refused.",
+  "timeline": [
+    {
+      "do": {
+        "Attack": [
+          "$gorm"
+        ]
+      },
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Block": {
+          "$b1": [
+            "$gorm"
+          ],
+          "$b2": [
+            "$gorm"
+          ],
+          "$b3": [
+            "$gorm"
+          ]
+        }
+      },
+      "player": "bob",
+      "step": "DeclareBlockers",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Blockers": {
+          "attacker": "$gorm",
+          "blockers": [
+            "$b1",
+            "$b2",
+            "$b3"
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "DeclareBlockers",
+      "turn": 1
+    }
+  ]
+}

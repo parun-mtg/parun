@@ -242,7 +242,7 @@ ruling who gate rule =
       laid r = mempty {rules = r}
       gated c = AffectedUnless.MkAffectedUnless {AffectedUnless.affected = who, AffectedUnless.unless = c, AffectedUnless.name = Nothing, AffectedUnless.amount = Nothing}
       accompanied c = AloneUnless.MkAloneUnless {AloneUnless.affected = who, AloneUnless.alongside = Nothing, AloneUnless.others = CompanyCount.AtLeastOthers 1, AloneUnless.unless = c, AloneUnless.name = Nothing}
-      blocking on from arity c = mempty {RuleAbilities.blockRequirements = [BlockRequirement.MkBlockRequirement {BlockRequirement.subject = from, BlockRequirement.attacker = on, BlockRequirement.while = c, BlockRequirement.arity = arity, BlockRequirement.blockers = RequiredBlockers.AnyNumber}]}
+      blocking on from arity c = mempty {RuleAbilities.blockRequirements = [BlockRequirement.MkBlockRequirement {BlockRequirement.subject = from, BlockRequirement.attacker = on, BlockRequirement.while = c, BlockRequirement.arity = arity, BlockRequirement.blockers = RequiredBlockers.AtLeast 1}]}
    in case rule of
         CantAttack -> forbidding (CombatRestriction.CantAttack . gated)
         CantBlock -> forbidding (CombatRestriction.CantBlock . gated)
