@@ -4358,7 +4358,7 @@ modificationChildren c modification = case modification of
   Modification.LandSubtype mode subtype -> Modification.LandSubtype mode <$> modificationLandSubtype c subtype
   Modification.ChosenSubtype {} -> pure modification
   Modification.CreatureSubtype mode subtype -> Modification.CreatureSubtype mode <$> modificationCreatureSubtype c subtype
-  Modification.AddEveryCreatureSubtype -> pure modification
+  Modification.AddEverySubtype _ -> pure modification
   Modification.LoseEverySubtype _ -> pure modification
   Modification.SetCreatureSubtypesOfLastCardExiledWith filter_ -> Modification.SetCreatureSubtypesOfLastCardExiledWith <$> modificationFilter c filter_
   Modification.Subtype {} -> pure modification

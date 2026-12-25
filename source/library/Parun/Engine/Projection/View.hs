@@ -145,8 +145,9 @@ viewOfCard = viewOfCardLapsed Set.empty
 viewOfCardLapsed :: Set.Set Condition.Type.Condition -> Face.Face Card.Type.Card -> Filter.View
 viewOfCardLapsed lapsed face =
   let typeLine = Face.typeLine face
+      subtypes = definedSubtypesOf face
       roster = filter (Count.grantHeld lapsed) (printedAbilitiesOf face)
-      activated = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicMana (TypeLine.types typeLine) (Set.fromList (TypeLine.subtypes typeLine)))) roster
+      activated = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicMana (TypeLine.types typeLine) subtypes)) roster
    in Filter.MkView
         { -- CR 201.1 off the printed FACE. A multi-faced card's combined view
           -- carries the halves joined for rendering (Engine.Card.merge2); CR
@@ -163,12 +164,8 @@ viewOfCardLapsed lapsed face =
               then Set.empty
               else printedColorsOf face,
           Filter.damageColors = Nothing,
-          -- CR 604.3 / 702.73a, the same one layer down: changeling "works
-          -- everywhere".
-          Filter.subtypes =
-            if definesEveryCreatureType (Face.keywordSet face)
-              then Set.union Subtype.everyCreatureType (Set.fromList (TypeLine.subtypes typeLine))
-              else Set.fromList (TypeLine.subtypes typeLine),
+          -- CR 604.3, the same one layer down.
+          Filter.subtypes = subtypes,
           -- CR 702: read off the printed face, like the type line above.
           Filter.keywords = Face.keywords face,
           Filter.enchant = Face.enchant face,
@@ -1618,7 +1615,7 @@ applyCopyException this own snapshot exception = case exception of
           else
             set
               { PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords set),
-                PC.staticAbilities = filter (not . definesCreatureTypes) (PC.staticAbilities set)
+                PC.staticAbilities = filter (Set.null . definedSubtypes) (PC.staticAbilities set)
               }
   -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't legendary"
   -- (Multiversal Recruitment), so a DIFFERENCE rather than an empty set -- the
@@ -2790,15 +2787,31 @@ definesColorless = Set.member Keyword.Type.Devoid
 definesEveryCreatureType :: Set.Set Keyword.Type.Keyword -> Bool
 definesEveryCreatureType = Set.member Keyword.Type.Changeling
 
--- CR 604.3a(1): a characteristic-defining static ability that defines creature
--- types (Stonework Packbeast, Mistform Ultimus).
-definesCreatureTypes :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-definesCreatureTypes ability =
+-- CR 604.3a(1): the subtypes a characteristic-defining static ability defines
+-- (Stonework Packbeast, Mistform Ultimus, Planar Nexus); none for any other
+-- ability. Parun.CardSpec's "CR 604.3a a static ability is
+-- characteristic-defining exactly when it has the rule's shape" holds a flagged
+-- one to these arms.
+definedSubtypes :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Subtype.Type.Subtype
+definedSubtypes ability =
   let writes modification = case modification of
-        Modification.CreatureSubtype {} -> True
-        Modification.AddEveryCreatureSubtype -> True
-        _ -> False
-   in StaticAbility.characteristicDefining ability && Foldable.any writes (StaticAbility.modifications ability)
+        Modification.CreatureSubtype _ subtype -> Set.singleton subtype
+        Modification.LandSubtype _ subtype -> Set.singleton subtype
+        Modification.Subtype _ subtype -> Set.singleton subtype
+        Modification.AddEverySubtype family -> Subtype.everyInFamily family
+        _ -> Set.empty
+   in if StaticAbility.characteristicDefining ability then foldMap writes (StaticAbility.modifications ability) else Set.empty
+
+-- CR 113.6a / 604.3: a printed face's subtypes with what its own
+-- characteristic-defining abilities add, changeling (CR 702.73a) among them,
+-- for a card no CR 613 fold reaches.
+definedSubtypesOf :: Face.Face Card.Type.Card -> Set.Set Subtype.Type.Subtype
+definedSubtypesOf face =
+  Set.unions
+    [ Set.fromList (TypeLine.subtypes (Face.typeLine face)),
+      if definesEveryCreatureType (Face.keywordSet face) then Subtype.everyCreatureType else Set.empty,
+      foldMap definedSubtypes (Face.staticAbilities face)
+    ]
 
 -- CR 202.1b: a land has no mana cost at all, so it contributes no colours.
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color
