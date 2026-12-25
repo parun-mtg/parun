@@ -1304,7 +1304,7 @@ chooseNewTargets :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId 
 chooseNewTargets resolving source controller legal (ChooseNewTargets.MkChooseNewTargets ref chooser) = do
   gs <- State.get
   Foldable.for_ (Slots.playerRefPlayers legal resolving source controller gs chooser) $ \who ->
-    Common.retargetEach (Common.chooseNewTargetsFor False source who) True legal resolving controller source ref
+    Monad.void $ Common.retargetEach (Common.chooseNewTargetsFor False source who) True legal resolving controller source ref
 
 -- CR 115.7a / 115.7b, the same walk with the stricter re-aim. `onto` and
 -- `barred` are read once, against the resolving effect's own bindings, as the
@@ -1328,7 +1328,10 @@ changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets r
         RecipientRef.Permanents (ObjectRef.EachMatching _) -> True
         _ -> False
       picked = selection == CardSelection.ByChoice && Foldable.all describes onto
-  Common.retargetEach (Common.changeTargetsFor count named selection source controller) picked legal resolving controller source ref
+  drew <- Common.retargetEach (Common.changeTargetsFor count named selection source controller) picked legal resolving controller source ref
+  -- One instruction's draws, however many objects they re-aimed (Chef's Kiss's
+  -- "the spell and the copy").
+  Monad.when (Foldable.or drew) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SelectTargetAtRandom controller))))
 
 -- CR 107.3a: each named object still on the stack takes its new X; one that
 -- left keeps no X to change. A stated quantity is read once, as the

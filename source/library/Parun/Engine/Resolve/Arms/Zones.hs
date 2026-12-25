@@ -2298,7 +2298,7 @@ discard settle resolving source controller legal chosen discarding = case discar
     let owned oid = fmap (\obj -> (Object.owner obj, [oid])) (Game.lookupObject oid gs)
     -- One event group, CR 608.2f, through the other arms' burial, so what
     -- moved is bound the same way.
-    Common.buryDiscards settle resolving mDiscarded (Maybe.mapMaybe owned named)
+    Common.buryDiscards (drawnBy ref) settle resolving mDiscarded (Maybe.mapMaybe owned named)
   Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded revealed) -> do
     doomed <- pickDiscards resolving source controller legal discarding
     -- CR 701.20a: shown together, once every seat has chosen (CR 101.4a) and
@@ -2307,9 +2307,17 @@ discard settle resolving source controller legal chosen discarding = case discar
     -- cr-701-9c-creeping-dread-reveals-a-discard-library-of-leng-puts-on-top.
     Monad.when revealed . Foldable.for_ doomed $ \(victim, oids) ->
       Foldable.traverse_ (Event.revealResolving resolving victim) oids
-    Common.buryDiscards settle resolving mDiscarded doomed
+    Common.buryDiscards CardSelection.ByChoice settle resolving mDiscarded doomed
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) ->
-    pickDiscards resolving source controller legal discarding >>= Common.buryDiscards settle resolving mDiscarded
+    pickDiscards resolving source controller legal discarding >>= Common.buryDiscards CardSelection.ByChoice settle resolving mDiscarded
+
+-- CR 701.9b: whether the ref a discard names its cards by draws them at random
+-- (Hymn to Tourach). Cards an earlier instruction drew, Rise's revealed ones,
+-- are only named by the discard.
+drawnBy :: ObjectRef.ObjectRef -> CardSelection.CardSelection
+drawnBy ref = case ref of
+  ObjectRef.RandomCard _ -> CardSelection.AtRandom
+  _ -> CardSelection.ByChoice
 
 -- The choices of a discard whose players choose for themselves, made and not
 -- acted on (Common.announces): what is chosen is gone from the hand for that

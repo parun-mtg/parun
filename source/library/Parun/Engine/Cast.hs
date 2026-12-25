@@ -6403,6 +6403,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- finished being cast" anyway. The board it samples
                               -- is `pricedGs`, taken before CR 601.2g/h's payment.
                               Event.becameTarget pricedGs sid StackObjectKind.Spell pid Nothing (Target.playerChose slots chosen) chosen
+                              -- A FENCE: no spell in the pool aims at random as it
+                              -- is cast.
+                              Event.selectedAtRandom pricedGs (Target.drewTargets slots seats chosen)
                               -- CR 700.13: and casting it may be a crime.
                               Event.committedCrime pricedGs sid pid chosen
                               -- CR 406.4: a target drawn out of a face-down

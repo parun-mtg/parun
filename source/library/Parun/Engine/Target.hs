@@ -2610,6 +2610,16 @@ playerChose slots chosen =
   let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
    in not (Foldable.all Set.null (Map.withoutKeys chosen (Map.keysSet drawn)))
 
+-- The players who selected one or more of an announcement's targets at random
+-- (TargetSlot.selection), `seats` being chooseTargets'. A card CR 406.4 draws
+-- out of a pile its chooser named is none
+-- (docs/synthetic-readings/whether-a-target-drawn-from-a-face-down-pile-is-selected-at-random.md).
+drewTargets :: Map.Map SlotName.SlotName TargetSlot.TargetSlot -> Map.Map SlotName.SlotName PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Set.Set PlayerId.PlayerId
+drewTargets slots seats chosen =
+  let drawn = Map.filter ((== CardSelection.AtRandom) . TargetSlot.selection) slots
+      filled = Map.filter (not . Set.null) (Map.intersection chosen drawn)
+   in Set.fromList (Map.elems (Map.intersection seats filled))
+
 -- CR 601.2d: each divided slot's announced division, asked once CR 601.2c's
 -- targets are fixed, every target getting at least one. Asked of the seat that
 -- chose the slot's targets (`seats`, from chooseTargets; the controller where
