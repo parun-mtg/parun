@@ -4300,6 +4300,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       enclosingAmountCounts
       [ ("Betor, Ancestor's Voice", 1),
         ("Hammerhead Tyrant", 1),
+        ("Lazotep Quarry", 1),
         ("Celestine, the Living Saint", 1),
         ("HELIOS One", 1),
         ("Puca's Covenant", 1),

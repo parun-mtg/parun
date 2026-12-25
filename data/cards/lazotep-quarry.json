@@ -175,6 +175,10 @@
                 ],
                 "targetSlots": {
                   "target": {
+                    "amount": {
+                      "type": "InSlot",
+                      "value": "X"
+                    },
                     "filter": {
                       "type": "And",
                       "value": [
@@ -188,8 +192,7 @@
                             "comparison": "Exactly",
                             "measure": "ManaValue",
                             "operand": {
-                              "type": "AmountInSlot",
-                              "value": "X"
+                              "type": "EnclosingAmount"
                             }
                           }
                         }
