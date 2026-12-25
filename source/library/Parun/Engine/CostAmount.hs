@@ -108,6 +108,7 @@ traverseAmount f component = case component of
   -- Nullary: CR 701.61a states no number at all, so there is nothing for CR
   -- 601.2b to announce.
   CostComponent.Forage _ -> pure component
+  CostComponent.RollDie _ -> pure component
   CostComponent.FlipCoin -> pure component
   -- CR 702.174a's cost names no X.
   CostComponent.ChooseOpponent _ -> pure component

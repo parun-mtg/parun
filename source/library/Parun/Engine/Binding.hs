@@ -450,7 +450,8 @@ offeredDamage = SlotName.MkSlotName (Text.pack "thatDamage")
 -- CR 706.2: the reserved slot under which a numbered roll's trigger binds the
 -- total of the results the roll kept, Vexing Puzzlebox's "the result", beside
 -- the highest of them under `eventAmount`
--- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md). Not a
+-- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md); and under
+-- which a CostComponent.RollDie payment binds its one result (Clay Golem). Not a
 -- target: the same sweeps as eventAmount.
 rollTotal :: SlotName.SlotName
 rollTotal = SlotName.MkSlotName (Text.pack "thatResult")

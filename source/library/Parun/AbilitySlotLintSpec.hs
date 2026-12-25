@@ -462,6 +462,8 @@ triggeredAbilityOffendsGiven armed inherited ability =
 --     any other, and the activation really does bind it -- leaving it out would
 --     reject a read that works. The cast side's bullet in cardOffends below
 --     states the same thing about a spell's cost.
+--   * Binding.rollTotal, and only when the cost rolls a die, per `rollsAsCost`:
+--     Clay Golem's "where X is the result".
 --   * Resolve.definedSlots, the slot an effect of this ability MINTS rather than
 --     reads. The same exemption every sibling carrier takes.
 --   * payGateBound, the slot its own CR 118.12 cost binds as the ability
@@ -549,6 +551,10 @@ activatedAbilityOffendsGiven armed ability =
         if CardSpec.removesCountersAsCost (ActivatedAbility.cost ability)
           then Set.singleton Binding.removedCounters
           else Set.empty
+      rolled =
+        if rollsAsCost (ActivatedAbility.cost ability)
+          then Set.singleton Binding.rollTotal
+          else Set.empty
       defining =
         if Foldable.any (Maybe.isJust . DefinedX.choice) (ActivatedAbility.definedX ability)
           then Set.singleton Binding.definingCard
@@ -567,7 +573,7 @@ activatedAbilityOffendsGiven armed ability =
           else Set.empty
       -- CR 115.10a: the player the activation announced (Lodestone Bauble).
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, unattached, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
+   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, unattached, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, rolled, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
 -- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
 -- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
@@ -586,6 +592,18 @@ tapsForTotalPowerAsCost =
         CostComponent.TapForTotalPower payload -> TapForTotalPower.act payload == TotalPowerAct.Tap
         _ -> False
    in Foldable.any isThresholdTap . Cost.Type.components
+
+-- Does this cost roll a die? CR 601.2h's payment binds Binding.rollTotal
+-- (Cost.payComponent's RollDie arm, folded on by Activate), so Clay Golem's "the
+-- result" is an ordinary slot read. Not offered on the CAST side: no printing
+-- carries this component as an additional cost to cast (Scryfall
+-- `o:/, roll a d\d+:/`, 2026-12-25, Clay Golem alone).
+rollsAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
+rollsAsCost =
+  let isRoll component = case component of
+        CostComponent.RollDie _ -> True
+        _ -> False
+   in Foldable.any isRoll . Cost.Type.components
 
 -- Does this cost put an exiled card into a graveyard? Parun.CardSpec's
 -- exilesCardAsCost's shape:
@@ -797,7 +815,7 @@ manaPaymentSlots =
 -- The manaPaymentSlots whose binding is an amount (Binding.toAmount), which
 -- Parun.Engine.Cost.tapForManaWith publishes on Scratch.ambientAmounts.
 manaPaymentAmountSlots :: Set.Set SlotName.SlotName
-manaPaymentAmountSlots = Set.fromList [Binding.removedCounters, Binding.loyaltyRemoved, Binding.waterbendCost, Binding.blightCost, Binding.lifePaid]
+manaPaymentAmountSlots = Set.fromList [Binding.removedCounters, Binding.loyaltyRemoved, Binding.waterbendCost, Binding.blightCost, Binding.lifePaid, Binding.rollTotal]
 
 -- CR 405.6c / 608.2h: does a mana ability's other effects, clause conditions
 -- or gates read an object its own cost's payment binds?
@@ -2793,6 +2811,14 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         unmilled ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = filter (not . isMill) (Cost.Type.components (ActivatedAbility.cost ability))}}
     Spec.assertEqWith s "Charmed Pendant is accepted" (fmap activatedAbilityOffends abilities) [False]
     Spec.assertEqWith s "and rejected with the mill dropped from its cost" (fmap (activatedAbilityOffends . unmilled) abilities) [True]
+  -- Its die sibling: Binding.rollTotal is bound (Cost.payComponent's RollDie arm)
+  -- only where the cost rolls.
+  Spec.it s "CR 706.2 the lint itself catches the result read where the cost rolls no die" $ do
+    golem <- S.printingOf s registry "Clay Golem"
+    let abilities = Face.activatedAbilities (S.combinedFace golem)
+        rollless ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = []}}
+    Spec.assertEqWith s "Clay Golem is accepted" (fmap activatedAbilityOffends abilities) [False]
+    Spec.assertEqWith s "and rejected with the roll dropped from its cost" (fmap (activatedAbilityOffends . rollless) abilities) [True]
   -- The PER-MODE half of all three read lints (#570), which no sweep above can
   -- reach: a one-mode ability cannot have a mode read another mode's slot at
   -- all, and all three multi-mode abilities in the pool have each mode reading

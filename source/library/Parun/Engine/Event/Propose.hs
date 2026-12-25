@@ -313,8 +313,9 @@ settledParts parts settled =
 
 -- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every
 -- roll in the engine takes: Parun.Engine.Resolve.Effect.proposeDice calls it once per
--- roll, before the first die -- for Effect.RollDie and for CR 703.4g's roll to
--- visit -- and its CR 706.2b reroll once per die rerolled. No cost names a roll.
+-- roll, before the first die -- for Effect.RollDie, CR 703.4g's roll to visit and
+-- a cost's (CostComponent.RollDie) -- and its CR 706.2b reroll once per die
+-- rerolled.
 --
 -- HERE rather than in Parun.Engine.Dice, `Core.proposeFlips` and for its reason:
 -- the roll is a replaceable event, CR 614's loop lives in this module, and this

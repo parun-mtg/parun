@@ -89,6 +89,7 @@ loyaltyAmountOf component = case component of
   CostComponent.PutCountersOnPayer _ -> Nothing
   CostComponent.Blight _ -> Nothing
   CostComponent.Forage _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
