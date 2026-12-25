@@ -1012,7 +1012,8 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
   --
   -- CR 615.10's floor is read off the same pair: what the row let through
   -- counts against it for the rest of the batch (Replacement.floorLeft).
-  let applied1 = Step.spentWith candidate applied
+  after <- State.get
+  let applied1 = Step.spentUnlessCopied gs after candidate event applied
       prevented1 =
         prevented
           <> ( Maybe.maybeToList (Replacement.preventionBy inert candidate event outcome),
@@ -1150,7 +1151,7 @@ apply settle batch applied batchPrevented candidate event =
         made <- Copy.becomeCopyAs batch candidate asCopy oid
         case made of
           Nothing -> pure (Just event)
-          Just (_, heldCounters) -> do
+          Just (copied, heldCounters) -> do
             State.modify' (Entry.unlinkLostPayments oid)
             -- CR 614.1d, inside the same sentence: Vesuva enters TAPPED as a
             -- copy. On this branch alone -- a declined copy is a Vesuva that
@@ -1182,16 +1183,24 @@ apply settle batch applied batchPrevented candidate event =
             --
             -- Only the clauses that applied: becomeCopyAs judged CR 707.9f's
             -- conditions (Spark Double).
+            --
+            -- The amount may name the object copied (Binding.copiedObject), as
+            -- a clause's condition may: The Mimeoplasm's "the power of the
+            -- other card" is its exiled pile less that one.
             Counters.takeBackCopyException oid
+            let framing = candidate {ReplacementCandidate.slots = Map.insert Binding.copiedObject (Set.singleton (Recipient.ToObject copied)) (ReplacementCandidate.slots candidate)}
             Foldable.for_ heldCounters $ \withCounters -> do
               gs2 <- State.get
               let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs2
-                  context = Replacement.candidateContext gs2 candidate
+                  context = Replacement.candidateContext gs2 framing
                   announcedX = Game.announcedXOf oid gs2
               Foldable.for_ (Map.toList (WithCounters.counters withCounters)) $ \(kind, quantity) ->
                 case Quantity.evaluate viewOf context (Projection.boardAsEntering gs2) oid (Quantity.substituteAnnouncedX announcedX quantity) of
                   Nothing -> pure () -- unevaluable quantity: no counters, the WithCounters arm's posture
                   Just n -> Counters.addCopyExceptionCounters oid kind (Integer.toNaturalSaturating n)
+            -- CR 607.5, once this ability has read its own pile above.
+            Monad.when (AsCopy.recipient asCopy == CopyRecipient.ThisObject) $
+              State.modify' (Entry.unlinkEntryExiles oid)
             -- CR 107.3j over CR 107.3m: every ability the copy supplied defines
             -- no X, so the announced X stops here, once the exception above has
             -- read it (Altered Ego's ruling). A later copy effect's exception
@@ -1883,7 +1892,7 @@ apply settle batch applied batchPrevented candidate event =
       -- `kinds` and `each` are what each card exiled buys -- one counter kind per
       -- card, the controller's choice where there are several (CR 614.1c),
       -- placed through addEnteringCounters for CR 614.16's reason.
-      EntryRewrite.ExileFromGraveyard (ExileFromGraveyard.MkExileFromGraveyard filter_ scope count orGraveyard kinds each) -> do
+      EntryRewrite.ExileFromGraveyard exile@(ExileFromGraveyard.MkExileFromGraveyard filter_ scope count orGraveyard kinds each) -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
         case Projection.controllerOf oid gs of
@@ -1897,16 +1906,10 @@ apply settle batch applied batchPrevented candidate event =
             -- OrTapped's reveal reason: an entry replacement applied before this
             -- one can have moved a card (CR 614.13).
             let offered = Replacement.graveyardCandidates controller scope filter_ gs
-                viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
-                context = Replacement.candidateContext gs candidate
-                announcedX = Game.announcedXOf oid gs
-                amount quantity = maybe 0 Integer.toNaturalSaturating (Quantity.evaluate viewOf context (Projection.boardAsEntering gs) oid (Quantity.substituteAnnouncedX announcedX quantity))
+                amount = Replacement.entryExileAmount gs candidate oid
             -- CR 614.1a: "If you can't" is too few candidates for the count, so
             -- nothing is exiled and the entry is unmade.
-            let cannot = case count of
-                  HowMany.Exactly q -> orGraveyard && Natural.length offered < amount q
-                  HowMany.UpTo _ -> False
-            if cannot
+            if orGraveyard && Replacement.tooFewToExile gs candidate oid controller exile
               then pure Nothing
               else do
                 -- One card is asked through Game.chooseAmong: with no candidate
@@ -2652,14 +2655,22 @@ apply settle batch applied batchPrevented candidate event =
       -- first, and declining applies none of it. NEVER ELIDED, not even for a
       -- permanent already entering tapped:
       -- docs/decisions/if-you-do-after-entering-tapped-asks-what-was-chosen.md.
+      -- But an exile of more cards than there are is no option (CR 608.2d; The
+      -- Mimeoplasm, 2011-09-22 ruling: "You can't choose to exile just one
+      -- creature card"), so it is declined unasked.
       EntryRewrite.InOrder optional rewrites -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         gs <- State.get
+        let impossible controller member = case member of
+              EntryRewrite.ExileFromGraveyard exile -> Replacement.tooFewToExile gs candidate oid controller exile
+              _ -> False
         answer <- case (optional, Projection.controllerOf oid gs) of
           (False, _) -> pure OptionalDecision.Exercises
           -- Unreachable, and defensive for the reason riot's arm gives above.
           (True, Nothing) -> pure OptionalDecision.Declines
-          (True, Just controller) -> Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor controller gs) controller (ReplacementCandidate.source candidate))
+          (True, Just controller)
+            | Foldable.any (impossible controller) rewrites -> pure OptionalDecision.Declines
+            | otherwise -> Game.choose (Prompt.ChooseSubstitute (Decide.deciderFor controller gs) controller (ReplacementCandidate.source candidate))
         case answer of
           OptionalDecision.Declines -> pure (Just event)
           OptionalDecision.Exercises ->

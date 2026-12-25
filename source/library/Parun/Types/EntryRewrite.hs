@@ -202,7 +202,7 @@ data EntryRewrite ability effect
   | -- | CR 614.1c / Multiversal Passage: one ability's several entry rewrites
     -- ("choose a basic land type. Then you may pay 2 life"), applied in printed
     -- order as ONE replacement effect, so the first cannot remove the rest. True
-    -- where the controller may decline them all (Mariposa Military Base).
+    -- where the controller may decline them all (Mariposa Military Base, The Mimeoplasm).
     InOrder Bool (NonEmpty.NonEmpty (EntryRewrite ability effect))
   | -- | CR 614.1c / Monstrous War-Leech: "As [this permanent] enters, [do
     -- something]", or CR 614.1a / Land Equilibrium: "instead puts [it] onto the

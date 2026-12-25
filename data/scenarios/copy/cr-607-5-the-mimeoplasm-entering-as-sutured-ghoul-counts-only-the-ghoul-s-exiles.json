@@ -1,0 +1,45 @@
+{
+  "description": "CR 607.5 The Mimeoplasm entering as Sutured Ghoul counts none of the cards its own ability exiled",
+  "note": "Alice exiles Sutured Ghoul and bob's Hill Giant and copies the Ghoul, whose copied ability then exiles Runeclaw Bear. The Ghoul's total is the Bear's 2/2 alone, and the Giant's power is three counters: 5/5, not the 8/8 of a Ghoul reading the Giant too.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Swamp", "ready": true},
+          {"card": "Forest", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true}
+        ],
+        "hand": [
+          {"card": "The Mimeoplasm", "label": "ooze"}
+        ],
+        "graveyard": [
+          {"card": "Sutured Ghoul", "label": "ghoul"},
+          {"card": "Runeclaw Bear", "label": "bear"}
+        ]
+      },
+      {
+        "name": "bob",
+        "graveyard": [
+          {"card": "Hill Giant", "label": "giant"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ooze", "mana": ["Swamp", "Forest", "Island", "Island#2", "Island#3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseSubstitute", "with": "Exercises"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$ghoul"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$giant"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardFromAmong", "with": "Sutured Ghoul"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseAnyNumberToExile", "with": ["$bear"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "The Mimeoplasm", "power": 5, "toughness": 5}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "The Mimeoplasm", "kind": {"type": "PlusOnePlusOne"}, "count": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "The Mimeoplasm", "names": ["Sutured Ghoul"]}}}
+  ]
+}

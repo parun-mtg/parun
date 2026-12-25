@@ -148,6 +148,7 @@ import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstanceOrdinal as InstanceOrdinal
@@ -2314,6 +2315,20 @@ sacrificePoolGiven board you slots pid source filter_ gs =
 graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 graveyardCandidates pid scope filter_ gs =
   zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing (Just pid) (Just pid) gs scope)) filter_ gs
+
+-- An amount an as-enters exile states, for `oid`, with CR 107.3m's announced X
+-- in it.
+entryExileAmount :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Quantity.Type.Quantity -> Natural.Type.Natural
+entryExileAmount gs candidate oid quantity =
+  maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (enteringViewOf gs) (candidateContext gs candidate) (Projection.boardAsEntering gs) oid (Quantity.substituteAnnouncedX (Game.announcedXOf oid gs) quantity))
+
+-- Whether an as-enters exile of an exact count, by this player, finds too few
+-- cards. Its two readers say what then: nothing enters (Frankenstein's
+-- Monster), or its "may" is not offered (The Mimeoplasm).
+tooFewToExile :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> PlayerId.PlayerId -> ExileFromGraveyard.ExileFromGraveyard -> Bool
+tooFewToExile gs candidate oid pid exile = case ExileFromGraveyard.count exile of
+  HowMany.Exactly q -> Natural.length (graveyardCandidates pid (ExileFromGraveyard.players exile) (ExileFromGraveyard.filter exile) gs) < entryExileAmount gs candidate oid q
+  HowMany.UpTo _ -> False
 
 -- CR 406.4 / 614.1c: graveyardCandidates' read of the exiled cards owned within
 -- this player's range of influence (CR 801.5a, 108.4a), the cards an

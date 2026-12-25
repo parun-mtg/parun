@@ -1,0 +1,44 @@
+{
+  "description": "CR 614.5 / 707.5 a Clone copying an uncopied Clone may copy again",
+  "note": "Alice's first Clone declines to copy and lives as a 1/1 under Glorious Anthem. The second copies it, and the \"enter as a copy\" ability it copied is a new one that takes effect (CR 707.5), so it goes on to be the Hill Giant: 4/4. An engine naming the ability by its text alone would call it spent (CR 614.5) and leave a 1/1 Clone.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Glorious Anthem"},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Hill Giant", "label": "giant"}
+        ],
+        "hand": [
+          {"card": "Clone", "label": "first"},
+          {"card": "Clone", "label": "second"}
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$first", "mana": ["Island", "Island#2", "Island#3", "Island#4", null]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": null}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$second", "mana": ["Island#5", "Island#6", "Island#7", "Island#8"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": "Clone"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": "$giant"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Clone#2", "power": 4, "toughness": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Clone#2", "names": ["Hill Giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Clone", "power": 1, "toughness": 1}}}
+  ]
+}

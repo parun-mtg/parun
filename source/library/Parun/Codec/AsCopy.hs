@@ -26,8 +26,7 @@ import qualified Parun.Types.Zone as Zone.Type
 -- printing states. @tapped@ is defaulted for the same reason: only a land that
 -- enters tapped as a copy (Vesuva) writes it. So is @whenYouDo@, CR 707.9g's
 -- linked trigger (Wall of Stolen Identity). @among@ is defaulted to the
--- battlefield, which is where every printing but Superior Spider-Man's and
--- Dinosaur Headdress's looks.
+-- battlefield, where most printings look.
 -- @duration@ is defaulted to Nothing, the copy every printing but Vesuvan
 -- Shapeshifter's makes. @recipient@ is defaulted to the entering object and
 -- @optional@ to the printed "may", which the self-copying printings write

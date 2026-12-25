@@ -890,7 +890,8 @@ data Prompt r where
   -- Island Sanctuary), step or turn (CR 614.10b, Fasting, Time Vault), token
   -- creation ("you may instead create", Mirrormind Crown) or permanent's entry
   -- (CR 614.1c, "you may have this land enter tapped", Mariposa Military Base).
-  -- Never elided, ChooseDredge's reason.
+  -- Never elided, ChooseDredge's reason, but where taking it is impossible (CR
+  -- 608.2d, The Mimeoplasm with one creature card to exile).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1a: which of the token kinds a token replacement whose source the
   -- ObjectId names offers ("that many ... Cat ... or that many ... Dog", Jinnie

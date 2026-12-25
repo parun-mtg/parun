@@ -21,7 +21,9 @@ data CopyClause ability = MkCopyClause
     condition :: Maybe Condition.Condition,
     -- | CR 707.9a / 707.9b: modifications written into the copiable values.
     exceptions :: [CopyException.CopyException Integer ability],
-    -- | CR 707.9e: the additional effect of entering with these counters.
+    -- | CR 707.9e: the additional effect of entering with these counters, an
+    -- amount reading Parun.Engine.Binding.copiedObject as `condition` may (The
+    -- Mimeoplasm).
     --
     -- Not a CopyException: every arm of that type writes a characteristic into
     -- the copiable snapshot (CR 707.9a, CR 707.9b), and CR 122.1 makes a counter

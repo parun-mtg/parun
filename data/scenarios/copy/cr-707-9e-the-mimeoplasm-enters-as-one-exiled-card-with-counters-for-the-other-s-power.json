@@ -1,0 +1,47 @@
+{
+  "description": "CR 707.9e The Mimeoplasm enters as a copy of one exiled creature card with +1/+1 counters equal to the other's power",
+  "note": "Alice exiles her own Goblin Piker (2/1) and bob's Hill Giant (3/3), leaving Runeclaw Bear, and copies the Giant: 3/3 with the Piker's two counters is 5/5. Counting the copied card would give three, both cards five.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Swamp", "ready": true},
+          {"card": "Forest", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true}
+        ],
+        "hand": [
+          {"card": "The Mimeoplasm", "label": "ooze"}
+        ],
+        "graveyard": [
+          {"card": "Goblin Piker", "label": "piker"},
+          {"card": "Runeclaw Bear", "label": "bear"}
+        ]
+      },
+      {
+        "name": "bob",
+        "graveyard": [
+          {"card": "Hill Giant", "label": "giant"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$ooze", "mana": ["Swamp", "Forest", "Island", "Island#2", "Island#3"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseSubstitute", "with": "Exercises"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$piker"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardInGraveyard", "with": "$giant"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseCardFromAmong", "with": "Hill Giant"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "The Mimeoplasm", "power": 5, "toughness": 5}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "The Mimeoplasm", "names": ["Hill Giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "The Mimeoplasm", "kind": {"type": "PlusOnePlusOne"}, "count": 2}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Exile", "card": "Goblin Piker", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "bob", "zone": "Exile", "card": "Hill Giant", "count": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Runeclaw Bear", "count": 1}}}
+  ]
+}

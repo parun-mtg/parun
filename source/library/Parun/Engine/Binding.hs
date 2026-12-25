@@ -982,7 +982,8 @@ tapStatePermanent status = case status of
 -- linked to that replacement -- Wall of Stolen Identity's "the copied
 -- creature". Stamped by Parun.Engine.Event.Copy.becomeCopyAs as it arms the ability,
 -- and framed there for a clause's CR 707.9 condition too (Undercover
--- Operative's "that creature"). Not a target, so the same "no card's
+-- Operative's "that creature") and, by Parun.Engine.Event.Core, for its counters'
+-- amounts (The Mimeoplasm's "the other card"). Not a target, so the same "no card's
 -- targetSlots may name it" sweep as tappedPermanent above.
 copiedObject :: SlotName.SlotName
 copiedObject = SlotName.MkSlotName (Text.pack "thatCopiedObject")
