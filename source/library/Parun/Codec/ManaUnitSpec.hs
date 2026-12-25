@@ -22,6 +22,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpendTrigger as SpendTrigger
@@ -104,6 +105,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
             Just
               SpendTrigger.MkSpendTrigger
                 { SpendTrigger.casts = Filter.HasCardType CardType.Instant,
+                  SpendTrigger.activations = False,
+                  SpendTrigger.spender = PlayerRelation.AnyPlayer,
                   SpendTrigger.ability = FaceSpec.minimalTriggeredAbility,
                   SpendTrigger.source = ObjectId.MkObjectId 4,
                   SpendTrigger.controller = PlayerId.MkPlayerId 0,

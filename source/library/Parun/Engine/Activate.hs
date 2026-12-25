@@ -53,6 +53,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
@@ -613,6 +614,9 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                     -- can leave a record behind.
                     Payment.Paid bound -> do
                       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor bound activation)))
+                      -- CR 106.6: the delayed abilities on the mana spent to
+                      -- activate it trigger.
+                      State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) (Just abilId))
                       -- CR 608.2h: the slots the PAYMENT bound -- the permanent a
                       -- Sacrifice component put in a graveyard -- folded onto the
                       -- ability object, so "the sacrificed creature's power" has a

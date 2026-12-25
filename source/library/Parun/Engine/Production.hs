@@ -792,6 +792,8 @@ spendTriggerOf resolution bound reader controller source gs whenSpent = do
   pure
     SpendTrigger.MkSpendTrigger
       { SpendTrigger.casts = WhenSpent.casts whenSpent,
+        SpendTrigger.activations = WhenSpent.activations whenSpent,
+        SpendTrigger.spender = WhenSpent.spender whenSpent,
         SpendTrigger.ability = ability,
         SpendTrigger.source = source,
         SpendTrigger.controller = controller,
