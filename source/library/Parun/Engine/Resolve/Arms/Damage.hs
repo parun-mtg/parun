@@ -1958,7 +1958,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
           fmap
             ( LandedThrow.finishing
                 ( \(results, throwers, thrown) -> do
-                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller throwers thrown)
+                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller sides throwers thrown)
                     pure (roller, results)
                 )
             )
@@ -2131,7 +2131,7 @@ rerollShownDie throwDice runSubgame roller oid = do
     State.modify' (setRerolling (Set.insert oid before))
     (results, throwers, rolled) <- throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0)
     State.modify' (setRerolling before)
-    Monad.unless (Foldable.null rolled) (Common.recordRoll roller throwers rolled)
+    Monad.unless (Foldable.null rolled) (Common.recordRoll roller (ShownDie.sides shown) throwers rolled)
     Foldable.for_ (Maybe.listToMaybe results) $ \result ->
       State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.die = fmap (\d -> d {ShownDie.result = result}) (Object.die o)}) oid (GameState.objects g)})
 
@@ -2155,7 +2155,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
         kinds = Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.sides) (Map.toList rerolled))
     thrown <- Traversable.for (Map.toList kinds) $ \(dieSides, n) -> do
       (results, throwers, rolled) <- throwDice runSubgame controller dieSides n 0 (pure 0)
-      Monad.unless (Foldable.null rolled) (Common.recordRoll controller throwers rolled)
+      Monad.unless (Foldable.null rolled) (Common.recordRoll controller dieSides throwers rolled)
       pure (dieSides, results)
     -- Swapped only once every die is up, in the rule's order.
     let unstore o = o {Object.storedResults = Map.filter (not . Map.null) (Map.adjust (\held -> Map.differenceWith (\have gone -> if have > gone then Just (have - gone) else Nothing) held rerolled) acquisition (Object.storedResults o))}

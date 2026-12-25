@@ -7,14 +7,16 @@
         },
         {
           "type": "Reconfigure",
-          "value": {
-            "mana": [
-              {
-                "type": "Generic",
-                "value": 4
-              }
-            ]
-          }
+          "value": [
+            {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 4
+                }
+              ]
+            }
+          ]
         }
       ],
       "manaCost": [

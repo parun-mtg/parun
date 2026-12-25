@@ -162,7 +162,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let goblinCard = Printing.card piker
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
-        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.alice goblinCard Nothing 2 TapState.Untapped)
+        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.alice goblinCard Nothing 2 TapState.Untapped Nothing)
         intoHand = S.runPure S.identityAnswer gone (Event.conjure S.alice goblinCard Nothing Zone.Hand LibraryPosition.defaultValue)
     Spec.assertBool s (Foldable.notElem S.alice (Game.stillPlaying gone)) "alice really has left"
     Spec.assertEqWith s "nothing reached the battlefield" (Set.size (GameState.battlefield ontoBattlefield)) 0
@@ -180,7 +180,7 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
     let goblinCard = Printing.card piker
         gone = S.departs Departure.Type.Conceded S.alice S.threePlayerGame
         before = Game.objectCount gone
-        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.bob goblinCard Nothing 2 TapState.Untapped)
+        ontoBattlefield = S.runPure S.identityAnswer gone (Event.conjureOntoBattlefield Settle.none S.bob goblinCard Nothing 2 TapState.Untapped Nothing)
         intoHand = S.runPure S.identityAnswer gone (Event.conjure S.bob goblinCard Nothing Zone.Hand LibraryPosition.defaultValue)
     Spec.assertEqWith s "bob's two conjured cards are on the battlefield" (Set.size (GameState.battlefield ontoBattlefield)) 2
     Spec.assertEqWith s "and the other road put one in his hand" (Foldable.length (Game.zoneMembers Zone.Hand S.bob intoHand)) 1
@@ -408,12 +408,12 @@ spec s registry = Spec.describe s "Parun.Engine.Event" $ do
   Spec.it s "CR 603.2 DealsDamage without a kind matches the bearer's NONCOMBAT damage to a player" $ do
     let bearer = ObjectId.MkObjectId 1
         ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToPlayer S.bob) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False)
-    Spec.assertBool s (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)) ev) "matches"
+    Spec.assertBool s (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)) ev) "matches"
 
   Spec.it s "it does not match noncombat damage to a creature" $ do
     let bearer = ObjectId.MkObjectId 1
         ev = GameEvent.DamageDealt (DamageEvent.MkDamageEvent bearer (Recipient.ToCreature (ObjectId.MkObjectId 2)) 2 0 False False False 0 Nothing Nothing mempty False mempty mempty mempty mempty Nothing mempty mempty mempty Nothing Nothing DamageKind.Noncombat False)
-    Spec.assertBool s (not (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)) ev)) "no match"
+    Spec.assertBool s (not (Event.matchesTrigger (Setup.emptyGame S.bothPlayers) bearer S.alice (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)) ev)) "no match"
 
   Spec.it s "CR 400.7: a zone change forgets attachment" $ do
     plains <- S.printingOf s registry "Plains"

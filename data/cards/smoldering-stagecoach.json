@@ -117,7 +117,7 @@
                             "type": "UntilUsed"
                           },
                           "effect": {
-                            "type": "NextSpell",
+                            "type": "SpellsYouCast",
                             "value": {
                               "keywords": [
                                 {
@@ -145,7 +145,7 @@
                             "type": "UntilUsed"
                           },
                           "effect": {
-                            "type": "NextSpell",
+                            "type": "SpellsYouCast",
                             "value": {
                               "keywords": [
                                 {

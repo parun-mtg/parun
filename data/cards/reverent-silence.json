@@ -56,7 +56,10 @@
                     "type": "GainLife",
                     "value": 6
                   },
-                  "players": "AnotherPlayer",
+                  "players": {
+                    "type": "Relative",
+                    "value": "AnotherPlayer"
+                  },
                   "quantifier": "EachMember"
                 }
               }

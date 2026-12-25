@@ -99,7 +99,7 @@ codec =
             <*> Fields.required "count" Common.natural (\(_, x, _) -> x)
             <*> Fields.defaulted "counted" CastsCounted.Type.EachTurn CastsCounted.codec (\(_, _, x) -> x)
       -- The keywords absent are none: the next spell gains nothing (CR 611.2f).
-      nextSpell =
+      spellsYouCast =
         Fields.object $
           (,)
             <$> Fields.required "matching" filterCodec fst
@@ -155,7 +155,7 @@ codec =
           Arm.payload "LoyaltyGrant" LoyaltyGrant.codec PlayerEffect.LoyaltyGrant (\x -> case x of PlayerEffect.LoyaltyGrant y -> Just y; _ -> Nothing),
           Arm.payload "MayTapForMana" TapForMana.codec PlayerEffect.MayTapForMana (\x -> case x of PlayerEffect.MayTapForMana y -> Just y; _ -> Nothing),
           Arm.payload "CantBeCountered" CounterProhibition.codec PlayerEffect.CantBeCountered (\x -> case x of PlayerEffect.CantBeCountered y -> Just y; _ -> Nothing),
-          Arm.payload "NextSpell" nextSpell (uncurry PlayerEffect.NextSpell) (\x -> case x of PlayerEffect.NextSpell y z -> Just (y, z); _ -> Nothing),
+          Arm.payload "SpellsYouCast" spellsYouCast (uncurry PlayerEffect.SpellsYouCast) (\x -> case x of PlayerEffect.SpellsYouCast y z -> Just (y, z); _ -> Nothing),
           Arm.payload "AdaptIgnoringCounters" filterCodec PlayerEffect.AdaptIgnoringCounters (\x -> case x of PlayerEffect.AdaptIgnoringCounters y -> Just y; _ -> Nothing),
           Arm.payload "RestrictTargeting" (TargetRestriction.codec filterCodec) PlayerEffect.RestrictTargeting (\x -> case x of PlayerEffect.RestrictTargeting y -> Just y; _ -> Nothing),
           Arm.payload "TargetPastHexproof" HexproofExemption.codec PlayerEffect.TargetPastHexproof (\x -> case x of PlayerEffect.TargetPastHexproof y -> Just y; _ -> Nothing),
@@ -227,7 +227,7 @@ tagOf x = case x of
   PlayerEffect.LoyaltyGrant {} -> "LoyaltyGrant"
   PlayerEffect.MayTapForMana {} -> "MayTapForMana"
   PlayerEffect.CantBeCountered {} -> "CantBeCountered"
-  PlayerEffect.NextSpell {} -> "NextSpell"
+  PlayerEffect.SpellsYouCast {} -> "SpellsYouCast"
   PlayerEffect.AdaptIgnoringCounters {} -> "AdaptIgnoringCounters"
   PlayerEffect.RestrictTargeting {} -> "RestrictTargeting"
   PlayerEffect.TargetPastHexproof {} -> "TargetPastHexproof"

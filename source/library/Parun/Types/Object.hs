@@ -845,8 +845,8 @@ data Object = MkObject
     -- finds a Bolt cast under a granted flashback (CR 601.2h, Altar of the
     -- Lost).
     --
-    -- Beside it, CR 611.2f's keywords a one-shot PlayerEffect.NextSpell row
-    -- gives the spell spending it (Wand of the Worldsoul's convoke), which
+    -- Beside it, CR 611.2f's keywords a PlayerEffect.SpellsYouCast row gives
+    -- the spell as it is cast (Wand of the Worldsoul's convoke), which
     -- begin to apply as it is put on the stack and so have to be here for CR
     -- 601.2h's payment. A list, so two Dark Apostles' rows give two cascades.
     -- So do CR 400.7h's keywords the exile permission it was cast under gives

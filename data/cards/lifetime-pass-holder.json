@@ -67,7 +67,10 @@
           "condition": {
             "type": "PlayerRollsResult",
             "value": {
-              "result": 6,
+              "result": {
+                "type": "Stated",
+                "value": 6
+              },
               "roll": "ToVisit",
               "roller": "You"
             }

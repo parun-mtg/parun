@@ -113,6 +113,7 @@ import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -166,6 +167,7 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -173,6 +175,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
@@ -528,17 +531,17 @@ spec s = Spec.describe s "Parun.Oracle" $ do
   Spec.it s "render prints a trigger on attacking, blocking and combat damage" $ do
     let on event effects = withFace (\f -> (typed [CardType.Creature] [] f) {Face.triggeredAbilities = [triggered event [clause effects] []]})
     Spec.assertEq s [[Text.pack "Whenever Spark attacks, defending player discards a card.", Text.pack "When Spark attacks, defending player discards a card."]] (Oracle.abilities (on (TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue)) [discard (PlayerRef.InSlot thatPlayer) 1]))
-    let raiders = on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 TriggerFrequency.EveryTime Batching.EachOccurrence)) [discard (PlayerRef.InSlot thatPlayer) 1]
+    let raiders = on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self (Just DamageKind.Combat) (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 0 False TriggerFrequency.EveryTime Batching.EachOccurrence)) [discard (PlayerRef.InSlot thatPlayer) 1]
     Spec.assertEq s (Just (Text.pack "Whenever Spark deals combat damage to an opponent, that player discards a card.")) (Oracle.render raiders)
     -- Free: the player the event names is "they" too (Mai, Scornful Striker).
     Spec.assertBool s (Foldable.elem (Text.pack "Whenever Spark deals combat damage to an opponent, they discard a card.") (Foldable.concat (Oracle.abilities raiders))) "no \"they\" for the player an event names"
     Spec.assertBool s (Oracle.says raiders spark (Text.pack "Whenever this creature deals combat damage to an opponent, that opponent discards a card.")) "that opponent unsaid"
     -- Spinneret and Spiderling's floor.
-    Spec.assertEq s (Just (Text.pack "Whenever Spark deals 4 or more damage, you gain 1 life.")) (Oracle.render (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty Comparison.AtLeast 4 TriggerFrequency.EveryTime Batching.EachOccurrence)) [gainLife 1]))
+    Spec.assertEq s (Just (Text.pack "Whenever Spark deals 4 or more damage, you gain 1 life.")) (Oracle.render (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing Set.empty Comparison.AtLeast 4 False TriggerFrequency.EveryTime Batching.EachOccurrence)) [gainLife 1]))
     -- Deus of Calamity's, to a player.
-    Spec.assertEq s (Just (Text.pack "Whenever Spark deals 6 or more damage to an opponent, that player discards a card.")) (Oracle.render (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 6 TriggerFrequency.EveryTime Batching.EachOccurrence)) [discard (PlayerRef.InSlot thatPlayer) 1]))
+    Spec.assertEq s (Just (Text.pack "Whenever Spark deals 6 or more damage to an opponent, that player discards a card.")) (Oracle.render (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger ActingPermanent.Self Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.Opponent))) Comparison.AtLeast 6 False TriggerFrequency.EveryTime Batching.EachOccurrence)) [discard (PlayerRef.InSlot thatPlayer) 1]))
     -- Stensia's, of any creature, once per creature per turn.
-    Spec.assertBool s (Oracle.says (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.HasCardType CardType.Creature)) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)) [gainLife 1]) spark (Text.pack "Whenever a creature deals damage to one or more players for the first time each turn, you gain 1 life.")) "Stensia's first time unsaid"
+    Spec.assertBool s (Oracle.says (on (TriggerCondition.DealsDamage (DamageTrigger.MkDamageTrigger (ActingPermanent.Matching (Filter.HasCardType CardType.Creature)) Nothing (Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer))) Comparison.AtLeast 0 False TriggerFrequency.FirstTimeEachTurn Batching.EachOccurrence)) [gainLife 1]) spark (Text.pack "Whenever a creature deals damage to one or more players for the first time each turn, you gain 1 life.")) "Stensia's first time unsaid"
     let sentry = on (TriggerCondition.Blocks (BlockTrigger.MkBlockTrigger BlockRole.Blocker Filter.IsSource (BlockCount.EachCreature (Filter.HasCardType CardType.Creature)) PairwiseFrame.Source Batching.EachOccurrence Nothing)) [destroy (ObjectRef.AllOf (ObjectRef.InSlot thatAttacker :| [ObjectRef.InSlot self])) Regenerability.Regenerable]
     Spec.assertEq s (Just (Text.pack "Whenever Spark blocks a creature, destroy that creature and it.")) (Oracle.render sentry)
     Spec.assertBool s (Oracle.says sentry spark (Text.pack "When this creature blocks a creature, destroy that creature and this creature.")) "Loyal Sentry's wording unsaid"
@@ -671,6 +674,12 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertBool s (Foldable.elem (Text.pack "{3}, {T}, Pay 2 life or {1}: Spark deals 3 damage to you.") (Foldable.concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [choosing]}))))) "after {3}, {T}"
     Spec.assertBool s (Foldable.elem (Text.pack "Pay 2 life or {1}: Spark deals 3 damage to you.") (Foldable.concat (Oracle.abilities (withFace (\f -> f {Face.activatedAbilities = [alone]}))))) "with no {0} before it"
     Spec.assertBool s (Foldable.elem (Text.pack "Ward\8212Pay 2 life or {1}.") (Foldable.concat (Oracle.abilities (card Layout.Normal [[Keyword.Ward (Ward.MkWard (life :| [one]) Nothing)]])))) "a ward choosing"
+
+  -- CR 602.2b: reconfigure's choice, Razorfield Ripper's.
+  Spec.it s "render prints a choice of reconfigure costs" $ do
+    let two = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) []
+        energy = Cost.MkCost (Just (ManaCost.MkManaCost [])) [CostComponent.PayEnergy (CostAmount.Fixed 3)]
+    Spec.assertEq s (Just (Text.pack "Reconfigure\8212Pay {2} or {E}{E}{E}.")) (Oracle.render (card Layout.Normal [[Keyword.Reconfigure (two :| [energy])]]))
 
   -- CR 113.2c: a paragraph break starts another ability, so the renderer breaks
   -- only a spell's instructions, whose sentences it pairs as one unit.
@@ -1080,6 +1089,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Get five poison counters: Draw a card.")) (costed [CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Poison 5)])
     Spec.assertEq s (Just (Text.pack "Get an experience counter: Draw a card.")) (costed [CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Experience 1)])
     Spec.assertEq s (Just (Text.pack "Remove two wish counters from Spark: Draw a card.")) (costed [CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "wish"))) (CostAmount.Fixed 2) Nothing)])
+    Spec.assertEq s (Just (Text.pack "Have target opponent draw three cards: Draw a card.")) (costed [CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards 3) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) GroupQuantifier.EachMember)])
     Spec.assertEq s (Just (Text.pack "Remove a -1/-1 counter from Spark: Draw a card.")) (costed [CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis CounterKind.MinusOneMinusOne (CostAmount.Fixed 1) Nothing)])
     Spec.assertEq s (Just (Text.pack "Remove a +1/+1 counter from a creature you control: Draw a card.")) (costed [removing (CostAmount.Fixed 1) CounterSpread.FromOne yours])
     Spec.assertEq s (Just (Text.pack "Remove two +1/+1 counters from among creatures you control: Draw a card.")) (costed [removing (CostAmount.Fixed 2) CounterSpread.FromAmong yours])

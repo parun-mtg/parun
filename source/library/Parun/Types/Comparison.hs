@@ -4,7 +4,7 @@ module Parun.Types.Comparison where
 
 -- | How a measured number relates to its threshold: a Parun.Types.Condition's
 -- two Quantities, a Parun.Types.Filter Measures atom's candidate measure and
--- operand, or a Parun.Types.RollTrigger's die result and stated number.
+-- operand, or a Parun.Types.RollTrigger's die result and Parun.Types.RolledNumber.
 -- Parun.Engine.Filter.compares is the one reader.
 --
 -- AtLeast's producer is Galvanic Blast's metalcraft clause -- "if you control
