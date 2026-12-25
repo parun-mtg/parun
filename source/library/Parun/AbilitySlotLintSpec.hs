@@ -2518,8 +2518,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         reads_ = Foldable.concatMap (\p -> fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap armedBy . CardSpec.withMinted) (Printing.card p))) ps
     Spec.assertBool s (Foldable.any (snd . snd) reads_) "the pool has a delayed ability reading a slot"
     -- Two that only quote "it" (Cherished Hatchling) or "this creature" (Merry
-    -- Bards' Young Hero), in an ability they give: another object's words.
-    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) (fmap (\name -> (CardName.MkCardName (Text.pack name), Binding.triggerSource)) ["Cherished Hatchling", "Merry Bards"])
+    -- Bards' Young Hero), in an ability they give, and one that conjures a
+    -- card with abilities of its own (Euru's Chitterspitter): another object's
+    -- words.
+    let quoting name slot = (CardName.MkCardName (Text.pack name), slot)
+    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) [quoting "Cherished Hatchling" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.you, quoting "Merry Bards" Binding.triggerSource]
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []
