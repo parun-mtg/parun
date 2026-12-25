@@ -1,0 +1,698 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 1
+        },
+        {
+          "type": "Hybrid",
+          "value": {
+            "left": {
+              "type": "Colored",
+              "value": "Blue"
+            },
+            "right": {
+              "type": "Colored",
+              "value": "Black"
+            }
+          }
+        },
+        {
+          "type": "Hybrid",
+          "value": {
+            "left": {
+              "type": "Colored",
+              "value": "Blue"
+            },
+            "right": {
+              "type": "Colored",
+              "value": "Black"
+            }
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Indominus Rex, Alpha",
+      "oracleText": "As Indominus Rex enters, discard any number of creature cards. It enters with a flying counter on it if a card discarded this way has flying. The same is true for first strike, double strike, deathtouch, hexproof, haste, indestructible, lifelink, menace, reach, trample, and vigilance.\nWhen Indominus Rex enters, draw a card for each counter on it.",
+      "power": {
+        "type": "Literal",
+        "value": 6
+      },
+      "replacementEffects": [
+        {
+          "effect": {
+            "type": "EntryR",
+            "value": {
+              "matching": {
+                "type": "IsSource"
+              },
+              "rewrite": {
+                "type": "RunEffects",
+                "value": [
+                  {
+                    "type": "Discard",
+                    "value": {
+                      "type": "AnyNumber",
+                      "value": {
+                        "cards": {
+                          "filter": {
+                            "type": "HasCardType",
+                            "value": "Creature"
+                          }
+                        },
+                        "discarded": "discarded",
+                        "player": {
+                          "type": "Relative",
+                          "value": "You"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Flying"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Flying"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "FirstStrike"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "FirstStrike"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "DoubleStrike"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "DoubleStrike"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Deathtouch"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Deathtouch"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Hexproof"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeywordFamily",
+                                "value": "Hexproof"
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Haste"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Haste"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Indestructible"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Indestructible"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Lifelink"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Lifelink"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Menace"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Menace"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Reach"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Reach"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Trample"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Trample"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  },
+                  {
+                    "type": "PutCounters",
+                    "value": {
+                      "kind": {
+                        "type": "Keyword",
+                        "value": {
+                          "type": "Vigilance"
+                        }
+                      },
+                      "quantity": {
+                        "type": "AtMost",
+                        "value": {
+                          "limits": [
+                            {
+                              "type": "Literal",
+                              "value": 1
+                            }
+                          ],
+                          "quantity": {
+                            "type": "Count",
+                            "value": {
+                              "aggregation": {
+                                "type": "Members"
+                              },
+                              "filter": {
+                                "type": "HasKeyword",
+                                "value": {
+                                  "type": "Vigilance"
+                                }
+                              },
+                              "scope": {
+                                "type": "OverBound",
+                                "value": "discarded"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "IsSource"
+                        }
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "toughness": {
+        "type": "Literal",
+        "value": 6
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "AgainstSlot",
+                            "value": {
+                              "quantity": {
+                                "type": "ObjectCountersOfAnyKind"
+                              },
+                              "slot": "self"
+                            }
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Dinosaur",
+          "Mutant"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
