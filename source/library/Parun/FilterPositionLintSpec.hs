@@ -98,6 +98,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastingCosts as CastingCosts
@@ -1958,13 +1959,14 @@ hasChosenSubtypeCounts card =
       granted = grantedChosen bareSubtype (CardSpec.surveyedFace card)
    in (framed + granted, elsewhere - granted)
 
--- CR 205.2a's chosen card type in the source-framed positions and a granted
--- bare protection quality (grantedChosen, Serra's Emissary): no mana unit
+-- CR 205.2a's chosen card type in the source-framed positions, a granted
+-- bare protection quality (grantedChosen, Serra's Emissary) and a stored player
+-- effect, whose row bakes it (Apex Observatory): no mana unit
 -- bakes it (Parun.Engine.Production.sourceChoicesOf), so a restriction cannot
 -- answer it.
 hasChosenCardTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenCardTypeCounts card =
-  let (framed, elsewhere) = chosenValueCounts sourceFramed writesCardType hasChosenCardTypeTag card
+  let (framed, elsewhere) = chosenValueCounts (\framing -> framing == CardSpec.StoredPlayerEffectFramed || sourceFramed framing) writesCardType hasChosenCardTypeTag card
       granted = grantedChosen bareCardType (CardSpec.surveyedFace card)
    in (framed + granted, elsewhere - granted)
 
@@ -7399,6 +7401,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       $ \(name, counts, position, expected) -> do
         printing <- S.printingOf s registry name
         Spec.assertEqWith s (name <> "'s atoms are framed by " <> position) (counts (CardSpec.survey (S.combinedFace printing))) expected
+    -- On its back face, which the list above does not survey.
+    eye <- S.printingOf s registry "Eye of Ojer Taq"
+    Spec.assertEqWith s "Apex Observatory's atom is framed by a stored player effect" (fmap (hasChosenCardTypeCounts . CardSpec.survey) (Foldable.toList (Card.Type.faces (Printing.card eye)))) [(0, 0), (1, 0)]
     -- The cost answers only where it asks for a type: the same card, its
     -- behold choosing none, has all three atoms unanswered.
     reunion <- S.printingOf s registry "Celestial Reunion"
@@ -7489,7 +7494,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
-        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
+        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

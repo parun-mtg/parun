@@ -408,7 +408,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) []))
+      (CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) [] Nothing))
       " {\"type\":\"ExileMaterials\",\"value\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ExileTopFromGraveyard" $
     CommonSpec.assertCodec

@@ -35,11 +35,14 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Artifact",
-                            "Creature",
-                            "Land"
-                          ]
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Artifact",
+                              "Creature",
+                              "Land"
+                            ]
+                          }
                         }
                       }
                     }
