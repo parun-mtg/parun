@@ -1416,8 +1416,10 @@ withReach = Map.insertWith max Keyword.Type.Reach 1
 -- by creatures in the same sector" compares each blocker with the attacker it
 -- would block.
 -- data/scenarios/space-sculptor/cr-702-158e-the-plus-1-lets-a-creature-be-blocked-only-from-its-own-sector.json
--- is the proof. A row allowing some blockers bars no pair: `blockedLimits`
--- reads it.
+-- is the proof. Tadeas, Juniper Ascendant's "greater power" is greater
+-- than that attacker's as blockers are declared
+-- (docs/decisions/when-tadeass-greater-power-is-compared.md). A row allowing
+-- some blockers bars no pair: `blockedLimits` reads it.
 storedEvasions :: Set.Set (ObjectId.ObjectId, ObjectId.ObjectId) -> [ObjectId.ObjectId] -> [ObjectId.ObjectId] -> GameState.GameState -> Set.Set (ObjectId.ObjectId, ObjectId.ObjectId)
 storedEvasions reaching blockers attackers gs =
   let evading active =
