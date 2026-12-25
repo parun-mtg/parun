@@ -1559,4 +1559,8 @@ refReachesLibrary ref = case ref of
   ObjectRef.DamageSourcesThisTurn _ -> False
   -- TRUE: the object followed may be in a library by now.
   ObjectRef.FromAnywhere _ -> True
+  -- What it names as the grant applies, a library card or not.
+  ObjectRef.AtGrant inner -> refReachesLibrary inner
+  -- A library's order is hidden (CR 401.2), so a card there is never followed by id.
+  ObjectRef.Specific _ -> False
   ObjectRef.AllOf refs -> Foldable.any refReachesLibrary refs

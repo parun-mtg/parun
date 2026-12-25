@@ -4512,6 +4512,8 @@ objectRefFilters ref = case ref of
       )
   ObjectRef.FromAnywhere _ -> []
   ObjectRef.OneAmong _ inner -> objectRefFilters inner
+  ObjectRef.AtGrant inner -> objectRefFilters inner
+  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> foldMap objectRefFilters refs
 
 -- The Filter a Count folds over (CR 608.2h). Delegated to the *Counts family

@@ -522,7 +522,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           --
           -- CR 608.2h likewise for the players a granted ability names as the
           -- grant applies (Takklemaggot's "that player"), off the same board.
-          let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller before)) (EntryRiders.characteristics entry)}
+          let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller before) (Slots.objectRefObjects legal resolving controller source before)) (EntryRiders.characteristics entry)}
               frozen = Common.freezeRiders (Slots.effectViewOf resolving source legal before) (chooseContext before) before resolving source granting
           -- CR 509.4's parenthetical: the attacking creature the effect
           -- SPECIFIED, named by slot. Read ONCE, ahead of the fold and off the

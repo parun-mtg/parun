@@ -1530,6 +1530,8 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         ObjectRef.LastDamagerController _ -> swept
         ObjectRef.DamageSourcesThisTurn _ -> swept
         ObjectRef.FromAnywhere _ -> swept
+        ObjectRef.AtGrant _ -> swept
+        ObjectRef.Specific _ -> swept
 
 -- CR 608.2f: the members Effect.ForEach runs its body over, swept once. A card
 -- the controller chooses from among a bound group is asked here (Chandra,
@@ -1978,6 +1980,9 @@ objectRefRecipients legal resolving controller source gs ref =
         ObjectRef.DamageSourcesThisTurn _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
         -- A read, so the sweep answers it.
         ObjectRef.FromAnywhere _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
+        ObjectRef.AtGrant _ -> []
+        -- A read, so the sweep answers it.
+        ObjectRef.Specific _ -> fmap Recipient.ToObject (Slots.objectRefObjects legal resolving controller source gs ref)
         -- Each ref's recipients in the order written, one named twice named once.
         ObjectRef.AllOf refs -> ListUtils.nubOrd (Foldable.concatMap (objectRefRecipients legal resolving controller source gs) refs)
 
@@ -2811,19 +2816,22 @@ freezeCounters viewOf context gs resolving source =
     Just n | n > 0 -> Just (Integer.toNaturalSaturating n)
     _ -> Nothing
 
--- CR 113.10 / 608.2h: an ability a resolution grants with its
--- PlayerRef.AtGrant references baked, each to the one seat `seat` reads it as
--- naming as the grant applies -- Takklemaggot's "that player", whose
--- creature's controller the dies trigger's slot names, and Hellish Rebuke's
--- "the player who cast Hellish Rebuke". One naming no one seat is left
--- standing and names nobody. Every other modification passes whole.
+-- CR 113.10 / 608.2h: an ability a resolution grants with its AtGrant
+-- references baked: a PlayerRef's to the one seat `seat` reads it as naming as
+-- the grant applies -- Takklemaggot's "that player", whose creature's
+-- controller the dies trigger's slot names, and Hellish Rebuke's "the player
+-- who cast Hellish Rebuke" -- and an ObjectRef's to the objects `named` reads
+-- it as naming then, Massimo, the Magician's "the exiled card" (CR 607.2a). A
+-- PlayerRef naming no one seat is left standing and names nobody. Every other
+-- modification passes whole.
 --
 -- Unprinted: an AtGrant anywhere but a granted triggered ability's trigger,
 -- its "may" and either-or askers and its effects' player and object
--- references, which Parun.FilterPositionLintSpec's AtGrant sweep keeps out of
+-- references, or one around a choice or a random pick (CR 608.2d), left
+-- standing too; Parun.FilterPositionLintSpec's AtGrant sweep keeps both out of
 -- card data.
-bakeAtGrant :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)
-bakeAtGrant seat modification =
+bakeAtGrant :: (PlayerRef.PlayerRef -> Maybe PlayerId.PlayerId) -> (ObjectRef.ObjectRef -> [ObjectId.ObjectId]) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card) -> Modification.Modification (GrantedAbility.GrantedAbility Card.Type.Card)
+bakeAtGrant seat named modification =
   let granted = Identity.runIdentity . Children.grantedAbilityChildren Children.abilityLeaves {Children.abilityTrigger = Identity.Identity . trigger, Children.abilityModal = Identity.Identity . modal}
       player ref = case ref of
         PlayerRef.AtGrant inner -> maybe ref PlayerRef.Specific (seat inner)
@@ -2831,7 +2839,9 @@ bakeAtGrant seat modification =
       trigger = Identity.runIdentity . Children.triggerConditionChildren Children.triggerLeaves {Children.triggerTurn = \scope -> Identity.Identity (case scope of TurnScope.PlayersTurn whose -> TurnScope.PlayersTurn (player whose); TurnScope.FirstTurnOfGame -> scope), Children.triggerPlayer = Identity.Identity . player, Children.triggerNested = Identity.Identity . trigger}
       modal = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalPlayer = Identity.Identity . player, Children.modalEffect = Identity.Identity . effect}
       effect = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onPlayer = Identity.Identity . player, Children.onObjectRef = Identity.Identity . objectRef, Children.onEffect = Identity.Identity . effect}
-      objectRef = Identity.runIdentity . Children.objectRefChildren Children.objectRefLeaves {Children.refPlayer = Identity.Identity . player, Children.refNested = Identity.Identity . objectRef}
+      objectRef ref = case ref of
+        ObjectRef.AtGrant inner | Slots.namesWithoutChoice inner -> ObjectRef.Specific (Set.fromList (named inner))
+        _ -> Identity.runIdentity (Children.objectRefChildren Children.objectRefLeaves {Children.refPlayer = Identity.Identity . player, Children.refNested = Identity.Identity . objectRef} ref)
    in case modification of
         Modification.GainAbility ability -> Modification.GainAbility (granted ability)
         _ -> modification

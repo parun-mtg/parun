@@ -786,6 +786,9 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
       )
   -- Every ref's own reads; the PlayerRefs are objectRefPlayerRefs', which recurses.
   ObjectRef.AllOf refs -> joinSlots (fmap objectRefSlots (NonEmpty.toList refs))
+  -- The granting resolution's slots, read as the grant applies.
+  ObjectRef.AtGrant inner -> objectRefSlots inner
+  ObjectRef.Specific _ -> Map.empty
 
 -- The Quantities an ObjectRef carries: the two library walks' counts.
 -- Exhaustive, no wildcard, and every payload destructured positionally rather
@@ -870,6 +873,8 @@ objectRefQuantities ref = case ref of
   ObjectRef.LastDamagerController _ -> []
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources _ _) -> []
   ObjectRef.FromAnywhere _ -> []
+  ObjectRef.AtGrant inner -> objectRefQuantities inner
+  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefQuantities refs
 
 -- Every PlayerRef nested in one ObjectRef -- effectPlayerRefs' other half, and
@@ -927,6 +932,8 @@ objectRefPlayerRefs ref = case ref of
     DamageRecipient.Player player <- Set.toList recipients
     pure player
   ObjectRef.FromAnywhere _ -> []
+  ObjectRef.AtGrant inner -> objectRefPlayerRefs inner
+  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefPlayerRefs refs
 
 -- The refs a group to choose among names: a pile's slot, and no ref for the
@@ -3931,6 +3938,14 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) ->
     matchingFromAmong legal resolving controller source gs filter_ $
       objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
+  -- LEFT STANDING it names nothing: baked as its grant applies
+  -- (Resolve.Common.bakeAtGrant).
+  ObjectRef.AtGrant _ -> []
+  -- CR 607.2a: only the cards still in the exile zone, one that left being a
+  -- new object (CR 400.7), so its last known information is never read:
+  -- data/scenarios/massimo-the-magician-s-creature-copies-nothing-once-the-exiled-card-is-gone.json
+  -- proves it.
+  ObjectRef.Specific oids -> filter (\oid -> Maybe.isJust (Game.lookupObject oid gs)) (Set.toList oids)
   -- Randomness, answered for real by Resolve.Effect.askingObjects.
   ObjectRef.RandomCard _ -> []
   ObjectRef.RandomCardInGraveyard _ -> []
@@ -4960,6 +4975,8 @@ namesWithoutChoice ref = case ref of
   ObjectRef.LastDamagerController _ -> True
   ObjectRef.DamageSourcesThisTurn _ -> True
   ObjectRef.FromAnywhere _ -> True
+  ObjectRef.AtGrant _ -> True
+  ObjectRef.Specific _ -> True
   ObjectRef.AllOf refs -> Foldable.all namesWithoutChoice refs
   ObjectRef.ChosenCardInGraveyard _ -> False
   ObjectRef.ChosenCardInHand _ -> False
