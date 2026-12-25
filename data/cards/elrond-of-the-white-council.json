@@ -158,7 +158,10 @@
                                         }
                                       },
                                       "defenders": {
-                                        "type": "SourceOwner"
+                                        "type": "NamedBySource",
+                                        "value": {
+                                          "type": "Owner"
+                                        }
                                       },
                                       "kinds": [
                                         "OfPlayer"

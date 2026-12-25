@@ -23,4 +23,6 @@ data SourcePlayer
     Attacking
   | -- | CR 508.1b: the players the source has attacked this turn, not a planeswalker's controller or a battle's protector (Bloodthirster).
     AttackedThisTurn
+  | -- | CR 108.3: the source's owner (Crown of Doom).
+    Owner
   deriving (Eq, Ord, Show)
