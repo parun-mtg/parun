@@ -1,0 +1,286 @@
+{
+ "description": "CR 701.34a / 602.5b: the Sphere enters tapped and proliferates an opponent to three poison, which turns on another Sphere's three-mana ability",
+ "board": {
+  "active": "alice",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Glistening Sphere",
+      "label": "old"
+     },
+     {
+      "card": "Plains",
+      "label": "w0",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "w1",
+      "ready": true
+     },
+     {
+      "card": "Plains",
+      "label": "w2",
+      "ready": true
+     }
+    ],
+    "hand": [
+     {
+      "card": "Glistening Sphere",
+      "label": "new"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Plains"
+     }
+    ],
+    "counters": [
+     {
+      "key": "Poison",
+      "value": 2
+     }
+    ]
+   }
+  ],
+  "step": "PrecombatMain"
+ },
+ "timeline": [
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": {
+    "Cast": {
+     "object": "$new",
+     "mana": [
+      "$w0",
+      "$w1",
+      "$w2",
+      null
+     ]
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": "Pass"
+  },
+  {
+   "player": "bob",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": "Pass"
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "Tapped": {
+     "object": "Glistening Sphere#2",
+     "tapped": true
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": "Pass"
+  },
+  {
+   "player": "bob",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": "Pass"
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": {
+    "Answer": {
+     "prompt": "ChooseProliferate",
+     "with": [
+      [],
+      [
+       "bob"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "PlayerCounters": {
+     "player": "bob",
+     "kind": "Poison",
+     "count": 3
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "do": {
+    "Take": {
+     "action": "ActivateManaAbility $old",
+     "yields": [
+      [
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Green"
+        },
+        "tags": [
+         {
+          "CardType": "Artifact"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       },
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Green"
+        },
+        "tags": [
+         {
+          "CardType": "Artifact"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       },
+       {
+        "manaType": {
+         "type": "Colored",
+         "value": "Green"
+        },
+        "tags": [
+         {
+          "CardType": "Artifact"
+         }
+        ],
+        "retention": "Ordinary",
+        "restriction": null,
+        "rider": null,
+        "sourceChoices": null
+       }
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "player": "alice",
+   "step": "PrecombatMain",
+   "turn": 1,
+   "check": {
+    "View": {
+     "of": "ManaPool",
+     "is": [
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      },
+      {
+       "manaType": {
+        "type": "Colored",
+        "value": "Green"
+       },
+       "tags": [
+        {
+         "CardType": "Artifact"
+        }
+       ],
+       "retention": "Ordinary",
+       "restriction": null,
+       "rider": null,
+       "sourceChoices": null
+      }
+     ],
+     "player": "alice"
+    }
+   }
+  }
+ ]
+}
