@@ -2645,21 +2645,27 @@ enchantedAttackedCounts card
 
 -- How many IsAttackingPlayer atoms naming a slot's player this card asks where
 -- Filter.Context.slotPlayers is filled -- an effect's own ObjectRef, by
--- Resolve.Slots.effectContext (Namor, Atlantean King), or a CR 603.4
--- intervening "if", by the trigger's bindings (Ramses, Assassin Lord) -- and
--- how many elsewhere.
+-- Resolve.Slots.effectContext (Namor, Atlantean King), a CR 603.4 intervening
+-- "if", by the trigger's bindings (Ramses, Assassin Lord), or a target slot
+-- naming the trigger's own player, by Parun.Engine.Target.slotContext off the
+-- same bindings (Echoing Assault) -- and how many elsewhere. Any other slot in
+-- a target slot is a sibling target, unanswered while the target is offered.
 slotAttackedCounts :: CardSpec.Surveyed -> (Int, Int)
 slotAttackedCounts card
   | not (holdsRelationAtoms card) = (0, 0)
   | otherwise =
-      let slotsFilled position = Foldable.elem position [CardSpec.SourceHostFramed, CardSpec.InterveningFramed]
-          atoms framing =
+      let slotFilled position slot = case position of
+            CardSpec.SourceHostFramed -> True
+            CardSpec.InterveningFramed -> True
+            CardSpec.InTargetSlot -> slot == Binding.triggerPlayer
+            _ -> False
+          atoms admits =
             Foldable.sum
-              (fmap (\(_, f) -> slotAttackedAtoms (atomJson f)) (filter (\(position, _) -> framing position) (CardSpec.surveyedFilters card)))
-       in (atoms slotsFilled, atoms (not . slotsFilled))
+              (fmap (\(position, f) -> slotAttackedAtoms (admits position) (atomJson f)) (CardSpec.surveyedFilters card))
+       in (atoms slotFilled, atoms (\position -> not . slotFilled position))
 
-slotAttackedAtoms :: Value.Value -> Int
-slotAttackedAtoms = decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot _) -> True; _ -> False)
+slotAttackedAtoms :: (SlotName.SlotName -> Bool) -> Value.Value -> Int
+slotAttackedAtoms wanted = decodedAtoms "IsAttackingPlayer" (\atom -> case atom of Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot slot) -> wanted slot; _ -> False)
 
 -- The atom asked outside `sourceFramed`, the traversal and the codec disagreeing
 -- about how many the card holds (hostOfSourceOffends' fence), a relation
@@ -4604,14 +4610,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Their InSlot and Among relations name a resolution's
   -- players, which no filter is baked with, so a card writing either is an
   -- offence too, but for an attacked player a slot names in an effect's own
-  -- ObjectRef or an intervening "if". See attackedPlayerOffends.
+  -- ObjectRef or an intervening "if", or the trigger's own in a target slot. See
+  -- attackedPlayerOffends.
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
     assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
-    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Namor, Atlantean King", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
+    assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
-    -- frames, and an InSlot relation in a target slot, which one does.
+    -- frames, and an InSlot relation naming a sibling in a target slot.
     piker <- S.printingOf s registry "Goblin Piker"
     curse <- S.printingOf s registry "Curse of Hospitality"
     let counting atom =
@@ -4635,7 +4642,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted atom is an offence" (enchantedAttackedCounts (CardSpec.survey (counting enchanted))) (0, 1)
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting enchanted))) "and the lint says so"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted enchanted)))) "a target slot is framed by its source"
-    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted inSlot))) "an InSlot relation in a target slot is an offence"
+    Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (slotted inSlot))) "an InSlot relation naming a sibling in a target slot is an offence"
+    Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (slotted (Filter.Type.IsAttackingPlayer (ControllerRelation.InSlot Binding.triggerPlayer)))))) "but not one naming the trigger's player"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (counting inSlot))) "and in an amount"
     Spec.assertBool s (not (attackedPlayerOffends (CardSpec.survey (destroying inSlot)))) "but not in an effect's own ObjectRef"
     Spec.assertBool s (attackedPlayerOffends (CardSpec.survey (destroying (Filter.Type.HeldBy Holder.Controller (ControllerRelation.InSlot (SlotName.MkSlotName (Text.pack "target"))))))) "where HeldBy's still is"
