@@ -562,8 +562,15 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             -- every candidate, the printed cost and an alternative alike, so it
             -- applies after any increase.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
+            -- CR 118.8 / 601.2f: the offer's additional mana joins every
+            -- candidate the same way, appended so the printed mana cost stays
+            -- its prefix (Cost.overPrinted, Cast.manaCostPaid).
+            laden candidate = case CastOffer.additionalMana offer of
+              Nothing -> candidate
+              Just extra -> candidate {CandidateCost.cost = Cost.plus (CandidateCost.cost candidate) (Cost.Type.MkCost (Just extra) [])}
             priceable =
-              (if CastOffer.reduction offer == 0 then id else fmap lessened)
+              fmap
+                (if CastOffer.reduction offer == 0 then laden else lessened . laden)
                 (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
             -- The cast is handed the candidates the offer's quality admits rather
             -- than finding its own, so a prototyped cast that has it brings no

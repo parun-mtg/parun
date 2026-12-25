@@ -7,6 +7,7 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.InsteadCost as InsteadCost
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaValuePayment as ManaValuePayment
 import qualified Parun.Types.TurnUpEvent as TurnUpEvent
@@ -113,6 +114,11 @@ data CastOffer = MkCastOffer
     -- `reductions` shape, so it applies after every increase. 0 for none.
     -- Parun.Types.CastFromZone's `reduction` on the offer rather than a
     -- permission.
-    reduction :: Natural.Natural
+    reduction :: Natural.Natural,
+    -- | CR 118.8 / 601.2f: the additional cost's mana -- Ogre Battlecaster's "by
+    -- paying {R}{R} in addition to its other costs" -- owed on every candidate,
+    -- the printed cost and an alternative alike (CR 118.9d).
+    -- Parun.Types.FlashPermission's field of the same name, on the offer.
+    additionalMana :: Maybe ManaCost.ManaCost
   }
   deriving (Eq, Ord, Show)
