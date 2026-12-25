@@ -113,6 +113,7 @@ import qualified Parun.Types.FlipCoin as FlipCoin
 import qualified Parun.Types.ForbidBeingBlocked as ForbidBeingBlocked
 import qualified Parun.Types.GainControl as GainControl
 import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.GroupQuantifier as GroupQuantifier
 import qualified Parun.Types.HiddenZone as HiddenZone
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
@@ -166,6 +167,7 @@ import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
 import qualified Parun.Types.PermanentPartner as PermanentPartner
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerQuantity as PlayerQuantity
@@ -173,6 +175,7 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayerStaticAbility as PlayerStaticAbility
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.Plus as Plus
 import qualified Parun.Types.Pool as Pool
@@ -1080,6 +1083,7 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     Spec.assertEq s (Just (Text.pack "Get five poison counters: Draw a card.")) (costed [CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Poison 5)])
     Spec.assertEq s (Just (Text.pack "Get an experience counter: Draw a card.")) (costed [CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer PlayerCounterKind.Experience 1)])
     Spec.assertEq s (Just (Text.pack "Remove two wish counters from Spark: Draw a card.")) (costed [CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis (CounterKind.Named (CounterName.UnsafeMkCounterName (Text.pack "wish"))) (CostAmount.Fixed 2) Nothing)])
+    Spec.assertEq s (Just (Text.pack "Have target opponent draw three cards: Draw a card.")) (costed [CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards 3) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) GroupQuantifier.EachMember)])
     Spec.assertEq s (Just (Text.pack "Remove a -1/-1 counter from Spark: Draw a card.")) (costed [CostComponent.RemoveCountersFromThis (CountersOnThis.MkCountersOnThis CounterKind.MinusOneMinusOne (CostAmount.Fixed 1) Nothing)])
     Spec.assertEq s (Just (Text.pack "Remove a +1/+1 counter from a creature you control: Draw a card.")) (costed [removing (CostAmount.Fixed 1) CounterSpread.FromOne yours])
     Spec.assertEq s (Just (Text.pack "Remove two +1/+1 counters from among creatures you control: Draw a card.")) (costed [removing (CostAmount.Fixed 2) CounterSpread.FromAmong yours])

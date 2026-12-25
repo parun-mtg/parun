@@ -27,7 +27,7 @@ data ManaWindow = MkManaWindow
     opened :: GameState.GameState,
     -- | The state it closed on, before a symbol of the cost was paid.
     closed :: GameState.GameState,
-    -- | Not a mana window at all but a stretch of a combat toll's payment that
+    -- | Not a mana window at all but a stretch of a payment that
     -- CR 734.1 forbids reversing (Parun.Engine.Cost.unreversibleStretch): it
     -- stands, and nobody is asked about it.
     unreversible :: Bool

@@ -275,9 +275,10 @@ data CostComponent keyword
     -- secretly made for the object the cost is on; unpayable by anyone else,
     -- or where no secret choice was made.
     RevealSecretChoice
-  | -- | CR 119.3 / 111.2 as a cost / Wall of Shards, Varchild's War-Riders:
-    -- players other than the payer gain life or create a token; CR 119.7 makes
-    -- a life gain unpayable toward one who can't.
+  | -- | CR 119.3 / 111.2 / 121.1 as a cost / Wall of Shards, Varchild's
+    -- War-Riders, Tresserhorn's Lord, Returned: players other than the payer
+    -- gain life, create a token or draw; CR 119.7 and CR 121.2b make a gain or a
+    -- draw unpayable toward one who can't.
     PlayersAct PlayersActCost.PlayersActCost
   | -- | CR 106.3 as a cost / Braid of Fire: the paying player adds one mana of
     -- this type, which CR 605.5a leaves off the mana-ability road.
