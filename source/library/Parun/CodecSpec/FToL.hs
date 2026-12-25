@@ -139,6 +139,7 @@ import qualified Parun.Codec.LoopOrderSpec
 import qualified Parun.Codec.LoopPickSpec
 import qualified Parun.Codec.LoopPoolSpec
 import qualified Parun.Codec.LoopTallySpec
+import qualified Parun.Codec.LosableDesignationSpec
 import qualified Parun.Codec.LoyaltyClauseSpec
 import qualified Parun.Codec.LoyaltyGrantSpec
 import qualified Parun.Codec.LoyaltyKindSpec
@@ -269,6 +270,7 @@ spec s = do
   Parun.Codec.GuessOverSpec.spec s
   Parun.Codec.LookbackSpec.spec s
   Parun.Codec.LookedSpec.spec s
+  Parun.Codec.LosableDesignationSpec.spec s
   Parun.Codec.LoopMembersSpec.spec s
   Parun.Codec.LoopOrderSpec.spec s
   Parun.Codec.LoopPickSpec.spec s

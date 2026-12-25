@@ -186,6 +186,7 @@ exist and on an entry the index misses.
 - [Which creatures are "those creatures" after a forced attack on a class](which-creatures-are-those-creatures-after-a-forced-attack-on-a-class.md)
 - [An exchanged text box stays as the exchange took it](an-exchanged-text-box-stays-as-the-exchange-took-it.md)
 - [What a gift does after a text change swaps its creature type](what-a-gift-does-after-a-text-change-swaps-its-creature-type.md)
+- [What "no longer goaded" ends](what-no-longer-goaded-ends.md)
 - [Which timestamp the suspected designation's abilities have](which-timestamp-the-suspected-designations-abilities-have.md)
 - [Whose cards Yawgmoth's Testament sends from exile to the library](whose-cards-yawgmoths-testament-sends-from-exile-to-the-library.md)
 - [Plots That Span Centuries replaces a named scheme's set in motion with three off the deck](plots-that-span-centuries-replaces-a-named-schemes-set-in-motion-with-three-off-the-deck.md)

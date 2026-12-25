@@ -54,7 +54,10 @@
                       {
                         "type": "Undesignate",
                         "value": {
-                          "designation": "Prepared",
+                          "designation": {
+                            "type": "Mark",
+                            "value": "Prepared"
+                          },
                           "ref": {
                             "type": "InSlot",
                             "value": "toUnprepare"

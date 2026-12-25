@@ -886,7 +886,8 @@ data Object = MkObject
     -- reaches it.
     detainedUntil :: Set.Set PlayerId.PlayerId,
     -- | CR 701.15b: the players who have goaded this permanent, each entry
-    -- running until that player's next turn (CR 701.15a). Read by
+    -- running until that player's next turn (CR 701.15a) unless an effect ends
+    -- it first (Parun.Engine.Goad.ungoad). Read by
     -- Parun.Engine.Goad, and turned into CR 508.1d requirements by
     -- Parun.Engine.AttackRequirement.
     --

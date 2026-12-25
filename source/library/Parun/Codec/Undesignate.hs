@@ -2,7 +2,7 @@
 
 module Parun.Codec.Undesignate where
 
-import qualified Parun.Codec.Designation as Designation
+import qualified Parun.Codec.LosableDesignation as LosableDesignation
 import qualified Parun.Codec.ObjectRef as ObjectRef
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Fields as Fields
@@ -14,5 +14,5 @@ codec :: Codec.Codec Undesignate.Undesignate
 codec =
   Fields.object $
     Undesignate.MkUndesignate
-      <$> Fields.required "designation" Designation.codec Undesignate.designation
+      <$> Fields.required "designation" LosableDesignation.codec Undesignate.designation
       <*> Fields.required "ref" ObjectRef.codec Undesignate.ref

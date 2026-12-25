@@ -41,6 +41,7 @@ import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Game as Game
+import qualified Parun.Engine.Goad as Goad
 import qualified Parun.Engine.Initiative as Initiative
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Monarch as Monarch
@@ -146,6 +147,7 @@ import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.LibraryDepth as LibraryDepth
 import qualified Parun.Types.LibraryPosition as LibraryPosition
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana.Type
 import qualified Parun.Types.Mentored as Mentored
@@ -2398,7 +2400,7 @@ setClassLevel legal (SetClassLevel.MkSetClassLevel level slot) =
     _ -> pure ()
 
 -- CR 701.60a's and CR 723.3b's endings: undoes Designate's write for the one
--- designation named. Everything that reads a mark reads the set live -- CR
+-- mark named, or ends every goad on the permanent (Goad.ungoad). Everything that reads a mark reads the set live -- CR
 -- 701.60c's menace and can't-block, and Parun.Engine.Prepare.copyStands, whose
 -- CR 723.3c sweep then removes the prepare copy -- so nothing else has to be
 -- undone. An illegal slot (CR 608.2b), a player recipient and a set that matched
@@ -2406,11 +2408,10 @@ setClassLevel legal (SetClassLevel.MkSetClassLevel level slot) =
 undesignate :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Undesignate.Undesignate -> Game.Type.Game ()
 undesignate resolving source controller legal (Undesignate.MkUndesignate designation ref) =
   State.modify' $ \gs ->
-    let strip o = o {Object.designations = Set.delete designation (Object.designations o)}
-     in gs
-          { GameState.objects =
-              Foldable.foldr (Map.adjust strip) (GameState.objects gs) (Slots.objectRefObjects legal resolving controller source gs ref)
-          }
+    let strip = case designation of
+          LosableDesignation.Mark mark -> \oid g -> g {GameState.objects = Map.adjust (\o -> o {Object.designations = Set.delete mark (Object.designations o)}) oid (GameState.objects g)}
+          LosableDesignation.Goaded -> Goad.ungoad
+     in Foldable.foldr strip gs (Slots.objectRefObjects legal resolving controller source gs ref)
 
 -- CR 709.5f and CR 709.5g, one arm because the two rules are one sentence with
 -- two words swapped: choose a half of each permanent the ref names that the

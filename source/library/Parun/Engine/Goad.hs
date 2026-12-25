@@ -25,13 +25,18 @@
 module Parun.Engine.Goad where
 
 import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
+import qualified Parun.Engine.Event.Carry as Carry
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
+import qualified Parun.Types.StoredEffects as StoredEffects
 
 -- CR 701.15a: goad this permanent until `until_`'s next turn. `until_` is the
 -- controller of the goading spell or ability (CR 109.5's "you"), resolved once
@@ -53,6 +58,26 @@ goad until_ oid gs =
           oid
           (GameState.objects gs)
     }
+
+-- This permanent is no longer goaded (Serene Sleuth), whoever goaded it: the
+-- one-shot goads go, and so does its place in every goad a resolution stored
+-- (Kang, Suspicious Captain; Balefang the Unslayable), whose other creatures
+-- keep theirs. A static ability's goad (Bloodthirsty Blade) is not stored and
+-- applies again at once, CR 611.3a:
+-- docs/decisions/what-no-longer-goaded-ends.md.
+--
+-- Unprinted: a stored goad over a live class (Affected.Matching) would stay; no
+-- resolution goads "creatures" for a duration.
+ungoad :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+ungoad oid gs =
+  let stored = GameState.stored gs
+      strip eff = case ContinuousEffect.modification eff of
+        Modification.Goaded _ -> Carry.unname oid eff
+        _ -> Just eff
+   in gs
+        { GameState.objects = Map.adjust (\o -> o {Object.goadedBy = Set.empty}) oid (GameState.objects gs),
+          GameState.stored = stored {StoredEffects.continuousEffects = Maybe.mapMaybe strip (StoredEffects.continuousEffects stored)}
+        }
 
 -- Who has goaded this permanent? CR 701.15b needs the SEATS and not merely a
 -- yes: the second requirement names "a player other than" each of them, so a
