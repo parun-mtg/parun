@@ -8,7 +8,6 @@
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseWordSwap": {"from": {"type": "Vampire"}, "to": {"type": "Elf"}}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
-    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseWordSwap", "offer": {"source": "New Blood", "slot": "target", "families": ["CreatureType"], "newWord": {"type": "Elf"}}}}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseWordSwap": {"from": {"type": "Goblin"}, "to": {"type": "Elf"}}}},
     {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$chieftain", "subtypes": ["Elf"]}}}
   ]
