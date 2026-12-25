@@ -212,6 +212,7 @@ import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.CreatePart as CreatePart
 import qualified Parun.Types.CrewRole as CrewRole
+import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.Cycling as Cycling
 import qualified Parun.Types.DamagePart as DamagePart
@@ -1052,7 +1053,7 @@ quantityChildren children quantity =
         Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal ref start) -> fmap (\renamed -> Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal renamed start)) (player children ref)
         Quantity.StartingDeckSize ref -> fmap Quantity.StartingDeckSize (player children ref)
         Quantity.Speed ref -> fmap Quantity.Speed (player children ref)
-        Quantity.IsMonarch (Crowned.MkCrowned crown ref) -> fmap (Quantity.IsMonarch . Crowned.MkCrowned crown) (player children ref)
+        Quantity.IsMonarch (CrownHeld.MkCrownHeld crown ref moment) -> fmap (\renamed -> Quantity.IsMonarch (CrownHeld.MkCrownHeld crown renamed moment)) (player children ref)
         Quantity.Boons ref -> fmap Quantity.Boons (player children ref)
         Quantity.HasDaytime daytime -> pure (Quantity.HasDaytime daytime)
         Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally ref mark) -> fmap (\renamed -> Quantity.HasPlayerDesignation (PlayerDesignationTally.MkPlayerDesignationTally renamed mark)) (player children ref)

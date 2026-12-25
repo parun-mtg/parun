@@ -807,6 +807,8 @@ library
     Parun.Codec.Crown
     Parun.Codec.Crowned
     Parun.Codec.CrownedSpec
+    Parun.Codec.CrownHeld
+    Parun.Codec.CrownMoment
     Parun.Codec.CrownSpec
     Parun.Codec.Cycling
     Parun.Codec.CyclingSpec
@@ -3373,6 +3375,8 @@ library
     Parun.Types.CrewRole
     Parun.Types.Crown
     Parun.Types.Crowned
+    Parun.Types.CrownHeld
+    Parun.Types.CrownMoment
     Parun.Types.Cycling
     Parun.Types.DamageDirection
     Parun.Types.DamagedParty

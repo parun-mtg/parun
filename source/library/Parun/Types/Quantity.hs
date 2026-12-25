@@ -24,7 +24,7 @@ import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.DealtDamage as DealtDamage
@@ -52,7 +52,6 @@ import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Types.SlotName as SlotName
-import qualified Parun.Types.SoleDesignation as SoleDesignation
 import qualified Parun.Types.SpellTally as SpellTally
 import qualified Parun.Types.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Types.TimesHappened as TimesHappened
@@ -150,9 +149,9 @@ data Quantity
     StartingDeckSize PlayerRef.PlayerRef
   | -- | CR 702.179: that player's speed; no speed reads 0 (CR 702.179f).
     Speed PlayerRef.PlayerRef
-  | -- | CR 726.1 / 727.1: 1 if that player holds the designation, else 0; no
-    -- holder reads 0 (CR 726.5).
-    IsMonarch (Crowned.Crowned SoleDesignation.SoleDesignation PlayerRef.PlayerRef)
+  | -- | CR 726.1 / 727.1: 1 if that player holds the designation, or held it
+    -- as the turn began, else 0; no holder reads 0 (CR 726.5).
+    IsMonarch CrownHeld.CrownHeld
   | -- | How many unfired one-time boons that player has (Tenacious Pup's
     -- ruling): their delayed triggers marked DelayedKind.OneTimeBoon.
     Boons PlayerRef.PlayerRef

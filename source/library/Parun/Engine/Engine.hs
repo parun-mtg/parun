@@ -2991,7 +2991,9 @@ fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
                 Just
                   TurnOpening.MkTurnOpening
                     { TurnOpening.objects = Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))),
-                      TurnOpening.lives = fmap Player.life (GameState.players gs)
+                      TurnOpening.lives = fmap Player.life (GameState.players gs),
+                      TurnOpening.crowns = GameState.crowns gs,
+                      TurnOpening.initiative = GameState.initiative gs
                     }
             }
       }

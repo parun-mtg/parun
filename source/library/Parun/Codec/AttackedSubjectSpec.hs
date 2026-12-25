@@ -17,7 +17,8 @@ import qualified Parun.Types.AttackedSubject as AttackedSubject
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
+import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Quantity as Quantity
@@ -49,6 +50,6 @@ spec s =
           CommonSpec.assertCodec
             s
             AttackedSubject.codec
-            (AttackedSubject.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned SoleDesignation.Initiative PlayerRef.Candidate)) Comparison.AtLeast (Quantity.Literal 1))))
+            (AttackedSubject.PlayerWho (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (CrownHeld.MkCrownHeld SoleDesignation.Initiative PlayerRef.Candidate CrownMoment.Now)) Comparison.AtLeast (Quantity.Literal 1))))
             " {\"type\":\"PlayerWho\",\"value\":{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"IsMonarch\",\"value\":{\"crown\":\"Initiative\",\"player\":{\"type\":\"Candidate\"}}},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":1}}}} "
         Spec.it s "has a schema" $ CommonSpec.assertHasSchema s AttackedSubject.codec

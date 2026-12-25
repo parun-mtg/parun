@@ -31,7 +31,8 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Crown as Crown
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
+import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.Daytime as Daytime
 import qualified Parun.Types.Designation as Designation
 import qualified Parun.Types.DistinctOf as DistinctOf
@@ -167,7 +168,7 @@ conditionOver ofSource sourceStatus =
           )
           (Grammar.both (Grammar.after Number.several " mana was spent to cast ") (Grammar.admitting (const (== Trigger.castSpell)) (Reference.pronoun "it")))
       -- CR 726.1.
-      monarch who = compares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) who))
+      monarch who = compares (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.Monarch) who CrownMoment.Now))
       -- CR 107.1: a life total is an integer, so rounding the half down loses none.
       halfLife = Condition.Compares (Compares.MkCompares (Quantity.LifeTotal Reference.you) Comparison.AtMost (Quantity.Arithmetic (Arithmetic.Quotient (Quotient.MkQuotient Rounding.Down (Quantity.StartingLifeTotal (StartingLifeTotal.MkStartingLifeTotal Reference.you LifeStart.AsGameBegan)) (Quantity.Literal 2)))))
       -- CR 601.2a: from where, or from anywhere.
@@ -190,7 +191,7 @@ conditionOver ofSource sourceStatus =
           holding permanents (controlling PlayerRelation.YourTeam (Grammar.before "your team controls " (one Noun.Permanent))),
           Grammar.exactly "it's not your turn" (compares (Quantity.IsActivePlayer Reference.you) Comparison.Exactly 0),
           Grammar.exactly "you're the monarch" (monarch Reference.you Comparison.AtLeast 1),
-          Grammar.exactly "you have the initiative" (compares (Quantity.IsMonarch (Crowned.MkCrowned SoleDesignation.Initiative Reference.you)) Comparison.AtLeast 1),
+          Grammar.exactly "you have the initiative" (compares (Quantity.IsMonarch (CrownHeld.MkCrownHeld SoleDesignation.Initiative Reference.you CrownMoment.Now)) Comparison.AtLeast 1),
           Grammar.exactly "an opponent is the monarch" (monarch (PlayerRef.Relative PlayerRelation.Opponent) Comparison.AtLeast 1),
           Grammar.exactly "there is no monarch" (monarch (PlayerRef.Relative PlayerRelation.AnyPlayer) Comparison.AtMost 0),
           Grammar.exactly "your life total is less than or equal to half your starting life total" halfLife,
