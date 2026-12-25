@@ -583,7 +583,7 @@ filterNames asking criterion = case criterion of
   -- A finished turn's log, which no loop of this turn can grow (turnHistory's
   -- reason).
   Filter.AttackedInControllersLastTurn -> keyed asking
-  Filter.LeftLibraryThisTurn how -> keyed asking <> case how of LibraryDeparture.Drawn -> mempty; LibraryDeparture.LastDrawn -> mempty; LibraryDeparture.Milled -> history asking HistoryRead.Mills
+  Filter.LeftLibraryThisTurn how -> keyed asking <> case how of LibraryDeparture.Drawn -> mempty; LibraryDeparture.LastDrawn -> mempty; LibraryDeparture.Milled -> history asking HistoryRead.Mills; LibraryDeparture.Surveilled -> history asking HistoryRead.Moves
   Filter.CantPayKeywordCost _ -> contextNames asking
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> keyed asking <> history asking (HistoryRead.PairedActs action) <> actorNames asking actor
   Filter.ConvokedSourceThisTurn -> keyed asking <> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves

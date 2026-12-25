@@ -478,7 +478,7 @@ data View = MkView
     -- | CR 701.15b: is the candidate goaded? Object.goadedBy or PC.goadedBy
     -- non-empty.
     goaded :: Bool,
-    -- CR 121.1, 701.17a: how this candidate left a library earlier this turn.
+    -- CR 121.1, 701.17a, 701.25a: how this candidate left a library earlier this turn.
     -- LAZY for `declaredThisTurn`'s reason -- nothing forces it unless a Filter
     -- contains LeftLibraryThisTurn.
     leftLibraryThisTurn :: Set.Set LibraryDeparture.LibraryDeparture,

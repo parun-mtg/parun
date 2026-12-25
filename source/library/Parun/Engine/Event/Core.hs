@@ -6475,9 +6475,9 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                         Moved.sightLeaving = sightLeaving,
                         Moved.seenArriving = seenArriving,
                         Moved.causedBy = causer,
-                        -- CR 701.8a / 701.21a / 614.6: wherever a replacement
+                        -- CR 701.8a / 701.21a / 701.25a / 614.6: wherever a replacement
                         -- sends it (Rest in Peace's ruling of 2018-03-16).
-                        Moved.removal = if fromZone == Zone.Battlefield then fmap snd (Foldable.find ((== oid) . fst) removing_) else Nothing,
+                        Moved.removal = fmap snd (Foldable.find ((== oid) . fst) removing_),
                         Moved.arrived = arrivedAs,
                         Moved.whileActivating = underWay,
                         -- CR 110.2a / 608.3a / 116.2a: runEntry's putter
@@ -6728,10 +6728,11 @@ sacrificeIn settle cause asOf victims = Record.simultaneously $ do
         -- sacrificed.
         Zone.Ante -> pure []
 
--- CR 701.8a / 701.21a: run `move`, the graveyard move of `oid`'s destruction
--- or sacrifice, under Scratch.removing, which Moved.removal records.
--- Parun.Engine.Event.Destruction.destroyIn, Parun.Engine.Sba's CR 704.5g/h
--- move and sacrificeIn are the callers.
+-- CR 701.8a / 701.21a / 701.25a: run `move`, the graveyard move of `oid`'s
+-- destruction, sacrifice or surveil, under Scratch.removing, which
+-- Moved.removal records. Parun.Engine.Event.Destruction.destroyIn,
+-- Parun.Engine.Sba's CR 704.5g/h move, sacrificeIn and
+-- Parun.Engine.Resolve.Common.applySurveil are the callers.
 removing :: Removal.Removal -> ObjectId.ObjectId -> Game.Type.Game a -> Game.Type.Game a
 removing removal oid move = do
   let setRemoving x g = g {GameState.scratch = (GameState.scratch g) {Scratch.removing = x}}

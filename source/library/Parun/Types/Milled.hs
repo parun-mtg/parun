@@ -21,8 +21,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- put into a graveyard from a library WITHOUT the word "mill" was not milled,
 -- so it is not a legal target for that card's ability. Surveil (CR 701.25a) and
 -- explore (CR 701.44a) both move a card from the top of a library to a
--- graveyard and neither is a mill, and a Moved entry cannot tell the three
--- apart -- library to graveyard is all it records.
+-- graveyard and neither is a mill, and a Moved entry does not say that a mill
+-- made it.
 --
 -- ONE entry per mill instruction per player, holding every card that player
 -- milled: they go all at once (Contaminated Drink's ruling). Several players
