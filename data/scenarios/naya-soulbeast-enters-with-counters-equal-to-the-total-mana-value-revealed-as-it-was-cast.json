@@ -1,0 +1,93 @@
+{
+ "description": "CR 603.3, 614.1c: casting Naya Soulbeast has each player reveal their top card, and it enters with that total mana value in +1/+1 counters",
+ "note": "Alice reveals a Hill Giant (4) and bob a Shock (1), so five counters.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Hill Giant"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "hand": [
+     {
+      "card": "Naya Soulbeast",
+      "label": "beast"
+     }
+    ],
+    "manaPool": "GGGGGGGG"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Shock"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$beast"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "PowerToughness": {
+     "object": "Naya Soulbeast",
+     "power": 5,
+     "toughness": 5
+    }
+   }
+  }
+ ]
+}
