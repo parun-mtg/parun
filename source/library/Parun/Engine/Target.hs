@@ -3406,6 +3406,15 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
         let demand = floorOf slot
          in demand == 0
               || not (Foldable.null (List.genericDrop (demand - 1) (legalRecipientListGiven kind reader requirements pools perspective True seed (Game.acquisitionFor reader source gs) source slot gs)))
+      -- CR 601.2d: each target of a divided slot gets at least one, so a total
+      -- under the count's minimum leaves no legal announcement. A total reading
+      -- an X not yet announced (CR 601.2b) refuses nothing, slotCapacities'
+      -- posture: a fence, no card pairing one with a minimum.
+      -- data/scenarios/captain-america-first-avenger-is-not-offered-with-only-an-equipment-of-mana-value-0.json
+      -- proves it.
+      divisible slot =
+        (Maybe.isNothing announced && Foldable.any (Set.member Binding.variableX . QuantitySlot.allSlots) (TargetSlot.divided slot))
+          || Foldable.all (floorOf slot <=) (divisionCap counting slot)
       -- CR 115.6 / 601.2c: a slot is unfillable when the board cannot supply
       -- the MINIMUM its count demands. An "up to one" slot with no legal
       -- recipient demands none, and is answered with zero targets.
@@ -3415,6 +3424,7 @@ slotsFillableGiven kind reader requirements pools perspective seed source unanno
       -- its slots are not judged even jointly (#6472).
       filled
         | Foldable.all ((== 0) . floorOf) slots = True
+        | not (Foldable.all divisible slots) = False
         | not (Foldable.any (jointlyJudged declared) slots) = Foldable.all enough slots
         | otherwise =
             not (Foldable.or (Map.elems (Map.intersectionWith short slots (slotCapacities counting announced slots sets gs))))
