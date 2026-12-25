@@ -2519,12 +2519,12 @@ cardPlayerMoveNamesEntrant = cardWritesEntriesTrigger $ \e ->
 
 -- Unprinted: a creature attacking (CR 508.3), a permanent leaving the
 -- battlefield (CR 603.6c), a spell cast or copied (CR 601.2i, 707.10), a card
--- drawn (CR 121.1), a permanent turned face up (CR 708.8) or combat damage dealt
--- to a player (CR 510.2) that doesn't cause abilities to trigger, which
+-- drawn (CR 121.1), a permanent turned face up (CR 708.8), combat damage dealt
+-- to a player (CR 510.2) or damage dealt to a permanent (CR 120.3) that doesn't cause abilities to trigger, which
 -- Parun.Engine.Event.Match.matchesTriggerGiven never reads.
 cardSilencesUnreadMove :: Face.Face Card.Type.Card -> Bool
 cardSilencesUnreadMove = cardWritesEntriesTrigger $ \e ->
-  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing, TriggeringMove.TurningFaceUp, TriggeringMove.DealingCombatDamageToPlayer] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
+  Foldable.elem (EntriesTrigger.move e) [TriggeringMove.Attacking, TriggeringMove.Leaving, TriggeringMove.CastingOrCopying, TriggeringMove.Drawing, TriggeringMove.TurningFaceUp, TriggeringMove.DealingCombatDamageToPlayer, TriggeringMove.BeingDealtDamage] && EntriesTrigger.triggering e == EntryTriggering.NoTrigger
 
 -- Unprinted: a CounterR's barsAdditional on a pattern reaching a permanent,
 -- which Parun.Engine.Event.Core.apply's object and entry arms never read; Melira,
@@ -5112,7 +5112,7 @@ playerEffectFilters playerEffect = case playerEffect of
   -- 605.1a's or 606.2's classification is a Filter. A `perEach` or per-target
   -- count's Filters are read with the same Context, so they take the same
   -- framing.
-  PlayerEffect.ModifyCost (CostModifier.MkCostModifier _ f targets perTarget perEach _ _ change) ->
+  PlayerEffect.ModifyCost (CostModifier.MkCostModifier _ f targets _ perTarget perEach _ _ change) ->
     f
       : Maybe.maybeToList targets <> foldMap (pure . PerTarget.matching) perTarget <> foldMap (fmap snd . quantityFilters) (Maybe.maybeToList (PerTarget.each =<< perTarget) <> Maybe.maybeToList perEach) <> case change of
         CostChange.Add addition -> Foldable.concatMap costComponentFilters (CostAddition.components addition)
@@ -8935,11 +8935,11 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.GainingLife)) "her creature entrant under GainingLife is rejected"
     Spec.assertBool s (cardPlayerMoveNamesEntrant (doctoredTo TriggeringMove.Drawing)) "her creature entrant under Drawing is rejected"
   -- Unprinted: an attack, a leaving, a cast, a draw, a turning face up or
-  -- combat damage that doesn't cause abilities to trigger: the corpus half.
-  Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 / 510.2 no card keeps an attack, a leaving, a cast, a draw, a turning face up or combat damage from causing abilities to trigger" $ do
-    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving, CastingOrCopying, Drawing, TurningFaceUp or DealingCombatDamageToPlayer" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
+  -- damage that doesn't cause abilities to trigger: the corpus half.
+  Spec.it s "CR 508.3 / 603.6c / 601.2i / 121.1 / 708.8 / 120.3 no card keeps an attack, a leaving, a cast, a draw, a turning face up or damage from causing abilities to trigger" $ do
+    Spec.assertEqWith s "no NoTrigger under Attacking, Leaving, CastingOrCopying, Drawing, TurningFaceUp, DealingCombatDamageToPlayer or BeingDealtDamage" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardSilencesUnreadMove . snd) pool)) []
   -- And the rejecting direction, against Hushbringer misauthored on purpose.
-  Spec.it s "the lint itself catches an attack, a leaving, a cast, a draw, a turning face up or combat damage that doesn't cause abilities to trigger" $ do
+  Spec.it s "the lint itself catches an attack, a leaving, a cast, a draw, a turning face up or damage that doesn't cause abilities to trigger" $ do
     hushbringer <- S.printingOf s registry "Hushbringer"
     isshin <- S.printingOf s registry "Isshin, Two Heavens as One"
     gandalf <- S.printingOf s registry "Gandalf the White"
@@ -8958,6 +8958,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.Drawing)) "its draws without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.TurningFaceUp)) "its creatures turned face up without triggering are rejected"
     Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.DealingCombatDamageToPlayer)) "its creatures dealing combat damage without triggering are rejected"
+    Spec.assertBool s (cardSilencesUnreadMove (doctoredTo TriggeringMove.BeingDealtDamage)) "its creatures dealt damage without triggering are rejected"
   Spec.it s "CR 309.2c / 109.2 no bearer filter reaches a dungeon card or a spell unless it names one" $ do
     Spec.assertEqWith s "no bearers reaching a dungeon or a spell" (fmap (S.nameOf . Printing.card . fst) (filter (anySurveyedOrMinted cardBearersOverreach . snd) pool)) []
   -- And the rejecting direction, against Fractured Realm misauthored on purpose.
@@ -9470,7 +9471,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- quantity, by all three checks.
   Spec.it s "the lint reaches a stored cost change's per-each count" $ do
     let ghost = SlotName.MkSlotName (Text.pack "ghost")
-        storing each = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells (Filter.Type.And []) Nothing Nothing (Just each) CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))))
+        storing each = Effect.AffectPlayers (AffectPlayers.MkAffectPlayers (Duration.UntilUsed Nothing) (AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You)) (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells (Filter.Type.And []) Nothing 1 Nothing (Just each) CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))))
     Spec.assertEqWith s "the counted slot is read" (Map.keysSet (Resolve.slotsOf (storing (Quantity.Type.InSlot ghost)))) (Set.singleton ghost)
     Spec.assertEqWith s "CR 603.3b a count hiding a target slot is not exhaustively reported" (Resolve.slotsAreExhaustive (storing (Quantity.Type.LifeTotal (PlayerRef.InSlot ghost)))) False
     Spec.assertEqWith s "CR 107.3 a count reading X makes the effect an X reader" (Resolve.hasRead StaticRead.ReadsX [storing (Quantity.Type.InSlot Binding.variableX)]) True

@@ -2825,11 +2825,12 @@ onlyNthChildren c counted (TurnOrdinal.MkTurnOrdinal turn n) = flip TurnOrdinal.
 
 -- | A cost modifier's children (CR 601.2f, 602.2b).
 costModifierChildren :: (Applicative f) => PlayerEffectChildren f -> CostModifier.CostModifier -> f CostModifier.CostModifier
-costModifierChildren c (CostModifier.MkCostModifier subject matching whichTargets perTarget perEach countedAgainst onlyNth change) =
+costModifierChildren c (CostModifier.MkCostModifier subject matching whichTargets leastTargets perTarget perEach countedAgainst onlyNth change) =
   CostModifier.MkCostModifier
     <$> costSubjectChildren c subject
     <*> playerFilter c matching
     <*> traverse (playerFilter c) whichTargets
+    <*> pure leastTargets
     <*> traverse (perTargetChildren c) perTarget
     <*> traverse (playerQuantity c) perEach
     <*> pure countedAgainst

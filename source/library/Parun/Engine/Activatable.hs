@@ -538,7 +538,7 @@ payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs 
 -- `aimable` is what CR 601.2c could still bind, one slot map per fillable mode
 -- beside the counts each slot admits,
 -- and TWO searches read it because two different things read the targets. Which
--- one runs is `slotReading`: whether the COST's own criteria name a slot at all
+-- one runs is first `slotReading`: whether the COST's own criteria name a slot at all
 -- (Cost.readsBoundSlot). A cost that names none answers the same under every
 -- aiming, so the cheap search below is exact for it.
 --
@@ -553,11 +553,12 @@ payableCostAtGiven effects aimable sources board x facts spendable pid srcId gs 
 -- Mauler; Parun.Engine.PlayerEffect.activationCostAdjustmentsGiven), tries each
 -- candidate ON ITS OWN rather than all at once, since handing
 -- the whole set in would let two reducers wanting two different targets both
--- apply where no one choice satisfies both. One at a time is exact for an
--- ability with a single target slot -- which is every ability such a reducer
--- names in the pool -- and for more slots it is STRICTER than the rules rather
--- than weaker, since a real selection is a superset of the singleton, the
--- criterion is asked of ANY target, and a reduction only reduces.
+-- apply where no one choice satisfies both. One at a time is exact where some
+-- candidate alone brings all the whole set does; where none does
+-- (`reductionsCombine`), as for Wayta, Trainer Prodigy's "if it targets two
+-- creatures you control", the gate takes the whole-announcement search.
+-- data/scenarios/wayta-trainer-prodigy-fights-for-g-only-between-two-creatures-you-control.json
+-- proves it.
 --
 -- The empty aiming comes first there: a player may always choose a target that
 -- reduces nothing, and it is the only aiming an ability with no target slot has.
@@ -602,10 +603,12 @@ aimingSomewhere effects costWith aimable facts pid srcId gs payable =
       -- activation.
       slotReading = Cost.readsBoundSlot (costWith blind)
       increasesReadTargets = CostAdjustments.increases (gather candidates) /= CostAdjustments.increases blind
+      -- No one target brings every reduction the candidates together do.
+      reductionsCombine = Foldable.notElem (gather candidates) (blind : fmap (gather . Set.singleton) (Set.toList candidates))
       -- Targets the cost cannot tell apart are tried once (Cost.aimingSignature),
       -- no spell sentence applying to an activation.
       key = Cost.aimingKey [] pid srcId gs (costWith blind) . Recipient.ToObject
-   in if slotReading || increasesReadTargets
+   in if slotReading || increasesReadTargets || reductionsCombine
         then Foldable.any (\(ranges, sets) -> Foldable.any (\aiming -> payable (Binding.withAnnouncedTargets (fmap (Set.map Recipient.ToObject) aiming)) (gather (Set.unions (Map.elems aiming)))) (Target.aimingsBy id key ranges sets)) aimable
         else
           payable Map.empty blind
