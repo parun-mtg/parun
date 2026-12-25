@@ -1,0 +1,261 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Forest",
+            "label": "forest"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Contamination"
+          },
+          {
+            "card": "Mana Reflection"
+          },
+          {
+            "card": "Mana Reflection"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 616.1 / 614.5 with twenty Contaminations and two Mana Reflections, a Forest offers the four black mana two doublings after the last Contamination come to",
+  "note": "Both Mana Reflections apply after every Contamination. Trying every order of twenty alike rows would not finish.",
+  "timeline": [
+    {
+      "do": {
+        "Take": {
+          "action": "ActivateManaAbility $forest",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              },
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              },
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              },
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ],
+                "retention": "Ordinary",
+                "restriction": null,
+                "rider": null,
+                "sourceChoices": null
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Black"
+              },
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Black"
+              },
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Black"
+              },
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            },
+            {
+              "manaType": {
+                "type": "Colored",
+                "value": "Black"
+              },
+              "tags": [
+                {
+                  "Supertype": "Basic"
+                },
+                {
+                  "CardType": "Land"
+                }
+              ],
+              "retention": "Ordinary",
+              "restriction": null,
+              "rider": null,
+              "sourceChoices": null
+            }
+          ],
+          "of": "ManaPool",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

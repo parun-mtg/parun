@@ -717,13 +717,14 @@ manaRewrites gs =
         let indexed = zip [0 :: Int ..] applying
             current outcome = Maybe.fromMaybe (Natural.length units) (ManaRewrite.amount outcome) * ManaRewrite.factor outcome
             watching retypes row = Foldable.any (ManaFilter.matches (ManaR.which row) . ManaFilter.retype retypes) units
-            open (applied, outcome) = filter (\(i, (_, row)) -> Set.notMember i applied && Foldable.all (<= current outcome) (ManaR.atLeast row) && watching (ManaRewrite.retypes outcome) row) indexed
+            -- Of rows alike in all `step` reads only the first, so N alike reach
+            -- N + 1 states and not 2^N; the rest stay open after it.
+            open (applied, outcome) = ListUtils.nubOrdOn (\(_, (candidate, row)) -> (row, offers candidate row, otherChooser candidate row)) $ filter (\(i, (_, row)) -> Set.notMember i applied && Foldable.all (<= current outcome) (ManaR.atLeast row) && watching (ManaRewrite.retypes outcome) row) indexed
             step state@(applied, outcome) =
               do
                 (i, (candidate, row)) <- open state
-                let chosen = Filter.sourceChosenColors (candidateContext gs candidate)
-                    scaledOutcome = scaled (ManaR.amount row) outcome
-                outcome' <- case foldMap (instead chosen) (ManaR.produces row) of
+                let scaledOutcome = scaled (ManaR.amount row) outcome
+                outcome' <- case offers candidate row of
                   [] -> [scaledOutcome]
                   types -> fmap (retyped (otherChooser candidate row) scaledOutcome (ManaR.which row)) types
                 pure (Set.insert i applied, outcome')
@@ -736,6 +737,7 @@ manaRewrites gs =
             otherChooser candidate row = case ManaR.produces row of
               Just ManaInstead.AnyColor -> Monad.mfilter ((/= producing) . Just) (ReplacementCandidate.controller candidate)
               _ -> Nothing
+            offers candidate row = foldMap (instead (Filter.sourceChosenColors (candidateContext gs candidate))) (ManaR.produces row)
             -- CR 105.4: one outcome per color.
             -- CR 608.2h: the colors the row's source chose (candidateContext);
             -- none keeps the type.
@@ -3491,7 +3493,11 @@ choose gs event candidates = case candidates of
 -- `choose`'s elision: whether every order of these candidates yields the same
 -- board, so CR 616.1 leaves nothing to ask. True of none or one.
 interchangeable :: GameState.GameState -> [ReplacementCandidate.ReplacementCandidate] -> Bool
-interchangeable gs candidates =
+interchangeable gs candidates = Foldable.null (drop 1 (distinguishable gs candidates)) || oneSentenceOfChoices candidates
+
+-- The first of each class of candidates alike in all their application can show.
+distinguishable :: GameState.GameState -> [ReplacementCandidate.ReplacementCandidate] -> [ReplacementCandidate.ReplacementCandidate]
+distinguishable gs =
   let -- What two candidates must agree on to be interchangeable here.
       distinguishing c =
         ( ReplacementCandidate.effect c,
@@ -3520,9 +3526,7 @@ interchangeable gs candidates =
           linkedSource gs c,
           fmap (\rider -> (PreventionRider.effects rider, Map.delete Binding.triggerSource (PreventionRider.targets rider), PreventionRider.controller rider)) (ReplacementCandidate.rider c)
         )
-   in case candidates of
-        [] -> True
-        first : rest -> Foldable.all (\c -> distinguishing c == distinguishing first) rest || oneSentenceOfChoices candidates
+   in ListUtils.nubOrdOn distinguishing
 
 -- CR 614.9: where a printed redirection would move the damage, so that two
 -- Pariahs on one creature are no choice and two on different creatures are.

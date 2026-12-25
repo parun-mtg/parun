@@ -313,14 +313,17 @@ overCounters change oid gs = gs {GameState.objects = Map.adjust (\object -> obje
 countersLanding :: ObjectId.ObjectId -> CounterCause.CounterCause -> Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Type.Natural -> GameState.GameState -> [Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Type.Natural]
 countersLanding oid cause kinds gs =
   let affecting = Projection.replacementsAffecting gs
-      -- The rows CR 614.5 leaves one opportunity on this placement.
+      -- The rows CR 614.5 leaves one opportunity on this placement. Of
+      -- interchangeable ones only the first, so N alike reach N + 1 states and
+      -- not 2^N; the rest stay open after it.
       open (applied, shares) = do
-        candidate <- Replacement.applicable affecting Nothing gs (ProposedEvent.WouldPutCounters oid shares)
+        candidate <- Replacement.distinguishable gs (filter (unspent applied) (Replacement.applicable affecting Nothing gs (ProposedEvent.WouldPutCounters oid shares)))
         ReplacementEffect.CounterR row <- [ReplacementCandidate.effect candidate]
-        let identity = ReplacementCandidate.identity candidate :: CandidateId.CandidateId
-            pattern_ = CounterR.matching row
+        let pattern_ = CounterR.matching row
             matched = Replacement.matchingShares gs candidate pattern_ (Replacement.matchingCounters pattern_) shares
-        if Set.member identity applied then [] else [(Set.insert identity applied, Replacement.replaceShares gs candidate row matched shares)]
+        pure (Set.insert (ReplacementCandidate.identity candidate) applied, Replacement.replaceShares gs candidate row matched shares)
+      unspent :: Set.Set CandidateId.CandidateId -> ReplacementCandidate.ReplacementCandidate -> Bool
+      unspent applied candidate = Set.notMember (ReplacementCandidate.identity candidate) applied
       settle states =
         let (done, going) = List.partition (Foldable.null . open) states
          in done <> if Foldable.null going then [] else settle (ListUtils.nubOrd (Foldable.concatMap open going))
