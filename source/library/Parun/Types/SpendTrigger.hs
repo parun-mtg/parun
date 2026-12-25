@@ -3,6 +3,7 @@
 module Parun.Types.SpendTrigger where
 
 import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
@@ -24,6 +25,10 @@ data SpendTrigger = MkSpendTrigger
     spender :: PlayerRelation.PlayerRelation,
     ability :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card),
     source :: ObjectId.ObjectId,
-    controller :: PlayerId.PlayerId
+    controller :: PlayerId.PlayerId,
+    -- | CR 603.7b's stated duration, begun as the mana was produced
+    -- (Parun.Types.DelayedTrigger's expiry). Parun.Engine.Expiry's sweeps end the
+    -- ability and leave the mana.
+    expiry :: Maybe Expiry.Expiry
   }
   deriving (Eq, Ord, Show)

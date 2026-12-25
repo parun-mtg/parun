@@ -1577,7 +1577,7 @@ effectChildren c effect = case effect of
   Effect.ItBecomes _ -> pure effect
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
   Effect.PlaySubgame named -> fmap Effect.PlaySubgame (onSlot c named)
-  Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
+  Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> traverse (onSlot c) attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
@@ -4481,7 +4481,7 @@ manaAdditionChildren c (ManaAddition.MkManaAddition adder production count reten
     <*> pure retention
     <*> traverse (manaRestrictionChildren c) restriction
     <*> traverse (manaRiderChildren c) rider
-    <*> traverse (\(WhenSpent.MkWhenSpent casts activations spender ability) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure activations <*> pure spender <*> pure ability) whenSpent
+    <*> traverse (\(WhenSpent.MkWhenSpent casts activations spender ability duration) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure activations <*> pure spender <*> pure ability <*> traverse (manaDuration c) duration) whenSpent
     <*> pure choosesColor
 
 -- | A mana production's children. The types a permanent could produce (CR

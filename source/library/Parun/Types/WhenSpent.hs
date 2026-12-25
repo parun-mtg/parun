@@ -3,6 +3,7 @@
 module Parun.Types.WhenSpent where
 
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -28,6 +29,9 @@ data WhenSpent = MkWhenSpent
     -- controller: You for Sunken Palace's "when you spend this mana",
     -- AnyPlayer for Pyromancer's Goggles' "when that mana is spent".
     spender :: PlayerRelation.PlayerRelation,
-    ability :: AbilityName.AbilityName
+    ability :: AbilityName.AbilityName,
+    -- | CR 603.7b's stated duration, "this turn" (The Unluckiest Planeswalker),
+    -- counted from the mana's production. Nothing waits as long as the mana does.
+    duration :: Maybe Duration.Duration
   }
   deriving (Eq, Ord, Show)

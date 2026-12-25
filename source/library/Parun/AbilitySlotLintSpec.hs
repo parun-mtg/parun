@@ -469,6 +469,10 @@ triggeredAbilityOffendsGiven armed inherited ability =
 --   * Binding.definingCard, and only when a choice defines the ability's X
 --     (DefinedX.choice): CR 601.2b's announcement binds the chosen card, so
 --     Caller of the Untamed's "that card" is an ordinary slot read.
+--   * Binding.unattachedPermanent, and only when a target slot divides a number
+--     read off it and the cost unattaches one permanent
+--     (Parun.Engine.Cost.unattachChoices): Captain America, First Avenger's
+--     "that Equipment". Unprinted: any other reader would find it unbound.
 --
 -- What is NOT on it is the point:
 --
@@ -548,6 +552,13 @@ activatedAbilityOffendsGiven armed ability =
         if Foldable.any (Maybe.isJust . DefinedX.choice) (ActivatedAbility.definedX ability)
           then Set.singleton Binding.definingCard
           else Set.empty
+      unattached =
+        if Cost.dividesByUnattached ability && Foldable.length (filter unattaches (Cost.Type.components (ActivatedAbility.cost ability))) == 1
+          then Set.singleton Binding.unattachedPermanent
+          else Set.empty
+      unattaches component = case component of
+        CostComponent.Unattach _ -> True
+        _ -> False
       -- Binding.firstGranter's condition: a name acquiredFrom gave.
       granter =
         if Maybe.isJust (Binding.acquiredSource =<< ActivatedAbility.name ability)
@@ -555,7 +566,7 @@ activatedAbilityOffendsGiven armed ability =
           else Set.empty
       -- CR 115.10a: the player the activation announced (Lodestone Bauble).
       chosen = foldMap (Set.singleton . PlayerSlot.slot) (ActivatedAbility.chosenPlayer ability)
-   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
+   in CardSpec.modalSlotsOffend armed (Set.unions [Set.fromList [Binding.triggerSource, Binding.you, Binding.thisAbility, Binding.attachedHost], announcedX, defining, unattached, granter, chosen, sacrificed, tapped, tappedForTotal, exiled, exiledPermanents, totalled, discarded, graveyarded, milled, removed, CardSpec.payGateBound (ActivatedAbility.modal ability)]) (ActivatedAbility.modal ability)
 
 -- Does this cost tap permanents to reach a THRESHOLD? Parun.CardSpec's
 -- turnedAsCost's shape, and the same reason one rule over: CR 601.2h's payment binds
@@ -2332,7 +2343,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> effect
         respellMode mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap respell (Clause.effects clause)}) (Mode.clauses mode)}
         respellAbility ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (TriggeredAbility.modal ability))}}
-        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
+        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
     Spec.assertBool s (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
     Spec.assertBool s (Foldable.any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
     Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"
@@ -2523,8 +2534,11 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         reads_ = Foldable.concatMap (\p -> fmap ((,) (S.nameOf (Printing.card p))) (CardSpec.overFaces (Foldable.concatMap armedBy . CardSpec.withMinted) (Printing.card p))) ps
     Spec.assertBool s (Foldable.any (snd . snd) reads_) "the pool has a delayed ability reading a slot"
     -- Two that only quote "it" (Cherished Hatchling) or "this creature" (Merry
-    -- Bards' Young Hero), in an ability they give: another object's words.
-    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) (fmap (\name -> (CardName.MkCardName (Text.pack name), Binding.triggerSource)) ["Cherished Hatchling", "Merry Bards"])
+    -- Bards' Young Hero), in an ability they give, and one that conjures a
+    -- card with abilities of its own (Euru's Chitterspitter): another object's
+    -- words.
+    let quoting name slot = (CardName.MkCardName (Text.pack name), slot)
+    Spec.assertEqWith s "no slot read and not referred to" (fmap (fmap fst) (filter (not . snd . snd) reads_)) [quoting "Cherished Hatchling" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.triggerSource, quoting "Euru, Acorn Scrounger" Binding.you, quoting "Merry Bards" Binding.triggerSource]
   -- Unprinted: see granterUnreachedOffends.
   Spec.it s "no granted ability names its granter in a target filter or a quoted ability" $ do
     Spec.assertEqWith s "no granter named where the bake cannot reach" (fmap (S.nameOf . Printing.card . fst) (filter (CardSpec.anySurveyedOrMinted granterUnreachedOffends . snd) pool)) []
@@ -2752,6 +2766,18 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       "Longtusk Cub, Prodigal Sorcerer, Cinder Elemental and Brothers of Fire are all accepted"
       (fmap (Foldable.any activatedAbilityOffends . Face.activatedAbilities . S.combinedFace) [longtuskCub, sorcerer, cinderElemental, brothers])
       [False, False, False, False]
+  -- CR 601.2d: Binding.unattachedPermanent is bound only where a division reads
+  -- it and the cost unattaches one permanent (Cost.unattachChoices).
+  Spec.it s "CR 601.2d the lint itself catches the unattached permanent read where nothing chooses it" $ do
+    captain <- S.printingOf s registry "Captain America, First Avenger"
+    let abilities = Face.activatedAbilities (S.combinedFace captain)
+        paying components ability = ability {ActivatedAbility.cost = (ActivatedAbility.cost ability) {Cost.Type.components = components (Cost.Type.components (ActivatedAbility.cost ability))}}
+        measured = Quantity.Type.AgainstSlot (AgainstSlot.MkAgainstSlot {AgainstSlot.slot = Binding.unattachedPermanent, AgainstSlot.quantity = Quantity.Type.Measure Measure.ManaValue})
+        drawing ability = (CardSpec.oneEffectActivated Nothing (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) measured Nothing Nothing Nothing Nothing))) {ActivatedAbility.cost = ActivatedAbility.cost ability}
+    Spec.assertEqWith s "Captain America, First Avenger is accepted" (fmap activatedAbilityOffends abilities) [False]
+    Spec.assertEqWith s "rejected with the unattach dropped from its cost" (fmap (activatedAbilityOffends . paying (const [])) abilities) [True]
+    Spec.assertEqWith s "and with a second one added" (fmap (activatedAbilityOffends . paying (\components -> components <> components)) abilities) [True]
+    Spec.assertEqWith s "and an effect reading it with no division is rejected" (fmap (activatedAbilityOffends . drawing) abilities) [True]
   -- CR 701.17c: Binding.milledCard answers a read through a production's filter
   -- (Resolve.productionSlots' ManaCostOf arm) only where the cost mills.
   Spec.it s "CR 701.17c the lint itself catches the milled card read where the cost mills nothing" $ do

@@ -3,6 +3,7 @@
 module Parun.Codec.WhenSpent where
 
 import qualified Parun.Codec.AbilityName as AbilityName
+import qualified Parun.Codec.Duration as Duration
 import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.PlayerRelation as PlayerRelation
@@ -23,3 +24,4 @@ codec =
       <*> Fields.defaulted "activations" False Common.boolean WhenSpent.activations
       <*> Fields.defaulted "spender" PlayerRelation.AnyPlayer PlayerRelation.codec WhenSpent.spender
       <*> Fields.required "ability" AbilityName.codec WhenSpent.ability
+      <*> Fields.defaulted "duration" Nothing (Common.maybe Duration.codec) WhenSpent.duration

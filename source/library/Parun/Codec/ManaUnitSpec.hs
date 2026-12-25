@@ -108,7 +108,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
                   SpendTrigger.spender = PlayerRelation.AnyPlayer,
                   SpendTrigger.ability = FaceSpec.minimalTriggeredAbility,
                   SpendTrigger.source = ObjectId.MkObjectId 4,
-                  SpendTrigger.controller = PlayerId.MkPlayerId 0
+                  SpendTrigger.controller = PlayerId.MkPlayerId 0,
+                  SpendTrigger.expiry = Nothing
                 },
           ManaUnit.sourceChoices = Nothing,
           ManaUnit.sourceLastExiled = Nothing,

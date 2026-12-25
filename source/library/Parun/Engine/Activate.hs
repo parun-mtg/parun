@@ -33,6 +33,7 @@ import qualified Parun.Engine.Referent as Referent
 import qualified Parun.Engine.Resolve.Common as Resolve
 import qualified Parun.Engine.Resolve.Effect as Resolve
 import qualified Parun.Engine.Resolve.Slots as Slots
+import qualified Parun.Engine.Snapshot as Snapshot
 import qualified Parun.Engine.Target as Target
 import qualified Parun.Types.AbilityKind as AbilityKind
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
@@ -178,7 +179,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- can't be chosen, as an unfillable one can't. Keyed as printed (CR
       -- 612.1), as Engine.placeBorne keys a trigger's. data/scenarios'
       -- three-bowls-of-porridge-offers-only-modes-it-hasnt-chosen proves it.
-      legal = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) Map.empty srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) srcId gs)
+      legalUnder announced = Set.difference (Target.fillableModes StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) (Just pid) announced srcId Map.empty (ActivatedAbility.modal ability) gs) (Target.rememberedModes memoryKey (ActivatedAbility.modal ability) srcId gs)
       memoryKey = fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)
       selection = Modal.Type.selection (ActivatedAbility.modal ability)
       -- CR 601.2e via CR 602.2b: an illegal proposal returns to `before`.
@@ -204,6 +205,21 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
   -- Stamped before the cost is paid, so every prompt from here on is asked with
   -- the card revealed. Inside the rollback: every rejection restores `before`.
   Monad.when revealed (Event.stampReveal (revealWindowFor ability abilId gs) srcId)
+  -- CR 601.2d: which permanent the cost unattaches, where a division reads it
+  -- (Cost.unattachChoices), offered only those some mode can be announced with:
+  -- one of mana value 0 leaves nothing to divide. Ahead of the modes, whose
+  -- targets read it. The scenario
+  -- captain-america-first-avenger-divides-the-chosen-equipment-s-mana-value
+  -- proves it.
+  mUnattached <-
+    Game.chooseAmong
+      (\asked chooser offered -> Prompt.ChoosePermanent asked chooser srcId offered Seq.empty Nothing)
+      pid
+      (filter (\chosen -> Modal.selectionPossible (legalUnder (Activatable.unattachSeed chosen)) selection) (Foldable.fold (Cost.unattachChoices (Snapshot.onDemand gs) pid srcId ability gs)))
+  let unattachedSeed = foldMap Activatable.unattachSeed mUnattached
+      legal = legalUnder unattachedSeed
+      -- CR 601.2h: the cost is then paid with that one.
+      costsFor = maybe id (fmap . Cost.unattaching) mUnattached (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
   -- Sorted on the way in, for the reason Cast.castProposed gives: printed order
   -- (CR 608.2c), with a repeated mode's instances adjacent (CR 700.2d).
   chosenModes <- case Modal.forcedSelection legal selection of
@@ -231,11 +247,9 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       announcedPlayer <- traverse (\each -> (,) (PlayerSlot.slot each) <$> Players.chooseOne pid abilId Nothing (Players.offer pid gs (PlayerSlot.players each))) (ActivatedAbility.chosenPlayer ability)
       let unchosen = Foldable.any (Maybe.isNothing . snd) announcedPlayer
           chosenSeed =
-            Map.fromList
-              ( do
-                  Just (slot, Just who) <- [announcedPlayer]
-                  pure (slot, Binding.toPlayer who)
-              )
+            Map.union unattachedSeed . Map.fromList $ do
+              Just (slot, Just who) <- [announcedPlayer]
+              pure (slot, Binding.toPlayer who)
       -- CR 602.2b routes the rest of the activation through CR 601.2b-i, so CR
       -- 601.2b's announcement of a variable cost (CR 107.3) governs an activation
       -- cost's {X} too, and it is asked HERE -- after the modes, before CR
@@ -319,7 +333,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       -- fence: no card pairs a criterion reading X with a second cost, and one
       -- cost is paid whether offered or not.
       let admitsModes cost = Modal.selectionSatisfiedBy legal (settledGiven Map.empty (const Nothing) cost) chosenModes
-          offeredCosts = filter (\cost -> admitsModes cost && Foldable.any (\x -> Activatable.payableCostAt aimableUnannounced x facts spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) (Activatable.costsFor (PlayerEffect.applying pid gs) pid srcId ability gs)
+          offeredCosts = filter (\cost -> admitsModes cost && Foldable.any (\x -> Activatable.payableCostAt aimableUnannounced x facts spendable pid srcId gs cost) (Activatable.gateXs mCeiling floorX pid srcId gs cost)) costsFor
       printedCost <- case offeredCosts of
         _ : _ : _ -> CandidateCost.cost <$> Game.choose (Prompt.ChooseCost decider pid abilId (fmap Cost.untagged offeredCosts) Seq.empty CostStep.Announcement)
         [only] -> pure only
