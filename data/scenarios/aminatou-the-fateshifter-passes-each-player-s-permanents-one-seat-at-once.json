@@ -127,7 +127,7 @@
     "step": "PrecombatMain",
     "turn": 1
   },
-  "description": "CR 608.2e: with three players, Aminatou's -6 gives each player the next player's nonland permanents at once, so no permanent moves two seats, and keeps Aminatou",
+  "description": "CR 608.2f: with three players, Aminatou's -6 gives each player the next player's nonland permanents at once, so no permanent moves two seats, and keeps Aminatou",
   "timeline": [
     {
       "do": {
