@@ -25,11 +25,12 @@ spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
           { PutCounterOfEachKind.among = CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And [])),
             PutCounterOfEachKind.kinds = KindsPut.Every,
             PutCounterOfEachKind.onlyLacking = False,
-            PutCounterOfEachKind.ref = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))
+            PutCounterOfEachKind.ref = ObjectRef.OneAmong CardSelection.ByChoice (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish"))),
+            PutCounterOfEachKind.tally = Nothing
           }
       )
       " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"OneChosenAmong\",\"value\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
-  Spec.it s "MkPutCounterOfEachKind of one chosen kind, where lacking" $
+  Spec.it s "MkPutCounterOfEachKind of one chosen kind, where lacking, counted" $
     CommonSpec.assertCodec
       s
       PutCounterOfEachKind.codec
@@ -37,8 +38,9 @@ spec s = Spec.describe s "Parun.Codec.PutCounterOfEachKind" $ do
           { PutCounterOfEachKind.among = CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And [])),
             PutCounterOfEachKind.kinds = KindsPut.OneChosen,
             PutCounterOfEachKind.onlyLacking = True,
-            PutCounterOfEachKind.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target"))
+            PutCounterOfEachKind.ref = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
+            PutCounterOfEachKind.tally = Just (SlotName.MkSlotName (Text.pack "put"))
           }
       )
-      " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"kinds\":{\"type\":\"OneChosen\"},\"onlyLacking\":true,\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
+      " {\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"kinds\":{\"type\":\"OneChosen\"},\"onlyLacking\":true,\"ref\":{\"type\":\"InSlot\",\"value\":\"target\"},\"tally\":\"put\"} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PutCounterOfEachKind.codec

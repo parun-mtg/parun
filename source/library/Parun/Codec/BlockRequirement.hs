@@ -21,7 +21,8 @@ import qualified Parun.Types.RequirementArity as RequirementArity
 -- Parun.Codec.CombatRestriction spells its opposite, "unless". "arity" is a
 -- fourth, defaulting to CR 509.1c's own counting -- one requirement per creature
 -- -- so only a card meaning the group reading writes it. "blockers" is a fifth,
--- defaulting to AnyNumber, so only Nacatl War-Pride's "exactly one" writes it.
+-- defaulting to one or more, so only another count writes it (Nacatl War-Pride,
+-- Gorm the Great).
 codec :: Codec.Codec BlockRequirement.BlockRequirement
 codec =
   Fields.object $
@@ -30,4 +31,4 @@ codec =
       <*> Fields.defaulted "attacker" Nothing (Common.maybe Affected.codec) BlockRequirement.attacker
       <*> Fields.defaulted "while" Nothing (Common.maybe Condition.codec) BlockRequirement.while
       <*> Fields.defaulted "arity" RequirementArity.EachSubject RequirementArity.codec BlockRequirement.arity
-      <*> Fields.defaulted "blockers" RequiredBlockers.AnyNumber RequiredBlockers.codec BlockRequirement.blockers
+      <*> Fields.defaulted "blockers" (RequiredBlockers.AtLeast 1) RequiredBlockers.codec BlockRequirement.blockers

@@ -846,6 +846,7 @@ tokened who kind =
         PlayerCounterKind.Rad -> named
         PlayerCounterKind.Experience -> named
         PlayerCounterKind.Point -> named
+        PlayerCounterKind.Contract -> named
    in Grammar.embed
         (\n -> Effect.GainPlayerCounters PlayerCounters.MkPlayerCounters {PlayerCounters.player = who, PlayerCounters.kind = kind, PlayerCounters.quantity = n, PlayerCounters.also = []})
         (\e -> case e of Effect.GainPlayerCounters c -> Just (PlayerCounters.quantity c); _ -> Nothing)

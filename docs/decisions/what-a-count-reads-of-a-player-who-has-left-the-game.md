@@ -10,6 +10,8 @@
   a state-based action check had what that same check destroyed. A count over a
   group ("an opponent", "each other player") leaves a departed player out, and a
   comparison sets their last known count against the players still in the game.
+  A copy effect naming "each artifact and creature they controlled" (Miss
+  Highwater) copies the same permanents, since it too only reads them.
   Continuous effects and state triggers read the board as it is:
   [What Call to Arms counts once its chosen player leaves](what-call-to-arms-counts-once-its-chosen-player-leaves.md).
 - **Rejected**: Nothing. CR 608.2h's example of information from the game is a
@@ -21,5 +23,6 @@
   contexts that ask. Proved by the `data/scenarios/departure/cr-800-4i-*`
   scenarios for Hoard Hauler, Asylum Visitor, Cavern-Hoard Dragon, Battle Angels of
   Tyr, Killmonger
-  and Anticognition.
-- **Issue**: #15255.
+  and Anticognition. The copies are `Parun.Engine.Resolve.Slots.departedMatching`,
+  proved by the `miss-highwater-*` scenarios.
+- **Issue**: #15255, #15938.

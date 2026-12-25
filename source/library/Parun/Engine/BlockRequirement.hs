@@ -59,7 +59,8 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 --
 -- The GROUP half is Parun.Types.RequirementArity.AnySubject -- "this creature
 -- must be blocked if able", one requirement obeyed by any single able blocker
--- -- and its EXACTLY-ONE third, obeyed only while one blocker alone blocks.
+-- -- and its COUNTED third, obeyed only by as many blockers as it asks for
+-- (Parun.Types.RequiredBlockers).
 -- It is a set of pairs and not a weight because CR 509.1c counts it once
 -- however many creatures block, and Combat.blockCeilingGiven's search reads it
 -- that way. Combat.bestBlockDeclaration is where widening either half is
@@ -183,13 +184,14 @@ instances able candidates attackers gs =
                 -- one blocker only (its ruling: one requirement, not a
                 -- requirement plus a restriction). Every creature able to
                 -- block the attacker is a member, so the members declared are
-                -- exactly its blockers. Proved by the Nacatl War-Pride
-                -- scenarios.
+                -- exactly its blockers. Gorm the Great's "two or more" is
+                -- counted over the same members. Proved by the Nacatl War-Pride
+                -- and Gorm the Great scenarios.
                 RequirementArity.AnySubject ->
                   let perAttacker = fmap (Set.fromList . blockersOf) wanted
                    in case BlockRequirement.blockers requirement of
-                        RequiredBlockers.AnyNumber -> ([], perAttacker, [])
-                        RequiredBlockers.ExactlyOne -> ([], [], perAttacker)
+                        RequiredBlockers.AtLeast n | n <= 1 -> ([], perAttacker, [])
+                        asked -> ([], [], fmap ((,) asked) perAttacker)
       -- CR 509.1c's second shape -- "or that it must block if some condition is
       -- met" -- read as an "as long as" clause (CR 611.3a) and asked exactly as
       -- AttackRequirement.instances and BlockPermission.instances ask their own
@@ -278,5 +280,5 @@ instances able candidates attackers gs =
           <> fmap fromCommandZone (Set.toList (GameState.command gs))
       atoms (these, _, _) = these
       sets (_, these, _) = these
-      exactSets (_, _, these) = these
-   in Requirement.gather (Foldable.concatMap atoms gathered <> storedEach) (Foldable.concatMap sets gathered <> storedBlockerGroups <> storedGroups) (Foldable.concatMap exactSets gathered) []
+      countedSets (_, _, these) = these
+   in Requirement.gather (Foldable.concatMap atoms gathered <> storedEach) (Foldable.concatMap sets gathered <> storedBlockerGroups <> storedGroups) (Foldable.concatMap countedSets gathered) []

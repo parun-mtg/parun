@@ -175,6 +175,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
@@ -271,14 +272,15 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- sentence).
   (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) ->
     let attackerHolds = maybe True (\relation -> PlayerRelation.holds (Game.teams gs) relation you (BecameAttacked.attacker payload)) (AttackedTrigger.attacker t)
+        -- A planeswalker answers through its controller (CR 508.5's reading),
+        -- and only where the kinds admit one, each apart from its controller
+        -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
+        attackedOf kinds whose attacked =
+          Set.member (Game.attackTargetKind attacked) kinds
+            && maybe False whose (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
         attackedHolds = case (AttackedTrigger.attacked t, BecameAttacked.target payload) of
-          -- A planeswalker answers through its controller (CR 508.5's reading),
-          -- and only where the kinds admit one, each apart from its controller
-          -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
-          (AttackedSubject.Related relation kinds, attacked) ->
-            Set.member (Game.attackTargetKind attacked) kinds
-              && maybe False (PlayerRelation.holds (Game.teams gs) relation you) (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
-          (AttackedSubject.NamedBySource which, AttackTarget.OfPlayer attacked) -> Set.member attacked (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)
+          (AttackedSubject.Related relation kinds, attacked) -> attackedOf kinds (PlayerRelation.holds (Game.teams gs) relation you) attacked
+          (AttackedSubject.NamedBySource which kinds, attacked) -> attackedOf kinds (\player -> Set.member player (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)) attacked
           (AttackedSubject.Source, AttackTarget.OfPlaneswalker attacked) -> attacked == bearer
           (AttackedSubject.Source, AttackTarget.OfBattle attacked) -> attacked == bearer
           (AttackedSubject.PlayerWho condition, AttackTarget.OfPlayer attacked) -> attackedPlayerHolds context atEvent bearer condition attacked
@@ -3015,13 +3017,17 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
            in admits event && case frequency of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn -> firstThisTurn admits groupEvents event atEvent
-        -- CR 603.9: a player lost the game. The scope reads the loser against CR
-        -- 109.5's "you", the ability's controller -- PlayerActs' shape -- and a
-        -- a NamedBySource against the bearer (CR 607.2d). Game.teams is read
-        -- off the settings (CR 800.2), so a loser who has already left is still
-        -- judged against the team they played on.
-        TriggerCondition.PlayerLosesGame scope -> case event of
-          GameEvent.LostTheGame loser -> PlayerEffect.inScopeWithin (Just bearer) (Just you) loser you gs scope
+        -- CR 603.9: a player lost the game. A relation is read off the loser
+        -- alone, as damagedIs reads one, never through Players.table's roster,
+        -- which has dropped them; Game.teams is read off the settings (CR 800.2),
+        -- so they are judged against the team they played on. Any other
+        -- reference reads the bearer's choice (CR 607.2d) or a slot of the
+        -- creating effect (CR 603.7), Miss Highwater's "they". Scenario
+        -- miss-highwater-copies-nothing-when-another-player-loses.
+        TriggerCondition.PlayerLosesGame ref -> case event of
+          GameEvent.LostTheGame loser -> case ref of
+            PlayerRef.Relative relation -> PlayerEffect.inScopeWithin (Just bearer) (Just you) loser you gs (PlayerScope.Related relation)
+            _ -> maybe False (Foldable.elem loser) (scopeNamed ref)
           _ -> False
         -- CR 305.1: "whenever you play a land from exile" (Urianger Augurelt). The
         -- player is the one who played it, which CR 305.1 makes the special

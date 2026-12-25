@@ -33,7 +33,9 @@
                 "attacked": {
                   "type": "NamedBySource",
                   "value": {
-                    "type": "Enchanted"
+                    "player": {
+                      "type": "Enchanted"
+                    }
                   }
                 },
                 "attacker": "AnyPlayer"
