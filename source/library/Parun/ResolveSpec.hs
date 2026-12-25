@@ -1330,7 +1330,7 @@ installControlBy mindslaver controller target gs0 =
                   Cost.Type.components = [CostComponent.TapThis, CostComponent.SacrificeThis]
                 },
             ActivatedAbility.modal =
-              Mint.oneModeTargeting (Map.singleton slot (TargetSlot.required Pool.Players Nothing)) (Seq.fromList [Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext slot ControlSpan.NextTurn)]),
+              Mint.oneModeTargeting (Map.singleton slot (TargetSlot.required Pool.Players Nothing)) (Seq.fromList [Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext slot ControlSpan.NextTurn (PlayerRef.Relative PlayerRelation.You))]),
             ActivatedAbility.maximumX = [],
             ActivatedAbility.definedX = Nothing,
             ActivatedAbility.restrictions = [],

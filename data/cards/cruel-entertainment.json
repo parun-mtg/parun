@@ -1,0 +1,79 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 6
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Cruel Entertainment",
+      "oracleText": "Choose target player and another target player. The first player controls the second player during the second player's next turn, and the second player controls the first player during the first player's next turn.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ControlPlayerNext",
+                    "value": {
+                      "decider": {
+                        "type": "InSlot",
+                        "value": "first"
+                      },
+                      "during": "NextTurn",
+                      "slot": "second"
+                    }
+                  },
+                  {
+                    "type": "ControlPlayerNext",
+                    "value": {
+                      "decider": {
+                        "type": "InSlot",
+                        "value": "second"
+                      },
+                      "during": "NextTurn",
+                      "slot": "first"
+                    }
+                  }
+                ]
+              }
+            ],
+            "targetSlots": {
+              "first": {
+                "pool": {
+                  "type": "Players"
+                }
+              },
+              "second": {
+                "filter": {
+                  "type": "Not",
+                  "value": {
+                    "type": "IsBound",
+                    "value": "first"
+                  }
+                },
+                "pool": {
+                  "type": "Players"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}

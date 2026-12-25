@@ -2324,12 +2324,12 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       bindSide (FlipCoin.slot flipCoin) (sided True)
       Foldable.for_ (FlipCoin.misses flipCoin) (\x -> bindSide x (sided False))
 
-controlPlayerNext :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlPlayerNext.ControlPlayerNext -> Game.Type.Game ()
-controlPlayerNext controller legal next =
+controlPlayerNext :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlPlayerNext.ControlPlayerNext -> Game.Type.Game ()
+controlPlayerNext resolving source controller legal next =
   State.modify' $ \gs ->
-    case Slots.legalOne (ControlPlayerNext.slot next) legal of
-      Just (Recipient.ToPlayer target) ->
-        -- CR 724.1: schedule control of `target` by this ability's controller
+    case (Slots.legalOne (ControlPlayerNext.slot next) legal, Slots.playerRefPlayers legal resolving source controller gs (ControlPlayerNext.decider next)) of
+      (Just (Recipient.ToPlayer target), [decider]) ->
+        -- CR 724.1: schedule control of `target` by the player the effect names
         -- (CR 724.5), stamped NOW, as the effect is created.
         let (stamp, stamped) = Game.freshTimestamp gs
             duration = case ControlPlayerNext.during next of
@@ -2337,7 +2337,7 @@ controlPlayerNext controller legal next =
               ControlSpan.NextCombatPhase -> ControlDuration.UntilCombatEnds
             row =
               PlayerControl.MkPlayerControl
-                { PlayerControl.decider = Decider.MkDecider controller,
+                { PlayerControl.decider = Decider.MkDecider decider,
                   PlayerControl.duration = duration,
                   -- CR 724.7: neither Mindslaver nor Secret of Bloodbending
                   -- prints a restriction.
@@ -2351,8 +2351,9 @@ controlPlayerNext controller legal next =
             -- (docs/decisions/whether-a-later-player-controlling-effect-ends-an-earlier-one.md).
             after new old = old <> new
             schedule g pid = g {GameState.pendingControl = Map.insertWith after pid (pure row) (GameState.pendingControl g)}
-         in Foldable.foldl' schedule stamped (Common.controlledTeam controller target stamped)
-      -- Not a player recipient or an illegal slot (CR 608.2b): no-op.
+         in Foldable.foldl' schedule stamped (Common.controlledTeam decider target stamped)
+      -- Not a player recipient, or either player an illegal target (CR 608.2b):
+      -- no-op.
       _ -> gs
 
 -- CR 724.2: control that takes hold NOW and lapses when this object finishes

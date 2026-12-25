@@ -1003,7 +1003,7 @@ effectPlayerRefs effect = case effect of
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
-  Effect.ControlPlayerNext {} -> []
+  Effect.ControlPlayerNext next -> [ControlPlayerNext.decider next]
   Effect.ControlPlayerThisResolution {} -> []
   Effect.Destroy {} -> []
   Effect.Sacrifice {} -> []

@@ -220,6 +220,8 @@ import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
 import qualified Parun.Types.ConjureDestination as ConjureDestination
 import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
+import qualified Parun.Types.ControlSpan as ControlSpan
 import qualified Parun.Types.ControlSubject as ControlSubject
 import qualified Parun.Types.ControlTrigger as ControlTrigger
 import qualified Parun.Types.CopyClause as CopyClause
@@ -1102,6 +1104,7 @@ playerRefPositions =
         ("require-attack", Effect.RequireAttack (RequireAttack.MkRequireAttack Duration.UntilEndOfTurn (RestrictedCreatures.Named (plantedRef "ra")) (Just (RecipientRef.Players (plantedPlayer "ra-defender")))), [plantedPlayer "ra-defender"]),
         ("change-targets", Effect.ChangeTargets (ChangeTargets.MkChangeTargets (plantedRef "ct") ChangeCount.Every (Just (RecipientRef.Players (plantedPlayer "ct-onto"))) [RecipientRef.Players (plantedPlayer "ct-barred")] CardSelection.ByChoice), [plantedPlayer "ct-onto", plantedPlayer "ct-barred"]),
         ("choose-new-targets", Effect.ChooseNewTargets (ChooseNewTargets.MkChooseNewTargets (plantedRef "cnt") (plantedPlayer "cnt-chooser")), [plantedPlayer "cnt-chooser"]),
+        ("control-player-next", Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext (SlotName.MkSlotName (Text.pack "cn")) ControlSpan.NextTurn (plantedPlayer "cn-decider")), [plantedPlayer "cn-decider"]),
         ("gain-control", Effect.GainControl (GainControl.MkGainControl Duration.Indefinite (plantedRef "gc") Nothing (plantedPlayer "gc")), [plantedPlayer "gc"]),
         ("reselect-attack that player", Effect.ReselectAttack (ReselectAttack.MkReselectAttack (plantedRef "ra") (ReselectedAttack.ThatPlayer (plantedPlayer "ra"))), [plantedPlayer "ra"]),
         ("join-attack", Effect.JoinAttack (JoinAttack.MkJoinAttack (plantedRef "ja") (JoinedAttack.Alongside (plantedPlayer "ja"))), [plantedPlayer "ja"]),

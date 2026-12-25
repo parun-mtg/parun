@@ -813,7 +813,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.RerollStoredResults payload -> Damage.rerollStoredResults throwDice runSubgame resolving source controller legal payload
   Effect.FlipCoin payload -> Damage.flipCoinArm settleWith runSubgame resolving source controller legal chosen payload
   Effect.Guess payload -> Zones.guess resolving source controller legal chosen payload
-  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext controller legal payload
+  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext resolving source controller legal payload
   Effect.ControlPlayerThisResolution payload -> Damage.controlPlayerThisResolution controller legal payload
   Effect.Destroy payload -> Damage.destroy (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.Sacrifice payload -> Damage.sacrifice (settleWith runSubgame) resolving source controller legal chosen payload
