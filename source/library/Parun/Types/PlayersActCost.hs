@@ -13,7 +13,8 @@ data PlayersActCost = MkPlayersActCost
     -- (Varchild's War-Riders) or draws (Tresserhorn's Lord, Returned).
     action :: PlayerCostAction.PlayerCostAction,
     -- | CR 109.5 / 102.1: the players they come from, relative to the payer, or
-    -- the target a slot names (Tresserhorn's Lord, Returned).
+    -- the target a slot names (Tresserhorn's Lord, Returned), or the resolving
+    -- controller under the slot "you" (Decoy Gambit).
     players :: PlayerRef.PlayerRef,
     -- | One of them the payer chooses (Wall of Shards), or each of them
     -- (Reverent Silence; a named target, who is not chosen again).

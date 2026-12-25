@@ -2860,7 +2860,12 @@ jointOffer resolving source controller offer legal committed gate team = do
 -- payers (CR 101.4b). Affordability is of everything the
 -- payer has agreed to so far (CR 118.3), plus the life their teammates sharing
 -- a total have agreed to pay (CR 810.9b): the scenario "CR 810.9b Killing Wave
--- caps two teammates' payments at the team's life total" proves it.
+-- caps two teammates' payments at the team's life total" proves it. So are the
+-- cards the payers before them agreed to have someone draw (Cost.drawPart), CR
+-- 121.2b: data/scenarios/decoy-gambit proves it.
+--
+-- Unprinted: a loop's offers having different players draw, whose slot is read
+-- for the later member alone.
 --
 -- Each payer pays everything they agreed to as ONE payment (Cost.together), and
 -- every payer's is one event once all have chosen what they pay with
@@ -2929,7 +2934,13 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
               (p, (_, theirs)) <- Foldable.toList earlier
               Monad.guard (Foldable.elem p (Game.lifeSharers payer gs))
               fmap (Cost.lifePart . snd) (agreedIn theirs)
-            owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedIn entries) <> teammates))
+            drawn = do
+              (_, (_, theirs)) <- Foldable.toList earlier
+              (_, cost) <- agreedIn theirs
+              let part = Cost.drawPart cost
+              Monad.guard (not (Foldable.null (Cost.Type.components part)))
+              pure part
+            owed = fmap Cost.together (NonEmpty.nonEmpty (fmap snd (agreedIn entries) <> teammates <> drawn))
         agreed <- Common.payGateAgreed resolving source controller (offerOf member) (Seq.fromList told) payer gate slots owed options
         pure (entries |> (member, (fmap ((,) slots) agreed, Common.nothingAnnounced)))
       -- One payer's offers all answered, then paid as one payment. A failed one
@@ -2945,7 +2956,12 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
                   -- them all (Cost.pickedBy).
                   let slots = Map.unionsWith Set.union (fmap fst (NonEmpty.toList agreed))
                       cost = Cost.together (fmap snd agreed)
-                  (bound, answers) <- payGateCost runSubgame moment slots (Common.gateSubject resolving gate gs) payer source cost
+                  -- One that only has someone draw is made once every payer has
+                  -- chosen, so the drawer isn't asked before then (payRehearsed).
+                  (bound, answers) <-
+                    if Cost.onlyDraws cost
+                      then pure (Just Map.empty, [])
+                      else payGateCost runSubgame moment slots (Common.gateSubject resolving gate gs) payer source cost
                   let attempts = tried |> (slots, cost, answers)
                   Common.payAgain failed (slots, NonEmpty.toList (fmap snd agreed), answers) bound (\paid -> ((attempts, paid), entries)) (attempt attempts)
          in attempt Seq.empty Set.empty >>= choosing earlier payer
@@ -3011,6 +3027,13 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
 -- last attempt is replayed up to its window's close, and its earlier, failed
 -- ones whole, in APNAP order, before any payment is made.
 --
+-- Payments that only have someone draw (Cost.onlyDraws) are no such event: cards
+-- are drawn one at a time (CR 121.2), so they are made in turn, once every
+-- payer has chosen, each on the board the one before left (Decoy Gambit's ruling
+-- of 2020-04-17). The scenarios
+-- cr-101-4-you-draw-only-once-every-opponent-has-chosen and
+-- cr-121-2-each-draw-for-an-opponent-is-its-own-event prove it.
+--
 -- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone,
 -- Whirlwind Denial's ruling (2020-01-24), "then pays that amount. Then each
 -- other opponent in turn order does the same", read for every such loop:
@@ -3041,7 +3064,11 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
               pure (payer, plan, Replay.replaying unused settle)
         board <- State.get
         let paying = Foldable.length (Seq.filter (Maybe.isJust . snd . fst . snd) rehearsed)
-            asOne = if Maybe.isJust joined || paying > (if looped then 0 else 1 :: Int) then Event.simultaneously . Event.asPartOf board DestructionCause.ByEffect else id
+            drawing = Foldable.all (\(_, ((attempts, _), _)) -> Foldable.all (\(_, cost, _) -> Cost.onlyDraws cost) attempts) rehearsed
+            asOne
+              | drawing && Maybe.isNothing joined = id
+              | Maybe.isJust joined || paying > (if looped then 0 else 1 :: Int) = Event.simultaneously . Event.asPartOf board DestructionCause.ByEffect
+              | otherwise = id
         asOne $ do
           made <- Traversable.for settles $ \(payer, ((attempts, paid), x), settle) -> do
             replayed <- settle
