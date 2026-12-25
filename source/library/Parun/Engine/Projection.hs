@@ -5481,6 +5481,7 @@ traitReads trait = case trait of
   Trait.CreatureType -> Set.singleton Subtypes
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
+  Trait.CardTypeSet -> Set.singleton Types
   -- Measure.ManaValue's reading, and for its reason.
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and a regression fence for its reason.

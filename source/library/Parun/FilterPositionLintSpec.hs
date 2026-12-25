@@ -2095,6 +2095,7 @@ pooledAtom atom = case atom of
           Trait.ManaValue -> True
           Trait.Owner -> False
           Trait.Sector -> False
+          Trait.CardTypeSet -> False
           Trait.LandType -> False
           Trait.Attacked -> False
      in framedPool && pooledTrait
