@@ -1,0 +1,533 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Swamp",
+            "label": "swamp",
+            "ready": true
+          },
+          {
+            "attached": "swamp",
+            "card": "Discreet Retreat",
+            "label": "retreat"
+          },
+          {
+            "card": "Swamp",
+            "label": "s2",
+            "ready": true
+          },
+          {
+            "card": "Swamp",
+            "label": "s3",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Bane Alley Blackguard",
+            "label": "rogue1"
+          },
+          {
+            "card": "Bane Alley Blackguard",
+            "label": "rogue2"
+          },
+          {
+            "card": "Walking Corpse",
+            "label": "zombie"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "Discreet Retreat's enchanted land adds two mana for outlaws only, and only the first outlaw spell each turn draws a card and loses 1 life",
+  "timeline": [
+    {
+      "player": "alice",
+      "refuse": {
+        "Cast": {
+          "mana": [
+            "$swamp",
+            null
+          ],
+          "object": "$zombie",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": {
+                  "activations": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  },
+                  "casts": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  }
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              },
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": {
+                  "activations": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  },
+                  "casts": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  }
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "ReverseManaAbilities",
+          "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$swamp",
+            null
+          ],
+          "object": "$rogue1",
+          "yields": [
+            [
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": {
+                  "activations": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  },
+                  "casts": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  }
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              },
+              {
+                "manaType": {
+                  "type": "Colored",
+                  "value": "Black"
+                },
+                "restriction": {
+                  "activations": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  },
+                  "casts": {
+                    "type": "Or",
+                    "value": [
+                      {
+                        "type": "HasSubtype",
+                        "value": "Assassin"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Mercenary"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Pirate"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Rogue"
+                      },
+                      {
+                        "type": "HasSubtype",
+                        "value": "Warlock"
+                      }
+                    ]
+                  }
+                },
+                "retention": "Ordinary",
+                "rider": null,
+                "sourceChoices": null,
+                "tags": [
+                  {
+                    "Supertype": "Basic"
+                  },
+                  {
+                    "CardType": "Land"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Cast": {
+          "mana": [
+            "$s2",
+            "$s3"
+          ],
+          "object": "$rogue2"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": "Pass",
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Life": {
+          "life": 19,
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "check": {
+        "Count": {
+          "card": "Bane Alley Blackguard",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
