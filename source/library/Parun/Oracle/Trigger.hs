@@ -559,12 +559,13 @@ namedPlayers name ref = case ref of
 
 -- | The slots Parun.Engine.Binding binds a trigger event's objects and players
 -- to, which this layer cannot import.
-becameSlot, thatPlayer, thatAttacker, thatBlocker, departedPermanent, combatDamager, attackingPlayer, attackingCreature, castSpell :: SlotName.SlotName
+becameSlot, thatPlayer, thatAttacker, thatBlocker, departedPermanent, tappedPermanent, combatDamager, attackingPlayer, attackingCreature, castSpell :: SlotName.SlotName
 becameSlot = Target.becameSlot
 thatPlayer = SlotName.MkSlotName (Text.pack "thatPlayer")
 thatAttacker = SlotName.MkSlotName (Text.pack "thatAttacker")
 thatBlocker = SlotName.MkSlotName (Text.pack "thatBlocker")
 departedPermanent = SlotName.MkSlotName (Text.pack "thatDepartedPermanent")
+tappedPermanent = SlotName.MkSlotName (Text.pack "thatTappedPermanent")
 combatDamager = SlotName.MkSlotName (Text.pack "thatDamager")
 attackingPlayer = SlotName.MkSlotName (Text.pack "thatAttackingPlayer")
 attackingCreature = SlotName.MkSlotName (Text.pack "thatAttackingCreature")

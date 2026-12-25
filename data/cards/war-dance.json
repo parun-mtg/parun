@@ -27,17 +27,29 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "ObjectCounters",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "type": "Named",
-                                  "value": "verse"
+                                  "quantity": {
+                                    "type": "ObjectCounters",
+                                    "value": {
+                                      "type": "Named",
+                                      "value": "verse"
+                                    }
+                                  },
+                                  "slot": "self"
                                 }
                               },
                               "toughness": {
-                                "type": "ObjectCounters",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "type": "Named",
-                                  "value": "verse"
+                                  "quantity": {
+                                    "type": "ObjectCounters",
+                                    "value": {
+                                      "type": "Named",
+                                      "value": "verse"
+                                    }
+                                  },
+                                  "slot": "self"
                                 }
                               }
                             }

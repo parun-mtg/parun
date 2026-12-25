@@ -96,6 +96,18 @@ speakingOf slot g =
           Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render g (entered s) a)
         }
 
+-- | Words in which nothing but the source has been named, so that "another" and
+-- "it" are of the source.
+sourceAlone :: Grammar a -> Grammar a
+sourceAlone g =
+  let entered s = s {Scope.antecedent = filter (== Target.selfSlot) (Scope.antecedent s)}
+      left s after = after {Scope.antecedent = Scope.antecedent s}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, left s after, rest)) (Grammar.parse g (entered s) t),
+          Grammar.render = \s a -> fmap (fmap (left s)) (Grammar.render g (entered s) a)
+        }
+
 -- | Words after which the scope is changed as given.
 noting :: (a -> Scope.Scope -> Scope.Scope) -> Grammar a -> Grammar a
 noting named g =
@@ -493,6 +505,7 @@ subject number = case number of
 damaged :: Grammar ObjectRef.ObjectRef
 damaged =
   let players relation = ObjectRef.Players (PlayersWho.MkPlayersWho (PlayerRef.Relative relation) Nothing Nothing)
+      among = Grammar.embed (\p -> ObjectRef.Players (PlayersWho.MkPlayersWho p Nothing Nothing)) (\r -> case r of ObjectRef.Players who -> Just (PlayersWho.players who); _ -> Nothing)
    in Grammar.choice
         [ inSlot targetDamaged,
           inSlot (Grammar.choice [targetPlayer, pronoun "it", that, targetPermanent Oracle.Filter.Singular, thatPlayer, defender]),
@@ -503,10 +516,25 @@ damaged =
           eachAlso,
           noting (\_ s -> s {Scope.whom = Just (PlayerRef.Relative PlayerRelation.Opponent)}) (Grammar.exactly "each opponent" (players PlayerRelation.Opponent)),
           Grammar.exactly "each player" (players PlayerRelation.AnyPlayer),
+          among otherPlayers,
+          among otherOpponents,
           Grammar.exactly "you" (ObjectRef.InSlot Target.youSlot),
           inSlot (Grammar.exactly self Target.selfSlot),
           every "each " Oracle.Filter.Singular
         ]
+
+-- | "Each other player": other than the one named last, or than you.
+otherPlayers :: Grammar PlayerRef.PlayerRef
+otherPlayers = besidesPerson "each other player" (maybe (PlayerRef.Relative PlayerRelation.AnotherPlayer) PlayerRef.EachPlayerExcept)
+
+-- | "Each other opponent", likewise. You are no opponent of yours.
+otherOpponents :: Grammar PlayerRef.PlayerRef
+otherOpponents = Grammar.admitting (\s _ -> Maybe.isJust (Scope.person s)) (besidesPerson "each other opponent" (maybe (PlayerRef.Relative PlayerRelation.Opponent) PlayerRef.EachOpponentExcept))
+
+besidesPerson :: String -> (Maybe SlotName.SlotName -> PlayerRef.PlayerRef) -> Grammar PlayerRef.PlayerRef
+besidesPerson literal make =
+  let named s = Grammar.exactly literal (make (Scope.person s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.starting [literal], Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s p -> Grammar.render (named s) s p}
 
 -- | "Each opponent and each creature and planeswalker they control".
 theirs :: Grammar [ObjectRef.ObjectRef]
@@ -683,7 +711,12 @@ player =
       holder,
       whomever,
       choosing,
-      Grammar.heard (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
-      Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
-      Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer)
+      -- "They" after these are not whoever was named before.
+      noting (\_ s -> s {Scope.person = Nothing}) $
+        Grammar.choice
+          [ Grammar.heard (Grammar.exactly "each of your opponents" (PlayerRef.Relative PlayerRelation.Opponent)),
+            Grammar.exactly "each opponent" (PlayerRef.Relative PlayerRelation.Opponent),
+            Grammar.exactly "each player" (PlayerRef.Relative PlayerRelation.AnyPlayer),
+            otherPlayers
+          ]
     ]

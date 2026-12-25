@@ -115,10 +115,14 @@ data Scope = MkScope
     -- triggered.
     much :: Maybe Quantity.Quantity,
     -- | The cards looked at last.
-    pile :: Maybe Pile
+    pile :: Maybe Pile,
+    -- | The words voted for, each a slot holding its votes (CR 701.38a).
+    ballot :: [SlotName.SlotName],
+    -- | The cards "revealed this way".
+    shown :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing}

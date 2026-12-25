@@ -175,35 +175,29 @@
                             "type": "ModifyPowerToughness",
                             "value": {
                               "power": {
-                                "type": "NonNegative",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "type": "AgainstSlot",
-                                  "value": {
-                                    "quantity": {
-                                      "type": "ObjectCounters",
-                                      "value": {
-                                        "type": "Named",
-                                        "value": "quest"
-                                      }
-                                    },
-                                    "slot": "self"
-                                  }
+                                  "quantity": {
+                                    "type": "ObjectCounters",
+                                    "value": {
+                                      "type": "Named",
+                                      "value": "quest"
+                                    }
+                                  },
+                                  "slot": "self"
                                 }
                               },
                               "toughness": {
-                                "type": "NonNegative",
+                                "type": "AgainstSlot",
                                 "value": {
-                                  "type": "AgainstSlot",
-                                  "value": {
-                                    "quantity": {
-                                      "type": "ObjectCounters",
-                                      "value": {
-                                        "type": "Named",
-                                        "value": "quest"
-                                      }
-                                    },
-                                    "slot": "self"
-                                  }
+                                  "quantity": {
+                                    "type": "ObjectCounters",
+                                    "value": {
+                                      "type": "Named",
+                                      "value": "quest"
+                                    }
+                                  },
+                                  "slot": "self"
                                 }
                               }
                             }

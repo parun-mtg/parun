@@ -134,25 +134,15 @@
                             "value": "thatPlayer"
                           },
                           "quantity": {
-                            "type": "Count",
+                            "type": "AgainstSlot",
                             "value": {
-                              "aggregation": {
-                                "type": "Total",
+                              "quantity": {
+                                "type": "ObjectCounters",
                                 "value": {
-                                  "type": "ObjectCounters",
-                                  "value": {
-                                    "type": "PlusOnePlusOne"
-                                  }
+                                  "type": "PlusOnePlusOne"
                                 }
                               },
-                              "filter": {
-                                "type": "And",
-                                "value": []
-                              },
-                              "scope": {
-                                "type": "OverBound",
-                                "value": "self"
-                              }
+                              "slot": "self"
                             }
                           }
                         }

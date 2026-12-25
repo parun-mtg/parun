@@ -103,7 +103,7 @@ slotted value =
       every = within value
       slotOf v = do
         t <- tagOf v
-        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone"])
+        Monad.guard (Foldable.elem t ["LookAt", "Reveal", "MoveToZone", "Create", "CreateCopy"])
         slot <- fields v >>= lookup "value" >>= fields >>= lookup "slot"
         Monad.guard (Foldable.notElem slot (fmap (Value.string . Text.unpack . SlotName.unwrap) [Target.selfSlot, Target.becameSlot, Target.youSlot, Target.xSlot]))
         Just (t, slot)
@@ -199,22 +199,32 @@ settled ps =
         -- What the source is attached to (CR 303.4m), by either name.
         (Just "Attached", Nothing) -> tagged "Matching" hosted
         (Just "Relative", Just v) | v == Value.string "You" -> tagged "InSlot" (Value.string "you")
+        (Just "EachPlayerExcept", Just v) | v == Value.string "you" -> tagged "Relative" (Value.string "AnotherPlayer")
+        -- Text that names one player there names every one the slot holds.
+        (Just "PlayerSacrifices", Just v) | Just fs <- fields v, Just who <- lookup "players" fs, tagOf who == Just "InSlot", who /= tagged "InSlot" (Value.string "you") -> tagged "PlayerSacrifices" (object (fmap (\(k, x) -> if k == "players" then (k, object (("type", Value.string "EachInSlot") : filter ((/= "type") . fst) (Foldable.concat (fields x)))) else (k, x)) fs))
         (Just "EachMatching", Just v) | v == source -> tagged "InSlot" (Value.string "self")
         (Just "Matching", Just v) | v == source -> tag "Self"
         -- The total over the one object a slot holds is that object's.
         (Just "Count", Just v)
           | Just fs <- fields v,
             Just measure <- lookup "aggregation" fs >>= fields >>= lookup "value",
-            tagOf measure == Just "Measure",
+            Foldable.elem (tagOf measure) (fmap Just ownNumbers),
             lookup "aggregation" fs == Just (tagged "Total" measure),
             Just slot <- lookup "scope" fs >>= fields >>= lookup "value",
             lookup "scope" fs == Just (tagged "OverBound" slot),
             lookup "filter" fs == Just (tagged "IsBound" slot) ->
               tagged "AgainstSlot" (object [("quantity", measure), ("slot", slot)])
+        -- No token leaves a graveyard (CR 111.8).
+        (Just "LeavesZone", Just v)
+          | Just fs <- fields v,
+            lookup "from" fs == Just (Value.string "Graveyard"),
+            Just f <- lookup "card" fs >>= fields >>= lookup "value" ->
+              let cards = maybe (if f == tagged "Not" (tag "IsToken") then [] else [f]) (filter (/= tagged "Not" (tag "IsToken"))) (members "And" f)
+               in tagged "LeavesZone" (object (("card", tagged "Matching" (settled [("type", Value.string "And"), ("value", Value.array cards)])) : filter ((/= "card") . fst) fs))
         -- One player a slot holds is that player.
         (Just "Players", Just v) | Just [("players", one)] <- fields v, tagOf one == Just "InSlot" -> one
         -- What an instruction's source measures is read against the source.
-        (Just t, Just v) | Foldable.elem t ["Draw", "DealDamage", "GainLife", "LoseLife"], v /= sourced v -> tagged t (sourced v)
+        (Just t, Just v) | Foldable.elem t ["Draw", "DealDamage", "GainLife", "LoseLife", "Create", "AddMana", "Mill", "BindAmount", "PutCounters"], v /= sourced v -> tagged t (sourced v)
         (Just "RemoveCounters", Just v)
           | Just fs <- fields v,
             lookup "whichPermanent" fs == Just source,
@@ -237,12 +247,16 @@ conjoined vs = case vs of
   [] -> Nothing
   _ -> Just (settled [("type", Value.string "And"), ("value", Value.array vs)])
 
--- | A value with a measure of the source's own written bare.
+-- | The numbers read off an object.
+ownNumbers :: [String]
+ownNumbers = ["Measure", "ObjectCounters"]
+
+-- | A value with a number of the source's own written bare.
 sourced :: Value.Value -> Value.Value
 sourced v = case v of
   Value.Array (Array.MkArray vs) -> Value.array (fmap sourced vs)
   Value.Object (Object.MkObject ps) -> case (tagOf v, fields v >>= lookup "value" >>= fields) of
-    (Just "AgainstSlot", Just fs) | lookup "slot" fs == Just (Value.string "self"), Just q <- lookup "quantity" fs, tagOf q == Just "Measure" -> q
+    (Just "AgainstSlot", Just fs) | lookup "slot" fs == Just (Value.string "self"), Just q <- lookup "quantity" fs, Foldable.elem (tagOf q) (fmap Just ownNumbers) -> q
     _ -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (sourced x)) ps))
   _ -> v
 

@@ -13,6 +13,7 @@ import qualified Data.Set as Set
 import qualified Data.Text as Text
 import qualified Parun.Extra.Text as Text.Extra
 import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Syntax.Cost as Cost
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Reference as Reference
@@ -22,6 +23,7 @@ import qualified Parun.Oracle.Trigger as Trigger
 import qualified Parun.Types.AgainstSlot as AgainstSlot
 import qualified Parun.Types.Aggregation as Aggregation
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Count as Count
 import qualified Parun.Types.Devotion as Devotion
@@ -32,6 +34,8 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.KeywordFamily as KeywordFamily
+import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.LifeTally as LifeTally
 import qualified Parun.Types.Measure as Measure
 import qualified Parun.Types.MovedBetween as MovedBetween
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -186,9 +190,34 @@ counting number =
           -- CR 700.4.
           counted (Grammar.embed dying (Just . Count.filter) (Grammar.after (dead number) " that died this turn")),
           -- CR 700.8a.
+          -- CR 102.2.
+          Grammar.exactly (plural "opponent" "opponents" <> " you have") (Quantity.Count Count.MkCount {Count.scope = Scope.Type.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent), Count.filter = Filter.And [], Count.aggregation = Aggregation.Members}),
+          voted (plural " vote" " votes"),
+          counters (plural " counter on " " counters on "),
+          counted (shown number),
           Grammar.exactly (plural "creature" "creatures" <> " in your party") (Quantity.PartySize Reference.you),
           Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
         ]
+
+-- | "Charge counter on ~", "+1/+1 counters on it" (CR 122.1), the source's.
+counters :: String -> Grammar Quantity.Quantity
+counters noun =
+  let itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
+   in Grammar.partial (Just . Quantity.ObjectCounters . fst) (\q -> case q of Quantity.ObjectCounters k -> Just (k, ()); _ -> Nothing) (Grammar.both (Grammar.after Cost.counterKind noun) itself)
+
+-- | "Nonland card revealed this way" (CR 701.20a).
+shown :: Oracle.Filter.Number -> Grammar Count
+shown number =
+  let among slot = Grammar.embed (\f -> Count.MkCount {Count.scope = Scope.Type.OverBound BoundReading.AsBound slot, Count.filter = f, Count.aggregation = Aggregation.Members}) (Just . Count.filter) (Grammar.after (Noun.filtered (Noun.phrase Noun.Card number)) " revealed this way")
+      named s = Grammar.choice (foldMap (pure . among) (Scope.shown s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (named s) s t, Grammar.render = \s c -> Grammar.render (named s) s c}
+
+-- | "Feather vote", one of the words voted for (CR 701.38a).
+voted :: String -> Grammar Quantity.Quantity
+voted noun =
+  let word_ slot = Grammar.exactly (Text.unpack (SlotName.unwrap slot) <> noun) (Quantity.InSlot slot)
+      among s = Grammar.choice (fmap word_ (Scope.ballot s))
+   in Grammar.MkGrammar {Grammar.opens = Grammar.anything, Grammar.parse = \s t -> Grammar.parse (among s) s t, Grammar.render = \s q -> Grammar.render (among s) s q}
 
 -- | The permanents of a description that died this turn (CR 700.4, CR 608.2i).
 dying :: Noun.Conjunct -> Count
@@ -222,6 +251,7 @@ amount =
           characteristic,
           aggregated Aggregation.Greatest (\a -> case a of Aggregation.Greatest q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the greatest " (Grammar.after measure " among ")) many),
           aggregated Aggregation.Total (\a -> case a of Aggregation.Total q -> Just q; _ -> Nothing) (Grammar.both (Grammar.before "the total " (Grammar.after measure " of ")) many),
+          Grammar.exactly "the amount of life you gained this turn" (Quantity.LifeChanged (LifeTally.MkLifeTally Reference.you LifeDirection.Gained WhichTurn.ThisTurn)),
           Grammar.before "your devotion to " devoted
         ]
 
@@ -264,12 +294,14 @@ sourced q = case q of
 unsourced :: Quantity.Quantity -> Quantity.Quantity
 unsourced q = case q of
   Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.Measure _)) | slot == Target.selfSlot -> inner
+  Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot inner@(Quantity.ObjectCounters _)) | slot == Target.selfSlot -> inner
   _ -> q
 
 -- | A change to power or toughness, which a power below zero does not turn
 -- around (CR 107.1b).
 floored :: Quantity.Quantity -> Quantity.Quantity
 floored q = case sourced q of
+  n@(Quantity.ObjectCounters _) -> Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot Target.selfSlot n)
   Quantity.Arithmetic (Arithmetic.Negate n) -> Quantity.Arithmetic (Arithmetic.Negate (floored n))
   n@(Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot _ (Quantity.Measure m))) | signed m -> Quantity.Arithmetic (Arithmetic.NonNegative n)
   n@(Quantity.Count c)

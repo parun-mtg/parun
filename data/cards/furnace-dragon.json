@@ -59,7 +59,7 @@
           "intervening": {
             "type": "Compares",
             "value": {
-              "comparison": "Exactly",
+              "comparison": "AtLeast",
               "measured": {
                 "type": "WasCastFrom",
                 "value": {

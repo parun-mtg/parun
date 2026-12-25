@@ -1,1 +1,0 @@
-Binds the size of the party once for both of its amounts, where the text is read as counting it for each. Nothing between the two changes it.
