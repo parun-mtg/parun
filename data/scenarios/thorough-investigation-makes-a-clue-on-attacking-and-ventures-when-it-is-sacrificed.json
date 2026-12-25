@@ -91,6 +91,20 @@
       "turn": 1
     },
     {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of Thorough Investigation",
+            "ability of Clue Token"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PostcombatMain",
+      "turn": 1
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "PostcombatMain",
