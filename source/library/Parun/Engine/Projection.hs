@@ -2457,13 +2457,13 @@ armedDelayedAbility resolving source arm gs =
 
 -- CR 113.7a / 613.1f: `effect` with each delayed ability it arms by name
 -- carried instead (Game.carriedDelayedAbility): the one the name means to
--- the ability named `reader` of `source` (Binding.delayedAsRead). For an
+-- the ability named `reader` among `delayed` (Binding.delayedAsRead). For an
 -- ability CR 605.3b gives no object to freeze its declarations on
--- (frozenDelayed). A name the source's declarations miss is left to
--- armedDelayedAbility's fallbacks.
-carryingDelayed :: Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-carryingDelayed reader source gs =
-  let declared = Binding.delayedAsRead reader (delayedSnapshotOf source gs)
+-- (frozenDelayed), and one whose text outlives the declarations it read. A name
+-- `delayed` misses is left to armedDelayedAbility's fallbacks.
+carryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+carryingDelayed reader delayed =
+  let declared = Binding.delayedAsRead reader delayed
       carry effect = case effect of
         Effect.ArmDelayedTrigger arm
           | Maybe.isNothing (ArmDelayedTrigger.ability arm),

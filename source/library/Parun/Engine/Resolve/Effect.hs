@@ -2353,7 +2353,7 @@ performTriggeredManaAbility runSubgame pending = case PendingTrigger.source pend
     -- ArmDelayedTrigger, 2026-11-13, finds only Kari Zev, Crew of Two's
     -- attack trigger, no mana ability; a Mana Flare that drew at the next
     -- upkeep would refute it.
-    let carrying = Projection.carryingDelayed (TriggeredAbility.name (PendingTrigger.ability pending)) source gs
+    let carrying = Projection.carryingDelayed (TriggeredAbility.name (PendingTrigger.ability pending)) (Projection.delayedSnapshotOf source gs)
         -- CR 608.2c / 603.5: each clause's printed "if" and "may", the way
         -- Resolve.gateHolds and Resolve.exercises ask them of a stack object.
         -- Snowfall's "may add an additional {U}" and "If that Island is snow"
@@ -2440,7 +2440,7 @@ performManaAbilityEffects runSubgame source reader controller bound effects = do
           ]
       )
       bound
-      (fmap (Projection.carryingDelayed reader source gs) effects)
+      (fmap (Projection.carryingDelayed reader (Projection.delayedSnapshotOf source gs)) effects)
 
 -- CR 608.2c: run instructions that have no stack object in printed order, with
 -- `holder` both resolving and source (CR 113.7), carrying what each one binds

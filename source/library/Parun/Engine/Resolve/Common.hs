@@ -4368,6 +4368,33 @@ resolvingKeyword resolving gs = case thisAbilitySource resolving gs of
 thisAbilitySource :: ObjectId.ObjectId -> GameState.GameState -> Maybe Source.Source
 thisAbilitySource resolving gs = fmap Object.source (Game.lookupObject resolving gs)
 
+-- CR 113.2c / 707.9a: `armed`, a delayed ability `resolving` creates, with "this
+-- ability" in its copy exceptions settled as the ability that creates it: the
+-- printed paragraph is one ability, and the delayed one (CR 603.12's "when you
+-- do") is no ability of the object. The settled ability's arms carry their text,
+-- since the copy's own declarations no longer hold the names. A spell is no
+-- ability to name, so its delayed ability is left as it is. The scenarios
+-- aurora-shifter-copies-again-with-the-ability-it-kept and, for the carried
+-- text, a-clone-of-aurora-shifter-s-copy-pays-and-copies-too prove it.
+--
+-- An activated armer is a regression fence: Aurora Shifter is the one printing
+-- whose delayed ability says "this ability" of a copy (MTGJSON 2026-12-24).
+settlingThisAbility :: ObjectId.ObjectId -> GameState.GameState -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+settlingThisAbility resolving gs armed =
+  let carried source = case source of
+        Source.OfTrigger t ->
+          let ability = TriggeredAbilitySource.ability t
+           in Source.OfTrigger t {TriggeredAbilitySource.ability = ability {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name ability) (TriggeredAbilitySource.delayed t) (TriggeredAbility.modal ability)}}
+        Source.OfAbility a ->
+          let ability = ActivatedAbilitySource.ability a
+           in Source.OfAbility a {ActivatedAbilitySource.ability = ability {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name ability) (ActivatedAbilitySource.delayed a) (ActivatedAbility.modal ability)}}
+        _ -> source
+      settledException exception = case exception of
+        CopyException.GainThisAbility -> maybe exception CopyException.GainAbility (thisAbilitySource resolving gs >>= Projection.thisAbility . carried)
+        _ -> exception
+      settled = Identity.runIdentity . Children.effectChildren Children.effectLeaves {Children.onEffect = Identity.Identity . settled, Children.onCopyException = const (Identity.Identity . settledException)}
+   in armed {TriggeredAbility.modal = Identity.runIdentity (Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . settled} (TriggeredAbility.modal armed))}
+
 -- The name a conjure's candidate answers to, which is what Prompt.RandomCard
 -- and Prompt.ChooseConjuredCard offer and what their answer is matched back
 -- against. The FRONT face's (CR 712.6a): no printed spellbook holds a card with
@@ -5562,8 +5589,9 @@ expandGrant legal resolving controller source gs modification = case modificatio
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics source gs) (Binding.placedSourceCopyOf (Slots.slotBindings resolving gs)))
         printedAbove keyword = Set.member keyword above
-        activatedCarrying a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) source gs (ActivatedAbility.modal a)}
-        triggeredCarrying t = t {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name t) source gs (TriggeredAbility.modal t)}
+        activatedCarrying a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) declared (ActivatedAbility.modal a)}
+        declared = Projection.delayedSnapshotOf source gs
+        triggeredCarrying t = t {TriggeredAbility.modal = modalCarryingDelayed (TriggeredAbility.name t) declared (TriggeredAbility.modal t)}
         granted keyword count
           | Keyword.familyOf keyword == Just KeywordFamily.Backup = []
           | printedAbove keyword = []
@@ -5585,7 +5613,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
               LentCards.Bound -> (Slots.matchingFromAmong legal resolving controller source gs among (Set.toAscList (Slots.effectTargetObjects (Binding.recipientsBySlot legal (Slots.slotBindings resolving gs)))), \oid -> Projection.lenderWithLastKnown (Game.castCardOf oid gs) gs)
               _ -> (Slots.battlefieldMatching legal resolving controller source gs among, \oid -> Projection.project oid gs)
             named a = a {ActivatedAbility.name = Just (Binding.acquiredFrom resolving (ActivatedAbility.name a)), ActivatedAbility.restrictions = ActivatedAbility.restrictions a <> extra}
-            withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) oid gs (ActivatedAbility.modal a)}
+            withDelayed oid a = a {ActivatedAbility.modal = modalCarryingDelayed (ActivatedAbility.name a) (Projection.delayedSnapshotOf oid gs) (ActivatedAbility.modal a)}
             lent oid =
               let pc = lenderOf oid
                   abilities = filter (Projection.lendsKind only loyalty) (Projection.intrinsicManaAbilitiesOf pc <> PC.activatedAbilities pc)
@@ -5602,9 +5630,9 @@ keywordsNamed designator gs =
   filter (Keyword.designates designator) . Set.toAscList . foldMap (\oid -> Map.keysSet (PC.keywords (Projection.projectWithLastKnown Map.empty oid gs)))
 
 -- CR 603.7 / 613.1f: `modal` with each delayed ability it arms by name carried
--- as the ability named `reader` of `source` means it (Projection.carryingDelayed).
-modalCarryingDelayed :: Maybe AbilityName.AbilityName -> ObjectId.ObjectId -> GameState.GameState -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
-modalCarryingDelayed reader source gs = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . Projection.carryingDelayed reader source gs}
+-- as the ability named `reader` among `delayed` means it (Projection.carryingDelayed).
+modalCarryingDelayed :: Maybe AbilityName.AbilityName -> Map.Map AbilityName.AbilityName (TriggeredAbility.TriggeredAbility Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Modal.Type.Modal Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
+modalCarryingDelayed reader delayed = Identity.runIdentity . Children.modalChildren Children.modalLeaves {Children.modalEffect = Identity.Identity . Projection.carryingDelayed reader delayed}
 
 -- CR 614.12: the other permanents that entered in the same event as `oid` (CR
 -- 608.2f's group, which an Event.simultaneously bracket shares) -- not yet on the

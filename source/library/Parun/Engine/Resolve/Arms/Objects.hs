@@ -1419,8 +1419,11 @@ armDelayedTrigger resolving source controller legal arm@(ArmDelayedTrigger.MkArm
           let (kind, holders) = case boon of
                 Nothing -> (DelayedKind.Ordinary, Just controller)
                 Just ref -> (DelayedKind.OneTimeBoon, Common.oneSeat legal resolving source controller gs ref)
+              -- CR 113.2c / 707.9a: "this ability" is the one resolving, in what
+              -- the entry can arm by name too, a regression fence.
+              settling = Common.settlingThisAbility resolving gs
            in Foldable.for_ holders $ \holder ->
-                State.put (Event.armDelayed kind ability declared source (Game.readingAcquisition resolving source gs source) (Just resolving) holder captured (Event.armOnset (Common.oneSeat legal resolving source controller gs) source controller gs onset) (duration >>= \d -> Expiry.arm (Just resolving) legal controller source d gs) gs)
+                State.put (Event.armDelayed kind (settling ability) (fmap settling declared) source (Game.readingAcquisition resolving source gs source) (Just resolving) holder captured (Event.armOnset (Common.oneSeat legal resolving source controller gs) source controller gs onset) (duration >>= \d -> Expiry.arm (Just resolving) legal controller source d gs) gs)
 
 replace :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Replace.Replace Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Game.Type.Game ()
 replace resolving source controller legal (Replace.MkReplace duration uses origin condition re) =
