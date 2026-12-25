@@ -67,7 +67,7 @@
                             "value": "nextSpell"
                           },
                           "effect": {
-                            "type": "NextSpell",
+                            "type": "SpellsYouCast",
                             "value": {
                               "matching": {
                                 "type": "And",

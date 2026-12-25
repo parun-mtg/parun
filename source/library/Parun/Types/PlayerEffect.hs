@@ -167,11 +167,11 @@ data PlayerEffect
     -- abilities on the stack controlled by the players this effect's scope names
     -- can't be countered by the matching counterers.
     CantBeCountered CounterProhibition.CounterProhibition
-  | -- | CR 611.2a / 611.2f / Theorist's Proxy, Wand of the Worldsoul: the next
-    -- matching spell this player casts uses it up, has these keywords from CR
-    -- 601.2a on (Parun.Types.Object.castGrants), and becomes "that spell" to the
-    -- rows its source installed beside it (Parun.Engine.Cast.bindUser).
-    NextSpell (Filter.Filter Keyword.Keyword) [Keyword.Keyword]
+  | -- | CR 611.2a / 611.2f / Yidris, Maelstrom Wielder, Wand of the Worldsoul,
+    -- Theorist's Proxy: a matching spell this player casts has these keywords
+    -- from CR 601.2a on (Parun.Types.Object.castGrants); under
+    -- Duration.UntilUsed, the next one alone, which uses the row up.
+    SpellsYouCast (Filter.Filter Keyword.Keyword) [Keyword.Keyword]
   | -- | CR 701.46a / 609.4 / Biomancer's Familiar: a matching permanent adapts
     -- as though it had no +1\/+1 counters on it.
     AdaptIgnoringCounters (Filter.Filter Keyword.Keyword)
