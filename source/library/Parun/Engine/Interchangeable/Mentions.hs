@@ -1483,7 +1483,7 @@ quantityNames asking x =
         Quantity.Convokers -> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
         Quantity.AttackersDeclaredThisTurn _ -> history asking HistoryRead.Attacks
         Quantity.AttackersDeclaredThisCombat -> status asking
-        Quantity.AttackersInTheirLastTurn _ -> history asking HistoryRead.Attacks
+        Quantity.AttackersInTheirLastTurn _ _ -> history asking HistoryRead.Attacks
         -- Draws and land plays from anywhere read player-keyed tallies naming no
         -- object (TurnRegisters.drawsThisTurn, PastTurn.draws,
         -- GameState.landsPlayed), so no

@@ -231,7 +231,7 @@ codec =
       Arm.payload "AttackersDeclaredThisTurn" PlayerRef.codec Quantity.AttackersDeclaredThisTurn (\x -> case x of Quantity.AttackersDeclaredThisTurn y -> Just y; _ -> Nothing),
       Arm.nullary "AttackersDeclaredThisCombat" Quantity.AttackersDeclaredThisCombat,
       Arm.payload "DeclaredDuring" declaredDuringCodec (\(during, declarations, ref) -> Quantity.DeclaredDuring during declarations ref) (\x -> case x of Quantity.DeclaredDuring during declarations ref -> Just (during, declarations, ref); _ -> Nothing),
-      Arm.payload "AttackersInTheirLastTurn" PlayerRef.codec Quantity.AttackersInTheirLastTurn (\x -> case x of Quantity.AttackersInTheirLastTurn y -> Just y; _ -> Nothing),
+      Arm.payload "AttackersInTheirLastTurn" attackersInTheirLastTurnCodec (uncurry Quantity.AttackersInTheirLastTurn) (\x -> case x of Quantity.AttackersInTheirLastTurn attackers attacked -> Just (attackers, attacked); _ -> Nothing),
       -- The tally is the tag, as ControlGained's window is: CR 603.1b's bending
       -- verbs, CR 700.17's dilemmas, CR 700.13's crimes and
       -- CR 305.2a's land plays, with only a PlayerRef on the wire
@@ -347,6 +347,15 @@ declaredDuringCodec =
       <$> Fields.required "during" AttackedDuring.codec (\(during, _, _) -> during)
       <*> Fields.required "parts" (Common.set CombatPart.codec) (\(_, parts, _) -> parts)
       <*> Fields.required "player" PlayerRef.codec (\(_, _, ref) -> ref)
+
+-- Quantity.AttackersInTheirLastTurn's payload: which players are asked about,
+-- and whom they attacked.
+attackersInTheirLastTurnCodec :: Codec.Codec (PlayerRefType.PlayerRef, PlayerRefType.PlayerRef)
+attackersInTheirLastTurnCodec =
+  Fields.object $
+    (,)
+      <$> Fields.required "attackers" PlayerRef.codec fst
+      <*> Fields.required "attacked" PlayerRef.codec snd
 
 -- TurnTally.CardsDiscarded's payload: any discard of any card this turn
 -- unless the card names more, and whose discards.
