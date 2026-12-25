@@ -1280,10 +1280,7 @@ exceptedCardTypes mode stated current = case mode of
 -- animated Room, and no test builds that board.
 settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
-  CopyException.GainThisAbility -> case this of
-    Just (Source.OfTrigger triggered) -> [CopyException.GainAbility (GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered))]
-    Just (Source.OfAbility activated) -> [CopyException.GainAbility (GrantedAbility.Activated (keptActivated activated))]
-    _ -> []
+  CopyException.GainThisAbility -> foldMap (pure . CopyException.GainAbility) (this >>= thisAbility)
   CopyException.DontCopy retained -> case own of
     Just mine -> case retained of
       RetainedCharacteristic.Colors -> [CopyException.SetColors ChangeMode.Replace (PC.colors mine)]
@@ -1311,6 +1308,14 @@ settleCopyException this own exception = case exception of
   CopyException.SetColors {} -> [exception]
   CopyException.NoManaCost -> [exception]
   CopyException.GainAbility _ -> [exception]
+
+-- CR 707.9a: the ability "this ability" names, for an ability object's source;
+-- Nothing for a source that is no ability.
+thisAbility :: Source.Source -> Maybe (GrantedAbility.GrantedAbility Card.Type.Card)
+thisAbility this = case this of
+  Source.OfTrigger triggered -> Just (GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered))
+  Source.OfAbility activated -> Just (GrantedAbility.Activated (keptActivated activated))
+  _ -> Nothing
 
 -- CR 607.1a / 707.9a: the activated ability GainThisAbility lets its holder
 -- keep, named as kept by it (Binding.keptAbility), so it stays linked to what

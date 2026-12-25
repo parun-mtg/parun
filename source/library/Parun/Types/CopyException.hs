@@ -98,7 +98,9 @@ data CopyException count ability
     -- EITHER KIND of ability, since CR 707.9a names none: the words are read off
     -- the resolving object's Parun.Types.Source, so a triggered carrier joins the
     -- copy's triggeredAbilities and an activated one its activatedAbilities
-    -- (Dimir Doppelganger's "{1}{U}{B}: ... except it has this ability").
+    -- (Dimir Doppelganger's "{1}{U}{B}: ... except it has this ability"). Inside
+    -- a delayed ability it is the ability that created that one (CR 113.2c,
+    -- Aurora Shifter; Parun.Engine.Resolve.Common.settlingThisAbility).
     GainThisAbility
   | -- | CR 707.9b / 205.1a / 205.1b: the copy is these card types instead of its
     -- own, or in addition to them, as the mode says (Dino DNA's "it's a ...
