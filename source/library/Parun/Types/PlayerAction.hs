@@ -85,5 +85,8 @@ data PlayerAction
     -- announcement or change of targets, whichever targets came up.
     SelectTargetAtRandom
   | -- | CR 700.2b: one or more modes drawn at random, once per instruction.
+    --
+    -- Not implemented: a spell's modes, which can't be drawn as it is cast
+    -- (#14011).
     ChooseModeAtRandom
   deriving (Bounded, Enum, Eq, Ord, Show)
