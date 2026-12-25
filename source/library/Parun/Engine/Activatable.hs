@@ -790,6 +790,11 @@ costsFor effects pid srcId ability gs =
       alternatives = fmap (\alternative -> alternative {Cost.Type.components = Cost.Type.components alternative <> ruleComponents ability}) (PlayerEffect.alternativeActivationCosts effects pid srcId (ActivatedAbility.keyword ability) gs)
    in ListUtils.nubOrd (printed <> alternatives)
 
+-- CR 601.2h: costsFor, each unattaching the permanent chosen, where one is
+-- (Cost.unattachChoices).
+costsUnattaching :: Maybe ObjectId.ObjectId -> [(RowSource.RowSource, PlayerEffect.Type.PlayerEffect)] -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Cost.Type.Cost Keyword.Type.Keyword]
+costsUnattaching chosen effects pid srcId ability gs = fmap (maybe id Cost.unattaching chosen) (costsFor effects pid srcId ability gs)
+
 -- CR 601.2d: what the announcement holds once `chosen` is the permanent the
 -- cost unattaches (Cost.unattachChoices).
 unattachSeed :: ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Type.Binding
@@ -855,52 +860,12 @@ ruleComponents ability =
 -- built off that same board for the same reason.
 activatable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatable pid srcId ability gs =
-  let board = Snapshot.onDemand gs
-   in activatableGiven (Target.poolsOf board gs) (Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs) pid srcId ability gs
+  let (pools, sources) = onDemandPools pid gs
+   in activatableGiven pools sources pid srcId ability gs
 
 activatableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> Bool
 activatableGiven pools sources pid srcId ability gs =
   let Snapshot.MkSnapshot {Snapshot.projected = pcs, Snapshot.offBoard = offBoard, Snapshot.grants = grants} = Target.board pools
-      modal = ActivatedAbility.modal ability
-      -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
-      -- seed: one of `seeds`, with one X or none (see `legalAt`). The cost
-      -- conjunct is handed the targets this activation could still name -- see
-      -- aimingSomewhere -- shared with the mode conjunct's own fillable modes
-      -- rather than taken twice: they are the same question.
-      announcement seed =
-        let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal gs
-         in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder gs)
-      -- CR 601.2d: one seed per permanent the activator may choose to unattach
-      -- where a division reads it (Cost.unattachChoices), the empty one where
-      -- none does: the gate asks whether SOME choice is legal.
-      -- data/scenarios/captain-america-first-avenger-is-not-offered-with-only-an-equipment-of-mana-value-0.json
-      -- proves it.
-      seeds = maybe [Map.empty] (fmap unattachSeed) (Cost.unattachChoices (Target.board pools) pid srcId ability gs)
-      -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
-      -- an ability with too few left is not offered (Activate's `legal`).
-      remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
-      selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
-      mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
-      floorX = leastX pid srcId ability gs
-      payableAt aimableUnder x = payableCostAtGiven rows aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
-      -- CR 602.2b / 601.2c: where a target reads the X (Sidisi, Regent of
-      -- the Mire's "mana value X plus 1"; boundReadsX), the unseeded targets
-      -- above admit every recipient some X could reach, and the cost some
-      -- other X may pay, so the activation is legal only at an X where both
-      -- hold: each is asked at that X. The activate scenarios "Sidisi is not
-      -- offered where no X pays the sacrifice and names a target",
-      -- "Blighted Nightmare is not offered where every target is past the X
-      -- bound" and "Aryel, Knight of Windgrace is not offered where no X
-      -- makes a target legal" prove it.
-      legalAt seed aimable cost x
-        | boundReadsX modal =
-            let (fillableUnder, aimableUnder) = announcement (Map.insert Binding.variableX (Binding.toAmount x) seed)
-             in selectable fillableUnder && payableAt aimableUnder x gs cost
-        | otherwise = payableAt aimable x gs cost
-      legalUnder seed =
-        let (fillable, aimable) = announcement seed
-         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed aimable cost) (xsFor cost)) (costsFor rows pid srcId ability gs)
-      xsFor cost = boundXs mCeiling floorX modal gs (gateXs mCeiling floorX pid srcId gs cost)
       -- The player rows and CR 602.5's prohibitions out of the enumeration's
       -- pools, each a walk of the board that does not depend on this ability.
       rows = Snapshot.playerRowsOf (Target.board pools) pid gs
@@ -949,4 +914,64 @@ activatableGiven pools sources pid srcId ability gs =
         && loyaltyOk pid srcId ability gs
         -- CR 107.3c: an X its text defines off no card is undefined.
         && not (Cost.undefinedX pid srcId ability gs)
-        && Foldable.any legalUnder seeds
+        && not (Foldable.null (announceableGiven pools sources pid srcId ability gs))
+
+-- CR 601.2d / 602.2b: the choices of permanent to unattach (Cost.unattachChoices)
+-- this activation could be announced with, Nothing alone where no division reads
+-- one: some mode can be chosen and some cost unattaching that permanent paid
+-- (CR 118.3). The gate asks whether there is one and Parun.Engine.Activate which.
+-- data/scenarios' captain-america-first-avenger-is-not-offered-* prove the gate,
+-- and captain-america-first-avenger-does-not-divide-for-an-equipment-its-mana-would-take
+-- the offer.
+announceableGiven :: Target.Pools -> Mana.Sources -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Maybe ObjectId.ObjectId]
+announceableGiven pools sources pid srcId ability gs =
+  let modal = ActivatedAbility.modal ability
+      -- CR 700.2a's fillable modes and CR 601.2c's candidate targets under a
+      -- seed: one choice's (unattachSeed), with one X or none (see `legalAt`).
+      -- The cost conjunct is handed the targets this activation could still name
+      -- -- see aimingSomewhere -- shared with the mode conjunct's own fillable
+      -- modes rather than taken twice: they are the same question.
+      announcement seed =
+        let fillableUnder = Target.fillableModesGiven StackObjectKind.ActivatedAbility (ActivatedAbility.name ability) (Target.requirementsOf Map.empty (ActivatedAbility.modal ability)) pools (Just pid) seed srcId Map.empty modal gs
+         in (fillableUnder, candidateSlotsGiven (ActivatedAbility.name ability) pools pid srcId seed modal fillableUnder gs)
+      -- CR 700.2a: a mode the modal remembers choosing can't be chosen, so
+      -- an ability with too few left is not offered (Activate's `legal`).
+      remembered = Target.rememberedModes (fmap StackedAbility.Activated (Projection.activatedAbilityKey srcId gs ability)) modal srcId gs
+      selectable fillableUnder = Modal.selectionPossible (Set.difference fillableUnder remembered) (Modal.Type.selection modal)
+      mCeiling = Cost.ceilingOf (ActivatedAbility.name ability) pid srcId (ActivatedAbility.maximumX ability) gs
+      floorX = leastX pid srcId ability gs
+      payableAt aimableUnder x = payableCostAtGiven rows aimableUnder sources (Target.board pools) x (Game.abilityFacts AbilityKind.NonManaAbility (Just ability)) (ActivationRestriction.spendable srcId (ActivatedAbility.restrictions ability) gs) pid srcId
+      -- CR 602.2b / 601.2c: where a target reads the X (Sidisi, Regent of
+      -- the Mire's "mana value X plus 1"; boundReadsX), the unseeded targets
+      -- above admit every recipient some X could reach, and the cost some
+      -- other X may pay, so the activation is legal only at an X where both
+      -- hold: each is asked at that X. The activate scenarios "Sidisi is not
+      -- offered where no X pays the sacrifice and names a target",
+      -- "Blighted Nightmare is not offered where every target is past the X
+      -- bound" and "Aryel, Knight of Windgrace is not offered where no X
+      -- makes a target legal" prove it.
+      legalAt seed aimable cost x
+        | boundReadsX modal =
+            let (fillableUnder, aimableUnder) = announcement (Map.insert Binding.variableX (Binding.toAmount x) seed)
+             in selectable fillableUnder && payableAt aimableUnder x gs cost
+        | otherwise = payableAt aimable x gs cost
+      legalUnder chosen =
+        let seed = foldMap unattachSeed chosen
+            (fillable, aimable) = announcement seed
+         in selectable fillable && Foldable.any (\cost -> Foldable.any (legalAt seed aimable cost) (xsFor cost)) (costsUnattaching chosen rows pid srcId ability gs)
+      xsFor cost = boundXs mCeiling floorX modal gs (gateXs mCeiling floorX pid srcId gs cost)
+      rows = Snapshot.playerRowsOf (Target.board pools) pid gs
+   in filter legalUnder (maybe [Nothing] (fmap Just) (Cost.unattachChoices (Target.board pools) pid srcId ability gs))
+
+-- `announceableGiven` off the plain board, as `activatable` asks its gate.
+announceable :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card) -> GameState.GameState -> [Maybe ObjectId.ObjectId]
+announceable pid srcId ability gs =
+  let (pools, sources) = onDemandPools pid gs
+   in announceableGiven pools sources pid srcId ability gs
+
+-- What activatableGiven and announceableGiven are handed for one ability, off
+-- Snapshot.onDemand.
+onDemandPools :: PlayerId.PlayerId -> GameState.GameState -> (Target.Pools, Mana.Sources)
+onDemandPools pid gs =
+  let board = Snapshot.onDemand gs
+   in (Target.poolsOf board gs, Cost.supplyManaSourcesGiven (Cost.manaActivationsGiven (PlayerEffect.applying pid gs)) (Snapshot.grants board) (Snapshot.projected board) (Snapshot.offBoard board) pid gs)
