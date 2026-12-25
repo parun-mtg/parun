@@ -578,7 +578,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.characteristicColors = Just (CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.fromList [Color.White, Color.Green], CharacteristicColors.chosen = False})}
+        baseFace {Face.characteristicColors = Just (CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.fromList [Color.White, Color.Green], CharacteristicColors.chosen = False, CharacteristicColors.outsideIdentity = False})}
         (CommonSpec.withMembers baseFaceJson "\"characteristicColors\":{\"colors\":[\"White\",\"Green\"]}")
     Spec.it s "characteristicPT" $
       CommonSpec.assertJsonCodec

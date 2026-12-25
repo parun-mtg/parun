@@ -544,6 +544,12 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     found <- ledViolationsNamed checkerNamed s registry "commander" ["Krenko, Mob Boss"] [("Transguild Courier", 1), ("Mountain", 98)] []
     Spec.assertEqWith s "violations" found [Violation.OutsideColorIdentity (nameOf "Transguild Courier")]
 
+  Spec.it s "CR 903.4 / 903.5c: Fallaji Wayfarer's all colors leave its identity green, so it is inside Ezuri's and outside Krenko's" $ do
+    green <- ledViolations s registry RuleFamily.Commander ["Ezuri, Renegade Leader"] [("Fallaji Wayfarer", 1), ("Forest", 98)] []
+    Spec.assertEqWith s "under Ezuri" green []
+    red <- ledViolations s registry RuleFamily.Commander ["Krenko, Mob Boss"] [("Fallaji Wayfarer", 1), ("Mountain", 98)] []
+    Spec.assertEqWith s "under Krenko" red [Violation.OutsideColorIdentity (nameOf "Fallaji Wayfarer")]
+
   Spec.it s "CR 903.5: the commander is checked against the pool too, which bans Golos" $ do
     found <- ledViolationsNamed checkerNamed s registry "commander" ["Golos, Tireless Pilgrim"] [("Mountain", 99)] []
     Spec.assertEqWith s "violations" found [Violation.BannedCard (nameOf "Golos, Tireless Pilgrim")]

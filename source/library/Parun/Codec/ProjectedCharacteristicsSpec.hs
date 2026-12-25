@@ -186,7 +186,7 @@ testCharacteristics =
       PC.circled = Set.fromList [Color.Blue, Color.Black],
       -- Synthetic for prepare's reason: a Mountain has no colour-defining
       -- ability (CR 604.3).
-      PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True},
+      PC.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.singleton Color.White, CharacteristicColors.chosen = True, CharacteristicColors.outsideIdentity = False},
       PC.countsAsNamedFor = Set.singleton (CardName.MkCardName (Text.pack "Muscle Burst")),
       -- The recursive field, carrying the all-default record so the nested
       -- object's own defaults are exercised too (CR 707.3).
