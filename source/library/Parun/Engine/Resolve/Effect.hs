@@ -52,6 +52,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
@@ -158,6 +159,7 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.PlayerActed as PlayerActed
@@ -1554,9 +1556,13 @@ throwSettled runSubgame roll perDie = do
       -- Dead's ruling: the life is paid, the result stands).
       numbered = Throw.kind roll /= ThrowKind.PlanarDie
       -- CR 706.1a's outcomes "numbered from 1 to N", BOTH ends included: the
-      -- answer filtered back to a face the die could show. Its own binding
-      -- because a reroll runs it a second time.
-      faceOf rolled = if rolled >= 1 && rolled <= sides then rolled else 1
+      -- answer filtered back to a face the die could show, the planar die's
+      -- blanks to one of them, since nothing tells them apart (CR 901.3a). Its
+      -- own binding because a reroll runs it a second time.
+      faceOf rolled = if rolled >= 1 && rolled <= sides && (numbered || Planechase.faceOf rolled /= PlanarDieFace.Blank) then rolled else 1
+      -- The face a reroll's event reads, which the planar die's reads none of
+      -- (`recordRerolls`), so that dice differing in it alone are not told apart.
+      readFace face = if numbered then face else 1
       -- CR 706.2b's FIRST step, taken before the instruction's own modifier
       -- is added below: a source other than this instruction offers to throw
       -- the same die again and take the new number as the natural result
@@ -1802,12 +1808,12 @@ throwSettled runSubgame roll perDie = do
               -- What tells this reroll apart from the roll's others where a CR 706.6
               -- tie asks between dice carrying them: when it was made (`asOption`).
               stamp <- State.state Game.freshTimestamp
-              -- The planar die past CR 614.1a's loop: every printed row reads a
-              -- number (Parun.Engine.Replacement's DieRollR arm).
+              -- The planar die through the same loop, whose rows leave it
+              -- planar: Ichor Elixir adds a die to its reroll too.
               settled <-
                 if numbered
                   then Event.proposeDiceRoll (reflipWindow runSubgame) by sides count 0
-                  else pure (Right roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0})
+                  else fmap Right (Event.replacedThrow roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0})
               case settled of
                 -- Each coin's event rides with the die it stood in for, ahead
                 -- of that die's later rerolls: a die CR 706.6 ignores never
@@ -1824,7 +1830,7 @@ throwSettled runSubgame roll perDie = do
                   | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && not (Throw.instead again) -> do
                       faces <- traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) (Foldable.toList (Throw.units again))
                       landed <- State.gets Trigger.battlefieldCandidates
-                      pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (face, landed)))) faces))
+                      pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (readFace face, landed)))) faces))
                 Right again -> do
                   (thrownFaces, landed, dice) <- throwing again
                   -- `count` kept: every die a row adds comes with an ignore. A d20
@@ -1878,7 +1884,7 @@ throwSettled runSubgame roll perDie = do
             rolled by faces =
               if numbered
                 then [Common.rolledDice by faces]
-                else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by Nothing PlanarRollCause.Instruction)]
+                else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), planarRolled by Nothing]
             over landed = fmap (\event -> (event, landed))
             settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult by face, landed)]
             groups seen entries = case entries of
@@ -1904,6 +1910,7 @@ throwSettled runSubgame roll perDie = do
                       <> groups (Set.insert key seen) rest
          in Foldable.for_ (groups Set.empty pending) $ \(event, landed) ->
               State.modify' (Event.recordEventOver landed event)
+      planarRolled by face = GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by face PlanarRollCause.Instruction)
       rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
       readBack again natural = if Throw.instead again then maybe natural Event.resultOfFace (Event.faceOfResult natural) else natural
       -- Whether an offer can still go through: a static offer's budget admits
@@ -2099,7 +2106,8 @@ throwSettled runSubgame roll perDie = do
       -- Each die keeps the player who threw its final natural result, which a
       -- Goblin Bookie reroll can make another seat's (Pippa's ruling), so
       -- dice tied for CR 706.6's lowest but thrown by different players are
-      -- asked about (Dice.ignoreLowest).
+      -- asked about (Dice.ignoreLowest). Planar dice have no lowest (CR
+      -- 901.3a), so all of them tie, told apart by face as well.
       --
       -- `atTop` is whether this is the roll itself or a die `rethrow` rerolls.
       --
@@ -2125,7 +2133,7 @@ throwSettled runSubgame roll perDie = do
         pure (thrownFaces, landed, fmap (\face -> opened numbered (Throw.thrower settled) face id) (Foldable.concat thrownFaces))
       settling atTop settled modifierOf thrownFaces landed done = do
         let thrown = regroup thrownFaces done
-            faces = fmap (fmap (\face -> if atTop then Nothing else Just (face, landed))) thrownFaces
+            faces = fmap (fmap (\face -> if atTop then Nothing else Just (readFace face, landed))) thrownFaces
         -- After the rerolls (`offeringAll`), which is CR 706.2b's order: rerolls are
         -- considered first, and what they leave is the natural result the
         -- instruction's own modifier adds to.
@@ -2142,9 +2150,9 @@ throwSettled runSubgame roll perDie = do
             | Foldable.all ((== unstamped (NonEmpty.head offered)) . unstamped) (NonEmpty.tail offered) -> pure (NonEmpty.head offered)
             | otherwise -> do
                 gs <- State.get
-                answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
+                answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing False (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
                 pure (Replacement.at dice answer (NonEmpty.head offered))
-        Dice.ignoreLowest (Throw.thrower settled) (\((total, _, _, _), _) -> total) (\die -> let ((_, thrower, rolls, pending), face) = unstamped die in (thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked)) (Throw.ignored settled) picked
+        Dice.ignoreLowest (Throw.thrower settled) (\((total, _, _, _), _) -> if numbered then total else 0) (\die -> let ((total, thrower, rolls, pending), face) = unstamped die in (Monad.guard (not numbered) *> Just total, thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked)) (Throw.ignored settled) picked
       -- A die without when its rerolls were made, which only `asOption`
       -- reads: the board each came up on and the group it records under are
       -- what a card can tell, and two rerolls alike in both record alike.
@@ -2165,13 +2173,14 @@ throwSettled runSubgame roll perDie = do
       -- and each reroll it carries as its place among `made`, the rerolls of
       -- the dice offered beside it. Rerolls differing in board or group are
       -- different rerolls, so the places tell apart dice Dice.ignoreLowest's
-      -- key does.
+      -- key does. A planar die's number is no result (CR 901.9d): its events
+      -- are the face it shows and each reroll of it.
       asOption by made ((total, thrower, rolls, pending), face) =
         ( Integer.toNaturalSaturating total,
           thrower,
-          foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult by came]) face
+          (if numbered then foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult by came]) face else [planarRolled thrower (Just (Planechase.faceOf (Integer.toNaturalSaturating total)))])
             <> fmap (uncurry (Common.settledResult RollReading.NaturalResult)) rolls
-            <> fmap (\(_, _, entry, _) -> either id (uncurry (Common.settledResult RollReading.NaturalResult)) entry) pending,
+            <> fmap (\(_, _, entry, _) -> either id (\(who, came) -> if numbered then Common.settledResult RollReading.NaturalResult who came else planarRolled who Nothing) entry) pending,
           fmap fst (filter (\(_, stamp) -> Foldable.any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
       -- The offers are begun again only where a throw made at the same time has

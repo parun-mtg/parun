@@ -9,6 +9,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.DieRollR as DieRollR
 import qualified Parun.Types.DieRollRewrite as DieRollRewrite
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -18,6 +19,6 @@ spec s = Spec.describe s "Parun.Codec.DieRollR" $ do
     CommonSpec.assertCodec
       s
       DieRollR.codec
-      (DieRollR.MkDieRollR (ControllerRelation.Related PlayerRelation.You) DieRollRewrite.ExtraIgnoringLowest)
-      " {\"whose\":{\"type\":\"You\"},\"rewrite\":\"ExtraIgnoringLowest\"} "
+      (DieRollR.MkDieRollR (ControllerRelation.Related PlayerRelation.You) (DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest))
+      " {\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"ExtraIgnoring\",\"value\":\"Lowest\"}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s DieRollR.codec

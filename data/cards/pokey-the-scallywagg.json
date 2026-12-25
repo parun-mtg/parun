@@ -47,7 +47,9 @@
           "effect": {
             "type": "DieRollR",
             "value": {
-              "rewrite": "FlipCoinInstead",
+              "rewrite": {
+                "type": "FlipCoinInstead"
+              },
               "whose": {
                 "type": "You"
               }

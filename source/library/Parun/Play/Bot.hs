@@ -293,7 +293,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseVote _ _ _ choices abstain -> Generator.pick ((if abstain then NonEmpty.cons Nothing else id) (fmap Just choices))
   -- Any index into the offer.
   Prompt.ChooseDelayedTriggerEvent _ _ _ events -> indexInto (Asked.prompt asked) (NonEmpty.toList events)
-  Prompt.ChooseDieResult _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
+  Prompt.ChooseDieResult _ _ _ _ results -> indexInto (Asked.prompt asked) (NonEmpty.toList results)
   Prompt.ChooseEntryOption _ _ _ options -> indexInto (Asked.prompt asked) options
   Prompt.ChooseReplacement _ _ entries -> indexInto (Asked.prompt asked) entries
   Prompt.ChooseRollModifier _ _ modifiers -> indexInto (Asked.prompt asked) (NonEmpty.toList modifiers)
