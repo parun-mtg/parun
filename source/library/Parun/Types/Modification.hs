@@ -394,8 +394,7 @@ data Modification ability
   | -- | layer 3, CR 612.2: every colour word becomes the one chosen for this effect's source (Swirl the Mists).
     ChosenColorWord
   | -- | layer 3, CR 613.1c / 612.5: the two objects in this effect's affected set
-    -- exchange their text boxes (Exchange of Words, which CR 612.5 names as the
-    -- only card that does it).
+    -- exchange their text boxes (Exchange of Words, Deadpool, Trading Card).
     --
     -- NULLARY and MUTUAL: the two sides are the effect's own affected set, which
     -- CR 611.2c froze to exactly two ids at resolution, so one continuous effect

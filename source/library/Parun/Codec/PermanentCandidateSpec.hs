@@ -54,7 +54,8 @@ spec s = Spec.describe s "Parun.Codec.PermanentCandidate" $ do
         { PermanentCandidate.source = ObjectId.MkObjectId 4,
           PermanentCandidate.provenance = ReplacementProvenance.Printed,
           PermanentCandidate.effect = effect,
-          PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0
+          PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0,
+          PermanentCandidate.textBox = Nothing
         }
       " {\"source\":4,\"provenance\":\"Printed\",\"effect\":{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}},\"ordinal\":0} "
   -- CR 702.136b: the SECOND instance of an equal ability on one source is a
@@ -67,7 +68,8 @@ spec s = Spec.describe s "Parun.Codec.PermanentCandidate" $ do
         { PermanentCandidate.source = ObjectId.MkObjectId 4,
           PermanentCandidate.provenance = ReplacementProvenance.Minted,
           PermanentCandidate.effect = effect,
-          PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 1
+          PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 1,
+          PermanentCandidate.textBox = Nothing
         }
       " {\"source\":4,\"provenance\":\"Minted\",\"effect\":{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}},\"ordinal\":1} "
   Spec.it s "has a schema" $

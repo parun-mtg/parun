@@ -26,7 +26,8 @@ spec s = Spec.describe s "Parun.Codec.CandidateId" $ do
             { PermanentCandidate.source = ObjectId.MkObjectId 4,
               PermanentCandidate.provenance = ReplacementProvenance.Printed,
               PermanentCandidate.effect = PermanentCandidateSpec.effect,
-              PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0
+              PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0,
+              PermanentCandidate.textBox = Nothing
             }
       )
       " {\"type\":\"OfPermanent\",\"value\":{\"source\":4,\"provenance\":\"Printed\",\"effect\":{\"type\":\"ZoneChangeR\",\"value\":{\"matching\":{\"whenDestination\":\"Graveyard\"},\"destination\":\"Exile\"}},\"ordinal\":0}} "
