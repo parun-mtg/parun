@@ -1412,7 +1412,8 @@ admitsAttacker board atEvent gs bearer you f oid = maybe False (\view -> Filter.
 -- player, and CR 508.3e's attacking player beside it (Archnemesis' "attach
 -- this Aura to that player") and the creatures attacking it (Garruk, Curse
 -- Breaker's "those creatures"); and the declaring player, with the creatures a
--- count admitted (Tyvar the Bellicose's "they"). A batch of unblocked attackers
+-- count admitted (Tyvar the Bellicose's "they") and the players those attack
+-- (Zurzoth, Chaos Rider's "those players"). A batch of unblocked attackers
 -- names their controller alone (Coveted Jewel's "that player").
 attackSlots :: AttackTrigger.AttackTrigger -> Set.Set SlotName.SlotName
 attackSlots trigger = case trigger of
@@ -1431,7 +1432,7 @@ attackSlots trigger = case trigger of
       )
   AttackTrigger.Declaration t -> case DeclarationTrigger.attackers t of
     Nothing -> Set.singleton Binding.attackingPlayer
-    Just _ -> Set.fromList [Binding.attackingPlayer, Binding.attackingCreatures]
+    Just _ -> Set.fromList [Binding.attackingPlayer, Binding.attackingCreatures, Binding.attackedPlayers]
   AttackTrigger.Unblocked t -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.singleton Binding.attackingPlayer
@@ -1785,6 +1786,17 @@ attackedBy board atEvent gs bearer you t (BecameAttacked.MkBecameAttacked attack
           && maybe True (\count -> admitsAttacker board atEvent gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
    in Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
 
+-- CR 508.1b: the players these creatures were declared attacking, one attacking
+-- a planeswalker or battle adding none. Off the declaration, so a creature that
+-- has left combat still counts.
+playersAttackedBy :: GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Set.Set PlayerId.PlayerId
+playersAttackedBy gs oids =
+  let attacked d = case AttackerDeclared.target d of
+        AttackTarget.OfPlayer player -> Set.singleton player
+        AttackTarget.OfPlaneswalker _ -> Set.empty
+        AttackTarget.OfBattle _ -> Set.empty
+   in foldMap attacked (Map.restrictKeys (declarations gs) (Set.fromList (Foldable.toList oids)))
+
 -- Count.declaredThisCombat, keyed by the creature.
 declarations :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackerDeclared.AttackerDeclared
 declarations gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, d)) (Count.declaredThisCombat gs))
@@ -1804,7 +1816,9 @@ attackBindings board atEvent gs bearer you trigger event = case (trigger, event)
      in attacking (attacked (Binding.setAttackingCreatures (attackedBy board atEvent gs bearer you t payload) Map.empty))
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) -> case DeclarationTrigger.attackers t of
     Nothing -> Binding.setAttackingPlayer attacker Map.empty
-    Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you t attacker)) Map.empty)
+    Just count ->
+      let admitted = admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you t attacker)
+       in Binding.setAttackingPlayer attacker . Binding.setAttackingCreatures admitted $ Binding.setAttackedPlayers (playersAttackedBy gs admitted) Map.empty
   (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
     -- The controller off the sample the matcher read the Filter through,
