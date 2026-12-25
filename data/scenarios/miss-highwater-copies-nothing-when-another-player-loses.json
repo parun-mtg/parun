@@ -121,7 +121,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.7c: Miss Highwater's delayed ability watches the player who got the contract counter, so carol's concession copies nothing and bob's later one does",
+  "description": "CR 603.9: Miss Highwater's delayed ability watches the player who got the contract counter, so carol's concession copies nothing and bob's later one does",
   "note": "Carol's Hill Giant would be copied by an ability watching every player.",
   "timeline": [
     {
