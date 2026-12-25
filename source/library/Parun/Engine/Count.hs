@@ -1291,7 +1291,7 @@ snapshotView viewOf context gs shape event = case event of
   -- which it can -- CR 601.2i's trigger is checked while the spell is still
   -- there. The CHARACTERISTICS, that is: Game.ownerWithLastKnown reads the live object
   -- for the one field a snapshot cannot carry, wherever there still is one.
-  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent) ->
+  GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell snapshot _ from pile _ paid lapsed _ _ _ spent faceDown) ->
     let -- CR 113.6 / 604.2: on the stack. A regression fence: nothing in
         -- data/cards/ asks a cast whether it had an activated ability.
         --
@@ -1308,7 +1308,11 @@ snapshotView viewOf context gs shape event = case event of
         -- spell ... that mana from a Treasure was spent to cast" sees an earlier
         -- Treasure-paid cast
         -- (data/scenarios/rain-of-riches-gives-only-the-first-treasure-paid-spell-each-turn-cascade.json).
-        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
+        --
+        -- CR 708.4: and whether it was cast face down, so Kadena, Slinking
+        -- Sorcerer's "the first face-down creature spell" sees an earlier one
+        -- (data/scenarios/kadena-discounts-only-the-first-face-down-creature-spell-each-turn.json).
+        castView = (Filter.spending spent (viewOfSnapshot False (Just caster) (Game.ownerWithLastKnown spell gs) False Map.empty Zone.Stack Zone.Battlefield lapsed snapshot)) {Filter.castFrom = Just (Game.castOrigin from), Filter.castFromPileOf = pile, Filter.paidCosts = paid, Filter.faceDown = faceDown, Filter.isCard = maybe False Game.sourceIsCard (Game.sourceOfWithLastKnown spell gs), Filter.doubleFaced = maybe False Card.isDoubleFaced (Game.cardOfWithLastKnown spell gs), Filter.identity = Just spell}
      in case shape of
           -- CR 601.2a: "that player becomes its controller", so the caster the event
           -- recorded IS the view's controller and Filter.HeldBy Holder.Controller You answers "a
@@ -2567,7 +2571,8 @@ viewOfSnapshot deploy mController mOwner isToken counters zone home lapsed snaps
       Filter.abilitySource = Nothing,
       -- CR 110.5a says status is not a characteristic, and a snapshot holds only
       -- characteristics -- so it holds nothing to answer these with;
-      -- lastKnownView fills both from the record for a departed object.
+      -- lastKnownView fills both from the record for a departed object, and
+      -- snapshotView the second from a cast's event.
       Filter.tapped = False,
       Filter.faceDown = False,
       -- A snapshot holds characteristics rather than the card that carried

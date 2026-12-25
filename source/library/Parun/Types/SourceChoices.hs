@@ -9,10 +9,10 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Subtype as Subtype
 
 -- | CR 607.2d: what a source had chosen, as a stored effect bakes it when it
 -- begins (CR 608.2h, Parun.Types.ActivePlayerEffect.choices).
@@ -21,8 +21,8 @@ data SourceChoices = MkSourceChoices
     names :: Map.Map PlayerId.PlayerId (Set.Set CardName.CardName),
     -- | CR 105.2: the chosen colours.
     colors :: Set.Set Color.Color,
-    -- | CR 205.3: the chosen subtypes, in the order chosen.
-    subtype :: Maybe (NonEmpty.NonEmpty Subtype.Subtype),
+    -- | CR 205.3: the chosen subtypes, each with its chooser, in the order chosen.
+    subtype :: Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype),
     -- | CR 205.2a: the chosen card types, in the order chosen.
     cardType :: Maybe (NonEmpty.NonEmpty CardType.CardType),
     -- | CR 607.2d: the last chosen number.

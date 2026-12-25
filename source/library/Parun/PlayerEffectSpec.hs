@@ -113,6 +113,7 @@ import qualified Parun.Types.Action as Action.Type
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.AppliedReduction as AppliedReduction
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Cost as Cost.Type
@@ -1028,6 +1029,7 @@ addPlayerEffectAt source expiry scope effect controller gs =
             ActivePlayerEffect.controller = controller,
             ActivePlayerEffect.choices = SourceContext.choicesOf (Game.acquisitionOf source gs) source gs,
             ActivePlayerEffect.timestamp = ts,
+            ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = expiry,
             ActivePlayerEffect.scope = scope,
             ActivePlayerEffect.effect = effect,

@@ -450,7 +450,8 @@ offeredDamage = SlotName.MkSlotName (Text.pack "thatDamage")
 -- CR 706.2: the reserved slot under which a numbered roll's trigger binds the
 -- total of the results the roll kept, Vexing Puzzlebox's "the result", beside
 -- the highest of them under `eventAmount`
--- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md). Not a
+-- (docs/decisions/what-the-result-of-a-roll-of-several-dice-is.md); and under
+-- which a CostComponent.RollDie payment binds its one result (Clay Golem). Not a
 -- target: the same sweeps as eventAmount.
 rollTotal :: SlotName.SlotName
 rollTotal = SlotName.MkSlotName (Text.pack "thatResult")
@@ -1500,7 +1501,7 @@ assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 -- counterspell, or a second Presence of the Master), which is the case CR 608.2h
 -- is about, and CR 701.6a's funnel no-ops on an id that names nothing.
 --
--- Parun.Engine.Cost.armSpendTriggers binds it too, for the same object: the
+-- Parun.Engine.Cost.armSpentOnSpell binds it too, for the same object: the
 -- spell CR 106.6's spend-triggering mana was spent to cast (Pyromancer's
 -- Goggles' "copy that spell").
 --
@@ -1637,7 +1638,8 @@ targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 -- Ancient's and Firebender Ascension's "copy that ability". `castSpell`'s
 -- posture: not a target. An ability countered while the
 -- trigger waits is still copied, from what Parun.Engine.Game.cease filed in
--- Snapshots.stackArchive (CR 608.2h).
+-- Snapshots.stackArchive (CR 608.2h). Parun.Engine.Cost.armSpentOnAbility binds
+-- it too: the ability Sunken Palace's mana was spent to activate.
 thatAbility :: SlotName.SlotName
 thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
 

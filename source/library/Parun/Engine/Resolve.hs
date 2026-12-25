@@ -61,6 +61,7 @@ import qualified Parun.Types.AnnouncedBranches as AnnouncedBranches
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Binding as Binding.Type
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -625,6 +626,7 @@ applyEpic oid controller = do
                 ActivePlayerEffect.controller = controller,
                 ActivePlayerEffect.choices = SourceContext.choicesOf (Game.acquisitionOf oid g) oid g,
                 ActivePlayerEffect.timestamp = ts,
+                ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping g),
                 ActivePlayerEffect.expiry = Expiry.Type.Never,
                 ActivePlayerEffect.scope = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You),
                 ActivePlayerEffect.effect = PlayerEffect.CantCastSpells,

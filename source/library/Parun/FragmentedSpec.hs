@@ -63,6 +63,8 @@ import qualified Parun.Support as S
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
+import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
+import qualified Parun.Types.AffectedPlayers as AffectedPlayers
 import qualified Parun.Types.Asked as Asked
 import qualified Parun.Types.AttackTarget as AttackTarget
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
@@ -78,8 +80,10 @@ import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.EntryLink as EntryLink
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expended as Expended
+import qualified Parun.Types.Expiry as Expiry
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
@@ -101,6 +105,7 @@ import qualified Parun.Types.PermanentWasSacrificed as PermanentWasSacrificed
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerCountersRemoved as PlayerCountersRemoved
+import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Printing as Printing
 import qualified Parun.Types.PrintingId as PrintingId
@@ -114,6 +119,7 @@ import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 import qualified Parun.Types.StateDigest as StateDigest
 import qualified Parun.Types.StepBegan as StepBegan
+import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.Zone as Zone
@@ -183,7 +189,7 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     let lap reader =
           let (bearsId, gs1) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
               gs2 = maybe gs1 (\printing -> snd (S.addLibraryCard printing S.alice gs1)) reader
-              cast = SpellWasCast.MkSpellWasCast S.alice bearsId S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana [])
+              cast = SpellWasCast.MkSpellWasCast S.alice bearsId S.emptyCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False
            in Fragmented.lapIsRead (Fragmented.digest gs2) (S.withEvents [GameEvent.SpellCast cast] gs2)
     Spec.assertEqWith s "CR 733.3 Backdraft reads the lap's cast" (lap (Just backdraft)) True
     Spec.assertEqWith s "CR 733.3 with no reader the lap's cast is unread" (lap Nothing) False
@@ -410,6 +416,15 @@ spec s registry = Spec.describe s "a fragmented loop (CR 733.3)" $ do
     adds "a haunt" (\gs -> gs {GameState.haunting = Map.singleton islandId tombId})
     adds "an encoding" (\gs -> gs {GameState.encoded = Map.singleton islandId tombId})
     adds "an exile pile" (\gs -> gs {GameState.exilePiles = Map.singleton islandId (Timestamp.MkTimestamp 0)})
+
+  Spec.it s "a player effect re-created in a later event group is no new state" $ do
+    let here = Setup.emptyGame S.bothPlayers
+        later = here {GameState.bookkeeping = (GameState.bookkeeping here) {Bookkeeping.nextEventGroup = EventGroup.next (Bookkeeping.nextEventGroup (GameState.bookkeeping here))}}
+        silenced = S.addPlayerEffect Expiry.AtCleanup (AffectedPlayers.Named S.bob) PlayerEffect.CantCastSpells S.alice
+        beganIn = fmap ActivePlayerEffect.began . StoredEffects.playerEffects . GameState.stored
+    Spec.assertBool s (beganIn (silenced here) /= beganIn (silenced later)) "the two rows began in different groups"
+    Spec.assertEqWith s "CR 733.3 the row is a new state" (Fragmented.digest (silenced here) == Fragmented.digest here) False
+    Spec.assertEqWith s "CR 733.3 the row begun later is the same one" (Fragmented.digest (silenced later) == Fragmented.digest (silenced here)) True
 
   Spec.it s "a loop whose undo leaves a superseded keyword-family removal behind is detected" $ do
     spear <- S.printingOf s registry "Shadowspear"

@@ -36,6 +36,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlMargin as ControlMargin
@@ -1499,7 +1500,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "answers by whether the atom's own choice was made" $ do
       undefinedUntil (Filter.Type.HasChosenName NameChooser.AnyChooser) self {Filter.sourceChosenNames = Map.singleton alice (Set.singleton (CardName.MkCardName (Text.pack "Shock")))} "name"
       undefinedUntil (Filter.Type.HasChosenColor Nothing) self {Filter.sourceChosenColors = Set.singleton Color.Red} "color"
-      undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (Subtype.Island :| [])} "subtype"
+      undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (ChosenSubtype.MkChosenSubtype alice Subtype.Island :| [])} "subtype"
       undefinedUntil (Filter.Type.HasChosenCardType ChoiceOrdinal.First) self {Filter.sourceChosenCardType = Just (CardType.Land :| [])} "card type"
       undefinedUntil (Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity) self {Filter.sourceChosenNumber = Just 2} "parity"
       undefinedUntil (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)) self {Filter.sourceChosenNumber = Just 2} "number"

@@ -100,6 +100,7 @@ codec keywordCodec =
         { Arm.projectValue = \x -> case x of CostComponent.Forage _ -> Just Nothing; _ -> Nothing
         },
       Arm.nullary "FlipCoin" CostComponent.FlipCoin,
+      Arm.payload "RollDie" Common.natural CostComponent.RollDie (\x -> case x of CostComponent.RollDie y -> Just y; _ -> Nothing),
       Arm.payload "PlayersAct" PlayersActCost.codec CostComponent.PlayersAct (\x -> case x of CostComponent.PlayersAct y -> Just y; _ -> Nothing),
       Arm.payload "AddMana" ManaType.codec CostComponent.AddMana (\x -> case x of CostComponent.AddMana y -> Just y; _ -> Nothing),
       Arm.payload "GainControl" (Filter.codec keywordCodec) CostComponent.GainControl (\x -> case x of CostComponent.GainControl y -> Just y; _ -> Nothing),
@@ -158,6 +159,7 @@ tagOf x = case x of
   CostComponent.PutCountersOnPayer {} -> "PutCountersOnPayer"
   CostComponent.Blight {} -> "Blight"
   CostComponent.Forage {} -> "Forage"
+  CostComponent.RollDie {} -> "RollDie"
   CostComponent.FlipCoin {} -> "FlipCoin"
   CostComponent.PlayersAct {} -> "PlayersAct"
   CostComponent.AddMana {} -> "AddMana"

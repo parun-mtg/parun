@@ -12,6 +12,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ManaRestriction as ManaRestriction
@@ -21,6 +22,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProductionTag as ProductionTag
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpendTrigger as SpendTrigger
@@ -63,12 +65,12 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
           ManaUnit.restrictions = Set.singleton (ManaRestriction.onlyCasts (Filter.HasCardType CardType.Creature)),
           ManaUnit.rider = Nothing,
           ManaUnit.spendTrigger = Nothing,
-          ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton Subtype.Goblin), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
+          ManaUnit.sourceChoices = Just SourceChoices.MkSourceChoices {SourceChoices.names = Map.empty, SourceChoices.colors = Set.singleton Color.Red, SourceChoices.subtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin)), SourceChoices.cardType = Nothing, SourceChoices.number = Nothing, SourceChoices.acquisition = Acquisition.Own, SourceChoices.resolution = Nothing},
           ManaUnit.sourceLastExiled = Just (ObjectId.MkObjectId 7),
           ManaUnit.producer = Nothing,
           ManaUnit.undecided = False
         }
-      " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[\"Goblin\"]},\"sourceLastExiled\":7} "
+      " {\"manaType\":{\"type\":\"Colored\",\"value\":\"Red\"},\"tags\":[{\"Supertype\":\"Snow\"}],\"retention\":\"UntilEndOfTurn\",\"restriction\":{\"casts\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"rider\":null,\"sourceChoices\":{\"colors\":[\"Red\"],\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},\"sourceLastExiled\":7} "
   -- Cultivator Drone's {C} tapped under Piracy: the grant's restriction beside
   -- the producer's, the second written only when set.
   Spec.it s "mana taken under a grant carrying its restriction" $
@@ -103,6 +105,8 @@ spec s = Spec.describe s "Parun.Codec.ManaUnit" $ do
             Just
               SpendTrigger.MkSpendTrigger
                 { SpendTrigger.casts = Filter.HasCardType CardType.Instant,
+                  SpendTrigger.activations = False,
+                  SpendTrigger.spender = PlayerRelation.AnyPlayer,
                   SpendTrigger.ability = FaceSpec.minimalTriggeredAbility,
                   SpendTrigger.source = ObjectId.MkObjectId 4,
                   SpendTrigger.controller = PlayerId.MkPlayerId 0,

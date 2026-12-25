@@ -51,6 +51,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.DifferentIn as DifferentIn
@@ -3040,7 +3041,7 @@ togetherRefused acquisition source slot picked gs = case TargetSlot.together slo
   Just (Together.Sharing axis)
     | Set.size picked <= 1 || maybe False (not . Set.null . inCommon) (traverse (differingValues axis gs) (Set.toList picked)) -> Set.empty
     | otherwise -> picked
-  Just (Together.OfChosenSubtype family) -> case NonEmpty.head <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source gs of
+  Just (Together.OfChosenSubtype family) -> case ChosenSubtype.subtype . NonEmpty.head <$> Game.choiceWithLastKnown Chosen.Subtype acquisition source gs of
     Just chosen -> Set.filter (Set.notMember chosen . subtypesIn family gs) picked
     Nothing
       | Set.null picked || not (Set.null (sharedSubtypes family gs picked)) -> Set.empty
@@ -3085,7 +3086,7 @@ announceChosenSubtype pid oid slots chosen =
       gs <- State.get
       let shared = sharedSubtypes family gs (Map.findWithDefault Set.empty name chosen)
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) pid (Set.toAscList shared)
-      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton subtype))) oid g)
+      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype)))) oid g)
     _ -> pure ()
 
 -- Whether no two of these value sets share a value: a group's members kept

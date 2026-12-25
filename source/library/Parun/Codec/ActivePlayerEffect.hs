@@ -5,6 +5,7 @@ module Parun.Codec.ActivePlayerEffect where
 import qualified Data.Map.Strict as Map
 import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.AffectedPlayers as AffectedPlayers
+import qualified Parun.Codec.EventGroup as EventGroup
 import qualified Parun.Codec.Expiry as Expiry
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.PlayerEffect as PlayerEffect
@@ -29,6 +30,7 @@ codec =
       <*> Fields.required "controller" PlayerId.codec ActivePlayerEffect.controller
       <*> Fields.required "choices" SourceChoices.codec ActivePlayerEffect.choices
       <*> Fields.required "timestamp" Timestamp.codec ActivePlayerEffect.timestamp
+      <*> Fields.required "began" EventGroup.codec ActivePlayerEffect.began
       <*> Fields.required "expiry" Expiry.codec ActivePlayerEffect.expiry
       <*> Fields.required "scope" (AffectedPlayers.codec PlayerId.codec) ActivePlayerEffect.scope
       <*> Fields.required "effect" PlayerEffect.codec ActivePlayerEffect.effect

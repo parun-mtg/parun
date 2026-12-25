@@ -170,9 +170,12 @@ data CostComponent keyword
     --
     -- Nullary, rule 705.1 fixing everything but the flipper's call.
     -- Parun.Types.Effect's FlipCoin arm is the same instruction from the other
-    -- provenance and binds a tally for a later effect to read, where a cost binds
-    -- nothing; Parun.Engine.Event.Propose.flipTogether is the one procedure both reach.
+    -- provenance and binds a tally for a later effect to read, where this cost
+    -- binds nothing; Parun.Engine.Event.Propose.flipTogether is the one procedure both reach.
     FlipCoin
+  | -- | CR 706.1 as a cost: roll one die with this many sides, binding the result
+    -- (CR 706.2) under Parun.Engine.Binding.rollTotal -- Clay Golem's "Roll a d8".
+    RollDie Natural.Natural
   | -- | CR 406.2 / 400.3 as a cost / Loxodon Surveyor, Brittle Effigy, Timestream
     -- Navigator: move the object the cost is on out of a zone, into exile or onto
     -- the bottom of its owner's library.

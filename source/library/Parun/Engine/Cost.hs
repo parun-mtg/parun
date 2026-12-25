@@ -138,6 +138,7 @@ import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenCounters as ChosenCounters
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Claim as Claim.Type
 import qualified Parun.Types.ClaimAxis as ClaimAxis
 import qualified Parun.Types.Clause as Clause
@@ -3111,6 +3112,7 @@ componentDemandGrowsWith slot component =
         CostComponent.PutCountersOnThis _ -> False
         CostComponent.PutCountersOnPayer _ -> False
         CostComponent.Forage _ -> False
+        CostComponent.RollDie _ -> False
         CostComponent.FlipCoin -> False
         CostComponent.ChooseOpponent _ -> False
         CostComponent.PlayersAct _ -> False
@@ -3560,6 +3562,7 @@ causedActOf component = case component of
   CostComponent.PutCountersOnThis {} -> Nothing
   CostComponent.PutCountersOnPayer {} -> Nothing
   CostComponent.Blight _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom move -> if MoveThisFrom.destination move == CostDestination.Exile then Just CausedAct.Exile else Nothing
   CostComponent.MoveCardsFromGraveyard {} -> Nothing
@@ -3682,6 +3685,7 @@ componentStatesHiddenQuality component = case component of
   -- first conjunct fails -- the Sacrifice and MoveCardsFromGraveyard arms above,
   -- for their reason. Rule 701.61a states no quality either way.
   CostComponent.Forage _ -> False
+  CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.ChooseOpponent _ -> False
   CostComponent.PlayersAct _ -> False
@@ -3808,7 +3812,7 @@ revealFromHandCandidates = discardCandidates
 beholdCandidates :: Maybe Subtype.Type.Subtype -> Zone.Zone -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId]
 beholdCandidates supposed cardZone slots pid oid criterion gs =
   let framed = Projection.framedBy oid gs (Projection.contextWithSlots gs (Just pid) (Just oid) slots)
-      context = maybe framed (\subtype -> framed {Filter.sourceChosenSubtype = Just (NonEmpty.singleton subtype)}) supposed
+      context = maybe framed (\subtype -> framed {Filter.sourceChosenSubtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype))}) supposed
       viewOf = Projection.viewsOf gs
       matches candidate = Filter.matches context (viewOf candidate) criterion
    in filter matches (beholdPool cardZone pid oid gs)
@@ -4962,6 +4966,10 @@ claimOfGiven board slots pid oid component gs =
           claim (ClaimAxis.Removal zone) (Set.fromList (exilePermanentsCandidatesGiven board slots pid oid exile gs)) n
         -- Its own axis: CR 701.3d leaves the permanent on the battlefield, so a
         -- removal paid after it still finds it, but a second unattach does not.
+        -- One a mana ability takes first is gone (Mana.keepings), which the
+        -- scenario
+        -- captain-america-first-avenger-is-not-offered-when-its-mana-takes-his-only-equipment
+        -- proves.
         -- A FENCE: Toralf's Hammer's cost states one object-claiming component.
         CostComponent.Unattach criterion ->
           claim ClaimAxis.Unattaching (Set.fromList (unattachCandidatesGiven board slots pid oid criterion gs)) 1
@@ -4991,6 +4999,7 @@ claimOfGiven board slots pid oid component gs =
         -- no single claim describes the component. A FENCE, no card in `data/cards/`
         -- printing two forages in one cost.
         CostComponent.Forage _ -> Nothing
+        CostComponent.RollDie _ -> Nothing
         CostComponent.FlipCoin -> Nothing
         -- CR 702.174a's choice spends nothing, FlipCoin's answer just above.
         CostComponent.ChooseOpponent _ -> Nothing
@@ -6561,6 +6570,8 @@ uncountedCeiling pid oid claims gs component =
         -- this component, so `objectCeiling` has no pool to divide. An UNDERSTATEMENT
         -- -- a graveyard of nine pays three forages -- and the header's safe direction.
         CostComponent.Forage _ -> Just 1
+        -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+        CostComponent.RollDie _ -> Nothing
         -- Nothing, Blight's answer above: nothing in rule 705 bounds how many coins a
         -- player may flip, so the rest of the cost is the bound. A FENCE,
         -- PutCountersOnThis' above.
@@ -6779,6 +6790,7 @@ drawsOnCards component = case component of
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
   CostComponent.Forage _ -> True
+  CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> True
   CostComponent.MoveCardsFromGraveyard _ -> True
@@ -7033,6 +7045,7 @@ costReads component = case component of
   CostComponent.PutCountersOnThis _ -> Nothing
   CostComponent.PutCountersOnPayer _ -> Nothing
   CostComponent.Blight _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -7230,6 +7243,7 @@ targetComputed component = case component of
   CostComponent.PutCountersOnPayer _ -> False
   CostComponent.Blight _ -> False
   CostComponent.Forage _ -> False
+  CostComponent.RollDie _ -> False
   CostComponent.FlipCoin -> False
   CostComponent.MoveThisFrom _ -> False
   CostComponent.MoveCardsFromGraveyard _ -> False
@@ -7300,6 +7314,7 @@ announcedRecord component = case component of
     | Maybe.isNothing (BlightCost.plain blight) -> Just Binding.blightCost
     | otherwise -> Nothing
   CostComponent.Forage _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.MoveThisFrom _ -> Nothing
   CostComponent.MoveCardsFromGraveyard _ -> Nothing
@@ -7372,6 +7387,7 @@ lifeOwedByComponent pid oid gs component = case component of
   CostComponent.PutCountersOnPayer _ -> 0
   CostComponent.Blight _ -> 0
   CostComponent.Forage _ -> 0
+  CostComponent.RollDie _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.PlayersAct _ -> 0
@@ -7438,6 +7454,7 @@ energyOwedByComponent component = case component of
   CostComponent.PutCountersOnPayer _ -> 0
   CostComponent.Blight _ -> 0
   CostComponent.Forage _ -> 0
+  CostComponent.RollDie _ -> 0
   CostComponent.FlipCoin -> 0
   CostComponent.ChooseOpponent _ -> 0
   CostComponent.PlayersAct _ -> 0
@@ -7529,6 +7546,7 @@ counterClaimOf slots pid oid component gs =
         CostComponent.RemoveLoyaltyFromThis _ -> Nothing
         CostComponent.Blight _ -> Nothing
         CostComponent.Forage _ -> Nothing
+        CostComponent.RollDie _ -> Nothing
         CostComponent.FlipCoin -> Nothing
         CostComponent.ChooseOpponent _ -> Nothing
         CostComponent.PlayersAct _ -> Nothing
@@ -7923,6 +7941,8 @@ canPayComponentGiven board slots pid oid component gs = case component of
   -- Nothing about `oid`: rule 701.61a's candidates are qualified by the FORAGER's
   -- own graveyard and control, the Blight arm above's shape.
   CostComponent.Forage foods -> Forage.canForage (admitsFood pid oid foods gs) pid gs
+  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  CostComponent.RollDie _ -> True
   -- Always payable: CR 705.1's coin is not one of CR 118.3's resources, so there
   -- is no board on which a player lacks it. The OUTCOME does not enter into it --
   -- a flip the payer goes on to lose pays the cost exactly as a won one does.
@@ -8229,6 +8249,7 @@ criteriaOf component = case component of
   CostComponent.PutCountersOnPayer _ -> []
   -- The Foods' narrowing, which only withoutForbiddenPayments writes.
   CostComponent.Forage foods -> [foods]
+  CostComponent.RollDie _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.ChooseOpponent _ -> []
   CostComponent.PlayersAct _ -> []
@@ -9480,10 +9501,10 @@ lifeOrderObservable slots pid parts gs =
 -- involve random elements or moving objects from the library to a public zone"
 -- being the first, and this the rest?
 --
--- CostComponent.FlipCoin, a random CostComponent.DiscardCards and a
--- CostComponent.PutExiledIntoGraveyard drawn out of a pile are the RANDOM half's
--- arms; nothing in Parun.Types.CostComponent rolls a die, so every other
--- answer below is decided by the library half alone. One predicate for both,
+-- CostComponent.FlipCoin, CostComponent.RollDie, a random
+-- CostComponent.DiscardCards and a CostComponent.PutExiledIntoGraveyard drawn out
+-- of a pile are the RANDOM half's arms; every other answer below is decided by the
+-- library half alone. One predicate for both,
 -- because rule 601.2h's two criteria select one pass between them.
 --
 -- EXHAUSTIVE with no wildcard, `orderSensitive`'s posture and for its reason.
@@ -9552,6 +9573,9 @@ paidInSecondPass slots pid oid gs component = case component of
   -- battlefield to a graveyard, and neither is a library, so the first pass holds
   -- it -- the header's reading.
   CostComponent.Forage _ -> False
+  -- CR 601.2h's RANDOM half too: a die roll (CR 706.1). A fence: Clay Golem's
+  -- cost has no other component to pay ahead of it.
+  CostComponent.RollDie _ -> True
   -- CR 601.2h's RANDOM half: a coin flip (CR 705.1) is a cost involving a
   -- random element, so it is paid after every part that does not.
   CostComponent.FlipCoin -> True
@@ -9810,6 +9834,7 @@ sourceOnly component = case component of
   CostComponent.RemoveCounters {} -> Nothing
   CostComponent.Blight _ -> Nothing
   CostComponent.Forage _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -9915,6 +9940,8 @@ orderSensitive component = case component of
   -- component, and its "{T}, Forage" is asked its order on this answer, though
   -- no board in the suite reads that order.
   CostComponent.Forage _ -> True
+  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  CostComponent.RollDie _ -> False
   -- False: CR 705.1's flip spends nothing another part of the same cost could
   -- have spent, the per-player scalars' answer. Alone in CR 601.2h's second pass
   -- on this pool, so `orderObservable` is False either way.
@@ -10283,24 +10310,19 @@ recordPayment sid spent gs =
       recorded = gs {GameState.objects = Map.adjust add sid (GameState.objects gs)}
    in ManaRider.granted sid spent recorded
 
--- CR 106.6 / 603.7a: each delayed ability on the mana spent to cast `sid`
--- (Object.manaSpent, an assisting player's included) triggers where its filter,
--- "you" its controller (CR 603.7e), matches the spell -- one per unit (CR
--- 106.6a), with "that spell" bound as Binding.castSpell. Armed as a reflexive entry, whose existence is the trigger
+-- CR 106.6 / 603.7a: each delayed ability on this mana, held by the player who
+-- spent it, triggers where it watches this spending (`watches`) and its
+-- controller is the one it says must spend it (SpendTrigger.spender) -- one per
+-- unit (CR 106.6a). Armed as a reflexive entry, whose existence is the trigger
 -- (Parun.Engine.Event.Trigger.isReflexive), so it goes on the stack the next
 -- time a player would receive priority (CR 603.3).
 --
 -- The entry's creation moment is minted here rather than at production. Only
 -- CR 701.27g reads it, and no spend trigger in data/cards/ transforms anything.
---
--- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
--- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
--- types "immediately after you cast", when the whole cost is paid.
--- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
-armSpendTriggers :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-armSpendTriggers sid gs =
-  let spent = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
-      fires trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
+armSpendTriggers :: (SpendTrigger.SpendTrigger -> Bool) -> Map.Map SlotName.SlotName Binding.Type.Binding -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> GameState.GameState -> GameState.GameState
+armSpendTriggers watches captured spent gs =
+  let spentBy payer trigger = PlayerRelation.holds (Game.teams gs) (SpendTrigger.spender trigger) (SpendTrigger.controller trigger) payer
+      fired = Foldable.concatMap (\(payer, units) -> filter (\trigger -> spentBy payer trigger && watches trigger) (Maybe.mapMaybe ManaUnit.spendTrigger units)) spent
       arm g trigger =
         Event.armDelayed
           DelayedKind.Ordinary
@@ -10310,11 +10332,38 @@ armSpendTriggers sid gs =
           (Game.acquisitionOf (SpendTrigger.source trigger) g)
           Nothing
           (SpendTrigger.controller trigger)
-          (Map.singleton Binding.castSpell (Binding.toObject sid))
+          captured
           (Just TurnWindow.AnyTurn)
           Nothing
           g
-   in Foldable.foldl' arm gs (filter fires (Maybe.mapMaybe ManaUnit.spendTrigger spent))
+   in Foldable.foldl' arm gs fired
+
+-- `armSpendTriggers` for the mana spent to cast `sid` (Object.manaSpent): what
+-- the caster's own payment holds, and the rest the assisting player's (CR
+-- 702.132a), recorded ahead of it and spent by them to cast it
+-- (docs/decisions/mana-paid-through-assist-is-the-helpers-expend.md). Each filter is matched with "you" its
+-- controller (CR 603.7e), and "that spell" is bound as Binding.castSpell.
+--
+-- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
+-- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
+-- types "immediately after you cast", when the whole cost is paid.
+-- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
+armSpentOnSpell :: PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Maybe ManaPayment.ManaPayment -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpentOnSpell caster helper payment sid gs =
+  let recorded = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
+      own = foldMap ManaPayment.units payment
+      assisted = take (Foldable.length recorded - Foldable.length own) recorded
+      watches trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
+   in armSpendTriggers watches (Map.singleton Binding.castSpell (Binding.toObject sid)) (foldMap (\x -> [(x, assisted)]) helper <> [(caster, own)]) gs
+
+-- `armSpendTriggers` for the mana this player spent to activate an ability (CR
+-- 602.2b), called as it becomes activated. "That ability" is bound as
+-- Binding.thatAbility where one is on the stack. A mana ability never is (CR
+-- 605.3b), so the trigger copies nothing: Sunken Palace's "Mana abilities can't
+-- be copied."
+armSpentOnAbility :: PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpentOnAbility activator units abilId =
+  armSpendTriggers SpendTrigger.activations (foldMap (Map.singleton Binding.thatAbility . Binding.toObject) abilId) [(activator, units)]
 
 payMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
 payMana perform = payManaExcept perform Set.empty Nothing
@@ -10789,6 +10838,8 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- CR 602.2b / 605.3b: the activation, at the same moment and for
                   -- the same reason, with no stack object to name.
                   State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
+                  -- CR 106.6: the delayed abilities on the mana spent to activate it.
+                  State.modify' (armSpentOnAbility controller nestedSpent Nothing)
                   -- CR 107.3a / 608.2h: the other effects read the amounts the cost
                   -- paid, as the yield does -- Springjack Pasture's "You gain X
                   -- life" (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
@@ -11749,7 +11800,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
     Foldable.for_ (Behold.chosenType behold) $ \family -> do
       gs <- State.get
       picked <- Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) pid (beholdableTypes slots pid oid behold family gs)
-      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton subtype))) oid g)
+      Foldable.for_ picked $ \subtype -> State.modify' (\g -> Game.recordChoice Chosen.Subtype (Game.acquisitionOf oid g) (const (Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype pid subtype)))) oid g)
     beheld <- beholdObjects paidFor (Behold.cardZone behold) slots pid oid n criterion
     pure (maybe Payment.Unpaid (Payment.Paid . Binding.paidObjects Binding.beheldObject . Set.fromList . fmap Recipient.ToObject) beheld)
   -- CR 701.4a's behold of ONE object, `beholdObjects` as the arm above, then CR
@@ -12014,6 +12065,13 @@ payPayable perform moment paidFor slots pid oid component = case component of
   CostComponent.FlipCoin -> do
     _ <- Event.flipTogether (ManaAbilityPerformer.settle perform) CoinReading.Wins [(pid, [Nothing])]
     pure bindsNothing
+  -- CR 706.1's roll as a payment, through the resolver's own CR 706 road, so
+  -- every replacement, reroll and modifier reaches it. ALWAYS PAID, whatever the
+  -- result, which it binds for the ability to read. The scenario
+  -- clay-golem-rolls-its-d8-as-a-cost-and-grows-by-the-result proves both.
+  CostComponent.RollDie sides -> do
+    result <- Settle.rollDie (ManaAbilityPerformer.settle perform) pid sides
+    pure (maybe bindsNothing (Payment.Paid . Map.singleton Binding.rollTotal . Binding.toAmount) result)
   -- CR 702.174a's first ability, paid by naming the opponent the gift is
   -- promised to, through Prompt.ChooseOpponent carrying the promise it records,
   -- so a spell with two gifts has each promise asked apart.

@@ -87,6 +87,7 @@ import qualified Parun.Types.BecameDesignated as BecameDesignated
 import qualified Parun.Types.BecomeCopy as BecomeCopy
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChangeTargets as ChangeTargets
@@ -2008,6 +2009,7 @@ affectPlayers resolving source controller legal (AffectPlayers.MkAffectPlayers d
                     -- the effect begins (Parun.Types.ActivePlayerEffect).
                     ActivePlayerEffect.choices = SourceContext.choicesOf (Game.readingAcquisition resolving source gs source) source gs,
                     ActivePlayerEffect.timestamp = ts,
+                    ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
                     ActivePlayerEffect.expiry = expiry,
                     ActivePlayerEffect.scope = scope,
                     ActivePlayerEffect.effect = bakedEffect,

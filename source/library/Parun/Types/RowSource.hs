@@ -5,6 +5,7 @@ module Parun.Types.RowSource where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.EventGroup as EventGroup
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.SlotName as SlotName
@@ -31,6 +32,9 @@ data RowSource = MkRowSource
     slots :: Map.Map SlotName.SlotName (Set.Set ObjectId.ObjectId),
     -- | CR 109.5: the row's controller, its "you". Nothing for a source built
     -- only to match a filter against (liveSource).
-    controller :: Maybe PlayerId.PlayerId
+    controller :: Maybe PlayerId.PlayerId,
+    -- | When a stored row began (Parun.Types.ActivePlayerEffect.began).
+    -- Nothing for a printed row, which CR 611.3a applies at any moment.
+    began :: Maybe EventGroup.EventGroup
   }
   deriving (Eq, Ord, Show)

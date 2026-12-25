@@ -36,6 +36,10 @@ data Settle = MkSettle
     -- where no thrower reaches, which keeps Pokey's substitution out of the
     -- offer (Parun.Engine.Event.Core.proposeFlips).
     throwRecorded :: Maybe (Throw.Throw -> Game.Game (LandedThrow.LandedThrow [Natural.Natural])),
+    -- | CR 706.1: roll one die with this many sides for this player, as a cost
+    -- does (Clay Golem), recorded; answers its final result (CR 706.2), Nothing
+    -- where no thrower reaches.
+    rollDie :: PlayerId.PlayerId -> Natural.Natural -> Game.Game (Maybe Natural.Natural),
     -- | CR 705.1: the window Goblin Bookie's reflip is activated in, over
     -- every coin the flipper flipped at once, each beside the member it is for,
     -- and the places of those told apart;
@@ -55,6 +59,7 @@ none =
     { queued = pure (),
       entryEffects = \_ -> pure (),
       throwRecorded = Nothing,
+      rollDie = \_ _ -> pure Nothing,
       reflipWindow = \_ _ _ -> pure Nothing,
       observed = pure ()
     }
