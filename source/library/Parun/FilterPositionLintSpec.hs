@@ -278,6 +278,7 @@ import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
+import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -310,6 +311,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
@@ -473,7 +475,7 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, an
+-- Effect.GainLife's, Effect.Draw's or counted or random Effect.Discard's own player, an
 -- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer, an
 -- Effect.ChooseQuality's choosers, a "may"'s deciders or an either-or's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
@@ -489,6 +491,12 @@ strayTogethers face =
           ( do
               Effect.Discard (Discard.Counted counted) <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (CountedDiscard.player counted)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.Discard (Discard.These these) <- CardSpec.surveyedAuthoredEffects face
+              ObjectRef.RandomCard random <- [TheseDiscard.cards these]
+              pure (count (Codec.encode PlayerRef.Codec.codec (RandomCard.player random)))
           )
         - Foldable.sum
           ( do
@@ -6600,9 +6608,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), a draw's, a counted discard's, a coin flip's or
+  -- Angel of Destiny's ruling), a draw's, a counted or random discard's, a coin flip's or
   -- a token creation's, whose arms take the named players as a set (CR 101.4,
-  -- Cait, Cage Brawler's "you and defending player each"; Mana Clash; CR 608.2f,
+  -- Cait, Cage Brawler's "you and defending player each"; Zurzoth, Chaos
+  -- Rider's "you and those players each"; Mana Clash; CR 608.2f,
   -- Thran Spider's "you and target opponent each"), or a pay gate's payer or a
   -- quality's choosers, a "may"'s deciders or an either-or's choosers, whose readers
   -- (Resolve.Common.apnapDecidersOf) ask once per seat (CR 118.12, Rhystic
@@ -6611,9 +6620,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unity's "you and each opponent ... may"; CR 608.2d, Eumidian Wastewaker's
   -- "you and defending player each discard a card or sacrifice a permanent");
   -- another reader may act once per naming, as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted or random discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted or random discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6633,6 +6642,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     cait <- S.printingOf s registry "Cait, Cage Brawler"
     let brawling = CardSpec.survey (S.combinedFace cait)
     Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)
+    zurzoth <- S.printingOf s registry "Zurzoth, Chaos Rider"
+    let rioting = CardSpec.survey (S.combinedFace zurzoth)
+    Spec.assertEqWith s "Zurzoth, Chaos Rider's drawers and random discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") rioting, strayTogethers rioting) (2, 0)
     sokrates <- S.printingOf s registry "Sokrates, Athenian Teacher"
     let teaching = CardSpec.survey (S.combinedFace sokrates)
     Spec.assertEqWith s "Sokrates's drawers, in a rider it grants, are passed" (CardSpec.surveyedAtoms (Text.pack "Together") teaching, strayTogethers teaching) (1, 0)

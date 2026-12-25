@@ -223,7 +223,8 @@ data PlayerRef
     Superlative Superlative.Superlative
   | -- | CR 119.3: every player each reference names, a player named twice named
     -- twice -- Angel of Destiny's "you and that player each gain". Only an
-    -- Effect.GainLife's, Effect.Draw's or Discard.Counted's player, an
+    -- Effect.GainLife's, Effect.Draw's or Discard.Counted's player, a
+    -- discarded RandomCard's, an
     -- Effect.FlipCoin's flippers, an Effect.Create's creator, a PayGate's payer,
     -- a QualityChooser.EachPlayer's players, an Optionality's deciders or an
     -- OrElse's chooser, Parun.FilterPositionLintSpec's Together sweep.
