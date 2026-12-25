@@ -3235,7 +3235,14 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 namedTokens :: Set.Set CardName.CardName
 namedTokens =
   Set.fromList
-    [ -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
+    [ -- Arzakon's "Create a Black Lotus token", and the like from Feroz,
+      -- Greensleeves, Thomil and Worzel.
+      CardName.MkCardName (Text.pack "Black Lotus"),
+      CardName.MkCardName (Text.pack "Feroz's Ban"),
+      CardName.MkCardName (Text.pack "Giant Badger"),
+      CardName.MkCardName (Text.pack "Lord of the Pit"),
+      CardName.MkCardName (Text.pack "Scryb Sprites"),
+      -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
       -- Robot artifact creature token".
       CardName.MkCardName (Text.pack "Laserbeak"),
       -- Soundwave, Superior Captain's "create Ravage, a legendary 3/3 black

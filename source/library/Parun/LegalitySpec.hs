@@ -582,6 +582,34 @@ legalitySpec s dataRoot registry reference checkerNamed = Spec.describe s "Parun
     brainstorm <- ledViolationsNamed checkerNamed s registry "commander" ["Seluma, Light of Aysen"] [("Brainstorm", 1), ("Plains", 98)] []
     Spec.assertEqWith s "Seluma leading a blue non-Angel" brainstorm [Violation.OutsideColorIdentity (nameOf "Brainstorm")]
 
+  Spec.it s "CR 903.3a: a legendary sorcery that can be your commander leads a deck" $ do
+    ashaya <- ledViolations s registry RuleFamily.Commander ["Ashaya's Enduring Bond"] [("Mountain", 50), ("Forest", 49)] []
+    Spec.assertEqWith s "Ashaya's Enduring Bond leading" ashaya []
+
+  Spec.it s "CR 903.5e: Grizzlegom, Hurloon Hero admits land cards of any colour identity" $ do
+    lands <- ledViolations s registry RuleFamily.Commander ["Grizzlegom, Hurloon Hero"] [("Watery Grave", 1), ("Island", 1), ("Mountain", 97)] []
+    Spec.assertEqWith s "Grizzlegom leading blue and black lands" lands []
+    spell <- ledViolations s registry RuleFamily.Commander ["Grizzlegom, Hurloon Hero"] [("Brainstorm", 1), ("Mountain", 98)] []
+    Spec.assertEqWith s "Grizzlegom leading a blue spell" spell [Violation.OutsideColorIdentity (nameOf "Brainstorm")]
+
+  Spec.it s "CR 903.5e: Maular, the Next Evolution admits creature cards of mana value 7 or greater of any colour identity" $ do
+    large <- ledViolations s registry RuleFamily.Commander ["Maular, the Next Evolution"] [("Tidal Kraken", 1), ("Island", 1), ("Forest", 97)] []
+    Spec.assertEqWith s "Maular leading a blue eight-drop" large []
+    small <- ledViolations s registry RuleFamily.Commander ["Maular, the Next Evolution"] [("Mahamoti Djinn", 1), ("Forest", 98)] []
+    Spec.assertEqWith s "Maular leading a blue six-drop" small [Violation.OutsideColorIdentity (nameOf "Mahamoti Djinn")]
+
+  Spec.it s "CR 903.5e: The Everforger admits artifact creature and Equipment cards of any colour identity" $ do
+    kinds <- ledViolations s registry RuleFamily.Commander ["The Everforger"] [("Porcelain Legionnaire", 1), ("Embercleave", 1), ("Island", 97)] []
+    Spec.assertEqWith s "the Everforger leading a white artifact creature and a red Equipment" kinds []
+    creature <- ledViolations s registry RuleFamily.Commander ["The Everforger"] [("Goblin Piker", 1), ("Island", 98)] []
+    Spec.assertEqWith s "the Everforger leading a red creature that is no artifact" creature [Violation.OutsideColorIdentity (nameOf "Goblin Piker")]
+
+  Spec.it s "CR 903.5e: Valko Indorian admits Phyrexian cards of any colour identity" $ do
+    phyrexian <- ledViolations s registry RuleFamily.Commander ["Valko Indorian"] [("Porcelain Legionnaire", 1), ("Island", 1), ("Swamp", 97)] []
+    Spec.assertEqWith s "Valko leading a white Phyrexian" phyrexian []
+    other <- ledViolations s registry RuleFamily.Commander ["Valko Indorian"] [("Goblin Piker", 1), ("Swamp", 98)] []
+    Spec.assertEqWith s "Valko leading a red Goblin" other [Violation.OutsideColorIdentity (nameOf "Goblin Piker")]
+
   Spec.it s "CR 903.5e: Tolabow, Loch Rascal admits instant and sorcery cards of one chosen colour more" $ do
     black <- ledViolationsNamed checkerNamed s registry "commander" ["Tolabow, Loch Rascal"] [("Doom Blade", 1), ("Sign in Blood", 1), ("Swamp", 1), ("Island", 96)] []
     Spec.assertEqWith s "Tolabow leading a black instant, a black sorcery and a Swamp" black []
