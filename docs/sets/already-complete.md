@@ -11,12 +11,19 @@ front's face name and the melded card dropped. Each set list is
 `data/decks/sets/<code>/all.txt`, which the suite reads, so every card of the
 set stays in the pool. No card was added.
 
+The rows for OTP, STA, ZNE, H1R, H2R and DMR were derived later, on 2026-12-24,
+the same way, from AllPrintings 5.3.0+20261224 against `data/cards/` at
+21de89815, by one unit for the six (#15851).
+
 ## Companions
 
 | Set | Code | Released | Cards | Decks |
 | --- | --- | --- | --- | --- |
 | Edge of Eternities: Stellar Sights | EOS | 2025-08-01 | 45 | 0 |
+| Breaking News | OTP | 2024-04-19 | 65 | 0 |
 | The Brothers' War Retro Artifacts | BRR | 2022-11-18 | 63 | 0 |
+| Strixhaven Mystical Archive | STA | 2021-04-23 | 63 | 0 |
+| Zendikar Rising Expeditions | ZNE | 2020-09-25 | 30 | 0 |
 | Amonkhet Invocations | MP2 | 2017-04-28 | 54 | 0 |
 | Zendikar Expeditions | EXP | 2015-10-02 | 45 | 0 |
 | Magic Origins Clash Pack | CP3 | 2015-07-17 | 6 | 0 |
@@ -29,9 +36,12 @@ set stays in the pool. No card was added.
 
 | Set | Code | Released | Cards | Decks |
 | --- | --- | --- | --- | --- |
+| Modern Horizons 2 Timeshifts | H2R | 2024-06-14 | 16 | 0 |
+| Dominaria Remastered | DMR | 2023-01-13 | 266 | 0 |
 | Innistrad: Double Feature | DBL | 2022-01-28 | 532 | 0 |
 | Commander Collection: Black | CC2 | 2022-01-28 | 8 | 0 |
 | Pioneer Challenger Decks 2021 | Q06 | 2021-10-15 | 10 | 4 |
+| Modern Horizons 1 Timeshifts | H1R | 2021-06-18 | 40 | 0 |
 | Commander Collection: Green | CC1 | 2020-12-04 | 8 | 0 |
 | Signature Spellbook: Chandra | SS3 | 2020-06-26 | 8 | 0 |
 | Secret Lair: Ultimate Edition | SLU | 2020-05-29 | 16 | 0 |

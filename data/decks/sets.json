@@ -307,6 +307,10 @@
     "name": "Deckmasters",
     "releaseDate": "2001-12-01"
   },
+  "DMR": {
+    "name": "Dominaria Remastered",
+    "releaseDate": "2023-01-13"
+  },
   "DMU": {
     "name": "Dominaria United",
     "releaseDate": "2022-09-09"
@@ -478,6 +482,14 @@
   "H09": {
     "name": "Premium Deck Series: Slivers",
     "releaseDate": "2009-11-20"
+  },
+  "H1R": {
+    "name": "Modern Horizons 1 Timeshifts",
+    "releaseDate": "2021-06-18"
+  },
+  "H2R": {
+    "name": "Modern Horizons 2 Timeshifts",
+    "releaseDate": "2024-06-14"
   },
   "HA1": {
     "name": "Historic Anthology 1",
@@ -779,6 +791,10 @@
     "name": "Outlaws of Thunder Junction",
     "releaseDate": "2024-04-19"
   },
+  "OTP": {
+    "name": "Breaking News",
+    "releaseDate": "2024-04-19"
+  },
   "P02": {
     "name": "Portal Second Age",
     "releaseDate": "1998-06-24"
@@ -991,6 +1007,10 @@
     "name": "Signature Spellbook: Chandra",
     "releaseDate": "2020-06-26"
   },
+  "STA": {
+    "name": "Strixhaven Mystical Archive",
+    "releaseDate": "2021-04-23"
+  },
   "STH": {
     "name": "Stronghold",
     "releaseDate": "1998-03-02"
@@ -1186,6 +1206,10 @@
   "ZEN": {
     "name": "Zendikar",
     "releaseDate": "2009-10-02"
+  },
+  "ZNE": {
+    "name": "Zendikar Rising Expeditions",
+    "releaseDate": "2020-09-25"
   },
   "ZNR": {
     "name": "Zendikar Rising",

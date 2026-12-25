@@ -1,0 +1,30 @@
+1 Ancient Tomb
+1 Arid Mesa
+1 Blackcleave Cliffs
+1 Bloodstained Mire
+1 Bountiful Promenade
+1 Cavern of Souls
+1 Celestial Colonnade
+1 Copperline Gorge
+1 Creeping Tar Pit
+1 Darkslick Shores
+1 Flooded Strand
+1 Grove of the Burnwillows
+1 Horizon Canopy
+1 Luxury Suite
+1 Marsh Flats
+1 Misty Rainforest
+1 Morphic Pool
+1 Polluted Delta
+1 Prismatic Vista
+1 Razorverge Thicket
+1 Scalding Tarn
+1 Sea of Clouds
+1 Seachrome Coast
+1 Spire Garden
+1 Strip Mine
+1 Valakut, the Molten Pinnacle
+1 Verdant Catacombs
+1 Wasteland
+1 Windswept Heath
+1 Wooded Foothills
