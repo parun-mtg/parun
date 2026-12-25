@@ -368,7 +368,7 @@ afterMadness condition exiled before = case condition of
 -- filled.
 --
 -- The TRIGGER CONDITION rides in beside them for CR 107.3m: it is what
--- Parun.Engine.Condition.inheritedX cases on to seed the announced X the clause may
+-- Parun.Engine.Condition.interveningAmounts cases on to seed the announced X the clause may
 -- read, and Event.interveningHolds seeds it from the same function so the two
 -- checks cannot disagree.
 --
@@ -388,7 +388,7 @@ interveningStillHolds gs obj srcId trigger =
     (Projection.viewWithLastKnownAnywhere gs)
     -- CR 607.5: the choices of the abilities the trigger came with, which it
     -- froze as it went on the stack, whatever its source has since become.
-    (Slots.framedByRetargets gs (Object.bindings obj) (Projection.framedByBindings gs (Object.bindings obj) (Projection.framedWith (SourceContext.choicesOf (Maybe.fromMaybe (Game.acquisitionOf srcId gs) (Game.frozenAcquisition (Object.source obj))) srcId gs) srcId gs (Filter.contextIn gs (Just (Object.owner obj)) (Just srcId)))) {Filter.boundAmounts = Condition.inheritedX trigger srcId gs, Filter.reader = Slots.abilityNameOf (Object.source obj), Filter.recallsDeparted = True})
+    (Slots.framedByRetargets gs (Object.bindings obj) (Projection.framedByBindings gs (Object.bindings obj) (Projection.framedWith (SourceContext.choicesOf (Maybe.fromMaybe (Game.acquisitionOf srcId gs) (Game.frozenAcquisition (Object.source obj))) srcId gs) srcId gs (Filter.contextIn gs (Just (Object.owner obj)) (Just srcId)))) {Filter.boundAmounts = Condition.interveningAmounts (Object.bindings obj) trigger srcId gs, Filter.reader = Slots.abilityNameOf (Object.source obj), Filter.recallsDeparted = True})
     gs
     srcId
 

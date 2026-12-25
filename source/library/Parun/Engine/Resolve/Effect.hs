@@ -2546,10 +2546,10 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
     -- CR 602.2b: the activation is recorded with no stack object to name, so a
     -- trigger copying "that ability" copies nothing
     -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
-    Payment.Paid _ -> do
+    Payment.Paid paidSlots -> do
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)
-      State.modify' (Event.recordEvent (GameEvent.AbilityActivated activation))
+      State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots activation)))
       let modal = ActivatedAbility.modal ability
           every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
           bound =

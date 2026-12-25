@@ -594,7 +594,7 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
                     -- and the log lives in that state, so no rejected activation
                     -- can leave a record behind.
                     Payment.Paid bound -> do
-                      State.modify' (Event.recordEvent (GameEvent.AbilityActivated activation))
+                      State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor bound activation)))
                       -- CR 608.2h: the slots the PAYMENT bound -- the permanent a
                       -- Sacrifice component put in a graveyard -- folded onto the
                       -- ability object, so "the sacrificed creature's power" has a

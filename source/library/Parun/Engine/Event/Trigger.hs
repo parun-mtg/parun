@@ -1628,7 +1628,8 @@ slotsRead delayed ability =
 --     Geistcatcher exiles it, Mortician Beetle never mentions it. The permanent
 --     sacrificed is Binding.departedPermanent, which the condition names.
 --   - an AbilityActivated one's `became`, the source of the ability its event
---     names: Haunting Wind's "that artifact", not Burning-Tree Shaman.
+--     names: Haunting Wind's "that artifact", not Burning-Tree Shaman. Its
+--     sacrificedPermanent too, which Ashnod the Uncaring's "if" alone asks of.
 --   - an Enters one's Binding.attachedHost: Claustrophobia taps the enchanted
 --     creature, Angelic Gift never mentions it.
 --   - a SpellCast one's Binding.castSpellTargets, narrowed to the targets the
@@ -1660,7 +1661,7 @@ arrivalsIfRead matching delayed ability bindings =
   let unnamed slot condition = case condition of
         TriggerCondition.Leaves {} -> slot == Binding.became || slot == Binding.departedCard
         TriggerCondition.PermanentSacrificed {} -> slot == Binding.became
-        TriggerCondition.AbilityActivated {} -> slot == Binding.became
+        TriggerCondition.AbilityActivated {} -> slot == Binding.became || slot == Binding.sacrificedPermanent
         TriggerCondition.Enters {} -> slot == Binding.attachedHost
         TriggerCondition.SpellCast {} -> slot == Binding.castSpellTargets
         TriggerCondition.AnyOf conditions -> Foldable.all (unnamed slot) (filter (binds slot) conditions)
@@ -1673,6 +1674,7 @@ arrivalsIfRead matching delayed ability bindings =
         (slot, referredTo) <-
           [ (Binding.became, ifNamed Binding.became),
             (Binding.departedCard, ifNamed Binding.departedCard),
+            (Binding.sacrificedPermanent, ifNamed Binding.sacrificedPermanent),
             (Binding.attachedHost, Referent.hostReferredTo delayed (Right ability)),
             (Binding.castSpellTargets, Foldable.all (not . Foldable.null) described)
           ]
@@ -4517,7 +4519,7 @@ triggerFrame live pending =
         -- re-check builds the same record so the two checks cannot disagree.
         -- Its recallsDeparted is a regression fence here: no card's trigger event
         -- finds the player its clause asks about already gone.
-        (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.inheritedX (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs, Filter.recallsDeparted = True}
+        (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.interveningAmounts bindings (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs, Filter.recallsDeparted = True}
       )
 
 -- CR 603.2 / 120.1: a damage trigger's amount ("deals 4 or more damage",

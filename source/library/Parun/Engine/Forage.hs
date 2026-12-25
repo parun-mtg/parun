@@ -108,7 +108,10 @@ canForage admitted pid gs = Foldable.length (exileCandidates pid gs) >= 3 || Fol
 --
 -- `admitted` is canForage's: a Food it refuses is not a candidate, so a board
 -- whose only Foods it refuses offers the exile half alone.
-forage :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game Bool
+--
+-- Answers Nothing where it was not carried out, else the Food sacrificed, if one
+-- was.
+forage :: Settle.Settle -> (ObjectId.ObjectId -> Bool) -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game (Maybe (Maybe ObjectId.ObjectId))
 forage settle admitted pid resolving = do
   gs <- State.get
   let cards = exileCandidates pid gs
@@ -121,7 +124,7 @@ forage settle admitted pid resolving = do
     (False, _) -> pure (Just ForageMode.SacrificeFood)
     (True, _) -> fmap Just (Game.choose (Prompt.ChooseForage decider pid resolving))
   did <- case mode of
-    Nothing -> pure False
+    Nothing -> pure Nothing
     Just ForageMode.ExileCards -> do
       chosen <-
         if Foldable.length cards == 3
@@ -135,12 +138,12 @@ forage settle admitted pid resolving = do
       -- once (CR 603.2c). The scenarios under data/scenarios/forage named for
       -- Willow Geist prove it.
       Monad.void (Event.changeZonesTogether settle (fmap (\oid -> (oid, Zone.Exile)) (Set.toAscList chosen)))
-      pure True
+      pure (Just Nothing)
     Just ForageMode.SacrificeFood -> do
       food <- Game.chooseAmong (\chooser asked pool -> Prompt.ChoosePermanent chooser asked resolving pool Seq.empty Nothing) pid foods
       -- CR 701.21a, through the one funnel a sacrifice goes through.
       Foldable.for_ food (Event.sacrifice settle pid)
-      pure (Maybe.isJust food)
+      pure (fmap Just food)
   -- CR 701.61a's forage itself, for "whenever you forage" (Corpseberry
   -- Cultivator) to watch. HERE and not at a caller, Parun.Engine.Blight's reason:
   -- this is the one place every provenance meets, so an effect's forage and a
@@ -150,5 +153,5 @@ forage settle admitted pid resolving = do
   -- 701.54d's "even if some or all of those actions were impossible", so the
   -- board CR 608.2d refuses writes nothing -- and neither half's own Moved event
   -- could stand in for this one, a forage being one action however it was taken.
-  Monad.when did (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Forage pid))))
+  Monad.when (Maybe.isJust did) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Forage pid))))
   pure did

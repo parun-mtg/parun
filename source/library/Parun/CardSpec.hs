@@ -2911,6 +2911,8 @@ reservedSlots =
         Binding.devoured,
         Binding.devouredThisWay,
         Binding.sacrificedPermanent,
+        Binding.sacrificedBeside,
+        Binding.lifePaid,
         Binding.emergeSacrifice,
         Binding.returnedPermanent,
         Binding.exiledPermanent,
@@ -9832,7 +9834,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
   -- CR 107.3m gives one triggered ability a value of X to read -- an
   -- object's enters-the-battlefield ability, whose X is the one announced for the
   -- spell that became that object -- and Parun.Engine.Engine.placeBorne inherits it
-  -- on exactly that condition, as Parun.Engine.Condition.inheritedX does for the
+  -- on exactly that condition, as Parun.Engine.Condition.interveningAmounts does for the
   -- same ability's intervening "if" (CR 702.156a's "if X is 5 or more").
   -- Every trigger but the three named here is placed with X as zero, so a
   -- slot counted by X there would silently take no targets. CR 107.3n's delayed

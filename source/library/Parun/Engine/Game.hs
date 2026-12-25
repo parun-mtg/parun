@@ -52,6 +52,7 @@ import qualified Parun.Types.AttackerBlocked as AttackerBlocked
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
@@ -3569,8 +3570,20 @@ activationBy kind pid onStack srcId ability =
       AbilityWasActivated.ability = onStack,
       AbilityWasActivated.source = srcId,
       AbilityWasActivated.facts = abilityFacts kind ability,
-      AbilityWasActivated.activationCost = Cost.mana . ActivatedAbility.cost =<< ability
+      AbilityWasActivated.activationCost = Cost.mana . ActivatedAbility.cost =<< ability,
+      AbilityWasActivated.lifePaid = 0,
+      AbilityWasActivated.sacrificed = Set.empty
     }
+
+-- CR 601.2h via 602.2b: the activation with what its payment bound: the life
+-- (CR 119.4) and every permanent sacrificed.
+activationPaidFor :: Map.Map SlotName.SlotName Binding.Type.Binding -> AbilityWasActivated.AbilityWasActivated -> AbilityWasActivated.AbilityWasActivated
+activationPaidFor paid activation =
+  let taken slot = foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.lookup slot (Binding.targetsOf paid))
+   in activation
+        { AbilityWasActivated.lifePaid = Maybe.fromMaybe 0 (Binding.amountOf Binding.lifePaid paid),
+          AbilityWasActivated.sacrificed = Set.union (taken Binding.sacrificedPermanent) (taken Binding.sacrificedBeside)
+        }
 
 -- | Every ProhibitedCost reaching a printed activation cost with or without
 -- {T} (Filter.reachesTapping), AbilityFacts.costs.

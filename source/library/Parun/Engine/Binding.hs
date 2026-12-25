@@ -574,6 +574,36 @@ devouredThisWay = SlotName.MkSlotName (Text.pack "thatManyDevouredThisWay")
 sacrificedPermanent :: SlotName.SlotName
 sacrificedPermanent = SlotName.MkSlotName (Text.pack "thatSacrificedPermanent")
 
+-- CR 601.2h: the reserved slot naming what a cost sacrificed that isn't its
+-- text's "the sacrificed creature", sacrificedPermanent: what "sacrifice this"
+-- took, the Food a forage did (CR 701.61a), and what a part another effect's
+-- cost lent did (Parun.Engine.Cost.payInOrder). Read only by
+-- Game.activationPaidFor. Not a target (CR 115.10a), and in the sweeps
+-- sacrificedPermanent is in.
+sacrificedBeside :: SlotName.SlotName
+sacrificedBeside = SlotName.MkSlotName (Text.pack "thatPermanentSacrificedBeside")
+
+-- CR 119.4: the reserved slot under which a payment binds how much life it
+-- paid, as payLife settled it, and an AbilityActivated trigger the life paid
+-- for its ability (Verrak, Warped Sengir). Unbound where that is none
+-- (docs/decisions/whether-paying-0-life-is-life-paid-to-activate-an-ability.md).
+-- Not a target (CR 115.10a), and in the sweeps removedCounters is in.
+lifePaid :: SlotName.SlotName
+lifePaid = SlotName.MkSlotName (Text.pack "thatMuchLifePaid")
+
+-- Bind `paid` under lifePaid; nothing where no life was paid.
+setLifePaid :: Natural.Natural -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setLifePaid paid
+  | paid == 0 = id
+  | otherwise = Map.insert lifePaid (toAmount paid)
+
+-- Bind the permanents a cost sacrificed under sacrificedPermanent; nothing
+-- where it sacrificed none.
+setSacrificed :: Set.Set ObjectId.ObjectId -> Map.Map SlotName.SlotName Binding.Binding -> Map.Map SlotName.SlotName Binding.Binding
+setSacrificed oids
+  | Set.null oids = id
+  | otherwise = Map.union (paidObjects sacrificedPermanent (Set.map Recipient.ToObject oids))
+
 -- CR 702.119a / 702.119c: the reserved slot under which Parun.Engine.Cast binds
 -- the permanent sacrificed for the spell's emerge cost (Cost.emergeVictim) --
 -- Adipose Offspring's "the sacrificed creature's toughness". Apart from
