@@ -2857,10 +2857,18 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}}}} ")))
       "expected a decode failure"
-  Spec.it s "ChooseQuality refuses each player choosing a word in secret" $
+  -- Prisoner's Dilemma: each opponent secretly chooses a word.
+  Spec.it s "ChooseQuality by each opponent choosing a word in secret" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "silence" :| [Text.pack "snitch"])) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.Opponent) ChoiceDistinct.MayRepeat) Nothing))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}},\"quality\":{\"type\":\"Word\",\"value\":[\"silence\",\"snitch\"]},\"secret\":true}} "
+  Spec.it s "ChooseQuality refuses each player choosing a distinct word in secret" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Word\",\"value\":[\"a\"]},\"secret\":true}} ")))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{\"distinct\":\"Distinct\"}},\"quality\":{\"type\":\"Word\",\"value\":[\"a\"]},\"secret\":true}} ")))
       "expected a decode failure"
   -- CR 400.11c: the filter and CR 701.20a's reveal, Burning Wish's "reveal a
   -- sorcery card". Everything else about the sentence is the rule's -- the pool is

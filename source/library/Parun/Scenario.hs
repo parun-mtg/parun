@@ -2755,6 +2755,10 @@ renderView gs asked viewIs =
               GameEvent.Announced Announced.MkAnnounced {Announced.player = chooser, Announced.choice = AnnouncedChoice.MkNumber n} -> do
                 who <- labelOf chooser
                 pure [Label.unwrap who <> Text.pack (" chose " <> show n)]
+              -- CR 608.2d: "<chooser> chose <word>" (Prisoner's Dilemma).
+              GameEvent.Announced Announced.MkAnnounced {Announced.player = chooser, Announced.choice = AnnouncedChoice.MkWord word} -> do
+                who <- labelOf chooser
+                pure [Label.unwrap who <> Text.pack " chose " <> word]
               _ -> pure []
         texts (Foldable.concat <$> traverse shown (filter (\logged -> Visibility.witnessed (Viewpoint.Seat pid) logged == Visibility.Type.Visible) events))
       -- A source dealing (or kept from dealing) an amount to a recipient.
