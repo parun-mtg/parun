@@ -450,6 +450,7 @@ theRingDrainsOnCombatDamage =
                 DamageTrigger.recipients = Set.singleton (DamageRecipient.Player (PlayerRef.Relative PlayerRelation.AnyPlayer)),
                 DamageTrigger.comparison = Comparison.AtLeast,
                 DamageTrigger.amount = 0,
+                DamageTrigger.perRecipient = False,
                 DamageTrigger.frequency = TriggerFrequency.EveryTime,
                 DamageTrigger.batching = Batching.EachOccurrence
               }

@@ -1889,6 +1889,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                           ),
                       DamageTrigger.comparison = Comparison.AtLeast,
                       DamageTrigger.amount = 0,
+                      DamageTrigger.perRecipient = False,
                       DamageTrigger.frequency = TriggerFrequency.EveryTime,
                       DamageTrigger.batching = Batching.EachOccurrence
                     }
