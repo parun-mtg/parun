@@ -69,7 +69,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 400.7 / 613.1 / 608.2n: Storm of Souls returns every creature card as a 1/1 flying Spirit in addition to its types, and exiles itself",
+  "description": "CR 400.7 / 613.1 / 608.2c: Storm of Souls returns every creature card as a 1/1 flying Spirit in addition to its types, and exiles itself",
   "note": "The Forest is no creature card and stays in the graveyard.",
   "timeline": [
     {

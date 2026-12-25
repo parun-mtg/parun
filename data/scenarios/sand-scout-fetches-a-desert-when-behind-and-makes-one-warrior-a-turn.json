@@ -105,7 +105,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 603.4 / 603.2c / 603.2h: Sand Scout searches up a tapped Desert when an opponent has more lands, and its land trigger happens only once each turn",
+  "description": "CR 603.4 / 603.2c: Sand Scout searches up a tapped Desert when an opponent has more lands, and its land trigger happens only once each turn",
   "note": "Two Thought Scours each mill two Forests: one Sand Warrior, not two or four. The searched Desert comes from the library, so it is no card put into the graveyard.",
   "timeline": [
     {

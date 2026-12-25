@@ -79,7 +79,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 505.1b / 613.4c / 603.3d: Kirri gives other Plants and Treefolk +2/+0 and returns a Plant, Treefolk or land card at a postcombat main phase",
+  "description": "CR 505.1a / 613.4c / 603.3d: Kirri gives other Plants and Treefolk +2/+0 and returns a Plant, Treefolk or land card at a postcombat main phase",
   "note": "The Bear is neither: no bonus and no legal target. Kirri, a Plant, does not pump itself.",
   "timeline": [
     {

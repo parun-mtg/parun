@@ -70,7 +70,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.17a / 602.5: Leyline Dowser puts a milled instant into hand, leaves a milled creature, and untaps by tapping a legendary creature",
+  "description": "CR 701.17a / 602.1a: Leyline Dowser puts a milled instant into hand, leaves a milled creature, and untaps by tapping a legendary creature",
   "note": "Lightning Bolt on top, then a Bear: only the first is offered; the second activation proves the untap.",
   "timeline": [
     {
