@@ -2178,7 +2178,7 @@ attackTriggerChildren c trigger = case trigger of
       ( AttackedTrigger.MkAttackedTrigger who
           <$> ( case attacked of
                   AttackedSubject.Related _ _ -> pure attacked
-                  AttackedSubject.NamedBySource _ -> pure attacked
+                  AttackedSubject.NamedBySource _ _ -> pure attacked
                   AttackedSubject.Source -> pure attacked
                   AttackedSubject.PlayerWho condition -> fmap AttackedSubject.PlayerWho (triggerState c condition)
               )

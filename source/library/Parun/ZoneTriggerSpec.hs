@@ -1443,6 +1443,12 @@ representativeEvents cond =
       -- A row whose arm reads no arrival table, which is every arm but one.
       noTable e = (Map.empty, e)
       one e = noTable e :| []
+      attackedKinds kinds =
+        noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
+          :| ( do
+                 Monad.guard (Set.member AttackTargetKind.OfPlaneswalker kinds)
+                 [noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))]
+             )
       becameTargetEvents c =
         let targeting recipient = noTable (GameEvent.BecameTarget (BecameTarget.MkBecameTarget recipient arrived (Maybe.fromMaybe StackObjectKind.Spell (Set.lookupMin (BecomesTargetedTrigger.kinds c))) S.bob (BecomesTargetedTrigger.sourceKeyword c) Nothing True))
          in targeting (Recipient.ToObject departed) :| (Monad.guard (Maybe.isJust (TargetedSubject.playerOf (BecomesTargetedTrigger.subject c))) *> [targeting (Recipient.ToPlayer S.alice)])
@@ -1570,11 +1576,9 @@ representativeEvents cond =
             AttackedSubject.Source -> one (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))
             -- A subject a planeswalker answers binds `thatPlayer` for an
             -- attacked player only, so its floor is pinned by both events.
-            AttackedSubject.Related _ kinds
-              | Set.member AttackTargetKind.OfPlaneswalker kinds ->
-                  noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
-                    :| [noTable (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlaneswalker departed)))]
-            _ -> one (GameEvent.BecameAttacked (BecameAttacked.MkBecameAttacked S.carol (AttackTarget.OfPlayer S.bob)))
+            AttackedSubject.Related _ kinds -> attackedKinds kinds
+            AttackedSubject.NamedBySource _ kinds -> attackedKinds kinds
+            AttackedSubject.PlayerWho _ -> attackedKinds (Set.singleton AttackTargetKind.OfPlayer)
           -- CR 508.3d's once-per-DECLARATION event, naming the player who
           -- declared, which is the ONLY thing it carries.
           AttackTrigger.Declaration _ -> one (GameEvent.AttackersDeclared S.carol)
@@ -2074,15 +2078,16 @@ everyTriggerCondition =
     TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.while = Just (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))}),
     -- Every subject, with and without an attacking player: the slots are a
     -- function of both.
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted) Nothing)),
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Chosen) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.NamedBySource SourcePlayer.Chosen (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing AttackedSubject.Source Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger Nothing (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.Opponent) (AttackedSubject.Related PlayerRelation.You (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.AnyPlayer) (AttackedSubject.Related PlayerRelation.Opponent (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Enchanted) Nothing)),
-    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Chosen) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Chosen (Set.singleton AttackTargetKind.OfPlayer)) Nothing)),
+    TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.Related PlayerRelation.AnyPlayer (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) AttackedSubject.Source Nothing)),
     TriggerCondition.Attacks (AttackTrigger.Attacked (AttackedTrigger.MkAttackedTrigger (Just PlayerRelation.You) (AttackedSubject.PlayerWho (Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 0)))) Nothing)),

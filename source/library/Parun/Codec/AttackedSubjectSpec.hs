@@ -41,9 +41,12 @@ spec s =
         Spec.it s "rejects a battle" $ rejects "{\"type\":\"Related\",\"value\":{\"kinds\":[\"OfPlayer\",\"OfBattle\"],\"relation\":\"AnyPlayer\"}}"
         Spec.it s "rejects no kind" $ rejects "{\"type\":\"Related\",\"value\":{\"kinds\":[],\"relation\":\"AnyPlayer\"}}"
         Spec.it s "NamedBySource Enchanted" $
-          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Enchanted) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Enchanted\"}} "
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.singleton AttackTargetKind.OfPlayer)) " {\"type\":\"NamedBySource\",\"value\":{\"player\":{\"type\":\"Enchanted\"}}} "
         Spec.it s "NamedBySource Chosen" $
-          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Chosen) " {\"type\":\"NamedBySource\",\"value\":{\"type\":\"Chosen\"}} "
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Chosen (Set.singleton AttackTargetKind.OfPlayer)) " {\"type\":\"NamedBySource\",\"value\":{\"player\":{\"type\":\"Chosen\"}}} "
+        Spec.it s "NamedBySource with a planeswalker" $
+          CommonSpec.assertCodec s AttackedSubject.codec (AttackedSubject.NamedBySource SourcePlayer.Enchanted (Set.fromList [AttackTargetKind.OfPlayer, AttackTargetKind.OfPlaneswalker])) " {\"type\":\"NamedBySource\",\"value\":{\"kinds\":[\"OfPlayer\",\"OfPlaneswalker\"],\"player\":{\"type\":\"Enchanted\"}}} "
+        Spec.it s "NamedBySource rejects a battle" $ rejects "{\"type\":\"NamedBySource\",\"value\":{\"kinds\":[\"OfPlayer\",\"OfBattle\"],\"player\":{\"type\":\"Enchanted\"}}}"
         Spec.it s "Source" $
           CommonSpec.assertCodec s AttackedSubject.codec AttackedSubject.Source " {\"type\":\"Source\"} "
         Spec.it s "PlayerWho" $

@@ -271,14 +271,15 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- sentence).
   (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) ->
     let attackerHolds = maybe True (\relation -> PlayerRelation.holds (Game.teams gs) relation you (BecameAttacked.attacker payload)) (AttackedTrigger.attacker t)
+        -- A planeswalker answers through its controller (CR 508.5's reading),
+        -- and only where the kinds admit one, each apart from its controller
+        -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
+        attackedOf kinds whose attacked =
+          Set.member (Game.attackTargetKind attacked) kinds
+            && maybe False whose (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
         attackedHolds = case (AttackedTrigger.attacked t, BecameAttacked.target payload) of
-          -- A planeswalker answers through its controller (CR 508.5's reading),
-          -- and only where the kinds admit one, each apart from its controller
-          -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
-          (AttackedSubject.Related relation kinds, attacked) ->
-            Set.member (Game.attackTargetKind attacked) kinds
-              && maybe False (PlayerRelation.holds (Game.teams gs) relation you) (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
-          (AttackedSubject.NamedBySource which, AttackTarget.OfPlayer attacked) -> Set.member attacked (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)
+          (AttackedSubject.Related relation kinds, attacked) -> attackedOf kinds (PlayerRelation.holds (Game.teams gs) relation you) attacked
+          (AttackedSubject.NamedBySource which kinds, attacked) -> attackedOf kinds (\player -> Set.member player (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)) attacked
           (AttackedSubject.Source, AttackTarget.OfPlaneswalker attacked) -> attacked == bearer
           (AttackedSubject.Source, AttackTarget.OfBattle attacked) -> attacked == bearer
           (AttackedSubject.PlayerWho condition, AttackTarget.OfPlayer attacked) -> attackedPlayerHolds context atEvent bearer condition attacked
