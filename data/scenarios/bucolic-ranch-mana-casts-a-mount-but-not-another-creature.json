@@ -151,6 +151,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
