@@ -3290,6 +3290,9 @@ namedTokens =
       CardName.MkCardName (Text.pack "Koma's Coil"),
       -- Goblin Kaboomist's "a colorless artifact token named Land Mine".
       CardName.MkCardName (Text.pack "Land Mine"),
+      -- Rite of the Raging Storm's "a 5/1 red Elemental creature token named
+      -- Lightning Rager".
+      CardName.MkCardName (Text.pack "Lightning Rager"),
       -- Kwia Vigorbloom's "a colorless artifact token named Lotus".
       CardName.MkCardName (Text.pack "Lotus"),
       -- Roxanne, Starfall Savant's "a tapped colorless artifact token named
