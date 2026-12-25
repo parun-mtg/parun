@@ -758,7 +758,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "encodes" (drawn (Prompt.ChooseEncode decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "enlists" (drawn (Prompt.ChooseEnlist decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "learns" (drawn (Prompt.ChooseLearn decider S.alice oid (LearnMode.TakeLesson :| [LearnMode.DiscardAndDraw]))) (orNone [LearnMode.TakeLesson, LearnMode.DiscardAndDraw])
-    Spec.assertEqWith s "moved counters" (drawn (Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) kinds)) (orNone kinds)
+    Spec.assertEqWith s "moved counters" (drawn (Prompt.ChooseCounterOrNone decider S.alice (Just oid) (ObjectId.MkObjectId 9) kinds)) (orNone kinds)
     Spec.assertEqWith s "reveals" (drawn (Prompt.ChooseRevealOnEntry decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "stickers" (drawn (Prompt.ChooseStickerOrNone decider S.alice oid stickers)) (orNone stickers)
     Spec.assertEqWith s "mulligan actions" (drawn (Prompt.MulliganAction decider S.alice actions)) (orNone actions)

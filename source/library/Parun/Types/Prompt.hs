@@ -415,9 +415,11 @@ data Prompt r where
   -- several destinations, the total the MoveSpread states; the sum comes off
   -- the first object, the tallies clamped in offered order.
   ChooseDistributedMovedCounters :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> MoveSpread.MoveSpread -> Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
-  -- | CR 122.5: a move's ChooseCounterKind with declining added ("up to one"); raised
-  -- for one candidate too, and an unoffered kind reads as declining.
-  ChooseMovedCounterOrNone :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword) -> Prompt (Maybe (CounterKind.CounterKind Keyword.Keyword))
+  -- | ChooseCounterKind with declining added, for the second object: a kind moved
+  -- off the first (CR 122.5's "up to one"), or put where there is no first (CR
+  -- 608.2d, Bribe Taker's "you may put your choice"). Raised for one candidate
+  -- too, and an unoffered kind reads as declining.
+  ChooseCounterOrNone :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword) -> Prompt (Maybe (CounterKind.CounterKind Keyword.Keyword))
   -- | CR 107.14: how much {E} the player pays to an energy Effect.PayAny as
   -- the object resolves; the Natural is their energy, enforced (CR 118.3),
   -- and zero declines the "may". Not raised for a bound of 0, where that same

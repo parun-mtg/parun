@@ -159,11 +159,12 @@ encode p answer = case p of
     CounterKindFor.AnotherOn _ -> Response.ChoseAnotherCounter answer
     CounterKindFor.AnotherOnPlayer _ -> Response.ChoseAnotherPlayerCounter answer
     CounterKindFor.PlacedOn _ -> Response.ChosePlacedCounter answer
+    CounterKindFor.CopiedBy _ -> Response.ChoseCopiedCounter answer
   Prompt.ChooseMovedCounters {} -> Response.ChoseMovedCounters answer
   Prompt.ChooseStoredRerolls {} -> Response.ChoseStoredRerolls answer
   Prompt.ChooseMovedCountersAtLeastOne {} -> Response.ChoseMovedCountersAtLeastOne answer
   Prompt.ChooseDistributedMovedCounters _ _ _ spread _ _ -> Response.ChoseDistributedMovedCounters spread answer
-  Prompt.ChooseMovedCounterOrNone {} -> Response.ChoseMovedCounterOrNone answer
+  Prompt.ChooseCounterOrNone _ _ off _ _ -> maybe Response.ChosePlacedCounterOrNone (const Response.ChoseMovedCounterOrNone) off answer
   Prompt.ChooseCardInGraveyard {} -> Response.ChoseCardInGraveyard answer
   Prompt.ChooseCardInHand {} -> Response.ChoseCardInHand answer
   Prompt.ChooseCardFromAmong {} -> Response.ChoseCardFromAmong answer
@@ -479,6 +480,7 @@ decode p response = case p of
     (CounterKindFor.AnotherOn _, Response.ChoseAnotherCounter kind) -> Just kind
     (CounterKindFor.AnotherOnPlayer _, Response.ChoseAnotherPlayerCounter kind) -> Just kind
     (CounterKindFor.PlacedOn _, Response.ChosePlacedCounter kind) -> Just kind
+    (CounterKindFor.CopiedBy _, Response.ChoseCopiedCounter kind) -> Just kind
     _ -> Nothing
   Prompt.ChooseMovedCounters {} -> case response of
     Response.ChoseMovedCounters counters -> Just counters
@@ -492,8 +494,9 @@ decode p response = case p of
   Prompt.ChooseDistributedMovedCounters _ _ _ spread _ _ -> case response of
     Response.ChoseDistributedMovedCounters recorded counters | recorded == spread -> Just counters
     _ -> Nothing
-  Prompt.ChooseMovedCounterOrNone {} -> case response of
-    Response.ChoseMovedCounterOrNone kind -> Just kind
+  Prompt.ChooseCounterOrNone _ _ off _ _ -> case (off, response) of
+    (Just _, Response.ChoseMovedCounterOrNone kind) -> Just kind
+    (Nothing, Response.ChosePlacedCounterOrNone kind) -> Just kind
     _ -> Nothing
   Prompt.ChooseCardInGraveyard {} -> case response of
     Response.ChoseCardInGraveyard oid -> Just oid
@@ -1109,7 +1112,7 @@ defaultAnswer p = case p of
   -- CR 122.5 once more: "up to one" includes none, and ChooseMovedCounters'
   -- reason for declining is this prompt's too -- a default that took a counter
   -- off the first object would rewrite a board rather than leave it alone.
-  Prompt.ChooseMovedCounterOrNone {} -> Nothing
+  Prompt.ChooseCounterOrNone {} -> Nothing
   -- CR 608.2d: the prompt is only raised with two or more matching cards in the
   -- named graveyards, and every one of them is a legal choice.
   Prompt.ChooseCardInGraveyard _ _ _ candidates _ -> NonEmpty.head candidates

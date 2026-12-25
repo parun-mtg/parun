@@ -352,6 +352,7 @@ import qualified Parun.Types.KeywordCount as KeywordCount
 import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordRiderGrant as KeywordRiderGrant
 import qualified Parun.Types.KeywordTally as KeywordTally
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LandAllowance as LandAllowance
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LeavesTrigger as LeavesTrigger
@@ -1488,11 +1489,15 @@ effectChildren c effect = case effect of
     fmap Effect.MoveCounters (MoveCounters.MkMoveCounters <$> onObjectRef c from <*> onMovedKinds c kinds <*> traverse (onSlot c) named <*> onObjectRef c to)
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from kind ref) ->
     fmap Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom <$> onSlot c from <*> traverse (onCounterKind c) kind <*> onObjectRef c ref)
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) ->
-    let kinds = case among of
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds onlyLacking ref) ->
+    let from = case among of
           CounterKindsFrom.KindsOn objects -> CounterKindsFrom.KindsOn <$> onObjectRef c objects
           CounterKindsFrom.KindsBound named -> CounterKindsFrom.KindsBound <$> onSlot c named
-     in fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> kinds <*> onObjectRef c ref)
+        put = case kinds of
+          KindsPut.Every -> pure kinds
+          KindsPut.MayEach alternatives -> KindsPut.MayEach <$> traverse (onCounterKind c) alternatives
+          KindsPut.OneChosen -> pure kinds
+     in fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> from <*> put <*> pure onlyLacking <*> onObjectRef c ref)
   Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters who kind quantity also) ->
     fmap Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity <*> traverse (playerCountersPartChildren c) also)
   Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters who kind quantity tally) ->

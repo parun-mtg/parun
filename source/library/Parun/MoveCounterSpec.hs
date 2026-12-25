@@ -509,7 +509,7 @@ takesiesAnswer destination picks p = case p of
   -- FILTERED, not built: the answer is one of the recipients the engine offered,
   -- so CR 608.2b's re-read at resolution still finds the target.
   Prompt.ChooseTargets _ _ _ sets -> pure (S.preferring ((== Just destination) . Recipient.objectOf) sets)
-  Prompt.ChooseMovedCounterOrNone _ _ from _ offered -> do
+  Prompt.ChooseCounterOrNone _ _ (Just from) _ offered -> do
     State.modify' (+ 1)
     pure
       ( case Map.findWithDefault Decline from picks of

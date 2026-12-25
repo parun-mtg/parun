@@ -425,11 +425,12 @@ shapeOf prompt = case prompt of
     CounterKindFor.EnteringWith _ -> counterKind
     CounterKindFor.AnotherOn _ -> counterKind
     CounterKindFor.PlacedOn _ -> counterKind
+    CounterKindFor.CopiedBy _ -> counterKind
   Prompt.ChooseMovedCounters {} -> mapOf counterKind natural
   Prompt.ChooseStoredRerolls {} -> mapOf (viaCodec Codec.StoredResult.codec) natural
   Prompt.ChooseMovedCountersAtLeastOne {} -> mapOf counterKind natural
   Prompt.ChooseDistributedMovedCounters {} -> mapOf object (mapOf counterKind natural)
-  Prompt.ChooseMovedCounterOrNone {} -> maybeOf counterKind
+  Prompt.ChooseCounterOrNone {} -> maybeOf counterKind
   Prompt.ChoosePaidEnergy {} -> natural
   Prompt.ChooseNumber {} -> natural
   Prompt.ChooseReadAheadChapter {} -> natural

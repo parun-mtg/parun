@@ -29,3 +29,7 @@ data CounterKindFor k where
   -- | CR 608.2d: the kind this permanent gets from a placement offering a
   -- choice of kinds (Invoke the Ancients).
   PlacedOn :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)
+  -- | CR 608.2d: the kind, among those on permanents, this source's
+  -- instruction puts elsewhere (Aven Courier's "choose a counter on a permanent
+  -- you control").
+  CopiedBy :: ObjectId.ObjectId -> CounterKindFor (CounterKind.CounterKind Keyword.Keyword)
