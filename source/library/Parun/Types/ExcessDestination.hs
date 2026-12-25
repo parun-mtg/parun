@@ -28,8 +28,9 @@ data ExcessDestination
     -- printings that would want a second one are what a Scryfall
     -- @oracle:"excess damage"@ search (2026-08-18) answers: Gandalf's Sanction,
     -- Pigment Storm, Ravenous Tyrannosaurus and Ram Through, which write this
-    -- same destination, Ram Through behind a trample gate. Re-run that query
-    -- rather than inheriting this list. The player is read off the damaged
-    -- permanent, so nothing on the card names them.
+    -- same destination, Ram Through behind a trample gate, and Megatron,
+    -- Destructive Force. Re-run that query rather than inheriting this list.
+    -- The player is read off the damaged permanent, so nothing on the card names
+    -- them.
     ToRecipientController
   deriving (Bounded, Enum, Eq, Ord, Show)

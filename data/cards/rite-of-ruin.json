@@ -35,11 +35,14 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Artifact",
-                            "Creature",
-                            "Land"
-                          ]
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Artifact",
+                              "Creature",
+                              "Land"
+                            ]
+                          }
                         }
                       }
                     }
@@ -50,11 +53,14 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Artifact",
-                            "Creature",
-                            "Land"
-                          ],
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Artifact",
+                              "Creature",
+                              "Land"
+                            ]
+                          },
                           "distinct": "Distinct",
                           "ordinal": "Second"
                         }
@@ -67,11 +73,14 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Artifact",
-                            "Creature",
-                            "Land"
-                          ],
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Artifact",
+                              "Creature",
+                              "Land"
+                            ]
+                          },
                           "distinct": "Distinct",
                           "ordinal": "Third"
                         }

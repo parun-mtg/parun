@@ -267,10 +267,8 @@ data KeywordFamily
     -- card's own inset frame; no card in the pool asks yet, and it is owed at
     -- the keyword rather than at the first asker.
     Prototype
-  | -- | CR 702.140a: mutate [cost]. The family a card writing "a creature with
-    -- mutate" would name, as against one card's own mutate cost; no card in the
-    -- pool asks yet, and it is owed at the keyword rather than at the first
-    -- asker.
+  | -- | CR 702.140a: mutate [cost]. Otrimi, the Ever-Playful's "creature card
+    -- with mutate" asks.
     Mutate
   | -- | CR 702.157a: squad [cost]. No card in the pool asks yet, and it is owed
     -- at the keyword rather than at the first asker.

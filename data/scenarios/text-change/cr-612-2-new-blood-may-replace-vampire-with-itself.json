@@ -1,0 +1,12 @@
+{
+  "description": "CR 612.2: New Blood's controller may choose Vampire as the creature type to replace, which changes nothing",
+  "note": "Its text says no \"another\", and its ruling asks only for an existing creature type, such as Vampire. An answer the engine refused would fall back to the first creature type, Advisor, and make the Council a Vampire.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "BBBB", "battlefield": [{"card": "Vampire Noble", "label": "noble"}], "hand": [{"card": "New Blood", "label": "blood"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Council of Advisors", "label": "council"}, {"card": "Goblin Piker", "label": "piker"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$blood", "targets": ["$council"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseWordSwap": {"from": {"type": "Vampire"}, "to": {"type": "Vampire"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$council", "subtypes": ["Advisor", "Human"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "$council", "is": "alice"}}}
+  ]
+}

@@ -56,6 +56,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -269,9 +270,9 @@ manaRewrites pairs =
 -- a text changer's family (Parun.Types.WordFamily) can swap there.
 rewriteEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteEffect pairs effect = case effect of
-  -- CR 612.1: a text changer's own restriction clause is text like any other.
-  Effect.ChangeText (ChangeText.MkChangeText families forbidden slot duration) ->
-    Effect.ChangeText (ChangeText.MkChangeText families (Set.map (swapTextWordIn families pairs) forbidden) slot (rewriteDuration pairs duration))
+  -- CR 612.1: the new word a text changer names or forbids is text like any other.
+  Effect.ChangeText (ChangeText.MkChangeText families newWord slot duration) ->
+    Effect.ChangeText (ChangeText.MkChangeText families (rewriteNewWord families pairs newWord) slot (rewriteDuration pairs duration))
   -- CR 612.2a: amass's subtype is a printed word of CR 205.3m's family, and
   -- the token's own name follows it.
   Effect.Amass (Amass.MkAmass player quantity kind slot) ->
@@ -357,11 +358,17 @@ rewriteDamagePattern pairs =
         }
 
 -- CR 612.2 over one word whose family a card's text names rather than a
--- constructor -- a ChangeText's forbidden-word set, an amass's creature type.
+-- constructor -- a ChangeText's new word, an amass's creature type.
 swapTextWordIn :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> TextWord.TextWord -> TextWord.TextWord
 swapTextWordIn families pairs word =
   let step s (from, to) = if s == from && Foldable.any (\x -> TextWord.Engine.inFamily x from) families then to else s
    in Foldable.foldl' step word pairs
+
+-- CR 612.1: the words a text changer forbids, or the one it names.
+rewriteNewWord :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> NewWord.NewWord -> NewWord.NewWord
+rewriteNewWord families pairs newWord = case newWord of
+  NewWord.Another forbidden -> NewWord.Another (Set.map (swapTextWordIn families pairs) forbidden)
+  NewWord.Exactly word -> NewWord.Exactly (swapTextWordIn families pairs word)
 
 -- An amass's subtype word (CR 612.2a); empower Jace prints none.
 rewriteAmassKind :: [(TextWord.TextWord, TextWord.TextWord)] -> AmassKind.AmassKind -> AmassKind.AmassKind

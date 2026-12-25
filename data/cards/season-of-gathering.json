@@ -124,10 +124,13 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Artifact",
-                            "Enchantment"
-                          ]
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Artifact",
+                              "Enchantment"
+                            ]
+                          }
                         }
                       }
                     }

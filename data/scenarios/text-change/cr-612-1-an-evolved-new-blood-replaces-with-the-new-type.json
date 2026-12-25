@@ -1,0 +1,14 @@
+{
+  "description": "CR 612.1: Artificial Evolution on New Blood rewrites the word it names, so the creature becomes an Elf",
+  "note": "The cost was paid with a Vampire before the change.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "BBBB", "battlefield": [{"card": "Vampire Noble", "label": "noble"}, {"card": "Island", "label": "island"}], "hand": [{"card": "New Blood", "label": "blood"}, {"card": "Artificial Evolution", "label": "evolution"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Goblin Chieftain", "label": "chieftain"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$blood", "mana": [null], "targets": ["$chieftain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$evolution", "mana": ["$island"], "targets": ["New Blood"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseWordSwap": {"from": {"type": "Vampire"}, "to": {"type": "Elf"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseWordSwap": {"from": {"type": "Goblin"}, "to": {"type": "Elf"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$chieftain", "subtypes": ["Elf"]}}}
+  ]
+}
