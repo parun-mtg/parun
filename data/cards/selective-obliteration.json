@@ -1,0 +1,231 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colorless"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colorless"
+          }
+        }
+      ],
+      "name": "Selective Obliteration",
+      "oracleText": "Each player chooses a color. Then exile each permanent unless it's colorless or it's only the color its controller chose.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "ChooseQuality",
+                    "value": {
+                      "chooser": {
+                        "type": "EachPlayer",
+                        "value": {}
+                      },
+                      "linked": true,
+                      "quality": {
+                        "type": "Word",
+                        "value": [
+                          "white",
+                          "blue",
+                          "black",
+                          "red",
+                          "green"
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "MoveToZone",
+                    "value": {
+                      "ref": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "IsInZone",
+                              "value": "Battlefield"
+                            },
+                            {
+                              "type": "Not",
+                              "value": {
+                                "type": "Or",
+                                "value": [
+                                  {
+                                    "type": "Measures",
+                                    "value": {
+                                      "comparison": "Exactly",
+                                      "measure": "ColorCount",
+                                      "operand": {
+                                        "type": "Literal",
+                                        "value": 0
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "And",
+                                    "value": [
+                                      {
+                                        "type": "Measures",
+                                        "value": {
+                                          "comparison": "Exactly",
+                                          "measure": "ColorCount",
+                                          "operand": {
+                                            "type": "Literal",
+                                            "value": 1
+                                          }
+                                        }
+                                      },
+                                      {
+                                        "type": "Or",
+                                        "value": [
+                                          {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasColor",
+                                                "value": "White"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": {
+                                                    "type": "NamedBySource",
+                                                    "value": {
+                                                      "type": "LastChoseWord",
+                                                      "value": 1
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Blue"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": {
+                                                    "type": "NamedBySource",
+                                                    "value": {
+                                                      "type": "LastChoseWord",
+                                                      "value": 2
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Black"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": {
+                                                    "type": "NamedBySource",
+                                                    "value": {
+                                                      "type": "LastChoseWord",
+                                                      "value": 3
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Red"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": {
+                                                    "type": "NamedBySource",
+                                                    "value": {
+                                                      "type": "LastChoseWord",
+                                                      "value": 4
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "And",
+                                            "value": [
+                                              {
+                                                "type": "HasColor",
+                                                "value": "Green"
+                                              },
+                                              {
+                                                "type": "HeldBy",
+                                                "value": {
+                                                  "holder": "Controller",
+                                                  "relation": {
+                                                    "type": "NamedBySource",
+                                                    "value": {
+                                                      "type": "LastChoseWord",
+                                                      "value": 5
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            ]
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "zone": "Exile"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Sorcery"
+        ]
+      }
+    }
+  ]
+}
