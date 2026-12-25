@@ -59,7 +59,8 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
                   }
               ],
             SpellWasCast.permission = Just (ObjectId.MkObjectId 5),
-            SpellWasCast.manaSpent = Mana.MkMana [LastKnownSpec.greenUnit]
+            SpellWasCast.manaSpent = Mana.MkMana [LastKnownSpec.greenUnit],
+            SpellWasCast.faceDown = True
           }
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
@@ -68,6 +69,6 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5,\"manaSpent\":["
           <> LastKnownSpec.greenUnitJson
-          <> "]}"
+          <> "],\"faceDown\":true}"
       )
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellWasCast.codec
