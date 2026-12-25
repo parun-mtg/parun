@@ -4223,6 +4223,7 @@ costComponentFilters component = case component of
   CostComponent.PutCountersOnPayer _ -> []
   CostComponent.Blight blight -> foldMap (pure . ChosenCounters.whichPermanent) (BlightCost.plain blight)
   CostComponent.Forage _ -> []
+  CostComponent.RollDie _ -> []
   CostComponent.FlipCoin -> []
   CostComponent.MoveThisFrom _ -> []
   -- CR 701.17a takes the cards off the top, so this component carries no Filter

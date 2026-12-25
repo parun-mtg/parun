@@ -259,6 +259,7 @@ zoneOfComponent component = case component of
   -- MoveCardsFromGraveyard arm above's answer, for its reason, and the Food half
   -- is Sacrifice's.
   CostComponent.Forage _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
