@@ -2,6 +2,8 @@
 
 module Parun.Types.ChoosePlayer where
 
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.SlotName as SlotName
@@ -17,6 +19,10 @@ import qualified Parun.Types.SlotName as SlotName
 -- resolving controller -- by default.
 data ChoosePlayer = MkChoosePlayer
   { scope :: PlayerScope.PlayerScope,
+    -- | The player Filter narrowing `scope`, Parun.Types.PlayersWho's `who`
+    -- (Boreas Charger's "an opponent who controls more lands than you", CR 608.2d), whose "you" is
+    -- the resolving controller whatever `perspective` names (CR 109.5).
+    who :: Maybe (Filter.Filter Keyword.Keyword),
     slot :: SlotName.SlotName,
     -- | Players a slot names that are not offered -- Dack Fayden, Helping
     -- Hand's "for each of those permanents, choose a different opponent",

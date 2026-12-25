@@ -1321,7 +1321,7 @@ effectChildren c effect = case effect of
   Effect.Fight (Fight.MkFight first second hop excessTally paired) -> fmap Effect.Fight (Fight.MkFight <$> onSlot c first <*> onSlot c second <*> pure hop <*> traverse (onSlot c) excessTally <*> pure paired)
   Effect.ModifyTarget (ModifyTarget.MkModifyTarget duration modification ref each) ->
     fmap Effect.ModifyTarget (ModifyTarget.MkModifyTarget <$> onDuration c duration <*> onModification c modification <*> onObjectRef c ref <*> traverse (onSlot c) each)
-  Effect.ChangeText (ChangeText.MkChangeText families forbidden named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families forbidden <$> onSlot c named <*> onDuration c duration)
+  Effect.ChangeText (ChangeText.MkChangeText families newWord named duration) -> fmap Effect.ChangeText (ChangeText.MkChangeText families newWord <$> onSlot c named <*> onDuration c duration)
   Effect.AddMana addition -> fmap Effect.AddMana (onManaAddition c addition)
   Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities who filter_) -> fmap Effect.ActivateManaAbilities (ActivateManaAbilities.MkActivateManaAbilities <$> onPlayer c who <*> onFilter c filter_)
   Effect.MoveMana (MoveMana.MkMoveMana from to tally) -> fmap Effect.MoveMana (MoveMana.MkMoveMana <$> onPlayer c from <*> traverse (onPlayer c) to <*> traverse (onSlot c) tally)
@@ -1577,7 +1577,7 @@ effectChildren c effect = case effect of
   Effect.ItBecomes _ -> pure effect
   Effect.ExileHaunting (ExileHaunting.MkExileHaunting card host) -> fmap Effect.ExileHaunting (ExileHaunting.MkExileHaunting <$> onSlot c card <*> onSlot c host)
   Effect.PlaySubgame named -> fmap Effect.PlaySubgame (onSlot c named)
-  Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
+  Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool who named excluding attaching linked secret chooser perspective) -> fmap Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer pool <$> traverse (onFilter c) who <*> onSlot c named <*> traverse (onSlot c) excluding <*> pure attaching <*> pure linked <*> pure secret <*> onPlayer c chooser <*> onPlayer c perspective)
   Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool named excluding) -> fmap Effect.ChoosePlayerAtRandom (ChoosePlayerAtRandom.MkChoosePlayerAtRandom pool <$> onSlot c named <*> traverse (onPlayer c) excluding)
   Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource filter_ named) -> fmap Effect.ChooseDamageSource (ChooseDamageSource.MkChooseDamageSource <$> onFilter c filter_ <*> onSlot c named)
   Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell filter_ caster cast) -> fmap Effect.ChooseCastSpell (ChooseCastSpell.MkChooseCastSpell <$> onFilter c filter_ <*> onSlot c caster <*> onSlot c cast) <* onLooksBack c HistoryRead.Casts
@@ -4358,7 +4358,7 @@ modificationChildren c modification = case modification of
   Modification.LandSubtype mode subtype -> Modification.LandSubtype mode <$> modificationLandSubtype c subtype
   Modification.ChosenSubtype {} -> pure modification
   Modification.CreatureSubtype mode subtype -> Modification.CreatureSubtype mode <$> modificationCreatureSubtype c subtype
-  Modification.AddEveryCreatureSubtype -> pure modification
+  Modification.AddEverySubtype _ -> pure modification
   Modification.LoseEverySubtype _ -> pure modification
   Modification.SetCreatureSubtypesOfLastCardExiledWith filter_ -> Modification.SetCreatureSubtypesOfLastCardExiledWith <$> modificationFilter c filter_
   Modification.Subtype {} -> pure modification

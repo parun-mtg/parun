@@ -519,7 +519,7 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
 -- choice is made here, as the effect applies. Observable: a countered Magical
 -- Hack is never asked.
 changeText :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeText.ChangeText -> Game.Type.Game ()
-changeText resolving source controller legal (ChangeText.MkChangeText families forbidden slot duration) = case Slots.legalOne slot legal of
+changeText resolving source controller legal (ChangeText.MkChangeText families newWord slot duration) = case Slots.legalOne slot legal of
   Just recipient -> case Recipient.objectOf recipient of
     Nothing -> pure ()
     Just target -> do
@@ -527,13 +527,13 @@ changeText resolving source controller legal (ChangeText.MkChangeText families f
       let decider = Decide.deciderFor controller gs0
           -- CR 612.2: which words are offered is a CLASSIFICATION of the
           -- effect (which families), never its identity; the "can't be Wall"
-          -- restriction rides in from the data as `forbidden`.
-          question = Prompt.ChooseWordSwap decider controller resolving slot families forbidden
+          -- restriction rides in from the data as `newWord`.
+          question = Prompt.ChooseWordSwap decider controller resolving slot families newWord
       answer <- Game.choose question
       -- CR 612.2: an unswappable answer is filtered, not trusted (the
       -- chooseAmong posture), and a card leaving no legal swap changes
       -- nothing. Proved by Parun.CounterspellSpec's TextSwapLegality.
-      Foldable.for_ (if TextWord.swappable families forbidden answer then Just answer else TextWord.firstSwap families forbidden) $ \(from, to) -> State.modify' $ \gs ->
+      Foldable.for_ (if TextWord.swappable families newWord answer then Just answer else TextWord.firstSwap families newWord) $ \(from, to) -> State.modify' $ \gs ->
         -- CR 611.2a's Indefinite unless the card states a duration (Crystal
         -- Spray's "until end of turn"), armed through Expiry like the other
         -- storing arms; Nothing when the duration has already passed.
@@ -1652,7 +1652,8 @@ choosePlayer resolving source controller legal choice = do
         ref -> case Common.decidersOf legal resolving source controller gs ref of
           [named] -> Just named
           _ -> Nothing
-      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice))))
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      offered = Common.playersWho (Slots.effectViewOf resolving source legal gs) context gs (ChoosePlayer.who choice) . filter (\pid -> Set.notMember pid excluded && hosts pid) $ Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice)))
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Foldable.for_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))

@@ -191,6 +191,7 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -3256,6 +3257,8 @@ namedTokens =
       -- Balefang the Unslayable's "a tapped Baneslayer Angel token", its
       -- reminder text the token's whole card.
       CardName.MkCardName (Text.pack "Baneslayer Angel"),
+      -- Kibo, Uktabi Prince's "a colorless artifact token named Banana".
+      CardName.MkCardName (Text.pack "Banana"),
       -- CR 111.10d's predefined Walker (Hansk, Slayer Zealot).
       CardName.MkCardName (Text.pack "Walker"),
       -- Synthetic Ursine Rite's, whose card-authored name spells its own Bear
@@ -3423,7 +3426,9 @@ namedTokens =
       -- Zombie creature token named Cordyceps Infected".
       CardName.MkCardName (Text.pack "Cordyceps Infected"),
       -- Estrid, the Masked's "a white Aura enchantment token named Mask".
-      CardName.MkCardName (Text.pack "Mask")
+      CardName.MkCardName (Text.pack "Mask"),
+      -- Zagorka, Mother of Sanctum's "a tapped land token named Sanctum".
+      CardName.MkCardName (Text.pack "Sanctum")
     ]
 
 tokenNameOffends :: Face.Face Card.Type.Card -> Bool
@@ -3440,7 +3445,7 @@ tokenNameOffends token
 -- cards printing it, hand-kept for namedTokens' reason. Each must name every
 -- quality of the domain.
 protectionFromEach :: Set.Set CardName.CardName
-protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma's Will", "Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
+protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma's Will", "Eldritch Immunity", "Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
 
 -- CR 702.16g's "protection from [A] and from [B]": the cards printing a list,
 -- which any subset of the domain satisfies. Council Guardian's per-colour
@@ -4759,7 +4764,7 @@ modificationFilters amounts modification = case modification of
   Modification.LandSubtype {} -> []
   Modification.ChosenSubtype {} -> []
   Modification.CreatureSubtype {} -> []
-  Modification.AddEveryCreatureSubtype -> []
+  Modification.AddEverySubtype _ -> []
   Modification.LoseEverySubtype _ -> []
   -- Its Filter picks the card it reads, which is card text like any other.
   Modification.SetCreatureSubtypesOfLastCardExiledWith f -> unframed [f]
@@ -6774,7 +6779,7 @@ effectFilters effect = case effect of
   -- position, matched by Parun.Engine.Attach.groupHostsFor.
   Effect.AttachAll (AttachAll.MkAttachAll ref destination) -> frame SourceHostFramed (objectRefFilters ref) <> [(AttachDestination, destination)]
   Effect.PlaySubgame _ -> []
-  Effect.ChoosePlayer _ -> []
+  Effect.ChoosePlayer choice -> unframed (Foldable.toList (ChoosePlayer.who choice))
   Effect.ChoosePlayerAtRandom _ -> []
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.
@@ -7750,7 +7755,7 @@ lintSpec dataRoot s registry corpus pool = Spec.describe s "Lint" $ do
           Modification.CreatureSubtype {} -> True
           Modification.LandSubtype {} -> True
           Modification.Subtype {} -> True
-          Modification.AddEveryCreatureSubtype -> True
+          Modification.AddEverySubtype _ -> True
           _ -> False
         shaped sa =
           StaticAbility.affected sa == Affected.MatchingAnywhere Filter.Type.IsSource

@@ -64,7 +64,8 @@
               }
             },
             {
-              "type": "AddEveryCreatureSubtype"
+              "type": "AddEverySubtype",
+              "value": "CreatureType"
             }
           ]
         }

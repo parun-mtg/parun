@@ -2232,7 +2232,7 @@ inertChoosers effect =
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's, a reveal's, a discard's, a copy's candidates' or a change of targets'
+-- modification's, a reveal's, a discard's, a counter placement's, a copy's candidates' or a change of targets'
 -- spells'. MoveToZone gathers it
 -- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
 -- GrantPlayFromExile reads its ref
@@ -2272,6 +2272,9 @@ inertChoosers effect =
 -- Discard's These reads its ref through askingObjects too -- Distended
 -- Mindbender's "those cards" as one event, proved by the scenario
 -- distended-mindbender-s-two-discards-trigger-inti-once.
+-- PutCounters reads each part's ref through askingObjects too -- Omo, Queen of
+-- Vesuva's "each of up to one target land and up to one target creature", proved
+-- by the scenarios omo-queen-of-vesuva-*.
 -- ChangeTargets reads the spells it changes through objectRefObjects too --
 -- Chef's Kiss's "the spell and the copy", proved by data/scenarios/chefs-kiss
 -- -- so they alone are exempt: a ref bounding the new targets stays refused.
@@ -2297,6 +2300,7 @@ strayAllOf effect =
         Effect.Tap {} -> False
         Effect.Untap {} -> False
         Effect.Discard (Discard.These {}) -> False
+        Effect.PutCounters {} -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
         -- AllOf holds (Shrouded Lore's cards already chosen).
         Effect.BindObjects {} -> False
@@ -3415,7 +3419,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of

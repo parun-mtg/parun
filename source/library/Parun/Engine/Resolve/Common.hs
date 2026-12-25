@@ -1891,7 +1891,8 @@ settleArrivals chooserOf depthOf zone placement targets =
 
 -- CR 608.2h: the players a player Filter admits, in the order given, read as
 -- the effect executes through Count.playerMatches; Nothing admits every one.
--- The `who` of Parun.Types.PlayersWho and of Parun.Types.PlayerSacrifices.
+-- The `who` of Parun.Types.PlayersWho, Parun.Types.PlayerSacrifices and
+-- Parun.Types.ChoosePlayer.
 playersWho :: Count.ViewOf -> Filter.Context -> GameState.GameState -> Maybe (Filter.Type.Filter Keyword.Type.Keyword) -> [PlayerId.PlayerId] -> [PlayerId.PlayerId]
 playersWho viewOf context gs who = filter (\pid -> Foldable.all (\f -> Count.playerMatches viewOf context gs f pid) who)
 

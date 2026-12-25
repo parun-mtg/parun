@@ -45,6 +45,7 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Parity as Parity
@@ -1198,7 +1199,7 @@ defaultAnswer p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (\(count, rs) -> TargetCount.ceilingOn (Natural.length rs) count) offers
   -- CR 612.2: the swap the engine itself falls back to on an unswappable
   -- answer (Parun.Engine.Resolve.Arms.Damage's ChangeText arm), so the two agree.
-  Prompt.ChooseWordSwap _ _ _ _ families forbidden -> swapDefault families forbidden
+  Prompt.ChooseWordSwap _ _ _ _ families newWord -> swapDefault families newWord
   -- Every zone the card named. Always legal -- "and/or" permits all of them --
   -- and deliberately the MAXIMAL answer rather than a least-eventful one: it is
   -- what parun did before the searcher was asked at all, so a board that does not
@@ -1566,7 +1567,7 @@ defaultAnswer p = case p of
 
 -- defaultAnswer's swap: TextWord.firstSwap, or, when the card leaves no legal
 -- swap, an identity the engine refuses and so applies nothing for.
-swapDefault :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.Type.TextWord -> (TextWord.Type.TextWord, TextWord.Type.TextWord)
+swapDefault :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> (TextWord.Type.TextWord, TextWord.Type.TextWord)
 swapDefault families = Maybe.fromMaybe (TextWord.Type.SubtypeWord Subtype.Mountain, TextWord.Type.SubtypeWord Subtype.Mountain) . TextWord.firstSwap families
 
 -- Run a game under a base interpreter, keeping every answer in order.

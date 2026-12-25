@@ -431,7 +431,11 @@ admittedOnceGiven reader pools perspective unannounced bindings acquisition sour
       -- than you". Every other candidate goes through the arms below.
       isPlayerCandidate (recipient, _) = Maybe.isJust (Recipient.playerOf recipient)
       (players, objects) = List.partition isPlayerCandidate offered
-      objectView oid = Just (Projection.viewOfObjectGiven pcs grants oid gs)
+      -- CR 608.2h: a bound object already gone answers IsControllerOfBound as it
+      -- last existed, which
+      -- data/scenarios/lucy-maclean-copies-a-token-already-gone-but-not-for-its-last-controller.json
+      -- proves.
+      objectView = Count.orLastKnown (\oid -> Just (Projection.viewOfObjectGiven pcs grants oid gs)) gs
       admitsPlayer f (recipient, _) = Foldable.any (Count.playerMatches objectView context gs f) (Recipient.playerOf recipient)
       -- Back to the offer's ascending order, which the partition broke.
       inOfferOrder kept = let keep = Set.fromList (fmap fst kept) in filter (\(recipient, _) -> Set.member recipient keep) offered
