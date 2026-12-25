@@ -1289,6 +1289,8 @@ library
     Parun.Codec.KeywordsAreSpec
     Parun.Codec.KeywordSpec
     Parun.Codec.KeywordTally
+    Parun.Codec.KindsPut
+    Parun.Codec.KindsPutSpec
     Parun.Codec.KindStep
     Parun.Codec.KindStepSpec
     Parun.Codec.Label
@@ -3647,6 +3649,7 @@ library
     Parun.Types.KeywordsAre
     Parun.Types.KeywordTally
     Parun.Types.KickerDecision
+    Parun.Types.KindsPut
     Parun.Types.KindStep
     Parun.Types.Label
     Parun.Types.LandAllowance

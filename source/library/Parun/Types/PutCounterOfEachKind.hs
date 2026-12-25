@@ -3,6 +3,7 @@
 module Parun.Types.PutCounterOfEachKind where
 
 import qualified Parun.Types.CounterKindsFrom as CounterKindsFrom
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.ObjectRef as ObjectRef
 
 -- | The payload of Parun.Types.Effect's PutCounterOfEachKind arm (CR 122.1,
@@ -18,6 +19,13 @@ data PutCounterOfEachKind = MkPutCounterOfEachKind
   { -- | Where the kinds are read, each kind once however many members bear
     -- it.
     among :: CounterKindsFrom.CounterKindsFrom,
+    -- | Which of those kinds are put, and whether the controller may put
+    -- another kind or none instead (CR 608.2d). Elided when every one is.
+    kinds :: KindsPut.KindsPut,
+    -- | Whether an object already bearing the kind gets none: Aven Courier's
+    -- "if it doesn't have a counter of that kind on it". Elided rather than
+    -- written false.
+    onlyLacking :: Bool,
     -- | Where each kind's counter goes, asked once PER KIND (CR 608.2d), so an
     -- ObjectRef.OneAmong is Exotic Pets' "either of those tokens", chosen
     -- kind by kind.

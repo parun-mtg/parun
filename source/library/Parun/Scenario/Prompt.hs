@@ -88,11 +88,12 @@ promptKindOf prompt = case prompt of
     CounterKindFor.AnotherOn _ -> PromptKind.ChooseAnotherCounter
     CounterKindFor.AnotherOnPlayer _ -> PromptKind.ChooseAnotherCounter
     CounterKindFor.PlacedOn _ -> PromptKind.ChoosePlacedCounter
+    CounterKindFor.CopiedBy _ -> PromptKind.ChooseCopiedCounter
   Prompt.ChooseMovedCounters {} -> PromptKind.ChooseMovedCounters
   Prompt.ChooseStoredRerolls {} -> PromptKind.ChooseStoredRerolls
   Prompt.ChooseMovedCountersAtLeastOne {} -> PromptKind.ChooseMovedCountersAtLeastOne
   Prompt.ChooseDistributedMovedCounters {} -> PromptKind.ChooseDistributedMovedCounters
-  Prompt.ChooseMovedCounterOrNone {} -> PromptKind.ChooseMovedCounterOrNone
+  Prompt.ChooseCounterOrNone _ _ off _ _ -> maybe PromptKind.ChoosePlacedCounterOrNone (const PromptKind.ChooseMovedCounterOrNone) off
   Prompt.ChoosePaidEnergy {} -> PromptKind.ChoosePaidEnergy
   Prompt.ChooseNumber {} -> PromptKind.ChooseNumber
   Prompt.ChooseReadAheadChapter {} -> PromptKind.ChooseReadAheadChapter

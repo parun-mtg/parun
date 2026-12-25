@@ -1568,7 +1568,8 @@ withinOffer prompt chosen = case prompt of
     CounterKindFor.EnteringWith _ -> Foldable.elem chosen kinds
     CounterKindFor.AnotherOn _ -> Foldable.elem chosen kinds
     CounterKindFor.PlacedOn _ -> Foldable.elem chosen kinds
-  Prompt.Type.ChooseMovedCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
+    CounterKindFor.CopiedBy _ -> Foldable.elem chosen kinds
+  Prompt.Type.ChooseCounterOrNone _ _ _ _ kinds -> Foldable.all (\y -> Foldable.elem y kinds) chosen
   Prompt.Type.ChooseDamageSource _ _ _ objects -> Foldable.elem chosen objects
   Prompt.Type.ChooseCardInHand _ _ _ cards -> Foldable.elem chosen cards
   Prompt.Type.ChooseAnyNumber _ _ _ _ objects _ _ -> Foldable.all (\y -> Foldable.elem y objects) chosen

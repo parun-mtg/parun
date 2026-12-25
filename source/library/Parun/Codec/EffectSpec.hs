@@ -166,6 +166,7 @@ import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -1662,7 +1663,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))))
+      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) KindsPut.Every False (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))))
       " {\"type\":\"PutCounterOfEachKind\",\"value\":{\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
   -- CR 122: PutCounters' mirror, and a distinct tag -- a signed amount under one
   -- tag would make the two indistinguishable in a card file.

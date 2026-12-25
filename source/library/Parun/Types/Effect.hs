@@ -473,8 +473,8 @@ data Effect card ability
     -- already made the first object's counters cease.
     PutCountersFrom PutCountersFrom.PutCountersFrom
   | -- | CR 122.6: put one counter of each kind among the permanents one
-    -- ObjectRef names on what another names, that one read per kind (Exotic
-    -- Pets).
+    -- ObjectRef names, or of one kind chosen from them, on what another names,
+    -- that one read per kind (Exotic Pets, Aven Courier).
     PutCounterOfEachKind PutCounterOfEachKind.PutCounterOfEachKind
   | -- | CR 122 / 107.14: the players the PlayerRef names each get N counters of
     -- a player-counter kind (energy, experience, poison, rad).

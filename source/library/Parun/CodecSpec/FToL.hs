@@ -92,6 +92,7 @@ import qualified Parun.Codec.KeywordRiderGrantSpec
 import qualified Parun.Codec.KeywordSpec
 import qualified Parun.Codec.KeywordsAreSpec
 import qualified Parun.Codec.KindStepSpec
+import qualified Parun.Codec.KindsPutSpec
 import qualified Parun.Codec.LabelSpec
 import qualified Parun.Codec.LandAllowanceSpec
 import qualified Parun.Codec.LandPlayedSpec
@@ -149,6 +150,7 @@ spec s = do
   Parun.Codec.FlashPermissionSpec.spec s
   Parun.Codec.HoldsBoundSpec.spec s
   Parun.Codec.KindStepSpec.spec s
+  Parun.Codec.KindsPutSpec.spec s
   Parun.Codec.LeavesTriggerSpec.spec s
   Parun.Codec.LeavingPermanentSpec.spec s
   Parun.Codec.LeavesZoneTriggerSpec.spec s

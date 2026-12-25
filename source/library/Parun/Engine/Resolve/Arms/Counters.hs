@@ -131,6 +131,7 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.LoopPool as LoopPool
@@ -455,16 +456,38 @@ putCountersFrom resolving source controller legal (PutCountersFrom.MkPutCounters
 -- order, every choice made before any counter lands (CR 608.2d), so Exotic
 -- Pets' "either of those tokens" is chosen kind by kind, each prompt naming
 -- its kind. Then ONE CR 608.2f bracket, the PutCounters arm's.
+--
+-- KindsPut.OneChosen asks for one of the kinds, unasked at one; the pick is a
+-- counter to look at and not one to put, so a kind nothing can take is offered
+-- (CR 608.2d). KindsPut.MayEach offers each permanent, kind by kind, that kind
+-- or an alternative, whichever it can take, or none; a kind taken twice is one
+-- placement of the sum
+-- (docs/decisions/a-dragon-chosen-for-two-colours-gets-its-counters-in-one-placement.md).
+-- The scenarios contractual-safeguard-*, aven-courier-* and bribe-taker-* prove
+-- them.
 putCounterOfEachKind :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PutCounterOfEachKind.PutCounterOfEachKind -> Game.Type.Game ()
-putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) = do
+putCounterOfEachKind resolving source controller legal chosen (PutCounterOfEachKind.MkPutCounterOfEachKind among put onlyLacking ref) = do
   gs <- State.get
-  let kinds = Set.toAscList $ case among of
+  let present = Set.toAscList $ case among of
         CounterKindsFrom.KindsOn objects -> foldMap (Set.fromList . Common.objectKinds gs) (Slots.objectRefObjects legal resolving controller source gs objects)
         CounterKindsFrom.KindsBound slot -> foldMap Map.keysSet (Binding.kindsOf slot (Slots.resolvingBindings resolving gs))
-  picks <- Traversable.for kinds $ \kind -> fmap ((,) kind) (Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref)
+      lacks kind target = not (onlyLacking && Foldable.elem kind (Common.objectKinds gs target))
+      each kind target = case put of
+        KindsPut.Every -> pure (Just (target, kind))
+        KindsPut.MayEach alternatives ->
+          fmap ((,) target)
+            <$> Game.mayChooseAmong (\decider who -> Prompt.ChooseCounterOrNone decider who Nothing target) controller (filter (\offered -> Common.takesAnyOf gs [offered] target) (ListUtils.nubOrd (kind : alternatives)))
+        KindsPut.OneChosen -> pure (Just (target, kind))
+  kinds <- case put of
+    KindsPut.Every -> pure present
+    KindsPut.MayEach _ -> pure present
+    KindsPut.OneChosen -> Foldable.toList <$> Game.chooseAmong (\decider who -> Prompt.ChooseCounterKind decider who (CounterKindFor.CopiedBy source)) controller present
+  picks <- fmap Foldable.concat . Traversable.for kinds $ \kind -> do
+    targets <- Common.askingObjects Common.Present (Just kind) resolving source controller legal chosen ref
+    Maybe.catMaybes <$> Traversable.for (filter (lacks kind) targets) (each kind)
   cause <- State.gets (Event.resolvingCounterCause controller)
-  Monad.unless (Foldable.all (Foldable.null . snd) picks) . Monad.void . Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
-    Map.fromListWith (Map.unionWith (+)) (Foldable.concatMap (\(kind, targets) -> fmap (\target -> (target, Map.singleton kind 1)) targets) picks)
+  Monad.unless (Foldable.null picks) . Monad.void . Event.simultaneously . Event.putCountersTogether Nothing cause . Map.toList $
+    Map.fromListWith (Map.unionWith (+)) (fmap (\(target, kind) -> (target, Map.singleton kind 1)) picks)
 
 -- CR 201.4 via CR 608.2c: the players the PlayerRef names each name a card,
 -- and the names are stamped on the SOURCE, each under its chooser, so a later
@@ -1089,7 +1112,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                       -- Chosen's filter under a wording where declining is
                       -- itself legal -- there the answer had to fall back to a
                       -- kind, since rule 122.5 moves a counter wherever it can.
-                      Game.mayChooseAmong (\decider who -> Prompt.ChooseMovedCounterOrNone decider who from to) controller (Map.keys onFrom)
+                      Game.mayChooseAmong (\decider who -> Prompt.ChooseCounterOrNone decider who (Just from) to) controller (Map.keys onFrom)
                         >>= maybe (pure Map.empty) (\x -> move x 1)
         -- Rule 122.5's impossibilities above: THIS pair moves nothing and the
         -- others in the sweep are untouched, the rule's all-or-nothing being

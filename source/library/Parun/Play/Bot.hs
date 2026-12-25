@@ -308,7 +308,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
   Prompt.ChooseRerolledDie _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseEnlist _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseLearn _ _ _ modes -> orNone (NonEmpty.toList modes)
-  Prompt.ChooseMovedCounterOrNone _ _ _ _ kinds -> orNone (NonEmpty.toList kinds)
+  Prompt.ChooseCounterOrNone _ _ _ _ kinds -> orNone (NonEmpty.toList kinds)
   Prompt.ChooseRevealOnEntry _ _ _ candidates -> orNone (NonEmpty.toList candidates)
   Prompt.ChooseStickerOrNone _ _ _ stickers -> orNone (NonEmpty.toList stickers)
   Prompt.MulliganAction _ _ actions -> orNone actions

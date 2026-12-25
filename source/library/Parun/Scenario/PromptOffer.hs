@@ -409,7 +409,7 @@ offerOf namer gs prompt = case prompt of
       (fmap Just (NonEmpty.toList choices) <> (Monad.guard abstain *> [Nothing]))
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.
-  Prompt.ChooseMovedCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing [("off", object namer off), ("onto", object namer onto)] (orNone kinds)
+  Prompt.ChooseCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing (foldMap (\from -> [("off", object namer from)]) off <> [("onto", object namer onto)]) (orNone kinds)
   Prompt.ChooseDamageSource _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   -- CR 101.4b: the cards earlier choosers took, beside who took each.
   Prompt.ChooseCardInGraveyard _ _ source cards earlier -> choosing namer prompt "options" (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player Reply.object)) namer earlier)] (NonEmpty.toList cards)

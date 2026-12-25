@@ -654,7 +654,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       s
       "typed"
       [ typedFor (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween a b) (pure plusOne)),
-        typedFor (Prompt.ChooseMovedCounterOrNone decider S.alice a b (pure plusOne)),
+        typedFor (Prompt.ChooseCounterOrNone decider S.alice (Just a) b (pure plusOne)),
         typedFor (Prompt.ChooseDistributedMovedCounters decider S.alice a MoveSpread.AnyNumber (Map.singleton plusOne 2) (pure b)),
         typedFor (Prompt.ChooseForage decider S.alice a),
         typedFor (Prompt.ChooseAnyNumber decider S.alice a AnyNumberOf.ToSacrifice [a, b] Nothing Seq.empty),
