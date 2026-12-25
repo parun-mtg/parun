@@ -3218,7 +3218,13 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 namedTokens :: Set.Set CardName.CardName
 namedTokens =
   Set.fromList
-    [ -- Ajani, Strength of the Pride's "a 2/2 white Cat Soldier creature token
+    [ -- Soundwave, Superior Captain's "create Laserbeak, a legendary 2/2 blue
+      -- Robot artifact creature token".
+      CardName.MkCardName (Text.pack "Laserbeak"),
+      -- Soundwave, Superior Captain's "create Ravage, a legendary 3/3 black
+      -- Robot artifact creature token".
+      CardName.MkCardName (Text.pack "Ravage"),
+      -- Ajani, Strength of the Pride's "a 2/2 white Cat Soldier creature token
       -- named Ajani's Pridemate".
       CardName.MkCardName (Text.pack "Ajani's Pridemate"),
       -- Dáin Ironfoot's "a colorless Equipment artifact token named Axe".
