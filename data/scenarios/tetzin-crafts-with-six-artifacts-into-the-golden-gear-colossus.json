@@ -1,0 +1,205 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "manaPool": "CCCC",
+        "battlefield": [
+          {
+            "card": "Tetzin, Gnome Champion",
+            "label": "tz"
+          },
+          {
+            "card": "Braided Net",
+            "label": "net"
+          },
+          {
+            "card": "Memnite",
+            "label": "a1"
+          },
+          {
+            "card": "Ornithopter",
+            "label": "a2"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "a3"
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Memnite",
+            "label": "g1"
+          },
+          {
+            "card": "Mind Stone",
+            "label": "g2"
+          },
+          {
+            "card": "Thran Dynamo",
+            "label": "g3"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 702.167a, 603.6a: craft with six artifacts exiles permanents and graveyard cards together, and the Colossus entering transforms another double-faced artifact and makes two Gnomes",
+  "timeline": [
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Activate": {
+          "object": "$tz",
+          "ability": 0,
+          "mana": [
+            null
+          ],
+          "costOrder": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseMaterials",
+          "with": [
+            "$a1",
+            "$a2",
+            "$a3",
+            "$g1",
+            "$g2",
+            "$g3"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$net"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "The Golden-Gear Colossus",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "Braided Quipu",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "PrecombatMain",
+      "check": {
+        "Count": {
+          "card": "Gnome Token",
+          "count": 2,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    }
+  ]
+}
