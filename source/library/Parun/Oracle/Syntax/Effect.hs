@@ -31,12 +31,13 @@ import qualified Parun.Oracle.Syntax.Condition as Condition
 import qualified Parun.Oracle.Syntax.Cost as Syntax.Cost
 import qualified Parun.Oracle.Syntax.Count as Count
 import qualified Parun.Oracle.Syntax.Grammar as Grammar
-import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Pile as Pile
+import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Token as Token
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Amass as Amass
@@ -44,7 +45,6 @@ import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Arithmetic as Arithmetic
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
-import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -176,9 +176,13 @@ type Effect = Effect.Effect Card.Card Ability
 
 type Grammar = Grammar.Grammar Scope.Scope
 
--- | A list of one.
-only :: (Eq a) => Grammar a -> Grammar [a]
-only = Grammar.embed pure (\as -> case as of [a] -> Just a; _ -> Nothing)
+-- | An ability in quotation marks, which an instruction or a static ability gives.
+quotation :: Grammar [Modification.Modification Ability]
+quotation = Quotation.quotation activated modal
+
+-- | A static ability's sentence, without its period.
+statics :: Grammar Static.Statics
+statics = Static.statics quotation
 
 -- | How an instruction is put.
 data Mood
@@ -193,11 +197,11 @@ data Mood
 -- | One instruction or more said in one breath.
 instruction :: Mood -> Grammar [Effect]
 instruction mood =
-  let commands = [only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
-      statements = [only (damage mood), only (acts mood), change mood, players mood]
+  let commands = [Grammar.only (Grammar.choice [move, status, stack, special, counters, Pile.look]), mana, repeated]
+      statements = [Grammar.only (damage mood), Grammar.only (acts mood), change mood, players mood]
    in -- A pile's words come first below, a card in a library not being returned.
       Grammar.distinct . Reference.noting (\es s -> s {Scope.trailing = Foldable.all modifying es}) . Grammar.choice $ case mood of
-        Stated -> only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
+        Stated -> Grammar.only (Grammar.choice [prohibited, unblockable, elided, Grammar.exactly "the Ring tempts you" Effect.TemptWithTheRing, vote, parley]) : impulse : fmap Pile.instruction [Pile.Told, Pile.Allowed] <> statements <> commands
         Offered -> Pile.instruction Pile.Offered : commands <> [performed Second Reference.you]
         Had -> statements
 
@@ -227,7 +231,7 @@ damage mood =
   let verb = if mood == Had then " deal " else " deals "
       -- "It" stays what it was: "~ deals 2 damage to it".
       named = Grammar.exactly Reference.self Target.selfSlot
-      dealers = Grammar.choice [named, Reference.lastKnown (Reference.pronoun "it"), Reference.lastKnown Reference.that, Reference.targetPermanent Oracle.Filter.Singular]
+      dealers = Grammar.choice [named, Reference.granting, Reference.lastKnown (Reference.pronoun "it"), Reference.lastKnown Reference.that, Reference.targetPermanent Oracle.Filter.Singular]
    in dealing (Grammar.after dealers verb)
 
 -- | Damage by whom the words before it name.
@@ -516,39 +520,9 @@ unblocked who literal =
       match e = case e of
         Effect.ForbidBeingBlocked f | Filter.IsBound slot <- ForbidBeingBlocked.affected f, ForbidBeingBlocked.allowed f == 0 -> Just (slot, ForbidBeingBlocked.blockers f)
         _ -> Nothing
-      excepting = Grammar.admitting (const (\f -> case f of Filter.Not _ -> True; _ -> False)) blockers
+      excepting = Grammar.admitting (const (\f -> case f of Filter.Not _ -> True; _ -> False)) Static.blockers
    in Grammar.embed make match $
-        Grammar.both who (Grammar.choice [Grammar.before literal (Grammar.after blockers " this turn"), Grammar.before (literal <> " this turn") excepting])
-
--- | Whom "can't be blocked" leaves out: no words for every creature, " by
--- creatures with flying", " except by Walls" (CR 509.1b).
-blockers :: Grammar Noun.Conjunct
-blockers = Grammar.choice [Grammar.exactly "" (Filter.And []), Grammar.before " by " combatants, excepted (Grammar.before " except by " combatants)]
-
-excepted :: Grammar Noun.Conjunct -> Grammar Noun.Conjunct
-excepted = Grammar.embed Filter.Not (\f -> case f of Filter.Not g -> Just g; _ -> Nothing)
-
--- | Creatures as a rule on who blocks whom names them: "Walls", "creatures with
--- flying or reach".
-combatants :: Grammar Noun.Conjunct
-combatants =
-  let creature = Filter.HasCardType CardType.Creature
-      -- What attacks or blocks is a creature (CR 508.1a, CR 509.1a), so nothing
-      -- says so but of a token.
-      unsaid fs = if Foldable.elem Filter.IsToken fs then fs else filter (/= creature) fs
-      described :: Grammar Noun.Conjunct
-      described =
-        Grammar.partials
-          [ (Just . Noun.conjunction . unsaid, Just . (<> [creature]) . Noun.conjuncts),
-            (const Nothing, Just . Noun.conjuncts)
-          ]
-          (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
-      either_ =
-        Grammar.partial
-          (\ks -> Monad.guard (Foldable.length ks > 1) *> Just (Filter.Or (fmap Filter.HasKeyword ks)))
-          (\f -> case f of Filter.Or fs | Foldable.length fs > 1 -> traverse (\g -> case g of Filter.HasKeyword k -> Just k; _ -> Nothing) fs; _ -> Nothing)
-          (Grammar.before "creatures with " (Grammar.listed "or" Noun.keyword))
-   in Grammar.choice [Grammar.admitting (const (/= Filter.And [])) described, either_]
+        Grammar.both who (Grammar.choice [Grammar.before literal (Grammar.after Static.blockers " this turn"), Grammar.before (literal <> " this turn") excepting])
 
 -- | Instructions of a word or two of their own.
 special :: Grammar Effect
@@ -634,7 +608,7 @@ creating :: PlayerRef.PlayerRef -> EntryRiders.EntryRiders Quantity.Quantity Abi
 creating who riders n card = Create.MkCreate {Create.quantity = n, Create.card = card, Create.riders = riders, Create.slot = Nothing, Create.creator = who, Create.linked = False, Create.investigate = False, Create.die = Nothing, Create.triggeredAbilitiesOf = Nothing, Create.individually = False, Create.also = []}
 
 -- | A change to what permanents are until end of turn (CR 611.2): power and
--- toughness first, then keywords.
+-- toughness first, then keywords and quoted abilities.
 change :: Mood -> Grammar [Effect]
 change mood =
   let make (r, ms) = fmap (\m -> Effect.ModifyTarget ModifyTarget.MkModifyTarget {ModifyTarget.duration = Duration.UntilEndOfTurn, ModifyTarget.modification = m, ModifyTarget.ref = r, ModifyTarget.each = Nothing}) ms
@@ -652,17 +626,15 @@ change mood =
           (\(p, t) -> Modification.ModifyPowerToughness (ModifyPowerToughness.MkModifyPowerToughness (Count.floored p) (Count.floored t)))
           (\m -> case m of Modification.ModifyPowerToughness c -> Just (Count.unfloored (ModifyPowerToughness.power c), Count.unfloored (ModifyPowerToughness.toughness c)); _ -> Nothing)
           Number.change
-      gained :: Grammar [Modification.Modification Ability]
-      gained = Grammar.partial (Just . fmap Modification.GainKeyword) (traverse (\m -> case m of Modification.GainKeyword k -> Just k; _ -> Nothing)) (Syntax.Keyword.several "and")
       verbs number =
         let (gets, gains) = case number of
               Oracle.Filter.Singular | mood /= Had -> ((" gets ", [" gets an additional ", " also gets "]), (" gains ", [" also gains "]))
               _ -> ((" get ", [" get an additional ", " also get "]), (" gain ", [" also gain "]))
             opened (literal, others) g = Grammar.choice (Grammar.before literal g : fmap (\other -> Grammar.heard (Grammar.before other g)) others)
             grown = opened gets resized
-            keywords = opened gains gained
+            keywords = opened gains (Static.granted quotation)
          in Grammar.choice
-              [ only grown,
+              [ Grammar.only grown,
                 -- "Gains trample and gets +2/+2".
                 Grammar.partial (\(ks, p) -> Just (ks <> [p])) (\as -> case List.unsnoc as of Just (ks@(_ : _), p) -> Just (ks, p); _ -> Nothing) (Grammar.both keywords (Grammar.before " and" grown)),
                 Grammar.embed (uncurry (:)) uncons (Grammar.both grown (Grammar.before " and" keywords)),
@@ -678,7 +650,17 @@ change mood =
       together = (Grammar.distinct (Grammar.chunked (Grammar.word " and ") one)) {Grammar.render = Grammar.render one}
       one :: Grammar [Effect]
       one = Grammar.choice [said Oracle.Filter.Singular, said Oracle.Filter.Plural]
-   in Grammar.choice (Grammar.after together " until end of turn" : (Monad.guard (mood == Stated) *> [Grammar.heard (Grammar.before "until end of turn, " together)]))
+      quoting e = case fmap snd (modified e) of
+        Just (Modification.GainAbility _) -> True
+        _ -> False
+      saying wanted = Grammar.admitting (const ((== wanted) . Foldable.any quoting))
+      leading = Grammar.before "until end of turn, " together
+   in -- A quoted ability comes last, so the duration is said before it.
+      Grammar.choice
+        ( (Monad.guard (mood == Stated) *> [saying True leading])
+            <> [Grammar.after together " until end of turn"]
+            <> (Monad.guard (mood == Stated) *> [Grammar.heard (saying False leading)])
+        )
 
 -- | "Add {G}{G}", "add one mana of any color" (CR 106.4).
 mana :: Grammar [Effect]
@@ -729,14 +711,14 @@ mana =
         ( Grammar.choice
             [ Grammar.separated (Grammar.word "") typed,
               picking (Grammar.choice [Grammar.separated (Grammar.word "") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol), Grammar.partial (Just . pure) (\ps -> case ps of [p] -> Just p; _ -> Nothing) ofChosen]) (add (Quantity.Literal 1)),
-              only (Grammar.embed (add (Quantity.Literal 1)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a); _ -> Nothing) ofChosen),
-              only (Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")),
-              only eitherKind,
-              only mixed,
-              only (Grammar.embed (uncurry add) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, ManaAddition.production a); _ -> Nothing) (Grammar.both (Grammar.after (Number.thatMuch "that much") " ") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol))),
-              only (Grammar.exactly "one mana of any color" (add (Quantity.Literal 1) (ManaProduction.AnyColor ColorSpread.OneColor))),
-              only (counted (ManaProduction.AnyColor ColorSpread.OneColor) " mana of any one color"),
-              only (counted (ManaProduction.AnyColor ColorSpread.AnyCombination) " mana in any combination of colors")
+              Grammar.only (Grammar.embed (add (Quantity.Literal 1)) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.production a); _ -> Nothing) ofChosen),
+              Grammar.only (Noun.having (Set.member Scope.Color) (counted ManaProduction.Chosen " mana of the chosen color")),
+              Grammar.only eitherKind,
+              Grammar.only mixed,
+              Grammar.only (Grammar.embed (uncurry add) (\e -> case e of Effect.AddMana a -> Just (ManaAddition.count a, ManaAddition.production a); _ -> Nothing) (Grammar.both (Grammar.after (Number.thatMuch "that much") " ") (Grammar.embed ManaProduction.OfType (\p -> case p of ManaProduction.OfType t -> Just t; _ -> Nothing) symbol))),
+              Grammar.only (Grammar.exactly "one mana of any color" (add (Quantity.Literal 1) (ManaProduction.AnyColor ColorSpread.OneColor))),
+              Grammar.only (counted (ManaProduction.AnyColor ColorSpread.OneColor) " mana of any one color"),
+              Grammar.only (counted (ManaProduction.AnyColor ColorSpread.AnyCombination) " mana in any combination of colors")
             ]
         )
 
@@ -945,11 +927,11 @@ performed person who =
         Grammar.embed
           make
           (\e -> case e of Effect.Create c -> Just (EntryRiders.tapped (Create.riders c), fmap (\part -> (CreatePart.quantity part, CreatePart.card part)) (Create.parts c)); _ -> Nothing)
-          (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" Token.tokens))
+          (Grammar.partial alike (\(tapped, ks) -> Just (fmap (fmap ((,) tapped)) (NonEmpty.toList ks))) (Grammar.listed "and" (Token.tokens quotation)))
    in Grammar.choice
-        [ only g,
-          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only created)),
-          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (only (duplicate who))),
+        [ Grammar.only g,
+          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only created)),
+          Grammar.before (if person == Third then "creates " else "create ") (Reference.forgetting (Grammar.only (duplicate who))),
           Grammar.partial several several (Grammar.listed "and" g),
           Grammar.partial several several (Grammar.listed ", then" g),
           Grammar.partial (Monad.mfilter ((> 2) . Foldable.length) . Just) (Monad.mfilter ((> 2) . Foldable.length) . Just) (Grammar.separated (Grammar.word ", then ") g)
@@ -1200,18 +1182,18 @@ units place =
           }
       monstrosity = Grammar.embed monstrous (\c -> case effects c of Effect.PutCounters p : _ -> Just (PutCounters.quantity p); _ -> Nothing) (Grammar.before "monstrosity " Number.amount)
       -- CR 603.12: a payment creates the ability, whose words are the rest.
-      reflexive = whenPaid (only (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
+      reflexive = whenPaid (Grammar.only (Grammar.embed Reflexive.arm Reflexive.payload (Grammar.before ". when you do, " (separately modal))))
       two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
-   in [ MkUnit {size = 1, bare = True, closing = False, grammar = only plain},
-        MkUnit {size = 1, bare = False, closing = False, grammar = only optional},
+   in [ MkUnit {size = 1, bare = True, closing = False, grammar = Grammar.only plain},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only optional},
         MkUnit {size = 2, bare = False, closing = False, grammar = Grammar.MkGrammar {Grammar.opens = Grammar.opens (two optional following), Grammar.parse = \s t -> Monad.guard (Scope.lax s || Foldable.null (Attempt.readings (Grammar.parse gated s t))) *> Grammar.parse (two optional following) s t, Grammar.render = Grammar.render (two optional following)}},
-        MkUnit {size = 1, bare = False, closing = False, grammar = only (Grammar.choice [asking told, asking optional, revealed])},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only (Grammar.choice [asking told, asking optional, revealed])},
         MkUnit {size = 2, bare = False, closing = False, grammar = two (asking optional) following},
-        MkUnit {size = 1, bare = False, closing = False, grammar = only gated},
-        MkUnit {size = 1, bare = False, closing = True, grammar = only reflexive},
-        MkUnit {size = 1, bare = False, closing = False, grammar = only unless},
-        MkUnit {size = 1, bare = False, closing = False, grammar = only refused},
-        MkUnit {size = 1, bare = False, closing = False, grammar = only monstrosity}
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only gated},
+        MkUnit {size = 1, bare = False, closing = True, grammar = Grammar.only reflexive},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only unless},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only refused},
+        MkUnit {size = 1, bare = False, closing = False, grammar = Grammar.only monstrosity}
       ]
 
 -- | "For each creature you control, create a 1/1 white Soldier creature token and

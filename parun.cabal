@@ -2839,6 +2839,7 @@ library
     Parun.Oracle.Syntax.Number
     Parun.Oracle.Syntax.Pile
     Parun.Oracle.Syntax.Pricing
+    Parun.Oracle.Syntax.Quotation
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Static

@@ -76,7 +76,6 @@
                               }
                             ],
                             "name": "Satyr Token",
-                            "oracleText": "This token can't block.",
                             "power": {
                               "type": "Literal",
                               "value": 1

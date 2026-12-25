@@ -145,7 +145,6 @@
                                   }
                                 ],
                                 "name": "Satyr Token",
-                                "oracleText": "This token can't block.",
                                 "power": {
                                   "type": "Literal",
                                   "value": 1
@@ -218,7 +217,6 @@
                                   }
                                 ],
                                 "name": "Satyr Token",
-                                "oracleText": "This token can't block.",
                                 "power": {
                                   "type": "Literal",
                                   "value": 1
