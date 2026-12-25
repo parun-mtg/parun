@@ -111,6 +111,10 @@ import qualified Parun.Types.Zone as Zone
 -- `attached` is createTokens': what the effect named as the cards' host (CR
 -- 303.4i, seatSpecified), Nothing where it named none.
 --
+-- enterOrDefer is createTokens' too, so a ForEach's conjures enter at once (CR
+-- 608.2f). A regression fence: no card in data/cards/ conjures in a loop a card
+-- with an as-enters effect to order (2026-12-25).
+--
 -- Inline rather than delegating to a `conjureOntoBattlefieldFor` body, which is
 -- createTokens' reason: the project writes no export lists, so a second
 -- top-level name would be a public door past the check.
