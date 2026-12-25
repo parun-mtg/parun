@@ -9,11 +9,11 @@ import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Subtype as Subtype
 
 -- | CR 607.2d: the choices made for one object, as Parun.Types.Object holds
 -- them, Parun.Types.LastKnown keeps them and Parun.Types.ObjectView shows them.
@@ -39,8 +39,9 @@ data ObjectChoices = MkObjectChoices
     -- | CR 614.1c: the subtypes this object's controller chose as it entered,
     -- in the order chosen -- a basic land type (Convincing Mirage), a creature
     -- type (Pillar of Origins), or two (Illusionary Terrain), read by a
-    -- ChoiceOrdinal; or one per player in APNAP order (CR 101.4, Harsh
-    -- Mercy), read whole by ChoiceReading.AnyChoice; or each noted after the
+    -- ChoiceOrdinal; or one per player in APNAP order (CR 101.4), read whole by
+    -- ChoiceReading.AnyChoice (Harsh Mercy) or by its chooser
+    -- (ChoiceReading.CandidateOwner, Grave Sifter); or each noted after the
     -- last as a chapter resolved (CR 607.2e, Long List of the Ents), read
     -- by ChoiceOrdinal.Latest. Also the type a spell's
     -- Behold cost chose as it was paid (Behold.chosenType). Read by
@@ -50,7 +51,7 @@ data ObjectChoices = MkObjectChoices
     -- Parun.Engine.Production.sourceChoicesOf bakes onto a mana unit at production.
     -- A sibling of `colors` rather than one generalized choice map, whose
     -- sum-typed value every reader would have to re-narrow.
-    subtype :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty Subtype.Subtype)),
+    subtype :: !(Map.Map Acquisition.Acquisition (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype)),
     -- | CR 614.1c: the card types this object's controller chose as it entered
     -- (Umori, the Collector) or as it resolved (CR 608.2d, Rite of Ruin's three),
     -- in the order chosen, read by a ChoiceOrdinal. Read by

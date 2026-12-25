@@ -82,6 +82,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Casting as Casting
 import qualified Parun.Types.Choices as Choices
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Combat as Combat.Type
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Compares as Compares
@@ -967,7 +968,7 @@ withEffectFromAt src oid ts m gs =
 -- Mirage test, and this exists so a projection test does not have to cast.
 withChosenSubtype :: Subtype.Subtype -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 withChosenSubtype subtype oid gs =
-  let set obj = obj {Object.chosen = (Object.chosen obj) {ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton subtype)}}
+  let set obj = obj {Object.chosen = (Object.chosen obj) {ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (Object.owner obj) subtype))}}
    in gs {GameState.objects = Map.adjust set oid (GameState.objects gs)}
 
 -- withEffectAt, allocating its own fresh timestamp -- the convenience shape for

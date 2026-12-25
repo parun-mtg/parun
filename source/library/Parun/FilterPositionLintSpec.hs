@@ -1938,11 +1938,11 @@ bareColor k = case k of
   _ -> False
 
 -- grantedChosen's subtype atom: a landwalk criterion or a protection
--- quality, bare or a conjunct.
+-- quality, bare or a conjunct. The candidate's owner's choice is never baked.
 bareSubtype :: Keyword.Keyword -> Bool
 bareSubtype k =
   let baked criterion = case criterion of
-        Filter.Type.HasChosenSubtype _ -> True
+        Filter.Type.HasChosenSubtype reading -> reading /= ChoiceReading.CandidateOwner
         Filter.Type.And filters -> Foldable.any baked filters
         _ -> False
    in case k of
@@ -7434,6 +7434,17 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
         buriedGrant = (S.combinedFace emissary) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap bury (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace emissary))}
     Spec.assertEqWith s "a buried granted card-type quality is rejected" (hasChosenCardTypeCounts (CardSpec.survey buriedGrant)) (1, 1)
+    -- Nor is a granted quality reading the candidate's owner's choice.
+    riders <- S.printingOf s registry "Riders of Gavony"
+    let owners filter_ = case filter_ of
+          Filter.Type.HasChosenSubtype _ -> Filter.Type.HasChosenSubtype ChoiceReading.CandidateOwner
+          Filter.Type.And filters -> Filter.Type.And (fmap owners filters)
+          other -> other
+        ownersIn m = case m of
+          Modification.GainKeyword (Keyword.Protection protection) -> Modification.GainKeyword (Keyword.Protection protection {Protection.quality = owners (Protection.quality protection)})
+          other -> other
+        ownersGrant = (S.combinedFace riders) {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap ownersIn (StaticAbility.modifications a)}) (Face.staticAbilities (S.combinedFace riders))}
+    Spec.assertEqWith s "a granted quality of the chosen type is baked, of the owner's chosen type rejected" (fmap (hasChosenSubtypeCounts . CardSpec.survey) [S.combinedFace riders, ownersGrant]) [(1, 0), (0, 1)]
   -- A colorless pick is baked only into a granted protection or hexproof
   -- quality (Parun.Engine.Keyword.withChoices); Parun.Engine.Event's
   -- chooseQuality names the readers that cannot see it.

@@ -21,6 +21,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ControlClock as ControlClock
@@ -156,7 +157,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
             ObjectChoices.MkObjectChoices
               { ObjectChoices.colors = Map.singleton Acquisition.Own (Set.singleton Color.Red),
                 ObjectChoices.colorless = Map.empty,
-                ObjectChoices.subtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (Subtype.Goblin :| [Subtype.Elf]),
+                ObjectChoices.subtype = Map.singleton (Acquisition.Copied (Timestamp.MkTimestamp 43)) (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin :| [ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 4) Subtype.Elf]),
                 ObjectChoices.cardType = Map.singleton Acquisition.Own (CardType.Creature :| [CardType.Land]),
                 ObjectChoices.number = Map.singleton Acquisition.Own (5 :| [7]),
                 ObjectChoices.numberBy = Map.singleton Acquisition.Own (Map.singleton (PlayerId.MkPlayerId 3) 2),
@@ -270,7 +271,7 @@ spec s = Spec.describe s "Parun.Codec.Object" $ do
           <> ",{\"key\":{\"type\":\"Loyalty\"},\"value\":0}]"
           <> ",\"counterTimestamps\":[{\"kind\":{\"type\":\"PlusOnePlusOne\"},\"timestamp\":7}]"
           <> ",\"attachedTo\":{\"type\":\"ToCreature\",\"value\":8}"
-          <> ",\"chosenColors\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Red\"]}],\"chosenSubtype\":[{\"key\":{\"type\":\"Copied\",\"value\":43},\"value\":[\"Goblin\",\"Elf\"]}],\"chosenCardType\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Creature\",\"Land\"]}],\"chosenNumber\":[{\"key\":{\"type\":\"Own\"},\"value\":[5,7]}],\"chosenNumberBy\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"3\":2}}],\"chosenObjects\":[{\"key\":{\"type\":\"Own\"},\"value\":[11]}]"
+          <> ",\"chosenColors\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Red\"]}],\"chosenSubtype\":[{\"key\":{\"type\":\"Copied\",\"value\":43},\"value\":[{\"chooser\":3,\"subtype\":\"Goblin\"},{\"chooser\":4,\"subtype\":\"Elf\"}]}],\"chosenCardType\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Creature\",\"Land\"]}],\"chosenNumber\":[{\"key\":{\"type\":\"Own\"},\"value\":[5,7]}],\"chosenNumberBy\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"3\":2}}],\"chosenObjects\":[{\"key\":{\"type\":\"Own\"},\"value\":[11]}]"
           <> ",\"chosenNames\":[{\"key\":{\"type\":\"Own\"},\"value\":{\"29\":[\"Mountain\"]}}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"ChosenPlayer\"},\"value\":9},{\"key\":{\"type\":\"Promised\",\"value\":[{\"type\":\"Card\"},{\"type\":\"Granted\",\"value\":[[4,6],2]}]},\"value\":10}]}]"
           <> ",\"timestamp\":10,\"face\":\"Delver of Secrets\",\"turnedOverAt\":11"
           <> ",\"worldSince\":12"

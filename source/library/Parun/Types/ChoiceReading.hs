@@ -11,4 +11,6 @@ data ChoiceReading
     At ChoiceOrdinal.ChoiceOrdinal
   | -- | CR 101.4: any of them, "a type chosen this way" when each player chose one (Harsh Mercy).
     AnyChoice
+  | -- | CR 101.4: the ones the candidate's owner chose, NameChooser.CandidateOwner's twin: "that type from their graveyard" (Grave Sifter, CR 400.3).
+    CandidateOwner
   deriving (Eq, Ord, Show)

@@ -2962,6 +2962,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     let cases :: [(String, Natural.Type.Natural, String, String, String)]
         cases =
           [ ("heralds-horn-discounts-and-finds-creatures-of-the-chosen-type", 4, "Herald's Horn", "Goblin", "Chosen type: Goblin"),
+            ("grave-sifter-returns-to-each-player-only-cards-of-the-type-that-player-chose", 10, "Grave Sifter", "Goblin", "Player 1 chose Goblin"),
             ("voice-of-all-has-protection-from-the-chosen-color", 3, "Voice of All", "Red", "Chosen color: Red"),
             ("pithing-needle-stops-the-named-cards-non-mana-abilities", 3, "Pithing Needle", "Named Prodigal Sorcerer", "Named Prodigal Sorcerer"),
             ("entry-replacement/cr-120-1-the-doll-s-own-t-ability-feeds-its-own-trigger", 3, "Stuffy Doll", "Player 2", "Chosen player: Player 2"),

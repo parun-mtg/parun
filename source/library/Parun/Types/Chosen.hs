@@ -9,11 +9,11 @@ import qualified Data.Set as Set
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
-import qualified Parun.Types.Subtype as Subtype
 
 -- | Which of an object's per-acquisition choices (CR 607.2d / 607.5), indexed
 -- by what one acquisition's entry holds: the field Parun.Engine.Game reads and
@@ -23,8 +23,8 @@ data Chosen a where
   Colors :: Chosen (Set.Set Color.Color)
   -- | CR 105.2c: colorless chosen instead of a colour (ObjectChoices.colorless).
   Colorless :: Chosen ()
-  -- | CR 205.3: the chosen subtypes, in the order chosen (ObjectChoices.subtype).
-  Subtype :: Chosen (NonEmpty.NonEmpty Subtype.Subtype)
+  -- | CR 205.3: the chosen subtypes, each with its chooser, in the order chosen (ObjectChoices.subtype).
+  Subtype :: Chosen (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype)
   -- | CR 205.2a: the chosen card types, in the order chosen (ObjectChoices.cardType).
   CardType :: Chosen (NonEmpty.NonEmpty CardType.CardType)
   -- | CR 201.4 / 702.106f: the chosen card names, by chooser (ObjectChoices.names).
