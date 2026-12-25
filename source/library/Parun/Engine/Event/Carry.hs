@@ -181,12 +181,14 @@ referTo oldId newId gs =
 
 -- carryOver's CR 607.2q half: a card exiled to pay the cost of a permanent spell
 -- is linked to the permanent that spell becomes, so a link naming the spell
--- names the permanent instead. Parun.Engine.Cost.linkPaidExiles is the
+-- names the permanent instead, as the one a copy of the spell shares does for
+-- its token (CR 707.10f). Parun.Engine.Cost.linkPaidExiles is the
 -- writer; Parun.CostSpec's Champion of the Weird group and Skyway Robber's and
 -- Fear of Abduction's scenarios are the proofs.
 relink :: ObjectId.ObjectId -> ObjectId.ObjectId -> ExileLink.ExileLink -> ExileLink.ExileLink
 relink oldId newId link =
-  if ExileLink.source link == oldId then link {ExileLink.source = newId} else link
+  let renamed oid = if oid == oldId then newId else oid
+   in link {ExileLink.source = renamed (ExileLink.source link), ExileLink.copies = Set.map renamed (ExileLink.copies link)}
 
 -- carryOver's CR 614.1d half: "that creature enters with an additional +1/+1
 -- counter on it" (Boreal Outrider) is a replacement from another source (CR

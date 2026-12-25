@@ -29,6 +29,9 @@ data ExileLink = MkExileLink
     controller :: Maybe PlayerId.PlayerId,
     -- | CR 607.1d: the tokens the exiling ability created whose OfCreator pile
     -- holds this card (Hofri Ghostforge's Spirits).
-    tokens :: Set.Set ObjectId.ObjectId
+    tokens :: Set.Set ObjectId.ObjectId,
+    -- | CR 707.10: the copies of the spell the card was exiled to pay for, and
+    -- the tokens they became, which refer to it as the source does.
+    copies :: Set.Set ObjectId.ObjectId
   }
   deriving (Eq, Ord, Show)

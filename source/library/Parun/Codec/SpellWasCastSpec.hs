@@ -44,7 +44,7 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
             SpellWasCast.castUsing = Just Keyword.JumpStart,
             SpellWasCast.paidCosts = Map.singleton (Keyword.Offspring (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (Map.singleton (KeywordInstance.Own 1) 1),
             SpellWasCast.lapsedGrants = Set.singleton (Condition.Compares (Compares.MkCompares (Quantity.Literal 3) Comparison.AtLeast (Quantity.Literal 5))),
-            SpellWasCast.exiledWith = Just ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 3, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty},
+            SpellWasCast.exiledWith = Just ExileLink.MkExileLink {ExileLink.source = ObjectId.MkObjectId 3, ExileLink.ability = Nothing, ExileLink.acquisition = Acquisition.Own, ExileLink.chosen = False, ExileLink.controller = Nothing, ExileLink.tokens = Set.empty, ExileLink.copies = Set.empty},
             SpellWasCast.targets =
               [ ObjectSnapshot.MkObjectSnapshot
                   { ObjectSnapshot.object = ObjectId.MkObjectId 4,

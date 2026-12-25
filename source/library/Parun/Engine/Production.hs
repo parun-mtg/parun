@@ -1277,7 +1277,7 @@ lastExiledWith :: Maybe ManaRestriction.ManaRestriction -> Maybe AbilityName.Abi
 lastExiledWith restriction reader acquisition oid gs = do
   Monad.guard (Foldable.any (restrictionReads (Filter.carries Filter.Type.IsLastExiledWithSource)) restriction)
   card <- Game.lastExiled (Game.linkedPile Nothing reader acquisition ExiledPile.OwnAbilities oid gs) gs
-  let departed = Set.difference (Game.everExiled reader acquisition oid gs) (GameState.exile gs)
+  let departed = Set.difference (Game.everExiled reader acquisition ExiledPile.OwnAbilities oid gs) (GameState.exile gs)
   Monad.guard (Foldable.all (< card) departed)
   pure card
 

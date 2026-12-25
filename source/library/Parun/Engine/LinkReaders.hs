@@ -42,9 +42,12 @@ readsOwnExiles :: GameState.GameState -> ObjectId.ObjectId -> Bool
 readsOwnExiles = readsOwn Mentions.readsExilePile
 
 -- | CR 607.2a: does `source` read the cards it has ever exiled, their number
--- (Quantity.CardsExiledWithSource), the last (Filter.IsLastExiledWithSource) or
--- their keywords (KeywordHolders.EverExiledWithSource)?
+-- (Quantity.CardsExiledWithSource), the last (Filter.IsLastExiledWithSource),
+-- their keywords (KeywordHolders.EverExiledWithSource) or the cards themselves
+-- (EachCardInExiledPile.departed)?
 -- readsOwnLinks' search, for reads a card that has left exile is still part of.
+-- Asked of a link's source alone: a copy of the spell it was (ExileLink.copies)
+-- has its text, so it reads nothing the source does not.
 -- Parun.FragmentedSpec's departed-link case, the scenario
 -- colfenor-s-urn-counts-a-card-that-has-left-exile,
 -- soulflayer-keeps-the-flying-of-a-card-that-has-left-exile and

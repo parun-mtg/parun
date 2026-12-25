@@ -3740,13 +3740,18 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   -- which a shuffled move takes from Prompt.Shuffle (CR 701.24a).
   -- data/scenarios/parallel-thoughts-replaces-a-draw-with-the-top-card-of-its-pile.json
   -- proves it.
-  ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile mFilter top) ->
+  ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile pile mFilter top departed) ->
     let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
-        viewOf = Projection.viewsOf gs
+        viewOf = Count.orLastKnown (Just . Projection.viewsOf gs) gs
         stated oid = case mFilter of
           Nothing -> True
-          Just filter_ -> Filter.matches context (viewOf oid) filter_
-     in (if top then take 1 else id) . filter stated $ Game.linkedPile (Just controller) (resolvingAbilityName resolving gs) (Game.readingAcquisition resolving source gs source) pile source gs
+          Just filter_ -> maybe False (\view -> Filter.matches context view filter_) (viewOf oid)
+        reader = resolvingAbilityName resolving gs
+        acquisition = Game.readingAcquisition resolving source gs source
+        held
+          | departed = Set.toAscList (Game.everExiled reader acquisition pile source gs)
+          | otherwise = Game.linkedPile (Just controller) reader acquisition pile source gs
+     in (if top then take 1 else id) (filter stated held)
   -- CR 702.99b's relation, the arm above's shape over GameState.encoded. Keyed
   -- on the source's id alone, so a trigger whose creature has since left still
   -- finds the card it last had encoded (CR 608.2h).

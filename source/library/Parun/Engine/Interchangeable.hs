@@ -957,7 +957,7 @@ namedByRelation oid gs =
         || relates returnWatchNames (GameState.movedUntil gs)
         || relates Set.singleton (GameState.haunting gs)
         || relates Set.singleton (GameState.encoded gs)
-        || relates (\link -> Set.insert (ExileLink.source link) (ExileLink.tokens link)) (GameState.exiledWith gs)
+        || relates (\link -> Binding.linkHolders link <> ExileLink.tokens link) (GameState.exiledWith gs)
         || relates pileNames (GameState.exilePiles gs)
         || keyed (GameState.exiledBeforeGame gs)
         || relates (Set.map EntryLink.source) (GameState.enteredWith gs)

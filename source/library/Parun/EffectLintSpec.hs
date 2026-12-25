@@ -5812,7 +5812,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           face <- NonEmpty.toList (Card.Type.faces (Printing.card chandra))
           Effect.GrantPlayFromExile grant <- CardSpec.cardAuthoredEffects face
           pure grant
-        pile = ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False)
+        pile = ObjectRef.EachCardInExiledPile (EachCardInExiledPile.MkEachCardInExiledPile ExiledPile.OwnAbilities Nothing False False)
     Spec.assertEqWith s "the real Chandra is accepted" (fmap (overPile . GrantPlayFromExile.ref) grants) [False]
     Spec.assertBool s (overPile pile) "a grant over the pile is rejected"
     Spec.assertBool s (overPile (ObjectRef.AllOf (pile NonEmpty.:| fmap GrantPlayFromExile.ref grants))) "and one over the pile among other cards"
@@ -6012,6 +6012,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Its X's card is chosen from its pile under a key no tag names (DefinedX.choice).
     Spec.assertEqWith s "the walk and the data agree" (fmap (S.nameOf . Printing.card . fst) disagreeing) [CardName.MkCardName (Text.pack "Caller of the Untamed")]
     Spec.assertBool s (Foldable.any reads' pool) "and some card reads one"
+  -- CR 707.10, swept over the pool. See castTriggerPileOffends.
+  Spec.it s "CR 707.10 no card reads its exile pile beside a cast trigger of its own" $ do
+    let offenders = filter (castTriggerPileOffends . Printing.card . fst) pool
+    Spec.assertEqWith s "a copy of a spell shares only what paid for it" (fmap (S.nameOf . Printing.card . fst) offenders) []
+  -- The REJECTING direction: Fear of Abduction's enters trigger, restated.
+  Spec.it s "the lint itself catches a cast trigger beside a reader of the exile pile" $ do
+    fear <- S.printingOf s registry "Fear of Abduction"
+    let recast ability = case TriggeredAbility.condition ability of
+          TriggerCondition.Enters _ -> ability {TriggeredAbility.condition = TriggerCondition.SpellCast SpellCast.self}
+          _ -> ability
+        planted card = card {Card.Type.faces = fmap (\face -> face {Face.triggeredAbilities = fmap recast (Face.triggeredAbilities face)}) (Card.Type.faces card)}
+    Spec.assertBool s (not (castTriggerPileOffends (Printing.card fear))) "the real Fear of Abduction is accepted"
+    Spec.assertBool s (castTriggerPileOffends (planted (Printing.card fear))) "its exile on casting is rejected"
   -- The REJECTING direction: real cards' last known reads rewritten as
   -- battlefield counts, one per position; and positions that stay allowed.
   Spec.it s "the lint itself catches a source read off the battlefield" $ do
@@ -6445,6 +6458,14 @@ grantsOverPile card =
         Effect.GrantPlayFromExile grant -> overPile (GrantPlayFromExile.ref grant)
         _ -> False
    in Foldable.any offends (CardSpec.cardAuthoredEffects card)
+
+-- CR 707.10: a spell's exile pile is shared with its copies as what paid for it
+-- (Parun.Engine.Game.sharePaidExiles), which a card its own cast trigger exiled
+-- did not. Whether the trigger exiles is not asked, erring towards rejecting.
+castTriggerPileOffends :: Card.Type.Card -> Bool
+castTriggerPileOffends card =
+  Foldable.any (Foldable.any ((== TriggerCondition.SpellCast SpellCast.self) . TriggeredAbility.condition) . Face.triggeredAbilities) (Card.Type.faces card)
+    && Monoid.getAny (Mentions.cardNames Mentions.readsExilePile card)
 
 -- Does this reference name the source's pile, alone or among other cards?
 overPile :: ObjectRef.ObjectRef -> Bool
