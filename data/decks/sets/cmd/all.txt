@@ -1,0 +1,303 @@
+1 Acidic Slime
+1 Acorn Catapult
+1 Aethersnipe
+1 Afterlife
+1 Akoum Refuge
+1 Akroma's Vengeance
+1 Akroma, Angel of Fury
+1 Alliance of Arms
+1 Angel of Despair
+1 Angelic Arbiter
+1 Anger
+1 Animar, Soul of Elements
+1 Aquastrand Spider
+1 Arbiter of Knollridge
+1 Archangel of Strife
+1 Armillary Sphere
+1 Artisan of Kozilek
+1 Attrition
+1 Aura Shards
+1 Austere Command
+1 Avatar of Fury
+1 Avatar of Slaughter
+1 Avatar of Woe
+1 Awakening Zone
+1 Azorius Chancery
+1 Azorius Guildmage
+1 Baloth Woodcrasher
+1 Barren Moor
+1 Basandra, Battle Seraph
+1 Bathe in Light
+1 Bestial Menace
+1 Bladewing the Risen
+1 Bojuka Bog
+1 Boros Garrison
+1 Boros Guildmage
+1 Boros Signet
+1 Brainstorm
+1 Brawn
+1 Breath of Darigaaz
+1 Brion Stoutarm
+1 Buried Alive
+1 Butcher of Malakir
+1 Call the Skybreaker
+1 Celestial Force
+1 Chain Reaction
+1 Champion's Helm
+1 Chaos Warp
+1 Chartooth Cougar
+1 Chorus of the Conclave
+1 Chromeshell Crab
+1 Cleansing Beam
+1 Cobra Trap
+1 Collective Voyage
+1 Colossal Might
+1 Comet Storm
+1 Command Tower
+1 Congregate
+1 Conundrum Sphinx
+1 Court Hussar
+1 Crescendo of War
+1 Cultivate
+1 Damia, Sage of Stone
+1 Dark Hatchling
+1 Darksteel Ingot
+1 Deadly Recluse
+1 Deadwood Treefolk
+1 Death Mutation
+1 Death by Dragons
+1 Desecrator Hag
+1 Diabolic Tutor
+1 Dimir Aqueduct
+1 Dimir Signet
+1 Disaster Radius
+1 Dominus of Fealty
+1 Doom Blade
+1 Dragon Whelp
+1 Dread Cacodemon
+1 Dreadship Reef
+1 Dreamborn Muse
+1 Dreamstone Hedron
+1 Duergar Hedge-Mage
+1 Earthquake
+1 Edric, Spymaster of Trest
+1 Electrolyze
+1 Elvish Aberration
+1 Eternal Witness
+1 Evincar's Justice
+1 Evolving Wilds
+1 Explosive Vegetation
+1 Extractor Demon
+1 Fact or Fiction
+1 Fallen Angel
+1 False Prophet
+1 Faultgrinder
+1 Fellwar Stone
+1 Fertilid
+1 Fierce Empath
+1 Fire // Ice
+1 Firespout
+1 Fists of Ironwood
+1 Flametongue Kavu
+1 Fleshbag Marauder
+1 Flusterstorm
+1 Fog Bank
+1 Footbottom Feast
+1 Forest
+1 Forgotten Cave
+1 Fungal Reaches
+1 Furnace Whelp
+1 Garruk Wildspeaker
+1 Ghave, Guru of Spores
+1 Ghostly Prison
+1 Goblin Cadets
+1 Golgari Guildmage
+1 Golgari Rot Farm
+1 Golgari Signet
+1 Gomazoa
+1 Grave Pact
+1 Gravedigger
+1 Gruul Signet
+1 Gruul Turf
+1 Guard Gomazoa
+1 Gwyllion Hedge-Mage
+1 Harmonize
+1 Hex
+1 Homeward Path
+1 Hornet Queen
+1 Hour of Reckoning
+1 Howling Mine
+1 Hull Breach
+1 Hunting Pack
+1 Hydra Omnivore
+1 Insurrection
+1 Intet, the Dreamer
+1 Invigorate
+1 Island
+1 Izzet Boilerworks
+1 Izzet Chronarch
+1 Izzet Signet
+1 Journey to Nowhere
+1 Jwar Isle Refuge
+1 Jötun Grunt
+1 Kaalia of the Vast
+1 Karador, Ghost Chieftain
+1 Kazandu Refuge
+1 Kodama's Reach
+1 Krosan Tusker
+1 Lash Out
+1 Lhurgoyf
+1 Lightkeeper of Emeria
+1 Lightning Greaves
+1 Living Death
+1 Lonely Sandbar
+1 Magmatic Force
+1 Magus of the Vineyard
+1 Malfegor
+1 Mana-Charged Dragon
+1 Martyr's Bond
+1 Master Warcraft
+1 Memory Erosion
+1 Minds Aglow
+1 Molten Slagheap
+1 Monk Realist
+1 Mortify
+1 Mortivore
+1 Mother of Runes
+1 Mountain
+1 Mulldrifter
+1 Murmurs from Beyond
+1 Nantuko Husk
+1 Necrogenesis
+1 Nemesis Trap
+1 Nezumi Graverobber // Nighteyes the Desecrator
+1 Nin, the Pain Artist
+1 Nucklavee
+1 Numot, the Devastator
+1 Oblation
+1 Oblivion Ring
+1 Oblivion Stone
+1 Oni of Wild Places
+1 Orim's Thunder
+1 Oros, the Avenger
+1 Orzhov Basilica
+1 Orzhov Guildmage
+1 Orzhov Signet
+1 Path to Exile
+1 Patron of the Nezumi
+1 Penumbra Spider
+1 Perilous Research
+1 Plains
+1 Plumeveil
+1 Pollen Lullaby
+1 Prison Term
+1 Propaganda
+1 Prophetic Bolt
+1 Prophetic Prism
+1 Punishing Fire
+1 Pyrohemia
+1 Rakdos Carnarium
+1 Rakdos Signet
+1 Rapacious One
+1 Ray of Command
+1 Razorjaw Oni
+1 Reins of Power
+1 Reiver Demon
+1 Relic Crush
+1 Repulse
+1 Return to Dust
+1 Riddlekeeper
+1 Righteous Cause
+1 Riku of Two Reflections
+1 Rise from the Grave
+1 Ruhan of the Fomori
+1 Ruination
+1 Rupture Spire
+1 Sakura-Tribe Elder
+1 Savage Twister
+1 Scattering Stroke
+1 Scavenging Ooze
+1 Scythe Specter
+1 Secluded Steppe
+1 Selesnya Evangel
+1 Selesnya Guildmage
+1 Selesnya Sanctuary
+1 Selesnya Signet
+1 Serra Angel
+1 Sewer Nemesis
+1 Shared Trauma
+1 Shattered Angel
+1 Shriekmaw
+1 Sigil Captain
+1 Sign in Blood
+1 Simic Growth Chamber
+1 Simic Signet
+1 Simic Sky Swallower
+1 Skullbriar, the Walking Grave
+1 Skullclamp
+1 Skyscribing
+1 Slipstream Eel
+1 Sol Ring
+1 Solemn Simulacrum
+1 Soul Snare
+1 Spawnwrithe
+1 Spell Crumple
+1 Spike Feeder
+1 Spitebellows
+1 Spurnmage Advocate
+1 Squallmonger
+1 Stitch Together
+1 Storm Herd
+1 Stranglehold
+1 Sulfurous Blast
+1 Svogthos, the Restless Tomb
+1 Swamp
+1 Symbiotic Wurm
+1 Syphon Flesh
+1 Syphon Mind
+1 Szadek, Lord of Secrets
+1 Tariel, Reckoner of Souls
+1 Temple of the False God
+1 Teneb, the Harvester
+1 Terminate
+1 Terramorphic Expanse
+1 The Mimeoplasm
+1 Trade Secrets
+1 Tranquil Thicket
+1 Trench Gorger
+1 Tribute to the Wild
+1 Triskelavus
+1 Troll Ascetic
+1 Unnerve
+1 Valley Rannet
+1 Vampire Nighthawk
+1 Vedalken Plotter
+1 Vengeful Rebirth
+1 Veteran Explorer
+1 Vish Kal, Blood Arbiter
+1 Vision Skeins
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vivid Meadow
+1 Voice of All
+1 Vorosh, the Hunter
+1 Vow of Duty
+1 Vow of Flight
+1 Vow of Lightning
+1 Vow of Malice
+1 Vow of Wildness
+1 Vulturous Zombie
+1 Wall of Denial
+1 Wall of Omens
+1 Whirlpool Whelm
+1 Wild Ricochet
+1 Windborn Muse
+1 Windfall
+1 Wonder
+1 Wrecking Ball
+1 Wrexial, the Risen Deep
+1 Yavimaya Elder
+1 Zedruu the Greathearted
+1 Zoetic Cavern
