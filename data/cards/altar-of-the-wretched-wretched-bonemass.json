@@ -1,0 +1,529 @@
+{
+  "faces": [
+    {
+      "activatedAbilities": [
+        {
+          "cost": {
+            "mana": [
+              {
+                "type": "Generic",
+                "value": 2
+              },
+              {
+                "type": "OfType",
+                "value": {
+                  "type": "Colored",
+                  "value": "Black"
+                }
+              }
+            ]
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "MoveToZone",
+                        "value": {
+                          "origin": "Graveyard",
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          },
+                          "zone": "Hand"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "keywords": [
+        {
+          "type": "Craft",
+          "value": {
+            "cost": {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Black"
+                  }
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Black"
+                  }
+                }
+              ]
+            },
+            "materials": {
+              "count": 1,
+              "orMore": true,
+              "whichObjects": {
+                "type": "HasCardType",
+                "value": "Creature"
+              }
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Altar of the Wretched",
+      "oracleText": "When this artifact enters, you may sacrifice a nontoken creature. If you do, draw X cards, then mill X cards, where X is that creature's power.\nCraft with one or more creatures {2}{B}{B}\n{2}{B}: Return this card from your graveyard to your hand.",
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "AgainstSlot",
+                            "value": {
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "Power"
+                              },
+                              "slot": "thatSacrificedPermanent"
+                            }
+                          }
+                        }
+                      },
+                      {
+                        "type": "Mill",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "AgainstSlot",
+                            "value": {
+                              "quantity": {
+                                "type": "Measure",
+                                "value": "Power"
+                              },
+                              "slot": "thatSacrificedPermanent"
+                            }
+                          }
+                        }
+                      }
+                    ],
+                    "payGate": {
+                      "branch": "IfPaid",
+                      "cost": {
+                        "components": [
+                          {
+                            "type": "Sacrifice",
+                            "value": {
+                              "count": {
+                                "type": "Fixed",
+                                "value": 1
+                              },
+                              "whichPermanents": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "Not",
+                                    "value": {
+                                      "type": "IsToken"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ],
+                        "mana": []
+                      },
+                      "payer": {
+                        "type": "InSlot",
+                        "value": "you"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "types": [
+          "Artifact"
+        ]
+      }
+    },
+    {
+      "characteristicPT": {
+        "power": {
+          "type": "AgainstExiledPile",
+          "value": {
+            "pile": {
+              "type": "CraftMaterials"
+            },
+            "quantity": {
+              "type": "Measure",
+              "value": "Power"
+            }
+          }
+        },
+        "toughness": {
+          "type": "AgainstExiledPile",
+          "value": {
+            "pile": {
+              "type": "CraftMaterials"
+            },
+            "quantity": {
+              "type": "Measure",
+              "value": "Power"
+            }
+          }
+        }
+      },
+      "colorIndicator": [
+        "Black"
+      ],
+      "name": "Wretched Bonemass",
+      "oracleText": "Wretched Bonemass's power and toughness are each equal to the total power of the exiled cards used to craft it.\nThis creature has flying as long as an exiled card used to craft it has flying. The same is true for first strike, double strike, deathtouch, haste, hexproof, indestructible, lifelink, menace, protection, reach, trample, and vigilance.",
+      "power": {
+        "type": "Star"
+      },
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "IsSource"
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Flying"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "FirstStrike"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "DoubleStrike"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Deathtouch"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Haste"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfFamily",
+                  "value": "Hexproof"
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Indestructible"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Lifelink"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Menace"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfFamily",
+                  "value": "Protection"
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Reach"
+                  }
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfFamily",
+                  "value": "Trample"
+                }
+              }
+            },
+            {
+              "type": "GainKeywordsAmong",
+              "value": {
+                "among": {
+                  "type": "IsExiledWithSource",
+                  "value": {
+                    "type": "CraftMaterials"
+                  }
+                },
+                "from": {
+                  "type": "InZone",
+                  "value": "Exile"
+                },
+                "keyword": {
+                  "type": "OfKeyword",
+                  "value": {
+                    "type": "Vigilance"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "toughness": {
+        "type": "Star"
+      },
+      "typeLine": {
+        "subtypes": [
+          "Skeleton",
+          "Horror"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ],
+  "layout": {
+    "type": "Transforming"
+  }
+}
