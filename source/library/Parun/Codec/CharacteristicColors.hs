@@ -16,3 +16,4 @@ codec =
     CharacteristicColors.MkCharacteristicColors
       <$> Fields.defaulted "colors" Set.empty (Common.set Color.codec) CharacteristicColors.colors
       <*> Fields.defaulted "chosen" False Common.boolean CharacteristicColors.chosen
+      <*> Fields.defaulted "outsideIdentity" False Common.boolean CharacteristicColors.outsideIdentity

@@ -42,6 +42,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.Casualty as Casualty
+import qualified Parun.Types.CharacteristicColors as CharacteristicColors
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChooseBetween as ChooseBetween
 import qualified Parun.Types.ChooseInstead as ChooseInstead
@@ -1000,6 +1001,14 @@ spec s = Spec.describe s "Parun.Oracle" $ do
     let spells = countOf (Filter.Or [Filter.HasCardType CardType.Instant, Filter.HasCardType CardType.Sorcery]) (InZone.MkInZone Zone.Graveyard (PlayerRef.Relative PlayerRelation.You))
         drake = withFace (\f -> f {Face.power = Just (Power.MkPower Quantity.Star), Face.toughness = Just (Toughness.MkToughness (Quantity.Literal 4)), Face.characteristicPT = Just (CharacteristicPT.MkCharacteristicPT spells spells)})
     Spec.assertBool s (Oracle.says drake (CardName.MkCardName (Text.pack "Spark")) (Text.pack "Spark's power is equal to the number of instant and sorcery cards in your graveyard.")) "no \"instant and sorcery cards\""
+
+  -- CR 604.3 / 903.4: a colour-defining ability says so when it leaves the
+  -- colour identity alone (Fallaji Wayfarer), and nothing when it does not
+  -- (Transguild Courier).
+  Spec.it s "render prints a colour-defining ability and whether it reaches the colour identity" $ do
+    let defining outside = withFace (\f -> f {Face.characteristicColors = Just CharacteristicColors.MkCharacteristicColors {CharacteristicColors.colors = Set.fromList [minBound .. maxBound], CharacteristicColors.chosen = False, CharacteristicColors.outsideIdentity = outside}})
+    Spec.assertEq s (Just (Text.pack "Spark is all colors. This ability doesn't affect its color identity.")) (Oracle.render (defining True))
+    Spec.assertEq s (Just (Text.pack "Spark is all colors.")) (Oracle.render (defining False))
 
   -- CR 111.1 / 122.1: tokens and counters "for each" object counted, or "a
   -- number of" them (Endless Swarm, Tyranid Invasion; Khabal Ghoul, Rhovanion

@@ -529,12 +529,13 @@ constructors shown =
 
 -- | CR 604.3 / 105.2: the line by which a card named `self` defines its
 -- colours: "is all colors" (Transguild Courier), or CR 607.2p's linked pair
--- choosing it before the game (The Prismatic Piper). Any other set is not
--- spelled out here.
+-- choosing it before the game (The Prismatic Piper), then whether that leaves
+-- its colour identity alone (Fallaji Wayfarer). Any other set is not spelled
+-- out here.
 colorDefining :: Text.Text -> CharacteristicColors.CharacteristicColors -> [Text.Text]
 colorDefining self defined = case (Set.toList (CharacteristicColors.colors defined), CharacteristicColors.chosen defined) of
   ([], True) -> [Text.pack "If " <> self <> Text.pack " is your commander, choose a color before the game begins. " <> self <> Text.pack " is the chosen color."]
-  (colors, False) | Set.fromList colors == Set.fromList [minBound .. maxBound] -> [self <> Text.pack " is all colors."]
+  (colors, False) | Set.fromList colors == Set.fromList [minBound .. maxBound] -> [self <> Text.pack " is all colors." <> (if CharacteristicColors.outsideIdentity defined then Text.pack " This ability doesn't affect its color identity." else Text.empty)]
   _ -> []
 
 -- | CR 100.2a: the line by which a card named `self` lifts the four-card

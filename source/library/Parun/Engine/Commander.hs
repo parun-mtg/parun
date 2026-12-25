@@ -492,14 +492,15 @@ commanderColorIdentity pid gs = case Foldable.concatMap (\oid -> commanderCardsO
 
 -- | CR 903.4: a card's colour identity, the colours of the mana symbols in its
 -- mana cost and rules text, of its colour indicator and of its colour-defining
--- ability, over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
+-- ability, unless that says otherwise (CharacteristicColors.outsideIdentity),
+-- over every face (CR 903.4d, 903.4e). Rules text is Face.oracleText
 -- less its reminder text (CR 903.4c), plus the symbols circled on this copy
 -- (CR 207.5) and the colour chosen for it as a commander (CR 903.4b).
 colorIdentity :: Printing.Printing -> Set.Set Color.Color
 colorIdentity printing =
   let ofFace face =
         Face.colorIndicator face
-          <> foldMap (definedColors (Printing.chosenColor printing)) (Face.characteristicColors face)
+          <> foldMap (definedColors (Printing.chosenColor printing)) (Monad.mfilter (not . CharacteristicColors.outsideIdentity) (Face.characteristicColors face))
           <> symbolColors (foldMap ManaCost.unwrap (Face.manaCost face))
           <> symbolColors (foldMap ManaSymbolText.rulesTextSymbols (Face.oracleText face))
       symbolColors :: [ManaSymbol.ManaSymbol] -> Set.Set Color.Color
