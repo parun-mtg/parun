@@ -227,6 +227,7 @@ import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.Hop as Hop
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.Keyword as Keyword.Type
+import qualified Parun.Types.KeywordDesignator as KeywordDesignator
 import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.KeywordHolders as KeywordHolders
 import qualified Parun.Types.KeywordTally as KeywordTally
@@ -5518,8 +5519,7 @@ expandGrant legal resolving controller source gs modification = case modificatio
     let holders = case from of
           KeywordHolders.InZone Zone.Battlefield -> Slots.battlefieldMatching legal resolving controller source gs among
           _ -> Slots.matchingFromAmong legal resolving controller source gs among (Projection.keywordHolders from source gs)
-        found = foldMap (\oid -> Map.keysSet (PC.keywords (Projection.projectWithLastKnown Map.empty oid gs))) holders
-     in fmap Modification.GainKeyword (filter (Keyword.designates designator) (Set.toAscList found))
+     in fmap Modification.GainKeyword (keywordsNamed designator gs holders)
   Modification.GainAbilitiesOfSource above ->
     let pc = Projection.withoutExceptedAbilities (Maybe.fromMaybe (Projection.copiableCharacteristics source gs) (Binding.placedSourceCopyOf (Slots.slotBindings resolving gs)))
         printedAbove keyword = Set.member keyword above
@@ -5554,6 +5554,13 @@ expandGrant legal resolving controller source gs modification = case modificatio
                in fmap (Modification.GainAbility . GrantedAbility.Activated . named . withDelayed oid) abilities <> fmap Modification.GainLentKeyword keywords <> fmap (Modification.GainAbility . GrantedAbility.Player) (Projection.lentCostRows resolving (fmap named abilities) keywords pc)
          in foldMap lent lenders
   _ -> [modification]
+
+-- CR 702.1c: every keyword the designator names that one of these objects has,
+-- each variant once, for a grant (Modification.GainKeywordsAmong) or a counter
+-- (CounterKindsFrom.KeywordsOn).
+keywordsNamed :: KeywordDesignator.KeywordDesignator Keyword.Type.Keyword -> GameState.GameState -> [ObjectId.ObjectId] -> [Keyword.Type.Keyword]
+keywordsNamed designator gs =
+  filter (Keyword.designates designator) . Set.toAscList . foldMap (\oid -> Map.keysSet (PC.keywords (Projection.projectWithLastKnown Map.empty oid gs)))
 
 -- CR 603.7 / 613.1f: `modal` with each delayed ability it arms by name carried
 -- as the ability named `reader` of `source` means it (Projection.carryingDelayed).

@@ -1608,9 +1608,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> oneSlot from
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _) -> case among of
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _ _) -> case among of
     CounterKindsFrom.KindsOn _ -> Map.empty
     CounterKindsFrom.KindsBound slot -> oneSlot slot
+    CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
   -- CR 122.5's pair: BOTH sides are ObjectRefs, joined at slotsOf's head with
@@ -3317,7 +3318,7 @@ boundSlots effect = case effect of
   Effect.PutCounters putCounters -> foldMap Set.singleton (PutCounters.slot putCounters)
   Effect.Divide divide -> Set.singleton (Divide.slot divide)
   Effect.PutCountersFrom {} -> Set.empty
-  Effect.PutCounterOfEachKind {} -> Set.empty
+  Effect.PutCounterOfEachKind payload -> foldMap Set.singleton (PutCounterOfEachKind.tally payload)
   -- CR 122.1: how many counters the removal actually took off, where the card
   -- reads it back -- Destroy's count slot one opcode over.
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)

@@ -1,0 +1,771 @@
+{
+  "faces": [
+    {
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "White"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Green"
+          }
+        }
+      ],
+      "name": "Kathril, Aspect Warper",
+      "oracleText": "When Kathril enters, put a flying counter on any creature you control if a creature card in your graveyard has flying. Repeat this process for first strike, double strike, deathtouch, hexproof, indestructible, lifelink, menace, reach, trample, and vigilance. Then put a +1/+1 counter on Kathril for each counter put on a creature this way.",
+      "power": {
+        "type": "Literal",
+        "value": 3
+      },
+      "toughness": {
+        "type": "Literal",
+        "value": 3
+      },
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "Enters",
+            "value": {}
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Flying"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "flyingCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "FirstStrike"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "firstStrikeCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "DoubleStrike"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "doubleStrikeCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Deathtouch"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "deathtouchCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfFamily",
+                                "value": "Hexproof"
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "hexproofCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Indestructible"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "indestructibleCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Lifelink"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "lifelinkCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Menace"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "menaceCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Reach"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "reachCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfFamily",
+                                "value": "Trample"
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "trampleCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounterOfEachKind",
+                        "value": {
+                          "among": {
+                            "type": "KeywordsOn",
+                            "value": {
+                              "keyword": {
+                                "type": "OfKeyword",
+                                "value": {
+                                  "type": "Vigilance"
+                                }
+                              },
+                              "ref": {
+                                "type": "EachCardInGraveyard",
+                                "value": {
+                                  "filter": {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  "graveyards": {
+                                    "type": "Scoped",
+                                    "value": {
+                                      "type": "You"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "OneChosenAmong",
+                            "value": {
+                              "type": "EachMatching",
+                              "value": {
+                                "type": "And",
+                                "value": [
+                                  {
+                                    "type": "HasCardType",
+                                    "value": "Creature"
+                                  },
+                                  {
+                                    "type": "HeldBy",
+                                    "value": {
+                                      "holder": "Controller",
+                                      "relation": "You"
+                                    }
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          "tally": "vigilanceCounters"
+                        }
+                      },
+                      {
+                        "type": "PutCounters",
+                        "value": {
+                          "kind": {
+                            "type": "PlusOnePlusOne"
+                          },
+                          "quantity": {
+                            "type": "Plus",
+                            "value": {
+                              "left": {
+                                "type": "Plus",
+                                "value": {
+                                  "left": {
+                                    "type": "Plus",
+                                    "value": {
+                                      "left": {
+                                        "type": "Plus",
+                                        "value": {
+                                          "left": {
+                                            "type": "Plus",
+                                            "value": {
+                                              "left": {
+                                                "type": "Plus",
+                                                "value": {
+                                                  "left": {
+                                                    "type": "Plus",
+                                                    "value": {
+                                                      "left": {
+                                                        "type": "Plus",
+                                                        "value": {
+                                                          "left": {
+                                                            "type": "Plus",
+                                                            "value": {
+                                                              "left": {
+                                                                "type": "Plus",
+                                                                "value": {
+                                                                  "left": {
+                                                                    "type": "InSlot",
+                                                                    "value": "flyingCounters"
+                                                                  },
+                                                                  "right": {
+                                                                    "type": "InSlot",
+                                                                    "value": "firstStrikeCounters"
+                                                                  }
+                                                                }
+                                                              },
+                                                              "right": {
+                                                                "type": "InSlot",
+                                                                "value": "doubleStrikeCounters"
+                                                              }
+                                                            }
+                                                          },
+                                                          "right": {
+                                                            "type": "InSlot",
+                                                            "value": "deathtouchCounters"
+                                                          }
+                                                        }
+                                                      },
+                                                      "right": {
+                                                        "type": "InSlot",
+                                                        "value": "hexproofCounters"
+                                                      }
+                                                    }
+                                                  },
+                                                  "right": {
+                                                    "type": "InSlot",
+                                                    "value": "indestructibleCounters"
+                                                  }
+                                                }
+                                              },
+                                              "right": {
+                                                "type": "InSlot",
+                                                "value": "lifelinkCounters"
+                                              }
+                                            }
+                                          },
+                                          "right": {
+                                            "type": "InSlot",
+                                            "value": "menaceCounters"
+                                          }
+                                        }
+                                      },
+                                      "right": {
+                                        "type": "InSlot",
+                                        "value": "reachCounters"
+                                      }
+                                    }
+                                  },
+                                  "right": {
+                                    "type": "InSlot",
+                                    "value": "trampleCounters"
+                                  }
+                                }
+                              },
+                              "right": {
+                                "type": "InSlot",
+                                "value": "vigilanceCounters"
+                              }
+                            }
+                          },
+                          "ref": {
+                            "type": "InSlot",
+                            "value": "self"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Nightmare",
+          "Insect"
+        ],
+        "supertypes": [
+          "Legendary"
+        ],
+        "types": [
+          "Creature"
+        ]
+      }
+    }
+  ]
+}
