@@ -3,6 +3,7 @@
 module Parun.Types.WhenSpent where
 
 import qualified Parun.Types.AbilityName as AbilityName
+import qualified Parun.Types.Duration as Duration
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 
@@ -18,6 +19,9 @@ data WhenSpent = MkWhenSpent
   { -- | Which spells spending the mana to cast fires it, matched against the spell
     -- as Parun.Types.ManaRider's condition is, but as it becomes cast (CR 601.2i).
     casts :: Filter.Filter Keyword.Keyword,
-    ability :: AbilityName.AbilityName
+    ability :: AbilityName.AbilityName,
+    -- | CR 603.7b's stated duration, "this turn" (The Unluckiest Planeswalker),
+    -- counted from the mana's production. Nothing waits as long as the mana does.
+    duration :: Maybe Duration.Duration
   }
   deriving (Eq, Ord, Show)
