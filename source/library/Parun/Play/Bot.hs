@@ -253,7 +253,7 @@ bot names = Answerer.MkAnswerer $ \asked -> case Asked.prompt asked of
           then Generator.between least highest
           else pickOr (Replay.defaultAnswer (Asked.prompt asked)) (filter (\n -> Set.notMember n except) [least .. highest])
   -- CR 612.2: any two different words of a family the text change names.
-  Prompt.ChooseWordSwap _ _ _ _ families forbidden -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (TextWord.swaps families forbidden)
+  Prompt.ChooseWordSwap _ _ _ _ families newWord -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) (TextWord.swaps families newWord)
   -- CR 201.4: any name handed over, the caller holding the reference CR
   -- 201.4a's restriction is judged in (Parun.Play.Game.bot).
   Prompt.ChooseCardName {} -> pickOr (Replay.defaultAnswer (Asked.prompt asked)) names

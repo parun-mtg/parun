@@ -257,7 +257,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
-        rewritten = Damage.redirectExcess gs excess events
+        (rewritten, excessMoved) = Damage.redirectExcess gs excess events
     case pool of
       -- One member's part of a loop's damage, dealt with every other's as the
       -- pass ends (Common.dealingTogether).
@@ -272,8 +272,12 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- Unprinted: the excess several dealers deal one recipient together
         -- (CR 120.10). Each dealer's is counted against its own bar, and
         -- Parun.Codec.DealDamage refuses several dealers beside a tally.
+        --
+        -- CR 120.4a: an instruction that sends the excess elsewhere counts what
+        -- it sent instead, before prevention.
         let dealtBy dealt = filter ((== dealt) . DamageEvent.source) settled
-        pure (filter ((\x -> Foldable.elem x (fmap fst dealers)) . DamageEvent.source) settled, Foldable.sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers))
+            excessLeft = Foldable.sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers)
+        pure (filter ((\x -> Foldable.elem x (fmap fst dealers)) . DamageEvent.source) settled, if Maybe.isJust excess then excessMoved else excessLeft)
   -- Syphon Soul's "the damage dealt this way": the SETTLED total, after CR
   -- 615's prevention had its say, so a shielded player contributes only what
   -- got through. Bound even at 0, LoseLife's tally's posture.
@@ -515,7 +519,7 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
 -- choice is made here, as the effect applies. Observable: a countered Magical
 -- Hack is never asked.
 changeText :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeText.ChangeText -> Game.Type.Game ()
-changeText resolving source controller legal (ChangeText.MkChangeText families forbidden slot duration) = case Slots.legalOne slot legal of
+changeText resolving source controller legal (ChangeText.MkChangeText families newWord slot duration) = case Slots.legalOne slot legal of
   Just recipient -> case Recipient.objectOf recipient of
     Nothing -> pure ()
     Just target -> do
@@ -523,13 +527,13 @@ changeText resolving source controller legal (ChangeText.MkChangeText families f
       let decider = Decide.deciderFor controller gs0
           -- CR 612.2: which words are offered is a CLASSIFICATION of the
           -- effect (which families), never its identity; the "can't be Wall"
-          -- restriction rides in from the data as `forbidden`.
-          question = Prompt.ChooseWordSwap decider controller resolving slot families forbidden
+          -- restriction rides in from the data as `newWord`.
+          question = Prompt.ChooseWordSwap decider controller resolving slot families newWord
       answer <- Game.choose question
       -- CR 612.2: an unswappable answer is filtered, not trusted (the
       -- chooseAmong posture), and a card leaving no legal swap changes
       -- nothing. Proved by Parun.CounterspellSpec's TextSwapLegality.
-      Foldable.for_ (if TextWord.swappable families forbidden answer then Just answer else TextWord.firstSwap families forbidden) $ \(from, to) -> State.modify' $ \gs ->
+      Foldable.for_ (if TextWord.swappable families newWord answer then Just answer else TextWord.firstSwap families newWord) $ \(from, to) -> State.modify' $ \gs ->
         -- CR 611.2a's Indefinite unless the card states a duration (Crystal
         -- Spray's "until end of turn"), armed through Expiry like the other
         -- storing arms; Nothing when the duration has already passed.
@@ -1648,7 +1652,8 @@ choosePlayer resolving source controller legal choice = do
         ref -> case Common.decidersOf legal resolving source controller gs ref of
           [named] -> Just named
           _ -> Nothing
-      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice))))
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      offered = Common.playersWho (Slots.effectViewOf resolving source legal gs) context gs (ChoosePlayer.who choice) . filter (\pid -> Set.notMember pid excluded && hosts pid) $ Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice)))
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Foldable.for_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))

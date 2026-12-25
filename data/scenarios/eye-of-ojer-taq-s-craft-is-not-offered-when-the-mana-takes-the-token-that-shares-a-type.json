@@ -1,0 +1,102 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "battlefield": [
+          {
+            "card": "Eye of Ojer Taq",
+            "label": "eye"
+          },
+          {
+            "card": "Ancient Tomb",
+            "label": "tomb"
+          },
+          {
+            "card": "Greenweaver Druid",
+            "label": "druid",
+            "ready": true
+          },
+          {
+            "card": "Lotus Petal",
+            "label": "source",
+            "token": true
+          }
+        ],
+        "graveyard": [
+          {
+            "card": "Millstone",
+            "label": "millstone"
+          }
+        ],
+        "library": [
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          }
+        ],
+        "name": "alice"
+      },
+      {
+        "library": [
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          },
+          {
+            "card": "Cancel"
+          }
+        ],
+        "name": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 601.2h Eye of Ojer Taq's craft is not offered where its mana needs the Lotus Petal token that would share a type with the graveyard's artifact",
+  "note": "The Eye, the Tomb, the Druid and the Petal make exactly {6}. Sacrificed, the token ceases to exist (CR 111.7), and the land, the creature and Millstone share no type.",
+  "timeline": [
+    {
+      "check": {
+        "View": {
+          "is": [
+            "Pass",
+            "ActivateManaAbility $eye",
+            "ActivateManaAbility $tomb",
+            "ActivateManaAbility $druid",
+            "ActivateManaAbility $source"
+          ],
+          "of": "Offered",
+          "player": "alice"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}

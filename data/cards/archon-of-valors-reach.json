@@ -67,13 +67,16 @@
                   "quality": {
                     "type": "CardType",
                     "value": {
-                      "among": [
-                        "Artifact",
-                        "Enchantment",
-                        "Instant",
-                        "Sorcery",
-                        "Planeswalker"
-                      ]
+                      "among": {
+                        "type": "Listed",
+                        "value": [
+                          "Artifact",
+                          "Enchantment",
+                          "Instant",
+                          "Sorcery",
+                          "Planeswalker"
+                        ]
+                      }
                     }
                   }
                 }

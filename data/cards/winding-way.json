@@ -28,10 +28,13 @@
                       "quality": {
                         "type": "CardType",
                         "value": {
-                          "among": [
-                            "Creature",
-                            "Land"
-                          ]
+                          "among": {
+                            "type": "Listed",
+                            "value": [
+                              "Creature",
+                              "Land"
+                            ]
+                          }
                         }
                       }
                     }

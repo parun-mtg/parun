@@ -1083,17 +1083,25 @@ excessThreshold gs source recipient = do
 -- is made, so it carries the same source and the same deal-time riders (CR
 -- 702.2e, CR 702.15c): a lifelink source redirecting its excess to a player
 -- still gains its controller that life.
-redirectExcess :: GameState.GameState -> Maybe ExcessDestination.ExcessDestination -> [DamageEvent.DamageEvent] -> [DamageEvent.DamageEvent]
+--
+-- Answers beside them how much excess it moved, which prevention has yet to
+-- touch: Megatron, Destructive Force's "if excess damage WOULD be dealt".
+-- data/scenarios/damage/cr-120-4a-megatron-converts-though-the-excess-is-prevented.json
+-- proves it.
+redirectExcess :: GameState.GameState -> Maybe ExcessDestination.ExcessDestination -> [DamageEvent.DamageEvent] -> ([DamageEvent.DamageEvent], Natural.Type.Natural)
 redirectExcess gs destination events = case destination of
-  Nothing -> events
+  Nothing -> (events, 0)
   -- "Excess damage is dealt to that creature's controller instead", read off the
   -- damaged permanent rather than off the card, which names no one.
-  Just ExcessDestination.ToRecipientController -> Foldable.concatMap (splitExcess gs) events
+  Just ExcessDestination.ToRecipientController ->
+    let split = fmap (splitExcess gs) events
+     in (Foldable.concatMap fst split, Foldable.sum (fmap snd split))
 
 -- One event, split into what the permanent can take and what its controller
--- takes instead. Unsplit -- the singleton -- whenever any part of the rewrite
--- has no answer: a recipient with no bar (excessThreshold), no excess to move,
--- or a permanent whose controller cannot be read.
+-- takes instead, with how much that is. Unsplit -- the singleton -- whenever
+-- any part of the rewrite has no answer: a recipient with no bar
+-- (excessThreshold), no excess to move, or a permanent whose controller cannot
+-- be read.
 --
 -- The permanent's half DROPS when its bar is 0, rather than being dealt as a 0:
 -- CR 120.8, "if a source would deal 0 damage, it does not deal damage at all",
@@ -1104,18 +1112,20 @@ redirectExcess gs destination events = case destination of
 -- Unprinted: an unpreventable instruction (CR 615.12) stating an excess
 -- destination, whose redirected half this builds without the flag.
 -- Parun.Codec.DealDamage refuses it.
-splitExcess :: GameState.GameState -> DamageEvent.DamageEvent -> [DamageEvent.DamageEvent]
+splitExcess :: GameState.GameState -> DamageEvent.DamageEvent -> ([DamageEvent.DamageEvent], Natural.Type.Natural)
 splitExcess gs event =
-  Maybe.fromMaybe [event] $ do
+  Maybe.fromMaybe ([event], 0) $ do
     oid <- Recipient.objectOf (DamageEvent.target event)
     bar <- excessThreshold gs (DamageEvent.source event) (DamageEvent.target event)
     let excess = Natural.minusSaturating (DamageEvent.amount event) bar
     Monad.guard (excess > 0)
     player <- Projection.controllerOf oid gs
-    pure $
-      (if bar > 0 then [event {DamageEvent.amount = bar}] else [])
-        -- The same instruction deals it, so the same cause's targets.
-        <> [(Event.damageEvent gs (DamageEvent.kind event) Nothing (DamageEvent.source event) (Recipient.ToPlayer player) excess) {DamageEvent.causeTargets = DamageEvent.causeTargets event}]
+    pure
+      ( (if bar > 0 then [event {DamageEvent.amount = bar}] else [])
+          -- The same instruction deals it, so the same cause's targets.
+          <> [(Event.damageEvent gs (DamageEvent.kind event) Nothing (DamageEvent.source event) (Recipient.ToPlayer player) excess) {DamageEvent.causeTargets = DamageEvent.causeTargets event}],
+        excess
+      )
 
 -- CR 120.10: how much excess damage an instruction dealt its own recipients, from
 -- what it settled (CR 120.4b), so prevention shrinks it and a replacement grows it,

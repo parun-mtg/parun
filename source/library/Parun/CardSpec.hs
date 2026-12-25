@@ -191,6 +191,7 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -3224,7 +3225,7 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 -- nothing in the card data marks it, so this is a hand-kept list rather than a
 -- predicate. CR 111.10's named predefined tokens are listed too (111.10j's
 -- Cursed, 111.10k's Monster, 111.10m's Royal, 111.10p's Virtuous, 111.10q's
--- Wicked, 111.10r's Young Hero); 111.10d's Walker, the other Roles and the copy tokens of CR 111.4's own
+-- Wicked, 111.10r's Young Hero, 111.10d's Walker); the other Roles and the copy tokens of CR 111.4's own
 -- Spitting Image example (named Doomed Dissenter, "not Human Token or Doomed
 -- Dissenter Token") will each want a line here as their cards arrive.
 namedTokens :: Set.Set CardName.CardName
@@ -3263,6 +3264,10 @@ namedTokens =
       -- Balefang the Unslayable's "a tapped Baneslayer Angel token", its
       -- reminder text the token's whole card.
       CardName.MkCardName (Text.pack "Baneslayer Angel"),
+      -- Kibo, Uktabi Prince's "a colorless artifact token named Banana".
+      CardName.MkCardName (Text.pack "Banana"),
+      -- CR 111.10d's predefined Walker (Hansk, Slayer Zealot).
+      CardName.MkCardName (Text.pack "Walker"),
       -- Synthetic Ursine Rite's, whose card-authored name spells its own Bear
       -- subtype inside a longer word -- the CR 612.2 boundary case.
       CardName.MkCardName (Text.pack "Bearer of the Wilds"),
@@ -3390,6 +3395,8 @@ namedTokens =
       -- The Hive's "a 1/1 colorless Insect artifact creature token with flying
       -- named Wasp".
       CardName.MkCardName (Text.pack "Wasp"),
+      -- Smoke Spirits' Aid's "a red Aura enchantment token named Smoke Blessing".
+      CardName.MkCardName (Text.pack "Smoke Blessing"),
       -- CR 111.10p's Virtuous Role (Ellivere of the Wild Court).
       CardName.MkCardName (Text.pack "Virtuous"),
       -- CR 111.10q's Wicked Role (Witch's Mark, Twisted Fealty).
@@ -3438,7 +3445,7 @@ tokenNameOffends token
 -- cards printing it, hand-kept for namedTokens' reason. Each must name every
 -- quality of the domain.
 protectionFromEach :: Set.Set CardName.CardName
-protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma's Will", "Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
+protectionFromEach = Set.fromList (fmap (CardName.MkCardName . Text.pack) ["Akroma's Will", "Eldritch Immunity", "Etched Champion", "Favor of the Mighty", "Iridescent Angel", "Spectra Ward", "Sygg, Wanderbrine Shield"])
 
 -- CR 702.16g's "protection from [A] and from [B]": the cards printing a list,
 -- which any subset of the domain satisfies. Council Guardian's per-colour
@@ -4165,7 +4172,7 @@ costComponentFilters component = case component of
   CostComponent.ExileCardsTotalling (ExileCardsTotalling.MkExileCardsTotalling _ _ _ _ f _) -> [f]
   -- CR 702.167a over the battlefield and the graveyard at once: Tithing Blade's
   -- "a creature", which CR 702.167b reads in both zones.
-  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials _ _ f oneEach) -> f : oneEach
+  CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials _ _ f oneEach _) -> f : oneEach
   -- CR 406.2 again: Circling Vultures' "the top creature card of your
   -- graveyard".
   CostComponent.ExileTopFromGraveyard exile -> [ExileTopFromGraveyard.whichCards exile]
@@ -6772,7 +6779,7 @@ effectFilters effect = case effect of
   -- position, matched by Parun.Engine.Attach.groupHostsFor.
   Effect.AttachAll (AttachAll.MkAttachAll ref destination) -> frame SourceHostFramed (objectRefFilters ref) <> [(AttachDestination, destination)]
   Effect.PlaySubgame _ -> []
-  Effect.ChoosePlayer _ -> []
+  Effect.ChoosePlayer choice -> unframed (Foldable.toList (ChoosePlayer.who choice))
   Effect.ChoosePlayerAtRandom _ -> []
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.

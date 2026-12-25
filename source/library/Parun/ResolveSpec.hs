@@ -137,6 +137,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -464,7 +465,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "one card in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
   Spec.it s "CR 612 slotsOf finds a ChangeText slot" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
-    Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
+    Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
   -- CR 702.85a: a cast offer's restriction is a read too, Electrodominance's
   -- "mana value X or less".
   Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do

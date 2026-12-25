@@ -132,6 +132,7 @@ import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
@@ -523,12 +524,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "CR 612.2 a text change picks the word to change and the word it becomes" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (source, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
-        prompt = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) Set.empty
+        prompt = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) (NewWord.Another Set.empty)
         request = requestFor gs prompt
         picks = picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 1 1]
     Spec.assertEqWith s "white to blue" (answered prompt request picks) (Right (TextWord.ColorWord Color.White, TextWord.ColorWord Color.Blue))
-    Spec.assertEqWith s "two families" (Question.Web.step Wording.unnamed (requestFor gs (Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) Set.empty)) (Set.fromList [(0, 1), (1, 6)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two words of the same kind, the new one allowed."))
+    Spec.assertEqWith s "two families" (Question.Web.step Wording.unnamed (requestFor gs (Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) (NewWord.Another Set.empty))) (Set.fromList [(0, 1), (1, 6)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two words of the same kind, the new one allowed."))
     Spec.assertEqWith s "the same word twice" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 1 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two different words."))
+    -- New Blood: one new word on offer, itself replaceable.
+    let toVampire = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))
+        vampires = requestFor gs toVampire
+        creatureTypes = Set.toAscList Engine.Subtype.everyCreatureType
+        replacing word = answered toVampire vampires (picking vampires [Question.Web.MkToggle 0 (Natural.length (takeWhile (/= word) creatureTypes)), Question.Web.MkToggle 1 0])
+    Spec.assertEqWith s "Goblin to Vampire" (replacing Subtype.Goblin) (Right (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire))
+    Spec.assertEqWith s "Vampire to itself" (replacing Subtype.Vampire) (Right (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire))
 
   Spec.it s "CR 700.3 creatures divided into piles start in the first" $ do
     bears <- S.printingOf s registry "Grizzly Bears"

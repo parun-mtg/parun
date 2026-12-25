@@ -1267,8 +1267,8 @@ picker naming request =
                 [MkGroup (Text.pack "Change the word") from 1 1 True Nothing, MkGroup (Text.pack "to") to 1 1 True Nothing]
                 ( \chosen -> case chosen of
                     [[a], [b]]
-                      | a == b -> Left (Text.pack "Choose two different words.")
                       | Offer.swapAllowed offer a b -> Right (R.Array [a, b])
+                      | a == b -> Left (Text.pack "Choose two different words.")
                     _ -> Left (Text.pack "Choose two words of the same kind, the new one allowed.")
                 )
                 (const (Text.pack "Change"))

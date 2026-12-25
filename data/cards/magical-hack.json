@@ -24,7 +24,10 @@
                       "families": [
                         "BasicLandType"
                       ],
-                      "forbidden": [],
+                      "newWord": {
+                        "type": "Another",
+                        "value": []
+                      },
                       "slot": "target"
                     }
                   }

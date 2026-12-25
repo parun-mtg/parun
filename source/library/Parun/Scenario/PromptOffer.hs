@@ -114,6 +114,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
@@ -710,14 +711,16 @@ offerOf namer gs prompt = case prompt of
   -- CR 205.3: every member of the family, or of the card's list of them.
   Prompt.ChooseSubtype _ _ source family among -> choosing namer prompt "options" (Just source) [] (filter (Subtype.offered family among) [minBound ..])
   -- CR 612.2: the families the swap is drawn from and the words the new one
-  -- may not be; not the pairs, which number in the tens of thousands for
+  -- may not be, or the one it is; not the pairs, which number in the tens of thousands for
   -- creature types.
-  Prompt.ChooseWordSwap _ _ source slot families forbidden ->
+  Prompt.ChooseWordSwap _ _ source slot families newWord ->
     fields
       [ ("source", object namer source),
         ("slot", Reply.encode (Reply.viaCodec Codec.SlotName.codec) namer slot),
         ("families", Reply.encode (Reply.setOf (Reply.viaCodec Codec.WordFamily.codec)) namer families),
-        ("forbidden", Reply.encode (Reply.setOf Reply.textWord) namer forbidden)
+        case newWord of
+          NewWord.Another forbidden -> ("forbidden", Reply.encode (Reply.setOf Reply.textWord) namer forbidden)
+          NewWord.Exactly word -> ("newWord", Reply.encode Reply.textWord namer word)
       ]
   _ -> R.Null
 

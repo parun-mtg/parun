@@ -12,6 +12,7 @@ import qualified Data.Set as Set
 import qualified Parun.Engine.Subtype as Subtype
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Subtype as Subtype.Type
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.WordFamily as WordFamily
@@ -30,21 +31,26 @@ inFamily family word = case word of
     WordFamily.CreatureType -> Subtype.isCreatureType s
     -- CR 205.3h, read off correlatedCardTypes' list rather than restated. A
     -- regression fence: its one reader is Rewrite.swapWordIn over a
-    -- ChangeText's forbidden set, and Synthetic Enchanted Evolution forbids
-    -- nothing.
+    -- ChangeText's new word, and Synthetic Enchanted Evolution names none.
     WordFamily.EnchantmentType -> Set.member CardType.Enchantment (Subtype.correlatedCardTypes s)
     WordFamily.Color -> False
 
 -- | CR 612.2: whether a text change naming these families may replace @from@
 -- with @to@ -- both words one family's, BasicLandType narrowed to CR 305.6's
--- five, @to@ outside the card's @forbidden@, and, per Magical Hack's, Artificial
--- Evolution's and Sleight of Mind's rulings, two different words. Neither word
--- need appear on the target (the same rulings).
-swappable :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> (TextWord.TextWord, TextWord.TextWord) -> Bool
-swappable families forbidden (from, to) =
-  from /= to
-    && Foldable.any (\family -> choosable family from && choosable family to) families
-    && Set.notMember to forbidden
+-- five, and @to@ one the card allows. Neither word need appear on the target
+-- (Magical Hack's, Artificial Evolution's, Sleight of Mind's and New Blood's
+-- rulings).
+swappable :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> (TextWord.TextWord, TextWord.TextWord) -> Bool
+swappable families newWord (from, to) =
+  Foldable.any (\family -> choosable family from && choosable family to) families
+    && case newWord of
+      -- "Another" is a different word (Magical Hack's, Artificial Evolution's
+      -- and Sleight of Mind's rulings).
+      NewWord.Another forbidden -> from /= to && Set.notMember to forbidden
+      -- No "another", so the new word itself may be the one replaced: New
+      -- Blood's rulings ask only for "an existing creature type, such as Vampire
+      -- or Cat".
+      NewWord.Exactly word -> to == word
 
 -- `swappable`'s family test, apart from the pair: a subtype some CR 205.3 list
 -- names (Subtype.printedOnly's are in none).
@@ -58,15 +64,15 @@ choosable family word = case (family, word) of
 -- answer falls back to when it is not swappable, the filter-not-trust posture
 -- of Parun.Engine.Game.chooseAmong. Nothing only when the card forbids all but
 -- one word of every family it names.
-firstSwap :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> Maybe (TextWord.TextWord, TextWord.TextWord)
-firstSwap families forbidden = Maybe.listToMaybe (swaps families forbidden)
+firstSwap :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> Maybe (TextWord.TextWord, TextWord.TextWord)
+firstSwap families newWord = Maybe.listToMaybe (swaps families newWord)
 
 -- | Every `swappable` pair, in TextWord's order.
-swaps :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> [(TextWord.TextWord, TextWord.TextWord)]
-swaps families forbidden =
+swaps :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> [(TextWord.TextWord, TextWord.TextWord)]
+swaps families newWord =
   let offered = filter (\word -> Foldable.any (\x -> choosable x word) families) everyWord
    in filter
-        (swappable families forbidden)
+        (swappable families newWord)
         ( do
             from <- offered
             to <- offered
