@@ -224,7 +224,7 @@ settleCounters placements = do
 placeEntryCounters :: ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Quantity.Type.Quantity -> Game.Type.Game ()
 placeEntryCounters candidate oid counters = do
   gs <- State.get
-  let viewOf = Projection.viewAsEntering Projection.viewWithLastKnownAnywhere gs
+  let viewOf = Replacement.enteringViewOf gs
       announcedX = Game.announcedXOf oid gs
   Foldable.for_ (Map.toList counters) $ \(kind, quantity) ->
     case Replacement.entryAmount viewOf gs candidate oid (Quantity.substituteAnnouncedX announcedX quantity) of

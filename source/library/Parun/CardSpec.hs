@@ -5365,8 +5365,10 @@ entryRewriteFilters entryRewrite = case entryRewrite of
   EntryRewrite.WithCounters w -> withCountersFilters w
   -- The pool the choice is made from, the arm above's map.
   EntryRewrite.ChoiceOfCounters choice -> withCountersFilters (ChoiceOfCounters.from choice)
-  -- BOTH halves of CR 614.1c's grant-bearing sentence: the counters take the
-  -- arm above's sweep, and the granted keywords are the option arms' payload
+  -- The permanents on the battlefield the kinds are read off.
+  EntryRewrite.WithCounterOfEachKind f -> unframed [f]
+  -- BOTH halves of CR 614.1c's grant-bearing sentence: the counters take
+  -- WithCounters' sweep, and the granted keywords are the option arms' payload
   -- without the choice around it, reached the same way.
   -- The quoted abilities are swept by grantedModifications instead
   -- (replacementGrants), for copyExceptionFilters' GainAbility reason.
