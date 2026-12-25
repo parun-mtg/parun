@@ -218,7 +218,7 @@ codec =
       Arm.nullary "Decayed" Keyword.Decayed,
       Arm.nullary "Training" Keyword.Training,
       Arm.nullary "Compleated" Keyword.Compleated,
-      Arm.payload "Reconfigure" (Cost.codec codec) Keyword.Reconfigure (\x -> case x of Keyword.Reconfigure y -> Just y; _ -> Nothing),
+      Arm.payload "Reconfigure" (Common.nonEmpty (Cost.codec codec)) Keyword.Reconfigure (\x -> case x of Keyword.Reconfigure y -> Just y; _ -> Nothing),
       Arm.payload "Miracle" (KeywordCost.codec codec) Keyword.Miracle (\x -> case x of Keyword.Miracle y -> Just y; _ -> Nothing),
       Arm.nullary "Soulbond" Keyword.Soulbond,
       Arm.nullary "ReadAhead" Keyword.ReadAhead,

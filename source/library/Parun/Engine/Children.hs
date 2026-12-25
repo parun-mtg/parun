@@ -2428,7 +2428,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Cleave cost -> fmap Keyword.Cleave (keywordCost c cost)
   Keyword.Training -> pure keyword_
   Keyword.Compleated -> pure keyword_
-  Keyword.Reconfigure cost -> fmap Keyword.Reconfigure (keywordCost c cost)
+  Keyword.Reconfigure costs -> fmap Keyword.Reconfigure (traverse (keywordCost c) costs)
   Keyword.Blitz cost -> fmap Keyword.Blitz (keywordCost c cost)
   Keyword.Casualty _casualty -> pure keyword_
   Keyword.ReadAhead -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
