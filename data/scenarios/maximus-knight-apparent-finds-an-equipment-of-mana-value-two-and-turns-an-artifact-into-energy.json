@@ -76,7 +76,7 @@
     ],
     "step": "PrecombatMain"
   },
-  "description": "CR 701.23a, 122.1c: Maximus finds an Equipment card with mana value 2 as he enters, and {1} and an artifact get his controller {E}{E}",
+  "description": "CR 701.23a, 107.14: Maximus finds an Equipment card with mana value 2 as he enters, and {1} and an artifact get his controller {E}{E}",
   "note": "Refused: Equipment of mana value 1 and 3, and a mana value 2 artifact that is no Equipment.",
   "timeline": [
     {
