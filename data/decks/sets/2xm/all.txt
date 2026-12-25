@@ -1,0 +1,337 @@
+1 Abrade
+1 Academy Ruins
+1 Accomplished Automaton
+1 Ad Nauseam
+1 Adaptive Automaton
+1 Alabaster Mage
+1 Ancestral Blade
+1 Ancient Stirrings
+1 Angel of the Dawn
+1 Apprentice Wizard
+1 Archangel of Thune
+1 Arcum Dagsson
+1 Argivian Restoration
+1 Arixmethes, Slumbering Isle
+1 Ash Barrens
+1 Atraxa, Praetors' Voice
+1 Auriok Salvagers
+1 Austere Command
+1 Avacyn, Angel of Hope
+1 Avenger of Zendikar
+1 Awakening Zone
+1 Balduvian Rage
+1 Baleful Strix
+1 Basalt Monolith
+1 Basilisk Collar
+1 Batterskull
+1 Battle-Rattle Shaman
+1 Beacon of Unrest
+1 Blade Splicer
+1 Blasphemous Act
+1 Blightsteel Colossus
+1 Blinkmoth Nexus
+1 Blood Moon
+1 Bloodbriar
+1 Bloodshot Trainee
+1 Bloodspore Thrinax
+1 Bone Picker
+1 Boon Reflection
+1 Bosh, Iron Golem
+1 Braids, Conjurer Adept
+1 Brainstorm
+1 Breya, Etherium Shaper
+1 Brimstone Volley
+1 Brudiclad, Telchor Engineer
+1 Buried Ruin
+1 Cascade Bluffs
+1 Cast Down
+1 Cathartic Reunion
+1 Cathodion
+1 Champion of Lambholt
+1 Chatter of the Squirrel
+1 Chief of the Foundry
+1 Chord of Calling
+1 Chromatic Star
+1 Chrome Mox
+1 Clear Shot
+1 Clone Shell
+1 Cloudreader Sphinx
+1 Cogwork Assembler
+1 Conclave Naturalists
+1 Conjurer's Closet
+1 Coretapper
+1 Corridor Monitor
+1 Costly Plunder
+1 Council's Judgment
+1 Cragganwick Cremator
+1 Cranial Plating
+1 Crib Swap
+1 Crop Rotation
+1 Crusader of Odric
+1 Crushing Vines
+1 Culling Dais
+1 Cyclonic Rift
+1 Dark Confidant
+1 Dark Depths
+1 Darksteel Axe
+1 Darksteel Citadel
+1 Darksteel Forge
+1 Death's Shadow
+1 Death-Hood Cobra
+1 Deathreap Ritual
+1 Deepglow Skate
+1 Defiant Salvager
+1 Dire Fleet Hoarder
+1 Disciple of Bolas
+1 Disciple of the Vault
+1 Dismantle
+1 Divest
+1 Doomed Necromancer
+1 Doubling Season
+1 Dread Return
+1 Driver of the Dead
+1 Drown in Sorrow
+1 Dualcaster Mage
+1 Duplicant
+1 Eager Construct
+1 Elvish Aberration
+1 Endless Atlas
+1 Engineered Explosives
+1 Enlarge
+1 Ensnaring Bridge
+1 Esperzoa
+1 Ethersworn Canonist
+1 Everflowing Chalice
+1 Executioner's Capsule
+1 Expedition Map
+1 Exploration
+1 Faerie Mechanist
+1 Falkenrath Aristocrat
+1 Fatal Push
+1 Fencing Ace
+1 Fetid Heath
+1 Fierce Empath
+1 Fire-Lit Thicket
+1 Flayer Husk
+1 Flickerwisp
+1 Flooded Grove
+1 Force of Will
+1 Forest
+1 Fortify
+1 Frogify
+1 Fulminator Mage
+1 Galvanic Blast
+1 Geist of Saint Traft
+1 Gelatinous Genesis
+1 Geth, Lord of the Vault
+1 Ghor-Clan Rampager
+1 Glassdust Hulk
+1 Glaze Fiend
+1 Gleaming Barrier
+1 Glimmervoid
+1 Glint-Sleeve Artisan
+1 Goblin Gaveleer
+1 Goblin Guide
+1 Godo, Bandit Warlord
+1 Golem Artisan
+1 Golem-Skin Gauntlets
+1 Grand Architect
+1 Graven Cairns
+1 Greater Good
+1 Grim Lavamancer
+1 Hammer of Nazahn
+1 Hanna, Ship's Navigator
+1 Heartbeat of Spring
+1 Heartless Pillage
+1 Heat Shimmer
+1 Hidden Stockpile
+1 High Market
+1 Hinder
+1 Ichor Wellspring
+1 Imperial Recruiter
+1 Inkwell Leviathan
+1 Invigorate
+1 Ion Storm
+1 Iron Bully
+1 Iron League Steed
+1 Island
+1 Isochron Scepter
+1 Izzet Charm
+1 Jace, the Mind Sculptor
+1 Jhoira's Familiar
+1 Jhoira, Weatherlight Captain
+1 Kaalia of the Vast
+1 Karn Liberated
+1 Karrthus, Tyrant of Jund
+1 Kazuul's Toll Collector
+1 Kemba, Kha Regent
+1 Kozilek's Predator
+1 Kuldotha Flamefiend
+1 Kuldotha Forgemaster
+1 Land Tax
+1 Leonin Abunas
+1 Liege of the Tangle
+1 Lightning Axe
+1 Lightning Greaves
+1 Lux Cannon
+1 Maelstrom Nexus
+1 Maelstrom Pulse
+1 Magnifying Glass
+1 Magus of the Abyss
+1 Magus of the Will
+1 Mana Crypt
+1 Mana Echoes
+1 Mana Reflection
+1 Manamorphose
+1 Master Splicer
+1 Master Transmuter
+1 Master of Etherium
+1 Masterwork of Ingenuity
+1 Maze of Ith
+1 Mazirek, Kraul Death Priest
+1 Meddling Mage
+1 Merciless Eviction
+1 Mesmeric Orb
+1 Metallic Rebuke
+1 Metalspinner's Puzzleknot
+1 Might of the Masses
+1 Mishra's Bauble
+1 Mishra's Factory
+1 Morkrut Banshee
+1 Mountain
+1 Mox Opal
+1 Myr Battlesphere
+1 Myr Retriever
+1 Myrsmith
+1 Mystic Gate
+1 Noble Hierarch
+1 O-Naginata
+1 Oblivion Stone
+1 Open the Vaults
+1 Orcish Vandal
+1 Oubliette
+1 Ovalchase Daredevil
+1 Painsmith
+1 Parasitic Strix
+1 Path to Exile
+1 Peace Strider
+1 Pentad Prism
+1 Phyrexian Metamorph
+1 Phyrexian Revoker
+1 Plains
+1 Pongify
+1 Progenitor Mimic
+1 Puresteel Paladin
+1 Pyrewild Shaman
+1 Pyrite Spellbomb
+1 Rage Reflection
+1 Rapacious Dragon
+1 Ratchet Bomb
+1 Ravenous Intruder
+1 Ravenous Trap
+1 Reclamation Sage
+1 Relic Runner
+1 Remember the Fallen
+1 Reshape
+1 Revoke Existence
+1 Rhys the Redeemed
+1 Riddlesmith
+1 Riku of Two Reflections
+1 Rolling Earthquake
+1 Rugged Prairie
+1 Rush of Knowledge
+1 Salivating Gremlins
+1 Salvage Titan
+1 Sanctum Gargoyle
+1 Sanctum Spirit
+1 Sandstone Oracle
+1 Savageborn Hydra
+1 Sculpting Steel
+1 Selesnya Guildmage
+1 Sen Triplets
+1 Sentinel of the Pearl Trident
+1 Serra Sphinx
+1 Shamanic Revelation
+1 Sharuum the Hegemon
+1 Sickleslicer
+1 Sift
+1 Silumgar Scavenger
+1 Skinbrand Goblin
+1 Skinwing
+1 Skirsdag High Priest
+1 Skithiryx, the Blight Dragon
+1 Skullmulcher
+1 Sneak Attack
+1 Spellskite
+1 Sphinx Summoner
+1 Sphinx of the Guildpact
+1 Springleaf Drum
+1 Steel Sabotage
+1 Stoneforge Mystic
+1 Stonehewer Giant
+1 Strength of Arms
+1 Sundering Titan
+1 Sunforger
+1 Sunken Ruins
+1 Supernatural Stamina
+1 Surge Node
+1 Swamp
+1 Swiftblade Vindicator
+1 Sword of Body and Mind
+1 Sword of Feast and Famine
+1 Sword of Fire and Ice
+1 Sword of Light and Shadow
+1 Sword of War and Peace
+1 Sword of the Meek
+1 Sylvan Might
+1 Tempered Steel
+1 Temur Battle Rage
+1 Terastodon
+1 The Scarab God
+1 Thespian's Stage
+1 Thirst for Knowledge
+1 Thopter Engineer
+1 Thopter Foundry
+1 Thought Reflection
+1 Thoughtseize
+1 Thraben Inspector
+1 Thragtusk
+1 Throne of Geth
+1 Time Sieve
+1 Topple the Statue
+1 Toxic Deluge
+1 Trash for Treasure
+1 Treasure Keeper
+1 Treasure Mage
+1 Trinisphere
+1 Tuktuk the Explorer
+1 Tumble Magnet
+1 Twilight Mire
+1 Twisted Abomination
+1 Ulvenwald Mysteries
+1 Unlicensed Disintegration
+1 Urza's Mine
+1 Urza's Power Plant
+1 Urza's Tower
+1 Valor in Akros
+1 Valorous Stance
+1 Vampire Hexmage
+1 Vedalken Infuser
+1 Vengevine
+1 Veteran Explorer
+1 Vexing Shusher
+1 Vish Kal, Blood Arbiter
+1 Voice of Resurgence
+1 Vulshok Gauntlets
+1 Walking Ballista
+1 Weapon Surge
+1 Weapons Trainer
+1 Welding Jar
+1 Well of Ideas
+1 Whisperer of the Wilds
+1 Wooded Bastion
+1 Woodland Champion
+1 Wound Reflection
+1 Wrath of God
+1 Wurmcoil Engine
+1 Yavimaya's Embrace

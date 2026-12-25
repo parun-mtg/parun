@@ -1,0 +1,249 @@
+1 Abyssal Persecutor
+1 Abzan Battle Priest
+1 Abzan Falconer
+1 Aerial Predation
+1 Aether Vial
+1 Aetherize
+1 Ainok Bond-Kin
+1 Ajani's Pridemate
+1 Amass the Components
+1 Ancestral Vision
+1 Angel of Mercy
+1 Angelic Accord
+1 Anger of the Gods
+1 Archangel of Thune
+1 Assault Formation
+1 Auriok Champion
+1 Austere Command
+1 Avacyn, Angel of Hope
+1 Azorius Chancery
+1 Azorius Charm
+1 Bala Ged Scorpion
+1 Balustrade Spy
+1 Battle-Rattle Shaman
+1 Benevolent Ancestor
+1 Bewilder
+1 Bladewing the Risen
+1 Bladewing's Thrall
+1 Blinding Mage
+1 Blizzard Specter
+1 Blood Baron of Vizkopa
+1 Bloodghast
+1 Bogardan Hellkite
+1 Bogbrew Witch
+1 Borderland Marauder
+1 Boros Garrison
+1 Bubbling Cauldron
+1 Burrenton Forge-Tender
+1 Butcher's Glee
+1 Carven Caryatid
+1 Cephalid Broker
+1 Channel
+1 Charmbreaker Devils
+1 Child of Night
+1 Chronicler of Heroes
+1 Claustrophobia
+1 Condescend
+1 Consecrated Sphinx
+1 Coordinated Assault
+1 Corpsejack Menace
+1 Crowned Ceratok
+1 Crucible of Fire
+1 Cryptic Command
+1 Curse of Predation
+1 Darksteel Axe
+1 Day of the Dragons
+1 Dead Reveler
+1 Diminish
+1 Dimir Aqueduct
+1 Disenchant
+1 Dissolve
+1 Distortion Strike
+1 Doom Blade
+1 Doomed Traveler
+1 Doorkeeper
+1 Draconic Roar
+1 Dragon Bell Monk
+1 Dragon Egg
+1 Dragon Tempest
+1 Dragonloft Idol
+1 Dragonlord's Servant
+1 Duress
+1 Durkwood Baloth
+1 Duskdale Wurm
+1 Earth Elemental
+1 Electrolyze
+1 Elesh Norn, Grand Cenobite
+1 Elusive Spellfist
+1 Emerge Unscathed
+1 Emeria Angel
+1 Enlarge
+1 Eternal Thirst
+1 Evolving Wilds
+1 Festering Newt
+1 Fireball
+1 Firemane Angel
+1 Flusterstorm
+1 Fog Bank
+1 Foul-Tongue Invocation
+1 Frost Lynx
+1 Furnace Whelp
+1 Fury Charm
+1 Genesis Hydra
+1 Genesis Wave
+1 Glimpse the Unthinkable
+1 Golgari Rot Farm
+1 Graven Cairns
+1 Great Teacher's Decree
+1 Greater Basilisk
+1 Grisly Spectacle
+1 Grove of the Burnwillows
+1 Gruul Turf
+1 Guard Duty
+1 Guardian Idol
+1 Guided Strike
+1 Guttersnipe
+1 Hammerhand
+1 Haunting Hymn
+1 Heat Ray
+1 Heroes' Bane
+1 Hoarding Dragon
+1 Horizon Canopy
+1 Hunt the Weak
+1 Hunting Pack
+1 Hypersonic Dragon
+1 Illusory Ambusher
+1 Illusory Angel
+1 Indulgent Tormentor
+1 Infantry Veteran
+1 Inspiring Call
+1 Iona's Judgment
+1 Ivy Elemental
+1 Izzet Boilerworks
+1 Jace's Phantasm
+1 Jaddi Offshoot
+1 Jhessian Thief
+1 Jin-Gitaxias, Core Augur
+1 Jugan, the Rising Star
+1 Jungle Barrier
+1 Keiga, the Tide Star
+1 Keldon Halberdier
+1 Kiki-Jiki, Mirror Breaker
+1 Kiln Fiend
+1 Knight of the Reliquary
+1 Kokusho, the Evening Star
+1 Kolaghan Monument
+1 Lead the Stampede
+1 Lightning Helix
+1 Lord of the Pit
+1 Lotus Cobra
+1 Lure
+1 Magus of the Moon
+1 Mahamoti Djinn
+1 Malfegor
+1 Mana Drain
+1 Mana Leak
+1 Manakin
+1 Mark of Mutiny
+1 Mer-Ek Nightblade
+1 Mind Stone
+1 Mindcrank
+1 Mishra's Bauble
+1 Mnemonic Wall
+1 Monastery Swiftspear
+1 Moonglove Extract
+1 Nantuko Shaman
+1 Nature's Claim
+1 Necropotence
+1 Netcaster Spider
+1 Night of Souls' Betrayal
+1 Nimbus Maze
+1 Noxious Dragon
+1 Ob Nixilis, the Fallen
+1 Oblivion Stone
+1 Obstinate Baloth
+1 Ojutai's Breath
+1 Orzhov Basilica
+1 Overgrown Battlement
+1 Palladium Myr
+1 Path of Bravery
+1 Pentarch Ward
+1 Phantom Monster
+1 Phantom Tiger
+1 Phyrexian Rager
+1 Pillar of Flame
+1 Prey's Vengeance
+1 Primeval Titan
+1 Pristine Talisman
+1 Prodigal Pyromancer
+1 Radiant Fountain
+1 Rakdos Carnarium
+1 Rakdos Drake
+1 Rampaging Baloths
+1 Reave Soul
+1 Repeal
+1 Restoration Angel
+1 Rift Bolt
+1 River of Tears
+1 Riverwheel Aerialists
+1 Rosheen Meanderer
+1 Rotfeaster Maggot
+1 Rune-Scarred Demon
+1 Runed Servitor
+1 Ryusei, the Falling Star
+1 Sandstone Oracle
+1 Sanguine Bond
+1 Savageborn Hydra
+1 Scion of Ugin
+1 Scourge of Valkas
+1 Search for Tomorrow
+1 Seeker of the Way
+1 Selesnya Sanctuary
+1 Serra Angel
+1 Serra Ascendant
+1 Serum Powder
+1 Sheoldred, Whispering One
+1 Shimmering Grotto
+1 Shriekgeist
+1 Simic Growth Chamber
+1 Simic Sky Swallower
+1 Skywise Teachings
+1 Sphinx of Uthuun
+1 Spiritmonger
+1 Splatter Thug
+1 Staggershock
+1 Stalwart Aven
+1 Star Compass
+1 Student of Ojutai
+1 Sultai Flayer
+1 Supreme Verdict
+1 Surreal Memoir
+1 Survival Cache
+1 Sustainer of the Realm
+1 Swords to Plowshares
+1 Tavern Swindler
+1 Teferi, Mage of Zhalfir
+1 Thought Scour
+1 Thoughtseize
+1 Thran Dynamo
+1 Thrill-Kill Assassin
+1 Thundermaw Hellkite
+1 Timberland Guide
+1 Topan Freeblade
+1 Tormenting Voice
+1 Trepanation Blade
+1 Trumpet Blast
+1 Ulcerate
+1 Undercity Troll
+1 Urabrask the Hidden
+1 Vent Sentinel
+1 Virulent Swipe
+1 Vizkopa Guildmage
+1 Vorinclex, Voice of Hunger
+1 Wall of Roots
+1 Wight of Precinct Six
+1 Wildsize
+1 Windfall
+1 Wing Shards
+1 Wrench Mind
+1 Yosei, the Morning Star

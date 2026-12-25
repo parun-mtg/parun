@@ -5,12 +5,12 @@ The run censused the open sets' missing cards together, so this one doc stands
 for all of them; later finishes extend it.
 
 Rows derived 2026-12-25 from MTGJSON's set lists (AllPrintings 5.3.0+20261224)
-against `data/cards/`, at b78690096 for the first finish (#16080) and 9aa233958
-for the second (#16110), by whole card name, a meld card by its front's face
-name and the melded card dropped. Each set list is
-`data/decks/sets/<code>/all.txt`, which the suite reads, so every card of the
-set stays in the pool. The decks column counts the deck lists the set's
-directory already held.
+against `data/cards/`, at b78690096 for the first finish (#16080), 9aa233958
+for the second (#16110) and 6e3322ab1 for the third (#16143), by whole card
+name, a meld card by its front's face name and the melded card dropped. Each
+set list is `data/decks/sets/<code>/all.txt`, which the suite reads, so every
+card of the set stays in the pool. The decks column counts the deck lists the
+set's directory already held.
 
 ## Companions
 
@@ -22,6 +22,8 @@ directory already held.
 | Tarkir: Dragonstorm Commander | TDC | 2025-04-11 | 373 | 0 |
 | Aetherdrift Commander | DRC | 2025-02-14 | 163 | 0 |
 | Foundations Jumpstart | J25 | 2024-11-15 | 768 | 0 |
+| Outlaws of Thunder Junction Commander | OTC | 2024-04-19 | 306 | 0 |
+| Ravnica: Clue Edition | CLU | 2024-02-23 | 268 | 0 |
 | Wilds of Eldraine: Enchanting Tales | WOT | 2023-09-08 | 63 | 0 |
 | Wilds of Eldraine Commander | WOC | 2023-09-08 | 143 | 0 |
 | Multiverse Legends | MUL | 2023-04-21 | 65 | 0 |
@@ -40,6 +42,7 @@ directory already held.
 | Set | Code | Released | Cards | Decks |
 | --- | --- | --- | --- | --- |
 | The Zeta Set | SLZ | 2026-09-02 | 128 | 0 |
+| Marvel Universe | MAR | 2025-09-26 | 94 | 0 |
 | Innistrad Remastered | INR | 2025-01-24 | 297 | 0 |
 | Ravnica Remastered | RVR | 2024-01-12 | 313 | 0 |
 | Special Guests | SPG | 2023-11-17 | 149 | 0 |
@@ -48,8 +51,16 @@ directory already held.
 | Game Night: Free-for-All | GN3 | 2022-10-14 | 125 | 0 |
 | Double Masters 2022 | 2X2 | 2022-07-08 | 332 | 0 |
 | Time Spiral Remastered | TSR | 2021-03-19 | 410 | 0 |
+| Double Masters | 2XM | 2020-08-07 | 337 | 0 |
 | Game Night 2019 | GN2 | 2019-11-15 | 59 | 2 |
 | Signature Spellbook: Gideon | SS2 | 2019-06-28 | 8 | 0 |
+| Game Night | GNT | 2018-11-16 | 63 | 0 |
+| Mythic Edition | MED | 2018-10-05 | 24 | 0 |
+| Commander 2018 | C18 | 2018-08-10 | 297 | 0 |
+| Global Series Jiang Yanggu & Mu Yanling | GS1 | 2018-06-22 | 40 | 0 |
+| Masters 25 | A25 | 2018-03-16 | 249 | 0 |
 | Explorers of Ixalan | E02 | 2017-11-24 | 47 | 1 |
+| Iconic Masters | IMA | 2017-11-17 | 249 | 0 |
+| Eternal Masters | EMA | 2016-06-10 | 249 | 0 |
 | Duel Decks: Speed vs. Cunning | DDN | 2014-09-05 | 71 | 1 |
 | Commander's Arsenal | CM1 | 2012-11-02 | 18 | 0 |
