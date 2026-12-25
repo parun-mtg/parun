@@ -198,7 +198,8 @@
       "do": {
         "Cast": {
           "mana": [
-            "$m1"
+            "$m1",
+            null
           ],
           "object": "$bolt",
           "targets": [
@@ -246,10 +247,7 @@
           "mana": [
             "$i1"
           ],
-          "object": "$unsummon",
-          "targets": [
-            "$yidris"
-          ]
+          "object": "$unsummon"
         }
       },
       "player": "bob",
@@ -288,7 +286,8 @@
         "Cast": {
           "mana": [
             "$m2",
-            "$m3"
+            "$m3",
+            null
           ],
           "object": "$piker"
         }
@@ -348,7 +347,8 @@
             "$m5",
             "$m6",
             "$m7",
-            "$m8"
+            "$m8",
+            null
           ],
           "object": "$axe",
           "targets": [
@@ -425,7 +425,8 @@
             "$m10",
             "$m11",
             "$m12",
-            "$m13"
+            "$m13",
+            null
           ],
           "object": "$firebolt",
           "targets": [

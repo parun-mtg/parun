@@ -29,26 +29,7 @@
             "label": "hers"
           }
         ],
-        "library": [
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          },
-          {
-            "card": "Island"
-          }
-        ],
+        "library": [],
         "name": "alice"
       },
       {
