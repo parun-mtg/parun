@@ -1236,7 +1236,8 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- Veyran, Voice of Duality), or of any player drawing a card (CR 121.1, Krang,
 -- the All-Powerful) or turning a permanent face up (CR 708.8, Panoptic
 -- Projektor), or of a permanent dealing combat damage to a player (CR 510.2,
--- Felix Five-Boots), one per effect admitting it; none for any other event,
+-- Felix Five-Boots) or being dealt damage (CR 120.3, Wayta, Trainer Prodigy), one
+-- per effect admitting it; none for any other event,
 -- another player's gain, cast or copy included. A crime (CR 700.13), an expend
 -- (CR 700.14) or a dilemma (CR 700.17) is the cast making it
 -- (docs/decisions/a-crime-or-an-expend-is-the-cast-making-it.md); a card put
@@ -1248,9 +1249,9 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md). The bearer and
 -- the effects are read off `additionalTriggers`' board, the spell or the
 -- permanent off the board after the event, where the spell is on the stack, the
--- permanent face up and the damager not yet put anywhere by a state-based action.
+-- permanent face up and the damager or the damaged not yet put anywhere by a state-based action.
 -- What the damage results in is no damage: a life gained by lifelink (CR 120.3f)
--- is an event of its own (Felix's ruling of 2024-04-12).
+-- is an event of its own (Felix's ruling of 2024-04-12, Wayta's of 2023-11-10).
 additionalPlayerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
 additionalPlayerTriggers gs you bearer group looksBack event =
   let yours player = player == Just you
@@ -1274,11 +1275,9 @@ additionalPlayerTriggers gs you bearer group looksBack event =
               Just (True, TriggeringMove.Drawing, [])
         GameEvent.TurnedFaceUp turned -> Just (True, TriggeringMove.TurningFaceUp, [TurnedFaceUp.object turned])
         GameEvent.DamageDealt damage ->
-          Just
-            ( DamageEvent.kind damage == DamageKind.Combat && Maybe.isJust (Recipient.playerOf (DamageEvent.target damage)),
-              TriggeringMove.DealingCombatDamageToPlayer,
-              [DamageEvent.source damage]
-            )
+          Just $ case Recipient.objectOf (DamageEvent.target damage) of
+            Just damaged -> (True, TriggeringMove.BeingDealtDamage, [damaged])
+            Nothing -> (DamageEvent.kind damage == DamageKind.Combat, TriggeringMove.DealingCombatDamageToPlayer, [DamageEvent.source damage])
         _ -> Nothing
    in case (made, bearerBoard gs bearer group looksBack) of
         (Just (True, move, subjects), Just board) -> PlayerEffect.additionalMoveTriggers move you subjects (bearer, board) board (gameAfter group gs)

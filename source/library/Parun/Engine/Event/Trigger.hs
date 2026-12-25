@@ -2861,8 +2861,9 @@ eventTriggersGiven scope standing events gs =
             -- any player drawing a card (Krang, the All-Powerful), the draw
             -- being the event, a drawn card's move into a hand included. So may
             -- any player turning a permanent face up (Panoptic Projektor), and a
-            -- creature dealing combat damage to a player (Felix Five-Boots), the
-            -- damage being the event.
+            -- creature dealing combat damage to a player (Felix Five-Boots) or
+            -- being dealt damage (Wayta, Trainer Prodigy), the damage being the
+            -- event.
             additional back (cond, ab) =
               Match.additionalTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
                 + Match.additionalAttackTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor back) cond event)

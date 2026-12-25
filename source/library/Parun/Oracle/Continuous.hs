@@ -601,7 +601,7 @@ playerRule context a =
         ([Filter.Type.Or colors], rest) | Foldable.all (\g -> case g of Filter.Type.HasColor _ -> True; _ -> False) colors -> fmap (\c -> Filter.Type.And (c : rest)) (Foldable.toList colors)
         _ -> [Filter.Type.And gs]
    in case a of
-        PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing zones Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase k)))
+        PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related relation) Nothing zones Nothing (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells f Nothing 1 Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase k)))
           | Set.null zones,
             not (Foldable.null (ManaCost.unwrap k)),
             not (Foldable.any disjoined (Foldable.concatMap conjuncts (split (conjuncts f)))) -> do

@@ -2,6 +2,7 @@
 
 module Parun.Types.CostModifier where
 
+import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CostChange as CostChange
 import qualified Parun.Types.CostSubject as CostSubject
 import qualified Parun.Types.CountedAgainst as CountedAgainst
@@ -28,10 +29,14 @@ data CostModifier = MkCostModifier
     -- its projection: Thalia's "noncreature spells", Heartstone's "activated
     -- abilities of creatures".
     matching :: Filter.Filter Keyword.Keyword,
-    -- | CR 601.2c: when Just, applies only where SOME announced target matches
+    -- | CR 601.2c: when Just, applies only where `leastTargets` announced targets match
     -- -- Kopala, Warden of Waves' "that target a Merfolk you control", Dwarven
     -- Mauler's "that target this creature". Once, however many match.
     whichTargets :: Maybe (Filter.Filter Keyword.Keyword),
+    -- | CR 601.2c: the least number of DISTINCT announced targets `whichTargets`
+    -- must match -- 2 for Wayta, Trainer Prodigy's "if it targets two creatures
+    -- you control".
+    leastTargets :: Natural.Natural,
     -- | CR 601.2c: when Just, the change applies once per DISTINCT announced
     -- target this matches, or as many times as its `each` reads against that
     -- target -- Hinata, Dawn-Crowned's "{1} more to cast for each target",
