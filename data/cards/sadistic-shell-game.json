@@ -61,10 +61,12 @@
                       "order": {
                         "type": "StartingWith",
                         "value": {
-                          "type": "Neighbor",
-                          "value": {
-                            "relation": "Opponent",
-                            "side": "Leftward"
+                          "player": {
+                            "type": "Neighbor",
+                            "value": {
+                              "relation": "Opponent",
+                              "side": "Leftward"
+                            }
                           }
                         }
                       },

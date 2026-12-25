@@ -43,6 +43,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -178,7 +179,7 @@ chooserOffer you gs relation = case offer you gs relation of
   [] ->
     let playing = Game.stillPlaying gs
         stands pid = Foldable.elem pid playing && PlayerRelation.holds (Game.teams gs) relation you pid
-     in take 1 (filter stands (drop 1 (Game.seatsFrom you gs)))
+     in take 1 (filter stands (drop 1 (Game.seatsFrom SeatSide.Leftward you gs)))
   inRange -> inRange
 
 -- | CR 802.2a: the defending players @chooser@ may choose among where no

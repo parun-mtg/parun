@@ -1196,7 +1196,7 @@ forEach settle deal applyEffectWith loopOffers announce runSubgame resolving sou
           _ -> take 1 swept
       _ -> pure swept
   let startSeat = case loopOrder of
-        LoopOrder.StartingWith player -> Common.oneSeat legal resolving source controller gs0 player
+        LoopOrder.StartingWith player toward -> fmap (\seat -> (seat, toward)) (Common.oneSeat legal resolving source controller gs0 player)
         LoopOrder.Apnap -> Nothing
         LoopOrder.ByController -> Nothing
       -- CR 608.2f's order is asked only where it is observable. A body that
@@ -1368,7 +1368,7 @@ forEach settle deal applyEffectWith loopOffers announce runSubgame resolving sou
             -- copies, the scenario "CR 805.6 the active team names which teammate
             -- copies first for Hive Mind".
             memberMajor = case startSeat of
-              Just seat -> inTurnOrder members seat wholeBody
+              Just (seat, toward) -> inTurnOrder toward members seat wholeBody
               Nothing -> overMembers True wholeBody
             wholeBody member state = do
               admitted <- admits member
@@ -1378,16 +1378,18 @@ forEach settle deal applyEffectWith loopOffers announce runSubgame resolving sou
             -- member put onto the battlefield turns who is next:
             -- docs/decisions/whether-a-round-of-thieves-auction-re-reads-the-turn-order.md.
             -- Ties keep `members`' order, which is forEachOrder's.
-            inTurnOrder pending seat run state = case pending of
+            -- `toward` a side is a REGRESSION FENCE here: no card (data/cards/,
+            -- 2026-12-25) walks to a side in an individually processed loop.
+            inTurnOrder toward pending seat run state = case pending of
               [] -> pure state
               _ : _ -> do
                 gs <- State.get
-                let order = Game.turnOrderFrom seat gs
+                let order = Game.walkFrom toward seat gs
                     rank member = maybe (Foldable.length order) (\pid -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)) (Common.recipientSeat source gs member)
                     next = Foldable.minimumBy (\a b -> compare (rank a) (rank b)) pending
                 state' <- run next state
                 seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat source gs' next))
-                inTurnOrder (List.delete next pending) seat' run state'
+                inTurnOrder toward (List.delete next pending) seat' run state'
             -- CR 608.2e / 608.2f's second sentence: the body's actions in written
             -- order, each one's choices made for every member and then the action
             -- processed for every member at once, before the next action's choices.

@@ -1903,7 +1903,7 @@ castOfferChildren c offer = case offer of
 loopOrderChildren :: (Applicative f) => EffectChildren card ability f -> LoopOrder.LoopOrder -> f LoopOrder.LoopOrder
 loopOrderChildren c order = case order of
   LoopOrder.Apnap -> pure order
-  LoopOrder.StartingWith who -> LoopOrder.StartingWith <$> onPlayer c who
+  LoopOrder.StartingWith who toward -> (\who' -> LoopOrder.StartingWith who' toward) <$> onPlayer c who
   LoopOrder.ByController -> pure order
 
 -- | How many casts an offer allows: the cap, where Quantities state one, or the

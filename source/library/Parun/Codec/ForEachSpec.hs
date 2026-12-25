@@ -143,8 +143,8 @@ spec s = Spec.describe s "Parun.Codec.ForEach" $ do
             ForEach.individually = False,
             ForEach.payGate = Nothing,
             ForEach.outcomes = Map.empty,
-            ForEach.order = LoopOrder.StartingWith (PlayerRef.Relative PlayerRelation.You)
+            ForEach.order = LoopOrder.StartingWith (PlayerRef.Relative PlayerRelation.You) Nothing
           }
       )
-      " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"slot\":\"chooser\",\"body\":[\"choose\"],\"order\":{\"type\":\"StartingWith\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
+      " {\"ref\":{\"type\":\"Players\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"AnyPlayer\"}}},\"slot\":\"chooser\",\"body\":[\"choose\"],\"order\":{\"type\":\"StartingWith\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s codec
