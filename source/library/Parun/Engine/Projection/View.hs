@@ -80,6 +80,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -1249,6 +1250,7 @@ applicableCopyExceptions copied exceptions =
           CopyPowerToughness.Own -> numbers exception
           CopyPowerToughness.Defined _ -> Just exception
         CopyException.GainKeywords _ -> Just exception
+        CopyException.LoseKeywords _ -> Just exception
         CopyException.GainThisAbility -> Just exception
         CopyException.CardTypes {} -> Just exception
         CopyException.AddSupertypes _ -> Just exception
@@ -1301,6 +1303,7 @@ settleCopyException this own exception = case exception of
     Nothing -> []
   CopyException.SetPowerToughness _ -> [exception]
   CopyException.GainKeywords _ -> [exception]
+  CopyException.LoseKeywords _ -> [exception]
   CopyException.CardTypes {} -> [exception]
   CopyException.AddSubtypes _ -> [exception]
   CopyException.AddSupertypes _ -> [exception]
@@ -1323,6 +1326,19 @@ keptActivated activated =
       ability = ActivatedAbilitySource.ability activated
       name = ActivatedAbility.name ability
    in if maybe False (Binding.isKeptOn holder) name then ability else ability {ActivatedAbility.name = Just (Binding.keptAbility holder name)}
+
+-- The object with what `left` leaves of each of its keywords, lent ones
+-- included, every instance of one going together, and its printed words with it.
+-- The last is a regression fence: no test takes a reworded evoke away by name.
+keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepingKeywords left pc =
+  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
+      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
+   in pc
+        { PC.keywords = rekeyed (+) (PC.keywords pc),
+          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
+          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
+        }
 
 -- CR 702.165c: copiable values less every ability their CR 707.9a exceptions
 -- added, one instance per exception, so an ability both copied and excepted
@@ -1352,6 +1368,8 @@ withoutExceptedAbility pc exception = case exception of
     GrantedAbility.SelfSpendManaAsThough clause -> pc {PC.grantedSpendManaAsThough = deleteLast clause (PC.grantedSpendManaAsThough pc)}
   -- Settled into GainAbility before it is recorded (settleCopyException).
   CopyException.GainThisAbility -> pc
+  -- An ability taken away is none the exceptions added.
+  CopyException.LoseKeywords _ -> pc
   CopyException.SetPowerToughness _ -> pc
   CopyException.CardTypes {} -> pc
   CopyException.AddSubtypes _ -> pc
@@ -1461,6 +1479,11 @@ applyCopyException this own snapshot exception = case exception of
   -- characteristic, and gaining an ability provides none.
   CopyException.GainKeywords keywords ->
     snapshot {PC.keywords = Map.unionWith (+) (PC.keywords snapshot) (Map.fromSet (const 1) keywords)}
+  -- CR 707.9b: the lost keywords leave the copiable values, so the token enters
+  -- without them and a copy of it has none either (CR 707.2). The scenarios
+  -- mirage-phalanx-* prove both.
+  CopyException.LoseKeywords keywords ->
+    Foldable.foldl' (\pc lost -> keepingKeywords (Keyword.leftAfterLosing lost) pc) snapshot keywords
   -- CR 707.9a over a whole ability rather than a keyword: "this ability" is
   -- appended to the copied ones for the arm above's reason.
   --

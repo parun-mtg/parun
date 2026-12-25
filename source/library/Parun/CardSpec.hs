@@ -5261,8 +5261,8 @@ playerEffectFilters playerEffect = case playerEffect of
   PlayerEffect.Precluded _ -> []
   PlayerEffect.Shows grant -> Foldable.toList (Shows.matching grant)
 
--- CR 707.9's "except ..." clauses. The GainKeywords arm reaches a Filter
--- through the keyword it names, a defined power and toughness through its
+-- CR 707.9's "except ..." clauses. The keyword arms reach a Filter
+-- through the keyword they name, a defined power and toughness through its
 -- Counts, and a stated one through `statedFilters`; CR 707.9b's other arms name
 -- the copier's own pair, a name, colours, the absence of a mana cost, and sets
 -- over the parts of CR 205.1's type line, none of which narrows anything.
@@ -5274,6 +5274,7 @@ copyExceptionFilters statedFilters exception = case exception of
   CopyException.SetPowerToughness (CopyPowerToughness.Defined defined) ->
     frame AffectedSetFramed (Foldable.concatMap quantityFilters [CharacteristicPT.power defined, CharacteristicPT.toughness defined])
   CopyException.GainKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
+  CopyException.LoseKeywords keywords -> Foldable.concatMap keywordFilters (Set.toList keywords)
   CopyException.CardTypes {} -> []
   CopyException.AddSubtypes _ -> []
   CopyException.SetSubtypes _ -> []

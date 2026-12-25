@@ -52,6 +52,13 @@ spec s = Spec.describe s "Parun.Codec.CopyException" $ do
       (CopyException.GainKeywords (Set.fromList [Keyword.Dethrone, Keyword.Haste]))
       " {\"type\":\"GainKeywords\",\"value\":[{\"type\":\"Haste\"},{\"type\":\"Dethrone\"}]} "
 
+  Spec.it s "LoseKeywords round-trips, ascending by keyword" $
+    CommonSpec.assertCodec
+      s
+      (CopyException.codec Common.integer Common.text)
+      (CopyException.LoseKeywords (Set.fromList [Keyword.Dethrone, Keyword.Haste]))
+      " {\"type\":\"LoseKeywords\",\"value\":[{\"type\":\"Haste\"},{\"type\":\"Dethrone\"}]} "
+
   Spec.it s "CardTypes InAddition round-trips, ascending by card type" $
     CommonSpec.assertCodec
       s
