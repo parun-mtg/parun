@@ -7143,13 +7143,11 @@ payAgain failed agreed paid stands again = case paid of
 -- order (PayGate.cost), with the slot map their components read: payGatePaidBy's
 -- CR 107.3 X, CR 118.6 description and "for each" multiplier, applied to each.
 --
--- `legal` is the START-of-resolution targets (CR 608.2b, payGateAdmits'
--- caller), which is not where a slot an EARLIER CLAUSE defined lives (CR
--- 608.2c): its binding is written to the resolving object as that clause runs
--- -- Flash's "it", and the permanent Braids, Arisen Nightmare's own gate took,
--- whose card types its opponents' gate compares against (CR 205.2a, CR
--- 608.2h). So the gate reads both halves, the validated targets winning where a
--- slot is both.
+-- The gate reads `legal`, the caller's validated map (CR 608.2b), over the
+-- bindings live as it is asked, which hold what an EARLIER CLAUSE defined (CR
+-- 608.2c) -- Flash's "it", and the permanent Braids, Arisen Nightmare's own
+-- gate took, whose card types its opponents' gate compares against (CR 205.2a,
+-- CR 608.2h). The validated targets win where a slot is both.
 gateCostOf :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PayGate.PayGate -> GameState.GameState -> (Map.Map SlotName.SlotName (Set.Set Recipient.Recipient), NonEmpty.NonEmpty (Cost.Type.Cost Keyword.Type.Keyword))
 gateCostOf resolving source controller legal gate gs =
   let live = Slots.slotBindings resolving gs
