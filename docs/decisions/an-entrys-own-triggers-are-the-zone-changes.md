@@ -15,13 +15,18 @@
   the move (CR 303.4f, 608.3c), but the trigger event of such an ability is the
   counter or the attachment, not the permanent entering (CR 715.2b, 122.6; The
   Raven's Warning, 2021-02-05).
+  Turning a permanent face up is the same (CR 702.37b, 708.11): Panoptic
+  Projektor doubles an ability triggering on the turning, not one triggering on
+  a counter put as the permanent is turned.
 - **Rejected**: Treating every event that happens because a permanent entered
   as caused by the entry. CR 715.2b's trigger event is the lore counter being
   put, which CR 122.6 counts whether or not the Saga is entering, so the
   entry is at most its occasion.
 - **Site**: `Parun.Engine.Event.Match.entryTriggers` and
   `additionalMoveTriggers`, which `Parun.Engine.Event.Trigger.eventTriggersGiven`
-  asks only of a move onto the battlefield. Proved by the scenarios
-  yarok-the-desecrated-doesn-t-double-a-saga-s-chapter-i and
-  strict-proctor-ignores-a-saga-s-chapter-i-its-entering-lore-counter-triggers.
-- **Issue**: #5837.
+  asks only of a move onto the battlefield, and `additionalPlayerTriggers`,
+  which reads `GameEvent.TurnedFaceUp` alone as the turning. Proved by the
+  scenarios yarok-the-desecrated-doesn-t-double-a-saga-s-chapter-i,
+  strict-proctor-ignores-a-saga-s-chapter-i-its-entering-lore-counter-triggers
+  and panoptic-projektor-leaves-as-turned-face-up-and-its-counters-triggers-alone.
+- **Issue**: #5837, #15857.

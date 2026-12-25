@@ -13,15 +13,17 @@ data TriggeringMove
     --
     -- Unprinted: a leaving that doesn't cause abilities to trigger
     -- (EntryTriggering.NoTrigger) is unsupported; Parun.CardSpec's "CR 508.3 /
-    -- 603.6c / 601.2i / 121.1 no card keeps an attack, a leaving, a cast or a
-    -- draw from causing abilities to trigger" keeps it out of card data.
+    -- 603.6c / 601.2i / 121.1 / 708.8 no card keeps an attack, a leaving, a
+    -- cast, a draw or a turning face up from causing abilities to trigger" keeps
+    -- it out of card data.
     Leaving
   | -- | CR 508.3: the creature attacking (Parun.Engine.Event.Binding.attackCausers).
     --
     -- Unprinted: an attack that doesn't cause abilities to trigger
     -- (EntryTriggering.NoTrigger) is unsupported; Parun.CardSpec's "CR 508.3 /
-    -- 603.6c / 601.2i / 121.1 no card keeps an attack, a leaving, a cast or a
-    -- draw from causing abilities to trigger" keeps it out of card data.
+    -- 603.6c / 601.2i / 121.1 / 708.8 no card keeps an attack, a leaving, a
+    -- cast, a draw or a turning face up from causing abilities to trigger" keeps
+    -- it out of card data.
     Attacking
   | -- | CR 119.9: the row's player gaining life; no permanent makes it, so
     -- EntriesTrigger.entrants is unread (Parun.CardSpec's lint keeps it empty).
@@ -31,15 +33,26 @@ data TriggeringMove
     --
     -- Unprinted: a cast or copy that doesn't cause abilities to trigger
     -- (EntryTriggering.NoTrigger) is unsupported; Parun.CardSpec's "CR 508.3 /
-    -- 603.6c / 601.2i / 121.1 no card keeps an attack, a leaving, a cast or a
-    -- draw from causing abilities to trigger" keeps it out of card data.
+    -- 603.6c / 601.2i / 121.1 / 708.8 no card keeps an attack, a leaving, a
+    -- cast, a draw or a turning face up from causing abilities to trigger" keeps
+    -- it out of card data.
     CastingOrCopying
   | -- | CR 121.1: any player drawing a card; no permanent makes it, so
     -- EntriesTrigger.entrants is unread (Parun.CardSpec's lint keeps it empty).
     --
     -- Unprinted: a draw that doesn't cause abilities to trigger
     -- (EntryTriggering.NoTrigger) is unsupported; Parun.CardSpec's "CR 508.3 /
-    -- 603.6c / 601.2i / 121.1 no card keeps an attack, a leaving, a cast or a
-    -- draw from causing abilities to trigger" keeps it out of card data.
+    -- 603.6c / 601.2i / 121.1 / 708.8 no card keeps an attack, a leaving, a
+    -- cast, a draw or a turning face up from causing abilities to trigger" keeps
+    -- it out of card data.
     Drawing
+  | -- | CR 708.8: the permanent being turned face up, whoever turns it, read
+    -- after it has turned.
+    --
+    -- Unprinted: a turning face up that doesn't cause abilities to trigger
+    -- (EntryTriggering.NoTrigger) is unsupported; Parun.CardSpec's "CR 508.3 /
+    -- 603.6c / 601.2i / 121.1 / 708.8 no card keeps an attack, a leaving, a
+    -- cast, a draw or a turning face up from causing abilities to trigger" keeps
+    -- it out of card data.
+    TurningFaceUp
   deriving (Bounded, Enum, Eq, Ord, Show)
