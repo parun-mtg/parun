@@ -6,7 +6,9 @@ module Parun.Oracle.Syntax.Token where
 
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
+import qualified Data.Foldable as Foldable
 import Data.List.NonEmpty (NonEmpty ((:|)))
+import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Text as Text
@@ -21,12 +23,18 @@ import qualified Parun.Oracle.Syntax.Grammar as Grammar
 import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Color as Color
+import qualified Parun.Types.Face as Face.Type
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Layout as Layout
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.Subtype as Subtype
@@ -36,25 +44,27 @@ import qualified Parun.Types.TypeLine as TypeLine
 
 type Grammar = Reference.Grammar
 
+type Modification = Static.Modification
+
 -- | So many tokens: "a 1/1 white Spirit creature token", "two tapped Treasure
 -- tokens", "a 1/1 ... token for each creature you control".
-tokens :: Grammar (Quantity.Quantity, (TapState.TapState, Card.Card))
-tokens =
+tokens :: Grammar [Modification] -> Grammar (Quantity.Quantity, (TapState.TapState, Card.Card))
+tokens quotation =
   let one =
         Grammar.MkGrammar
           { Grammar.opens = Grammar.starting ["a "],
             Grammar.parse = \s t -> do
               rest <- foldMap (\article -> Attempt.strip (Text.pack article) t) ["a ", "an "]
-              (c, after, end) <- Grammar.parse (token Oracle.Filter.Singular) s rest
+              (c, after, end) <- Grammar.parse (token quotation Oracle.Filter.Singular) s rest
               pure ((Quantity.Literal 1, c), after, end),
             Grammar.render = \s (n, c) -> do
               Monad.guard (n == Quantity.Literal 1)
-              (t, after) <- Grammar.render (token Oracle.Filter.Singular) s c
+              (t, after) <- Grammar.render (token quotation Oracle.Filter.Singular) s c
               pure (Text.unwords [Prose.article t, t], after)
           }
-      plain = Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (token Oracle.Filter.Plural)]
+      plain = Grammar.choice [one, Grammar.both (Grammar.after Number.manifold " ") (token quotation Oracle.Filter.Plural)]
       -- "A number of 1/1 ... tokens equal to the number of ...".
-      equal = Grammar.partial (\(c, q) -> Just (q, c)) (\(q, c) -> Monad.guard (computed q) *> Just (c, q)) (Grammar.before "a number of " (Grammar.both (token Oracle.Filter.Plural) (Grammar.before " equal to " Count.amount)))
+      equal = Grammar.partial (\(c, q) -> Just (q, c)) (\(q, c) -> Monad.guard (computed q) *> Just (c, q)) (Grammar.before "a number of " (Grammar.both (token quotation Oracle.Filter.Plural) (Grammar.before " equal to " Count.amount)))
       computed q = case q of
         Quantity.Literal _ -> False
         Quantity.InSlot _ -> False
@@ -62,11 +72,11 @@ tokens =
    in Grammar.choice [plain, Count.perEach plain, equal]
 
 -- | One token, and whether it enters tapped (CR 110.5b).
-token :: Oracle.Filter.Number -> Grammar (TapState.TapState, Card.Card)
-token number =
+token :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar (TapState.TapState, Card.Card)
+token quotation number =
   Grammar.both
     (Grammar.choice [Grammar.exactly "" TapState.Untapped, Grammar.exactly "tapped " TapState.Tapped])
-    (Grammar.choice [predefined number, described number])
+    (Grammar.choice [predefined number, described quotation number])
 
 -- | "Treasure token" (CR 111.10).
 predefined :: Oracle.Filter.Number -> Grammar Card.Card
@@ -76,10 +86,10 @@ predefined number =
         Oracle.Filter.Plural -> " tokens"
    in Grammar.spelled (fmap (\(name, card) -> (name <> noun, card)) Predefined.tokens)
 
--- | A token's description. 'Parun.Oracle.Face.token' already words it, so it does
--- the rendering.
-described :: Oracle.Filter.Number -> Grammar Card.Card
-described number =
+-- | A token's description, given how a quoted ability is read.
+-- 'Parun.Oracle.Face.token' already words all but those, so it does the rendering.
+described :: Grammar [Modification] -> Oracle.Filter.Number -> Grammar Card.Card
+described quotation number =
   let colors = Grammar.choice [Grammar.exactly "colorless" [], Grammar.listed "and" (Grammar.spelled (fmap (\c -> (Oracle.Filter.color c, c)) [minBound .. maxBound :: Color.Color]))]
       size = Grammar.both (Grammar.after Grammar.digits "/") Grammar.digits
       subtypes = Grammar.choice [Grammar.exactly "" [], Grammar.after (Grammar.separated (Grammar.word " ") subtype) " "]
@@ -96,13 +106,82 @@ described number =
       pick (singular, plural) = case number of
         Oracle.Filter.Singular -> singular
         Oracle.Filter.Plural -> plural
-   in Grammar.MkGrammar
-        { Grammar.opens = Grammar.anything,
-          Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after]),
-          Grammar.render = \s c -> do
-            wording <- Face.token (Oracle.Keyword.keywordWord (Text.pack Reference.self)) c
-            [(pick wording, s)]
-        }
+      plain =
+        Grammar.MkGrammar
+          { Grammar.opens = Grammar.anything,
+            Grammar.parse = Grammar.parse (Grammar.choice [Grammar.partial (Just . make) (const Nothing) whole, Grammar.partial (Just . makeAfter) (const Nothing) after]),
+            Grammar.render = \s c -> do
+              wording <- Face.token (Oracle.Keyword.keywordWord (Text.pack Reference.self)) c
+              [(pick wording, s)]
+          }
+      -- "With flying and \"This token can't block.\"", or that in a sentence of
+      -- its own.
+      tail_ = Grammar.choice [Grammar.before " with " given, Grammar.before (pick (". it has ", ". they have ")) given]
+      given = Grammar.admitting (const (Foldable.any isAbility)) (Static.granted quotation)
+   in Grammar.choice
+        [ plain,
+          Grammar.partial
+            (\(c, ms) -> Monad.guard (Foldable.null (snd (endowments c))) *> Foldable.foldlM (flip endow) c ms)
+            (Just . endowments)
+            (Grammar.both (Reference.noting bearing plain) tail_),
+          -- Rules card data holds together, each a quotation of its own.
+          Grammar.partial
+            (const Nothing)
+            (fmap (fmap (Foldable.concatMap apart)) . Monad.mfilter (Foldable.any ((> 1) . Foldable.length . apart) . snd) . Just . endowments)
+            (Grammar.both (Reference.noting bearing plain) tail_)
+        ]
+
+-- | The scope in which an ability is the token's own.
+bearing :: Card.Card -> Scope.Scope -> Scope.Scope
+bearing card s =
+  let line = Face.Type.typeLine (NonEmpty.head (Card.faces card))
+   in s {Scope.bearer = Set.insert Filter.IsToken (Set.map Filter.HasCardType (TypeLine.types line) <> Set.fromList (fmap Filter.HasSubtype (TypeLine.subtypes line)))}
+
+-- | A bundle of rules on permanents as one bundle for each.
+apart :: Modification -> [Modification]
+apart m = case m of
+  Modification.GainAbility (GrantedAbility.Rules r)
+    | Just laid <- Static.rulings mempty {Static.rules = r} >>= traverse (\(who, gate, rule) -> Static.ruling who gate rule) -> fmap (Modification.GainAbility . GrantedAbility.Rules . Static.rules) laid
+  _ -> [m]
+
+isAbility :: Modification -> Bool
+isAbility m = case m of
+  Modification.GainAbility _ -> True
+  _ -> False
+
+-- | A token with one more keyword or ability.
+endow :: Modification -> Card.Card -> Maybe Card.Card
+endow m card =
+  let added f = case m of
+        Modification.GainKeyword k -> Just f {Face.Type.keywords = Map.insertWith (+) k 1 (Face.Type.keywords f)}
+        Modification.GainAbility a -> case a of
+          GrantedAbility.Activated x -> Just f {Face.Type.activatedAbilities = Face.Type.activatedAbilities f <> [x]}
+          GrantedAbility.Triggered x -> Just f {Face.Type.triggeredAbilities = Face.Type.triggeredAbilities f <> [x]}
+          GrantedAbility.Static x -> Just f {Face.Type.staticAbilities = Face.Type.staticAbilities f <> [x]}
+          GrantedAbility.Rules x -> Just (Face.Type.withRuleAbilities (Face.Type.ruleAbilities f <> x) f)
+          GrantedAbility.Replacement x -> Just f {Face.Type.replacementEffects = Face.Type.replacementEffects f <> [x]}
+          GrantedAbility.Player x -> Just f {Face.Type.playerAbilities = Face.Type.playerAbilities f <> [x]}
+          _ -> Nothing
+        _ -> Nothing
+   in fmap (\faces -> card {Card.faces = faces}) (traverse added (Card.faces card))
+
+-- | A token without what 'endow' gives, and that, its keywords first; or one with
+-- no ability but keywords as it is.
+endowments :: Card.Card -> (Card.Card, [Modification])
+endowments card =
+  let f = NonEmpty.head (Card.faces card)
+      rules = Face.Type.ruleAbilities f
+      abilities =
+        fmap GrantedAbility.Activated (Face.Type.activatedAbilities f)
+          <> fmap GrantedAbility.Triggered (Face.Type.triggeredAbilities f)
+          <> fmap GrantedAbility.Static (Face.Type.staticAbilities f)
+          <> (Monad.guard (rules /= mempty) *> [GrantedAbility.Rules rules])
+          <> fmap GrantedAbility.Replacement (Face.Type.replacementEffects f)
+          <> fmap GrantedAbility.Player (Face.Type.playerAbilities f)
+      left = Face.Type.withRuleAbilities mempty f {Face.Type.keywords = Map.empty, Face.Type.activatedAbilities = [], Face.Type.triggeredAbilities = [], Face.Type.staticAbilities = [], Face.Type.replacementEffects = [], Face.Type.playerAbilities = []}
+   in if Foldable.null abilities
+        then (card, [])
+        else (card {Card.faces = left :| []}, fmap Modification.GainKeyword (Map.keys (Face.Type.keywords f)) <> fmap Modification.GainAbility abilities)
 
 subtype :: Grammar Subtype.Subtype
 subtype = Grammar.spelled (fmap (\s -> (Subtype.subtypeWord s, s)) [minBound .. maxBound])

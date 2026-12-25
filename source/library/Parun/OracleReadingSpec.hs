@@ -11,7 +11,6 @@ module Parun.OracleReadingSpec where
 import qualified Control.Monad as Monad
 import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
-import qualified Data.List as List
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
@@ -27,6 +26,7 @@ import qualified Parun.Ingest.Reading as Reading
 import qualified Parun.Oracle as Oracle
 import qualified Parun.Oracle.Face as Oracle.Face
 import qualified Parun.Oracle.Keyword as Oracle.Keyword
+import qualified Parun.Oracle.Normalise as Normalise
 import qualified Parun.Oracle.Predefined as Predefined
 import qualified Parun.Oracle.Reflexive as Reflexive
 import qualified Parun.Oracle.Syntax.Ability as Ability
@@ -57,15 +57,18 @@ import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Counterability as Counterability
 import qualified Parun.Types.DataRoot as DataRoot
+import qualified Parun.Types.DealDamage as DealDamage
 import qualified Parun.Types.Destroy as Destroy
 import qualified Parun.Types.Draw as Draw
 import qualified Parun.Types.Effect as Effect
 import qualified Parun.Types.Exert as Exert
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.Modal as Modal
 import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.OptionalCost as OptionalCost
 import qualified Parun.Types.PermanentActed as PermanentActed
@@ -76,6 +79,7 @@ import qualified Parun.Types.Power as Power
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RuleAbilities as RuleAbilities
 import qualified Parun.Types.SlotName as SlotName
+import qualified Parun.Types.StaticAbility as StaticAbility
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.Toughness as Toughness
@@ -90,7 +94,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       slug = Text.unpack . Slug.unwrap . Registry.filedAs
       -- Read one way and worded the same among others.
       inWording scope text = do
-        let read_ = Ability.parse scope [] (Text.toLower (Text.pack text))
+        let read_ = Ability.parse scope (Text.toLower (Text.pack text))
         Spec.assertEqWith s text (Foldable.length read_) 1
         Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
 
@@ -130,8 +134,8 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       let unstable = do
             (name, face, passages) <- faces
             (passage, reading : _) <- passages
-            let wordings = fmap Text.toLower (Ability.render (Text.pack Reference.self) (Oracle.scopeOf face) reading)
-            Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face) []) wordings))
+            let wordings = fmap (Normalise.nounReferences . Text.toLower) (Ability.wordings id (Oracle.scopeOf face) reading)
+            Monad.guard (Foldable.notElem (Just reading) (fmap (Maybe.listToMaybe . Ability.parse (Oracle.scopeOf face)) wordings))
             pure (name, passage)
       Spec.assertEq s unstable []
 
@@ -213,7 +217,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "You may investigate."
       ]
       ( \text -> do
-          let read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+          let read_ = Ability.parse Scope.empty (Text.toLower (Text.pack text))
           Spec.assertEqWith s text (Foldable.length read_) 1
           Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) Scope.empty) read_) (text <> ": worded otherwise")
       )
@@ -221,7 +225,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- CR 701.41a: a permanent supports others, a spell any.
   Spec.it s "reads support as of other creatures where a permanent says it" $ do
     let filters permanent = do
-          Ability.Spell m <- Ability.parse Scope.empty {Scope.permanent = permanent} [] (Text.pack "support 2.")
+          Ability.Spell m <- Ability.parse Scope.empty {Scope.permanent = permanent} (Text.pack "support 2.")
           foldMap (fmap TargetSlot.filter . Map.elems . Mode.targetSlots) (Modal.modes m)
     Spec.assertEqWith s "a spell" (filters False) [Nothing]
     Spec.assertEqWith s "a permanent" (filters True) [Just (Filter.Not Filter.IsSource)]
@@ -249,7 +253,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       ( \text -> do
           let line = Text.pack ("As ~ enters, choose " <> text <> ".")
-              read_ = Ability.parse Scope.empty [] (Text.toLower line)
+              read_ = Ability.parse Scope.empty (Text.toLower line)
           Spec.assertEqWith s text (Foldable.length read_) 1
           Spec.assertBool s (Foldable.all (Foldable.elem line . Ability.render (Text.pack Reference.self) Scope.empty) read_) (text <> ": worded otherwise")
       )
@@ -275,7 +279,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       ( \(choice, text) -> do
           let scope = Scope.empty {Scope.choices = Set.singleton choice}
-              read_ among = Ability.parse among [] (Text.toLower (Text.pack text))
+              read_ among = Ability.parse among (Text.toLower (Text.pack text))
           Spec.assertEqWith s text (Foldable.length (read_ scope)) 1
           Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) (read_ scope)) (text <> ": worded otherwise")
           Spec.assertEqWith s (text <> " (nothing chosen)") (read_ Scope.empty) []
@@ -329,7 +333,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       ( \text -> do
           let scope = Scope.empty {Scope.permanent = True}
-              read_ = Ability.parse scope [] (Text.toLower (Text.pack text))
+              read_ = Ability.parse scope (Text.toLower (Text.pack text))
           Spec.assertEqWith s text (Foldable.length read_) 1
           Spec.assertBool s (Foldable.all (Foldable.elem (Text.pack text) . Ability.render (Text.pack Reference.self) scope) read_) (text <> ": worded otherwise")
       )
@@ -338,7 +342,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- imposes it (CR 508.1c), so each is the other's opposite.
   Spec.it s "reads what lifts a restriction apart from what imposes it" $ do
     let gates text = do
-          Ability.Static x <- Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+          Ability.Static x <- Ability.parse Scope.empty (Text.toLower (Text.pack text))
           CombatRestriction.CantAttack a <- RuleAbilities.combatRestrictions (Static.rules x)
           [AffectedUnless.unless a]
         hand comparison k = Just (Condition.Compares (Compares.MkCompares (Quantity.Count (Count.members Zone.Hand (PlayerRef.Relative PlayerRelation.You) (Filter.And []))) comparison (Quantity.Literal k)))
@@ -359,7 +363,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Creatures you control can't be blocked by creatures with greater power.",
         "~ has cascade as long as you control an artifact."
       ]
-      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- CR 118.8: each read one way and worded the same.
   Spec.it s "reads an additional cost" $
@@ -389,7 +393,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       ( \text -> do
           let line = Text.pack ("as an additional cost to cast ~, " <> text <> ".")
-              read_ = Ability.parse Scope.empty [] line
+              read_ = Ability.parse Scope.empty line
           Spec.assertEqWith s text (Foldable.length read_) 1
           Spec.assertEqWith s text (fmap (fmap Text.toLower . take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_) [[line]]
       )
@@ -398,7 +402,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- number of times" is no such cost.
   Spec.it s "reads an additional cost you may pay as paid once at most" $ do
     let costs lax text = do
-          Ability.Additional c <- Ability.parse Scope.empty {Scope.lax = lax} [] (Text.pack ("as an additional cost to cast ~, you may " <> text <> "."))
+          Ability.Additional c <- Ability.parse Scope.empty {Scope.lax = lax} (Text.pack ("as an additional cost to cast ~, you may " <> text <> "."))
           case c of
             Cost.Optional o -> [Just (OptionalCost.limit o)]
             _ -> [Nothing]
@@ -481,7 +485,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "~ costs {2} less to cast if you control another Wizard.",
         "~ gets +1/+1 as long as you've cast another spell this turn."
       ]
-      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- "Target beyond the first" counts the targets the spell's instructions
   -- choose, by whatever name card data gives them (CR 601.2c).
@@ -510,7 +514,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty)
     -- The creature sacrificed, not the one that attacked or any targeted.
-    let read_ = Ability.parse Scope.empty [] . Text.pack
+    let read_ = Ability.parse Scope.empty . Text.pack
         said whose = read_ ("whenever a creature you control attacks, you may sacrifice another creature. when you do, you gain x life, where x is " <> whose <> " power.")
     Spec.assertEqWith s "the creature sacrificed is read" (Foldable.length (said "the sacrificed creature's")) 1
     Spec.assertEqWith s "that creature is the one sacrificed" (said "that creature's") (said "the sacrificed creature's")
@@ -559,7 +563,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "Look at the top card of your library. Put it into your hand."
       ]
       ( \text -> do
-          let read_ = Ability.parse Scope.empty [] (Text.toLower (Text.pack text))
+          let read_ = Ability.parse Scope.empty (Text.toLower (Text.pack text))
               current = foldMap (take 1 . Ability.render (Text.pack Reference.self) Scope.empty) read_
           Spec.assertEqWith s (text <> ": one wording") (Foldable.length current) 1
           Spec.assertBool s (not (Foldable.any (Text.isInfixOf (Text.pack "eturn")) current)) (show current)
@@ -581,7 +585,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         -- Whose library it is.
         "Look at the top four cards of target opponent's library. Put one of them into your hand and the rest into your graveyard."
       ]
-      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- CR 607.2h: each "when you do" is linked to the exert in its own paragraph.
   Spec.it s "names each exert paragraph apart" $ do
@@ -632,7 +636,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         -- A filter says nothing of whether what dealt it was a permanent.
         "Whenever a creature deals damage to a player, you gain that much life."
       ]
-      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
 
   -- Events of players and of permanents together (CR 603.2).
   Spec.it s "reads what players and permanents do" $
@@ -678,6 +682,69 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
       ]
       (inWording Scope.empty {Scope.permanent = True})
 
+  -- CR 113.3, CR 111.3: an ability in quotation marks, which something gives or a
+  -- token is created with, each read one way and worded the same. "~" is the source
+  -- outside the quotation, and what grants the ability by name inside it.
+  Spec.it s "reads a quoted ability" $
+    Foldable.for_
+      [ "Enchanted creature has \"{T}: ~ deals 1 damage to any target.\"",
+        "Enchanted creature gets +2/+2 and has \"{2}{R}: This creature gets +1/+0 until end of turn.\"",
+        "Enchanted creature has \"This creature can't block.\"",
+        "Creatures you control have \"Whenever this creature deals combat damage to a player, draw a card.\"",
+        "Lands you control have \"{T}: Add one mana of any color.\"",
+        "Equipped creature has \"{T}: This creature deals 1 damage to any target\" and \"{T}, Sacrifice ~: ~ deals 3 damage to any target.\"",
+        "Equipped creature has \"{T}, Unattach ~: It deals 1 damage to any target.\"",
+        "Equipped creature has \"{1}, {T}: Tap target creature. Return ~ to its owner's hand.\"",
+        "Enchanted creature has flying, trample, and \"When this creature dies, you lose 6 life.\"",
+        "Creatures you control have flying, \"When this creature dies, you lose 6 life,\" and \"At the beginning of your upkeep, draw a card.\"",
+        "All creatures have \"Cumulative upkeep {1}.\"",
+        "As long as ~ is paired with another creature, each of those creatures has \"When this creature dies, draw a card.\"",
+        "Until end of turn, target creature gains \"Whenever this creature deals combat damage to a player, draw a card.\"",
+        "Until end of turn, target creature gets +2/+0 and gains \"When this creature dies, draw a card.\" You gain 2 life.",
+        "Create two 1/1 black Rat creature tokens with \"This token can't block.\"",
+        "Create a 0/0 colorless Construct artifact creature token with \"This token gets +1/+1 for each artifact you control.\"",
+        "Create a 1/1 red Goblin creature token with haste and \"When this token dies, it deals 1 damage to any target.\" Draw a card.",
+        "Create a 1/1 colorless Pilot creature token with \"This token saddles Mounts and crews Vehicles as though its power were 2 greater.\"",
+        "Create a 1/1 red Pirate creature token with \"This token can't block\" and \"Creatures you control attack each combat if able.\""
+      ]
+      ( \text -> do
+          let scope = Scope.empty {Scope.permanent = True, Scope.host = filter (\h -> Text.isInfixOf h (Text.toLower (Text.pack text))) (fmap Text.pack ["enchanted creature", "equipped creature"])}
+              card = Text.pack "Zyx"
+              printed_ = Text.replace (Text.pack Reference.self) card (Text.pack text)
+              read_ = Ability.parse scope (Normalise.fullReferences (CardName.MkCardName card) (Text.toLower printed_))
+          Spec.assertEqWith s text (Foldable.length read_) 1
+          Spec.assertBool s (Foldable.all (Foldable.elem printed_ . Ability.render card scope) read_) (text <> ": worded otherwise")
+      )
+
+  -- CR 201.5a, CR 113.7: the name is what grants the ability, and "this creature"
+  -- is what has it.
+  Spec.it s "reads the name in a quoted ability as what grants it" $ do
+    let dealers text = do
+          Ability.Static x <- Ability.parse Scope.empty {Scope.permanent = True} (Normalise.fullReferences (CardName.MkCardName (Text.pack "Zyx")) (Text.toLower (Text.pack text)))
+          Modification.GainAbility (GrantedAbility.Activated a) <- foldMap (Foldable.toList . StaticAbility.modifications) (Static.changes x)
+          m <- Foldable.toList (Modal.modes (ActivatedAbility.modal a))
+          Effect.DealDamage d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses m)
+          [DealDamage.dealer d]
+    Spec.assertEqWith s "this creature" (dealers "Equipped creature has \"{T}: This creature deals 1 damage to any target.\"") [Nothing]
+    Spec.assertEqWith s "the name" (dealers "Equipped creature has \"{T}: Zyx deals 1 damage to any target.\"") [Just Target.grantingSlot]
+    Spec.assertEqWith s "it, once the cost unattaches it" (dealers "Equipped creature has \"{T}, Unattach Zyx: It deals 1 damage to any target.\"") [Just Target.grantingSlot]
+    Spec.assertEqWith s "the name, once it is sacrificed" (dealers "Equipped creature has \"{T}, Sacrifice Zyx: Zyx deals 1 damage to any target.\"") [Just Target.sacrificedSlot]
+
+  Spec.it s "reads no quoted ability where the words are not its own" $
+    Foldable.for_
+      [ -- Nothing grants a token its abilities (CR 111.3), so none names what does.
+        "create a 1/1 red goblin creature token with \"when ~ dies, ^ deals 1 damage to any target.\"",
+        -- Nor does anything grant an ability in no quotation.
+        "{t}: ^ deals 1 damage to any target.",
+        -- Whom the words outside the quotation name is no one in it.
+        "target player loses 2 life. until end of turn, lands you control gain \"{t}: that player draws a card.\"",
+        -- Other than each creature that gets it, which is not other than the source.
+        "all slivers get +1/+1 for each other sliver on the battlefield.",
+        "enchanted creature has \"{t}: draw a card.",
+        "enchanted creature has \"win a coin toss.\""
+      ]
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty {Scope.permanent = True} (Text.pack text)) [])
+
   Spec.it s "reads instructions given for each of something" $
     Foldable.for_
       [ "Create a token that's a copy of target artifact.",
@@ -713,17 +780,17 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         "You gain 3 life for each harvest vote.",
         "For each nonland card revealed this way, draw a card."
       ]
-      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty [] (Text.toLower (Text.pack text))) [])
+      (\text -> Spec.assertEqWith s text (Ability.parse Scope.empty (Text.toLower (Text.pack text))) [])
     -- CR 603.4: once, as the ability's own.
     let intervening = do
-          Ability.Triggered t <- Ability.parse Scope.empty [] (Text.pack "whenever ~ attacks, if you're the monarch, draw a card.")
+          Ability.Triggered t <- Ability.parse Scope.empty (Text.pack "whenever ~ attacks, if you're the monarch, draw a card.")
           [Maybe.isJust (TriggeredAbility.intervening t)]
     Spec.assertEqWith s "an intervening condition" intervening [True]
 
   -- Whom an event befell is no "other" player.
   Spec.it s "reads the other players as those an event did not befall" $ do
     let drawers text = do
-          Ability.Triggered t <- Ability.parse Scope.empty [] (Text.pack text)
+          Ability.Triggered t <- Ability.parse Scope.empty (Text.pack text)
           m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
           Effect.Draw d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses m)
           [Draw.player d]
@@ -733,7 +800,7 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
   -- The creature dealt damage, not the one that dealt it.
   Spec.it s "reads that creature as the one dealt damage" $ do
     let refs = do
-          Ability.Triggered t <- Ability.parse Scope.empty [] (Text.pack "whenever ~ deals combat damage to a creature, destroy that creature.")
+          Ability.Triggered t <- Ability.parse Scope.empty (Text.pack "whenever ~ deals combat damage to a creature, destroy that creature.")
           m <- Foldable.toList (Modal.modes (TriggeredAbility.modal t))
           Effect.Destroy d <- foldMap (Foldable.toList . Clause.effects) (Mode.clauses m)
           [Destroy.ref d]
@@ -747,10 +814,12 @@ spec s dataRoot corpus = Spec.describe s "Parun.Oracle.Syntax" $ do
         ("destroy target creature with a hat.", "a hat."),
         ("{t}: draw a card. win a coin toss.", "win a coin toss."),
         ("choose one \8212 \8226 draw a card. \8226 win a coin toss.", "win a coin toss."),
+        ("creatures you control have \"when ~ dies, win a coin toss.\"", "win a coin toss.\""),
+        ("creatures you control have \"{t}: draw a card.\" win a coin toss.", " win a coin toss."),
         -- What is missing is the period.
         ("draw a card", "")
       ]
-      (\(text, rest) -> Spec.assertEqWith s text (Ability.stopping Scope.empty [] (Text.pack text)) ([], Text.pack rest))
+      (\(text, rest) -> Spec.assertEqWith s text (Ability.stopping Scope.empty (Text.pack text)) ([], Text.pack rest))
     -- Grammars small enough that nothing else looks at the same place.
     let stop g = Text.unpack . snd . Grammar.stopping g () . Text.pack
     Spec.assertEqWith s "a letter no choice opens with" (stop (Grammar.before "draw " (Grammar.choice [Grammar.word "a card", Grammar.word "two cards"])) "draw cards") "cards"
@@ -797,8 +866,8 @@ unsaid face passages =
         _ -> False
       first = Foldable.concatMap (take 1 . snd) passages
       known = Set.fromList (Foldable.concatMap (fmap (Meaning.written . Meaning.said) . snd) passages)
-      renamed a = Foldable.any (\names -> Foldable.any (Foldable.any ((== Meaning.said a) . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names . fst) passages) (take 24 (List.permutations (slotNames a)))
-      silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || renamed a)
+      lax = Foldable.concatMap (fmap (Meaning.written . Meaning.said) . Ability.parse (Oracle.scopeOf face) {Scope.lax = True} . fst) passages
+      silent a = not (defining a || Set.member (Meaning.written (Meaning.said a)) known || Foldable.elem (Meaning.written (Meaning.said a)) lax)
       keywords = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Keywords ks -> fmap Meaning.keyword ks; _ -> []) first)
       parts = Set.fromList (Foldable.concatMap (\a -> case a of Ability.Static x -> Meaning.partsOf x; _ -> []) first)
       -- Whatever no passage could say.
@@ -815,9 +884,6 @@ unsaid face passages =
 misread :: Face.Face Card.Card -> [(Text.Text, [Ability.Ability])] -> [Text.Text]
 misread face passages =
   let abilities = held face
-      -- Reading a passage with an ability's own slot names, in each order the
-      -- text may announce them, makes the two comparable.
-      namings = ListUtils.nubOrd ([] : Foldable.concatMap (take 24 . List.permutations . slotNames) abilities)
       known = Set.fromList (fmap (Meaning.written . Meaning.said) abilities)
       holds :: [Ability.Ability] -> Bool
       holds = Foldable.any (\reading -> Set.member (Meaning.written (Meaning.said reading)) known)
@@ -829,7 +895,8 @@ misread face passages =
         _ -> False
       printedKeywords = Set.map Meaning.keyword (Map.keysSet (Face.keywords face))
       parts = Set.fromList (Meaning.partsOf (ruledBy face))
-      agrees (passage, readings) = Foldable.any keyworded readings || holds readings || Foldable.any (\names -> holds (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} names passage)) namings
+      fits readings = Foldable.any keyworded readings || holds readings
+      agrees (passage, readings) = fits readings || fits (Ability.parse (Oracle.scopeOf face) {Scope.lax = True} passage)
    in fmap fst (filter (\p -> not (Foldable.null (snd p)) && not (agrees p)) passages)
 
 -- | A face's abilities of the kinds 'Ability.parse' reads, but for keywords.
@@ -858,21 +925,3 @@ defined face pt =
       power = starred (fmap Power.unwrap (Face.power face)) *> Just (CharacteristicPT.power pt)
       toughness = starred (fmap Toughness.unwrap (Face.toughness face)) *> Just (CharacteristicPT.toughness pt)
    in [Ability.Defining power toughness, Ability.Defining power Nothing, Ability.Defining Nothing toughness]
-
-slotNames :: Ability.Ability -> [SlotName.SlotName]
-slotNames a =
-  let named = Foldable.concatMap (\m -> Map.keys (Mode.targetSlots m) <> foldMap (foldMap reflexive . Clause.effects) (Mode.clauses m)) . Modal.modes
-      reflexive = foldMap named . Reflexive.payload
-   in case a of
-        Ability.Keywords _ -> []
-        Ability.Enchant _ -> []
-        Ability.Spell m -> named m
-        Ability.Activated x -> named (ActivatedAbility.modal x)
-        Ability.Triggered x -> named (TriggeredAbility.modal x)
-        Ability.Static _ -> []
-        Ability.Entering _ -> []
-        Ability.Defining _ _ -> []
-        Ability.Rule _ -> []
-        Ability.Uncounterable _ -> []
-        Ability.Additional _ -> []
-        Ability.Costing r -> foldMap pure (Pricing.counted r)

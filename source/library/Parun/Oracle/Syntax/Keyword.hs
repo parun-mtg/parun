@@ -199,13 +199,18 @@ equipping =
       free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
    in Grammar.partial make (const Nothing) (Grammar.before "equip\8212" (Grammar.after (Cost.options Cost.Base) "."))
 
--- | A keyword quoted as an ability: "\"cumulative upkeep {1}.\"".
-quoted :: Grammar [Keyword.Type.Keyword]
+-- | A keyword quoted as an ability, with its period: "cumulative upkeep {1}.",
+-- "ward\8212pay 3 life.".
+quoted :: Grammar Keyword.Type.Keyword
 quoted =
   let upkeep k = case k of
         Keyword.Type.CumulativeUpkeep _ -> True
         _ -> False
-   in Grammar.before "\"" (Grammar.after (Grammar.admitting (const (Foldable.all upkeep)) alone) ".\"")
+   in Grammar.choice
+        [ Grammar.after (Grammar.admitting (const upkeep) keyword) ".",
+          -- One with more than mana to pay ends in a period anyway.
+          keyword {Grammar.render = \s k -> filter (Text.isSuffixOf (Text.pack ".") . fst) (Grammar.render keyword s k)}
+        ]
 
 -- | A keyword's name as its spelling of a sample has it, before what follows.
 name :: String -> Keyword.Type.Keyword -> [String]
