@@ -2071,12 +2071,11 @@ departedDamageColors gs oid record =
 -- slotControllers holds a slot's player as themselves (Portal Manipulator's
 -- "their opponents").
 --
--- A key for every slot the map names, so a slot
--- answered with no target (CR 601.2c's "up to") or one CR 608.2b emptied
--- answers an EMPTY set and ControllerRelatesToBound and
--- Shares CreatureType Bound refuse there, the latter for a slot holding only a
--- player too; only a slot nobody has answered yet
--- is absent, where they widen. slotObjects keeps only the slots naming an
+-- A key for every slot the map names, so a slot answered with no target (CR
+-- 601.2c's "up to") or one CR 608.2b emptied answers an EMPTY set and
+-- ControllerRelatesToBound and Shares CreatureType Bound refuse there, the
+-- latter for a slot holding only a player too; only a slot nobody has answered
+-- yet is absent, where they widen. slotObjects keeps only the slots naming an
 -- object, its own doctrine. Measures only for a slot naming exactly ONE
 -- object: no printed comparison asks a group for one. All thunks: a filter
 -- naming none of the atoms forces no projection.

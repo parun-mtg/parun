@@ -103,7 +103,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 508.7: Portal Manipulator's chosen attackers are now attacking the chosen player, asking nobody, and the rest stay where they were",
-  "note": "Three seats. All three attackers attack bob; he moves two onto carol. Alice is refused as the player for her own creatures: \"their opponents\" are the chosen player's (CR 102.2), and the same creatures are legal once carol is the player. Per the card's rulings, carol's Ghostly Prison taxes nobody (alice has no mana) and Benalish Veteran, moved, does not attack again: 3 damage, not 4. Carol, not bob, may block a moved attacker (CR 508.5, 802.4a).",
+  "note": "Three seats. All three attackers attack bob; he moves two onto carol. Alice is refused as the player for her own creatures: \"their opponents\" are the chosen player's (CR 806.1), and the same creatures are legal once carol is the player. Per the card's rulings, carol's Ghostly Prison taxes nobody (alice has no mana) and Benalish Veteran, moved, does not attack again: 3 damage, not 4. Carol, not bob, may block a moved attacker (CR 508.5, 802.4a): his Hill Giant is never asked, the Air Elemental left on him flying.",
   "timeline": [
     {
       "do": {
@@ -208,14 +208,6 @@
       },
       "player": "bob",
       "step": "DeclareAttackers",
-      "turn": 1
-    },
-    {
-      "do": {
-        "Block": {}
-      },
-      "player": "bob",
-      "step": "DeclareBlockers",
       "turn": 1
     },
     {
