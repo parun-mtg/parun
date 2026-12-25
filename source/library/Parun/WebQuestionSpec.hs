@@ -1340,10 +1340,10 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [(Nothing, ThrowResult.DieCameUp 10)])}}
         shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (10 :| []) 1 Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
-    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))
+    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
     Spec.assertBool s (button "5 (you rolled 3)" results) "a result carrying a natural result"
-    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [2])]))
+    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 2], [2])]))
     Spec.assertBool s (button "2 (you rolled 2; from the roll's reroll 1)" rerolled && button "2 (you rolled 2; from the roll's reroll 2)" rerolled) "CR 706.6 results alike but for the reroll each carries"
     Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the result to use.") (Html.content rerolled)) "CR 706.4 a result used"
     let face number symbol = (number, S.alice, [GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled S.alice (Just symbol) PlanarRollCause.Instruction)], [])

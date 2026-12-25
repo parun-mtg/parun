@@ -5598,8 +5598,8 @@ storeOn acquisition target sides results gs =
 
 -- | CR 706.1's roll, as the log records it once throwDice's results are
 -- settled: `rolledDice` of every kept result.
-recordRoll :: PlayerId.PlayerId -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
-recordRoll controller throwers results = do
+recordRoll :: PlayerId.PlayerId -> Natural.Type.Natural -> [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])] -> [Natural.Type.Natural] -> Game.Type.Game ()
+recordRoll controller sides throwers results = do
   State.modify' (Event.recordEvent (rolledDice controller results))
   -- CR 706.2's final number, one entry per die the instruction kept, for
   -- "whenever you roll a 6" -- after every modifier, and never for an ignored
@@ -5612,8 +5612,8 @@ recordRoll controller throwers results = do
   -- "whenever you roll a natural 20"; a reroll's is recorded with the reroll
   -- (docs/decisions/whether-a-natural-20-rerolled-away-was-rolled.md).
   Foldable.for_ (zip throwers results) $ \((thrower, naturals), result) -> do
-    State.modify' (Event.recordEvent (settledResult RollReading.FinalResult thrower result))
-    Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult))
+    State.modify' (Event.recordEvent (settledResult RollReading.FinalResult sides thrower result))
+    Foldable.for_ naturals (State.modify' . Event.recordEvent . uncurry (settledResult RollReading.NaturalResult sides))
 
 -- | CR 706.1: the event of `by` rolling dice that came up `results`: a
 -- CountedAct of the highest, which is all Farideh, Devil's Chosen's "if any of
@@ -5630,10 +5630,11 @@ rolledDice by results =
         CountedAct.total = Just (Foldable.sum results)
       }
 
--- | CR 706.2: the number one roll by `by` came up, under `reading`: the
--- event "a natural 20" and "whenever you roll a 6" read.
-settledResult :: RollReading.RollReading -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
-settledResult reading by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.result = face, DieResult.reading = reading}
+-- | CR 706.2: the number one roll by `by` of a die with `sides` sides
+-- came up, under `reading`: the event "a natural 20" and "whenever you roll a
+-- 6" read.
+settledResult :: RollReading.RollReading -> Natural.Type.Natural -> PlayerId.PlayerId -> Natural.Type.Natural -> GameEvent.GameEvent
+settledResult reading sides by face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = by, DieResult.sides = sides, DieResult.result = face, DieResult.reading = reading}
 
 -- | CR 614.12a: `act` run with every materialized-but-not-entered permanent
 -- (Scratch.enteringSubjects, Scratch.enteringBeside) out of the battlefield

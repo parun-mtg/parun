@@ -1403,14 +1403,14 @@ rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Ga
 rollToVisit runSubgame pid = do
   rolled <- rollOne runSubgame pid 6
   Foldable.for_ rolled $ \result ->
-    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
 
 -- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect -- a roll
 -- to visit, or a cost's (Settle.rollDie) -- and recorded; answers its result.
 rollOne :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Maybe Natural.Type.Natural)
 rollOne runSubgame pid sides = do
   (results, throwers, rolled) <- throwDice runSubgame pid sides 1 0 (pure 0)
-  Monad.unless (Foldable.null rolled) (Common.recordRoll pid throwers rolled)
+  Monad.unless (Foldable.null rolled) (Common.recordRoll pid sides throwers rolled)
   -- CR 706.6 can throw a second die and ignore the lower; one is left.
   pure (Maybe.listToMaybe results)
 
@@ -1468,8 +1468,18 @@ throwRecorded runSubgame roll = flip fmap (throwSettled runSubgame roll (pure 0)
     -- CR 901.9d: a roll of dice, but no number came up for "whenever you roll
     -- a 6" to read.
     ThrowKind.PlanarDie -> State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice (Throw.thrower roll))))
-    _ -> Common.recordRoll (Throw.thrower roll) throwers results
+    _ -> Common.recordRoll (Throw.thrower roll) (sidesOf (Throw.kind roll)) throwers results
   pure results
+
+-- | How many sides what a roll throws has (CR 706.1a). Unreachable for coins:
+-- both funnels settle a flip themselves (Event.flipSettled), so a thrower is
+-- handed dice alone.
+sidesOf :: ThrowKind.ThrowKind -> Natural.Type.Natural
+sidesOf kind = case kind of
+  ThrowKind.Dice n -> n
+  ThrowKind.Coins -> 1
+  -- CR 901.3a, Parun.Engine.Planechase.faceOf's numbering.
+  ThrowKind.PlanarDie -> 6
 
 -- | One place in a roll whose dice are being offered CR 706.2b's rerolls
 -- (throwSettled's `offeringAll`).
@@ -1559,13 +1569,7 @@ settledSlots closed held slots =
 throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])]))
 throwSettled runSubgame roll perDie = do
   let controller = Throw.thrower roll
-      -- Unreachable for coins: both funnels settle a flip themselves
-      -- (Event.flipSettled), so a thrower is handed dice alone.
-      sides = case Throw.kind roll of
-        ThrowKind.Dice n -> n
-        ThrowKind.Coins -> 1
-        -- CR 901.3a, Parun.Engine.Planechase.faceOf's numbering.
-        ThrowKind.PlanarDie -> 6
+      sides = sidesOf (Throw.kind roll)
       -- CR 901.9d: an effect reading a die's number ignores the planar die, so
       -- only a reroll that names no number reaches it (Wall of Fortune, Monitor
       -- Monitor), and an adjustment changes nothing (Night Shift of the Living
@@ -1819,7 +1823,7 @@ throwSettled runSubgame roll perDie = do
       rethrow by key count =
         let -- Defensive: a short answer is filled with a die of 1.
             padded filler xs = take (Natural.toIntSaturating count) (xs <> repeat filler)
-            rerolled stamp again face (thrower, natural, faces, pending) = (thrower, readBack again natural, [], pending <> foldMap (\(came, landed) -> (stamp, key, Right (by, came), landed) : fmap (\(who, shown) -> (stamp, Nothing, Left (Common.settledResult RollReading.NaturalResult who shown), landed)) faces) face)
+            rerolled stamp again face (thrower, natural, faces, pending) = (thrower, readBack again natural, [], pending <> foldMap (\(came, landed) -> (stamp, key, Right (by, came), landed) : fmap (\(who, shown) -> (stamp, Nothing, Left (Common.settledResult RollReading.NaturalResult sides who shown), landed)) faces) face)
          in do
               -- What tells this reroll apart from the roll's others where a CR 706.6
               -- tie asks between dice carrying them: when it was made (`asOption`).
@@ -1902,7 +1906,7 @@ throwSettled runSubgame roll perDie = do
                 then [Common.rolledDice by faces]
                 else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), planarRolled by Nothing]
             over landed = fmap (\event -> (event, landed))
-            settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult by face, landed)]
+            settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult sides by face, landed)]
             groups seen entries = case entries of
               [] -> []
               (_, _, Left event, landed) : rest -> (event, landed) : groups seen rest
@@ -2194,9 +2198,9 @@ throwSettled runSubgame roll perDie = do
       asOption by made ((total, thrower, rolls, pending), face) =
         ( Integer.toNaturalSaturating total,
           thrower,
-          (if numbered then foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult by came]) face else [planarRolled thrower (Just (Planechase.faceOf (Integer.toNaturalSaturating total)))])
-            <> fmap (uncurry (Common.settledResult RollReading.NaturalResult)) rolls
-            <> fmap (\(_, _, entry, _) -> either id (\(who, came) -> if numbered then Common.settledResult RollReading.NaturalResult who came else planarRolled who Nothing) entry) pending,
+          (if numbered then foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult sides by came]) face else [planarRolled thrower (Just (Planechase.faceOf (Integer.toNaturalSaturating total)))])
+            <> fmap (uncurry (Common.settledResult RollReading.NaturalResult sides)) rolls
+            <> fmap (\(_, _, entry, _) -> either id (\(who, came) -> if numbered then Common.settledResult RollReading.NaturalResult sides who came else planarRolled who Nothing) entry) pending,
           fmap fst (filter (\(_, stamp) -> Foldable.any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
       -- The offers are begun again only where a throw made at the same time has
