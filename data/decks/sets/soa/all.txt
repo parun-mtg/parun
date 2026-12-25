@@ -1,0 +1,65 @@
+1 Abrade
+1 Ad Nauseam
+1 Akroma's Will
+1 Angel's Grace
+1 Armageddon
+1 Awaken the Woods
+1 Berserk
+1 Big Score
+1 Bitter Triumph
+1 Brain Freeze
+1 Bring to Light
+1 Brotherhood's End
+1 Bulk Up
+1 Burst Lightning
+1 Crackle with Power
+1 Crop Rotation
+1 Culling Ritual
+1 Culling the Weak
+1 Cyclonic Rift
+1 Daze
+1 Deduce
+1 Deflecting Palm
+1 Disdainful Stroke
+1 Dismember
+1 Duty Beyond Death
+1 Empty the Warrens
+1 Expressive Iteration
+1 Feed the Swarm
+1 Flusterstorm
+1 Force of Will
+1 Fracture
+1 Giant Growth
+1 Glimpse of Nature
+1 Helping Hand
+1 Hop to It
+1 Jeska's Will
+1 Knockout Maneuver
+1 Living End
+1 Locust Spray
+1 Monstrous Rage
+1 Pick Your Poison
+1 Pongify
+1 Preordain
+1 Prismatic Ending
+1 Pyretic Ritual
+1 Repel Calamity
+1 Reprieve
+1 Requisition Raid
+1 Return the Favor
+1 Return to the Ranks
+1 Royal Treatment
+1 Shamanic Revelation
+1 Shared Roots
+1 Sheoldred's Edict
+1 Sleight of Hand
+1 Smallpox
+1 Spell Pierce
+1 Stargaze
+1 Stock Up
+1 Subterranean Tremors
+1 Triumph of the Hordes
+1 Vampiric Tutor
+1 Veil of Summer
+1 Winds of Abandon
+1 Zombify

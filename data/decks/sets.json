@@ -135,6 +135,10 @@
     "name": "Battle Royale Box Set",
     "releaseDate": "1999-11-12"
   },
+  "BRC": {
+    "name": "The Brothers' War Commander",
+    "releaseDate": "2022-11-18"
+  },
   "BRO": {
     "name": "The Brothers' War",
     "releaseDate": "2022-11-18"
@@ -327,6 +331,10 @@
     "name": "From the Vault: Dragons",
     "releaseDate": "2008-08-29"
   },
+  "DRC": {
+    "name": "Aetherdrift Commander",
+    "releaseDate": "2025-02-14"
+  },
   "DRK": {
     "name": "The Dark",
     "releaseDate": "1994-08-01"
@@ -411,6 +419,10 @@
     "name": "Zendikar Expeditions",
     "releaseDate": "2015-10-02"
   },
+  "FCA": {
+    "name": "Final Fantasy: Through the Ages",
+    "releaseDate": "2025-06-13"
+  },
   "FDC": {
     "name": "Foundations Commander",
     "releaseDate": "2024-11-15"
@@ -450,6 +462,10 @@
   "G17": {
     "name": "2017 Gift Pack",
     "releaseDate": "2017-10-20"
+  },
+  "G18": {
+    "name": "M19 Gift Pack",
+    "releaseDate": "2018-11-16"
   },
   "GK1": {
     "name": "GRN Guild Kit",
@@ -546,6 +562,10 @@
   "ITP": {
     "name": "Introductory Two-Player Set",
     "releaseDate": "1996-12-31"
+  },
+  "J25": {
+    "name": "Foundations Jumpstart",
+    "releaseDate": "2024-11-15"
   },
   "JOU": {
     "name": "Journey into Nyx",
@@ -707,6 +727,10 @@
     "name": "Mercadian Masques",
     "releaseDate": "1999-10-04"
   },
+  "MOC": {
+    "name": "March of the Machine Commander",
+    "releaseDate": "2023-04-21"
+  },
   "MOM": {
     "name": "March of the Machine",
     "releaseDate": "2023-04-21"
@@ -730,6 +754,10 @@
   "MSH": {
     "name": "Marvel Super Heroes",
     "releaseDate": "2026-06-26"
+  },
+  "MUL": {
+    "name": "Multiverse Legends",
+    "releaseDate": "2023-04-21"
   },
   "NEM": {
     "name": "Nemesis",
@@ -766,6 +794,10 @@
   "OM1": {
     "name": "Through the Omenpaths",
     "releaseDate": "2025-09-23"
+  },
+  "ONC": {
+    "name": "Phyrexia: All Will Be One Commander",
+    "releaseDate": "2023-02-10"
   },
   "ONE": {
     "name": "Phyrexia: All Will Be One",
@@ -871,6 +903,10 @@
     "name": "Vanguard Series",
     "releaseDate": "1997-05-01"
   },
+  "PZA": {
+    "name": "Teenage Mutant Ninja Turtles Source Material",
+    "releaseDate": "2026-03-06"
+  },
   "Q01": {
     "name": "Challenger Decks 2018",
     "releaseDate": "2018-04-06"
@@ -971,6 +1007,10 @@
     "name": "Streets of New Capenna",
     "releaseDate": "2022-04-29"
   },
+  "SOA": {
+    "name": "Secrets of Strixhaven Mystical Archive",
+    "releaseDate": "2026-04-24"
+  },
   "SOC": {
     "name": "Secrets of Strixhaven Commander",
     "releaseDate": "2026-04-24"
@@ -1026,6 +1066,10 @@
   "TD2": {
     "name": "Duel Decks: Mirrodin Pure vs. New Phyrexia",
     "releaseDate": "2011-05-14"
+  },
+  "TDC": {
+    "name": "Tarkir: Dragonstorm Commander",
+    "releaseDate": "2025-04-11"
   },
   "TDM": {
     "name": "Tarkir: Dragonstorm",
@@ -1187,8 +1231,16 @@
     "name": "Doctor Who",
     "releaseDate": "2023-10-13"
   },
+  "WOC": {
+    "name": "Wilds of Eldraine Commander",
+    "releaseDate": "2023-09-08"
+  },
   "WOE": {
     "name": "Wilds of Eldraine",
+    "releaseDate": "2023-09-08"
+  },
+  "WOT": {
+    "name": "Wilds of Eldraine: Enchanting Tales",
     "releaseDate": "2023-09-08"
   },
   "WTH": {

@@ -21,6 +21,7 @@ import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.Copyability as Copyability
@@ -103,8 +104,16 @@ tokens =
         artifact Subtype.Junk [sorcery (ability 0 sacrificed [[exileTop, playExiled]])],
         artifact Subtype.Lander [ability 2 sacrificed [[fetch]]],
         artifact Subtype.Mutagen [sorcery (targeting Nothing (ability 1 sacrificed [[grow]]))],
-        named CardType.Artifact Subtype.Vibranium [Keyword.Indestructible] [ability 0 [CostComponent.TapThis] [[notForSpells]]]
+        named CardType.Artifact Subtype.Vibranium [Keyword.Indestructible] [ability 0 [CostComponent.TapThis] [[notForSpells]]],
+        (Text.pack "Walker", walker)
       ]
+
+-- | CR 111.10d's Walker.
+walker :: Card.Card
+walker =
+  let line = TypeLine.MkTypeLine {TypeLine.supertypes = Set.empty, TypeLine.types = Set.singleton CardType.Creature, TypeLine.subtypes = [Subtype.Zombie]}
+      name = CardName.MkCardName (Text.pack "Walker")
+   in card Layout.Normal (Face.bare name Nothing Nothing (Set.singleton Color.Black) line (Just (Power.MkPower (Quantity.Literal 2))) (Just (Toughness.MkToughness (Quantity.Literal 2))) Map.empty :| [])
 
 -- | What investigating creates (CR 701.16a, CR 111.10f).
 clue :: Card.Card
