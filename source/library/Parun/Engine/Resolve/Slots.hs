@@ -4368,6 +4368,7 @@ workedOutSlots effect = case effect of
 payGateSlots :: PayGate.PayGate -> Map.Map SlotName.SlotName SlotArity.SlotArity
 payGateSlots gate =
   let costSlots = Functor.getConst . Children.costChildren Children.costLeaves {Children.costSlot = \slot -> Functor.Const [slot]}
+      costPlayers = Functor.getConst . Children.costChildren Children.costLeaves {Children.costPlayer = \ref -> Functor.Const [ref]}
       costFilters = Functor.getConst . Children.costChildren Children.costLeaves {Children.costFilter = \criterion -> Functor.Const [criterion]}
    in joinSlots
         [ playerRefSlots (PayGate.payer gate),
@@ -4375,6 +4376,8 @@ payGateSlots gate =
           joinSlots (fmap quantitySlots (foldMap Children.gateXQuantities (PayGate.x gate))),
           maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
           joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
+          -- Tresserhorn's Lord, Returned's "have target opponent draw".
+          joinSlots (fmap playerRefSlots (foldMap costPlayers (CostChoice.unwrap (PayGate.cost gate)))),
           -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a
           -- Filter.IsBound at Binding.became.
           joinSlots (fmap filterSlotsOf (foldMap costFilters (CostChoice.unwrap (PayGate.cost gate))))

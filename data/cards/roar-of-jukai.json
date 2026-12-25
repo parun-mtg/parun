@@ -14,7 +14,10 @@
                       "type": "GainLife",
                       "value": 5
                     },
-                    "players": "Opponent",
+                    "players": {
+                      "type": "Relative",
+                      "value": "Opponent"
+                    },
                     "quantifier": "AnyMember"
                   }
                 }
