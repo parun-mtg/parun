@@ -265,6 +265,7 @@ playerCounter kind = case kind of
   PlayerCounterKind.Rad -> Just "radiation"
   PlayerCounterKind.Ticket -> Just "ticket"
   PlayerCounterKind.Point -> Nothing
+  PlayerCounterKind.Contract -> Nothing
 
 -- | The protocol's name for an object's counter.
 counter :: CounterKind.CounterKind Keyword.Keyword -> Text.Text

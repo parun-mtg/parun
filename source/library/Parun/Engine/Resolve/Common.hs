@@ -1300,7 +1300,7 @@ attachTogether moves = do
 data Members
   = -- | CR 400.7: those still in the game, for an instruction acting on its pick.
     Present
-  | -- | CR 608.2h: every one, a departed member by last known information, for an instruction only reading its pick.
+  | -- | CR 608.2h: every one, a departed member by last known information, for an instruction only reading its pick; a sweep's are also what a departed player it names controlled (CR 800.4i).
     LastKnown
   | -- | CR 608.2d: those still in the game, a pick offered only those the predicate says the instruction can act on, both read off the board given.
     Possible (Game.Type.Game GameState.GameState) (ObjectId.ObjectId -> GameState.GameState -> Bool)
@@ -1509,7 +1509,10 @@ askingObjects offered forKind resolving source controller legal chosen ref =
         -- which it is: one answered [] by objectRefObjects but falling through here
         -- would name nothing.
         ObjectRef.InSlot _ -> findable
-        ObjectRef.EachMatching _ -> swept
+        ObjectRef.EachMatching filter_ -> case offered of
+          LastKnown -> fmap (<>) swept <*> State.gets (\gs -> Slots.departedMatching legal resolving controller source gs filter_)
+          Present -> swept
+          Possible _ _ -> swept
         ObjectRef.EachCardInGraveyard _ -> swept
         ObjectRef.EachCardInYourHand -> swept
         ObjectRef.EachCardInHiddenZone _ -> swept

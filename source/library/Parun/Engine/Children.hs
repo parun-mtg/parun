@@ -2128,7 +2128,7 @@ triggerConditionChildren c condition = case condition of
           ControlSubject.Bound slot_ -> fmap (rebuild . ControlSubject.Bound) (triggerSlot c slot_)
           ControlSubject.Matching acts -> fmap (rebuild . ControlSubject.Matching) (playerActsOnChildren c acts)
   TriggerCondition.RoomEntered _ -> pure condition
-  TriggerCondition.PlayerLosesGame _ -> pure condition
+  TriggerCondition.PlayerLosesGame loser -> fmap TriggerCondition.PlayerLosesGame (triggerPlayer c loser)
   TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from filter_ thisWay) -> fmap (\renamed -> TriggerCondition.PlayerPlaysLand (PlaysLand.MkPlaysLand who from renamed thisWay)) (triggerFilter c filter_)
   TriggerCondition.PlayerManifestsDread _ -> pure condition
   TriggerCondition.PlayerFacesDilemma _ -> pure condition

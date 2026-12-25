@@ -3472,6 +3472,18 @@ chosenCandidates legal resolving controller source gs choice =
         [pid] -> Foldable.concatMap (\x -> inZoneOf x pid) (Set.toList (ChosenPermanents.ownZones choice))
         _ -> []
 
+-- CR 800.4i: the permanents a departed player the Filter names controlled just
+-- before leaving, matched as they were then, for an instruction that only reads
+-- them -- Miss Highwater's "each artifact and creature they controlled". By the
+-- ids they had: one its controller only borrowed may be live under its owner,
+-- the rest are last known information (CR 608.2h).
+-- docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md.
+departedMatching :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+departedMatching legal resolving controller source gs filter_ =
+  let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      held = Count.departedHoldings (effectViewOf resolving source legal gs) context gs Zone.Battlefield
+   in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
+
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into CR
 -- 608.2f's APNAP order. ObjectRef.EachMatching's whole answer, and the
 -- battlefield CANDIDATES chosenCandidates offers -- shared so a card cannot find
