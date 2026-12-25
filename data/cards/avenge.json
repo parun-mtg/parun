@@ -16,8 +16,14 @@
               "measured": {
                 "type": "AttackersInTheirLastTurn",
                 "value": {
-                  "type": "Relative",
-                  "value": "You"
+                  "attacked": {
+                    "type": "Relative",
+                    "value": "You"
+                  },
+                  "attackers": {
+                    "type": "Relative",
+                    "value": "AnyPlayer"
+                  }
                 }
               },
               "threshold": {

@@ -782,8 +782,8 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
       Quantity.codec
       (Quantity.AttackersDeclaredThisTurn (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))))
       " {\"type\":\"AttackersDeclaredThisTurn\",\"value\":{\"type\":\"InSlot\",\"value\":\"target\"}} "
-  -- Giant Turtle's and Shape of the Wiitigo's windowed reads, and Avenge's
-  -- last-turn read, a PlayerRef alone.
+  -- Giant Turtle's and Shape of the Wiitigo's windowed reads, and O-Kagachi,
+  -- Vengeful Kami's last-turn read of one player.
   Spec.it s "DeclaredDuring and AttackersInTheirLastTurn" $ do
     CommonSpec.assertCodec
       s
@@ -798,8 +798,8 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.AttackersInTheirLastTurn (PlayerRef.Relative PlayerRelation.You))
-      " {\"type\":\"AttackersInTheirLastTurn\",\"value\":{\"type\":\"Relative\",\"value\":\"You\"}} "
+      (Quantity.AttackersInTheirLastTurn (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))) (PlayerRef.Relative PlayerRelation.You))
+      " {\"type\":\"AttackersInTheirLastTurn\",\"value\":{\"attackers\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"attacked\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
   -- CR 701.9a: any discard this turn omits the way, the filter and the turn.
   -- Asmoranomardicadaistinaculdacar's is the Relative arm; the InSlot arm
   -- beside it is the one a recursive decoder could lose a payload through, as

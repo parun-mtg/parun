@@ -4531,7 +4531,7 @@ quantityKindFilters quantity = case quantity of
   Quantity.Type.AttackersDeclaredThisTurn _ -> []
   Quantity.Type.AttackersDeclaredThisCombat -> []
   Quantity.Type.DeclaredDuring {} -> []
-  Quantity.Type.AttackersInTheirLastTurn _ -> []
+  Quantity.Type.AttackersInTheirLastTurn _ _ -> []
   Quantity.Type.Tallied _ _ -> []
   Quantity.Type.LifeChanged _ -> []
   Quantity.Type.PlayersDealtDamage _ -> []
