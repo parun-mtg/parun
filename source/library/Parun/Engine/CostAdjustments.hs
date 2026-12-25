@@ -93,11 +93,8 @@ costGenericOf symbol = case symbol of
   -- announces it at the cast.
   ManaSymbol.Variable -> 0
   -- A confined X is laid on after every reduction (Cost.confineX), so
-  -- none reaches it; here and below it is left untouched.
-  --
-  -- Unprinted: assist (CR 702.132a) beside a confined X, which would let the
-  -- chosen player pay it; Parun.CardSpec's "no card has assist and spends only
-  -- some mana on X" keeps it out of card data.
+  -- none reaches it; here and below it is left untouched. CR 702.132a's
+  -- helper may pay it, which Cost.genericMana counts for itself.
   ManaSymbol.ConfinedX _ -> 0
   -- No amount: Cost.assistable reads it for itself.
   ManaSymbol.Endless _ -> 0

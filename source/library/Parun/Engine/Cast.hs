@@ -956,7 +956,7 @@ payableCountedAtGiven modes window board sources x extra spending narrowing (MkP
       askWith adjustments aiming =
         let totalled = Cost.plusComponents adjustments substituted
             slots = Binding.withAnnouncedTargets aiming
-            totals m = fmap (assisted . snd) (Cost.resolvedTotals (xConfinement spell oid gs) confinedX adjustments m)
+            totals m = foldMap (assisted . snd) (Cost.resolvedTotals (xConfinement spell oid gs) confinedX adjustments m)
          in Cost.canPaySomeCompletionGiven slots subject spending costClauses sources board pid oid totals (Cost.manaSubstitutions pricedSpell (Cost.Type.components totalled) slots pid oid) totalled priced
       -- The adjustments with nothing aimed at, which are the adjustments under
       -- EVERY aiming unless they read the targets (readsTargets below), so the
@@ -1686,12 +1686,12 @@ stampCastCostChanges changes sid gs =
     }
 
 -- What stampCastGrants writes: the granted keyword that allowed the cast (CR
--- 400.7g), then each keyword the one-shot rows the cast spends give the spell
--- (CR 611.2f), in the rows' order, then `held`, the keywords the exile
+-- 400.7g), then `rows`, each keyword a player effect gives the spell as it is
+-- cast (CR 611.2f, PlayerEffect.spellKeywords), then `held`, the keywords the exile
 -- permission it is cast under gives it (CR 400.7h, 613.1f;
 -- ExilePlayPermission.keywords).
-castGrantsOf :: [Keyword.Type.Keyword] -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> [ActivePlayerEffect.ActivePlayerEffect] -> GameState.GameState -> [Keyword.Type.Keyword]
-castGrantsOf held castFor sid spent gs = Maybe.maybeToList (grantedCastKeyword castFor sid gs) <> PlayerEffect.spellKeywordsOf spent <> held
+castGrantsOf :: [Keyword.Type.Keyword] -> Maybe Keyword.Type.Keyword -> ObjectId.ObjectId -> [Keyword.Type.Keyword] -> GameState.GameState -> [Keyword.Type.Keyword]
+castGrantsOf held castFor sid rows gs = Maybe.maybeToList (grantedCastKeyword castFor sid gs) <> rows <> held
 
 -- CR 400.7g's premise, asked of the keyword CR 601.2b's announcement settled on:
 -- does it ALLOW the card to be cast, and was it GRANTED rather than printed?
@@ -1856,7 +1856,7 @@ proposedUnder held pid oid castAs gs =
       -- CR 611.2f's keywords join it for CR 601.2h's sake: a spell the next
       -- spell's convoke makes payable is a castable one; and CR 400.7h's a
       -- permission gives, for CR 601.2f's: undaunted lowers the total.
-      stampCastGrants (castGrantsOf held castFor oid (PlayerEffect.spentByCast pid oid usingGs) usingGs) oid usingGs
+      stampCastGrants (castGrantsOf held castFor oid (PlayerEffect.spellKeywords pid oid usingGs) usingGs) oid usingGs
 
 -- CR 601.3a asked of ONE candidate, through the board rule 702.103d says to judge
 -- it on: Aether Storm's "creature spells can't be cast" stops Nyxborn Rollicker's
@@ -3848,6 +3848,9 @@ castSpellWith perform timed offered bare obligation offerAdmits applied widened 
           -- candidate's own board, by CR 702.103d: Savage Summoning's next creature
           -- spell is not a bestowed Aura spell.
           spent castAs = PlayerEffect.spentByCast pid oid (proposedFor pid oid castAs proposed)
+          -- CR 611.2f: the keywords player effects give the spell, asked of the
+          -- same state for the same reasons.
+          rowKeywords castAs = PlayerEffect.spellKeywords pid oid (proposedFor pid oid castAs proposed)
           -- CR 601.3: the permissions this cast can be made under, asked of the
           -- same PROPOSED state and for `spent`'s reason -- the ones the gate
           -- offered the cast under are the ones castProposed chooses among, and
@@ -3940,7 +3943,7 @@ castSpellWith perform timed offered bare obligation offerAdmits applied widened 
                       || (timed && flashRefusedAt pid oid name candidate lapsed manaValue board)
           -- CR 601.2: from here to CR 601.2i the spell is being cast
           -- (Event.casting).
-          Event.casting obligation pid sid (castProposed perform bare widened pid oid sid face castFrom preparedFor keywordsBefore candidates spent permissions (riders sid) (candidateAllowed pid oid proposed) (\x -> wayAdmits x pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
+          Event.casting obligation pid sid (castProposed perform bare widened pid oid sid face castFrom preparedFor keywordsBefore candidates spent rowKeywords permissions (riders sid) (candidateAllowed pid oid proposed) (\x -> wayAdmits x pid oid proposed) refusedAt (aimedWindow (not timed || timingOk proposedRows proposedHere pid oid name proposed) oid proposed) ownHeld before)
 
 -- CR 305.2a / 305.3: whether `pid` may play a land at all now -- it is their
 -- turn, and the lands they have played this turn fall short of the lands they
@@ -4609,7 +4612,7 @@ armCastUnder caster sid name gs = case Projection.declaredDelayedAbility sid nam
 -- row then follows the spell onto the permanent it becomes
 -- (Parun.Engine.Event.Carry.reenter). data/scenarios/cast-permission's Savage
 -- Summoning scenarios prove both riders.
--- Theorist's Proxy spends PlayerEffect.NextSpell instead, a marker with no
+-- Theorist's Proxy spends PlayerEffect.SpellsYouCast instead, a marker with no
 -- effect of its own; its cast-permission scenario proves the binding.
 --
 -- The cast road only: a land play spends a grant (spentByLandPlay) but is no
@@ -5048,6 +5051,9 @@ textChangedSpell oid gs face = case Projection.textChangesAffecting oid gs of
 -- for the same reason and spent beside the CR 601.2i event for `spent`'s: that
 -- rule's own words are "at the time the spell becomes cast".
 --
+-- `rowKeywords` are the keywords player effects give the spell cast for one (CR
+-- 611.2f), asked there too.
+--
 -- `permissions` are the CR 601.3 permissions a cast for a candidate's keyword can
 -- be made under (candidateWays), asked of the pre-move state for `spent`'s reason;
 -- the one chosen spends its budget
@@ -5058,8 +5064,8 @@ textChangedSpell oid gs face = case Projection.textChangesAffecting oid gs of
 -- alternative cost (underAlternative) is judged by once laid over a candidate;
 -- `admits` is wayAdmits there, which a way is judged by for that cost, and
 -- `windowAt` aimedWindow there.
-castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> Maybe Zone.Zone -> Maybe ObjectId.ObjectId -> Set.Set Keyword.Type.Keyword -> [CandidateCost.CandidateCost] -> (CastAs.CastAs -> [ActivePlayerEffect.ActivePlayerEffect]) -> (CastAs.CastAs -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]) -> (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> [ContinuousEffect.ContinuousEffect Card.Type.Card]) -> (CandidateCost.CandidateCost -> Bool) -> (Maybe Natural.Type.Natural -> CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool -> Natural.Type.Natural -> Integer -> Bool) -> (CandidateCost.CandidateCost -> Maybe Condition.Type.Condition) -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> Game.Type.Game ()
-castProposed perform bare offerSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent permissions riders allowed admits refusedAt windowAt ownHeld before = do
+castProposed :: ManaAbilityPerformer.ManaAbilityPerformer -> Bool -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> Face.Face Card.Type.Card -> Maybe Zone.Zone -> Maybe ObjectId.ObjectId -> Set.Set Keyword.Type.Keyword -> [CandidateCost.CandidateCost] -> (CastAs.CastAs -> [ActivePlayerEffect.ActivePlayerEffect]) -> (CastAs.CastAs -> [Keyword.Type.Keyword]) -> (CastAs.CastAs -> Maybe [Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone)]) -> (Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> [ContinuousEffect.ContinuousEffect Card.Type.Card]) -> (CandidateCost.CandidateCost -> Bool) -> (Maybe Natural.Type.Natural -> CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool) -> (CandidateCost.CandidateCost -> Maybe (ObjectId.ObjectId, CastFromZone.CastFromZone) -> Bool -> Natural.Type.Natural -> Integer -> Bool) -> (CandidateCost.CandidateCost -> Maybe Condition.Type.Condition) -> Maybe ExilePlayPermission.ExilePlayPermission -> GameState.GameState -> Game.Type.Game ()
+castProposed perform bare offerSpending pid oid sid printedFace castFrom preparedFor keywordsBefore candidateCosts spent rowKeywords permissions riders allowed admits refusedAt windowAt ownHeld before = do
   -- CR 118.14: until the announcement settles which permission the cast is made
   -- under (permissionUsed below), every question asks about SOME permission.
   let baseSpending = widerSpending offerSpending (maybe ManaSpending.AsProduced ExilePlayPermission.spending ownHeld)
@@ -5692,14 +5698,14 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
               -- a graveyard", and that question is asked of the spell as it is
               -- paid for.
               --
-              -- CR 611.2f / 601.2a: so do the keywords the rows this cast
-              -- spends give it, which apply from the move on; the payment
+              -- CR 611.2f / 601.2a: so do the keywords player effects give
+              -- it as it is cast, which apply from the move on; the payment
               -- below reads convoke off it, and CR 601.2i's event cascade.
               gsChosen <- State.get
               --
               -- CR 400.7h / 613.1f: and so do the keywords the card's own exile
               -- permission gives the spell, where the cast is made under it.
-              State.modify' (stampCastGrants (castGrantsOf (if usedHeld then held else []) castFor sid (spent castAs) gsChosen) sid)
+              State.modify' (stampCastGrants (castGrantsOf (if usedHeld then held else []) castFor sid (rowKeywords castAs) gsChosen) sid)
               Monad.unless usedHeld (State.modify' (stampCastCostChanges [] sid))
               -- CR 400.7h: and the rest of the effect that allowed the cast now
               -- names the spell rather than the card. The scenario
@@ -5919,10 +5925,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                   -- a Phyrexian symbol offered without the added "Sacrifice a
                   -- Swamp" in view would be offered against a board that has one
                   -- Swamp too many. CR 702.132a's assisting player likewise
-                  -- (Cost.assistable), which payableCost counts. A fence, not a
-                  -- proof: no printing states assist beside a hybrid or
-                  -- Phyrexian symbol (Scryfall keyword:assist, 2026-09-23), so
-                  -- no announcement here has a choice it could change.
+                  -- (Cost.assistable), which payableCost counts: the scenario
+                  -- yume-chronicler-of-valor-offers-both-halves-of-a-hybrid-symbol-a-helper-makes-payable
+                  -- proves it.
                   --
                   -- No targets yet, so an adjustment reading them
                   -- (Cost.readsTargets) is totalled under every aiming CR
@@ -5954,7 +5959,7 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                       routeTotals mana = Foldable.concatMap (\g -> fmap snd (Cost.resolvedTotals confinement (Maybe.fromMaybe 0 mAmount) g mana)) aimedGathers
                   let totalledCost = Cost.plusComponents gathered announcedAtX
                       assistedTotal = Cost.assistable announcedSpell (PaymentSubject.Casting sid chosenNarrowing) pid sid announcedBoard
-                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (fmap assistedTotal . routeTotals)) totalledCost
+                  (announcedCost, announcedSpending, phyrexianLifePaid) <- Cost.announce (PaymentSubject.Casting sid chosenNarrowing) chosenSpending pid sid (Cost.substitutedManas (Cost.manaSubstitutions announcedSpell (Cost.Type.components totalledCost) Map.empty pid sid (Cost.asItStands announcedBoard)) (foldMap assistedTotal . routeTotals)) totalledCost
                   -- CR 400.7d's cost record, stamped on the SPELL and carried
                   -- onto the permanent it becomes by
                   -- Parun.Engine.Event.Core.changeZoneAttaching, `Object.paidCosts`'s
@@ -6404,6 +6409,9 @@ castProposed perform bare offerSpending pid oid sid printedFace castFrom prepare
                               -- finished being cast" anyway. The board it samples
                               -- is `pricedGs`, taken before CR 601.2g/h's payment.
                               Event.becameTarget pricedGs sid StackObjectKind.Spell pid Nothing (Target.playerChose slots chosen) chosen
+                              -- A FENCE: no spell in the pool aims at random as it
+                              -- is cast.
+                              Event.selectedAtRandom pricedGs (Target.drewTargets slots seats chosen)
                               -- CR 700.13: and casting it may be a crime.
                               Event.committedCrime pricedGs sid pid chosen
                               -- CR 406.4: a target drawn out of a face-down

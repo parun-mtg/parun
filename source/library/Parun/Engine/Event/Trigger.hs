@@ -1331,7 +1331,10 @@ batchScoped matches condition = case condition of
   -- batch reading of Feywild Trickster's "one or more dice": one Effect.RollDie's
   -- throw records exactly one roll however many dice CR 706.1's count threw. A
   -- reroll (CR 706.2b) records another, but it is a separate, later roll, so a
-  -- batch reading would fire for it too.
+  -- batch reading would fire for it too. Chira, All In's coins, random discards,
+  -- targets and modes are recorded so, and an instruction doing two of them is
+  -- two occurrences
+  -- (docs/decisions/how-often-chira-triggers-for-one-instruction-doing-two-of-the-things-it-names.md).
   TriggerCondition.PlayerActs _ -> False
   TriggerCondition.PlayerLosesGame _ -> False
   TriggerCondition.PlacesSticker _ -> False

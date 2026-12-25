@@ -307,6 +307,12 @@ recurring =
 another :: Grammar Noun.Conjunct
 another = Noun.filtered (Grammar.before (Reference.self <> " or another ") (Noun.phrase Noun.Permanent Oracle.Filter.Singular))
 
+-- | "~ or equipped creature", the source or what it is attached to.
+hosting :: Grammar Noun.Conjunct
+hosting =
+  let either' = Filter.Or [Filter.IsSource, Filter.HasAttached Filter.IsSource]
+   in Grammar.partial (const (Just either')) (\f -> Monad.guard (f == either') *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) (Grammar.before (Reference.self <> " or ") Reference.host)
+
 -- | An event befalling a permanent of a description, which "it" names after it.
 permanent :: SlotName.SlotName -> String -> (Noun.Conjunct -> TriggerCondition.TriggerCondition) -> (TriggerCondition.TriggerCondition -> Maybe Noun.Conjunct) -> Grammar TriggerCondition.TriggerCondition
 permanent slot verb make match =
@@ -320,7 +326,7 @@ permanent slot verb make match =
           another
    in Reference.noting (\c s -> s {Scope.called = foldMap nounsOf (match c), Scope.kindred = filter (not . Foldable.null . nounsOf) (foldMap Noun.conjuncts (match c)), Scope.whom = theirs (foldMap Noun.conjuncts (match c))})
         . about [slot]
-        $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included]) (" " <> verb))
+        $ Grammar.embed make match (Grammar.after (Grammar.choice [Cost.articled Noun.Permanent, included, hosting]) (" " <> verb))
 
 -- | An event in an amount, which "that much" is after it.
 amounting :: Grammar a -> Grammar a

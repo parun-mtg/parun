@@ -883,6 +883,7 @@ costVisitors asking =
     { Children.costFilter = Const.Const . filterNames asking,
       Children.costCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
       Children.costSlot = Const.Const . slotNames asking,
+      Children.costPlayer = Const.Const . playerRefNames asking,
       -- A colour or creature type names no object and reads no history.
       Children.costColor = const (Const.Const mempty),
       Children.costSubtype = const (Const.Const mempty),
@@ -1326,6 +1327,7 @@ objectRefNames asking ref =
         ObjectRef.ChosenPermanents chosen -> chosenPermanentsNames asking chosen
         ObjectRef.EachCardInExiledPile pile -> exilePile asking <> (if EachCardInExiledPile.departed pile then exileTally asking else mempty) <> nested
         ObjectRef.HostOfBound bound -> hoppedNames asking Hop.Host (HostOfBound.slot bound) <> nested
+        ObjectRef.Specific oids -> foldMap (\oid -> names asking (== oid)) oids
         _ -> nested
 
 operandNames :: (Monoid r) => Asking r -> Operand.Operand -> r

@@ -1,0 +1,227 @@
+{
+ "description": "CR 701.23, 608.2h: each player may search for as many basic lands as nonbasic lands destroyed that they controlled",
+ "note": "Bob loses two nonbasic lands and finds two; carol loses one and declines; alice keeps her basic Mountain and loses nothing.",
+ "board": {
+  "active": "alice",
+  "step": "PrecombatMain",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [],
+    "hand": [
+     {
+      "card": "From the Ashes",
+      "label": "spell"
+     }
+    ],
+    "manaPool": "RRRR"
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Forest"
+     },
+     {
+      "card": "Plains"
+     },
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Shock"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Adarkar Wastes"
+     },
+     {
+      "card": "Karplusan Forest"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "library": [
+     {
+      "card": "Swamp"
+     },
+     {
+      "card": "Shock"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Underground River"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Cast": {
+     "object": "$spell"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "carol",
+   "do": "Pass"
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseOptional",
+     "with": "Exercises"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "carol",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseOptional",
+     "with": "Declines"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "bob",
+   "do": {
+    "Answer": {
+     "prompt": "Search",
+     "with": [
+      "Forest",
+      "Plains"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "Shuffle",
+     "with": [
+      "Swamp",
+      "Shock"
+     ]
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Forest",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Plains",
+     "count": 1,
+     "player": "bob",
+     "zone": "Battlefield"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Adarkar Wastes",
+     "count": 1,
+     "player": "bob",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Underground River",
+     "count": 1,
+     "player": "carol",
+     "zone": "Graveyard"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "PrecombatMain",
+   "player": "alice",
+   "check": {
+    "Count": {
+     "card": "Swamp",
+     "count": 0,
+     "player": "carol",
+     "zone": "Battlefield"
+    }
+   }
+  }
+ ]
+}

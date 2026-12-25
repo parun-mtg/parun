@@ -156,6 +156,8 @@ import qualified Parun.Types.ComputedLife as ComputedLife
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -1415,7 +1417,7 @@ effectChildren c effect = case effect of
   Effect.Create (Create.MkCreate quantity card riders named creator linked investigate die lenders individually also) ->
     fmap Effect.Create (Create.MkCreate <$> onQuantity c quantity <*> onCard c card <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> onPlayer c creator <*> pure linked <*> pure investigate <*> traverse (\shown -> fmap (\r -> shown {ShownDie.result = r}) (onQuantity c (ShownDie.result shown))) die <*> traverse (onObjectRef c) lenders <*> pure individually <*> traverse (createPartChildren c) also)
   Effect.Conjure (Conjure.MkConjure quantity cards selection drafted destination named conjurer) ->
-    fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> pure destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
+    fmap Effect.Conjure (Conjure.MkConjure <$> onQuantity c quantity <*> conjureCardsChildren c cards <*> pure selection <*> pure drafted <*> conjureDestinationChildren c destination <*> traverse (onSlot c) named <*> onPlayer c conjurer)
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders named exceptions creator linked linkExiled) ->
     fmap Effect.CreateCopy (CreateCopy.MkCreateCopy <$> onQuantity c quantity <*> copyOriginalChildren c original <*> onEntryRiders c riders <*> traverse (onSlot c) named <*> traverse (onCopyException c (onQuantity c)) exceptions <*> onPlayer c creator <*> pure linked <*> traverse (onSlot c) linkExiled)
   Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original subject duration exceptions newTargets) ->
@@ -1499,8 +1501,8 @@ effectChildren c effect = case effect of
     fmap Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong <$> onRemovalCount c count <*> onObjectRef c from <*> onWhichCounters c kind <*> traverse (onSlot c) tally)
   Effect.MoveCounters (MoveCounters.MkMoveCounters from kinds named to) ->
     fmap Effect.MoveCounters (MoveCounters.MkMoveCounters <$> onObjectRef c from <*> onMovedKinds c kinds <*> traverse (onSlot c) named <*> onObjectRef c to)
-  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from kind ref) ->
-    fmap Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom <$> onSlot c from <*> traverse (onCounterKind c) kind <*> onObjectRef c ref)
+  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from kind ref putter) ->
+    fmap Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom <$> onSlot c from <*> traverse (onCounterKind c) kind <*> onObjectRef c ref <*> traverse (onPlayer c) putter)
   Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds onlyLacking ref tally) ->
     let from = case among of
           CounterKindsFrom.KindsOn objects -> CounterKindsFrom.KindsOn <$> onObjectRef c objects
@@ -1809,6 +1811,16 @@ conjureCardsChildren c cards = case cards of
   ConjureCards.Written written -> fmap ConjureCards.Written (traverse (onConjured c) written)
   ConjureCards.Duplicate ref -> fmap ConjureCards.Duplicate (onObjectRef c ref)
   ConjureCards.Reference from -> fmap ConjureCards.Reference (fromReferenceChildren c from)
+
+-- | Where a conjure puts its card: the host it enters attached to (CR 303.4i),
+-- by the slot visit.
+conjureDestinationChildren :: (Applicative f) => EffectChildren card ability f -> ConjureDestination.ConjureDestination -> f ConjureDestination.ConjureDestination
+conjureDestinationChildren c destination = case destination of
+  ConjureDestination.Hand -> pure destination
+  ConjureDestination.Library _ -> pure destination
+  ConjureDestination.Graveyard -> pure destination
+  ConjureDestination.Exile -> pure destination
+  ConjureDestination.Battlefield (ConjureEntry.MkConjureEntry tapped attacking host) -> fmap (ConjureDestination.Battlefield . ConjureEntry.MkConjureEntry tapped attacking) (traverse (onSlot c) host)
 
 -- | A copy's original: the object it is read off, a name, a card the effect
 -- defines, or a reference pick (CR 707.2).
@@ -2429,7 +2441,7 @@ keywordChildren c keyword_ = case keyword_ of
   Keyword.Cleave cost -> fmap Keyword.Cleave (keywordCost c cost)
   Keyword.Training -> pure keyword_
   Keyword.Compleated -> pure keyword_
-  Keyword.Reconfigure cost -> fmap Keyword.Reconfigure (keywordCost c cost)
+  Keyword.Reconfigure costs -> fmap Keyword.Reconfigure (traverse (keywordCost c) costs)
   Keyword.Blitz cost -> fmap Keyword.Blitz (keywordCost c cost)
   Keyword.Casualty _casualty -> pure keyword_
   Keyword.ReadAhead -> keyword_ <$ keywordLooksBack c HistoryRead.Entries
@@ -2512,6 +2524,8 @@ data CostChildren keyword f = MkCostChildren
     -- | The slot an unannounced amount is bound under (CR 107.3a, 601.2b), or
     -- that names the permanent a counter cost is on (CountersOnThis.holder).
     costSlot :: SlotName.SlotName -> f SlotName.SlotName,
+    -- | The players a component has act (PlayersActCost.players).
+    costPlayer :: PlayerRef.PlayerRef -> f PlayerRef.PlayerRef,
     -- | A colour word a component prints: a tally's mana symbols (CR 202.1),
     -- a token's colour (CR 111.3).
     costColor :: Color.Color -> f Color.Color,
@@ -2528,6 +2542,7 @@ costLeaves =
     { costFilter = pure,
       costCounterKind = pure,
       costSlot = pure,
+      costPlayer = pure,
       costColor = pure,
       costSubtype = pure,
       costLooksBack = const (pure ())
@@ -2575,7 +2590,7 @@ costComponentChildren c component = case component of
   CostComponent.Forage foods -> CostComponent.Forage <$> costFilter c foods
   CostComponent.RollDie _ -> pure component
   CostComponent.FlipCoin -> pure component
-  CostComponent.PlayersAct acting -> (\action -> CostComponent.PlayersAct acting {PlayersActCost.action = action}) <$> playerCostActionChildren c (PlayersActCost.action acting)
+  CostComponent.PlayersAct acting -> (\action players -> CostComponent.PlayersAct acting {PlayersActCost.action = action, PlayersActCost.players = players}) <$> playerCostActionChildren c (PlayersActCost.action acting) <*> costPlayer c (PlayersActCost.players acting)
   CostComponent.AddMana _ -> pure component
   CostComponent.GainControl criterion -> CostComponent.GainControl <$> costFilter c criterion
   CostComponent.MoveThisFrom _ -> pure component
@@ -2615,6 +2630,7 @@ costComponentChildren c component = case component of
 playerCostActionChildren :: (Applicative f) => CostChildren keyword f -> PlayerCostAction.PlayerCostAction -> f PlayerCostAction.PlayerCostAction
 playerCostActionChildren c action = case action of
   PlayerCostAction.GainLife _ -> pure action
+  PlayerCostAction.DrawCards _ -> pure action
   PlayerCostAction.CreateToken token ->
     (\colors subtypes -> PlayerCostAction.CreateToken token {VanillaCreatureToken.colors = Set.fromList colors, VanillaCreatureToken.subtypes = subtypes})
       <$> traverse (costColor c) (Set.toList (VanillaCreatureToken.colors token))
@@ -2763,7 +2779,7 @@ playerEffectChildren c effect = case effect of
     fmap PlayerEffect.MayTapForMana (TapForMana.MkTapForMana <$> playerFilter c permanents <*> traverse (playerManaRestriction c) restriction)
   PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition countered counterers) ->
     fmap PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition <$> playerFilter c countered <*> playerFilter c counterers)
-  PlayerEffect.NextSpell filter_ keywords -> PlayerEffect.NextSpell <$> playerFilter c filter_ <*> traverse (playerKeyword c) keywords
+  PlayerEffect.SpellsYouCast filter_ keywords -> PlayerEffect.SpellsYouCast <$> playerFilter c filter_ <*> traverse (playerKeyword c) keywords
   PlayerEffect.AdaptIgnoringCounters filter_ -> PlayerEffect.AdaptIgnoringCounters <$> playerFilter c filter_
   PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction affected kind aimers only stance) ->
     fmap PlayerEffect.RestrictTargeting (TargetRestriction.MkTargetRestriction <$> playerFilter c affected <*> pure kind <*> playerFilter c aimers <*> traverse (playerFilter c) only <*> pure stance)
@@ -4044,6 +4060,8 @@ objectRefChildren c ref = case ref of
         (DamageSources.MkDamageSources <$> fmap (SourceDealtDamage.MkSourceDealtDamage kind) (traverseSet (damageRecipientChildren (refPlayer c) (refFilter c)) recipients) <*> refFilter c by)
   -- CR 400.7j: which object the slot's card became is read off the zone moves.
   ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere bound among reach) -> refLooksBack c HistoryRead.Moves *> fmap ObjectRef.FromAnywhere (FromAnywhere.MkFromAnywhere <$> refSlot c bound <*> traverse (refSlot c) among <*> pure reach)
+  ObjectRef.AtGrant inner -> ObjectRef.AtGrant <$> refNested c inner
+  ObjectRef.Specific _ -> pure ref
   ObjectRef.AllOf refs -> ObjectRef.AllOf <$> traverse (refNested c) refs
 
 -- | A per-quality bound's children: the Filter whose permanents give the

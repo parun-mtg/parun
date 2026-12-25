@@ -590,7 +590,7 @@ valuesUnder key value = case value of
 manaOnlyLosses :: CardSpec.Surveyed -> Int
 manaOnlyLosses = CardSpec.surveyedWalk (Text.pack "LoseAllAbilities") (occurrences (Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec)) (Modification.LoseAllAbilities (Just AbilityKind.ManaAbility))))
 
--- Every PlayerRef.AtGrant a face's encoding carries.
+-- Every PlayerRef.AtGrant and ObjectRef.AtGrant a face's encoding carries.
 atGrants :: CardSpec.Surveyed -> Int
 atGrants = CardSpec.surveyedAtoms (Text.pack "AtGrant")
 
@@ -611,7 +611,7 @@ unbakedAtGrants face =
                 )
           )
       count = jsonAtoms (Text.pack "AtGrant") . Codec.encode (Modification.Codec.codec (GrantedAbility.Codec.codec Card.codec))
-      baked m = count m - count (Common.bakeAtGrant (const (Just (PlayerId.MkPlayerId 1))) m)
+      baked m = count m - count (Common.bakeAtGrant (const (Just (PlayerId.MkPlayerId 1))) (const []) m)
    in atGrants face - Foldable.sum (fmap baked grants)
 
 -- Every encoded BecomesTapState condition watching a OneOrMore untap.
@@ -4621,7 +4621,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Archangel of Strife", 2), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Forsaken", 1), ("Curse of Predation", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Curse of Vengeance", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Tenuous Truce", 1), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
     assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Echoing Assault", 1), ("Namor, Atlantean King", 1), ("Ordruun Mentor", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation naming a sibling in a target slot.
@@ -5574,7 +5574,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ("Effect.RemoveCounters' kind", holds (CardSpec.effectFilters (Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind one (ObjectRef.InSlot slot) Nothing)))),
             ("Effect.RemoveCountersAmong' kind", holds (CardSpec.effectFilters (Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong (RemovalCount.Exactly one) anywhere (WhichCounters.OfKind kind) Nothing)))),
             ("Effect.MoveCounters' kinds", holds (CardSpec.effectFilters (Effect.MoveCounters (MoveCounters.MkMoveCounters anywhere (MovedKinds.Named kind one) Nothing anywhere)))),
-            ("Effect.PutCountersFrom' kind", holds (CardSpec.effectFilters (Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot (Just kind) anywhere)))),
+            ("Effect.PutCountersFrom' kind", holds (CardSpec.effectFilters (Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot (Just kind) anywhere Nothing)))),
             ("Quantity.ObjectCounters' kind", holds (CardSpec.quantityFilters (Quantity.Type.ObjectCounters kind))),
             ("CR 715.2b's threshold", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) CounterHolder.Self (Just 2) CounterGrouping.EachPermanent TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
             ("CR 603.2c's batch placement", holds (CardSpec.triggerConditionFilters (TriggerCondition.CountersChange (CounterTrigger.MkCounterTrigger (Right (WhichCounters.OfKind kind)) (CounterMotion.Put PlayerRelation.AnyPlayer) (CounterHolder.Permanent (Filter.Type.HasCardType CardType.Creature) Nothing) Nothing CounterGrouping.EachBatch TriggerFrequency.EveryTime (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)))))),
@@ -6601,8 +6601,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- (Parun.Codec.Expiry serialises a whole stored condition), so nothing but this
   -- keeps card JSON from naming a seat. The UNBAKED PlayerRef.InSlot beside it is
   -- card data -- Garland, Royal Kidnapper writes it -- and is not swept.
-  -- HolderOfObject is the same baked half for an object slot, and swept beside it.
-  Spec.it s "CR 611.2b no card writes a Specific PlayerRef" $ do
+  -- HolderOfObject is the same baked half for an object slot, and swept beside it,
+  -- as is ObjectRef.Specific, which shares the tag.
+  Spec.it s "CR 611.2b no card writes a Specific PlayerRef or ObjectRef" $ do
     ps <- S.allPrintings s corpus
     let atoms c = Foldable.sum (fmap (\tag -> jsonAtoms (Text.pack tag) (CardSpec.encodeFace c)) ["Specific", "HolderOfObject"])
         offenders = filter (CardSpec.anyFace ((/= 0) . atoms) . Printing.card) ps
@@ -6685,14 +6686,15 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         planted face = face {Face.staticAbilities = fmap (\a -> a {StaticAbility.modifications = fmap restate (StaticAbility.modifications a)}) (Face.staticAbilities face)}
     Spec.assertEqWith s "the real Blood Sun is accepted" (manaOnlyLosses (CardSpec.survey (S.combinedFace sun))) 0
     Spec.assertEqWith s "the restated Blood Sun is seen" (manaOnlyLosses (CardSpec.survey (planted (S.combinedFace sun)))) 1
-  -- Unprinted: a PlayerRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
+  -- Unprinted: a PlayerRef.AtGrant or ObjectRef.AtGrant anywhere Resolve.Common.bakeAtGrant does
   -- not reach -- outside a granted triggered ability's trigger, askers and
-  -- effects, outside a ModifyTarget's or an entry rider's grant, or in a
-  -- token's printed text -- stays unbaked and names nobody.
-  Spec.it s "CR 608.2h no card writes a PlayerRef.AtGrant its grant does not bake" $ do
+  -- effects, outside a ModifyTarget's or an entry rider's grant, in a
+  -- token's printed text, or around a choice (CR 608.2d) -- stays unbaked and
+  -- names nothing.
+  Spec.it s "CR 608.2h no card writes an AtGrant its grant does not bake" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . unbakedAtGrants) . snd) pool)
     Spec.assertEqWith s "every AtGrant is baked as its grant applies" (fmap (S.nameOf . Printing.card) offenders) []
-    -- Not vacuous: both producers' AtGrants are seen and baked.
+    -- Not vacuous: the producers' AtGrants are seen and baked.
     rebuke <- S.printingOf s registry "Hellish Rebuke"
     takklemaggot <- S.printingOf s registry "Takklemaggot"
     Spec.assertEqWith s "Hellish Rebuke's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace rebuke))) 1
@@ -6701,6 +6703,14 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let draw = Effect.Draw (Draw.MkDraw (PlayerRef.AtGrant (PlayerRef.Relative PlayerRelation.You)) (Quantity.Type.Literal 1) Nothing Nothing Nothing Nothing)
         planted = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton draw)}
     Spec.assertEqWith s "an AtGrant outside a grant is seen" (unbakedAtGrants (CardSpec.survey planted)) 1
+    massimo <- S.printingOf s registry "Massimo, the Magician"
+    Spec.assertEqWith s "Massimo's AtGrant is seen" (atGrants (CardSpec.survey (S.combinedFace massimo))) 1
+    let named = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled"))
+        untapping ref = Modification.GainAbility (GrantedAbility.Triggered (Mint.trigger Mint.dealsCombatDamageToAPlayer (Seq.singleton (Effect.Untap (ObjectRef.AtGrant ref)))))
+        bakedIn = unbakedAtGrants . CardSpec.survey . granting
+        granting ref = (S.combinedFace piker) {Face.spell = Mint.oneModeTargeting Map.empty (Seq.singleton (Effect.ModifyTarget (ModifyTarget.MkModifyTarget Duration.Indefinite (untapping ref) named Nothing)))}
+    Spec.assertEqWith s "one around a read is baked" (bakedIn named) 0
+    Spec.assertEqWith s "one around a choice is seen" (bakedIn (ObjectRef.OneAmong CardSelection.ByChoice named)) 1
   -- CR 400.7's baked half of DurationEvent.BoundCardCast: the object a cost
   -- exiled, written by Parun.Engine.Expiry.arm and round-tripped by a total
   -- codec, so nothing but this keeps card JSON from naming it. The unbaked slot

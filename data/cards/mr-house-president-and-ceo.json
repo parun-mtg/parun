@@ -103,7 +103,10 @@
             "type": "PlayerRollsResult",
             "value": {
               "comparison": "AtLeast",
-              "result": 4,
+              "result": {
+                "type": "Stated",
+                "value": 4
+              },
               "roller": "You"
             }
           },

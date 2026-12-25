@@ -491,11 +491,12 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
                             ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (Affected.Matching . Common.liveClass legal resolving controller source gs) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
-                -- CR 608.2h: a granted ability's AtGrant seats are fixed now,
-                -- Hellish Rebuke's caster among them; its scenarios prove it.
+                -- CR 608.2h: a granted ability's AtGrant seats and objects are fixed
+                -- now, Hellish Rebuke's caster and the card Massimo, the Magician
+                -- exiled among them; their scenarios prove it.
                 storeSet g (objs, frozen) = case frozen of
                   Nothing -> g
-                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
+                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) (Slots.objectRefObjects legal resolving controller source gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
                 -- CR 109.5 / 602.1b: a reference to who may activate a granted
                 -- ability, written outside its quotes, is the grant's own text,
                 -- so its "you" is this resolution's controller (Martyrdom's
@@ -1961,7 +1962,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
           fmap
             ( LandedThrow.finishing
                 ( \(results, throwers, thrown) -> do
-                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller throwers thrown)
+                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller sides throwers thrown)
                     pure (roller, results)
                 )
             )
@@ -2134,7 +2135,7 @@ rerollShownDie throwDice runSubgame roller oid = do
     State.modify' (setRerolling (Set.insert oid before))
     (results, throwers, rolled) <- throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0)
     State.modify' (setRerolling before)
-    Monad.unless (Foldable.null rolled) (Common.recordRoll roller throwers rolled)
+    Monad.unless (Foldable.null rolled) (Common.recordRoll roller (ShownDie.sides shown) throwers rolled)
     Foldable.for_ (Maybe.listToMaybe results) $ \result ->
       State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.die = fmap (\d -> d {ShownDie.result = result}) (Object.die o)}) oid (GameState.objects g)})
 
@@ -2158,7 +2159,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
         kinds = Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.sides) (Map.toList rerolled))
     thrown <- Traversable.for (Map.toList kinds) $ \(dieSides, n) -> do
       (results, throwers, rolled) <- throwDice runSubgame controller dieSides n 0 (pure 0)
-      Monad.unless (Foldable.null rolled) (Common.recordRoll controller throwers rolled)
+      Monad.unless (Foldable.null rolled) (Common.recordRoll controller dieSides throwers rolled)
       pure (dieSides, results)
     -- Swapped only once every die is up, in the rule's order.
     let unstore o = o {Object.storedResults = Map.filter (not . Map.null) (Map.adjust (\held -> Map.differenceWith (\have gone -> if have > gone then Just (have - gone) else Nothing) held rerolled) acquisition (Object.storedResults o))}

@@ -2017,6 +2017,8 @@ library
     Parun.Codec.RiderObligationSpec
     Parun.Codec.RollDie
     Parun.Codec.RollDieSpec
+    Parun.Codec.RolledNumber
+    Parun.Codec.RolledNumberSpec
     Parun.Codec.RollEnd
     Parun.Codec.RollEndSpec
     Parun.Codec.RollExtreme
@@ -4105,6 +4107,7 @@ library
     Parun.Types.RiderObligation
     Parun.Types.RollAdjustment
     Parun.Types.RollDie
+    Parun.Types.RolledNumber
     Parun.Types.RollEnd
     Parun.Types.RollExtreme
     Parun.Types.RollKind

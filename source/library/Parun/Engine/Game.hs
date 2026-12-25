@@ -5652,6 +5652,16 @@ manaExpendedThisTurn gs pid =
         _ -> Nothing
    in Maybe.fromMaybe 0 (Foldable.foldl' (\latest logged -> Foldable.asum [reached (LoggedEvent.event logged), latest]) Nothing (Turn.eventsThisTurn gs))
 
+-- | CR 702.132a: the player other than `caster` who spent mana this turn to cast
+-- `spell`, if any, off its GameEvent.Expended: a player chosen to assist who
+-- paid nothing has none.
+assistantOf :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
+assistantOf spell caster gs =
+  let helped event = case event of
+        GameEvent.Expended expended | Expended.spell expended == spell && Expended.player expended /= caster -> Just (Expended.player expended)
+        _ -> Nothing
+   in Foldable.asum (fmap (helped . LoggedEvent.event) (Turn.eventsThisTurn gs))
+
 -- CR 508.1a / 608.2i: how many distinct creatures this player declared as
 -- attackers this turn, one declared in two combat phases once (Windbrisk
 -- Heights' ruling, 2007-10-01). lifeChangedIn's footing -- a fold over

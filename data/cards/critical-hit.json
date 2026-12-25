@@ -59,7 +59,10 @@
             "type": "PlayerRollsResult",
             "value": {
               "reading": "NaturalResult",
-              "result": 20,
+              "result": {
+                "type": "Stated",
+                "value": 20
+              },
               "roller": "You"
             }
           },

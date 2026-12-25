@@ -5252,7 +5252,7 @@ designationGathered gs =
 -- CR 400.7g / 613.1f: the ability an effect granted a card that ALLOWED it to be
 -- cast "continues to apply to the new object that card became after it moved to
 -- the stack", emitted as a layer-6 grant on the spell itself; and CR 611.2f's
--- keywords the next spell has, one grant each, so two give two instances (CR
+-- keywords a player effect gives a spell as it is cast, one grant each, so two give two instances (CR
 -- 702.85c, Dark Apostle's ruling).
 --
 -- Read off Object.castGrants on every projection, designationGathered above's

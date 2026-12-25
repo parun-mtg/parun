@@ -17,5 +17,6 @@ codec player =
   Fields.object $
     DieResult.MkDieResult
       <$> Fields.required "roller" player DieResult.roller
+      <*> Fields.required "sides" Common.natural DieResult.sides
       <*> Fields.required "result" Common.natural DieResult.result
       <*> Fields.defaulted "reading" RollReading.Type.FinalResult RollReading.codec DieResult.reading

@@ -27,6 +27,7 @@ import qualified Parun.Types.ActivatedAbilitySource as ActivatedAbilitySource
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.CandidateCost as CandidateCost
+import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CastObligation as CastObligation
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
@@ -46,6 +47,8 @@ import qualified Parun.Types.KeywordFamily as KeywordFamily
 import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -172,6 +175,24 @@ becameTarget announced source kind controller changer byPlayer chosen =
                   }
             )
             . Record.fileBoardAfter announced
+
+-- CR 601.2c: each of these players selected one or more targets at random
+-- (Target.drewTargets), recorded for the cast, activation or trigger whose
+-- announcement stood, over the board `becameTarget` samples.
+selectedAtRandom :: GameState.GameState -> Set.Set PlayerId.PlayerId -> Game.Type.Game ()
+selectedAtRandom announced players =
+  Foldable.for_ players $ \pid ->
+    State.modify' $
+      Record.recordEventOver (Trigger.battlefieldCandidates announced) (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SelectTargetAtRandom pid))
+        . Record.fileBoardAfter announced
+
+-- CR 701.9b: these cards, one instruction's or cost's of `pid`, were discarded
+-- as `selection` says: a draw at random that discarded any is one
+-- PlayerAction.DiscardAtRandom.
+discardedBy :: (Foldable f) => CardSelection.CardSelection -> PlayerId.PlayerId -> f ObjectId.ObjectId -> Game.Type.Game ()
+discardedBy selection pid discarded =
+  Monad.unless (selection == CardSelection.ByChoice || Foldable.null discarded) $
+    State.modify' (Record.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.DiscardAtRandom pid)))
 
 -- CR 702.72c / 702.165a: the family of a keyword the source of stack object
 -- `oid` has whose expansion mints the triggered ability `oid` is -- a champion

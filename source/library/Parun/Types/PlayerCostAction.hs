@@ -13,4 +13,6 @@ data PlayerCostAction
   | -- | CR 111.2: creates one such token, owning and controlling it (Varchild's
     -- War-Riders).
     CreateToken VanillaCreatureToken.VanillaCreatureToken
+  | -- | CR 121.2: draws this many cards (Tresserhorn's Lord, Returned).
+    DrawCards Natural.Natural
   deriving (Eq, Ord, Show)

@@ -155,6 +155,8 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PriorityWindow as PriorityWindow
@@ -1321,6 +1323,9 @@ placeBorne srcId pending = do
       -- CR 700.17: the controller faced a dilemma.
       Monad.when (Modal.facesDilemma chosenModes modal) $
         State.modify' (Event.recordEvent (GameEvent.Instructed (Instructed.MkInstructed InstructedAct.FaceDilemma (Just controller) abilId)))
+      -- CR 700.2b: drawn at random, whether or not one selection alone was legal.
+      Monad.when (Modal.drawsModes selection) $
+        State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.ChooseModeAtRandom controller)))
       -- Remembered as chosen, before targets: a mode chosen for an instance
       -- that never resolves still counts (Demonic Pact's rulings), which
       -- data/scenarios' demonic-pact-counts-a-mode-chosen-for-a-countered-trigger
@@ -1448,6 +1453,7 @@ placeBorne srcId pending = do
               -- target.
               announced <- State.get
               Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller Nothing (Target.playerChose slots chosen) chosen
+              Event.selectedAtRandom announced (Target.drewTargets slots seats chosen)
               -- CR 700.13: and putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
               -- CR 603.3: the ability is on the stack, its targets announced, which

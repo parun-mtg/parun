@@ -39,6 +39,7 @@ import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Measure as Measure
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -463,6 +464,11 @@ spec s = Spec.describe s "Parun.Codec.ObjectRef" $ do
       ObjectRef.codec
       (ObjectRef.AttachedToBound (AttachedToBound.MkAttachedToBound (SlotName.MkSlotName (Text.pack "target")) (Filter.HasSubtype Subtype.Equipment) Zone.Battlefield))
       " {\"type\":\"AttachedToBound\",\"value\":{\"slot\":\"target\",\"filter\":{\"type\":\"HasSubtype\",\"value\":\"Equipment\"}}} "
+  -- CR 607.2a: a granted ability's reference, unbaked and baked.
+  Spec.it s "AtGrant" $
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.AtGrant (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "exiled")))) " {\"type\":\"AtGrant\",\"value\":{\"type\":\"InSlot\",\"value\":\"exiled\"}} "
+  Spec.it s "Specific" $
+    CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.Specific (Set.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 5])) " {\"type\":\"Specific\",\"value\":[3,5]} "
   -- CR 508.1b: the attacker's slot, a bare string.
   Spec.it s "AttackedBy" $
     CommonSpec.assertCodec s ObjectRef.codec (ObjectRef.AttackedBy (SlotName.MkSlotName (Text.pack "self"))) " {\"type\":\"AttackedBy\",\"value\":\"self\"} "
