@@ -11216,9 +11216,11 @@ exiledFor paidFor pid oid component chosen arrived = case component of
   CostComponent.MoveThisFrom _ -> pure (bindExiled arrived)
   _ -> do
     linkPaidExiles pid paidFor oid component (Foldable.toList arrived)
-    case component of
-      CostComponent.ExilePermanents _ -> pure (Payment.Paid (Binding.paidObjects Binding.exiledPermanent (Set.map Recipient.ToObject chosen)))
-      _ -> State.gets (\after -> bindFindable Binding.exiledCard after arrived)
+    after <- State.get
+    let found = bindFindable Binding.exiledCard after arrived
+    pure $ case component of
+      CostComponent.ExilePermanents _ -> mergeBound (Binding.paidObjects Binding.exiledPermanent (Set.map Recipient.ToObject chosen)) found
+      _ -> found
 
 -- CR 101.4b: what a payment's prompts tell the payer the earlier payers of the
 -- same offer took, nobody's at a moment with no offer.
@@ -11500,7 +11502,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- posture, and the exiles are ONE event, its reason. Binds
   -- Binding.exiledPermanent, the ids as they were BEFORE the move: "the exiled
   -- creature's mana value" is CR 608.2h's last known information of the
-  -- permanent.
+  -- permanent. Binds Binding.exiledCard too, the cards they became (CR 400.7j):
+  -- Primordial Mist's "that card".
   CostComponent.ExilePermanents _ -> do
     picked <- chosenFor moment slots pid oid (const True) component
     case picked of

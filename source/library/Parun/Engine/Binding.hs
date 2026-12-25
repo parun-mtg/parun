@@ -631,7 +631,7 @@ returnedPermanent = SlotName.MkSlotName (Text.pack "thatReturnedPermanent")
 -- CR 601.2h: the reserved slot under which the permanents a COST payment
 -- exiled are bound -- Food Chain's "the exiled creature". returnedPermanent's
 -- posture: the ids as they were BEFORE the move, so every read is CR 608.2h's
--- last known information of the permanent, not the card in exile.
+-- last known information of the permanent. The card in exile is exiledCard's.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.
@@ -657,14 +657,15 @@ exiledPermanent = SlotName.MkSlotName (Text.pack "thatExiledPermanent")
 --
 -- Bound by Parun.Engine.Cost.payComponent's MoveThisFrom arm's exile, the
 -- component that exiles the object the cost is on, and by its
--- MoveCardsFromGraveyard, MoveCardsFromHand and MoveTopOfLibrary arms' exiles
--- (CR 400.7j) -- Lamplight Phoenix's "exile it" names the card its dies
--- trigger's `became` found, Jhoira of the Ghitu's "the exiled card" the one
--- from hand, Phyrexian Devourer's the one from the library. A cost holding
--- both binds both; Say Its Name does and reads neither. Left
--- UNBOUND where nothing arrived in exile -- a replacement effect may have sent
--- the object elsewhere, and a slot naming the object that did not arrive would
--- be read as CR 608.2h information the rules never granted.
+-- MoveCardsFromGraveyard, MoveCardsFromHand, MoveTopOfLibrary and
+-- ExilePermanents arms' exiles (CR 400.7j) -- Lamplight Phoenix's "exile it"
+-- names the card its dies trigger's `became` found, Jhoira of the Ghitu's "the
+-- exiled card" the one from hand, Phyrexian Devourer's the one from the library,
+-- Primordial Mist's "that card" the permanent's. A cost holding several binds
+-- them all (The Book of Vile Darkness's "the exiled cards"); Say Its Name does
+-- and reads none. Left UNBOUND where nothing arrived in exile -- a replacement
+-- effect may have sent the object elsewhere, and a slot naming the object that
+-- did not arrive would be read as CR 608.2h information the rules never granted.
 --
 -- Not a target, so the same CR 608.2b posture and the same "no card's
 -- targetSlots may name it" sweep as sacrificedPermanent above.

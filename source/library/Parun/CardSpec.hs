@@ -1623,10 +1623,12 @@ payGateBound modal =
 
 -- Does this cost EXILE a card it names? sacrificesAsCost's shape, for
 -- Binding.exiledCard (Parun.Engine.Cost.payComponent's MoveThisFrom,
--- MoveCardsFromGraveyard, MoveCardsFromHand and MoveTopOfLibrary arms, folded on
--- by Activate, Cast and Resolve.Common.foldPaid), so CR 702.167a's "Return this
--- card to the battlefield", Lamplight Phoenix's and Corpse Explosion's "the
--- exiled card's power" are ordinary slot reads. Asked of both halves of the lint.
+-- MoveCardsFromGraveyard, MoveCardsFromHand, MoveTopOfLibrary and
+-- ExilePermanents arms, folded on by Activate, Cast and
+-- Resolve.Common.foldPaid), so CR 702.167a's "Return this card to the
+-- battlefield", Lamplight Phoenix's, Primordial Mist's "that card" and Corpse
+-- Explosion's "the exiled card's power" are ordinary slot reads. Asked of both
+-- halves of the lint.
 exilesCardAsCost :: Cost.Type.Cost Keyword.Keyword -> Bool
 exilesCardAsCost =
   let isExile component = case component of
@@ -1634,6 +1636,7 @@ exilesCardAsCost =
         CostComponent.MoveCardsFromGraveyard exile -> MoveCardsFromGraveyard.destination exile == CostDestination.Exile
         CostComponent.MoveCardsFromHand exile -> MoveCardsFromHand.destination exile == CostDestination.Exile
         CostComponent.MoveTopOfLibrary move -> MoveTopOfLibrary.destination move == Zone.Exile
+        CostComponent.ExilePermanents {} -> True
         _ -> False
    in Foldable.any isExile . Cost.Type.components
 
