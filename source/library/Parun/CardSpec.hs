@@ -3213,7 +3213,7 @@ reservedBindings = Set.intersection reservedSlots . boundSlots
 -- nothing in the card data marks it, so this is a hand-kept list rather than a
 -- predicate. CR 111.10's named predefined tokens are listed too (111.10j's
 -- Cursed, 111.10k's Monster, 111.10m's Royal, 111.10p's Virtuous, 111.10q's
--- Wicked, 111.10r's Young Hero); 111.10d's Walker, the other Roles and the copy tokens of CR 111.4's own
+-- Wicked, 111.10r's Young Hero, 111.10d's Walker); the other Roles and the copy tokens of CR 111.4's own
 -- Spitting Image example (named Doomed Dissenter, "not Human Token or Doomed
 -- Dissenter Token") will each want a line here as their cards arrive.
 namedTokens :: Set.Set CardName.CardName
@@ -3245,6 +3245,8 @@ namedTokens =
       -- Balefang the Unslayable's "a tapped Baneslayer Angel token", its
       -- reminder text the token's whole card.
       CardName.MkCardName (Text.pack "Baneslayer Angel"),
+      -- CR 111.10d's predefined Walker (Hansk, Slayer Zealot).
+      CardName.MkCardName (Text.pack "Walker"),
       -- Synthetic Ursine Rite's, whose card-authored name spells its own Bear
       -- subtype inside a longer word -- the CR 612.2 boundary case.
       CardName.MkCardName (Text.pack "Bearer of the Wilds"),
