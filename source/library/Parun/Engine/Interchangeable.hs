@@ -1093,6 +1093,7 @@ causerNames move = case move of
   TriggeringMove.GainingLife -> False
   TriggeringMove.CastingOrCopying -> False
   TriggeringMove.Drawing -> False
+  TriggeringMove.TurningFaceUp -> False
 
 -- Whether a counted activation (CR 602.5b) spent an ability named for this
 -- object as its granter (Binding.acquiredFrom).

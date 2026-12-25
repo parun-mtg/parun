@@ -1233,16 +1233,20 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- caused `bearer` to trigger triggers, for an event of `you` gaining life (CR
 -- 119.9, Dr. Beverly Crusher) or casting or copying a spell (CR 601.2i, 707.10,
 -- Veyran, Voice of Duality), or of any player drawing a card (CR 121.1, Krang,
--- the All-Powerful), one per effect admitting it; none for any other event,
+-- the All-Powerful) or turning a permanent face up (CR 708.8, Panoptic
+-- Projektor), one per effect admitting it; none for any other event,
 -- another player's gain, cast or copy included. A crime (CR 700.13), an expend
 -- (CR 700.14) or a dilemma (CR 700.17) is the cast making it
 -- (docs/decisions/a-crime-or-an-expend-is-the-cast-making-it.md); a card put
 -- into a hand from a library is the draw when it was drawn (CR 121.1), read off
 -- the live turn's tally (Turn.drawsThisTurn), which the draw writes after the
 -- move. A card revealed as it is drawn is no draw
--- (docs/decisions/a-reveal-as-you-draw-is-not-the-draw.md). The bearer and the
--- effects are read off `additionalTriggers`' board, the spell off the board
--- after the event, where it is on the stack.
+-- (docs/decisions/a-reveal-as-you-draw-is-not-the-draw.md), and a counter put on
+-- a permanent as it is turned face up is no turning
+-- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md). The bearer and
+-- the effects are read off `additionalTriggers`' board, the spell or the
+-- permanent off the board after the event, where the spell is on the stack and
+-- the permanent face up.
 additionalPlayerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
 additionalPlayerTriggers gs you bearer group looksBack event =
   let yours player = player == Just you
@@ -1264,6 +1268,7 @@ additionalPlayerTriggers gs you bearer group looksBack event =
             ZoneChange.to change == Zone.Hand,
             Foldable.any (Foldable.elem (ZoneChange.object change)) (Turn.drawsThisTurn gs) ->
               Just (True, TriggeringMove.Drawing, [])
+        GameEvent.TurnedFaceUp turned -> Just (True, TriggeringMove.TurningFaceUp, [TurnedFaceUp.object turned])
         _ -> Nothing
    in case (made, bearerBoard gs bearer group looksBack) of
         (Just (True, move, subjects), Just board) -> PlayerEffect.additionalMoveTriggers move you subjects (bearer, board) board (gameAfter group gs)

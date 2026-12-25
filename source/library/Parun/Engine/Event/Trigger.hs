@@ -2857,7 +2857,8 @@ eventTriggersGiven scope standing events gs =
             -- (Veyran, Voice of Duality), the cast or the copy being the event,
             -- and a crime or an expend the cast makes being that cast. So may
             -- any player drawing a card (Krang, the All-Powerful), the draw
-            -- being the event, a drawn card's move into a hand included.
+            -- being the event, a drawn card's move into a hand included. So may
+            -- any player turning a permanent face up (Panoptic Projektor).
             additional back (cond, ab) =
               Match.additionalTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
                 + Match.additionalAttackTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor back) cond event)
