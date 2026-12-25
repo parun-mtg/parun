@@ -132,6 +132,7 @@ import qualified Parun.Types.ManaNarrowing as ManaNarrowing
 import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
+import qualified Parun.Types.ManaWindow as ManaWindow
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeInstance as ModeInstance
@@ -2650,9 +2651,9 @@ applyLoopBody runSubgame resolving source controller legal chosen bodyDefined bo
 -- "then the actions happen simultaneously" of CR 101.4 and Perforating
 -- Artist's ruling, which CR 603.10a's look-back reads. The scenarios
 -- named perforating-artist prove both. A payment the others have since made fail
--- asks its payer again (payAgain), a fence: no pool cost depends on another
--- payer's permanent or mana ability, as is a lone payment's staying outside the
--- bracket.
+-- asks its payer again (payAgain), as a teammate's life payment can
+-- (payRehearsed's CR 810.9b scenario). A lone payment's staying outside the
+-- bracket is a fence.
 --
 -- The mana windows are not in the event: CR 605.3a's activations come before
 -- the payment they are for (CR 601.2g's order), so every payer's window
@@ -3016,9 +3017,17 @@ loopOffers runSubgame resolving source controller offerOf legalFor consequence m
 -- rottenmouth-viper-s-life-loss-is-one-event-with-the-sacrifices and
 -- killing-wave-s-payments-and-sacrifices-are-one-event prove it.
 --
--- CR 605.3a's mana windows run ahead of the bracket (CR 601.2g): each payer's
--- last attempt is replayed up to its window's close, and its earlier, failed
--- ones whole, in APNAP order, before any payment is made.
+-- CR 605.3a's mana windows run ahead of the bracket (CR 601.2g): the attempt a
+-- payer paid with is replayed up to its window's close, and every failed one
+-- whole, in APNAP order, before any payment is made, so a later payer's window
+-- opens on the board a reversal left: the scenario
+-- cr-734-1-an-elf-a-failed-payer-takes-back-still-counts-for-a-later-payer-s-priest-of-titania
+-- proves it. A payment that fails once
+-- others are made reverses only its own payer's actions (CR 734.1); the scenarios
+-- cr-734-1-a-later-payer-s-failed-sacrifice-to-perforating-artist-leaves-an-earlier-discard-made
+-- and
+-- cr-810-9b-a-teammate-s-dash-hopes-payment-the-shared-life-can-t-cover-leaves-the-first-made
+-- prove it.
 --
 -- `inTurn` keeps each payment as it is rehearsed: a loop's offer of mana alone,
 -- Whirlwind Denial's ruling (2020-01-24), "then pays that amount. Then each
@@ -3041,13 +3050,16 @@ payRehearsed runSubgame source subjectOf inTurn looped rehearse joined payers = 
   let before payer = Seq.takeWhileL ((/= payer) . fst) rehearsed
       settling = do
         settles <-
-          Traversable.for rehearsed $ \(payer, plan@((attempts, _), _)) -> case Seq.viewr attempts of
-            Seq.EmptyR -> pure (payer, plan, pure Nothing)
-            failed :> (slots, cost, answers) -> do
-              let moment = PaymentMoment.DuringResolution (Common.takenBy (fmap (fmap (Common.payerAnswerOf gs . fst)) (before payer))) looped
-              Foldable.for_ failed (\(slots', cost', answers') -> Replay.replaying answers' (payGateCost runSubgame moment slots' (subjectOf payer) payer source cost'))
-              (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame moment slots (subjectOf payer) payer source cost)
-              pure (payer, plan, Replay.replaying unused settle)
+          Traversable.for rehearsed $ \(payer, plan@((attempts, bound), _)) -> do
+            let moment = PaymentMoment.DuringResolution (Common.takenBy (fmap (fmap (Common.payerAnswerOf gs . fst)) (before payer))) looped
+                again made = Foldable.for_ made (\(slots, cost, answers) -> Replay.replaying answers (payGateCost runSubgame moment slots (subjectOf payer) payer source cost))
+            case Seq.viewr attempts of
+              failed :> (slots, cost, answers) | Maybe.isJust bound -> do
+                again failed
+                (settle, unused) <- Replay.replayingRest answers (payGateCostThen runSubgame moment slots (subjectOf payer) payer source cost)
+                shut <- State.get
+                pure (payer, plan, State.get >>= \resumed -> Replay.replaying unused (settle [Cost.unreversibleStretch payer source shut resumed]))
+              _ -> (payer, plan, pure Nothing) <$ again attempts
         board <- State.get
         let paying = Foldable.length (Seq.filter (Maybe.isJust . snd . fst . snd) rehearsed)
             asOne = if Maybe.isJust joined || paying > (if looped then 0 else 1 :: Int) then Event.simultaneously . Event.asPartOf board DestructionCause.ByEffect else id
@@ -3137,11 +3149,11 @@ payManaUnits runSubgame legal source payer unit n =
 -- answers the payment was given (payAgain). Its prompts tell the payer what the
 -- earlier payers of the offer took (its `moment`, PaymentMoment.DuringResolution).
 payGateCost :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding), [Response.Response])
-payGateCost runSubgame moment slots subject payer source cost = Replay.recording (Monad.join (payGateCostThen runSubgame moment slots subject payer source cost))
+payGateCost runSubgame moment slots subject payer source cost = Replay.recording (($ []) =<< payGateCostThen runSubgame moment slots subject payer source cost)
 
 -- `payGateCost` unrecorded and split at its mana window (Cost.payReadingThen),
 -- payGatePaid's two halves.
-payGateCostThen :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game (Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
+payGateCostThen :: Game.Type.Game Result.Result -> PaymentMoment.PaymentMoment -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PaymentSubject.PaymentSubject -> PlayerId.PlayerId -> ObjectId.ObjectId -> Cost.Type.Cost Keyword.Type.Keyword -> Game.Type.Game ([ManaWindow.ManaWindow] -> Game.Type.Game (Maybe (Map.Map SlotName.SlotName Binding.Type.Binding)))
 payGateCostThen runSubgame moment slots subject payer source cost = do
   gs <- State.get
   -- CR 118.13b: a symbol payable in multiple ways is announced by the
@@ -3174,4 +3186,4 @@ payGateCostThen runSubgame moment slots subject payer source cost = do
   -- state of its own.
   began <- State.get
   settle <- Cost.payReadingThen slots (performManaAbility runSubgame) began moment subject ManaSpending.AsProduced payer source announced
-  pure (fmap (\outcome -> case outcome of Payment.Paid bound -> Just bound; Payment.Unpaid -> Nothing) settle)
+  pure (fmap (fmap (\outcome -> case outcome of Payment.Paid bound -> Just bound; Payment.Unpaid -> Nothing)) settle)

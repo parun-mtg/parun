@@ -1,0 +1,131 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "hand": [
+          {
+            "card": "Dash Hopes",
+            "label": "dash"
+          }
+        ],
+        "manaPool": "BB",
+        "name": "alice",
+        "team": 1
+      },
+      {
+        "name": "adam",
+        "team": 1
+      },
+      {
+        "life": 8,
+        "name": "bob",
+        "team": 2
+      },
+      {
+        "life": 8,
+        "name": "carol",
+        "team": 2
+      }
+    ],
+    "sharedTeamLife": true,
+    "stack": [
+      {
+        "card": "Grizzly Bears",
+        "label": "bears",
+        "owner": "bob"
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 734.1 / 810.9b: bob and carol each agree to pay 5 life for Dash Hopes out of their team's 8, and only bob's payment is made",
+  "final": [
+    {
+      "Life": {
+        "life": 3,
+        "player": "bob"
+      }
+    },
+    {
+      "Life": {
+        "life": 3,
+        "player": "carol"
+      }
+    },
+    {
+      "Life": {
+        "life": 20,
+        "player": "alice"
+      }
+    },
+    {
+      "Count": {
+        "card": "Dash Hopes",
+        "count": 1,
+        "player": "alice",
+        "zone": "Graveyard"
+      }
+    },
+    {
+      "Count": {
+        "card": "Grizzly Bears",
+        "count": 1,
+        "player": "bob",
+        "zone": "Battlefield"
+      }
+    }
+  ],
+  "note": "Each could pay alone. carol's fails once bob's 5 is gone, which reverses her payment and not his: the team is at 3 and Dash Hopes is countered.",
+  "timeline": [
+    {
+      "do": {
+        "Cast": {
+          "object": "$dash"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Declines"
+        }
+      },
+      "player": "adam",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "ChooseToPay": {
+          "decision": "Pays"
+        }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
+    }
+  ]
+}
