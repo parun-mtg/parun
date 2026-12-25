@@ -195,6 +195,7 @@ exist and on an entry the index misses.
 - [Whether Fumble takes a bestowed Aura that its own bounce made a creature](whether-fumble-takes-a-bestowed-aura-that-its-own-bounce-made-a-creature.md)
 - [Points of bushido sum every bushido instance](points-of-bushido-sum-every-bushido-instance.md)
 - [Two Plots That Span Centuries set five schemes in motion](two-plots-that-span-centuries-set-five-schemes-in-motion.md)
+- [Whether Twists and Turns replaces each of Topography Tracker's explores](whether-twists-and-turns-replaces-each-of-topography-trackers-explores.md)
 - [Who turns up a creature Illusionary Mask's effect turns face up](who-turns-up-a-creature-illusionary-masks-effect-turns-face-up.md)
 - [Whether Enduring Renewal draws when it reveals nothing](whether-enduring-renewal-draws-when-it-reveals-nothing.md)
 - [Whether a draw made in the first draw's place is Reed Richards's first time](whether-a-draw-made-in-the-first-draws-place-is-reed-richards-first-time.md)
