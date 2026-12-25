@@ -822,6 +822,8 @@ library
     Parun.Codec.DamagedPartySpec
     Parun.Codec.DamageEvent
     Parun.Codec.DamageEventSpec
+    Parun.Codec.DamageExtent
+    Parun.Codec.DamageExtentSpec
     Parun.Codec.DamageIs
     Parun.Codec.DamageIsSpec
     Parun.Codec.DamageKind
@@ -3391,6 +3393,7 @@ library
     Parun.Types.DamageDirection
     Parun.Types.DamagedParty
     Parun.Types.DamageEvent
+    Parun.Types.DamageExtent
     Parun.Types.DamageIs
     Parun.Types.DamageKind
     Parun.Types.DamagePart

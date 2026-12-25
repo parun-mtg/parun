@@ -175,6 +175,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.DamageDirection as DamageDirection
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -5632,7 +5633,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let planted direction =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing Nothing Nothing)))
+                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)) DamageExtent.Overall)) Nothing Nothing Nothing Nothing)))
             }
     Spec.assertBool s (not ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
     Spec.assertBool s ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
@@ -6121,7 +6122,7 @@ allowedBlockersOffends card =
 -- itself the recipient.
 damageRecipientOffends :: CardSpec.Surveyed -> Bool
 damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> case quantity of
-  Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _)) -> True
+  Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _) _) -> True
   _ -> False
 
 -- Unprinted: a redirection to the damaged permanent's controller

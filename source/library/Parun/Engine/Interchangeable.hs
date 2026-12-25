@@ -190,7 +190,7 @@ data Lone = MkLone
     loneCommander :: [CardIdentity.CardIdentity],
     loneView :: Filter.Engine.View,
     loneBlockPartners :: [(AttackWindow.AttackWindow, BlockRoads.BlockRoads, BlockRole.BlockRole, ObjectSnapshot.ObjectSnapshot)],
-    loneDealtAmounts :: [Natural.Natural],
+    loneDealtAmounts :: [Map.Map Recipient.Recipient Natural.Natural],
     loneActedOnBy :: (Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set ObjectId.ObjectId, Set.Set (ObjectId.ObjectId, Maybe KeywordFamily.KeywordFamily)),
     loneBeforeRecord :: Maybe LastKnown.LastKnown,
     loneBeforeNamed :: Bool,
@@ -281,8 +281,10 @@ lone pcs grants parents targeted gs oid =
           loneCommander = fmap snd (Commander.commanderCardsOf oid gs),
           loneView = Projection.viewOfObjectGiven pcs grants oid gs,
           loneBlockPartners = Count.blockPartnersThisTurn oid gs,
-          -- Quantity.DamageDealtThisTurn's totals, which no View field carries: two
+          -- What Quantity.DamageDealtThisTurn reads, which no View field carries: two
           -- objects that dealt damage to the same recipients but in different amounts.
+          -- Per recipient, since GreatestPair and a named recipient read less than
+          -- the total.
           loneDealtAmounts = fmap (\direction -> Game.damageDealtThisTurn direction (const True) gs oid) [minBound .. maxBound :: DamageDirection.DamageDirection],
           loneActedOnBy = actedOnBy oid gs,
           loneBeforeRecord = before >>= \gone -> Map.lookup gone (Snapshots.lastKnown (GameState.snapshots gs)),
