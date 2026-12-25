@@ -4779,6 +4779,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Bewitching Leechcraft", 1), -- a CR 603.4 tap
         ("Containment Protocol", 1), -- a CR 603.4 tap on entering, Bewitching Leechcraft's shape
         ("Malfunction", 1), -- a CR 603.4 tap
+        ("Hold for Questioning", 1), -- a CR 603.4 tap on entering, Malfunction's shape
         ("Narcolepsy", 2), -- a CR 603.4 tap in a trigger on each upkeep
         ("Curse of Chains", 1), -- a tap on each upkeep, Narcolepsy's without its condition
         ("Captivating Glance", 2), -- the ObjectRef of each control change in its end-step trigger
