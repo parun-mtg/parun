@@ -5122,10 +5122,10 @@ withChoices chosen colorless subtype cardType number chosenPlayer keyword =
                 protection
                   { Protection.quality = baked
                   }
-          | Filter.OfChosenPlayer <- Protection.quality protection ->
+          | quality@Filter.OfChosenPlayer <- Protection.quality protection ->
               Keyword.Protection
                 protection
-                  { Protection.quality = maybe (Filter.Or []) Filter.OfSpecificPlayer chosenPlayer
+                  { Protection.quality = withChosenPlayer chosenPlayer quality
                   }
           | Filter.HasChosenCardType ordinal <- Protection.quality protection ->
               Keyword.Protection
@@ -5150,6 +5150,15 @@ withChoices chosen colorless subtype cardType number chosenPlayer keyword =
         Keyword.Hexproof (Just (Filter.HasChosenColor Nothing)) -> Keyword.Hexproof (Just baked)
         Keyword.Landwalk criterion -> Keyword.Landwalk (subtypeWritten criterion)
         _ -> keyword
+
+-- CR 702.16k / 608.2h: a bare Filter.OfChosenPlayer as the player chosen, and
+-- the empty Or, protection from nothing, where none was. For a permanent's
+-- granted keyword (withChoices) and a player's stored protection
+-- (Resolve.Arms.Objects.affectPlayers).
+withChosenPlayer :: Maybe PlayerId.PlayerId -> Filter.Filter Keyword.Keyword -> Filter.Filter Keyword.Keyword
+withChosenPlayer chosenPlayer quality = case quality of
+  Filter.OfChosenPlayer -> maybe (Filter.Or []) Filter.OfSpecificPlayer chosenPlayer
+  _ -> quality
 
 -- CR 702.16i / 608.2h: a bare Filter.OfRelatedPlayer protection quality with
 -- the players `related` answers for it written in -- an Or of Filter.OfSpecificPlayer,
@@ -8537,7 +8546,7 @@ demonstrate =
           Nothing
           False
           ( Seq.fromList
-              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) demonstrateOpponent Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
+              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) demonstrateOpponent Nothing False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
                 copyBy (PlayerRef.InSlot demonstrateOpponent)
               ]
           )

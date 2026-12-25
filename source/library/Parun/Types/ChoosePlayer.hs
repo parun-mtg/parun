@@ -30,6 +30,10 @@ data ChoosePlayer = MkChoosePlayer
     -- PlayerChoice.ChosenPlayer, which its other abilities read as "the chosen
     -- player" (Imprison This Insolent Wretch).
     linked :: Bool,
+    -- | A linked choice made in secret, ChooseQuality.secret's reading (Stalking Leonin).
+    --
+    -- Unprinted: one that isn't linked. Parun.Codec.ChoosePlayer refuses it.
+    secret :: Bool,
     -- | CR 608.2d: who chooses, You by default; Choose Your Champion's "target
     -- opponent chooses a player". The scope is still read against `perspective`.
     chooser :: PlayerRef.PlayerRef,

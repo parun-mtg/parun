@@ -2,9 +2,12 @@
 
 module Parun.Codec.ChoosePlayerSpec where
 
+import qualified Data.Either as Either
 import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Codec.ChoosePlayer as ChoosePlayer
+import qualified Parun.JsonCodec.Codec as Codec
+import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
@@ -27,6 +30,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
             ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
@@ -42,6 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
             ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
@@ -57,6 +62,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Just (SlotName.MkSlotName (Text.pack "thoseChosenForOthers")),
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
             ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
@@ -72,6 +78,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = True,
             ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
             ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
@@ -87,11 +94,33 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = True,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
             ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
       )
       " {\"linked\":true,\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"} "
+  Spec.it s "MkChoosePlayer, an opponent chosen in secret (Stalking Leonin)" $
+    CommonSpec.assertCodec
+      s
+      ChoosePlayer.codec
+      ( ChoosePlayer.MkChoosePlayer
+          { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "opponent"),
+            ChoosePlayer.excluding = Nothing,
+            ChoosePlayer.attaching = False,
+            ChoosePlayer.linked = True,
+            ChoosePlayer.secret = True,
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
+          }
+      )
+      " {\"linked\":true,\"scope\":{\"type\":\"Opponent\"},\"secret\":true,\"slot\":\"opponent\"} "
+  Spec.it s "a secret choice that isn't linked is refused" $
+    Spec.assertBool
+      s
+      (Either.isLeft (Codec.decode ChoosePlayer.codec =<< Common.parse (Text.pack " {\"scope\":{\"type\":\"Opponent\"},\"secret\":true,\"slot\":\"opponent\"} ")))
+      "nothing else could reveal it"
   Spec.it s "MkChoosePlayer, a player the target opponent chooses (Choose Your Champion)" $
     CommonSpec.assertCodec
       s
@@ -102,6 +131,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")),
             ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
           }
@@ -117,6 +147,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
             ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
             ChoosePlayer.chooser = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer")),
             ChoosePlayer.perspective = PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "thatPlayer"))
           }

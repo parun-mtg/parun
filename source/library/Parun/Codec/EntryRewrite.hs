@@ -54,9 +54,10 @@ codec abilityCodec effectCodec =
       Arm.payload "WithCounters" WithCounters.codec EntryRewrite.WithCounters (\x -> case x of EntryRewrite.WithCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChoiceOfCounters" ChoiceOfCounters.codec EntryRewrite.ChoiceOfCounters (\x -> case x of EntryRewrite.ChoiceOfCounters y -> Just y; _ -> Nothing),
       Arm.payload "ChooseQuality" chooseQuality (uncurry EntryRewrite.ChooseQuality) (\x -> case x of EntryRewrite.ChooseQuality chooser quality -> Just (chooser, quality); _ -> Nothing),
-      Arm.payload "ChoosePlayer" PlayerRelation.codec (EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First) (\x -> case x of EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y -> Just y; _ -> Nothing),
+      Arm.payload "ChoosePlayer" PlayerRelation.codec (\y -> EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y False) (\x -> case x of EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y False -> Just y; _ -> Nothing),
+      Arm.payload "SecretlyChoosePlayer" PlayerRelation.codec (\y -> EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y True) (\x -> case x of EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First y True -> Just y; _ -> Nothing),
       -- A later one of several choices, which the bare relation above has no room for.
-      Arm.payload "ChooseAnotherPlayer" chooseAnotherPlayer (uncurry EntryRewrite.ChoosePlayer) (\x -> case x of EntryRewrite.ChoosePlayer ordinal y -> Just (ordinal, y); _ -> Nothing),
+      Arm.payload "ChooseAnotherPlayer" chooseAnotherPlayer (\(ordinal, y) -> EntryRewrite.ChoosePlayer ordinal y False) (\x -> case x of EntryRewrite.ChoosePlayer ordinal y False -> Just (ordinal, y); _ -> Nothing),
       Arm.payload "ChooseCardNames" (Filter.codec Keyword.codec) EntryRewrite.ChooseCardNames (\x -> case x of EntryRewrite.ChooseCardNames y -> Just y; _ -> Nothing),
       Arm.payload "EntersWith" (EntersWith.codec abilityCodec) EntryRewrite.EntersWith (\x -> case x of EntryRewrite.EntersWith y -> Just y; _ -> Nothing),
       Arm.payload "UnderControlOf" PlayerRelation.codec EntryRewrite.UnderControlOf (\x -> case x of EntryRewrite.UnderControlOf y -> Just y; _ -> Nothing),
@@ -113,7 +114,8 @@ tagOf x = case x of
   EntryRewrite.WithCounters {} -> "WithCounters"
   EntryRewrite.ChoiceOfCounters {} -> "ChoiceOfCounters"
   EntryRewrite.ChooseQuality {} -> "ChooseQuality"
-  EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First _ -> "ChoosePlayer"
+  EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First _ False -> "ChoosePlayer"
+  EntryRewrite.ChoosePlayer ChoiceOrdinal.Type.First _ True -> "SecretlyChoosePlayer"
   EntryRewrite.ChoosePlayer {} -> "ChooseAnotherPlayer"
   EntryRewrite.ChooseCardNames {} -> "ChooseCardNames"
   EntryRewrite.EntersWith {} -> "EntersWith"
