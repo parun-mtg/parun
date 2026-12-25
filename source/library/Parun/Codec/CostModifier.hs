@@ -33,7 +33,8 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- | A bare object keyed by the record's field names. The four Maybe criteria
 -- are DEFAULTED to Nothing, a sentence that names no target, no "for each"
 -- and no "first" or "second", so a card file writes only the ones it prints;
--- `countedAgainst` to the change's source, and refused beside no `perEach`.
+-- `countedAgainst` to the change's source, and refused beside no `perEach`;
+-- `leastTargets` to one, and refused at none, or past one beside no `whichTargets`.
 --
 -- Refused ('Fields.objectWith''s check): `onlyNth` beside `whichLoyalty`, which no card
 -- exercises -- Scryfall o:"first" o:"loyalty abilit" o:"cost", 2026-10-10,
@@ -51,7 +52,11 @@ import qualified Parun.Types.TurnOrdinal as TurnOrdinal.Type
 -- Conclave; MTGJSON 2026-11-19) names a target, a count or an activation;
 -- and a floor other than on a spell, or beside a target criterion, an ordinal,
 -- a target count or a `perEach` -- Trinisphere, a floor on every spell, is the
--- one printing (MTGJSON atomic text "costs? less than", 2026-12-12).
+-- one printing (MTGJSON atomic text "costs? less than", 2026-12-12);
+-- and `leastTargets` past one beside `onlyNth`, whose earlier casts and
+-- activations Parun.Engine.PlayerEffect.aimedAtSome asks for one target -- Wayta,
+-- Trainer Prodigy is the one printing counting them (MTGJSON atomic text "if
+-- (it|this spell|that spell|this ability) targets? (two|three|four)", 2026-12-25).
 --
 -- Unprinted: a keyword's cost changed other than by generic mana with no floor
 -- or confinement, or only for some objects, or reading a target or an ordinal,
@@ -64,7 +69,12 @@ codec :: Codec.Codec CostModifier.CostModifier
 codec =
   let check modifier = case (CostModifier.perEach modifier, CostModifier.countedAgainst modifier) of
         (Nothing, CountedAgainst.Type.PaidFor) -> Left (Text.pack "CostModifier: countedAgainst without perEach counts nothing")
-        _ -> thisAbilityCheck modifier
+        _ -> leastTargetsCheck modifier
+      leastTargetsCheck modifier
+        | CostModifier.leastTargets modifier == 0 = Left (Text.pack "CostModifier: leastTargets of none asks nothing")
+        | CostModifier.leastTargets modifier > 1 && Maybe.isNothing (CostModifier.whichTargets modifier) = Left (Text.pack "CostModifier: leastTargets without whichTargets counts nothing")
+        | CostModifier.leastTargets modifier > 1 && Maybe.isJust (CostModifier.onlyNth modifier) = Left (Text.pack "CostModifier: leastTargets beside onlyNth has no printing")
+        | otherwise = thisAbilityCheck modifier
       thisAbilityCheck modifier = case CostModifier.subject modifier of
         CostSubject.Type.Activations criteria
           | ActivationCriteria.thisAbility criteria,
@@ -122,6 +132,7 @@ codec =
           <$> Fields.required "subject" CostSubject.codec CostModifier.subject
           <*> Fields.required "matching" (Filter.codec Keyword.codec) CostModifier.matching
           <*> Fields.defaulted "whichTargets" Nothing (Common.maybe (Filter.codec Keyword.codec)) CostModifier.whichTargets
+          <*> Fields.defaulted "leastTargets" 1 Common.natural CostModifier.leastTargets
           <*> Fields.defaulted "perTarget" Nothing (Common.maybe PerTarget.codec) CostModifier.perTarget
           <*> Fields.defaulted "perEach" Nothing (Common.maybe Quantity.codec) CostModifier.perEach
           <*> Fields.defaulted "countedAgainst" CountedAgainst.Type.ChangeSource CountedAgainst.codec CostModifier.countedAgainst

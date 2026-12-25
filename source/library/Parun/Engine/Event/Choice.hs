@@ -28,11 +28,13 @@ import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Engine.Projection.View as Projection
 import qualified Parun.Engine.Replacement as Replacement
 import qualified Parun.Engine.Subtype as Subtype.Engine
+import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Announced as Announced
 import qualified Parun.Types.AnnouncedChoice as AnnouncedChoice
 import qualified Parun.Types.CardSelection as CardSelection
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -177,7 +179,9 @@ chooseEntryOptionAs candidate options oid = do
 -- outside them is filtered rather than trusted. Every family
 -- writes ObjectChoices.subtype: no printing makes two such choices, and CR
 -- 607.2d links each to the ability that reads it. A card type is any of CR
--- 205.2a's, or of the card's list, less the excepted ones and, where Distinct,
+-- 205.2a's, of the card's list, or of those enough cards of an exiled pile have
+-- as it stands, none where no type is shared (CR 609.3), less the excepted
+-- ones and, where Distinct,
 -- the earlier choices (Rite of Ruin's order, its last type forced and so not
 -- asked). A parity is written to
 -- ObjectChoices.number as 0 (even) or 1 (odd), whose parity it is; a word as
@@ -241,9 +245,15 @@ chooseQuality quality chooser reader acquisition oid = case quality of
       Just listed -> Game.chooseAmong (\decider who offered -> Prompt.ChooseSubtype decider who oid family (Just offered)) chooser (filter (\x -> Foldable.notElem x excluded) (ListUtils.nubOrd (NonEmpty.toList listed)))
     Foldable.for_ picked $ \subtype -> State.modify' (Game.recordChoice Chosen.Subtype acquisition (Just . ChoiceOrdinal.chooseAt ordinal subtype) oid)
     pure (fmap AnnouncedChoice.MkSubtype (Maybe.maybeToList picked))
-  ChosenQuality.CardType ordinal distinct except among -> do
+  ChosenQuality.CardType ordinal distinct except offer -> do
     gs <- State.get
-    let listed = maybe [minBound .. maxBound] NonEmpty.toList among
+    let listed = case offer of
+          CardTypeOffer.Every -> [minBound .. maxBound]
+          CardTypeOffer.Listed types -> NonEmpty.toList types
+          CardTypeOffer.SharedIn n pile ->
+            let viewOf = Projection.viewsOf gs
+                held = fmap (Filter.cardTypes . viewOf) (Game.linkedPile (Just chooser) reader acquisition pile oid gs)
+             in filter (\cardType -> Natural.length (filter (Set.member cardType) held) >= n) [minBound .. maxBound]
         excluded = case distinct of
           ChoiceDistinct.MayRepeat -> except
           ChoiceDistinct.Distinct -> except <> ChoiceOrdinal.before ordinal (Game.choiceWithLastKnown Chosen.CardType acquisition oid gs)

@@ -98,6 +98,7 @@ import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.CastingCosts as CastingCosts
@@ -278,6 +279,7 @@ import qualified Parun.Types.PutCountersFrom as PutCountersFrom
 import qualified Parun.Types.PutCountersPart as PutCountersPart
 import qualified Parun.Types.QualityChooser as QualityChooser
 import qualified Parun.Types.Quantity as Quantity.Type
+import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.Regenerability as Regenerability
 import qualified Parun.Types.RemovalCount as RemovalCount
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -310,6 +312,7 @@ import qualified Parun.Types.SubtypeFamily as SubtypeFamily
 import qualified Parun.Types.Supertype as Supertype
 import qualified Parun.Types.Tap as Tap
 import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.TheseDiscard as TheseDiscard
 import qualified Parun.Types.Ties as Ties
 import qualified Parun.Types.TopOfLibrary as TopOfLibrary
 import qualified Parun.Types.TopOfLibraryUntil as TopOfLibraryUntil
@@ -473,7 +476,7 @@ jsonAtoms :: Text.Text -> Value.Value -> Int
 jsonAtoms = occurrences . Value.String . String.MkString
 
 -- The PlayerRef.Together atoms a face's encoding carries less those that are an
--- Effect.GainLife's, Effect.Draw's or counted Effect.Discard's own player, an
+-- Effect.GainLife's, Effect.Draw's or counted or random Effect.Discard's own player, an
 -- Effect.FlipCoin's flippers, an Effect.Create's creator, a pay gate's payer, an
 -- Effect.ChooseQuality's choosers, a "may"'s deciders or an either-or's choosers.
 strayTogethers :: CardSpec.Surveyed -> Int
@@ -489,6 +492,12 @@ strayTogethers face =
           ( do
               Effect.Discard (Discard.Counted counted) <- CardSpec.surveyedAuthoredEffects face
               pure (count (Codec.encode PlayerRef.Codec.codec (CountedDiscard.player counted)))
+          )
+        - Foldable.sum
+          ( do
+              Effect.Discard (Discard.These these) <- CardSpec.surveyedAuthoredEffects face
+              ObjectRef.RandomCard random <- [TheseDiscard.cards these]
+              pure (count (Codec.encode PlayerRef.Codec.codec (RandomCard.player random)))
           )
         - Foldable.sum
           ( do
@@ -1950,13 +1959,14 @@ hasChosenSubtypeCounts card =
       granted = grantedChosen bareSubtype (CardSpec.surveyedFace card)
    in (framed + granted, elsewhere - granted)
 
--- CR 205.2a's chosen card type in the source-framed positions and a granted
--- bare protection quality (grantedChosen, Serra's Emissary): no mana unit
+-- CR 205.2a's chosen card type in the source-framed positions, a granted
+-- bare protection quality (grantedChosen, Serra's Emissary) and a stored player
+-- effect, whose row bakes it (Apex Observatory): no mana unit
 -- bakes it (Parun.Engine.Production.sourceChoicesOf), so a restriction cannot
 -- answer it.
 hasChosenCardTypeCounts :: CardSpec.Surveyed -> (Int, Int)
 hasChosenCardTypeCounts card =
-  let (framed, elsewhere) = chosenValueCounts sourceFramed writesCardType hasChosenCardTypeTag card
+  let (framed, elsewhere) = chosenValueCounts (\framing -> framing == CardSpec.StoredPlayerEffectFramed || sourceFramed framing) writesCardType hasChosenCardTypeTag card
       granted = grantedChosen bareCardType (CardSpec.surveyedFace card)
    in (framed + granted, elsewhere - granted)
 
@@ -3385,7 +3395,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 603.4 no card asks CouldBeTargetedBy outside an intervening if or an effect's ref" $ do
     let offenders = fmap fst (filter (Foldable.any couldBeTargetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only in an intervening if or an effect's ref" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed by its intervening if and its ref" couldBeTargetedByCounts [("Beamsplitter Mage", 2), ("Feather, Radiant Arbiter", 1)]
+    assertAuthors s registry pool "each author's atoms are framed by its intervening if and its ref" couldBeTargetedByCounts [("Beamsplitter Mage", 2), ("Exterminator Magmarch", 2), ("Feather, Radiant Arbiter", 1)]
     -- The lint's own proof: the same atom in a static restriction's affected set.
     mage <- S.printingOf s registry "Beamsplitter Mage"
     let face = S.combinedFace mage
@@ -3619,7 +3629,8 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       pool
       "each author's atom is in an admitted position"
       framedNameCounts
-      [ ("Harness the Storm", 1), -- its trigger's target slot
+      [ ("Exterminator Magmarch", 2), -- its intervening if's count and its loop's ref
+        ("Harness the Storm", 1), -- its trigger's target slot
         ("Bifurcate", 1), -- its search's filter
         ("Pack Hunt", 1), -- Bifurcate's search filter, for up to three cards
         ("March of Burgeoning Life", 1), -- its search's filter
@@ -4225,7 +4236,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- and Entrancing Lyre, against power, on an ACTIVATED ability.
     --
     -- Exactly, against the mana value: HELIOS One, Chthonian Nightmare, Shelob, Dread
-    -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Bronzebeak Foragers, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
+    -- Weaver, Ink-Eyes, Servant of Oni Avatar, Gelatinous Cube, Sequence Engine, Bronzebeak Foragers, Geth, Lord of the Vault, Likeness Looter, Lazav, the Multifarious, League Guildmage (a spell's), Linessa, Zephyr Mage (an activated ability's announced X), The Mycosynth Gardens, Rydia, Summoner of Mist, Tamiyo, Compleated Sage, Sorin, Vengeful Bloodlord (an activated ability's announced X), Synthetic Counted, Announced, Wide, Paired, Total and Divided
     -- Verdict, Synthetic Wide Muster on a modal trigger, Spell Blast, Detonate, Disembowel, Kaervek's Purge, Deepfire Elemental, Ent-Draught Basin, Gorilla Shaman, Hearth Kami and Plaguebearer (an activated ability's announced X), Molder, Lullmage's Domination, Entrancing Melody, Dominate and Stolen by the Fae in a slot, and Fear of Change and Ornate Imitations in a reference
     -- pick, at the top level and
     -- inside a ForEachNumber body; Momir Vig, Simic Visionary Avatar and Sliver
@@ -4301,6 +4312,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       enclosingAmountCounts
       [ ("Betor, Ancestor's Voice", 1),
         ("Hammerhead Tyrant", 1),
+        ("Lazotep Quarry", 1),
         ("Celestine, the Living Saint", 1),
         ("HELIOS One", 1),
         ("Puca's Covenant", 1),
@@ -4343,6 +4355,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Geth, Lord of the Vault", 1),
         ("Entrancing Lyre", 1),
         ("Likeness Looter", 1),
+        ("Sequence Engine", 1),
         ("Lazav, the Multifarious", 1),
         ("League Guildmage", 1),
         ("Linessa, Zephyr Mage", 1),
@@ -4595,7 +4608,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 303.4b no card asks IsAttackingPlayer or HeldBy of a player the filter cannot read" $ do
     let offenders = fmap fst (filter (Foldable.any attackedPlayerOffends . snd) pool)
     Spec.assertEqWith s "the atom names only a player its position supplies" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
+    assertAuthors s registry pool "each author's atoms are framed" enchantedAttackedCounts [("Accursed Witch", 1), ("Beckoning Will-o'-Wisp", 1), ("Bow to My Command", 1), ("Call to Arms", 2), ("Canker Abomination", 1), ("Curse of Clinging Webs", 1), ("Curse of Echoes", 1), ("Curse of Hospitality", 1), ("Curse of the Restless Dead", 1), ("Curse of Shaken Faith", 3), ("Curse of Silence", 1), ("Fraying Sanity", 1), ("Imprison This Insolent Wretch", 1), ("Jihad", 2), ("Lost Order of Jarkeld", 2), ("Maddening Hex", 1), ("Pallimud", 1), ("Radiant Grace", 1), ("Sawhorn Nemesis", 1), ("Selective Obliteration", 5), ("Sewer Nemesis", 1), ("Skyshroud War Beast", 2), ("Trespasser's Curse", 1), ("Triarch Stalker", 1), ("Two Streams Facility", 1)]
     assertAuthors s registry pool "each author's slot is a resolution's" slotAttackedCounts [("Namor, Atlantean King", 1), ("Ramses, Assassin Lord", 1), ("Within Range", 1)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, and an InSlot relation in a target slot, which one does.
@@ -4676,7 +4689,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   Spec.it s "CR 115.1 no card asks TargetedBy outside a source-framed position" $ do
     let offenders = fmap fst (filter (Foldable.any targetedByOffends . snd) pool)
     Spec.assertEqWith s "the atom sits only where the views are supplied" (fmap (S.nameOf . Printing.card) offenders) []
-    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
+    assertAuthors s registry pool "each author's atoms are framed" targetedByCounts [("Exterminator Magmarch", 2), ("Goblin Artisans", 1), ("Orvar, the All-Form", 2)]
     -- The rejected side: the atom in a spell's scry amount, which no source
     -- frames, beside the same atom in a target slot, which one does.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6598,9 +6611,10 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertEqWith s "a planted reference is seen" (atoms planted) 1
   -- Unprinted: a PlayerRef.Together anywhere but an Effect.GainLife's player,
   -- whose arm alone sums a player it names twice into one event (CR 119.3,
-  -- Angel of Destiny's ruling), a draw's, a counted discard's, a coin flip's or
+  -- Angel of Destiny's ruling), a draw's, a counted or random discard's, a coin flip's or
   -- a token creation's, whose arms take the named players as a set (CR 101.4,
-  -- Cait, Cage Brawler's "you and defending player each"; Mana Clash; CR 608.2f,
+  -- Cait, Cage Brawler's "you and defending player each"; Zurzoth, Chaos
+  -- Rider's "you and those players each"; Mana Clash; CR 608.2f,
   -- Thran Spider's "you and target opponent each"), or a pay gate's payer or a
   -- quality's choosers, a "may"'s deciders or an either-or's choosers, whose readers
   -- (Resolve.Common.apnapDecidersOf) ask once per seat (CR 118.12, Rhystic
@@ -6609,9 +6623,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- Unity's "you and each opponent ... may"; CR 608.2d, Eumidian Wastewaker's
   -- "you and defending player each discard a card or sacrifice a permanent");
   -- another reader may act once per naming, as a mill's does.
-  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
+  Spec.it s "CR 119.3 no card writes a PlayerRef.Together outside a life gain, a draw, a counted or random discard, a coin flip, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" $ do
     let offenders = fmap fst (filter (Foldable.any ((/= 0) . strayTogethers) . snd) pool)
-    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
+    Spec.assertEqWith s "every Together is a life gain's, a draw's, a counted or random discard's, a coin flip's, a creator, a payer, a quality's choosers, a may's deciders or an either-or's choosers" (fmap (S.nameOf . Printing.card) offenders) []
     -- Not vacuous: the same counter over a hand-built face finds one under a
     -- mill and passes one under a gain.
     piker <- S.printingOf s registry "Goblin Piker"
@@ -6631,6 +6645,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     cait <- S.printingOf s registry "Cait, Cage Brawler"
     let brawling = CardSpec.survey (S.combinedFace cait)
     Spec.assertEqWith s "Cait, Cage Brawler's drawers and discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") brawling, strayTogethers brawling) (2, 0)
+    zurzoth <- S.printingOf s registry "Zurzoth, Chaos Rider"
+    let rioting = CardSpec.survey (S.combinedFace zurzoth)
+    Spec.assertEqWith s "Zurzoth, Chaos Rider's drawers and random discarders are passed" (CardSpec.surveyedAtoms (Text.pack "Together") rioting, strayTogethers rioting) (2, 0)
     sokrates <- S.printingOf s registry "Sokrates, Athenian Teacher"
     let teaching = CardSpec.survey (S.combinedFace sokrates)
     Spec.assertEqWith s "Sokrates's drawers, in a rider it grants, are passed" (CardSpec.surveyedAtoms (Text.pack "Together") teaching, strayTogethers teaching) (1, 0)
@@ -6840,7 +6857,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
             ( "CR 613.11's spell-cost modifier",
               base
                 { Face.playerAbilities =
-                    [PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells buried Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))}]
+                    [PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells buried Nothing 1 Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1])))}]
                 }
             ),
             ( "CR 508.1c's combat restriction",
@@ -7384,6 +7401,9 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       $ \(name, counts, position, expected) -> do
         printing <- S.printingOf s registry name
         Spec.assertEqWith s (name <> "'s atoms are framed by " <> position) (counts (CardSpec.survey (S.combinedFace printing))) expected
+    -- On its back face, which the list above does not survey.
+    eye <- S.printingOf s registry "Eye of Ojer Taq"
+    Spec.assertEqWith s "Apex Observatory's atom is framed by a stored player effect" (fmap (hasChosenCardTypeCounts . CardSpec.survey) (Foldable.toList (Card.Type.faces (Printing.card eye)))) [(0, 0), (1, 0)]
     -- The cost answers only where it asks for a type: the same card, its
     -- behold choosing none, has all three atoms unanswered.
     reunion <- S.printingOf s registry "Celestial Reunion"
@@ -7474,7 +7494,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Foldable.for_
       [ (Filter.Type.HasChosenColor Nothing, ChosenQuality.Colors (ChooseBetween.MkChooseBetween 1 1) ColorlessOption.ColorsOnly Nothing, hasChosenColorCounts, hasChosenColorTag),
         (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First), ChosenQuality.Subtype (SubtypeChoice.plain SubtypeFamily.BasicLandType), hasChosenSubtypeCounts, hasChosenSubtypeTag),
-        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing, hasChosenCardTypeCounts, hasChosenCardTypeTag)
+        (Filter.Type.HasChosenCardType ChoiceOrdinal.First, ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every, hasChosenCardTypeCounts, hasChosenCardTypeTag)
       ]
       $ \(atom, quality, counts, tag) -> do
         let buried = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not atom]]

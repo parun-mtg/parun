@@ -1,0 +1,264 @@
+{
+  "description": "CR 508.5 / 701.30: Marvo, Deep Operative clashes with the player it attacks, unasked, and winning draws a card, then casts a spell of mana value 8 or less free",
+  "note": "Three seats. Marvo attacks carol, so carol clashes and nobody chooses an opponent: Scaled Wurm (8) beats her Lightning Bolt, where bob's Blazing Archon (9) would have beaten it. alice draws the Wurm she kept on top and casts it; the Archon (9) in her hand is over the limit.",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Marvo, Deep Operative",
+            "label": "marvo",
+            "ready": true
+          }
+        ],
+        "hand": [
+          {
+            "card": "Blazing Archon"
+          }
+        ],
+        "library": [
+          {
+            "card": "Scaled Wurm",
+            "label": "a-top"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Blazing Archon",
+            "label": "b-top"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "carol",
+        "library": [
+          {
+            "card": "Lightning Bolt",
+            "label": "c-top"
+          },
+          {
+            "card": "Plains"
+          }
+        ]
+      }
+    ]
+  },
+  "timeline": [
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Attack": [
+          "$marvo"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "ChooseAttackTarget": "$carol"
+      },
+      "source": "$marvo"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseClash",
+            "offer": {
+              "source": "$marvo",
+              "card": "$a-top",
+              "revealed": [
+                [
+                  "alice",
+                  "$a-top"
+                ],
+                [
+                  "carol",
+                  "$c-top"
+                ]
+              ],
+              "earlier": [],
+              "options": [
+                "Top",
+                "Bottom"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClash",
+          "with": "Top"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "carol",
+      "check": {
+        "View": {
+          "of": "Prompt",
+          "is": {
+            "kind": "ChooseClash",
+            "offer": {
+              "source": "$marvo",
+              "card": "$c-top",
+              "revealed": [
+                [
+                  "alice",
+                  "$a-top"
+                ],
+                [
+                  "carol",
+                  "$c-top"
+                ]
+              ],
+              "earlier": [
+                [
+                  "alice",
+                  "Top"
+                ]
+              ],
+              "options": [
+                "Top",
+                "Bottom"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "carol",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseClash",
+          "with": "Bottom"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "carol",
+          "zone": "Library",
+          "is": [
+            "Plains",
+            "Lightning Bolt"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Zone",
+          "player": "bob",
+          "zone": "Library",
+          "is": [
+            "$b-top",
+            "Island#2"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "trigger of $marvo"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "OfferedCast",
+          "with": "Exercises"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "View": {
+          "of": "Stack",
+          "is": [
+            "Scaled Wurm"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "DeclareAttackers",
+      "player": "alice",
+      "check": {
+        "Count": {
+          "player": "alice",
+          "card": "Blazing Archon",
+          "zone": "Hand",
+          "count": 1
+        }
+      }
+    }
+  ]
+}

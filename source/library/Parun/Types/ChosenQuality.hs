@@ -7,6 +7,7 @@ import qualified Data.Text as Text
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -29,8 +30,8 @@ data ChosenQuality keyword
     Colors ChooseBetween.ChooseBetween ColorlessOption.ColorlessOption (Maybe (NonEmpty.NonEmpty Color.Color))
   | -- | CR 205.3: one subtype, written to ObjectChoices.subtype (Convincing Mirage, Illusionary Terrain, Vision Charm, Imagecrafter).
     Subtype SubtypeChoice.SubtypeChoice
-  | -- | CR 205.2a: one card type other than the first list's, of the second's where the card lists them, other than the earlier choices' where Distinct, written to ObjectChoices.cardType at the ordinal, replacing it and every later one (Umori, the Collector; Season of Gathering; Rite of Ruin).
-    CardType ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct [CardType.CardType] (Maybe (NonEmpty.NonEmpty CardType.CardType))
+  | -- | CR 205.2a: one card type other than the first list's, of those offered, other than the earlier choices' where Distinct, written to ObjectChoices.cardType at the ordinal, replacing it and every later one (Umori, the Collector; Season of Gathering; Rite of Ruin; Apex Observatory).
+    CardType ChoiceOrdinal.ChoiceOrdinal ChoiceDistinct.ChoiceDistinct [CardType.CardType] CardTypeOffer.CardTypeOffer
   | -- | CR 607.2d: one number from the least through the most, unbounded above where Nothing, by the chooser or at random, written to ObjectChoices.number, replacing the last, or after the earlier ones and other than them where Distinct (Shapeshifter; Fluros of Myra's Marvels; Haktos the Unscarred; The Toymaker's Trap).
     --
     -- Unprinted: a random number with no most, or Distinct. Parun.Codec.ChosenQuality refuses both.

@@ -56,6 +56,7 @@ import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
@@ -977,9 +978,9 @@ choosable =
           asked (kindsOf SubtypeFamily.BasicLandType (\s -> Foldable.elem s basics)),
           asked (kindsOf SubtypeFamily.CreatureType (Maybe.isJust . Subtype.creatureTypeWord)),
           quality "a planeswalker type" (subtype SubtypeFamily.PlaneswalkerType),
-          quality "a card type" (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing),
-          asked (Grammar.embed (\ts -> ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat ts Nothing) (\q -> case q of ChosenQuality.CardType _ _ ts _ | not (Foldable.null ts) -> Just ts; _ -> Nothing) (Grammar.before "a card type other than " (Grammar.listed "or" (Grammar.spelled types)))),
-          asked (Grammar.embed (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] . Just) (\q -> case q of ChosenQuality.CardType _ _ _ ts -> ts; _ -> Nothing) (oneOf types)),
+          quality "a card type" (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every),
+          asked (Grammar.embed (\ts -> ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat ts CardTypeOffer.Every) (\q -> case q of ChosenQuality.CardType _ _ ts _ | not (Foldable.null ts) -> Just ts; _ -> Nothing) (Grammar.before "a card type other than " (Grammar.listed "or" (Grammar.spelled types)))),
+          asked (Grammar.embed (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] . CardTypeOffer.Listed) (\q -> case q of ChosenQuality.CardType _ _ _ (CardTypeOffer.Listed ts) -> Just ts; _ -> Nothing) (oneOf types)),
           quality "a color" (colors 1),
           quality "two colors" (colors 2),
           quality "a creature type" (subtype SubtypeFamily.CreatureType),

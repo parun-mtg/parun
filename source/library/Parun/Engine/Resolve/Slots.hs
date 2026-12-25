@@ -1021,7 +1021,7 @@ effectPlayerRefs effect = case effect of
   Effect.Scry (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.Surveil (Surveil.MkSurveil ref _ _) -> [ref]
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
-  Effect.Clash {} -> []
+  Effect.Clash clash -> Maybe.maybeToList (Clash.with clash)
   Effect.AsYouCascade {} -> []
   Effect.Explore {} -> []
   Effect.Assemble {} -> []
@@ -1729,8 +1729,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CR 730.1/730.1b: the slot is a DEFINITION (the subgame's winner), not a read.
   Effect.PlaySubgame _ -> Map.empty
   -- The slot is a DEFINITION, chosen as this effect is applied (CR 608.2d); the
-  -- excluded players are a READ at arity MANY, as EachPlayerExcept's are.
-  Effect.ChoosePlayer choice -> maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice)
+  -- excluded players are a READ at arity MANY, as EachPlayerExcept's are, and
+  -- the narrowing Filter's reads are joined as a sweep's.
+  Effect.ChoosePlayer choice -> joinTwo (maybeFilterSlots (ChoosePlayer.who choice)) (maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice))
   -- A DEFINITION only, for ChoosePlayer's reason.
   Effect.ChooseGroup _ -> Map.empty
   -- The slot is a DEFINITION; the excluded players are effectPlayerRefs' half.
@@ -2730,7 +2731,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.AttachAll (AttachAll.MkAttachAll _ _) -> True
   -- CR 730.1b: a DEFINITION, and the subgame reads no binding of the outer game.
   Effect.PlaySubgame _ -> True
-  -- slotsOf reports the excluded players' slot, the whole of what it reads.
+  -- slotsOf reports the excluded players' slot and the narrowing Filter's.
   Effect.ChoosePlayer _ -> True
   -- PlaySubgame's answer: a definition reads no slot.
   Effect.ChooseGroup _ -> True

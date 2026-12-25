@@ -52,13 +52,16 @@
                   "quality": {
                     "type": "CardType",
                     "value": {
-                      "among": [
-                        "Artifact",
-                        "Creature",
-                        "Enchantment",
-                        "Instant",
-                        "Sorcery"
-                      ]
+                      "among": {
+                        "type": "Listed",
+                        "value": [
+                          "Artifact",
+                          "Creature",
+                          "Enchantment",
+                          "Instant",
+                          "Sorcery"
+                        ]
+                      }
                     }
                   }
                 }

@@ -1616,7 +1616,7 @@ schemesCantBeSetInMotion gs =
 entryTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [EntryTriggering.EntryTriggering]
 entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs
 
--- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 708.8 / 510.2 / 613.11 / 101.2: how the effects
+-- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 708.8 / 510.2 / 120.3 / 613.11 / 101.2: how the effects
 -- applying to `pid` in `effects` change the triggering of `pid`'s abilities of
 -- the bearer that `subjects` making `move`, `pid` gaining life, or `pid`
 -- casting or copying `subjects`, cause to trigger, one entry per effect admitting any of them (Windcrag Siege's "a
@@ -1714,6 +1714,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.Drawing -> True
         TriggeringMove.TurningFaceUp -> anySubject source entries
         TriggeringMove.DealingCombatDamageToPlayer -> anySubject source entries
+        TriggeringMove.BeingDealtDamage -> anySubject source entries
       anySubject source entries = Foldable.any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
@@ -2295,7 +2296,6 @@ spellCostAdjustments targets pid oid gs =
   let peers = Projection.fullView gs
    in modifierAdjustments
         (spellCostRows pid oid gs)
-        (\source wanted -> Foldable.any (perTargetMatches peers pid source gs wanted) (Set.toList targets))
         (\source wanted -> perTargetCount peers targets pid source gs wanted)
         (perEachCount pid oid gs)
 
@@ -2317,7 +2317,6 @@ specialActionCostAdjustments action pid oid gs =
             Monad.guard (reaches source modifier)
             pure (source, modifier)
         )
-        (\_ _ -> False)
         (\_ _ -> 0)
         (perEachCount pid oid gs)
 
@@ -2341,7 +2340,6 @@ keywordCostAdjustmentsGiven effects family pid oid gs =
             Monad.guard (reaches source modifier)
             pure (source, modifier)
         )
-        (\_ _ -> False)
         (\_ _ -> 0)
         (perEachCount pid oid gs)
 
@@ -2361,11 +2359,11 @@ keywordCostChange effects keyword beside pid oid gs = case Keyword.familyOf =<< 
           }
 
 -- CR 601.2f, once for every subject (CR 602.2b): the adjustments the given
--- modifiers make, every one of them already known to reach the payment. `aims`
--- answers `whichTargets` -- SOME announced target matches, once however many do
--- (Kopala, Warden of Waves' ruling) -- `counted` answers `perTarget`, the
--- distinct announced targets matching, each weighed by its own count
--- (perTargetTimes), which repeats the change, and `each`
+-- modifiers make, every one of them already known to reach the payment.
+-- `counted` answers `perTarget`, the distinct announced targets matching, each
+-- weighed by its own count (perTargetTimes), which repeats the change, and,
+-- each weighed once, `whichTargets`: with `leastTargets` or more matching the
+-- change applies, once however many do (Kopala, Warden of Waves' ruling). `each`
 -- answers `perEach` (perEachCount), which repeats it again.
 --
 -- A repeated increase or reduction is its amount REPEATED rather than multiplied, as
@@ -2377,10 +2375,11 @@ keywordCostChange effects keyword beside pid oid gs = case Keyword.familyOf =<< 
 -- Additions are CONCATENATED rather than resolved between, because two effects
 -- each adding a cost both add it, and each keeps its SCALE for
 -- Parun.Engine.Cost.plusComponents to cash against the cost being adjusted.
-modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> Bool) -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
-modifierAdjustments rows aims counted each =
-  let applying' =
-        fmap (\(source, modifier) -> (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))) (filter (\(source, modifier) -> maybe True (aims source) (CostModifier.whichTargets modifier)) rows)
+modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
+modifierAdjustments rows counted each =
+  let aims source modifier = maybe True (\wanted -> counted source PerTarget.MkPerTarget {PerTarget.matching = wanted, PerTarget.each = Nothing} >= CostModifier.leastTargets modifier) (CostModifier.whichTargets modifier)
+      applying' =
+        fmap (\(source, modifier) -> (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))) (filter (uncurry aims) rows)
    in CostAdjustments.MkCostAdjustments
         { CostAdjustments.increases = do
             (_, modifier, times) <- applying'
@@ -2626,8 +2625,8 @@ targetPerspective pid source gs = Maybe.fromMaybe pid (Foldable.asum [RowSource.
 
 -- Every question a cost change in force for `pid` asks of ONE target, answered:
 -- its `whichTargets` as 0 or 1 and its `perTarget` as the times the target
--- repeats the change, -1 where it does not match (modifierAdjustments' `aims`
--- and `counted`). These are the only
+-- repeats the change, -1 where it does not match (modifierAdjustments'
+-- `counted`). These are the only
 -- reads the gathered adjustments make of CR 601.2c's targets, so two targets
 -- answering alike are interchangeable to them (Parun.Engine.Cost.aimingSignature).
 -- Asked of every such change in force rather than only those reaching the cost
@@ -2879,7 +2878,6 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
               Monad.guard (reaches source modifier)
               pure (source, modifier)
           )
-          (\source wanted -> not (Foldable.null (matchingTargets source wanted)))
           (\source perTarget -> Foldable.sum (fmap (perTargetTimes peers pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
           (perEachCount pid srcId gs)
       -- CR 702.193a/b: power-up's own reduction by "this permanent's mana cost",

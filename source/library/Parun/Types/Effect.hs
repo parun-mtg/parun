@@ -315,9 +315,9 @@ data Effect card ability
     -- Scry's library rewrite over an opponent's library, that opponent chosen as
     -- the effect applies.
     Fateseal PlayerQuantity.PlayerQuantity
-  | -- | CR 701.30b: the resolving controller chooses an opponent, and the two of
-    -- them clash (Parun.Engine.Resolve.Common's clash), the outcome and the
-    -- opponent bound for a later clause of the same resolution.
+  | -- | CR 701.30b: the resolving controller and an opponent they choose, or
+    -- the player named, clash (Parun.Engine.Resolve.Common's clash), the outcome
+    -- and the opponent bound for a later clause of the same resolution.
     Clash Clash.Clash
   | -- | CR 702.85b: the resolving controller takes each "as you cascade" action
     -- (Parun.Types.PlayerEffect's PutTappedAsYouCascade) over the cards the slot

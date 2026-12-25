@@ -1,0 +1,388 @@
+1 Abzan Battle Priest
+1 Abzan Falconer
+1 Academy Manufactor
+1 Acclaimed Contender
+1 Adeline, Resplendent Cathar
+1 Aid from the Cowl
+1 Alharu, Solemn Ritualist
+1 Ambition's Cost
+1 Ancient Stone Idol
+1 Angel of Finality
+1 Angel of Salvation
+1 Angel of the Ruins
+1 Arcane Sanctum
+1 Arcane Signet
+1 Armorcraft Judge
+1 Arvad the Cursed
+1 Aryel, Knight of Windgrace
+1 Austere Command
+1 Banisher Priest
+1 Battle Screech
+1 Begin the Invasion
+1 Bitterthorn, Nissa's Animus
+1 Blade Splicer
+1 Blight Titan
+1 Bloodforged Battle-Axe
+1 Bloodhill Bastion
+1 Bloodline Pretender
+1 Bojuka Bog
+1 Bone Shredder
+1 Brass's Bounty
+1 Brawn
+1 Bretagard Stronghold
+1 Bright-Palm, Soul Awakener
+1 Brimaz, Blight of Oreskos
+1 Burnished Hart
+1 Canopy Vista
+1 Cataclysmic Gearhulk
+1 Champion of Lambholt
+1 Chant of Vitu-Ghazi
+1 Chaos Warp
+1 Chaotic Aether
+1 Chasm Skulker
+1 Chivalric Alliance
+1 Choked Estuary
+1 Cinder Glade
+1 Cloud of Faeries
+1 Combine Chrysalis
+1 Command Tower
+1 Commander's Sphere
+1 Conclave Mentor
+1 Conclave Sledge-Captain
+1 Conclave Tribunal
+1 Conjurer's Mantle
+1 Constable of the Realm
+1 Corpse Knight
+1 Coveted Jewel
+1 Crack Open
+1 Cultivate
+1 Cultivator's Caravan
+1 Curse of Opulence
+1 Cutthroat Negotiator
+1 Dance with Calamity
+1 Darksteel Splicer
+1 Death-Greeter's Champion
+1 Deluxe Dragster
+1 Despark
+1 Devouring Light
+1 Distant Melody
+1 Dromoka's Command
+1 Duergar Hedge-Mage
+1 Duplicant
+1 Echo Storm
+1 Elenda and Azor
+1 Elite Scaleguard
+1 Elspeth's Talent
+1 Elspeth, Sun's Champion
+1 Emergent Woodwurm
+1 Emeria Angel
+1 Enduring Scalelord
+1 Enigma Ridges
+1 Ephemeral Shields
+1 Esper
+1 Ethersworn Adjudicator
+1 Everquill Phoenix
+1 Evolving Wilds
+1 Excise the Imperfect
+1 Exotic Orchard
+1 Exsanguinator Cavalry
+1 Falkenrath Exterminator
+1 Fallowsage
+1 Feldon of the Third Path
+1 Fell the Mighty
+1 Fellwar Stone
+1 Fertilid
+1 Fetid Heath
+1 Field of Ruin
+1 Fiery Confluence
+1 Filigree Vector
+1 Firemane Commando
+1 First-Sphere Gargantua
+1 Flamerush Rider
+1 Flameshadow Conjuring
+1 Flight of Equenauts
+1 Flockchaser Phantom
+1 Forgotten Ancient
+1 Fortified Village
+1 Foulmire Knight // Profane Insight
+1 Fractured Powerstone
+1 Frontier Bivouac
+1 Frostboil Snarl
+1 Furycalm Snarl
+1 Game Trail
+1 Gavony
+1 Gavony Township
+1 Generous Gift
+1 Genesis Hydra
+1 Ghirapur
+1 Ghirapur Aether Grid
+1 Gilded Goose
+1 Gimbal, Gremlin Prodigy
+1 Glimmervoid Basin
+1 Go for the Throat
+1 Goblin Instigator
+1 Goblin Medics
+1 Goldmire Bridge
+1 Good-Fortune Unicorn
+1 Goro-Goro and Satoru
+1 Graveshifter
+1 Grove of the Dreampods
+1 Gruul Signet
+1 Guardian Scalelord
+1 Gyre Sage
+1 Haakon, Stromgald Scourge
+1 Hamza, Guardian of Arashin
+1 Heaven // Earth
+1 Hedron Archive
+1 Hedron Detonator
+1 Hedron Fields of Agadeem
+1 Hellkite Igniter
+1 Herald of Hoofbeats
+1 Herald's Horn
+1 Hero of Bladehold
+1 High Sentinels of Arashin
+1 Hindervines
+1 Hour of Reckoning
+1 Ichor Elixir
+1 Impact Tremors
+1 Imprisoned in the Moon
+1 Improbable Alliance
+1 Incubation Druid
+1 Infernal Sovereign
+1 Inscription of Abundance
+1 Inspiring Call
+1 Inspiring Statuary
+1 Inys Haen
+1 Ion Storm
+1 Isle of Vesuva
+1 Izzet Signet
+1 Josu Vess, Lich Knight
+1 Jund
+1 Jungle Shrine
+1 Juniper Order Ranger
+1 Junk Winder
+1 Kalonian Hydra
+1 Karn's Bastion
+1 Kasla, the Broken Halo
+1 Katilda and Lier
+1 Keeper of the Accord
+1 Keskit, the Flesh Sculptor
+1 Kessig Wolf Run
+1 Ketria
+1 Kharasha Foothills
+1 Kher Keep
+1 Knight Exemplar
+1 Knight of the Last Breath
+1 Knight of the White Orchid
+1 Knights of the Black Rose
+1 Knights' Charge
+1 Kodama's Reach
+1 Krenko, Tin Street Kingpin
+1 Krosa
+1 Krosan Verge
+1 Kykar, Wind's Fury
+1 Liliana's Standard Bearer
+1 Liliana's Talent
+1 Littjara
+1 Llanowar Reborn
+1 Locthwain Lancer
+1 Managorger Hydra
+1 Massacre Wurm
+1 Master Splicer
+1 Master of Etherium
+1 Masterful Replication
+1 Maul of the Skyclaves
+1 Megaflora Jungle
+1 Mentor of the Meek
+1 Meteor Golem
+1 Midnight Reaper
+1 Migratory Route
+1 Mikaeus, the Lunarch
+1 Mind Stone
+1 Mindless Automaton
+1 Mirror-Style Master
+1 Mistmeadow Vanisher
+1 Moira and Teshar
+1 Mortify
+1 Mossfire Valley
+1 Mosswort Bridge
+1 Murderous Rider // Swift End
+1 Mutual Epiphany
+1 Myr Battlesphere
+1 Myriad Landscape
+1 Mystic Monastery
+1 Nadir Kraken
+1 Naktamun
+1 Nesting Dovehawk
+1 Nettlecyst
+1 New Argive
+1 Night's Whisper
+1 Norn's Seedcore
+1 Noxious Gearhulk
+1 Nyx
+1 Order of Midnight // Alter Fate
+1 Orochi Colony
+1 Orzhov Locket
+1 Orzhov Signet
+1 Pain Distributor
+1 Painful Truths
+1 Paliano
+1 Panopticon
+1 Path of Ancestry
+1 Path of the Animist
+1 Path of the Enigma
+1 Path of the Ghosthunter
+1 Path of the Pyromancer
+1 Path of the Schemer
+1 Path to Exile
+1 Perplexing Test
+1 Phyrexian Delver
+1 Phyrexian Ghoul
+1 Phyrexian Rager
+1 Phyrexian Rebirth
+1 Phyrexian Scriptures
+1 Phyrexian Triniform
+1 Pia and Kiran Nalaar
+1 Planewide Disaster
+1 Port Town
+1 Prairie Stream
+1 Pridemalkin
+1 Promise of Loyalty
+1 Psychosis Crawler
+1 Pull from Tomorrow
+1 Rashmi and Ragavan
+1 Read the Bones
+1 Reality Shaping
+1 Reality Shift
+1 Replicating Ring
+1 Restoration Angel
+1 Return to Dust
+1 Return to Nature
+1 Reverse Engineer
+1 Riptide Island
+1 Rise and Shine
+1 Rishkar, Peema Renegade
+1 Rogue's Passage
+1 Root Out
+1 Rowan's Talent
+1 Saheeli's Artistry
+1 Saheeli, Sublime Artificer
+1 Saint Traft and Rem Karolus
+1 Sandsteppe War Riders
+1 Schema Thief
+1 Scrap Trawler
+1 Sculpting Steel
+1 Scytheclaw
+1 Secure the Wastes
+1 Selesnya Loft Gardens
+1 Semester's End
+1 Seraph of the Masses
+1 Shalai and Hallar
+1 Sharding Sphinx
+1 Shattered Angel
+1 Shimmer Dragon
+1 Shimmer Myr
+1 Shineshadow Snarl
+1 Sidar Jabari of Zhalfir
+1 Sigiled Sword of Valeron
+1 Silverquill Campus
+1 Silverwing Squadron
+1 Simic Growth Chamber
+1 Simic Signet
+1 Skullclamp
+1 Skyclave Relic
+1 Skycloud Expanse
+1 Slimefoot and Squee
+1 Slurrk, All-Ingesting
+1 Smitten Swordmaster // Curry Favor
+1 Sokenzan
+1 Sol Ring
+1 Soul of New Phyrexia
+1 Spatial Merging
+1 Spell Swindle
+1 Spine of Ish Sah
+1 Spire of Industry
+1 Spirited Companion
+1 Stensia
+1 Strionic Resonator
+1 Strixhaven
+1 Stroke of Genius
+1 Stronghold Furnace
+1 Struggle // Survive
+1 Sungrass Prairie
+1 Sunken Hollow
+1 Sunscorch Regent
+1 Suture Priest
+1 Swords to Plowshares
+1 Syr Elenora, the Discerning
+1 Syr Konrad, the Grim
+1 Tainted Field
+1 Talisman of Hierarchy
+1 Teferi's Talent
+1 Temple of Abandon
+1 Temple of Deceit
+1 Temple of Enlightenment
+1 Temple of Epiphany
+1 Temple of Mystery
+1 Temple of Plenty
+1 Temple of Silence
+1 Temple of Triumph
+1 Temple of the False God
+1 Ten Wizards Mountain
+1 Terramorphic Expanse
+1 Tetsuko Umezawa, Fugitive
+1 The Aether Flues
+1 The Caldaia
+1 The Fertile Lands of Saulvinia
+1 The Golden City of Orazca
+1 The Great Aerie
+1 The Great Forest
+1 The Locust God
+1 The Pit
+1 The Western Cloud
+1 The Wilds
+1 Thopter Assembly
+1 Thopter Spy Network
+1 Thoughtcast
+1 Thriving Heath
+1 Thriving Isle
+1 Thriving Moor
+1 Time Wipe
+1 Tireless Provisioner
+1 Tireless Tracker
+1 Together Forever
+1 Towashi
+1 Triskelion
+1 Truga Jungle
+1 Turri Island
+1 Unbreakable Formation
+1 Uncivil Unrest
+1 Undercity Reaches
+1 Unyaro
+1 Utter End
+1 Valiant Knight
+1 Valor's Reach
+1 Vampires' Vengeance
+1 Vanquisher's Banner
+1 Vault of the Archangel
+1 Vedalken Humiliator
+1 Venerated Loxodon
+1 Victimize
+1 Village Bell-Ringer
+1 Vineglimmer Snarl
+1 Vivien's Talent
+1 Vodalian Wave-Knight
+1 Vona, Butcher of Magan
+1 Vulpine Harvester
+1 Wand of the Worldsoul
+1 Wayfarer's Bauble
+1 Wear // Tear
+1 Weirding Wood
+1 Whirler Rogue
+1 Whirlwind of Thought
+1 Wildfire Awakener
+1 Wintermoor Commander
+1 Wood Elves
+1 Workshop Elders
+1 Worthy Knight
+1 Yawgmoth's Vile Offering

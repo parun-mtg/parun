@@ -4,6 +4,7 @@ module Parun.Types.ExileMaterials where
 
 import qualified Numeric.Natural as Natural
 import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.Trait as Trait
 
 -- | The payload of Parun.Types.CostComponent's ExileMaterials arm: CR 702.167a's
 -- "Exile [materials] from among permanents you control and\/or cards in your
@@ -35,6 +36,12 @@ data ExileMaterials keyword = MkExileMaterials
     -- different object; empty is none. Throne of the Grim Captain's "a
     -- Dinosaur, a Merfolk, a Pirate, and a Vampire", where a changeling answers
     -- for one. Proved by its scenarios.
-    oneEach :: [Filter.Filter keyword]
+    oneEach :: [Filter.Filter keyword],
+    -- | What the chosen materials must hold in common, if anything -- Eye of
+    -- Ojer Taq's "two that share a card type" (CR 205.2a).
+    -- Parun.Types.TapPermanents' field, for its reason.
+    --
+    -- Unprinted: beside oneEach. Parun.Codec.ExileMaterials refuses it.
+    sharing :: Maybe Trait.Trait
   }
   deriving (Eq, Ord, Show)
