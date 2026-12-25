@@ -1,6 +1,6 @@
 {
   "description": "CR 701.38a Illusion of Choice's caster chooses how each player votes, and each player's ballot is still their own",
-  "note": "Bob answers alice's Plea for Power with Illusion of Choice and chooses all three votes, so no entry is keyed by alice or carol. Alice's Erestor of the Council reads the voters: carol voted as alice did and gets the Treasure, and bob, who chose every vote but voted otherwise himself, gets none. Time wins, two votes to one.",
+  "note": "Bob answers alice's Plea for Power with Illusion of Choice and chooses all three votes, so no entry is keyed by alice or carol. Alice's Erestor of the Council reads the voters: carol voted as alice did and gets the Treasure, and bob, who chose every vote but voted otherwise himself, gets none. Time wins, two votes to one. The Plains alice witnesses is the one she scries.",
   "board": {
     "active": "alice",
     "step": "PrecombatMain",
@@ -9,7 +9,8 @@
         "name": "alice",
         "library": [
           {
-            "card": "Plains"
+            "card": "Plains",
+            "label": "top"
           },
           {
             "card": "Plains"
@@ -107,6 +108,18 @@
     {
       "turn": 1,
       "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
       "player": "bob",
       "do": {
         "Cast": {
@@ -157,6 +170,22 @@
       "turn": 1,
       "step": "PrecombatMain",
       "player": "alice",
+      "do": {
+        "Answer": {
+          "prompt": "ChooseScry",
+          "with": [
+            [
+              "$top"
+            ],
+            []
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "step": "PrecombatMain",
+      "player": "alice",
       "check": {
         "Count": {
           "player": "carol",
@@ -190,7 +219,8 @@
           "is": [
             "alice voted time",
             "bob voted knowledge",
-            "carol voted time"
+            "carol voted time",
+            "Plains"
           ]
         }
       }
