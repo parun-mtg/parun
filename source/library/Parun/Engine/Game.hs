@@ -150,6 +150,7 @@ import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -4136,11 +4137,19 @@ turnOrderFrom :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 turnOrderFrom start = rotateTo start . Turn.turnOrder
 
 -- CR 801.5c / 803.1a: the seating roster rotated to start with this player,
--- then each seat to their left in turn. turnOrderFrom's walk while the turn
--- order is not reversed; a left or a right is a seat, so this ignores a
--- reversal. A player absent from the roster degrades to the roster itself.
-seatsFrom :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-seatsFrom start = rotateTo start . GameState.seating
+-- then each seat to the side named in turn. Leftward is turnOrderFrom's walk
+-- while the turn order is not reversed; a left or a right is a seat, so this
+-- ignores a reversal. A player absent from the roster degrades to the roster
+-- itself.
+seatsFrom :: SeatSide.SeatSide -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+seatsFrom side start gs = rotateTo start $ case side of
+  SeatSide.Leftward -> GameState.seating gs
+  SeatSide.Rightward -> reverse (GameState.seating gs)
+
+-- The walk LoopOrder.StartingWith names: turnOrderFrom, or seatsFrom toward the
+-- side it states.
+walkFrom :: Maybe SeatSide.SeatSide -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+walkFrom = maybe turnOrderFrom seatsFrom
 
 -- CR 103 / 728.1a: put `starter` at the head of the order, preserving the
 -- cyclic order. Total: a `starter` not in the order leaves it as-is.

@@ -10,6 +10,7 @@ import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Types.PlayerId as PlayerId
@@ -74,6 +75,10 @@ data SpellWasCast = MkSpellWasCast
     -- | CR 601.3: the object whose Parun.Types.CastFromZone permission the cast
     -- was made under, for CR 607.2h's "when you do"
     -- (Parun.Types.SpellCast.thisWay).
-    permission :: Maybe ObjectId.ObjectId
+    permission :: Maybe ObjectId.ObjectId,
+    -- | CR 601.2h: the mana spent to cast it, copied off Object.manaSpent as it
+    -- became cast, for `castUsing`'s reason -- Rain of Riches' "the first spell
+    -- you cast each turn that mana from a Treasure was spent to cast".
+    manaSpent :: Mana.Mana
   }
   deriving (Eq, Ord, Show)
