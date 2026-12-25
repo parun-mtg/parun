@@ -1667,7 +1667,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) KindsPut.Every False (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))))
+      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) KindsPut.Every False (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish"))) Nothing))
       " {\"type\":\"PutCounterOfEachKind\",\"value\":{\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
   -- CR 122: PutCounters' mirror, and a distinct tag -- a signed amount under one
   -- tag would make the two indistinguishable in a card file.

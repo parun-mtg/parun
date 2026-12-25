@@ -1209,7 +1209,8 @@ data EffectChildren card ability f = MkEffectChildren
     onAbility :: ability -> f ability,
     -- | A cost, whole.
     onCost :: Cost.Cost Keyword.Keyword -> f (Cost.Cost Keyword.Keyword),
-    -- | A keyword named outright: the one an offered cast is offered by.
+    -- | A keyword named outright: the one an offered cast is offered by, or
+    -- one whose counters are put.
     onKeyword :: Keyword.Keyword -> f Keyword.Keyword,
     -- | A counter kind (CR 122.1), whole.
     onCounterKind :: CounterKind.CounterKind Keyword.Keyword -> f (CounterKind.CounterKind Keyword.Keyword),
@@ -1310,6 +1311,14 @@ destroyedPermanentsChildren c permanents = case permanents of
 -- | 'effectChildren' gathering a list, for 'listFaceChildren''s reason.
 listEffectChildren :: EffectChildren card ability (Const.Const [a]) -> Effect.Effect card ability -> [a]
 listEffectChildren c = Const.getConst . effectChildren c
+
+-- | A designator's written keyword, as onKeyword walks it.
+effectDesignator :: (Applicative f) => EffectChildren card ability f -> KeywordDesignator.KeywordDesignator Keyword.Keyword -> f (KeywordDesignator.KeywordDesignator Keyword.Keyword)
+effectDesignator c designator = case designator of
+  KeywordDesignator.OfKeyword k -> KeywordDesignator.OfKeyword <$> onKeyword c k
+  KeywordDesignator.OfInstance k n -> (\x -> KeywordDesignator.OfInstance x n) <$> onKeyword c k
+  KeywordDesignator.OfFamily _ -> pure designator
+  KeywordDesignator.Printed _ -> pure designator
 
 -- | An Effect's immediate children, each through its visitor. A nested
 -- effect is handed to onEffect and not descended here.
@@ -1491,15 +1500,16 @@ effectChildren c effect = case effect of
     fmap Effect.MoveCounters (MoveCounters.MkMoveCounters <$> onObjectRef c from <*> onMovedKinds c kinds <*> traverse (onSlot c) named <*> onObjectRef c to)
   Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from kind ref) ->
     fmap Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom <$> onSlot c from <*> traverse (onCounterKind c) kind <*> onObjectRef c ref)
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds onlyLacking ref) ->
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among kinds onlyLacking ref tally) ->
     let from = case among of
           CounterKindsFrom.KindsOn objects -> CounterKindsFrom.KindsOn <$> onObjectRef c objects
           CounterKindsFrom.KindsBound named -> CounterKindsFrom.KindsBound <$> onSlot c named
+          CounterKindsFrom.KeywordsOn designator objects -> CounterKindsFrom.KeywordsOn <$> effectDesignator c designator <*> onObjectRef c objects
         put = case kinds of
           KindsPut.Every -> pure kinds
           KindsPut.MayEach alternatives -> KindsPut.MayEach <$> traverse (onCounterKind c) alternatives
           KindsPut.OneChosen -> pure kinds
-     in fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> from <*> put <*> pure onlyLacking <*> onObjectRef c ref)
+     in fmap Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind <$> from <*> put <*> pure onlyLacking <*> onObjectRef c ref <*> traverse (onSlot c) tally)
   Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters who kind quantity also) ->
     fmap Effect.GainPlayerCounters (PlayerCounters.MkPlayerCounters <$> onPlayer c who <*> pure kind <*> onQuantity c quantity <*> traverse (playerCountersPartChildren c) also)
   Effect.RemovePlayerCounters (RemovePlayerCounters.MkRemovePlayerCounters who kind quantity tally) ->
