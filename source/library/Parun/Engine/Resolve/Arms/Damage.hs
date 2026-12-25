@@ -257,7 +257,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
-        rewritten = Damage.redirectExcess gs excess events
+        (rewritten, excessMoved) = Damage.redirectExcess gs excess events
     case pool of
       -- One member's part of a loop's damage, dealt with every other's as the
       -- pass ends (Common.dealingTogether).
@@ -272,8 +272,12 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- Unprinted: the excess several dealers deal one recipient together
         -- (CR 120.10). Each dealer's is counted against its own bar, and
         -- Parun.Codec.DealDamage refuses several dealers beside a tally.
+        --
+        -- CR 120.4a: an instruction that sends the excess elsewhere counts what
+        -- it sent instead, before prevention.
         let dealtBy dealt = filter ((== dealt) . DamageEvent.source) settled
-        pure (filter ((\x -> Foldable.elem x (fmap fst dealers)) . DamageEvent.source) settled, Foldable.sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers))
+            excessLeft = Foldable.sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers)
+        pure (filter ((\x -> Foldable.elem x (fmap fst dealers)) . DamageEvent.source) settled, if Maybe.isJust excess then excessMoved else excessLeft)
   -- Syphon Soul's "the damage dealt this way": the SETTLED total, after CR
   -- 615's prevention had its say, so a shielded player contributes only what
   -- got through. Bound even at 0, LoseLife's tally's posture.
