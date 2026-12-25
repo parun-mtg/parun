@@ -230,7 +230,8 @@ event context creature c =
               (whom, player') <- player relation
               -- Free: the damager is "it" (Stensia Masquerade) or "that creature".
               word <- ["it", that]
-              [other ("Whenever " <> one <> " deals combat damage to " <> whom) [(thatPlayer, player'), (combatDamager, word)]]
+              to <- whom : (Monad.guard (relation == PlayerRef.Relative PlayerRelation.Opponent) *> ["one of your opponents"])
+              [other ("Whenever " <> one <> " deals combat damage to " <> to) [(thatPlayer, player'), (combatDamager, word)]]
           | Set.null recipients -> do
               (one, that) <- described context f
               word <- ["it", that]
