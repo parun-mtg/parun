@@ -1415,8 +1415,12 @@ matchesPrinted viewOf gs event candidate =
         -- Read through last known information (CR 608.2h, CR 701.50b): a
         -- Rigger that left before its "it assembles" resolved still assembles,
         -- as the Rigger it last was -- damageSourceView's fallback.
-        (ReplacementEffect.PerformerR row, ProposedEvent.WouldPerform instruction (Just oid) _ _) ->
+        --
+        -- An explore a row already made several is one no longer: each of them
+        -- is offered on its own (Parun.Engine.Resolve.Common.exploreSpent).
+        (ReplacementEffect.PerformerR row, ProposedEvent.WouldPerform instruction (Just oid) _ n) ->
           PerformerR.instruction row == instruction
+            && (instruction /= PlayerInstruction.Explore || n == 1)
             && Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) (PerformerR.performer row)
         -- CR 104.3 / 614.1a: whose losses of the game the row watches -- Lich's
         -- Mirror's "you".

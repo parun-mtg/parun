@@ -120,6 +120,7 @@ import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
 import qualified Parun.Types.BlockChoice as BlockChoice
 import qualified Parun.Types.Bookkeeping as Bookkeeping
+import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardGuess as CardGuess
@@ -6548,7 +6549,11 @@ clash resolving source controller = do
 -- (CR 613.1d) reaches it there. An id nothing is filed under projects no card
 -- types, so it is no land card -- the answer the printed face gave.
 exploreOne :: Settle.Settle -> ObjectId.ObjectId -> ObjectId.ObjectId -> Game.Type.Game ()
-exploreOne settle resolving oid = do
+exploreOne settle resolving = exploreSpent settle resolving Set.empty
+
+-- exploreOne, offered to none of the rows in `spent` (CR 614.5).
+exploreSpent :: Settle.Settle -> ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> ObjectId.ObjectId -> Game.Type.Game ()
+exploreSpent settle resolving spent oid = do
   -- CR 122.6 through the one counter funnel, so a CR 614.1 counter replacement
   -- (Hardened Scales) gets its opportunity against this placement too.
   let grow pid = Monad.void (Event.putCounters (CounterCause.ByEffect pid) oid CounterKind.PlusOnePlusOne 1)
@@ -6558,11 +6563,20 @@ exploreOne settle resolving oid = do
   -- standing. The scenario
   -- twists-and-turns-scries-before-a-creature-you-control-explores proves it.
   settled <- Traversable.for (Projection.controllerWithLastKnown oid known) $ \controller ->
-    Event.applyReplacementsIn settle Nothing Set.empty Set.empty (ProposedEvent.WouldPerform PlayerInstruction.Explore (Just oid) controller 1)
-  case Monad.join settled >>= Replacement.asPerformed PlayerInstruction.Explore of
+    Event.applyReplacementsFully settle Nothing Set.empty Map.empty spent (ProposedEvent.WouldPerform PlayerInstruction.Explore (Just oid) controller 1)
+  let performed = do
+        (outcome, _, _, _, _, _, _, applied) <- settled
+        (pid, times) <- outcome >>= Replacement.asPerformed PlayerInstruction.Explore
+        pure (pid, times, applied)
+  case performed of
     -- An id nothing was ever filed under: nobody explores and nothing happens.
     Nothing -> pure ()
-    Just (pid, _) -> do
+    -- Topography Tracker's "it explores, then it explores again": each is an
+    -- explore of its own, which the rows not yet applied may replace;
+    -- docs/decisions/whether-twists-and-turns-replaces-each-of-topography-trackers-explores.md.
+    Just (_, times, applied)
+      | times /= 1 -> Monad.void (inTurn (List.genericReplicate times (exploreSpent settle resolving applied oid)))
+    Just (pid, _, _) -> do
       gs <- State.get
       revealed <- case Game.cardsIn Zone.Library pid gs of
         [] -> Nothing <$ grow pid
