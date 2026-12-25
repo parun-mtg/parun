@@ -19,7 +19,8 @@ import qualified Parun.Types.DamageTrigger as DamageTrigger
 import qualified Parun.Types.TriggerFrequency as TriggerFrequencyType
 
 -- | A bare object keyed by the record's field names. Any kind, any
--- recipient, any amount, every occurrence and each one apart write no key.
+-- recipient, any amount, a summed one, every occurrence and each one apart
+-- write no key.
 codec :: Codec.Codec DamageTrigger.DamageTrigger
 codec =
   Fields.object $
@@ -29,5 +30,6 @@ codec =
       <*> Fields.defaulted "recipients" Set.empty (Common.set (DamageRecipient.codec Keyword.codec)) DamageTrigger.recipients
       <*> Fields.defaulted "comparison" ComparisonType.AtLeast Comparison.codec DamageTrigger.comparison
       <*> Fields.defaulted "amount" 0 Common.natural DamageTrigger.amount
+      <*> Fields.defaulted "perRecipient" False Common.boolean DamageTrigger.perRecipient
       <*> Fields.defaulted "frequency" TriggerFrequencyType.EveryTime TriggerFrequency.codec DamageTrigger.frequency
       <*> Fields.defaulted "batching" BatchingType.EachOccurrence Batching.codec DamageTrigger.batching

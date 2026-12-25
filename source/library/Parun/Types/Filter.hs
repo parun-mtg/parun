@@ -190,7 +190,9 @@ data Filter keyword
     -- CURRENTLY BEING APPLIED TO -- Biorhythm's "the number of creatures THEY
     -- control", Flux's "discards any number of cards, then draws THAT MANY". Not
     -- CR 109.5's "you", which is the spell's controller, and vacuously False
-    -- outside a per-recipient effect's quantity. Inside a per-member quantity
+    -- outside a per-recipient effect's quantity and a damage pattern's
+    -- whatSource, where it is the player dealt the damage or controlling the
+    -- permanent dealt it (Bitter Feud). Inside a per-member quantity
     -- of a fold over players it is that member, PlayerRef.Candidate's reading
     -- (Jace's Archivist's "a player discarded this way").
     HeldByRecipient Holder.Holder
@@ -265,7 +267,8 @@ data Filter keyword
     CouldBeTargetedBy SlotName.SlotName
   | -- | CR 110.2 asked of TWO objects: the candidate's controller stands in this
     -- relation (CR 102.2 / 102.3) to the controller of the object this slot
-    -- holds, or under Hop.Host of the permanent that object is attached to (CR
+    -- holds, to the player it holds (Portal Manipulator's "their opponents
+    -- control"), or under Hop.Host of the permanent that object is attached to (CR
     -- 303.4b), that controller taking the relation's "you" -- Bioshift's "another
     -- target creature with the same controller" is You Itself, Necrotic Plague's
     -- "target creature one of their opponents controls" Opponent Itself, and
@@ -399,12 +402,13 @@ data Filter keyword
   | -- | CR 508.1b: the candidate is an attacking creature AND the player it is
     -- attacking is the one the relation names: in a relation to the perspective
     -- (CR 109.5), the player the source enchants (CR 303.4b, Curse of
-    -- Hospitality), or the one a resolution's slot binds (Namor, Atlantean
-    -- King). Strictly CR 508.1b's player and never CR 508.5's defending
+    -- Hospitality), or the one a resolution's or trigger's slot binds (Namor,
+    -- Atlantean King; Ramses, Assassin Lord). Strictly CR 508.1b's player and never CR 508.5's defending
     -- player, which CR 509.1a and CR 802.4a spell apart as three subjects -- a
     -- creature attacking a planeswalker you control does not match
     -- @IsAttackingPlayer (Related You)@. Present tense, so CR 506.4's removal
-    -- from combat makes it False.
+    -- from combat makes it False, except of an EventShape.AttackerDeclared
+    -- member, seen as it was declared (CR 608.2i).
     IsAttackingPlayer ControllerRelation.ControllerRelation
   | -- | CR 508.1b: the candidate is an attacking creature AND the CONTROLLER of
     -- the planeswalker it is attacking stands in this relation to the perspective
@@ -478,9 +482,9 @@ data Filter keyword
     -- TurnRegisters.couldAttackThisTurn.
     CouldAttackThisTurn
   | -- | The candidate is a card that left a library this way earlier this turn
-    -- (CR 121.1, 701.17a). Matches the incarnation that left (CR 400.7), so a card
+    -- (CR 121.1, 701.17a, 701.25a). Matches the incarnation that left (CR 400.7), so a card
     -- that has moved again does not answer. Proved by the scenarios under
-    -- sylvan-library and jandors-ring and the scenario
+    -- sylvan-library, jandors-ring and eye-of-duskmantle and the scenario
     -- cr-701-17a-a-card-milled-to-pay-a-cost-was-milled-this-turn.
     LeftLibraryThisTurn LibraryDeparture.LibraryDeparture
   | -- | CR 702.122d / 702.196b: an effect in force says this candidate can't

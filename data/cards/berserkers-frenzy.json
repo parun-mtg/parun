@@ -228,7 +228,10 @@
                       "effect": {
                         "type": "YouChoose",
                         "value": {
-                          "declaration": "Blockers"
+                          "choice": {
+                            "type": "Declaration",
+                            "value": "Blockers"
+                          }
                         }
                       },
                       "players": {

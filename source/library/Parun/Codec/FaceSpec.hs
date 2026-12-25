@@ -55,6 +55,7 @@ import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.CostComponent as CostComponent
 import qualified Parun.Types.CostDirection as CostDirection
 import qualified Parun.Types.CostReduction as CostReduction
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLimit as CounterLimit
 import qualified Parun.Types.CounterRestriction as CounterRestriction
@@ -342,14 +343,14 @@ populatedFace =
       Face.rooms = Seq.empty,
       Face.dungeonEntryQuality = Nothing,
       Face.playerAbilities = [PlayerStaticAbility.MkPlayerStaticAbility {PlayerStaticAbility.scope = PlayerScope.Related PlayerRelation.You, PlayerStaticAbility.condition = Nothing, PlayerStaticAbility.functionsFrom = Set.empty, PlayerStaticAbility.name = Nothing, PlayerStaticAbility.effect = PlayerEffect.CantCastSpells}],
-      Face.blockRequirements = [BlockRequirement.MkBlockRequirement Nothing (Just Affected.Attached) Nothing RequirementArity.EachSubject RequiredBlockers.AnyNumber],
+      Face.blockRequirements = [BlockRequirement.MkBlockRequirement Nothing (Just Affected.Attached) Nothing RequirementArity.EachSubject (RequiredBlockers.AtLeast 1)],
       Face.blockPermissions = [BlockPermission.MkBlockPermission Affected.Attached (Just (Quantity.Literal 1)) Nothing],
       Face.attackRequirements = [AttackRequirement.MkAttackRequirement Affected.Attached Nothing Nothing Nothing CandidateScope.SameController RequirementArity.EachSubject],
       Face.combatRestrictions = [CombatRestriction.CantAttack (AffectedUnless.MkAffectedUnless Affected.Attached Nothing Nothing Nothing)],
       Face.objectRestrictions = [ObjectRestriction.MkObjectRestriction RestrictedAction.Sacrifice Affected.Attached Nothing],
       Face.untapRestrictions = [UntapRestriction.MkUntapRestriction Affected.Attached UntapHold.Forbidden Nothing],
       Face.attachRestrictions = [AttachRestriction.MkAttachRestriction Affected.Attached (Filter.HasSubtype Subtype.Aura) Nothing Nothing],
-      Face.counterRestrictions = [CounterRestriction.MkCounterRestriction Affected.Attached (Just CounterKind.MinusOneMinusOne)],
+      Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put Affected.Attached (Just CounterKind.MinusOneMinusOne)],
       Face.activationProhibitions = [ActivationProhibition.MkActivationProhibition Affected.Attached Filter.Codec.everyActivation {ActivationCriteria.whichKind = Just AbilityKind.NonManaAbility} Nothing],
       Face.entryRestrictions = [EntryRestriction.MkEntryRestriction Affected.Attached (Set.singleton Zone.Graveyard)],
       Face.attackCosts = [AttackCost.MkAttackCost Affected.Attached (PerCreature.Fixed (Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic 2])) [])) (AttackCostScope.Protecting (Set.singleton AttackTargetKind.OfPlayer)) Nothing],
@@ -608,7 +609,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.blockRequirements = [BlockRequirement.MkBlockRequirement Nothing (Just Affected.Attached) Nothing RequirementArity.EachSubject RequiredBlockers.AnyNumber]}
+        baseFace {Face.blockRequirements = [BlockRequirement.MkBlockRequirement Nothing (Just Affected.Attached) Nothing RequirementArity.EachSubject (RequiredBlockers.AtLeast 1)]}
         (CommonSpec.withMembers baseFaceJson "\"blockRequirements\":[{\"attacker\":{\"type\":\"Attached\"}}]")
     Spec.it s "blockPermissions" $
       CommonSpec.assertJsonCodec
@@ -678,7 +679,7 @@ spec s = Spec.describe s "Parun.Codec.Face" $ do
         s
         encodeFace
         decodeFace
-        baseFace {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction Affected.Attached (Just CounterKind.MinusOneMinusOne)]}
+        baseFace {Face.counterRestrictions = [CounterRestriction.MkCounterRestriction CounterAct.Put Affected.Attached (Just CounterKind.MinusOneMinusOne)]}
         (CommonSpec.withMembers baseFaceJson "\"counterRestrictions\":[{\"affected\":{\"type\":\"Attached\"},\"kind\":{\"type\":\"MinusOneMinusOne\"}}]")
     Spec.it s "counterLimits" $
       CommonSpec.assertJsonCodec

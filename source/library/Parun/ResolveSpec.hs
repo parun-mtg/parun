@@ -80,6 +80,10 @@ import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorSpread as ColorSpread
 import qualified Parun.Types.CombatStep as CombatStep
 import qualified Parun.Types.Comparison as Comparison
+import qualified Parun.Types.Conjure as Conjure
+import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
 import qualified Parun.Types.ControlSpan as ControlSpan
 import qualified Parun.Types.ControllerRelation as ControllerRelation
@@ -137,6 +141,7 @@ import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.ModifyPowerToughness as ModifyPowerToughness
 import qualified Parun.Types.ModifyTarget as ModifyTarget
 import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectRef as ObjectRef
@@ -464,7 +469,7 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "one card in the graveyard" (Foldable.length (Game.zoneMembers Zone.Graveyard S.alice after)) 1
   Spec.it s "CR 612 slotsOf finds a ChangeText slot" $ do
     let slot = SlotName.MkSlotName (Text.pack "target")
-    Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
+    Spec.assertEqWith s "slotsOf" (Resolve.slotsOf (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) slot Duration.Indefinite))) (Map.singleton slot SlotArity.One)
   -- CR 702.85a: a cast offer's restriction is a read too, Electrodominance's
   -- "mana value X or less".
   Spec.it s "CR 608.2g slotsOf finds the slot a cast offer's restriction reads" $ do
@@ -515,6 +520,14 @@ resolveSpec s registry = Spec.describe s "Resolve" $ do
     Spec.assertEqWith s "the rider is a read, beside the ref's own" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.blocking = Just (EntryBlock.Specified slot)})) (Map.fromList [(moved, SlotArity.Many), (slot, SlotArity.One)])
     Spec.assertEqWith s "and a move stating no attacker names only what it moves" (Resolve.slotsOf (move EntryRiders.defaultValue)) (Map.singleton moved SlotArity.Many)
     Spec.assertEqWith s "as does one whose controller chooses the attacker" (Resolve.slotsOf (move EntryRiders.defaultValue {EntryRiders.blocking = Just EntryBlock.Chosen})) (Map.singleton moved SlotArity.Many)
+  -- The same fence for the host a conjure names (Perforator Crocodile), which
+  -- its own ForEach binds.
+  Spec.it s "CR 303.4i slotsOf finds the slot a conjure's attachedTo names" $ do
+    let slot = SlotName.MkSlotName (Text.pack "creature")
+        named = ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "original"))
+        conjuring host = Resolve.slotsOf (Effect.Conjure (Conjure.MkConjure Conjure.defaultQuantity (ConjureCards.Duplicate named) Conjure.defaultSelection False (ConjureDestination.Battlefield ConjureEntry.defaultValue {ConjureEntry.attachedTo = host}) Nothing (PlayerRef.Relative PlayerRelation.You)))
+    Spec.assertEqWith s "the host is a read at arity One" (Map.lookup slot (conjuring (Just slot))) (Just SlotArity.One)
+    Spec.assertEqWith s "and a conjure stating none reads no such slot" (Map.lookup slot (conjuring Nothing)) Nothing
   -- The same fence for CR 122.6's countersOf rider (Tawnos's Coffin), whose
   -- slot the card's own move also reads, so the pool cannot observe the
   -- rider's read alone.
@@ -1329,7 +1342,7 @@ installControlBy mindslaver controller target gs0 =
                   Cost.Type.components = [CostComponent.TapThis, CostComponent.SacrificeThis]
                 },
             ActivatedAbility.modal =
-              Mint.oneModeTargeting (Map.singleton slot (TargetSlot.required Pool.Players Nothing)) (Seq.fromList [Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext slot ControlSpan.NextTurn)]),
+              Mint.oneModeTargeting (Map.singleton slot (TargetSlot.required Pool.Players Nothing)) (Seq.fromList [Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext slot ControlSpan.NextTurn (PlayerRef.Relative PlayerRelation.You))]),
             ActivatedAbility.maximumX = [],
             ActivatedAbility.definedX = Nothing,
             ActivatedAbility.restrictions = [],

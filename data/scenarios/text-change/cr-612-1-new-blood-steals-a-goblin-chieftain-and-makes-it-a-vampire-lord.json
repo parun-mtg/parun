@@ -1,0 +1,17 @@
+{
+  "description": "CR 612.1 whole card: New Blood taps a Vampire, takes Goblin Chieftain and turns each Goblin in its type line and text into Vampire",
+  "note": "The Vampire that pays has just come under alice's control (New Blood's ruling). Her Goblin Piker is the control: it would be 3/2 were the Chieftain's text unchanged, and it can't pay the cost.",
+  "board": {"active": "alice", "step": "PrecombatMain", "seats": [{"name": "alice", "manaPool": "BBBB", "battlefield": [{"card": "Vampire Noble", "label": "noble"}, {"card": "Goblin Piker", "label": "piker"}], "hand": [{"card": "New Blood", "label": "blood"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}, {"name": "bob", "battlefield": [{"card": "Goblin Chieftain", "label": "chieftain"}], "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}]},
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$blood", "targets": ["$chieftain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Tapped": {"object": "$noble", "tapped": true}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Prompt", "is": {"kind": "ChooseWordSwap", "offer": {"source": "New Blood", "slot": "target", "families": ["CreatureType"], "newWord": {"type": "Vampire"}}}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseWordSwap": {"from": {"type": "Goblin"}, "to": {"type": "Vampire"}}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "$chieftain", "is": "alice"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Subtypes": {"object": "$chieftain", "subtypes": ["Vampire"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$noble", "power": 4, "toughness": 3}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$piker", "power": 2, "toughness": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "$chieftain", "power": 2, "toughness": 2}}}
+  ]
+}

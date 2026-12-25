@@ -1,0 +1,154 @@
+{
+ "description": "CR 508.1c, 607.2d: players may attack only the nearest opponent in Mystic Barrier's last chosen direction, chosen again at each of its controller's upkeeps",
+ "note": "Alice chooses left on turn 1, so her Giant attacks bob unasked; on turn 4 she chooses right, so it attacks carol.",
+ "board": {
+  "active": "alice",
+  "step": "Untap",
+  "seats": [
+   {
+    "name": "alice",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ],
+    "battlefield": [
+     {
+      "card": "Mystic Barrier"
+     },
+     {
+      "card": "Hill Giant",
+      "label": "giant"
+     }
+    ]
+   },
+   {
+    "name": "bob",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   },
+   {
+    "name": "carol",
+    "library": [
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     },
+     {
+      "card": "Island"
+     }
+    ]
+   }
+  ]
+ },
+ "timeline": [
+  {
+   "turn": 1,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseWord",
+     "with": "left"
+    }
+   }
+  },
+  {
+   "turn": 1,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   }
+  },
+  {
+   "turn": 1,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "bob",
+     "life": 17
+    }
+   }
+  },
+  {
+   "turn": 4,
+   "step": "Upkeep",
+   "player": "alice",
+   "do": {
+    "Answer": {
+     "prompt": "ChooseWord",
+     "with": "right"
+    }
+   }
+  },
+  {
+   "turn": 4,
+   "step": "DeclareAttackers",
+   "player": "alice",
+   "do": {
+    "Attack": [
+     "$giant"
+    ]
+   }
+  },
+  {
+   "turn": 4,
+   "step": "EndOfCombat",
+   "player": "alice",
+   "check": {
+    "Life": {
+     "player": "carol",
+     "life": 17
+    }
+   }
+  }
+ ]
+}

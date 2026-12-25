@@ -36,8 +36,10 @@ import qualified Parun.Types.Count as Count
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterMotion as CounterMotion
 import qualified Parun.Types.Crown as Crown
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
+import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.DamageDirection as DamageDirection
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.Daytime as Daytime
@@ -352,13 +354,20 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You)))
+      (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You) CrownMoment.Now))
       " {\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"}}} "
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.HeadChef) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target")))))
+      (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.HeadChef) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) CrownMoment.Now))
       " {\"type\":\"IsMonarch\",\"value\":{\"crown\":\"HeadChef\",\"player\":{\"type\":\"InSlot\",\"value\":\"target\"}}} "
+  -- CR 500.1: Knights of the Black Rose's "you were the monarch as the turn began".
+  Spec.it s "IsMonarch as the turn began" $
+    CommonSpec.assertCodec
+      s
+      Quantity.codec
+      (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You) CrownMoment.AsTurnBegan))
+      " {\"type\":\"IsMonarch\",\"value\":{\"player\":{\"type\":\"Relative\",\"value\":\"You\"},\"moment\":\"AsTurnBegan\"}} "
   -- CR 702.131c / 702.195b, IsMonarch's 0/1 answer with the mark beside the
   -- reference. Both marks are round-tripped, since the tag that separates them
   -- rides the payload rather than the arm.
@@ -657,12 +666,12 @@ spec s = Spec.describe s "Parun.Codec.Quantity" $ do
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo Nothing Nothing Nothing))
+      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo Nothing Nothing Nothing DamageExtent.Overall))
       " {\"type\":\"DamageDealtThisTurn\",\"value\":{\"direction\":\"DealtTo\"}} "
     CommonSpec.assertCodec
       s
       Quantity.codec
-      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtBy Nothing Nothing Nothing))
+      (Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtBy Nothing Nothing Nothing DamageExtent.Overall))
       " {\"type\":\"DamageDealtThisTurn\",\"value\":{\"direction\":\"DealtBy\"}} "
   -- CR 509.1h's status as a look-back, on the wire the same way again.
   Spec.it s "WasBlockedThisTurn" $

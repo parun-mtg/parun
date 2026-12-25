@@ -169,7 +169,7 @@ spec s = Spec.describe s "Parun.Codec.ManaAddition" $ do
             ManaAddition.retention = ManaRetention.Ordinary,
             ManaAddition.restriction = Nothing,
             ManaAddition.rider = Nothing,
-            ManaAddition.whenSpent = Just (WhenSpent.MkWhenSpent (Filter.And []) (AbilityName.MkAbilityName (Text.pack "copy"))),
+            ManaAddition.whenSpent = Just (WhenSpent.MkWhenSpent (Filter.And []) False PlayerRelation.AnyPlayer (AbilityName.MkAbilityName (Text.pack "copy")) Nothing),
             ManaAddition.choosesColor = False
           }
       )

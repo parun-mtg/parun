@@ -42,6 +42,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameOutcome as GameOutcome
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -133,7 +134,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells (Filter.Not (Filter.HasCardType CardType.Creature)) Nothing Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1]))))
+      (PlayerEffect.ModifyCost (CostModifier.MkCostModifier CostSubject.Spells (Filter.Not (Filter.HasCardType CardType.Creature)) Nothing 1 Nothing Nothing CountedAgainst.ChangeSource Nothing (CostChange.Increase (ManaCost.MkManaCost [ManaSymbol.Generic 1]))))
       " {\"type\":\"ModifyCost\",\"value\":{\"subject\":{\"type\":\"Spells\"},\"matching\":{\"type\":\"Not\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}},\"change\":{\"type\":\"Increase\",\"value\":[{\"type\":\"Generic\",\"value\":1}]}}} "
   -- CR 305.2 / Exploration.
   Spec.it s "PlayAdditionalLands, Exploration's one" $
@@ -360,7 +361,7 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant LoyaltyClause.Window Filter.IsSource))
+      (PlayerEffect.LoyaltyGrant (LoyaltyGrant.MkLoyaltyGrant LoyaltyClause.Window Filter.IsSource Nothing))
       " {\"type\":\"LoyaltyGrant\",\"value\":{\"relaxes\":{\"type\":\"Window\"},\"permanents\":{\"type\":\"IsSource\"}}} "
   -- CR 602.2 / Piracy: "you may tap lands you don't control for mana".
   Spec.it s "MayTapForMana, Piracy's" $
@@ -401,19 +402,19 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
       (PlayerEffect.CantBeCountered (CounterProhibition.MkCounterProhibition (Filter.Not Filter.IsAbility) (Filter.HasColor Color.Blue)))
       " {\"type\":\"CantBeCountered\",\"value\":{\"countered\":{\"type\":\"Not\",\"value\":{\"type\":\"IsAbility\"}},\"counterers\":{\"type\":\"HasColor\",\"value\":\"Blue\"}}} "
   -- CR 611.2a / Theorist's Proxy: the marker the next spell's cast uses up.
-  Spec.it s "NextSpell" $
+  Spec.it s "SpellsYouCast" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.NextSpell (Filter.And []) [])
-      " {\"type\":\"NextSpell\",\"value\":{\"matching\":{\"type\":\"And\",\"value\":[]}}} "
+      (PlayerEffect.SpellsYouCast (Filter.And []) [])
+      " {\"type\":\"SpellsYouCast\",\"value\":{\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 611.2f / Wand of the Worldsoul: the keywords the next spell has.
-  Spec.it s "NextSpell, giving a keyword" $
+  Spec.it s "SpellsYouCast, giving a keyword" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.NextSpell (Filter.And []) [Keyword.Convoke])
-      " {\"type\":\"NextSpell\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
+      (PlayerEffect.SpellsYouCast (Filter.And []) [Keyword.Convoke])
+      " {\"type\":\"SpellsYouCast\",\"value\":{\"keywords\":[{\"type\":\"Convoke\"}],\"matching\":{\"type\":\"And\",\"value\":[]}}} "
   -- CR 701.46a / 609.4 / Biomancer's Familiar: the bound target, as a Filter.
   Spec.it s "AdaptIgnoringCounters" $
     CommonSpec.assertCodec
@@ -578,15 +579,15 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.YouChoose Nothing CombatDeclaration.Blockers)
-      " {\"type\":\"YouChoose\",\"value\":{\"declaration\":\"Blockers\"}} "
+      (PlayerEffect.YouChoose Nothing (HandedChoice.Declaration CombatDeclaration.Blockers))
+      " {\"type\":\"YouChoose\",\"value\":{\"choice\":{\"type\":\"Declaration\",\"value\":\"Blockers\"}}} "
   -- CR 506.2 / 509.1a / Invasion Plans.
   Spec.it s "YouChoose with a chooser" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.YouChoose (Just PlayerRole.Active) CombatDeclaration.Blockers)
-      " {\"type\":\"YouChoose\",\"value\":{\"chooser\":\"Active\",\"declaration\":\"Blockers\"}} "
+      (PlayerEffect.YouChoose (Just PlayerRole.Active) (HandedChoice.Declaration CombatDeclaration.Blockers))
+      " {\"type\":\"YouChoose\",\"value\":{\"chooser\":\"Active\",\"choice\":{\"type\":\"Declaration\",\"value\":\"Blockers\"}}} "
   -- CR 509.1 / 700.3 / Camouflage.
   Spec.it s "BlocksFromPiles" $
     CommonSpec.assertCodec

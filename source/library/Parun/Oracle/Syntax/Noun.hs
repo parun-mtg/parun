@@ -292,6 +292,8 @@ eitherOf number =
       simple f = case f of
         Filter.HasSubtype _ -> True
         Filter.HasCardType _ -> True
+        -- "Zombies and/or tokens" (On Wings of Gold).
+        Filter.IsToken -> True
         _ -> False
       -- Five card types or more are "permanent" said at length (CR 110.4a).
       isPermanent fs = Foldable.length (filter (\f -> case f of Filter.HasCardType _ -> True; _ -> False) fs) > 4

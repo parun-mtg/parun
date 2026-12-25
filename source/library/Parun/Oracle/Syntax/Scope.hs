@@ -47,7 +47,7 @@ data Scope = MkScope
     -- announced.
     slots :: Map.Map SlotName.SlotName TargetSlot.TargetSlot,
     -- | Parsing, the names the next target slots take, in the order the text
-    -- announces them. Slot names are card data's own, never printed.
+    -- announces them. They mean nothing and are never printed.
     supply :: [SlotName.SlotName],
     -- | What "it" may name: the object named last, which a trigger's own source
     -- is under two names.
@@ -119,10 +119,16 @@ data Scope = MkScope
     -- | The words voted for, each a slot holding its votes (CR 701.38a).
     ballot :: [SlotName.SlotName],
     -- | The cards "revealed this way".
-    shown :: Maybe SlotName.SlotName
+    shown :: Maybe SlotName.SlotName,
+    -- | What the object named last is, which a quoted ability said to be its own
+    -- is an ability of.
+    bearer :: Set.Set (Filter.Filter Keyword.Keyword),
+    -- | In a quoted ability, the object granting it, which it calls by name (CR
+    -- 201.5a). None in one a token is created with.
+    granter :: Maybe SlotName.SlotName
   }
   deriving (Eq, Ord, Show)
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = [], antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, trailing = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, above = Set.empty, victim = [], choices = Set.empty, much = Nothing, pile = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing}

@@ -1267,8 +1267,8 @@ picker naming request =
                 [MkGroup (Text.pack "Change the word") from 1 1 True Nothing, MkGroup (Text.pack "to") to 1 1 True Nothing]
                 ( \chosen -> case chosen of
                     [[a], [b]]
-                      | a == b -> Left (Text.pack "Choose two different words.")
                       | Offer.swapAllowed offer a b -> Right (R.Array [a, b])
+                      | a == b -> Left (Text.pack "Choose two different words.")
                     _ -> Left (Text.pack "Choose two words of the same kind, the new one allowed.")
                 )
                 (const (Text.pack "Change"))
@@ -2148,14 +2148,16 @@ headingOf naming shown request =
         "ChooseAttackTarget" -> Just (Text.pack "Choose what " <> self <> Text.pack " attacks.")
         "ChooseMutateSide" -> Just (Text.pack "Put " <> self <> Text.pack " over or under " <> named "onto" <> Text.pack "?")
         "ChooseModes" -> Just (Text.pack "Choose modes for " <> self)
-        "ChooseVote" -> Just (Text.pack "Vote for " <> self <> Text.pack ".")
+        "ChooseVote" -> Just $ case Protocol.field "voter" offer of
+          Just voter | Offer.playerOf voter /= Just (Question.seat question) -> Text.pack "Choose " <> Offer.playerName naming voter <> Text.pack "'s vote for " <> self <> Text.pack "."
+          _ -> Text.pack "Vote for " <> self <> Text.pack "."
         "ChooseReplacement" -> Just (Text.pack "Choose the replacement effect that applies first.")
         -- CR 706.2b.
         "ChooseRollModifier" -> Just (Text.pack "Choose the modifier to apply to the roll next.")
         -- CR 705.1, Krark's Thumb.
         "ChooseCoinResult" -> Just (Text.pack "Choose the coin to keep." <> Offer.flipsNote naming shown offer)
-        -- CR 706.4.
-        "ChooseDieResult" -> Just (Text.pack "Choose the result to use.")
+        -- CR 706.4, 706.6.
+        "ChooseDieResult" -> Just (Text.pack (if Maybe.isJust (Protocol.field "ignored" offer) then "Choose the result to ignore." else "Choose the result to use."))
         "ChooseHalf" -> Just (Text.pack "Choose a door of " <> self <> Text.pack ".")
         "ChooseProliferate" -> Just (Text.pack "Proliferate: choose permanents and players to get another counter of each kind they have")
         "ChooseClash" -> Just (Text.pack "Clash: keep the revealed card on top of your library, or put it on the bottom?")

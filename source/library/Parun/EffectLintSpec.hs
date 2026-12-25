@@ -175,6 +175,7 @@ import qualified Parun.Types.Create as Create
 import qualified Parun.Types.CreateCopy as CreateCopy
 import qualified Parun.Types.CreateEmblem as CreateEmblem
 import qualified Parun.Types.DamageDirection as DamageDirection
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePart as DamagePart
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -782,9 +783,8 @@ phasePatternOffends replacement = case replacement of
 -- - A PerformerR naming an instruction no permanent carries out, which no
 --   event ever reaches: only an assembly, a connive and an explore name their
 --   performer.
--- - Unprinted: an explore rewritten other than by PerformFirst, on either
---   row. Rule 701.44a states no count, so Common.exploreOne explores once
---   whatever count a rewrite leaves.
+-- - Unprinted: an InstructionR naming an explore, which a permanent and not a
+--   player carries out (CR 701.44a).
 --
 -- Every printed row is Multiply 2, AddMore 1, Eligeth's DrawInstead on a scry,
 -- Pokey, the Scallywagg's RollD20Instead on a flip, Leader, Super-Genius's
@@ -794,9 +794,7 @@ phasePatternOffends replacement = case replacement of
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 instructionRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
 instructionRowOffends replacement =
-  let rewriteOffends instruction rewrite =
-        (instruction == PlayerInstruction.Explore && not (performsFirst rewrite)) || rewriteMisfits instruction rewrite
-      rewriteMisfits instruction rewrite = case rewrite of
+  let rewriteOffends instruction rewrite = case rewrite of
         InstructionRewrite.DrawInstead -> instruction /= PlayerInstruction.Scry
         InstructionRewrite.RollD20Instead -> instruction /= PlayerInstruction.FlipCoin
         InstructionRewrite.PerformFirst first ->
@@ -815,15 +813,10 @@ instructionRowOffends replacement =
           Scaling.Exactly quantity -> case quantity of
             Quantity.Type.Literal n -> n <= 0
             _ -> True
-      performsFirst rewrite = case rewrite of
-        InstructionRewrite.PerformFirst _ -> True
-        InstructionRewrite.Scaled _ -> False
-        InstructionRewrite.DrawInstead -> False
-        InstructionRewrite.RollD20Instead -> False
-        InstructionRewrite.SetTo _ -> False
-        InstructionRewrite.ReturnSourceInstead -> False
    in case replacement of
-        ReplacementEffect.InstructionR row -> rewriteOffends (InstructionR.instruction row) (InstructionR.rewrite row)
+        ReplacementEffect.InstructionR row ->
+          InstructionR.instruction row == PlayerInstruction.Explore
+            || rewriteOffends (InstructionR.instruction row) (InstructionR.rewrite row)
         ReplacementEffect.PerformerR row ->
           Foldable.notElem (PerformerR.instruction row) [PlayerInstruction.Assemble, PlayerInstruction.Connive, PlayerInstruction.Explore]
             || rewriteOffends (PerformerR.instruction row) (PerformerR.rewrite row)
@@ -1499,7 +1492,7 @@ unpreventableScopeOffends scope playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
   PlayerEffect.CantBeCountered _ -> False
-  PlayerEffect.NextSpell _ _ -> False
+  PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
@@ -1594,7 +1587,7 @@ unpreventablePatternOffends playerEffect = case playerEffect of
   PlayerEffect.LoyaltyGrant _ -> False
   PlayerEffect.MayTapForMana _ -> False
   PlayerEffect.CantBeCountered _ -> False
-  PlayerEffect.NextSpell _ _ -> False
+  PlayerEffect.SpellsYouCast _ _ -> False
   PlayerEffect.AdaptIgnoringCounters _ -> False
   PlayerEffect.RestrictTargeting _ -> False
   PlayerEffect.TargetPastHexproof _ -> False
@@ -1831,6 +1824,8 @@ questionOf ref = case ref of
   ObjectRef.LastDamagerController {} -> Nothing
   ObjectRef.DamageSourcesThisTurn {} -> Nothing
   ObjectRef.FromAnywhere {} -> Nothing
+  ObjectRef.AtGrant inner -> questionOf inner
+  ObjectRef.Specific _ -> Nothing
   -- The first question a member puts, so a member that asks is fenced as it would be alone.
   ObjectRef.AllOf refs -> Foldable.asum (fmap questionOf refs)
 
@@ -1993,8 +1988,10 @@ effectObjectRefs effect =
         -- cards from your hand" its controller.
         Effect.Reveal (Reveal.MkReveal ref _ _) -> [(AnyCardsFromAmong : CardInHand : AnyCardsInHand : shownQuestions, ref)]
         -- Urza's Bauble's "a card at random in target player's hand" and
-        -- Deadbridge Chant's "a card at random in your graveyard" ask here.
-        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([RandomInHand, RandomInGraveyard], ref)]
+        -- Deadbridge Chant's "a card at random in your graveyard" ask here, and
+        -- Extract Brain's "target opponent chooses X cards from their hand" asks
+        -- the hand's owner.
+        Effect.LookAt (LookAt.MkLookAt ref _ _) -> [([CardInHand, RandomInHand, RandomInGraveyard], ref)]
         -- Master of Predicaments' "choose a card in your hand" asks here;
         -- Liar's Pendulum's whole hand asks nothing.
         Effect.Guess guess -> case Guess.subject guess of
@@ -2092,10 +2089,10 @@ effectObjectRefs effect =
         -- A READ: which of the swept objects get a part is asked of the
         -- answer (Prompt.ChooseDistribution), not of the ref.
         Effect.Divide divide -> read_ [Divide.among divide]
-        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref) -> read_ [ref]
+        Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom _ _ ref _) -> read_ [ref]
         -- The kinds are a READ; the recipient goes through askingObjects once
         -- per kind, Exotic Pets' "either of those tokens".
-        Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among ref) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []) <> [([ChosenAmong], ref)]
+        Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ ref _) -> read_ (case among of CounterKindsFrom.KindsOn objects -> [objects]; CounterKindsFrom.KindsBound _ -> []; CounterKindsFrom.KeywordsOn _ objects -> [objects]) <> [([ChosenAmong], ref)]
         -- BOTH sides, each a READ -- CR 122.5 takes no choice of WHICH objects the
         -- counters leave or land on, so this arm goes through the pure objectRefObjects
         -- and a chooser-shaped ref written on either side would name nothing. WHICH
@@ -2240,7 +2237,7 @@ inertChoosers effect =
 
 -- An ObjectRef.AllOf written anywhere but a move's ref, a play grant's, a
 -- loop's, a damage instruction's, a destruction's, a shuffle-in's, a
--- modification's, a reveal's, a discard's, a copy's candidates' or a change of targets'
+-- modification's, a reveal's, a discard's, a counter placement's, a copy's candidates' or a change of targets'
 -- spells'. MoveToZone gathers it
 -- member by member (Parun.Engine.Resolve.Arms.Zones's gather), and
 -- GrantPlayFromExile reads its ref
@@ -2280,6 +2277,9 @@ inertChoosers effect =
 -- Discard's These reads its ref through askingObjects too -- Distended
 -- Mindbender's "those cards" as one event, proved by the scenario
 -- distended-mindbender-s-two-discards-trigger-inti-once.
+-- PutCounters reads each part's ref through askingObjects too -- Omo, Queen of
+-- Vesuva's "each of up to one target land and up to one target creature", proved
+-- by the scenarios omo-queen-of-vesuva-*.
 -- ChangeTargets reads the spells it changes through objectRefObjects too --
 -- Chef's Kiss's "the spell and the copy", proved by data/scenarios/chefs-kiss
 -- -- so they alone are exempt: a ref bounding the new targets stays refused.
@@ -2305,6 +2305,7 @@ strayAllOf effect =
         Effect.Tap {} -> False
         Effect.Untap {} -> False
         Effect.Discard (Discard.These {}) -> False
+        Effect.PutCounters {} -> False
         -- Read through Resolve.Common.askingObjects, which joins every ref an
         -- AllOf holds (Shrouded Lore's cards already chosen).
         Effect.BindObjects {} -> False
@@ -2794,7 +2795,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           -- slotBoundObjects, which reads slotGroup first and exiles every member.
           Effect.ExileHaunting (ExileHaunting.MkExileHaunting _ host) -> [host]
           -- CR 122.8's read.
-          Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> [from]
+          Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> [from]
           -- CR 701.12b's WithSource: WithinSlot and BetweenSlots read each
           -- slot whole.
           Effect.ExchangeControl (ControlSides.WithSource slot) -> [slot]
@@ -2921,7 +2922,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         exiledSlot = SlotName.MkSlotName (Text.pack "exiled")
         destroyedSlot = SlotName.MkSlotName (Text.pack "destroyed")
         elsewhereSlot = SlotName.MkSlotName (Text.pack "elsewhere")
-        giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)))
+        giving slot = Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom slot Nothing (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Nothing)
         destruction = Effect.Destroy (Destroy.MkDestroy (ObjectRef.EachMatching (Filter.Type.HasCardType CardType.Creature)) Regenerability.Regenerable Nothing Nothing (Just (DestroyedPermanents.Destroyed destroyedSlot)))
         -- An opcode whose ObjectRef carries a Filter, so effectFilters reports it
         -- (its Tap arm is `frame SourceHostFramed (objectRefFilters ref)`).
@@ -3423,7 +3424,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- Exhume, Elvish Piper, Commune with the Gods and Merfolk Spy print them.
     Spec.assertBool s asks "the pool has a card asking a player to pick a card"
     Spec.assertEqWith s "a chosen card under an opcode that cannot ask (CR 608.2d)" (fmap (S.nameOf . Printing.card) offenders) []
-  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a token's lenders, a copy's candidates or a change of targets' spells" $ do
+  Spec.it s "no AllOf outside a move, a play grant, a loop, a damage instruction, a destruction, a shuffle-in, a modification, a cast offer, a tap, an untap, a binding, a reveal, a discard, a counter placement, a token's lenders, a copy's candidates or a change of targets' spells" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any strayAllOf . CardSpec.surveyedAuthoredEffects) . snd) pool)
         moved = Foldable.any (Foldable.any (Foldable.any (Foldable.any (isAllOf . snd) . effectObjectRefs) . CardSpec.surveyedAuthoredEffects) . snd) pool
         isAllOf ref = case ref of
@@ -3579,6 +3580,13 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
       s
       "a sought card is allowed by a move alone"
       (inert [moves sought, looks sought, reveals sought, discardsThese sought, Effect.Tap (Tap.plain sought)])
+      [False, True, True, True, True]
+    -- Extract Brain's "chooses X cards from their hand", the one choice a look
+    -- allows: its other questions are random.
+    Spec.assertEqWith
+      s
+      "a look allows a card chosen from hand and no other chosen arm"
+      (inert (fmap looks [inHand, inGraveyard, fromAmong, anyNumber, onePermanent]))
       [False, True, True, True, True]
     -- CR 701.28a's convert, classified with Transform because it IS Transform
     -- (Parun.Engine.Resolve.Common.turnPermanentsOver).
@@ -4592,7 +4600,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         offenders = fmap fst (filter (Foldable.any (Foldable.any instructionRowOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: these cards printing an InstructionR are
     -- all swept.
-    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> Foldable.notElem y printers) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Twinning Staff", "Twists and Turns"])) []
+    Spec.assertEqWith s "the pool's instruction rows include these" (filter (\y -> Foldable.notElem y printers) (fmap (CardName.MkCardName . Text.pack) ["Bruvac the Grandiloquent", "Eligeth, Crossroads Augur", "Kenessos, Priest of Thassa", "Krark's Thumb", "Leader, Super-Genius", "Pokey, the Scallywagg", "Quantum Riddler", "Retriever Phoenix", "Steamflogger Boss", "Tekuthal, Inquiry Dominus", "The Valeyard", "Topography Tracker", "Twinning Staff", "Twists and Turns"])) []
     Spec.assertEqWith s "every instruction row is one its funnel carries out" (fmap (S.nameOf . Printing.card) offenders) []
   -- The rejecting direction, against Eligeth's and Krark's Thumb's real rows with
   -- one field changed, never a card file -- Eon Hub's posture below.
@@ -4628,7 +4636,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           other -> other
     Spec.assertBool s (not (Foldable.null (rowsOf twists)) && not (Foldable.any instructionRowOffends (rowsOf twists))) "Twists and Turns' scry before an explore is accepted"
     Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.PerformFirst PlayerInstruction.Learn)) (rowsOf twists)) "while learning before an explore is rejected"
-    Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.Scaled (Scaling.Multiply 2))) (rowsOf twists)) "and so is exploring twice"
+    Spec.assertBool s (Foldable.all (instructionRowOffends . rewritten (InstructionRewrite.Scaled (Scaling.Multiply 0))) (rowsOf twists)) "and so is exploring no times"
   Spec.it s "no card authors a player-scoped phase skip (#437)" $ do
     let offenders = fmap fst (filter (Foldable.any (Foldable.any phasePatternOffends . CardSpec.surveyedReplacementEffects) . snd) pool)
     -- Guards against a vacuous sweep: with no PhaseR in the pool at all this
@@ -5559,6 +5567,19 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (not (CardSpec.anyFace (untilUsedOffends . CardSpec.survey) (Printing.card berserker))) "the real Hardened Berserker is accepted"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted prohibition)) "a prohibition no cast uses up is rejected"
     Spec.assertBool s ((untilUsedOffends . CardSpec.survey) (planted pump)) "a continuous effect on an object is rejected"
+  -- Unprinted: PlayerEffect.SpellsYouCast anywhere but a stored row. See
+  -- spellsYouCastOffends.
+  Spec.it s "no card prints SpellsYouCast on a static ability" $ do
+    let offenders = fmap fst (filter (Foldable.any spellsYouCastOffends . snd) pool)
+    Spec.assertEqWith s "SpellsYouCast sits only on a resolving effect" (fmap (S.nameOf . Printing.card) offenders) []
+    yidris <- S.printingOf s registry "Yidris, Maelstrom Wielder"
+    let face = S.combinedFace yidris
+        rows = do
+          Effect.AffectPlayers affect <- CardSpec.cardAuthoredEffects face
+          pure (PlayerStaticAbility.MkPlayerStaticAbility (PlayerScope.Related PlayerRelation.You) Nothing Set.empty Nothing (AffectPlayers.effect affect))
+        printed = (CardSpec.vanillaFace "Planted" CardSpec.instantLine) {Face.playerAbilities = rows}
+    Spec.assertBool s (not (spellsYouCastOffends (CardSpec.survey face))) "the real Yidris is accepted"
+    Spec.assertBool s (spellsYouCastOffends (CardSpec.survey printed)) "its effect printed as a static ability is rejected"
   -- Unprinted: a clause about a mana cost in any shape but North Star's. See
   -- manaCostClauseOffends.
   Spec.it s "no card writes a mana-cost clause North Star does not" $ do
@@ -5640,7 +5661,7 @@ effectLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     let planted direction =
           (CardSpec.vanillaFace "Planted" CardSpec.instantLine)
             { Face.spell =
-                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)))) Nothing Nothing Nothing Nothing)))
+                Mint.oneMode (Seq.singleton (Effect.Draw (Draw.MkDraw (PlayerRef.Relative PlayerRelation.You) (Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction Nothing Nothing (Just (PlayerRef.Relative PlayerRelation.You)) DamageExtent.Overall)) Nothing Nothing Nothing Nothing)))
             }
     Spec.assertBool s (not ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtBy))) "recipient players beside DealtBy are accepted"
     Spec.assertBool s ((damageRecipientOffends . CardSpec.survey) (planted DamageDirection.DealtTo)) "recipient players beside DealtTo are rejected"
@@ -6129,7 +6150,7 @@ allowedBlockersOffends card =
 -- itself the recipient.
 damageRecipientOffends :: CardSpec.Surveyed -> Bool
 damageRecipientOffends = writesQuantity ["DamageDealtThisTurn"] $ \quantity -> case quantity of
-  Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _)) -> True
+  Quantity.Type.DamageDealtThisTurn (ObjectDamage.MkObjectDamage DamageDirection.DealtTo _ _ (Just _) _) -> True
   _ -> False
 
 -- Unprinted: a redirection to the damaged permanent's controller
@@ -6531,6 +6552,18 @@ ownPowerToughnessOffends card =
 untilUsedOffends :: CardSpec.Surveyed -> Bool
 untilUsedOffends card = CardSpec.surveyedAtoms (Text.pack "UntilUsed") card /= spendableUntilUseds (CardSpec.surveyedFace card)
 
+-- Unprinted: a static ability printing PlayerEffect.SpellsYouCast, which
+-- Parun.Engine.PlayerEffect.spellKeywords reads off stored rows alone; Quandrix,
+-- the Proof's is a Modification of the spells. Counted against the encoding, so
+-- a carrier cardAuthoredEffects misses offends.
+spellsYouCastOffends :: CardSpec.Surveyed -> Bool
+spellsYouCastOffends card =
+  let stored = do
+        Effect.AffectPlayers affect <- CardSpec.cardAuthoredEffects (CardSpec.surveyedFace card)
+        PlayerEffect.SpellsYouCast _ _ <- [AffectPlayers.effect affect]
+        pure ()
+   in CardSpec.surveyedAtoms (Text.pack "SpellsYouCast") card /= Foldable.length stored
+
 -- Unprinted: a SpendManaAsThough clause about a mana cost
 -- (SpendManaAsThough.manaCost) in any shape but North Star's: every mana as
 -- every type (Parun.Engine.Cast applies it as ManaSpending.AnyTypeOn, which
@@ -6726,6 +6759,7 @@ exilePileTags =
       "IsLastExiledWithSource",
       "OwnersOfExiledBy",
       "SetCreatureSubtypesOfLastCardExiledWith",
+      "SharedIn",
       "SourceExiledCard"
     ]
 
@@ -6876,6 +6910,9 @@ movesAtMostOne ref = case ref of
   ObjectRef.DamageSourcesThisTurn _ -> False
   -- TRUE, InSlot's answer: the slot's object, followed.
   ObjectRef.FromAnywhere _ -> True
+  -- What the grant's own reference names.
+  ObjectRef.AtGrant inner -> movesAtMostOne inner
+  ObjectRef.Specific oids -> Set.size oids <= 1
   -- TRUE: one draw or pick names one object, however many the pool holds.
   ObjectRef.OneAmong _ _ -> True
   -- FALSE: several refs together name several objects.
@@ -7012,6 +7049,8 @@ namesOneSeat player = case player of
   PlayerRef.InRole (PlayerRole.Holding _) -> True
   -- One seat -- the nearest on that side.
   PlayerRef.Neighbor _ -> True
+  -- A SET -- any number of players may have lost.
+  PlayerRef.LostTheGame -> False
   -- Several parts, so several seats.
   PlayerRef.Together _ -> False
 

@@ -1,0 +1,306 @@
+1 Academy Manufactor
+1 Access Tunnel
+1 Aetherborn Marauder
+1 Ancient Greenwarden
+1 Angel of Indemnity
+1 Angel of the Ruins
+1 Angelic Sell-Sword
+1 Angrath's Marauders
+1 Arcane Bombardment
+1 Arcane Denial
+1 Arcane Heist
+1 Arcane Signet
+1 Archmage Emeritus
+1 Avenger of Zendikar
+1 Back in Town
+1 Baleful Mastery
+1 Baleful Strix
+1 Baral's Expertise
+1 Battlefield Forge
+1 Big Score
+1 Bitter Reunion
+1 Blackcleave Cliffs
+1 Bladegriff Prototype
+1 Bloodthirsty Adversary
+1 Bojuka Bog
+1 Bonders' Enclave
+1 Boros Charm
+1 Bounty Board
+1 Brainstealer Dragon
+1 Breena, the Demagogue
+1 Cactus Preserve
+1 Canyon Slough
+1 Captain Lannery Storm
+1 Captivating Crew
+1 Cascade Bluffs
+1 Cataclysmic Prospecting
+1 Caves of Koilos
+1 Cazur, Ruthless Stalker
+1 Changeling Outcast
+1 Chaos Wand
+1 Chaos Warp
+1 Charred Graverobber
+1 Chromatic Lantern
+1 Clifftop Retreat
+1 Cold-Eyed Selkie
+1 Command Beacon
+1 Command Tower
+1 Council's Judgment
+1 Crackling Spellslinger
+1 Crawling Sensation
+1 Culling Ritual
+1 Cunning Rhetoric
+1 Curse of the Swine
+1 Cursed Mirror
+1 Curtains' Call
+1 Darkslick Shores
+1 Darksteel Ingot
+1 Darkwater Catacombs
+1 Dazzling Sphinx
+1 Dead Before Sunrise
+1 Deadly Dispute
+1 Decimate
+1 Deep Analysis
+1 Demolition Field
+1 Descend upon the Sinful
+1 Desert of the Fervent
+1 Desert of the Indomitable
+1 Desert of the True
+1 Desolate Mire
+1 Dig Through Time
+1 Diluvian Primordial
+1 Dimir Aqueduct
+1 Dire Fleet Daredevil
+1 Dire Fleet Ravager
+1 Discreet Retreat
+1 Dragonskull Summit
+1 Dream-Thief's Bandana
+1 Drowned Catacomb
+1 Dune Chanter
+1 Dunes of the Dead
+1 Eccentric Farmer
+1 Edric, Spymaster of Trest
+1 Electric Revelation
+1 Electrostatic Field
+1 Elemental Eruption
+1 Elvish Rejuvenator
+1 Embrace the Unknown
+1 Epic Experiment
+1 Eris, Roar of the Storm
+1 Escape to the Wilds
+1 Evolving Wilds
+1 Exotic Orchard
+1 Explore
+1 Expressive Iteration
+1 Extract Brain
+1 Fain, the Broker
+1 Faithless Looting
+1 Fallen Shinobi
+1 Feed the Swarm
+1 Felix Five-Boots
+1 Fellwar Stone
+1 Ferrous Lake
+1 Fetid Heath
+1 Fetid Pools
+1 Finale of Promise
+1 Finale of Revelation
+1 Flooded Grove
+1 Forger's Foundry
+1 Frostboil Snarl
+1 Galvanic Iteration
+1 Genesis Hydra
+1 Ghostly Pilferer
+1 Glittering Stockpile
+1 Goblin Electromancer
+1 Gonti, Canny Acquisitor
+1 Gonti, Lord of Luxury
+1 Graywater's Fixer
+1 Grenzo, Havoc Raiser
+1 Guttersnipe
+1 Harrow
+1 Hashep Oasis
+1 Haughty Djinn
+1 Hazezon, Shaper of Sand
+1 Heartless Conscription
+1 Heaven // Earth
+1 Heliod's Intervention
+1 Hex
+1 Hinterland Harbor
+1 Hostage Taker
+1 Hour of Promise
+1 Humble Defector
+1 Idol of Oblivion
+1 Impulsive Pilferer
+1 Isolated Chapel
+1 Izzet Boilerworks
+1 Izzet Signet
+1 Jungle Shrine
+1 Kamber, the Plunderer
+1 Kaza, Roil Chaser
+1 Kirri, Talented Sprout
+1 Kodama's Reach
+1 Krosan Verge
+1 Laurine, the Diversion
+1 Leyline Dowser
+1 Life Insurance
+1 Lightning Greaves
+1 Llanowar Wastes
+1 Lock and Load
+1 Magmatic Insight
+1 Mari, the Killing Quill
+1 Marshal's Anthem
+1 Marshland Bloodcaster
+1 Mass Mutiny
+1 Massacre Girl
+1 Midnight Clock
+1 Mind's Dilation
+1 Mirror Entity
+1 Misfortune Teller
+1 Mistmeadow Skulk
+1 Mizzix's Mastery
+1 Morbid Opportunist
+1 Murmuring Mystic
+1 Nantuko Cultivator
+1 Nashi, Moon Sage's Scion
+1 Nesting Dragon
+1 Nighthawk Scavenger
+1 Niv-Mizzet, Parun
+1 Nomad Outpost
+1 Oblivion Sower
+1 Octavia, Living Thesis
+1 Ogre Slumlord
+1 Ohran Frostfang
+1 Olivia, Opulent Outlaw
+1 Omnath, Locus of Rage
+1 Opt
+1 Opulent Palace
+1 Oracle of Mul Daya
+1 Orochi Soul-Reaver
+1 Orzhov Signet
+1 Overflowing Basin
+1 Painful Truths
+1 Painted Bluffs
+1 Path of Ancestry
+1 Path to Exile
+1 Perennial Behemoth
+1 Perpetual Timepiece
+1 Plasm Capture
+1 Ponder
+1 Pongify
+1 Predators' Hour
+1 Preordain
+1 Prismatic Lens
+1 Propaganda
+1 Pteramander
+1 Putrefy
+1 Pyretic Charge
+1 Queen Marchesa
+1 Radical Idea
+1 Rain of Riches
+1 Rakdos Signet
+1 Rampant Growth
+1 Ramunap Excavator
+1 Ramunap Ruins
+1 Rankle, Master of Pranks
+1 Reliquary Tower
+1 Return of the Wildspeaker
+1 Rogue's Passage
+1 Rousing Refrain
+1 Rugged Prairie
+1 Rumbleweed
+1 Sage of the Beyond
+1 Sand Scout
+1 Satyr Wayfinder
+1 Savvy Trader
+1 Scaretiller
+1 Scattered Groves
+1 Scavenger Grounds
+1 Scute Swarm
+1 Seize the Spotlight
+1 Serum Visions
+1 Sevinne's Reclamation
+1 Shadowblood Ridge
+1 Shadowmage Infiltrator
+1 Shark Typhoon
+1 Shefet Dunes
+1 Sheltered Thicket
+1 Shiny Impetus
+1 Shivan Reef
+1 Silent-Blade Oni
+1 Silhana Ledgewalker
+1 Siphon Insight
+1 Skullwinder
+1 Slither Blade
+1 Smirking Spelljacker
+1 Smoldering Marsh
+1 Smoldering Stagecoach
+1 Sol Ring
+1 Springbloom Druid
+1 Stella Lee, Wild Card
+1 Stolen Goods
+1 Storm-Kiln Artist
+1 Sulfur Falls
+1 Sulfurous Springs
+1 Sun Titan
+1 Sunhome, Fortress of the Legion
+1 Sunken Hollow
+1 Sunscorched Divide
+1 Swiftfoot Boots
+1 Tainted Peak
+1 Talrand, Sky Summoner
+1 Temple of Deceit
+1 Temple of Epiphany
+1 Temple of Malady
+1 Temple of Malice
+1 Temple of Mystery
+1 Temple of Silence
+1 Temple of Triumph
+1 Temple of the False God
+1 Tenured Inkcaster
+1 Terramorphic Expanse
+1 Tezzeret's Gambit
+1 The Mending of Dominaria
+1 The Mimeoplasm
+1 Thief of Sanity
+1 Thieving Amalgam
+1 Thieving Skydiver
+1 Thieving Varmint
+1 Think Twice
+1 Third Path Iconoclast
+1 Three Visits
+1 Thrilling Discovery
+1 Thunderclap Drake
+1 Titania, Protector of Argoth
+1 Tower Winder
+1 Trailblazer's Boots
+1 Treasure Cruise
+1 Triton Shorestalker
+1 Trygon Predator
+1 Turntimber Sower
+1 Twilight Mire
+1 Ukkima, Stalking Shadow
+1 Underground River
+1 Unholy Heat
+1 Valorous Stance
+1 Vandalblast
+1 Vault of the Archangel
+1 Veinwitch Coven
+1 Vengeful Regrowth
+1 Veyran, Voice of Duality
+1 Vihaan, Goldwaker
+1 Villainous Wealth
+1 Viridescent Bog
+1 Void Attendant
+1 Volcanic Torrent
+1 We Ride at Dawn
+1 Whirler Rogue
+1 Windfall
+1 Winding Way
+1 Winged Boots
+1 Witch of the Moors
+1 Woodland Cemetery
+1 World Shaper
+1 Wreck and Rebuild
+1 Yavimaya Coast
+1 Young Pyromancer
+1 Yuma, Proud Protector

@@ -17,6 +17,7 @@ import qualified Parun.Types.AbilityView as AbilityView
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.AwaitedEvent as AwaitedEvent
 import qualified Parun.Types.CardName as CardName
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.Designation as Designation
@@ -98,12 +99,12 @@ spec s = Spec.describe s "Parun.Codec.ObjectView" $ do
       ( hidden
           { ObjectView.chosen =
               ObjectChoices.empty
-                { ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton Subtype.Merfolk),
+                { ObjectChoices.subtype = Map.singleton Acquisition.Own (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Merfolk)),
                   ObjectChoices.players = Map.singleton Acquisition.Own (Map.singleton PlayerChoice.SecretChooser (PlayerId.MkPlayerId 0))
                 }
           }
       )
-      (CommonSpec.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[\"Merfolk\"]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
+      (CommonSpec.withMembers hiddenJson "\"chosenSubtype\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"chooser\":3,\"subtype\":\"Merfolk\"}]}],\"chosenPlayers\":[{\"key\":{\"type\":\"Own\"},\"value\":[{\"key\":{\"type\":\"SecretChooser\"},\"value\":0}]}]")
   -- CR 701.54b / 310.9 / 717.2b / 709.5c / 720.3b / 309.4.
   Spec.it s "a permanent's designations" $
     CommonSpec.assertCodec

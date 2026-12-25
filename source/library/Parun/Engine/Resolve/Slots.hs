@@ -76,6 +76,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardGuess as CardGuess
@@ -111,6 +112,8 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -119,6 +122,7 @@ import qualified Parun.Types.ControlSlots as ControlSlots
 import qualified Parun.Types.ControllerRelation as ControllerRelation
 import qualified Parun.Types.CopyClause as CopyClause
 import qualified Parun.Types.CopyDomain as CopyDomain
+import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyOriginal as CopyOriginal
 import qualified Parun.Types.CopyStackObject as CopyStackObject
 import qualified Parun.Types.CostBasis as CostBasis
@@ -321,6 +325,8 @@ import qualified Parun.Types.Replace as Replace
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
+import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RevealAnyNumber as RevealAnyNumber
@@ -632,6 +638,7 @@ playerRefSlots ref = case ref of
   PlayerRef.Superlative _ -> Map.empty
   PlayerRef.InRole _ -> Map.empty
   PlayerRef.Neighbor _ -> Map.empty
+  PlayerRef.LostTheGame -> Map.empty
   -- Each part's reads, joined.
   PlayerRef.Together refs -> joinSlots (fmap playerRefSlots (NonEmpty.toList refs))
 
@@ -781,6 +788,9 @@ objectRefSlots ref = joinTwo (joinSlots (fmap playerRefSlots (objectRefPlayerRef
       )
   -- Every ref's own reads; the PlayerRefs are objectRefPlayerRefs', which recurses.
   ObjectRef.AllOf refs -> joinSlots (fmap objectRefSlots (NonEmpty.toList refs))
+  -- The granting resolution's slots, read as the grant applies.
+  ObjectRef.AtGrant inner -> objectRefSlots inner
+  ObjectRef.Specific _ -> Map.empty
 
 -- The Quantities an ObjectRef carries: the two library walks' counts.
 -- Exhaustive, no wildcard, and every payload destructured positionally rather
@@ -865,6 +875,8 @@ objectRefQuantities ref = case ref of
   ObjectRef.LastDamagerController _ -> []
   ObjectRef.DamageSourcesThisTurn (DamageSources.MkDamageSources _ _) -> []
   ObjectRef.FromAnywhere _ -> []
+  ObjectRef.AtGrant inner -> objectRefQuantities inner
+  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefQuantities refs
 
 -- Every PlayerRef nested in one ObjectRef -- effectPlayerRefs' other half, and
@@ -922,6 +934,8 @@ objectRefPlayerRefs ref = case ref of
     DamageRecipient.Player player <- Set.toList recipients
     pure player
   ObjectRef.FromAnywhere _ -> []
+  ObjectRef.AtGrant inner -> objectRefPlayerRefs inner
+  ObjectRef.Specific _ -> []
   ObjectRef.AllOf refs -> Foldable.concatMap objectRefPlayerRefs refs
 
 -- The refs a group to choose among names: a pile's slot, and no ref for the
@@ -991,7 +1005,7 @@ effectPlayerRefs effect = case effect of
   Effect.Search (Search.MkSearch searcher owner _ _ _ _ _ _ _ _ under _ _ _ _ _ _ _ _ _ _ _) -> searcher : owner : foldMap entryControllerRefs under
   Effect.ExileAllGraveyards -> []
   Effect.RestartGame {} -> []
-  Effect.ControlPlayerNext {} -> []
+  Effect.ControlPlayerNext next -> [ControlPlayerNext.decider next]
   Effect.ControlPlayerThisResolution {} -> []
   Effect.Destroy {} -> []
   Effect.Sacrifice {} -> []
@@ -1016,7 +1030,7 @@ effectPlayerRefs effect = case effect of
   Effect.Scry (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
   Effect.Surveil (Surveil.MkSurveil ref _ _) -> [ref]
   Effect.Fateseal (PlayerQuantity.MkPlayerQuantity ref _) -> [ref]
-  Effect.Clash {} -> []
+  Effect.Clash clash -> Maybe.maybeToList (Clash.with clash)
   Effect.AsYouCascade {} -> []
   Effect.Explore {} -> []
   Effect.Assemble {} -> []
@@ -1062,7 +1076,7 @@ effectPlayerRefs effect = case effect of
   Effect.RemoveCounters {} -> []
   Effect.RemoveCountersAmong {} -> []
   Effect.MoveCounters {} -> []
-  Effect.PutCountersFrom {} -> []
+  Effect.PutCountersFrom x -> Maybe.maybeToList (PutCountersFrom.putter x)
   Effect.PutCounterOfEachKind {} -> []
   Effect.GainPlayerCounters gain -> [PlayerCounters.player gain]
   Effect.RemovePlayerCounters removal -> [RemovePlayerCounters.player removal]
@@ -1090,7 +1104,9 @@ effectPlayerRefs effect = case effect of
   Effect.TurnFaceUp {} -> []
   Effect.RemoveFromCombat {} -> []
   Effect.BlockAttacker {} -> []
-  Effect.ReselectAttack {} -> []
+  Effect.ReselectAttack payload -> case ReselectAttack.attacked payload of
+    ReselectedAttack.Among _ -> []
+    ReselectedAttack.ThatPlayer player -> [player]
   Effect.JoinAttack payload -> case JoinAttack.attacked payload of
     JoinedAttack.Alongside player -> [player]
     JoinedAttack.ThatPlayer player -> [player]
@@ -1225,7 +1241,7 @@ effectPlayerRefs effect = case effect of
   Effect.MakeWarped {} -> []
   Effect.ForEach loop -> case ForEach.order loop of
     LoopOrder.Apnap -> []
-    LoopOrder.StartingWith player -> [player]
+    LoopOrder.StartingWith player _ -> [player]
     LoopOrder.ByController -> []
   Effect.ForEachNumber {} -> []
   Effect.Repeat (Repeat.MkRepeat again _ _ _ otherChooser _ _ _) -> case again of
@@ -1412,7 +1428,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- target and so nothing was announced (CR 601.2c).
   Effect.FromOutsideTheGame _ -> Map.empty
   Effect.ExileThisSpell -> Map.empty
-  Effect.Bolster quantity -> quantitySlots quantity
+  -- The count only: the slot is a DEFINITION, Amass's reason below.
+  Effect.Bolster (Bolster.MkBolster quantity _) -> quantitySlots quantity
   Effect.Adapt quantity -> quantitySlots quantity
   -- The COUNT only: the amass slot is a DEFINITION, not a read, Create's reason.
   Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> quantitySlots quantity
@@ -1532,17 +1549,17 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- riders' counts are: CR 111.3 has the CREATING effect define it, in this
   -- resolution's slots (tokenBoxQuantities).
   Effect.Create create -> joinSlots [joinSlots (fmap quantitySlots (createQuantities create)), riderSlots (Create.riders create)]
-  -- The COUNT and a reference pick's bound: the conjure's other candidates are
-  -- literal card data, its destination is a constructor, and the conjurer is
-  -- the resolving controller.
-  Effect.Conjure conjure -> joinSlots (fmap quantitySlots (conjureQuantities conjure))
+  -- The COUNT, a reference pick's bound and the host it enters attached to: the
+  -- conjure's other candidates are literal card data, and the conjurer is
+  -- reported at the head with every other PlayerRef.
+  Effect.Conjure conjure -> joinSlots (foldMap (pure . oneSlot) (conjureHost conjure) <> fmap quantitySlots (conjureQuantities conjure))
   -- CR 607.1d: the exiled cards whose links move to the token, a read of
   -- every card the slot holds (CR 607.3).
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
   -- The DURATION reads slots, ModifyTarget's arm above; the two refs are
   -- effectObjectRefs' half.
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration _ _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original))
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> quantitySlots quantity
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> joinSlots (foldMap durationSlots duration : fmap quantitySlots (originalQuantities original <> copyExceptionQuantities exceptions))
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> joinSlots (fmap quantitySlots (quantity : copyExceptionQuantities exceptions))
   Effect.SetX (SetX.MkSetX value _) -> joinSlots (fmap quantitySlots (NewX.quantities value))
   -- The Duration and Condition each carry Quantities; a Quantity.InSlot is a read.
   -- The ROW's own Filters and Quantities are READS too (replacementRowReads):
@@ -1599,10 +1616,11 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CR 122.8 reads its tally off ONE object (or one event's, under
   -- Binding.thoseKinds), so `from` is read singly, where the
   -- destination is an ObjectRef and may sweep.
-  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _) -> oneSlot from
-  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _) -> case among of
+  Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom from _ _ _) -> oneSlot from
+  Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind among _ _ _ _) -> case among of
     CounterKindsFrom.KindsOn _ -> Map.empty
     CounterKindsFrom.KindsBound slot -> oneSlot slot
+    CounterKindsFrom.KeywordsOn _ _ -> Map.empty
   Effect.RemoveCounters (RemoveCounters.MkRemoveCounters _ quantity _ _) -> quantitySlots quantity
   Effect.RemoveCountersAmong (RemoveCountersAmong.MkRemoveCountersAmong count _ _ _) -> foldMap quantitySlots (RemovalCount.quantityOf count)
   -- CR 122.5's pair: BOTH sides are ObjectRefs, joined at slotsOf's head with
@@ -1721,8 +1739,9 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- CR 730.1/730.1b: the slot is a DEFINITION (the subgame's winner), not a read.
   Effect.PlaySubgame _ -> Map.empty
   -- The slot is a DEFINITION, chosen as this effect is applied (CR 608.2d); the
-  -- excluded players are a READ at arity MANY, as EachPlayerExcept's are.
-  Effect.ChoosePlayer choice -> maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice)
+  -- excluded players are a READ at arity MANY, as EachPlayerExcept's are, and
+  -- the narrowing Filter's reads are joined as a sweep's.
+  Effect.ChoosePlayer choice -> joinTwo (maybeFilterSlots (ChoosePlayer.who choice)) (maybe Map.empty (\slot -> Map.singleton slot SlotArity.Many) (ChoosePlayer.excluding choice))
   -- A DEFINITION only, for ChoosePlayer's reason.
   Effect.ChooseGroup _ -> Map.empty
   -- The slot is a DEFINITION; the excluded players are effectPlayerRefs' half.
@@ -1996,7 +2015,7 @@ entryRewriteReads rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> ([], [])
   EntryRewrite.ChoiceByCoinFlip _ -> ([], [])
   EntryRewrite.ChooseQuality _ quality -> (chosenQualityReads quality, [])
-  EntryRewrite.ChoosePlayer _ _ -> ([], [])
+  EntryRewrite.ChoosePlayer {} -> ([], [])
   EntryRewrite.ChooseCardNames restriction -> ([restriction], [])
   -- CR 614.1c's count per kind, evaluated as the row applies and against the ROW's
   -- Context (Parun.Engine.Event's WithCounters arm), so a Quantity.InSlot in one
@@ -2307,7 +2326,7 @@ entryRewriteEffects rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> []
   EntryRewrite.ChoiceByCoinFlip _ -> []
   EntryRewrite.ChooseQuality {} -> []
-  EntryRewrite.ChoosePlayer _ _ -> []
+  EntryRewrite.ChoosePlayer {} -> []
   EntryRewrite.ChooseCardNames _ -> []
   EntryRewrite.WithCounters _ -> []
   EntryRewrite.ChoiceOfCounters _ -> []
@@ -2511,7 +2530,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChooseQuality _ -> True
   Effect.FromOutsideTheGame _ -> True
   Effect.ExileThisSpell -> True
-  Effect.Bolster quantity -> Quantity.slotsAreExhaustive quantity
+  Effect.Bolster (Bolster.MkBolster quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Adapt quantity -> Quantity.slotsAreExhaustive quantity
   Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Blight (Blight.Type.MkBlight _ quantity _) -> Quantity.slotsAreExhaustive quantity
@@ -2606,9 +2625,9 @@ ownSlotsAreExhaustive effect = case effect of
   -- slots -- CreateCopy's arm below reads its own ref the same way, which is to
   -- say not at all.
   Effect.Conjure conjure -> Foldable.all Quantity.slotsAreExhaustive (conjureQuantities conjure)
-  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original)
-  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration _ _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original)
-  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> Quantity.slotsAreExhaustive quantity
+  Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
+  Effect.BecomeCopy (BecomeCopy.MkBecomeCopy original _ duration exceptions _) -> Foldable.all durationSlotsAreExhaustive duration && Foldable.all Quantity.slotsAreExhaustive (originalQuantities original <> copyExceptionQuantities exceptions)
+  Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.all Quantity.slotsAreExhaustive (quantity : copyExceptionQuantities exceptions)
   Effect.SetX (SetX.MkSetX value _) -> Foldable.all Quantity.slotsAreExhaustive (NewX.quantities value)
   -- The ReplacementEffect's own reads are replacementRowReads', and slotsOf
   -- reports them through replacementRowSlots: its Filters name no target slot, and
@@ -2722,7 +2741,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.AttachAll (AttachAll.MkAttachAll _ _) -> True
   -- CR 730.1b: a DEFINITION, and the subgame reads no binding of the outer game.
   Effect.PlaySubgame _ -> True
-  -- slotsOf reports the excluded players' slot, the whole of what it reads.
+  -- slotsOf reports the excluded players' slot and the narrowing Filter's.
   Effect.ChoosePlayer _ -> True
   -- PlaySubgame's answer: a definition reads no slot.
   Effect.ChooseGroup _ -> True
@@ -2848,7 +2867,7 @@ hasRead wanted =
         Effect.ChooseQuality _ -> False
         Effect.FromOutsideTheGame _ -> False
         Effect.ExileThisSpell -> False
-        Effect.Bolster quantity -> Quantity.hasRead wanted quantity
+        Effect.Bolster (Bolster.MkBolster quantity _) -> Quantity.hasRead wanted quantity
         Effect.Adapt quantity -> Quantity.hasRead wanted quantity
         Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Blight (Blight.Type.MkBlight _ quantity _) -> Quantity.hasRead wanted quantity
@@ -2934,10 +2953,10 @@ hasRead wanted =
         -- creating effect's number (tokenBoxQuantities).
         Effect.Create create -> Foldable.any (Quantity.hasRead wanted) (createQuantities create)
         Effect.Conjure conjure -> Foldable.any (Quantity.hasRead wanted) (conjureQuantities conjure)
-        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ _ _ _) -> Quantity.hasRead wanted quantity
+        Effect.CopyStackObject (CopyStackObject.MkCopyStackObject _ _ quantity _ exceptions _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : copyExceptionQuantities exceptions)
         Effect.SetX (SetX.MkSetX value _) -> Foldable.any (Quantity.hasRead wanted) (NewX.quantities value)
-        Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ _ _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original)
-        Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x))
+        Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ _) -> Foldable.any (Quantity.hasRead wanted) (quantity : riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)
+        Effect.BecomeCopy x -> Foldable.any (Quantity.hasRead wanted) (originalQuantities (BecomeCopy.original x) <> copyExceptionQuantities (BecomeCopy.exceptions x))
         -- CR 601.2b's X reaches the effects a rewrite or a CR 615.5 rider nests,
         -- the three prevention opcodes' posture with their own riders.
         -- Aladdin's Lamp's count sits on the row, not on an effect it holds.
@@ -3190,7 +3209,8 @@ boundSlots effect = case effect of
   Effect.ChooseQuality _ -> Set.empty
   Effect.FromOutsideTheGame _ -> Set.empty
   Effect.ExileThisSpell -> Set.empty
-  Effect.Bolster _ -> Set.empty
+  -- CR 701.39a's creature, the one the bolstering player chose.
+  Effect.Bolster (Bolster.MkBolster _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Adapt _ -> Set.empty
   -- CR 701.47c's "the amassed Army": the creature the amasser chose.
   Effect.Amass (Amass.Type.MkAmass _ _ _ mSlot) -> foldMap Set.singleton mSlot
@@ -3307,7 +3327,7 @@ boundSlots effect = case effect of
   Effect.PutCounters putCounters -> foldMap Set.singleton (PutCounters.slot putCounters)
   Effect.Divide divide -> Set.singleton (Divide.slot divide)
   Effect.PutCountersFrom {} -> Set.empty
-  Effect.PutCounterOfEachKind {} -> Set.empty
+  Effect.PutCounterOfEachKind payload -> foldMap Set.singleton (PutCounterOfEachKind.tally payload)
   -- CR 122.1: how many counters the removal actually took off, where the card
   -- reads it back -- Destroy's count slot one opcode over.
   Effect.RemoveCounters removeCounters -> foldMap Set.singleton (RemoveCounters.tally removeCounters)
@@ -3461,6 +3481,18 @@ chosenCandidates legal resolving controller source gs choice =
    in shared <> case playerRefPlayers legal resolving source controller gs (ChosenPermanents.chooser choice) of
         [pid] -> Foldable.concatMap (\x -> inZoneOf x pid) (Set.toList (ChosenPermanents.ownZones choice))
         _ -> []
+
+-- CR 800.4i: the permanents a departed player the Filter names controlled just
+-- before leaving, matched as they were then, for an instruction that only reads
+-- them -- Miss Highwater's "each artifact and creature they controlled". By the
+-- ids they had: one its controller only borrowed may be live under its owner,
+-- the rest are last known information (CR 608.2h).
+-- docs/decisions/what-a-count-reads-of-a-player-who-has-left-the-game.md.
+departedMatching :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> Filter.Type.Filter Keyword.Type.Keyword -> [ObjectId.ObjectId]
+departedMatching legal resolving controller source gs filter_ =
+  let context = effectContext gs resolving controller source legal (slotBindings resolving gs)
+      held = Count.departedHoldings (effectViewOf resolving source legal gs) context gs Zone.Battlefield
+   in Map.keys (Map.filter (\view -> Filter.matches context view filter_) (Map.unions (Maybe.mapMaybe held (Set.toList (Filter.namedHolders context filter_)))))
 
 -- CR 109.2's battlefield, narrowed by an effect-borne Filter and sorted into CR
 -- 608.2f's APNAP order. ObjectRef.EachMatching's whole answer, and the
@@ -3921,6 +3953,14 @@ objectRefObjects legal resolving controller source gs ref = case ref of
   ObjectRef.EachCardFromAmong (EachCardFromAmong.MkEachCardFromAmong slot filter_) ->
     matchingFromAmong legal resolving controller source gs filter_ $
       objectRefObjects legal resolving controller source gs (ObjectRef.InSlot slot)
+  -- LEFT STANDING it names nothing: baked as its grant applies
+  -- (Resolve.Common.bakeAtGrant).
+  ObjectRef.AtGrant _ -> []
+  -- CR 607.2a: only the cards still in the exile zone, one that left being a
+  -- new object (CR 400.7), so its last known information is never read:
+  -- data/scenarios/massimo-the-magician-s-creature-copies-nothing-once-the-exiled-card-is-gone.json
+  -- proves it.
+  ObjectRef.Specific oids -> filter (\oid -> Maybe.isJust (Game.lookupObject oid gs)) (Set.toList oids)
   -- Randomness, answered for real by Resolve.Effect.askingObjects.
   ObjectRef.RandomCard _ -> []
   ObjectRef.RandomCardInGraveyard _ -> []
@@ -4358,6 +4398,7 @@ workedOutSlots effect = case effect of
 payGateSlots :: PayGate.PayGate -> Map.Map SlotName.SlotName SlotArity.SlotArity
 payGateSlots gate =
   let costSlots = Functor.getConst . Children.costChildren Children.costLeaves {Children.costSlot = \slot -> Functor.Const [slot]}
+      costPlayers = Functor.getConst . Children.costChildren Children.costLeaves {Children.costPlayer = \ref -> Functor.Const [ref]}
       costFilters = Functor.getConst . Children.costChildren Children.costLeaves {Children.costFilter = \criterion -> Functor.Const [criterion]}
    in joinSlots
         [ playerRefSlots (PayGate.payer gate),
@@ -4365,6 +4406,8 @@ payGateSlots gate =
           joinSlots (fmap quantitySlots (foldMap Children.gateXQuantities (PayGate.x gate))),
           maybe Map.empty (oneSlot . CostBasis.slot) (PayGate.basis gate),
           joinSlots (fmap oneSlot (filter (/= Binding.variableX) (foldMap costSlots (CostChoice.unwrap (PayGate.cost gate))))),
+          -- Tresserhorn's Lord, Returned's "have target opponent draw".
+          joinSlots (fmap playerRefSlots (foldMap costPlayers (CostChoice.unwrap (PayGate.cost gate)))),
           -- A cost's Filters read too: Lamplight Phoenix's "exile it" is a
           -- Filter.IsBound at Binding.became.
           joinSlots (fmap filterSlotsOf (foldMap costFilters (CostChoice.unwrap (PayGate.cost gate))))
@@ -4419,6 +4462,15 @@ conjureQuantities conjure =
     ConjureCards.Duplicate {} -> []
     ConjureCards.Reference from -> Maybe.maybeToList (FromReference.amount from)
 
+-- The slot naming what a conjured card enters attached to (CR 303.4i).
+conjureHost :: Conjure.Conjure card -> Maybe SlotName.SlotName
+conjureHost conjure = case Conjure.destination conjure of
+  ConjureDestination.Hand -> Nothing
+  ConjureDestination.Library _ -> Nothing
+  ConjureDestination.Graveyard -> Nothing
+  ConjureDestination.Exile -> Nothing
+  ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
+
 -- The quantities a copy's original reads: a reference pick's bound
 -- (Parun.Types.FromReference's amount).
 originalQuantities :: CopyOriginal.CopyOriginal card -> [Quantity.Type.Quantity]
@@ -4427,6 +4479,11 @@ originalQuantities original = case original of
   CopyOriginal.Named {} -> []
   CopyOriginal.Defined {} -> []
   CopyOriginal.AtRandom from -> Maybe.maybeToList (FromReference.amount from)
+
+-- The numbers a copy's exceptions state, read in the resolution's own slots
+-- (Common.settleCopyExceptions).
+copyExceptionQuantities :: [CopyException.CopyException Quantity.Type.Quantity ability] -> [Quantity.Type.Quantity]
+copyExceptionQuantities = foldMap (Functor.getConst . Children.copyExceptionChildren (Functor.Const . pure) Children.copyLeaves)
 
 -- The quantities a named copy's names read: a reference pick's bound
 -- (Parun.Types.FromReference's amount).
@@ -4945,6 +5002,8 @@ namesWithoutChoice ref = case ref of
   ObjectRef.LastDamagerController _ -> True
   ObjectRef.DamageSourcesThisTurn _ -> True
   ObjectRef.FromAnywhere _ -> True
+  ObjectRef.AtGrant _ -> True
+  ObjectRef.Specific _ -> True
   ObjectRef.AllOf refs -> Foldable.all namesWithoutChoice refs
   ObjectRef.ChosenCardInGraveyard _ -> False
   ObjectRef.ChosenCardInHand _ -> False

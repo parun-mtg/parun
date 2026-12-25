@@ -32,23 +32,25 @@
                   {
                     "type": "Bolster",
                     "value": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "You"
-                            },
-                            "zone": "Hand"
+                      "quantity": {
+                        "type": "Count",
+                        "value": {
+                          "aggregation": {
+                            "type": "Members"
+                          },
+                          "filter": {
+                            "type": "And",
+                            "value": []
+                          },
+                          "scope": {
+                            "type": "InZone",
+                            "value": {
+                              "player": {
+                                "type": "Relative",
+                                "value": "You"
+                              },
+                              "zone": "Hand"
+                            }
                           }
                         }
                       }

@@ -19,9 +19,9 @@ import qualified Parun.Types.PlayerId as PlayerId
 -- A program plus the environment it runs in, where the environment is READ AT
 -- APPLICATION rather than re-derived at drain time. `controller` is CR 109.5's
 -- "you" -- the entering permanent's controller, settled by CR 614.12's "as it
--- would exist on the battlefield" -- and it cannot wait, because a rewrite later
--- in the same CR 616.1 loop may hand the permanent to somebody else
--- (EntryRewrite.UnderControlOf). Under EntryRun.ThenByPutter it is CR 110.2a's
+-- would exist on the battlefield" -- and a queued row's cannot wait, because a
+-- rewrite later in the same CR 616.1 loop may hand the permanent to somebody
+-- else (EntryRewrite.UnderControlOf). Under EntryRun.ThenByPutter it is CR 110.2a's
 -- putter instead (Land Equilibrium's "that player").
 --
 -- `object` is the permanent that entered, which is both the effects' source and

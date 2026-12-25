@@ -209,7 +209,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing))
+      (GameEvent.SpellCast (SpellWasCast.MkSpellWasCast (PlayerId.MkPlayerId 0) (ObjectId.MkObjectId 7) ProjectedCharacteristicsSpec.testCharacteristics Set.empty (Just Zone.Hand) Nothing Nothing Map.empty Set.empty Nothing [] Nothing (Mana.MkMana []) False))
       ( "{\"type\":\"SpellCast\",\"value\":{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"zone\":\"Hand\"}}"
@@ -765,15 +765,15 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 3, DieResult.result = 6, DieResult.reading = RollReading.NaturalResult})
-      " {\"type\":\"DieResultSettled\",\"value\":{\"roller\":3,\"result\":6,\"reading\":\"NaturalResult\"}} "
+      (GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 3, DieResult.sides = 20, DieResult.result = 6, DieResult.reading = RollReading.NaturalResult})
+      " {\"type\":\"DieResultSettled\",\"value\":{\"roller\":3,\"sides\":20,\"result\":6,\"reading\":\"NaturalResult\"}} "
   -- CR 701.52a.
   Spec.it s "RolledToVisit" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.result = 5, DieResult.reading = RollReading.FinalResult})
-      " {\"type\":\"RolledToVisit\",\"value\":{\"roller\":2,\"result\":5}} "
+      (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = PlayerId.MkPlayerId 2, DieResult.sides = 8, DieResult.result = 5, DieResult.reading = RollReading.FinalResult})
+      " {\"type\":\"RolledToVisit\",\"value\":{\"roller\":2,\"sides\":8,\"result\":5}} "
   -- CR 701.32.
   Spec.it s "TurnedUpOffDeck" $
     CommonSpec.assertCodec

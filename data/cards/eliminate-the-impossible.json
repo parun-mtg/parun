@@ -132,7 +132,10 @@
                   {
                     "type": "Undesignate",
                     "value": {
-                      "designation": "Suspected",
+                      "designation": {
+                        "type": "Mark",
+                        "value": "Suspected"
+                      },
                       "ref": {
                         "type": "EachMatching",
                         "value": {

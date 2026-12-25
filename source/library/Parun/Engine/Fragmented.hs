@@ -46,6 +46,7 @@ import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Action as Action
 import qualified Parun.Types.ActivatedAbility as ActivatedAbility
 import qualified Parun.Types.ActiveCopy as ActiveCopy
+import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card
@@ -80,7 +81,6 @@ import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectChoices as ObjectChoices
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PairedAction as PairedAction
-import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerActed as PlayerActed
@@ -123,7 +123,8 @@ import qualified Text.Read as Read
 -- `repeatPicks`, which a RepeatIf's runs compare digests to fill, CR 734.1's
 -- `undone`, which only a client reads, and CR 603.12's `fellShort`; CR 104.4b's
 -- `loopInvolvement`; and the scan state keyed off the log (`scannedThrough`,
--- `damageScannedThrough`, `stackedIn`, a delayed entry's `armedIn`) with
+-- `damageScannedThrough`, `stackedIn`, a delayed entry's `armedIn`, a player
+-- row's `began`, read against the activations below alone) with
 -- GameState.snapshots whole. Its
 -- `lastKnown` and `stackArchive` are keyed by ids that have left (CR 400.7), so
 -- only the entries of the ids the rest of
@@ -176,7 +177,7 @@ digest gs =
             GameState.cardsPlayed = Map.empty,
             -- Canonical rather than dropped, so CR 733.3's own example recurs,
             -- and a loop that moves a counter back.
-            GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = effects, StoredEffects.delayedTriggers = fmap (\entry -> entry {DelayedTrigger.armedIn = EventGroup.first}) (StoredEffects.delayedTriggers (GameState.stored gs))},
+            GameState.stored = (GameState.stored gs) {StoredEffects.continuousEffects = effects, StoredEffects.delayedTriggers = fmap (\entry -> entry {DelayedTrigger.armedIn = EventGroup.first}) (StoredEffects.delayedTriggers (GameState.stored gs)), StoredEffects.playerEffects = fmap (\row -> row {ActivePlayerEffect.began = EventGroup.first}) (StoredEffects.playerEffects (GameState.stored gs))},
             GameState.objects = objects,
             GameState.exiledWith = fmap (\link -> link {ExileLink.acquisition = reacquire (ExileLink.acquisition link)}) (GameState.exiledWith gs),
             GameState.enteredWith = fmap (Set.map (\link -> link {EntryLink.acquisition = reacquire (EntryLink.acquisition link)})) (GameState.enteredWith gs),
@@ -213,7 +214,7 @@ digest gs =
       -- whose printing reads HistoryRead.Moves (`readers`), so a lap that
       -- moves anything is read, and one that moves nothing holds no earlier
       -- turn's departed id it did not hold before.
-      told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid, Count.wasMilled gs oid)
+      told oid = (Game.arrivalsOf WhichTurn.ThisTurn oid gs, Maybe.isJust (Game.entryGroup oid gs), Maybe.isJust (Game.departedIn oid gs), Count.revealedInPlace gs oid, Count.revealedArriving gs oid, Count.wasMilled gs oid, Count.wasSurveilled gs oid)
       departed = show (fmap (\known -> known {LastKnown.perpetual = []}) (Map.restrictKeys (Snapshots.lastKnown (GameState.snapshots gs)) held), Map.restrictKeys (Snapshots.stackArchive (GameState.snapshots gs)) held, Map.restrictKeys (GameState.cardsPlayed gs) held, fmap told (Set.toAscList held))
       rendered = shown <> departed
       ids = ranked objectIdTag rendered
@@ -549,7 +550,7 @@ lapIsRead there gs =
 -- triggers, the trigger scan, the CR 704.5h watermark); readers keyed by an
 -- id (Parun.Engine.Game.arrivalsOf, entryGroup,
 -- Parun.Engine.Count.revealedInPlace, revealedArriving, wasMilled,
--- Parun.Engine.Game.departedIn), whose answers `digest` compares, or
+-- wasSurveilled, Parun.Engine.Game.departedIn), whose answers `digest` compares, or
 -- that mints a new one (Parun.Engine.Event.Reveal.forgetShown); and
 -- Parun.Engine.PlayerView's witnessed log, which no rule reads.
 -- Parun.Engine.Engine.beginTurnOf's fold of the casts, damage and attacks
@@ -621,7 +622,6 @@ records reading event = case reading of
   HistoryRead.Enlists -> enlisted event
   HistoryRead.Entries -> Maybe.isJust (Game.enteredBattlefieldChange event)
   HistoryRead.Expenditures -> expended event
-  HistoryRead.FaceUpTurns -> turnedFaceUp event
   HistoryRead.LandPlays -> landPlayed event
   HistoryRead.LifeGains -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Gained event)
   HistoryRead.LifeLosses -> Maybe.isJust (Game.lifeChangeOf LifeDirection.Lost event)
@@ -692,9 +692,7 @@ actedAmong :: Set.Set PlayerAction.PlayerAction -> GameEvent.GameEvent -> Bool
 actedAmong acts event = Foldable.any (\acted -> Set.member (PlayerActed.action acted) acts) (Game.actOf event)
 
 permanentActed :: PermanentAction.PermanentAction -> GameEvent.GameEvent -> Bool
-permanentActed action event = case event of
-  GameEvent.PermanentActed acted -> PermanentActed.action acted == action
-  _ -> False
+permanentActed action event = fmap fst (Game.permanentActOf event) == Just action
 
 countersMoved :: GameEvent.GameEvent -> Bool
 countersMoved event = case event of
@@ -736,11 +734,6 @@ enlisted event = case event of
 convoked :: GameEvent.GameEvent -> Bool
 convoked event = case event of
   GameEvent.Convoked {} -> True
-  _ -> False
-
-turnedFaceUp :: GameEvent.GameEvent -> Bool
-turnedFaceUp event = case event of
-  GameEvent.TurnedFaceUp {} -> True
   _ -> False
 
 spellOrAbilityCountered :: GameEvent.GameEvent -> Bool

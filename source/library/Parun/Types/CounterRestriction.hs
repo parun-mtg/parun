@@ -3,14 +3,16 @@
 module Parun.Types.CounterRestriction where
 
 import qualified Parun.Types.Affected as Affected
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Keyword as Keyword
 
 -- | CR 101.2 / CR 122.6: one printed COUNTER PROHIBITION -- an effect saying
--- counters "can't be put on" an object. Solemnity's second sentence ("counters
--- can't be put on artifacts, creatures, enchantments, or lands") and Melira,
--- Sylvok Outcast's second ("creatures you control can't have -1\/-1 counters put
--- on them") are the pool's printings.
+-- counters "can't be put on" an object, or "can't be removed from" one.
+-- Solemnity's second sentence ("counters can't be put on artifacts, creatures,
+-- enchantments, or lands") and Melira, Sylvok Outcast's second ("creatures you
+-- control can't have -1\/-1 counters put on them") are the first kind's, and Fear of Sleep Paralysis's third ("stun
+-- counters can't be removed from permanents your opponents control") the second's.
 --
 -- The two rules divide the sentence. CR 101.2 gives the "can't" its force over
 -- whatever allowed or directed the placement -- "when a rule or effect allows or
@@ -22,7 +24,9 @@ import qualified Parun.Types.Keyword as Keyword
 -- Parun.Engine.Event.Core.putCountersTogether and
 -- Parun.Engine.Replacement.matchingEnteringCounters;
 -- CR 122.5's third impossibility is the second reader, in Parun.Engine.Resolve's
--- Effect.MoveCounters arm.
+-- Effect.MoveCounters arm. A REMOVAL (CR 122.1) is refused at
+-- Parun.Engine.Event.Counters.removeCountersPure, and what offers one reads
+-- Parun.Engine.CounterRestriction.removable.
 --
 -- NOT a Parun.Types.ReplacementEffect, and this type exists to draw that line. CR
 -- 614.16 replaces a PLACEMENT -- a row scaling one to zero still describes an
@@ -43,16 +47,24 @@ import qualified Parun.Types.Keyword as Keyword
 -- Parun.Types.PlayerCounterKind, a disjoint domain, so they are
 -- Parun.Types.PlayerEffect's CantGetCounters.
 --
--- Gathered LIVE from the battlefield on every placement and never captured, the
--- posture every sibling carrier takes: a Solemnity that left the battlefield
+-- Gathered LIVE from the battlefield on every placement or removal and never
+-- captured, the posture every sibling carrier takes: a Solemnity that left the battlefield
 -- lifts its prohibition with nothing to unwind.
 --
 -- Open-half card data, classified rather than identified:
 -- Parun.Engine.CounterRestriction is the only module that may read this type, and
 -- it answers a Bool about one object and one kind.
 data CounterRestriction = MkCounterRestriction
-  { -- | Which objects can't have counters put on them. An Affected, not a bare
-    -- ObjectId, so the set is re-derived on every placement -- the field name
+  { -- | What can't be done with the counters.
+    --
+    -- Unprinted: a removal refused for any kind but a stun counter, which
+    -- damage (CR 120.3c, 120.3h), CR 606.6's loyalty cost and what a removed
+    -- counter prevents or replaces (CR 122.1c) would each have to answer.
+    -- Parun.CardSpec's "no card forbids removing any but a stun counter"
+    -- keeps it out of card data.
+    act :: CounterAct.CounterAct,
+    -- | Which objects the prohibition covers. An Affected, not a bare
+    -- ObjectId, so the set is re-derived on every ask -- the field name
     -- every sibling restriction spells, and for its reason: it names the
     -- RESTRICTED objects, never something they act on.
     affected :: Affected.Affected,

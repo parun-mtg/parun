@@ -221,7 +221,9 @@ spendLimit stated modifier gs = case stated of
 -- treated as never having happened, so this runs on the results rather than on
 -- the count of dice, and the caller has already asked for every face. `value` is
 -- the number a roll is compared by: a die's result, or the 1 or 20 a coin stands
--- for (Pokey, the Scallywagg).
+-- for (Pokey, the Scallywagg). The planar die has none (CR 901.3a), so its
+-- caller gives every roll one value and keys each by its face: "ignore one"
+-- (Ichor Elixir) is then the roller's choice among them all.
 --
 -- ONE AT A TIME, re-finding the minimum after each, because CR 706.6's sentence
 -- is "the lowest roll" singular and two rows each ignore their own: over [1,1,5]
@@ -263,7 +265,7 @@ ignoreLowest roller valueOf keyOf shownOf n rolls = case NonEmpty.nonEmpty rolls
     dropped <- case firstOfEach Set.empty tied of
       first : rest@(_ : _) -> do
         gs <- State.get
-        answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller Nothing (fmap (\i -> maybe (Integer.toNaturalSaturating low, roller, [], []) shownOf (Maybe.listToMaybe (drop i rolls))) (first :| rest)))
+        answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller Nothing True (fmap (\i -> maybe (Integer.toNaturalSaturating low, roller, [], []) shownOf (Maybe.listToMaybe (drop i rolls))) (first :| rest)))
         pure (Maybe.fromMaybe first (Maybe.listToMaybe (List.genericDrop answer (first : rest))))
       first : _ -> pure first
       -- Unreachable: the minimum of a non-empty list is one of its members.

@@ -142,6 +142,7 @@ import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.GuessSubject as GuessSubject
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -250,7 +251,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
         mNew <- case hosted of
           -- CR 303.4g: nothing it may enchant, so the Aura stays where it is.
           Nothing -> pure Seq.empty
-          Just seed -> Event.changeZoneEnteringIn settle (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe controller under) frozen) source target zone position frozen under putter
+          Just seed -> Event.changeZoneEnteringIn settle {Settle.entering = State.modify' . Common.linkCraftMaterials resolving} (Just asOf) sofar seed (specifiedSeat (Maybe.fromMaybe controller under) frozen) source target zone position frozen under putter
         -- CR 614.6: the move was cancelled, or the id was already gone (CR
         -- 603.7c). Nothing entered, so there is nothing to bind.
         Foldable.for_ mNew $ \newId -> do
@@ -304,7 +305,6 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           Monad.when (landed == Just Zone.Battlefield) $ do
             State.modify' (Common.linkEntrant resolving source newId)
             State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.enteredUsing = Common.resolvingKeyword resolving g}) newId (GameState.objects g)})
-            State.modify' (Common.linkCraftMaterials resolving newId)
         -- CR 614.1c with CR 616.1g's Voice of All example: the member's
         -- as-enters effects run before the next member's entry applies, in the
         -- order Event.orderEntries settled. What follows an entry waits for
@@ -522,7 +522,7 @@ moveToZone settle resolving source controller legal chosen (MoveToZone.MkMoveToZ
           --
           -- CR 608.2h likewise for the players a granted ability names as the
           -- grant applies (Takklemaggot's "that player"), off the same board.
-          let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller before)) (EntryRiders.characteristics entry)}
+          let granting = entry {EntryRiders.characteristics = fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller before) (Slots.objectRefObjects legal resolving controller source before)) (EntryRiders.characteristics entry)}
               frozen = Common.freezeRiders (Slots.effectViewOf resolving source legal before) (chooseContext before) before resolving source granting
           -- CR 509.4's parenthetical: the attacking creature the effect
           -- SPECIFIED, named by slot. Read ONCE, ahead of the fold and off the
@@ -1196,7 +1196,7 @@ forEach settle deal applyEffectWith loopOffers announce runSubgame resolving sou
           _ -> take 1 swept
       _ -> pure swept
   let startSeat = case loopOrder of
-        LoopOrder.StartingWith player -> Common.oneSeat legal resolving source controller gs0 player
+        LoopOrder.StartingWith player toward -> fmap (\seat -> (seat, toward)) (Common.oneSeat legal resolving source controller gs0 player)
         LoopOrder.Apnap -> Nothing
         LoopOrder.ByController -> Nothing
       -- CR 608.2f's order is asked only where it is observable. A body that
@@ -1368,7 +1368,7 @@ forEach settle deal applyEffectWith loopOffers announce runSubgame resolving sou
             -- copies, the scenario "CR 805.6 the active team names which teammate
             -- copies first for Hive Mind".
             memberMajor = case startSeat of
-              Just seat -> inTurnOrder members seat wholeBody
+              Just (seat, toward) -> inTurnOrder toward members seat wholeBody
               Nothing -> overMembers True wholeBody
             wholeBody member state = do
               admitted <- admits member
@@ -1378,16 +1378,18 @@ forEach settle deal applyEffectWith loopOffers announce runSubgame resolving sou
             -- member put onto the battlefield turns who is next:
             -- docs/decisions/whether-a-round-of-thieves-auction-re-reads-the-turn-order.md.
             -- Ties keep `members`' order, which is forEachOrder's.
-            inTurnOrder pending seat run state = case pending of
+            -- `toward` a side is a REGRESSION FENCE here: no card (data/cards/,
+            -- 2026-12-25) walks to a side in an individually processed loop.
+            inTurnOrder toward pending seat run state = case pending of
               [] -> pure state
               _ : _ -> do
                 gs <- State.get
-                let order = Game.turnOrderFrom seat gs
+                let order = Game.walkFrom toward seat gs
                     rank member = maybe (Foldable.length order) (\pid -> Maybe.fromMaybe (Foldable.length order) (List.elemIndex pid order)) (Common.recipientSeat source gs member)
                     next = Foldable.minimumBy (\a b -> compare (rank a) (rank b)) pending
                 state' <- run next state
                 seat' <- State.gets (\gs' -> Maybe.fromMaybe seat (Common.recipientSeat source gs' next))
-                inTurnOrder (List.delete next pending) seat' run state'
+                inTurnOrder toward (List.delete next pending) seat' run state'
             -- CR 608.2e / 608.2f's second sentence: the body's actions in written
             -- order, each one's choices made for every member and then the action
             -- processed for every member at once, before the next action's choices.
@@ -2196,16 +2198,18 @@ fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref 
       Just n | n > 0 -> Common.fatesealOne source n pid
       _ -> pure ()
 
--- CR 701.30b: the resolving controller clashes with an opponent they choose,
--- and the outcome is bound at the slot for a later clause to read (Pulling
--- Teeth's "if you win" against its "otherwise"), the opponent at its own slot
--- for "that player" (Pollen Lullaby).
-clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Clash.Clash -> Game.Type.Game ()
-clash resolving source controller payload = do
-  (won, opponent) <- Common.clash resolving source controller
+-- CR 701.30b: the resolving controller clashes with an opponent they choose, or
+-- the player the card names (Marvo, Deep Operative's "defending player"), and
+-- the outcome is bound at the slot for a later clause to read (Pulling Teeth's
+-- "if you win" against its "otherwise"), the opponent at its own slot for "that
+-- player" (Pollen Lullaby).
+clash :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Clash.Clash -> Game.Type.Game ()
+clash resolving source controller legal payload = do
+  gs <- State.get
+  (won, opponents) <- Common.clash resolving source controller (fmap (Slots.playerRefPlayers legal resolving source controller gs) (Clash.with payload))
   State.modify' (Common.bindAmountSlot resolving (Clash.slot payload) won)
-  Foldable.for_ ((,) <$> Clash.opponent payload <*> opponent) $ \(slot, pid) ->
-    State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
+  Foldable.for_ (Clash.opponent payload) $ \slot ->
+    Monad.unless (Foldable.null opponents) (State.modify' (Common.bindPlayerSlot resolving slot (Set.fromList opponents)))
 
 -- CR 702.85b: each "as you cascade" action the cascading player has, taken
 -- over the exiled batch before the cast decision. Each is "you may put a
@@ -2294,7 +2298,7 @@ discard settle resolving source controller legal chosen discarding = case discar
     let owned oid = fmap (\obj -> (Object.owner obj, [oid])) (Game.lookupObject oid gs)
     -- One event group, CR 608.2f, through the other arms' burial, so what
     -- moved is bound the same way.
-    Common.buryDiscards settle resolving mDiscarded (Maybe.mapMaybe owned named)
+    Common.buryDiscards (drawnBy ref) settle resolving mDiscarded (Maybe.mapMaybe owned named)
   Discard.Counted (CountedDiscard.MkCountedDiscard _ _ mDiscarded revealed) -> do
     doomed <- pickDiscards resolving source controller legal discarding
     -- CR 701.20a: shown together, once every seat has chosen (CR 101.4a) and
@@ -2303,9 +2307,17 @@ discard settle resolving source controller legal chosen discarding = case discar
     -- cr-701-9c-creeping-dread-reveals-a-discard-library-of-leng-puts-on-top.
     Monad.when revealed . Foldable.for_ doomed $ \(victim, oids) ->
       Foldable.traverse_ (Event.revealResolving resolving victim) oids
-    Common.buryDiscards settle resolving mDiscarded doomed
+    Common.buryDiscards CardSelection.ByChoice settle resolving mDiscarded doomed
   Discard.AnyNumber (AnyNumberDiscard.MkAnyNumberDiscard _ _ mDiscarded) ->
-    pickDiscards resolving source controller legal discarding >>= Common.buryDiscards settle resolving mDiscarded
+    pickDiscards resolving source controller legal discarding >>= Common.buryDiscards CardSelection.ByChoice settle resolving mDiscarded
+
+-- CR 701.9b: whether the ref a discard names its cards by draws them at random
+-- (Hymn to Tourach). Cards an earlier instruction drew, Rise's revealed ones,
+-- are only named by the discard.
+drawnBy :: ObjectRef.ObjectRef -> CardSelection.CardSelection
+drawnBy ref = case ref of
+  ObjectRef.RandomCard _ -> CardSelection.AtRandom
+  _ -> CardSelection.ByChoice
 
 -- The choices of a discard whose players choose for themselves, made and not
 -- acted on (Common.announces): what is chosen is gone from the hand for that
@@ -2984,15 +2996,22 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- way to abstain. Card text that does ("up to one", Vote.upToOne) makes
       -- no ballot an answer, so one candidate is asked too, and an answer
       -- outside the offer casts none, Game.mayChooseAmong's posture.
-      ballotAmong voter offered = case NonEmpty.nonEmpty offered of
+      ballotAmong chooser voter offered = case NonEmpty.nonEmpty offered of
         Nothing -> pure Nothing
         Just (sole :| []) | not upToOne -> pure (Just sole)
         Just listed -> do
-          answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor voter gs) voter resolving listed upToOne)
+          answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor chooser gs) voter resolving listed upToOne)
           pure $ case answer of
             Just picked | Foldable.elem picked listed -> Just picked
             _ | upToOne -> Nothing
             _ -> Just (NonEmpty.head listed)
+      -- CR 801.5a / 801.5b: whether a player of this range may choose this, a
+      -- word being no object or player.
+      choosable reach choice = case choice of
+        BallotChoice.ForObject oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach
+        BallotChoice.ForPlayer pid -> Foldable.elem pid (Players.table reach gs)
+        BallotChoice.ForWord _ -> True
+      grants = Projection.controlGrants gs
       -- Each ballot is logged as it is cast, an object snapshotted as it is
       -- voted for, and the vote is logged as finished once the last is in,
       -- which reveals a secret one's. Answered beside its voter.
@@ -3004,12 +3023,30 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- cr-801-7-model-of-unity-misses-a-vote-with-an-abstainer-out-of-range
       -- proves it.
       --
-      -- `offers` is each voter's share of the listed choices.
-      cast offers = do
-        let logged voter = do
-              picked <- ballotAmong voter (offers voter)
+      -- `listedFor` is each voter's share of the listed choices.
+      --
+      -- An effect may have another player choose how a seat votes (Illusion of
+      -- Choice; Combat.handedChooser), each handing row's chooser settled once
+      -- for the whole vote. The seat still votes, so its extra votes, its "may"
+      -- and its ballots stay its own (Illusion of Choice's ruling of
+      -- 2016-08-23). The chooser is asked too, so what they choose lies in their
+      -- range as well as the voter's:
+      -- docs/decisions/whose-range-cuts-a-vote-another-player-chooses.md.
+      cast listedFor = do
+        (choosers, _) <-
+          Foldable.foldlM
+            ( \(acc, settled) voter -> do
+                (handed, settled') <- Combat.handedChooser HandedChoice.Votes settled voter
+                pure (maybe acc (\chooser -> Map.insert voter chooser acc) handed, settled')
+            )
+            (Map.empty, Map.empty)
+            (filter (not . Foldable.null . listedFor) voters)
+        let chooserOf voter = Map.findWithDefault voter voter choosers
+            offers voter = filter (choosable (Plane.rangePerspective source (chooserOf voter) gs)) (listedFor voter)
+            logged voter = do
+              picked <- ballotAmong (chooserOf voter) voter (offers voter)
               let ballot = fmap (Ballot.MkBallot voter) (picked >>= traverse (\x -> Projection.objectSnapshot x gs))
-              Foldable.for_ ballot (Common.logBallot secret)
+              Foldable.for_ ballot (Common.logBallot secret (chooserOf voter))
               pure ((voter, picked), ballot)
         ballots <- fmap Foldable.concat (Traversable.for voters (ballotsOf offers logged))
         let voted = Set.fromList (if upToOne then voters else Maybe.mapMaybe (fmap Ballot.voter . snd) ballots)
@@ -3021,7 +3058,6 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
           candidates = case VoteObjects.graveyards objects of
             Nothing -> Slots.battlefieldMatching legal resolving controller source gs (VoteObjects.filter objects)
             Just scope -> Common.graveyardCards (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) legal source controller gs (ZoneScope.Scoped scope) (VoteObjects.filter objects)
-          grants = Projection.controlGrants gs
           -- CR 801.5a: each voter's share of the list is what lies in their
           -- own range as well, a voter left with none casting no ballot (CR
           -- 101.3).

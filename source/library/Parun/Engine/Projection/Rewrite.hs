@@ -35,7 +35,6 @@ import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
 import qualified Parun.Types.CombatRestriction as CombatRestriction
 import qualified Parun.Types.Condition as Condition.Type
-import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CostChoice as CostChoice
 import qualified Parun.Types.DamagePattern as DamagePattern
 import qualified Parun.Types.Devotion as Devotion
@@ -57,6 +56,7 @@ import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.Modal as Modal.Type
 import qualified Parun.Types.Modification as Modification
 import qualified Parun.Types.MovedKinds as MovedKinds
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectRef as ObjectRef
 import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PlayerEffect as PlayerEffect
@@ -270,9 +270,9 @@ manaRewrites pairs =
 -- a text changer's family (Parun.Types.WordFamily) can swap there.
 rewriteEffect :: [(TextWord.TextWord, TextWord.TextWord)] -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)
 rewriteEffect pairs effect = case effect of
-  -- CR 612.1: a text changer's own restriction clause is text like any other.
-  Effect.ChangeText (ChangeText.MkChangeText families forbidden slot duration) ->
-    Effect.ChangeText (ChangeText.MkChangeText families (Set.map (swapTextWordIn families pairs) forbidden) slot (rewriteDuration pairs duration))
+  -- CR 612.1: the new word a text changer names or forbids is text like any other.
+  Effect.ChangeText (ChangeText.MkChangeText families newWord slot duration) ->
+    Effect.ChangeText (ChangeText.MkChangeText families (rewriteNewWord families pairs newWord) slot (rewriteDuration pairs duration))
   -- CR 612.2a: amass's subtype is a printed word of CR 205.3m's family, and
   -- the token's own name follows it.
   Effect.Amass (Amass.MkAmass player quantity kind slot) ->
@@ -300,7 +300,7 @@ rewriteEffect pairs effect = case effect of
               Children.onPayGate = Identity.Identity . rewritePayGate pairs,
               Children.onEntryRiders = Identity.Identity . rewriteEntryRiders pairs,
               Children.onPlacement = Identity.Identity . rewritePlacement pairs,
-              Children.onCopyException = Identity.Identity . rewriteCopyException pairs,
+              Children.onCopyException = \onCount -> Children.copyExceptionChildren onCount (copyRewrites pairs),
               Children.onFaceDown = Identity.Identity . rewriteListing pairs,
               Children.onManaAddition = Identity.Identity . rewriteManaAddition pairs,
               Children.onChosenPermanents = Identity.Identity . rewriteChosenPermanents pairs,
@@ -358,11 +358,17 @@ rewriteDamagePattern pairs =
         }
 
 -- CR 612.2 over one word whose family a card's text names rather than a
--- constructor -- a ChangeText's forbidden-word set, an amass's creature type.
+-- constructor -- a ChangeText's new word, an amass's creature type.
 swapTextWordIn :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> TextWord.TextWord -> TextWord.TextWord
 swapTextWordIn families pairs word =
   let step s (from, to) = if s == from && Foldable.any (\x -> TextWord.Engine.inFamily x from) families then to else s
    in Foldable.foldl' step word pairs
+
+-- CR 612.1: the words a text changer forbids, or the one it names.
+rewriteNewWord :: Set.Set WordFamily.WordFamily -> [(TextWord.TextWord, TextWord.TextWord)] -> NewWord.NewWord -> NewWord.NewWord
+rewriteNewWord families pairs newWord = case newWord of
+  NewWord.Another forbidden -> NewWord.Another (Set.map (swapTextWordIn families pairs) forbidden)
+  NewWord.Exactly word -> NewWord.Exactly (swapTextWordIn families pairs word)
 
 -- An amass's subtype word (CR 612.2a); empower Jace prints none.
 rewriteAmassKind :: [(TextWord.TextWord, TextWord.TextWord)] -> AmassKind.AmassKind -> AmassKind.AmassKind
@@ -738,8 +744,9 @@ rewriteReplacementEffect pairs =
 --
 -- Kept: a slot and a player name no word, and a CR 708.2 listing's power,
 -- toughness and keywords are left as written, as before this walk was shared.
--- So are, by Children, an exception's power and toughness (two literals), its
--- card types and supertypes (no text changer's family holds one,
+-- So are, by Children, an entry replacement's exception's power and toughness
+-- (two literals; a resolving effect's are quantities, and walked), an
+-- exception's card types and supertypes (no text changer's family holds one,
 -- Parun.Types.WordFamily), and its name, which CR 612.2's last sentence puts
 -- out of reach outright: the effects that change a name are CR 612.7-612.9's,
 -- in layer 3 (Modification's AddNamesMatching, SetName and InsertNameWords).
@@ -783,9 +790,6 @@ copyRewrites pairs =
       Children.copyToughness = pure,
       Children.copyListedKeyword = pure
     }
-
-rewriteCopyException :: [(TextWord.TextWord, TextWord.TextWord)] -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)
-rewriteCopyException pairs = Identity.runIdentity . Children.copyExceptionChildren (copyRewrites pairs)
 
 rewriteAsCopy :: [(TextWord.TextWord, TextWord.TextWord)] -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> AsCopy.AsCopy (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card))
 rewriteAsCopy pairs = Identity.runIdentity . Children.asCopyChildren (copyRewrites pairs)

@@ -1,0 +1,126 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Storm Fleet Negotiator",
+            "ready": true,
+            "label": "siren"
+          }
+        ],
+        "library": [
+          {
+            "card": "Grizzly Bears",
+            "label": "mine"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 207.2c, 701.20a: Storm Fleet Negotiator's parley reveals each player's top card, makes a Map for the one nonland card and has each player draw",
+  "timeline": [
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "do": {
+        "Attack": [
+          "$siren"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "EndOfCombat",
+      "check": {
+        "Count": {
+          "card": "Map Token",
+          "count": 1,
+          "player": "alice",
+          "zone": "Battlefield"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "EndOfCombat",
+      "check": {
+        "Count": {
+          "card": "Grizzly Bears",
+          "count": 1,
+          "player": "alice",
+          "zone": "Hand"
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "EndOfCombat",
+      "check": {
+        "Count": {
+          "card": "Island",
+          "count": 1,
+          "player": "bob",
+          "zone": "Hand"
+        }
+      }
+    }
+  ]
+}

@@ -4,21 +4,23 @@
       "keywords": [
         {
           "type": "Reconfigure",
-          "value": {
-            "mana": [
-              {
-                "type": "Generic",
-                "value": 2
-              },
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "Blue"
+          "value": [
+            {
+              "mana": [
+                {
+                  "type": "Generic",
+                  "value": 2
+                },
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Blue"
+                  }
                 }
-              }
-            ]
-          }
+              ]
+            }
+          ]
         }
       ],
       "manaCost": [

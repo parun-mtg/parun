@@ -321,7 +321,9 @@ amounts context q = case q of
           -- permanent's mana value").
           -- Free: a filtered target's noun (Artifact Mutation's "that
           -- artifact's mana value").
-          Just Pool.Permanents -> MkAmount (EqualTo (Text.pack "that permanent's " <> word)) [] : foldMap (\noun -> [MkAmount (EqualTo (Text.pack "that " <> noun <> Text.pack "'s " <> word)) []]) (Text.stripPrefix (Text.pack "target ") (wording whose))
+          -- Free: a permanent a clause exiled (Ruinous Intrusion's "the mana
+          -- value of the permanent exiled this way").
+          Just Pool.Permanents -> MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of the permanent exiled this way")) [] : MkAmount (EqualTo (Text.pack "that permanent's " <> word)) [] : foldMap (\noun -> [MkAmount (EqualTo (Text.pack "that " <> noun <> Text.pack "'s " <> word)) []]) (Text.stripPrefix (Text.pack "target ") (wording whose))
           _ -> []
     [MkAmount (EqualTo (Text.pack "its " <> word)) [], MkAmount (EqualTo (Text.pack "the " <> word <> Text.pack " of " <> wording whose)) (mentions whose)] <> carded
   _ -> Monad.guard (not (Foldable.null (amount q))) *> [MkAmount (Stated q) []]
@@ -438,6 +440,8 @@ counting context c =
           [(one, many, ms)]
         (Aggregation.Members, Scope.OverPlayers (PlayerRef.Relative PlayerRelation.Opponent))
           | Count.filter c == Filter.Type.And [] -> [(Text.pack "opponent you have", Text.pack "opponents you have", [])]
+        (Aggregation.Members, Scope.OverPlayers PlayerRef.LostTheGame)
+          | Count.filter c == Filter.Type.And [] -> [(Text.pack "player who has lost the game", Text.pack "players who have lost the game", [])]
         _ -> []
 
 -- | A zone of a player's that cards are counted in: "in your hand", "in their

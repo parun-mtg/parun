@@ -1331,7 +1331,10 @@ batchScoped matches condition = case condition of
   -- batch reading of Feywild Trickster's "one or more dice": one Effect.RollDie's
   -- throw records exactly one roll however many dice CR 706.1's count threw. A
   -- reroll (CR 706.2b) records another, but it is a separate, later roll, so a
-  -- batch reading would fire for it too.
+  -- batch reading would fire for it too. Chira, All In's coins, random discards,
+  -- targets and modes are recorded so, and an instruction doing two of them is
+  -- two occurrences
+  -- (docs/decisions/how-often-chira-triggers-for-one-instruction-doing-two-of-the-things-it-names.md).
   TriggerCondition.PlayerActs _ -> False
   TriggerCondition.PlayerLosesGame _ -> False
   TriggerCondition.PlacesSticker _ -> False
@@ -2521,7 +2524,7 @@ eventTriggersGiven scope standing events gs =
       -- proves it. The delayed declarations are the projection's too
       -- (CR 707.2); the face only gates a spell with a card behind it.
       spellCast event = case event of
-        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
+        GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _) -> case Game.faceOf spell gs of
           Nothing -> Map.empty
           Just _ ->
             let pc = Projection.project spell gs
@@ -2860,7 +2863,10 @@ eventTriggersGiven scope standing events gs =
             -- and a crime or an expend the cast makes being that cast. So may
             -- any player drawing a card (Krang, the All-Powerful), the draw
             -- being the event, a drawn card's move into a hand included. So may
-            -- any player turning a permanent face up (Panoptic Projektor).
+            -- any player turning a permanent face up (Panoptic Projektor), and a
+            -- creature dealing combat damage to a player (Felix Five-Boots) or
+            -- being dealt damage (Wayta, Trainer Prodigy), the damage being the
+            -- event.
             additional back (cond, ab) =
               Match.additionalTriggers gs (controllerFor back) oid ab (LoggedEvent.group logged) back
                 + Match.additionalAttackTriggers gs (controllerFor back) oid (LoggedEvent.group logged) back (Event.Binding.attackCausers board (Match.gameAfter (LoggedEvent.group logged) gs) gs oid (controllerFor back) cond event)
@@ -4517,8 +4523,8 @@ triggerFrame live pending =
         -- creature is red" asks the source's CR 303.4b host and Tablet of the
         -- Guilds' "the chosen colors" its CR 607.2d choices. Stack's CR 608.2a
         -- re-check builds the same record so the two checks cannot disagree.
-        -- Its recallsDeparted is a regression fence here: no card's trigger event
-        -- finds the player its clause asks about already gone.
+        -- Its recallsDeparted is a regression fence here: no card's clause asks
+        -- what a player its trigger event finds already gone controls or holds.
         (Slots.framedByRetargets gs bindings (Projection.framedByBindings gs bindings (Projection.sourceContextFor (TriggeredAbility.name (PendingTrigger.ability pending)) gs (Just (PendingTrigger.controller pending)) oid))) {Filter.boundAmounts = Condition.interveningAmounts bindings (TriggeredAbility.condition (PendingTrigger.ability pending)) oid gs, Filter.recallsDeparted = True}
       )
 
@@ -4534,18 +4540,37 @@ triggerFrame live pending =
 -- data/scenarios/innocent-bystander-investigates-for-3-damage-not-2-and-sums-two-blockers.json
 -- the recipient's floor. An exact amount is each recipient's own (CR 603.2c):
 -- data/scenarios/ghyrson-starn-answers-each-recipient-goblin-chainwhirler-deals-1.json.
+-- Matoc, Lavamancer's is asked once of all of them (`perRecipient`). It prints
+-- an "if", but one about damage already dealt, which CR 608.2a's re-check
+-- would answer alike:
+-- data/scenarios/matoc-lavamancer-exiles-once-for-each-source-dealing-exactly-2.json.
 dealtAmount :: PendingTrigger.PendingTrigger -> Bool
-dealtAmount pending = admitsAmount (Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending))) (TriggeredAbility.condition (PendingTrigger.ability pending))
+dealtAmount pending =
+  admitsAmount
+    (Maybe.fromMaybe 0 (Binding.amountOf Binding.eventAmount (PendingTrigger.bindings pending)))
+    (dealtToEach (foldMap (fmap LoggedEvent.event . NonEmpty.toList) (PendingTrigger.firedBy pending)))
+    (TriggeredAbility.condition (PendingTrigger.ability pending))
 
--- Whether a condition's trigger event may deal this much damage: an AnyOf's
--- where any disjunct's may, since an amount binds only the disjunct printing
--- it.
-admitsAmount :: Natural.Type.Natural -> TriggerCondition.TriggerCondition -> Bool
-admitsAmount dealt cond = case cond of
-  TriggerCondition.DealsDamage watched -> Filter.compares (DamageTrigger.comparison watched) (toInteger dealt) (toInteger (DamageTrigger.amount watched))
+-- The damage one source's simultaneous events dealt each recipient, one event
+-- each: Replacement.oneEventPerRecipient has joined what landed on one, as
+-- data/scenarios/matoc-lavamancer-counts-the-1-damage-redirected-to-a-creature-dealt-1.json
+-- shows.
+dealtToEach :: [GameEvent.GameEvent] -> [Natural.Type.Natural]
+dealtToEach events = do
+  GameEvent.DamageDealt ev <- events
+  pure (DamageEvent.amount ev)
+
+-- Whether a condition's trigger event may deal this much damage, given also
+-- what it dealt each recipient: an AnyOf's where any disjunct's may, since an
+-- amount binds only the disjunct printing it.
+admitsAmount :: Natural.Type.Natural -> [Natural.Type.Natural] -> TriggerCondition.TriggerCondition -> Bool
+admitsAmount dealt each cond = case cond of
+  TriggerCondition.DealsDamage watched ->
+    let admits n = Filter.compares (DamageTrigger.comparison watched) (toInteger n) (toInteger (DamageTrigger.amount watched))
+     in if DamageTrigger.perRecipient watched then Foldable.any admits each else admits dealt
   TriggerCondition.IsDealtDamage watched -> dealt >= PermanentIsDealtDamage.atLeast watched
-  TriggerCondition.CausedBy narrowed -> admitsAmount dealt (CausedBy.condition narrowed)
-  TriggerCondition.AnyOf conditions -> Foldable.any (admitsAmount dealt) conditions
+  TriggerCondition.CausedBy narrowed -> admitsAmount dealt each (CausedBy.condition narrowed)
+  TriggerCondition.AnyOf conditions -> Foldable.any (admitsAmount dealt each) conditions
   _ -> True
 
 -- CR 603.4's "when the trigger event occurs": the board `fileBoards` filed

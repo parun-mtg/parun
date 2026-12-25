@@ -9,9 +9,15 @@ import qualified Parun.Types.SetPowerToughness as SetPowerToughness
 -- of the copied object's. Either kind clears the copied object's
 -- characteristic-defining P/T (CR 707.9d;
 -- docs/decisions/whether-a-copy-exception-granting-a-power-and-toughness-ability-strips-the-copied-one.md).
-data CopyPowerToughness
-  = -- | CR 707.9b: these numbers ("except it's 7/7").
-    Numbers SetPowerToughness.SetPowerToughness
+--
+-- PARAMETRIC in the number, Parun.Types.EntryRiders's way: a Quantity where a
+-- resolving effect writes it, measured as that effect applies (CR 608.2h), and
+-- an Integer once settled, and in an entry replacement (CR 614.12a), which has
+-- no resolution to measure one in.
+data CopyPowerToughness count
+  = -- | CR 707.9b: these numbers ("except it's 7/7", Saw in Half's "half
+    -- that creature's power").
+    Numbers (SetPowerToughness.SetPowerToughness count)
   | -- | CR 707.9a / 604.3a(2): a characteristic-defining ability setting them,
     -- applied in layer 7a (Colossal Clone Master's "it has 'This creature's
     -- power and toughness are each equal to ...'").

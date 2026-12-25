@@ -34,6 +34,7 @@ import qualified Parun.Codec.RequiredDefenderSpec
 import qualified Parun.Codec.RequirementAritySpec
 import qualified Parun.Codec.RerollReachSpec
 import qualified Parun.Codec.ReselectAttackSpec
+import qualified Parun.Codec.ReselectedAttackSpec
 import qualified Parun.Codec.RestartSignalSpec
 import qualified Parun.Codec.RestrictedActionSpec
 import qualified Parun.Codec.RestrictedCreaturesSpec
@@ -60,6 +61,7 @@ import qualified Parun.Codec.RollModifierSpec
 import qualified Parun.Codec.RollReadingSpec
 import qualified Parun.Codec.RollTotalsThisTurnSpec
 import qualified Parun.Codec.RollTriggerSpec
+import qualified Parun.Codec.RolledNumberSpec
 import qualified Parun.Codec.RoomHalfSpec
 import qualified Parun.Codec.RoomIndexSpec
 import qualified Parun.Codec.RoundingSpec
@@ -150,6 +152,7 @@ spec s = do
   Parun.Codec.RollKindSpec.spec s
   Parun.Codec.RollReadingSpec.spec s
   Parun.Codec.RollTriggerSpec.spec s
+  Parun.Codec.RolledNumberSpec.spec s
   Parun.Codec.RuleFamilySpec.spec s
   Parun.Codec.SacrificeTriggerSpec.spec s
   Parun.Codec.SacrificeCauseSpec.spec s
@@ -173,6 +176,7 @@ spec s = do
   Parun.Codec.RemovalIsSpec.spec s
   Parun.Codec.RemoveCountersSpec.spec s
   Parun.Codec.ReselectAttackSpec.spec s
+  Parun.Codec.ReselectedAttackSpec.spec s
   Parun.Codec.RemoveFromCombatSpec.spec s
   Parun.Codec.RemovePlayerCountersSpec.spec s
   Parun.Codec.RepeatIfSpec.spec s

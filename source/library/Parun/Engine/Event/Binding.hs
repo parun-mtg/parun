@@ -65,6 +65,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedBy as CausedBy
 import qualified Parun.Types.ChapterMoment as ChapterMoment
+import qualified Parun.Types.Copies as Copies
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterGrouping as CounterGrouping
@@ -93,6 +94,7 @@ import qualified Parun.Types.Exploited as Exploited
 import qualified Parun.Types.Filter as Filter.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.Holder as Holder
 import qualified Parun.Types.KeptDrawUnrevealed as KeptDrawUnrevealed
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordFamily as KeywordFamily
@@ -246,6 +248,28 @@ watchesPlayers counterTrigger = case (CounterTrigger.holder counterTrigger, Coun
 watchesOnlyPlayers :: CounterTrigger.CounterTrigger -> Bool
 watchesOnlyPlayers counterTrigger = watchesPlayers counterTrigger && Either.isLeft (CounterTrigger.kind counterTrigger)
 
+-- CR 122.6a: the player who put an event's counters on an object.
+counterPutter :: GameEvent.GameEvent -> Maybe PlayerId.PlayerId
+counterPutter event = case event of
+  GameEvent.CountersPut placed -> Just (CountersPlaced.putter placed)
+  _ -> Nothing
+
+-- CR 122.6a / 603.2c: whether a counter trigger names one permanent that its
+-- Filter requires the putter to control, Bold Plagiarist's "on a creature they
+-- control". One permanent's counters may be put by several players at once
+-- (Parun.Engine.Event.Trigger's `batchScoped`), but it has one controller, so
+-- only then is the occurrence's putter one player. Only a conjunct proves it,
+-- `entersAttacking`'s reason.
+heldByPutter :: CounterTrigger.CounterTrigger -> Bool
+heldByPutter counterTrigger =
+  let requiresPutter f = case f of
+        Filter.Type.HeldByBound Holder.Controller slot -> slot == Binding.putter
+        Filter.Type.And fs -> Foldable.any requiresPutter fs
+        _ -> False
+   in case (CounterTrigger.motion counterTrigger, CounterTrigger.holder counterTrigger) of
+        (CounterMotion.Put _, CounterHolder.Permanent f Nothing) -> CounterTrigger.grouping counterTrigger /= CounterGrouping.EachBatch && requiresPutter f
+        _ -> False
+
 -- `eventBindings` given the event's CR 603.10 sample (Event.Trigger.battlefieldAt),
 -- the board matchesTriggerGiven read the same event against, and the game it
 -- left (Event.Match.gameAfter); an empty sample answers every id off the live
@@ -327,6 +351,9 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- holder. A player holder is stamped under `triggerPlayer` instead, the key
   -- batchPartition splits players by.
   --
+  -- Who put them (CR 122.6a), where the holder's Filter makes it one player
+  -- (heldByPutter): Bold Plagiarist's "they".
+  --
   -- A DEAD ID IS POSSIBLE and is the payload's problem, `became`'s standing
   -- posture: matchesTrigger admits the CR 704.5f victim a -1/-1 counter made
   -- through postEventView.
@@ -346,7 +373,8 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
               CounterGrouping.EachCounter -> 1
               _ -> amount
             withKinds = maybe id (\kind -> Binding.setThoseKinds (Map.singleton kind number)) (objectCounterKind event)
-         in withKinds (withObject (withAmount Map.empty))
+            withPutter = if heldByPutter counterTrigger then maybe id Binding.setPutter (counterPutter event) else id
+         in withPutter (withKinds (withObject (withAmount Map.empty)))
   -- CR 603.2c's batch reading: the damagers' CONTROLLER, Norn's Decree's "that
   -- opponent", off the same `postEventView` the matcher read the Filter
   -- through, so "whose was it" and "did it qualify" come from one sample. And
@@ -630,9 +658,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   --
   -- The spell's targets too (Binding.castSpellTargets), read off the stack
   -- object now for the reason the caster is a slot: Storm, Windrider's "those
-  -- creatures" are the ones the cast targeted.
-  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _)) ->
-    Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty)))
+  -- creatures" are the ones the cast targeted. And the other player who helped
+  -- pay, where one did (eventBindingSlotsSometimes).
+  (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ _ _ _ _ _ _ _ _ _ _)) ->
+    Binding.setAssistingPlayer (Game.assistantOf spell caster gs) (Binding.setTriggerPlayer caster (Binding.setCastSpellTargets (ProjectionView.targetsOfStackObject gs spell) (Binding.setCastSpellX (castX gs spell) (Binding.setCastSpell spell Map.empty))))
   -- Magecraft's "or copy" binds the same three off its own event (CR 707.10):
   -- the copy, the player who copied it, and the copy's targets.
   (TriggerCondition.SpellCast (SpellCast.MkSpellCast (ActingPermanent.Matching _) _ _ _ _ _ _ _ _), GameEvent.SpellCopied (SpellWasCopied.MkSpellWasCopied copier copy)) ->
@@ -1412,7 +1441,8 @@ admitsAttacker board atEvent gs bearer you f oid = maybe False (\view -> Filter.
 -- player, and CR 508.3e's attacking player beside it (Archnemesis' "attach
 -- this Aura to that player") and the creatures attacking it (Garruk, Curse
 -- Breaker's "those creatures"); and the declaring player, with the creatures a
--- count admitted (Tyvar the Bellicose's "they"). A batch of unblocked attackers
+-- count admitted (Tyvar the Bellicose's "they") and the players those attack
+-- (Zurzoth, Chaos Rider's "those players"). A batch of unblocked attackers
 -- names their controller alone (Coveted Jewel's "that player").
 attackSlots :: AttackTrigger.AttackTrigger -> Set.Set SlotName.SlotName
 attackSlots trigger = case trigger of
@@ -1431,19 +1461,19 @@ attackSlots trigger = case trigger of
       )
   AttackTrigger.Declaration t -> case DeclarationTrigger.attackers t of
     Nothing -> Set.singleton Binding.attackingPlayer
-    Just _ -> Set.fromList [Binding.attackingPlayer, Binding.attackingCreatures]
+    Just _ -> Set.fromList [Binding.attackingPlayer, Binding.attackingCreatures, Binding.attackedPlayers]
   AttackTrigger.Unblocked t -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Set.fromList [Binding.attackingCreature, Binding.triggerPlayer]
     Batching.OneOrMore -> Set.singleton Binding.attackingPlayer
 
 -- Whether every target the subject admits is a player, so that "that player"
--- is bound for each match. A Related subject a planeswalker answers (Rigo,
+-- is bound for each match. A subject a planeswalker answers too (Rigo,
 -- Streetwise Mentor's "a player or planeswalker") binds it only when a player
 -- was attacked, which eventBindingSlotsSometimes claims.
 attacksPlayersAlone :: AttackedSubject.AttackedSubject -> Bool
 attacksPlayersAlone subject = case subject of
   AttackedSubject.Related _ kinds -> kinds == Set.singleton AttackTargetKind.OfPlayer
-  AttackedSubject.NamedBySource _ -> True
+  AttackedSubject.NamedBySource _ kinds -> kinds == Set.singleton AttackTargetKind.OfPlayer
   AttackedSubject.Source -> False
   AttackedSubject.PlayerWho _ -> True
 
@@ -1542,7 +1572,7 @@ arrivalBindings t arrival = case PutIntoZoneTrigger.batching t of
 -- Binding.triggerPlayer, off the sample the match read: Confounding Conundrum's
 -- "if that player had another land enter ... they return a land" is the
 -- reader. Guaranteed given a match, a permanent always having a controller (CR
--- 108.4). Who PUT it there is its own slot, Binding.entryPutter, since CR
+-- 108.4). Who PUT it there is its own slot, Binding.putter, since CR
 -- 110.2a lets the two differ. A OneOrMore batch binds neither: its entrants may
 -- have several.
 entersSlots :: EntersTrigger.EntersTrigger -> (Set.Set SlotName.SlotName, Set.Set SlotName.SlotName)
@@ -1551,7 +1581,7 @@ entersSlots t = case EntersTrigger.permanent t of
   ActingPermanent.Matching f -> case EntersTrigger.batching t of
     Batching.EachOccurrence ->
       ( Set.fromList
-          (Binding.became : Binding.triggerPlayer : Binding.entryPutter : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
+          (Binding.became : Binding.triggerPlayer : Binding.putter : (Monad.guard (entersAttacking t f) *> [Binding.attackingCreature])),
         Set.empty
       )
     Batching.OneOrMore -> (Set.singleton Binding.became, Set.empty)
@@ -1576,7 +1606,7 @@ entersBindings board atEvent gs t moved =
         ActingPermanent.Matching f -> case EntersTrigger.batching t of
           Batching.EachOccurrence ->
             maybe id Binding.setTriggerPlayer (Filter.controller =<< postEventView board atEvent gs entrant)
-              . maybe id Binding.setEntryPutter (Moved.putBy moved)
+              . maybe id Binding.setPutter (Moved.putBy moved)
               . (if entersAttacking t f then Binding.setAttackingCreature entrant else id)
               $ Binding.setBecame entrant Map.empty
           Batching.OneOrMore -> Binding.setBecameGroup (Seq.singleton entrant) Map.empty
@@ -1785,6 +1815,17 @@ attackedBy board atEvent gs bearer you t (BecameAttacked.MkBecameAttacked attack
           && maybe True (\count -> admitsAttacker board atEvent gs bearer you (AttackCount.filter count) oid) (AttackedTrigger.attackers t)
    in Seq.fromList (Map.keys (Map.filterWithKey admits (declarations gs)))
 
+-- CR 508.1b: the players these creatures were declared attacking, one attacking
+-- a planeswalker or battle adding none. Off the declaration, so a creature that
+-- has left combat still counts.
+playersAttackedBy :: GameState.GameState -> Seq.Seq ObjectId.ObjectId -> Set.Set PlayerId.PlayerId
+playersAttackedBy gs oids =
+  let attacked d = case AttackerDeclared.target d of
+        AttackTarget.OfPlayer player -> Set.singleton player
+        AttackTarget.OfPlaneswalker _ -> Set.empty
+        AttackTarget.OfBattle _ -> Set.empty
+   in foldMap attacked (Map.restrictKeys (declarations gs) (Set.fromList (Foldable.toList oids)))
+
 -- Count.declaredThisCombat, keyed by the creature.
 declarations :: GameState.GameState -> Map.Map ObjectId.ObjectId AttackerDeclared.AttackerDeclared
 declarations gs = Map.fromList (fmap (\d -> (AttackerDeclared.attacker d, d)) (Count.declaredThisCombat gs))
@@ -1804,7 +1845,9 @@ attackBindings board atEvent gs bearer you trigger event = case (trigger, event)
      in attacking (attacked (Binding.setAttackingCreatures (attackedBy board atEvent gs bearer you t payload) Map.empty))
   (AttackTrigger.Declaration t, GameEvent.AttackersDeclared attacker) -> case DeclarationTrigger.attackers t of
     Nothing -> Binding.setAttackingPlayer attacker Map.empty
-    Just count -> Binding.setAttackingPlayer attacker (Binding.setAttackingCreatures (admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you t attacker)) Map.empty)
+    Just count ->
+      let admitted = admittedAttackers board atEvent gs bearer you (AttackCount.filter count) (declaringFor gs bearer you t attacker)
+       in Binding.setAttackingPlayer attacker . Binding.setAttackingCreatures admitted $ Binding.setAttackedPlayers (playersAttackedBy gs admitted) Map.empty
   (AttackTrigger.Unblocked t, GameEvent.AttackerUnblocked u) -> case UnblockedTrigger.batching t of
     Batching.EachOccurrence -> Binding.setTriggerPlayer (AttackerUnblocked.defender u) (Binding.setAttackingCreature (AttackerUnblocked.attacker u) Map.empty)
     -- The controller off the sample the matcher read the Filter through,
@@ -2156,7 +2199,8 @@ eventBindingSlots cond = case cond of
   -- always so for a player's kind. A batch binds no object, a OneOrMore Leaves'
   -- answer: Cloaked Cadet names none of the permanents, and a printing whose
   -- payload said "it" would refute this.
-  -- The kinds always, where no player's counters can match.
+  -- The kinds always, where no player's counters can match, and the putter
+  -- where heldByPutter makes it one.
   TriggerCondition.CountersChange counterTrigger ->
     let object = case (CounterTrigger.holder counterTrigger, CounterTrigger.grouping counterTrigger) of
           (CounterHolder.Permanent {}, CounterGrouping.EachCounter) | not (watchesPlayers counterTrigger) -> Set.singleton Binding.became
@@ -2168,7 +2212,8 @@ eventBindingSlots cond = case cond of
           CounterGrouping.EachCounter -> Set.empty
           _ -> Set.singleton Binding.eventAmount
         kinds = if watchesPlayers counterTrigger then Set.empty else Set.singleton Binding.thoseKinds
-     in object <> amount <> kinds
+        putter = if heldByPutter counterTrigger then Set.singleton Binding.putter else Set.empty
+     in object <> amount <> kinds <> putter
   TriggerCondition.SelfBecomesClassLevel _ -> Set.empty
   -- CR 709.5h names the permanent and the half, and CR 113.7a's source slot
   -- already names the permanent. The HALF is not bound: no printing says "that
@@ -2416,10 +2461,11 @@ eventBindingSlotsSometimes cond = case cond of
   -- one, under "to a player or battle": the arm binds whichever was hit.
   TriggerCondition.PermanentsDealDamageToPlayer p
     | PermanentsDealDamageToPlayer.orBattle p -> if PermanentsDealDamageToPlayer.oneOrMorePlayers p then Set.singleton Binding.damagedPlayers else Set.fromList [Binding.triggerPlayer, Binding.became]
-  -- The attacked player under a Related subject a planeswalker also answers
-  -- (attacksPlayersAlone). Rigo, Streetwise Mentor reads nothing under it.
+  -- The attacked player under a subject a planeswalker also answers
+  -- (attacksPlayersAlone). Neither Rigo, Streetwise Mentor nor Tenuous Truce
+  -- reads it.
   TriggerCondition.Attacks (AttackTrigger.Attacked t)
-    | AttackedSubject.Related {} <- AttackedTrigger.attacked t,
+    | AttackedTrigger.attacked t /= AttackedSubject.Source,
       not (attacksPlayersAlone (AttackedTrigger.attacked t)) ->
         Set.singleton Binding.triggerPlayer
   -- Binding.handArrival, bound when the move a destination-free condition
@@ -2455,6 +2501,10 @@ eventBindingSlotsSometimes cond = case cond of
   -- data/cards/paranormal-analyst.json is the reader, and finding nothing there
   -- is the rule's own answer.
   TriggerCondition.PlayerManifestsDread _ -> Set.singleton Binding.became
+  -- CR 702.132a's other payer, only where one spent mana on the spell (Yume,
+  -- Chronicler of Valor); a copy was never paid for (CR 707.10).
+  TriggerCondition.SpellCast c
+    | ActingPermanent.Matching _ <- SpellCast.spell c, SpellCast.copies c /= Copies.OnlyCopies -> Set.singleton Binding.assistingPlayer
   -- CR 601.2h's life paid (Verrak, Warped Sengir) and permanents sacrificed
   -- (Ashnod the Uncaring) to activate the ability, each only where some was.
   TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.lifePaid, Binding.sacrificedPermanent]

@@ -13,6 +13,7 @@ Entries take the format, citation by path and index order of `docs/decisions/`.
 - [Whether a skipped ending phase removes marked damage](whether-a-skipped-ending-phase-removes-marked-damage.md)
 - [Whether CR 205.4e sees a supertype the spell gains on the stack](whether-cr-205-4e-sees-a-supertype-the-spell-gains-on-the-stack.md)
 - [Whether a target drawn out of a face-down pile is revealed](whether-a-target-drawn-out-of-a-face-down-pile-is-revealed.md)
+- [Whether a target drawn from a face-down pile is selected at random](whether-a-target-drawn-from-a-face-down-pile-is-selected-at-random.md)
 - [Whether an attacked planeswalker that stops being an unprotected battle is removed from combat](whether-an-attacked-planeswalker-that-stops-being-an-unprotected-battle-is-removed-from-combat.md)
 - [Whether an attacked battle's first protector is a changed one](whether-an-attacked-battles-first-protector-is-a-changed-one.md)
 - [Whether a cast redirected off the stack is still a cast](whether-a-cast-redirected-off-the-stack-is-still-a-cast.md)

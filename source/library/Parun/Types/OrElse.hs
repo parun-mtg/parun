@@ -36,8 +36,7 @@ data OrElse = MkOrElse
     -- The players who announced THIS branch are the only ones its clause's own
     -- CR 603.5 "may" is offered to, and the only ones its CR 118.12 gate is
     -- offered to -- see Parun.Engine.Resolve.chosenBranch, which hands that set
-    -- to `exercises` and `payGateAdmits`, which read the bindings captured
-    -- before the branch was announced. It also binds that set under
+    -- to `exercises` and `payGateAdmits`. It also binds that set under
     -- Binding.facingPlayers for the branch's instructions, which re-read them:
     -- The Pit's "each player creates their choice of" one of two tokens.
     --

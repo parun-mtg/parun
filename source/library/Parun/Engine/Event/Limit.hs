@@ -133,11 +133,10 @@ triggeredSources gs =
 -- proves the two granters' grants.
 withinTriggerLimit :: GameState.GameState -> [PendingTrigger.PendingTrigger] -> [PendingTrigger.PendingTrigger]
 withinTriggerLimit gs =
-  let perTurn record = case TriggeredAbility.limit (AbilityTriggered.ability record) of
-        TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
-        TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
-        TriggerLimit.Unlimited -> False
-        TriggerLimit.OncePerGame -> False
+  let -- The per-game rider reads History.triggeredThisGame instead.
+      perTurn record =
+        let ability = AbilityTriggered.ability record
+         in spentByTriggering ability && TriggeredAbility.limit ability /= TriggerLimit.OncePerGame
       tally :: [InstructionLimit.LimitKey] -> Map.Map InstructionLimit.LimitKey Natural.Type.Natural
       tally = Foldable.foldl' (\m key -> Map.insertWith (+) key 1 m) Map.empty
       go spent pendings = case pendings of
@@ -146,7 +145,7 @@ withinTriggerLimit gs =
           Nothing -> pending : go spent rest
           Just key
             | Map.findWithDefault 0 key spent >= PendingTrigger.copies pending * allowance (PendingTrigger.ability pending) -> go spent rest
-            | otherwise -> pending : go (Map.insertWith (+) key 1 spent) rest
+            | otherwise -> pending : go (if spentByTriggering (PendingTrigger.ability pending) then Map.insertWith (+) key 1 spent else spent) rest
    in go
         ( tally
             ( fmap InstructionLimit.spentKey (filter perTurn (Maybe.mapMaybe (abilityTriggeredOf . LoggedEvent.event) (Foldable.toList (Turn.eventsThisTurn gs))))
@@ -154,6 +153,16 @@ withinTriggerLimit gs =
                 <> fmap InstructionLimit.spentKey (Foldable.toList (Turn.tallyThisTurn TurnRegisters.instructionsTakenThisTurn gs))
             )
         )
+
+-- Whether triggering spends an ability's rider. CR 603.2h's is spent only as its
+-- instruction is taken, so every occurrence in one batch triggers (CR 603.2c):
+-- data/scenarios/leonardo-the-balance-triggers-for-each-of-two-tokens-and-a-declined-one-leaves-the-other.json.
+spentByTriggering :: TriggeredAbility.TriggeredAbility card ability -> Bool
+spentByTriggering ability = case TriggeredAbility.limit ability of
+  TriggerLimit.PerTurn (SpentOn.Triggering _) -> True
+  TriggerLimit.PerTurn (SpentOn.TakingInstruction _) -> False
+  TriggerLimit.OncePerGame -> True
+  TriggerLimit.Unlimited -> False
 
 -- How often one instance may spend its rider inside the rider's window. An
 -- ability without a rider is never asked (limitedKey). "Twice" is proved by

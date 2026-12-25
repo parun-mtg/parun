@@ -103,6 +103,7 @@ import qualified Parun.Types.Crewing as Crewing
 import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Crowned as Crowned
 import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.DamagePrevented as DamagePrevented
 import qualified Parun.Types.DamageRecipient as DamageRecipient
 import qualified Parun.Types.DamageTrigger as DamageTrigger
@@ -174,6 +175,7 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerIsDealtDamage as PlayerIsDealtDamage
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlaysLand as PlaysLand
 import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.PutIntoZoneTrigger as PutIntoZoneTrigger
@@ -187,6 +189,7 @@ import qualified Parun.Types.Revealed as Revealed
 import qualified Parun.Types.RevealedThisWay as RevealedThisWay
 import qualified Parun.Types.RollKind as RollKind
 import qualified Parun.Types.RollTrigger as RollTrigger
+import qualified Parun.Types.RolledNumber as RolledNumber
 import qualified Parun.Types.SacrificeTrigger as SacrificeTrigger
 import qualified Parun.Types.Saddling as Saddling
 import qualified Parun.Types.SlotName as SlotName
@@ -270,14 +273,15 @@ attacks context board atEvent groupEvents gs bearer you trigger event = case (tr
   -- sentence).
   (AttackTrigger.Attacked t, GameEvent.BecameAttacked payload) ->
     let attackerHolds = maybe True (\relation -> PlayerRelation.holds (Game.teams gs) relation you (BecameAttacked.attacker payload)) (AttackedTrigger.attacker t)
+        -- A planeswalker answers through its controller (CR 508.5's reading),
+        -- and only where the kinds admit one, each apart from its controller
+        -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
+        attackedOf kinds whose attacked =
+          Set.member (Game.attackTargetKind attacked) kinds
+            && maybe False whose (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
         attackedHolds = case (AttackedTrigger.attacked t, BecameAttacked.target payload) of
-          -- A planeswalker answers through its controller (CR 508.5's reading),
-          -- and only where the kinds admit one, each apart from its controller
-          -- (docs/decisions/how-often-rigo-draws-for-a-player-and-their-planeswalker.md).
-          (AttackedSubject.Related relation kinds, attacked) ->
-            Set.member (Game.attackTargetKind attacked) kinds
-              && maybe False (PlayerRelation.holds (Game.teams gs) relation you) (Defender.playerOf Projection.viewWithLastKnownAnywhere attacked gs)
-          (AttackedSubject.NamedBySource which, AttackTarget.OfPlayer attacked) -> Set.member attacked (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)
+          (AttackedSubject.Related relation kinds, attacked) -> attackedOf kinds (PlayerRelation.holds (Game.teams gs) relation you) attacked
+          (AttackedSubject.NamedBySource which kinds, attacked) -> attackedOf kinds (\player -> Set.member player (SourceContext.sourcePlayersOf Projection.viewWithLastKnownAnywhere which bearer gs)) attacked
           (AttackedSubject.Source, AttackTarget.OfPlaneswalker attacked) -> attacked == bearer
           (AttackedSubject.Source, AttackTarget.OfBattle attacked) -> attacked == bearer
           (AttackedSubject.PlayerWho condition, AttackTarget.OfPlayer attacked) -> attackedPlayerHolds context atEvent bearer condition attacked
@@ -1234,7 +1238,9 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- 119.9, Dr. Beverly Crusher) or casting or copying a spell (CR 601.2i, 707.10,
 -- Veyran, Voice of Duality), or of any player drawing a card (CR 121.1, Krang,
 -- the All-Powerful) or turning a permanent face up (CR 708.8, Panoptic
--- Projektor), one per effect admitting it; none for any other event,
+-- Projektor), or of a permanent dealing combat damage to a player (CR 510.2,
+-- Felix Five-Boots) or being dealt damage (CR 120.3, Wayta, Trainer Prodigy), one
+-- per effect admitting it; none for any other event,
 -- another player's gain, cast or copy included. A crime (CR 700.13), an expend
 -- (CR 700.14) or a dilemma (CR 700.17) is the cast making it
 -- (docs/decisions/a-crime-or-an-expend-is-the-cast-making-it.md); a card put
@@ -1245,8 +1251,10 @@ additionalAttackTriggers gs you bearer group looksBack causers = case bearerBoar
 -- a permanent as it is turned face up is no turning
 -- (docs/decisions/an-entrys-own-triggers-are-the-zone-changes.md). The bearer and
 -- the effects are read off `additionalTriggers`' board, the spell or the
--- permanent off the board after the event, where the spell is on the stack and
--- the permanent face up.
+-- permanent off the board after the event, where the spell is on the stack, the
+-- permanent face up and the damager or the damaged not yet put anywhere by a state-based action.
+-- What the damage results in is no damage: a life gained by lifelink (CR 120.3f)
+-- is an event of its own (Felix's ruling of 2024-04-12, Wayta's of 2023-11-10).
 additionalPlayerTriggers :: GameState.GameState -> PlayerId.PlayerId -> ObjectId.ObjectId -> EventGroup.EventGroup -> Bool -> GameEvent.GameEvent -> Natural.Type.Natural
 additionalPlayerTriggers gs you bearer group looksBack event =
   let yours player = player == Just you
@@ -1256,8 +1264,9 @@ additionalPlayerTriggers gs you bearer group looksBack event =
         GameEvent.SpellCopied copied -> Just (yours (Just (SpellWasCopied.player copied)), TriggeringMove.CastingOrCopying, [SpellWasCopied.copy copied])
         GameEvent.CommittedCrime crime -> Just (yours (Just (CommittedCrime.player crime)), TriggeringMove.CastingOrCopying, [CommittedCrime.object crime])
         -- Keyed on the spell's controller: an assisting player's expend is not
-        -- their cast (CR 702.132a). A FENCE: the assist cards in `data/cards/`
-        -- are creature spells, which Veyran's filter refuses either way.
+        -- their cast (CR 702.132a). data/scenarios's
+        -- veyran-voice-of-duality-doubles-no-expend-made-helping-another-player-s-sorcery
+        -- proves it.
         GameEvent.Expended expended -> Just (yours (ProjectionView.controllerOf (Expended.spell expended) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [Expended.spell expended])
         -- Keyed on the spell's controller: the chooser can differ (CR 700.2e).
         GameEvent.FacedDilemma dilemma -> Just (yours (ProjectionView.controllerOf (FacedDilemma.object dilemma) (gameAfter group gs)), TriggeringMove.CastingOrCopying, [FacedDilemma.object dilemma])
@@ -1269,6 +1278,10 @@ additionalPlayerTriggers gs you bearer group looksBack event =
             Foldable.any (Foldable.elem (ZoneChange.object change)) (Turn.drawsThisTurn gs) ->
               Just (True, TriggeringMove.Drawing, [])
         GameEvent.TurnedFaceUp turned -> Just (True, TriggeringMove.TurningFaceUp, [TurnedFaceUp.object turned])
+        GameEvent.DamageDealt damage ->
+          Just $ case Recipient.objectOf (DamageEvent.target damage) of
+            Just damaged -> (True, TriggeringMove.BeingDealtDamage, [damaged])
+            Nothing -> (DamageEvent.kind damage == DamageKind.Combat, TriggeringMove.DealingCombatDamageToPlayer, [DamageEvent.source damage])
         _ -> Nothing
    in case (made, bearerBoard gs bearer group looksBack) of
         (Just (True, move, subjects), Just board) -> PlayerEffect.additionalMoveTriggers move you subjects (bearer, board) board (gameAfter group gs)
@@ -1472,6 +1485,9 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       -- bearerContext with CR 602.2a's activator in Binding.triggerPlayer: "an
       -- artifact THEY control" (Avalanche of Sector 7).
       activatorContext pid = bearerContext {Filter.slotPlayers = Map.insert Binding.triggerPlayer (Set.singleton pid) (Filter.slotPlayers bearerContext)}
+      -- bearerContext with CR 122.6a's putter in Binding.putter: "a creature
+      -- THEY control" (Bold Plagiarist).
+      putterContext = maybe bearerContext (\pid -> bearerContext {Filter.slotPlayers = Map.insert Binding.putter (Set.singleton pid) (Filter.slotPlayers bearerContext)})
       admitsTurn scope = Turn.duringRunningTurn scopeNamed gs Nothing scope you
       -- "An opponent WHO CONTROLS ...": asked of the event's player in the game
       -- the event left (CR 603.2) and never re-checked, as attackerTargetHolds
@@ -1878,6 +1894,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                           ),
                       DamageTrigger.comparison = Comparison.AtLeast,
                       DamageTrigger.amount = 0,
+                      DamageTrigger.perRecipient = False,
                       DamageTrigger.frequency = TriggerFrequency.EveryTime,
                       DamageTrigger.batching = Batching.EachOccurrence
                     }
@@ -2169,7 +2186,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           Just (holder, before, after) ->
             ( case (CounterTrigger.holder counterTrigger, holder) of
                 (CounterHolder.Self, _) -> holder == Right bearer
-                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches bearerContext view f) (Event.Binding.postEventView board atEvent gs oid)
+                (CounterHolder.Permanent f _, Right oid) -> maybe False (\view -> Filter.matches (putterContext (Event.Binding.counterPutter event)) view f) (Event.Binding.postEventView board atEvent gs oid)
                 (CounterHolder.Permanent _ players, Left pid) -> maybe False (\relation -> PlayerRelation.holds (Game.teams gs) relation you pid) players
             )
               && case (CounterTrigger.motion counterTrigger, CounterTrigger.threshold counterTrigger, holder) of
@@ -2282,7 +2299,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
                 ActingPermanent.Self -> Just 1
                 ActingPermanent.Matching f -> castOrdinal bearerContext f fromZone caster spell gs
            in case event of
-                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ _ link _ permission) -> case Game.lookupObject spell gs of
+                GameEvent.SpellCast (SpellWasCast.MkSpellWasCast caster spell _ _ castFrom _ _ _ _ link _ permission _ _) -> case Game.lookupObject spell gs of
                   Nothing -> False
                   Just _ ->
                     -- Curse of Shaken Faith's "or copies a spell" watches no cast, a
@@ -3006,13 +3023,17 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
            in admits event && case frequency of
                 TriggerFrequency.EveryTime -> True
                 TriggerFrequency.FirstTimeEachTurn -> firstThisTurn admits groupEvents event atEvent
-        -- CR 603.9: a player lost the game. The scope reads the loser against CR
-        -- 109.5's "you", the ability's controller -- PlayerActs' shape -- and a
-        -- a NamedBySource against the bearer (CR 607.2d). Game.teams is read
-        -- off the settings (CR 800.2), so a loser who has already left is still
-        -- judged against the team they played on.
-        TriggerCondition.PlayerLosesGame scope -> case event of
-          GameEvent.LostTheGame loser -> PlayerEffect.inScopeWithin (Just bearer) (Just you) loser you gs scope
+        -- CR 603.9: a player lost the game. A relation is read off the loser
+        -- alone, as damagedIs reads one, never through Players.table's roster,
+        -- which has dropped them; Game.teams is read off the settings (CR 800.2),
+        -- so they are judged against the team they played on. Any other
+        -- reference reads the bearer's choice (CR 607.2d) or a slot of the
+        -- creating effect (CR 603.7), Miss Highwater's "they". Scenario
+        -- miss-highwater-copies-nothing-when-another-player-loses.
+        TriggerCondition.PlayerLosesGame ref -> case event of
+          GameEvent.LostTheGame loser -> case ref of
+            PlayerRef.Relative relation -> PlayerEffect.inScopeWithin (Just bearer) (Just you) loser you gs (PlayerScope.Related relation)
+            _ -> maybe False (Foldable.elem loser) (scopeNamed ref)
           _ -> False
         -- CR 305.1: "whenever you play a land from exile" (Urianger Augurelt). The
         -- player is the one who played it, which CR 305.1 makes the special
@@ -3056,17 +3077,21 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           _ -> False
         -- CR 706.2: one die's RESULT, after every modifier, or one roll's
         -- natural result where the condition reads that, compares as stated with
-        -- the stated number, the roller read against CR 109.5's "you" as
-        -- PlayerActs does. Per die rather than per instruction, since each die
+        -- the stated number or the die's highest, the roller read against CR
+        -- 109.5's "you" as PlayerActs does. Per die rather than per instruction, since each die
         -- is its own roll, and each reroll is one too, read at the face it came up
         -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). A roll to
         -- visit is a die roll (CR 701.52a), so any roll reads its die too; only
         -- a roll to visit reads RolledToVisit, the one result CR 706.6 leaves
         -- it.
         TriggerCondition.PlayerRollsResult watched ->
-          let rolledBy settled =
+          let statedFor settled number = case number of
+                RolledNumber.Stated n -> n
+                -- CR 706.1a: a dN's outcomes run from 1 to N.
+                RolledNumber.Highest -> DieResult.sides settled
+              rolledBy settled =
                 DieResult.reading settled == RollTrigger.reading watched
-                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (RollTrigger.result watched))
+                  && Filter.compares (RollTrigger.comparison watched) (toInteger (DieResult.result settled)) (toInteger (statedFor settled (RollTrigger.result watched)))
                   && PlayerRelation.holds (Game.teams gs) (RollTrigger.roller watched) you (DieResult.roller settled)
            in case (RollTrigger.roll watched, event) of
                 (RollKind.AnyRoll, GameEvent.DieResultSettled settled) -> rolledBy settled

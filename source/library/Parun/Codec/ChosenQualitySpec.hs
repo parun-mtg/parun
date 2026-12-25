@@ -14,6 +14,7 @@ import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -114,26 +115,26 @@ spec s = Spec.describe s "Parun.Codec.ChosenQuality" $ do
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] Nothing)
+      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] CardTypeOffer.Every)
       " {\"type\":\"CardType\"} "
   Spec.it s "CardType other than the listed ones (Arachne, Psionic Weaver)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [CardType.Creature] Nothing)
+      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [CardType.Creature] CardTypeOffer.Every)
       " {\"type\":\"CardType\",\"value\":{\"except\":[\"Creature\"]}} "
   Spec.it s "CardType among a printed list (Season of Gathering)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] (Just (CardType.Artifact :| [CardType.Enchantment])))
-      " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Enchantment\"]}} "
+      (ChosenQuality.CardType ChoiceOrdinal.First ChoiceDistinct.MayRepeat [] (CardTypeOffer.Listed (CardType.Artifact :| [CardType.Enchantment])))
+      " {\"type\":\"CardType\",\"value\":{\"among\":{\"type\":\"Listed\",\"value\":[\"Artifact\",\"Enchantment\"]}}} "
   Spec.it s "CardType third and distinct among a printed list (Rite of Ruin)" $
     CommonSpec.assertCodec
       s
       (ChosenQuality.codec Keyword.codec)
-      (ChosenQuality.CardType ChoiceOrdinal.Third ChoiceDistinct.Distinct [] (Just (CardType.Artifact :| [CardType.Creature, CardType.Land])))
-      " {\"type\":\"CardType\",\"value\":{\"among\":[\"Artifact\",\"Creature\",\"Land\"],\"distinct\":\"Distinct\",\"ordinal\":\"Third\"}} "
+      (ChosenQuality.CardType ChoiceOrdinal.Third ChoiceDistinct.Distinct [] (CardTypeOffer.Listed (CardType.Artifact :| [CardType.Creature, CardType.Land])))
+      " {\"type\":\"CardType\",\"value\":{\"among\":{\"type\":\"Listed\",\"value\":[\"Artifact\",\"Creature\",\"Land\"]},\"distinct\":\"Distinct\",\"ordinal\":\"Third\"}} "
   Spec.it s "Parity (Gollum, Riddle Master)" $
     CommonSpec.assertCodec
       s

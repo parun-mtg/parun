@@ -56,8 +56,10 @@ import qualified Parun.Types.ControlWindow as ControlWindow
 import qualified Parun.Types.ControllerGrant as ControllerGrant
 import qualified Parun.Types.CostPortion as CostPortion
 import qualified Parun.Types.Count as Count.Type
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
+import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.DamageEvent as DamageEvent
+import qualified Parun.Types.DamageExtent as DamageExtent
 import qualified Parun.Types.DamageTally as DamageTally
 import qualified Parun.Types.DealtDamage as DealtDamage
 import qualified Parun.Types.DelayedKind as DelayedKind
@@ -620,9 +622,16 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- prescribes. Nothing would instead collapse to False through
         -- Condition.holds' undeterminable path, which reaches the same answer for
         -- this comparison by accident and would be the wrong claim about the rule.
-        Quantity.IsMonarch (Crowned.MkCrowned designation ref) -> case playersOf ref of
+        --
+        -- CR 500.1: AsTurnBegan asks the same of the holder Engine.fileTurnBegan
+        -- recorded, whoever has held it since (Knights of the Black Rose's ruling).
+        Quantity.IsMonarch (CrownHeld.MkCrownHeld designation ref moment) -> case playersOf ref of
           Nothing -> Nothing
-          Just pids -> Just (if Foldable.any (\pid -> Turn.holderOf designation gs == Just pid) pids then 1 else 0)
+          Just pids ->
+            let holder = case moment of
+                  CrownMoment.Now -> Turn.holderOf designation gs
+                  CrownMoment.AsTurnBegan -> Turn.holderAsTurnBegan designation gs
+             in Just (if Foldable.any (\pid -> holder == Just pid) pids then 1 else 0)
         -- Tenacious Pup's ruling: a one-time boon is a delayed trigger that goes
         -- away as it fires (DelayedTrigger.expiry Nothing), so every marked
         -- entry still stored is unfired. Summed over the named seats.
@@ -1004,8 +1013,9 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.PlayedBy ref -> case (playersOf ref, mOid) of
           (Just [pid], Just oid) -> Just (if Map.lookup oid (GameState.cardsPlayed gs) == Just pid then 1 else 0)
           _ -> Nothing
-        -- CR 120.1's damage as a total, read off the event log for the object the
-        -- quantity is aimed at (Game.damageDealtThisTurn) rather than off its view:
+        -- CR 120.1's damage by the other side of each event, read off the event
+        -- log for the object the quantity is aimed at (Game.damageDealtThisTurn)
+        -- rather than off its view:
         -- CR 608.2i is what makes the question answerable at all for a creature CR
         -- 400.7 has deleted, and the log survives the death where the object does not.
         --
@@ -1027,12 +1037,17 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         -- The recipient players are judged over every seat (historyPlayersOf), so
         -- Vessel of the All-Consuming's "that player" is the seat its trigger
         -- stamped. data/scenarios/vessel-of-the-all-consuming-*.json prove it.
-        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to) -> do
+        Quantity.DamageDealtThisTurn (ObjectDamage.MkObjectDamage direction by kind to extent) -> do
           recipients <- traverse historyPlayersOf to
           let judged = context {Filter.evaluated = mOid, Filter.evaluatedView = mView}
+              -- One source's dealings to one recipient over the turn add up:
+              -- docs/decisions/whether-one-sources-damage-to-one-recipient-adds-up-over-the-turn.md.
+              reading dealings = case extent of
+                DamageExtent.Overall -> Foldable.sum dealings
+                DamageExtent.GreatestPair -> Foldable.foldl' max 0 dealings
               dealtTo ev = Foldable.all (\pids -> Foldable.any (\x -> Foldable.elem x pids) (Recipient.playerOf (DamageEvent.target ev))) recipients
               admits ev = Foldable.all (== DamageEvent.kind ev) kind && Foldable.all (Filter.matches judged (Filter.dealtByView ev)) by && dealtTo ev
-          fmap (toInteger . Game.damageDealtThisTurn direction admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
+          fmap (toInteger . reading . Game.damageDealtThisTurn direction admits gs) (Foldable.asum [mOid, mView >>= Filter.identity])
         -- CR 508.3b: how many of that player's opponents they declared attacked this
         -- combat phase. LifeTotal's arm in shape -- live, one player only, resolved
         -- through the same playersOf, and Nothing for a reference naming
@@ -1819,6 +1834,7 @@ playerRefIsSlotless ref = case ref of
   PlayerRef.Superlative _ -> True
   PlayerRef.InRole _ -> True
   PlayerRef.Neighbor _ -> True
+  PlayerRef.LostTheGame -> True
   -- Slotless when every part is.
   PlayerRef.Together refs -> Foldable.all playerRefIsSlotless refs
 
@@ -1902,6 +1918,7 @@ forCandidate pid =
         PlayerRef.Superlative _ -> ref
         PlayerRef.InRole _ -> ref
         PlayerRef.Neighbor _ -> ref
+        PlayerRef.LostTheGame -> ref
         PlayerRef.Together refs -> PlayerRef.Together (fmap substitute refs)
       go =
         Identity.runIdentity
@@ -1978,6 +1995,7 @@ bakePlayerRef players objects ref = case ref of
   PlayerRef.Superlative _ -> ref
   PlayerRef.InRole _ -> ref
   PlayerRef.Neighbor _ -> ref
+  PlayerRef.LostTheGame -> ref
   -- Each part baked as it would be alone.
   PlayerRef.Together refs -> PlayerRef.Together (fmap (bakePlayerRef players objects) refs)
 

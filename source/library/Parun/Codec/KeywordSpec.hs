@@ -629,6 +629,18 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
       (outlast 1)
       " {\"type\":\"Outlast\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":1}]}} "
     Spec.assertBool s (Codec.encode Keyword.codec (outlast 1) /= Codec.encode Keyword.codec (outlast 4)) "the cost is part of the encoding"
+  Spec.it s "Reconfigure carries its choice of costs" $ do
+    let paying n = Cost.MkCost (Just (ManaCost.MkManaCost [ManaSymbol.Generic n])) []
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Reconfigure (NonEmpty.singleton (paying 2)))
+      " {\"type\":\"Reconfigure\",\"value\":[{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}]} "
+    CommonSpec.assertCodec
+      s
+      Keyword.codec
+      (Keyword.Reconfigure (paying 2 NonEmpty.:| [paying 3]))
+      " {\"type\":\"Reconfigure\",\"value\":[{\"mana\":[{\"type\":\"Generic\",\"value\":2}]},{\"mana\":[{\"type\":\"Generic\",\"value\":3}]}]} "
   Spec.it s "Fear" $
     CommonSpec.assertCodec
       s
@@ -1784,7 +1796,7 @@ spec s = Spec.describe s "Parun.Codec.Keyword" $ do
     CommonSpec.assertCodec
       s
       Keyword.codec
-      (Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) [])))
+      (Keyword.Craft (Craft.MkCraft cost (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) [] Nothing)))
       " {\"type\":\"Craft\",\"value\":{\"cost\":{\"mana\":[{\"type\":\"Generic\",\"value\":4},{\"type\":\"OfType\",\"value\":{\"type\":\"Colored\",\"value\":\"Black\"}}]},\"materials\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   -- CR 702.47a: Desperate Ritual's "Splice onto Arcane {1}{R}".
   Spec.it s "Splice carries its quality and its cost" $ do

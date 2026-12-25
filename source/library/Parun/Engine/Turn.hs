@@ -18,6 +18,7 @@ import qualified Parun.Types.BeginningStep as BeginningStep
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Combat as Combat
 import qualified Parun.Types.CombatStep as CombatStep
+import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.Drew as Drew
 import qualified Parun.Types.EndedGame as EndedGame
 import qualified Parun.Types.EndingStep as EndingStep
@@ -45,6 +46,7 @@ import qualified Parun.Types.Teams as Teams
 import qualified Parun.Types.Timestamp as Timestamp
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnMarker as TurnMarker
+import qualified Parun.Types.TurnOpening as TurnOpening
 import qualified Parun.Types.TurnRegisters as TurnRegisters
 import qualified Parun.Types.TurnScope as TurnScope
 import qualified Parun.Types.TurnTrait as TurnTrait
@@ -436,9 +438,17 @@ activePlayers gs =
 
 -- | CR 726.3 / 727.3: the one player who has the designation, if any.
 holderOf :: SoleDesignation.SoleDesignation -> GameState.GameState -> Maybe PlayerId.PlayerId
-holderOf designation gs = case designation of
-  SoleDesignation.Crown crown -> Map.lookup crown (GameState.crowns gs)
-  SoleDesignation.Initiative -> GameState.initiative gs
+holderOf = holderAmong GameState.crowns GameState.initiative
+
+-- | CR 500.1 / 726.3 / 727.3: the one player who had it as the turn began.
+holderAsTurnBegan :: SoleDesignation.SoleDesignation -> GameState.GameState -> Maybe PlayerId.PlayerId
+holderAsTurnBegan designation gs = TurnRegisters.asTurnBegan (GameState.turn gs) >>= holderAmong TurnOpening.crowns TurnOpening.initiative designation
+
+-- The holder a record seats, by its crowns and its initiative.
+holderAmong :: (a -> Map.Map Crown.Crown PlayerId.PlayerId) -> (a -> Maybe PlayerId.PlayerId) -> SoleDesignation.SoleDesignation -> a -> Maybe PlayerId.PlayerId
+holderAmong crowns initiative designation record = case designation of
+  SoleDesignation.Crown crown -> Map.lookup crown (crowns record)
+  SoleDesignation.Initiative -> initiative record
 
 -- | CR 102.1 / 805.4a / 802.2 / 726.3: the players holding a role --
 -- every defending player, CR 811.4's barred ones included (Parun.Types.Combat's

@@ -66,10 +66,12 @@ import qualified Parun.Types.CastingPermission as CastingPermission
 import qualified Parun.Types.Casualty as Casualty
 import qualified Parun.Types.CeilingSpan as CeilingSpan
 import qualified Parun.Types.ChangeMode as ChangeMode
+import qualified Parun.Types.ChoiceReading as ChoiceReading
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
 import qualified Parun.Types.ChosenCardInHand as ChosenCardInHand
 import qualified Parun.Types.ChosenPermanents as ChosenPermanents
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.ClauseIndex as ClauseIndex
@@ -1272,10 +1274,10 @@ expansionOf keyword = case keyword of
         -- the same projection this list is minted from.
         KeywordExpansion.replacements = const []
       }
-  Keyword.Reconfigure cost ->
+  Keyword.Reconfigure costs ->
     mempty
       { -- CR 702.151a states TWO abilities, both minted per instance, equip's reading.
-        KeywordExpansion.onBattlefield = \count -> Foldable.concat (List.genericReplicate count [reconfigure cost, reconfigureOff cost])
+        KeywordExpansion.onBattlefield = \count -> Foldable.concat (List.genericReplicate count [reconfigure costs, reconfigureOff costs])
       }
   Keyword.Blitz _ ->
     mempty
@@ -2350,7 +2352,7 @@ eternalize :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Car
 eternalize =
   graveyardTokenCopy
     [ CopyException.SetColors ChangeMode.Replace (Set.singleton Color.Black),
-      CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 4 4)),
+      CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 4) (Quantity.Literal 4))),
       CopyException.NoManaCost,
       CopyException.AddSubtypes (Set.singleton Subtype.Zombie)
     ]
@@ -2372,7 +2374,7 @@ eternalize =
 -- token's copiable values and a copy of the token inherits them, which
 -- data/scenarios/copy's cr-702-128a and cr-702-129a scenarios prove with a
 -- Clone.
-graveyardTokenCopy :: [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+graveyardTokenCopy :: [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 graveyardTokenCopy exceptions cost =
   let copied =
         Effect.CreateCopy
@@ -3359,15 +3361,16 @@ fortifyTarget = SlotName.MkSlotName (Text.pack "fortified")
 --
 -- CR 702.151b's "stops being a creature" is not here: it is a static ability,
 -- minted by mintedStaticAbilitiesOf below.
-reconfigure :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-reconfigure cost =
-  let slot =
+reconfigure :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+reconfigure costs =
+  let (cost, choices) = choosingCost costs
+      slot =
         TargetSlot.required
           Pool.Creatures
           (Just (Filter.And [Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.You), Filter.Not Filter.IsSource]))
       effect = Effect.Attach reconfigureTarget
    in ActivatedAbility.MkActivatedAbility
-        { ActivatedAbility.costChoices = [],
+        { ActivatedAbility.costChoices = choices,
           ActivatedAbility.cost = cost,
           ActivatedAbility.modal =
             Mint.oneModeTargeting (Map.singleton reconfigureTarget slot) (Seq.singleton effect),
@@ -3385,6 +3388,14 @@ reconfigure cost =
           ActivatedAbility.chosenPlayer = Nothing
         }
 
+-- A keyword's [cost] as a minted ability carries it: one cost alone is the
+-- ability's own, and a printed choice (Razorfield Ripper's "Pay {2} or
+-- {E}{E}{E}") is announced over a cost of nothing (CR 602.2b).
+choosingCost :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword) -> (Cost.Cost Keyword.Keyword, [CostChoice.CostChoice])
+choosingCost costs = case costs of
+  cost :| [] -> (cost, [])
+  _ -> (Cost.MkCost {Cost.mana = Just (ManaCost.MkManaCost []), Cost.components = []}, [CostChoice.MkCostChoice costs])
+
 -- The slot rule 702.151a's one target is chosen into, equipTarget's position.
 reconfigureTarget :: SlotName.SlotName
 reconfigureTarget = SlotName.MkSlotName (Text.pack "reconfigured")
@@ -3397,40 +3408,41 @@ reconfigureTarget = SlotName.MkSlotName (Text.pack "reconfigured")
 -- "Attached to a creature" is a count of the source among the battlefield's
 -- permanents attached to one, boast's spelling of a self-test below, so the
 -- host's creature-ness is read off the projection as it is activated (CR 602.5).
-reconfigureOff :: Cost.Cost Keyword.Keyword -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-reconfigureOff cost =
-  ActivatedAbility.MkActivatedAbility
-    { ActivatedAbility.costChoices = [],
-      ActivatedAbility.cost = cost,
-      ActivatedAbility.modal =
-        Mint.oneMode (Seq.singleton (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))),
-      ActivatedAbility.maximumX = [],
-      ActivatedAbility.definedX = Nothing,
-      ActivatedAbility.restrictions =
-        [ ActivationRestriction.OnlyIf
-            ( Condition.Compares
-                ( Compares.MkCompares
-                    ( Quantity.Count
-                        ( Count.MkCount
-                            (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
-                            (Filter.And [Filter.IsSource, Filter.AttachedTo (Filter.HasCardType CardType.Creature)])
-                            Aggregation.Members
+reconfigureOff :: NonEmpty.NonEmpty (Cost.Cost Keyword.Keyword) -> ActivatedAbility.ActivatedAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+reconfigureOff costs =
+  let (cost, choices) = choosingCost costs
+   in ActivatedAbility.MkActivatedAbility
+        { ActivatedAbility.costChoices = choices,
+          ActivatedAbility.cost = cost,
+          ActivatedAbility.modal =
+            Mint.oneMode (Seq.singleton (Effect.Unattach (ObjectRef.EachMatching Filter.IsSource))),
+          ActivatedAbility.maximumX = [],
+          ActivatedAbility.definedX = Nothing,
+          ActivatedAbility.restrictions =
+            [ ActivationRestriction.OnlyIf
+                ( Condition.Compares
+                    ( Compares.MkCompares
+                        ( Quantity.Count
+                            ( Count.MkCount
+                                (Scope.InZone (InZone.MkInZone Zone.Battlefield (PlayerRef.Relative PlayerRelation.AnyPlayer)))
+                                (Filter.And [Filter.IsSource, Filter.AttachedTo (Filter.HasCardType CardType.Creature)])
+                                Aggregation.Members
+                            )
                         )
+                        Comparison.AtLeast
+                        (Quantity.Literal 1)
                     )
-                    Comparison.AtLeast
-                    (Quantity.Literal 1)
-                )
-            ),
-          ActivationRestriction.SorcerySpeed
-        ],
-      ActivatedAbility.activator = Activator.Related PlayerRelation.You,
-      ActivatedAbility.condition = Nothing,
-      ActivatedAbility.name = Nothing,
-      -- Written by `mintedBy` at the roster, reconfigure's reason.
-      ActivatedAbility.keyword = Nothing,
-      ActivatedAbility.copyability = Copyability.Copyable,
-      ActivatedAbility.chosenPlayer = Nothing
-    }
+                ),
+              ActivationRestriction.SorcerySpeed
+            ],
+          ActivatedAbility.activator = Activator.Related PlayerRelation.You,
+          ActivatedAbility.condition = Nothing,
+          ActivatedAbility.name = Nothing,
+          -- Written by `mintedBy` at the roster, reconfigure's reason.
+          ActivatedAbility.keyword = Nothing,
+          ActivatedAbility.copyability = Copyability.Copyable,
+          ActivatedAbility.chosenPlayer = Nothing
+        }
 
 -- CR 702.65a: "[Cost]: You may exchange this permanent with an Aura card in
 -- your hand." No timing restriction, the rule stating none, and no target: the
@@ -5040,7 +5052,7 @@ mintedAttachRestrictionsOf = Foldable.concatMap mintedAttachRestrictionsFor . Ma
 -- does not aim a quality at. CR 607.2a's "each of
 -- the exiled card's card types" likewise (Mirror Golem), whose pile only the
 -- granter's frame holds.
-grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
+grantedBy :: ObjectId.ObjectId -> Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> [ObjectId.ObjectId] -> (Trait.Trait -> Anchor.Anchor (Filter.Filter Keyword.Keyword) -> Maybe [Filter.Filter Keyword.Keyword]) -> Keyword.Keyword -> Keyword.Keyword
 grantedBy granter chosen colorless subtype cardType number chosenPlayer you already shared keyword =
   let spare filter_ = case filter_ of
         Filter.IsSource -> Filter.IsObject granter
@@ -5081,13 +5093,19 @@ grantedBy granter chosen colorless subtype cardType number chosenPlayer you alre
 -- Nemesis's as protection from that player (CR 702.1c); the scenario
 -- concerted-effort-shares-true-name-nemesis-s-protection-from-the-chosen-player
 -- proves it.
+--
+-- Unprinted: a granted Filter.HasChosenSubtype CandidateOwner is left as it
+-- stands. Parun.FilterPositionLintSpec's "CR 607.2d no card asks" lint keeps it
+-- out of card data.
+--
 -- grantedBy's first half, and Parun.Engine.Projection.freezeQuantities' whole
 -- answer for a resolution's grant (Stave Off), whose source has left the stack
 -- by the time the grant is projected.
-withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty Subtype.Subtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
+withChoices :: Set.Set Color.Color -> Maybe () -> Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype) -> Maybe (NonEmpty.NonEmpty CardType.CardType) -> Maybe Natural.Type.Natural -> Maybe PlayerId.PlayerId -> Keyword.Keyword -> Keyword.Keyword
 withChoices chosen colorless subtype cardType number chosenPlayer keyword =
   let subtypeWritten criterion = case criterion of
-        Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading) subtype of
+        Filter.HasChosenSubtype ChoiceReading.CandidateOwner -> criterion
+        Filter.HasChosenSubtype reading -> case foldMap (ChoiceOrdinal.chosenBy reading (const False)) subtype of
           [written] -> Filter.HasSubtype written
           written -> Filter.Or (fmap Filter.HasSubtype written)
         Filter.And filters -> Filter.And (fmap subtypeWritten filters)
@@ -5122,10 +5140,10 @@ withChoices chosen colorless subtype cardType number chosenPlayer keyword =
                 protection
                   { Protection.quality = baked
                   }
-          | Filter.OfChosenPlayer <- Protection.quality protection ->
+          | quality@Filter.OfChosenPlayer <- Protection.quality protection ->
               Keyword.Protection
                 protection
-                  { Protection.quality = maybe (Filter.Or []) Filter.OfSpecificPlayer chosenPlayer
+                  { Protection.quality = withChosenPlayer chosenPlayer quality
                   }
           | Filter.HasChosenCardType ordinal <- Protection.quality protection ->
               Keyword.Protection
@@ -5150,6 +5168,15 @@ withChoices chosen colorless subtype cardType number chosenPlayer keyword =
         Keyword.Hexproof (Just (Filter.HasChosenColor Nothing)) -> Keyword.Hexproof (Just baked)
         Keyword.Landwalk criterion -> Keyword.Landwalk (subtypeWritten criterion)
         _ -> keyword
+
+-- CR 702.16k / 608.2h: a bare Filter.OfChosenPlayer as the player chosen, and
+-- the empty Or, protection from nothing, where none was. For a permanent's
+-- granted keyword (withChoices) and a player's stored protection
+-- (Resolve.Arms.Objects.affectPlayers).
+withChosenPlayer :: Maybe PlayerId.PlayerId -> Filter.Filter Keyword.Keyword -> Filter.Filter Keyword.Keyword
+withChosenPlayer chosenPlayer quality = case quality of
+  Filter.OfChosenPlayer -> maybe (Filter.Or []) Filter.OfSpecificPlayer chosenPlayer
+  _ -> quality
 
 -- CR 702.16i / 608.2h: a bare Filter.OfRelatedPlayer protection quality with
 -- the players `related` answers for it written in -- an Or of Filter.OfSpecificPlayer,
@@ -7322,7 +7349,7 @@ squad cost ordinal = paidTokenCopies (Keyword.Squad cost) (Quantity.TimesPaid (K
 -- cost was paid, create a token that's a copy of it, except it's 1/1." CR 707.9b
 -- makes the 1/1 part of the token's copiable values.
 offspring :: Cost.Cost Keyword.Keyword -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
-offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness 1 1))]
+offspring cost = paidTokenCopies (Keyword.Offspring cost) (Quantity.Literal 1) [CopyException.SetPowerToughness (CopyPowerToughness.Numbers (SetPowerToughness.MkSetPowerToughness (Quantity.Literal 1) (Quantity.Literal 1)))]
 
 -- CR 702.174b's triggered ability on a permanent: "When this permanent enters,
 -- if its gift cost was paid, [effect]", the effect being whatever rule 702.174d-i
@@ -7443,7 +7470,7 @@ paymentKey keyword = case keyword of
 -- proves that half.
 --
 -- `ordinal` is perPayment's: the instance whose payment this one reads.
-paidTokenCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+paidTokenCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paidTokenCopies keyword quantity exceptions ordinal =
   let copied =
         Effect.CreateCopy
@@ -8184,7 +8211,7 @@ miracle cost =
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf cost), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               -- rule 702.94a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -8407,7 +8434,7 @@ stackCopyTrigger keyword = case keyword of
 -- its last known information (CR 608.2h) and through CR 113.7a's ability that
 -- exists independently of its source. Proved by Parun.KeywordTriggerSpec's "CR
 -- 608.2h a Grapeshot countered under its own storm trigger is still copied".
-copiesOf :: Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
+copiesOf :: Quantity.Quantity -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Modal.Modal Card.Card (GrantedAbility.GrantedAbility Card.Card)
 copiesOf quantity exceptions =
   Mint.oneMode
     ( Seq.singleton
@@ -8439,7 +8466,7 @@ copiesOf quantity exceptions =
 -- so a spell nobody paid the cost for never puts the ability on the stack.
 --
 -- `ordinal` is perPayment's, paidTokenCopies' reading.
-paidSpellCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
+paidSpellCopies :: Keyword.Keyword -> Quantity.Quantity -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)] -> Natural.Type.Natural -> TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card)
 paidSpellCopies keyword quantity exceptions ordinal =
   Mint.triggerOf
     Mint.selfCast
@@ -8449,7 +8476,7 @@ paidSpellCopies keyword quantity exceptions ordinal =
 -- CR 707.9b: the exceptions a card prints after its casualty keyword, made the
 -- copy's (Ob Nixilis, the Adversary's "The copy isn't legendary and has
 -- starting loyalty X").
-casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Card)]
+casualtyExceptions :: Casualty.Casualty -> [CopyException.CopyException Quantity.Quantity (GrantedAbility.GrantedAbility Card.Card)]
 casualtyExceptions casualty =
   (Monad.guard (not (Set.null (Casualty.copyLoses casualty))) *> [CopyException.RemoveSupertypes (Casualty.copyLoses casualty)])
     <> foldMap (pure . CopyException.SetLoyalty) (Casualty.copyLoyalty casualty)
@@ -8537,7 +8564,7 @@ demonstrate =
           Nothing
           False
           ( Seq.fromList
-              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) demonstrateOpponent Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
+              [ Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing demonstrateOpponent Nothing Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)),
                 copyBy (PlayerRef.InSlot demonstrateOpponent)
               ]
           )
@@ -8626,7 +8653,8 @@ cascade =
                     CastOffer.offeredBy = Nothing,
                     CastOffer.faceDown = Nothing,
                     CastOffer.payableFromSpent = False,
-                    CastOffer.reduction = 0
+                    CastOffer.reduction = 0,
+                    CastOffer.additionalMana = Nothing
                   },
               -- Rule 702.85a's "cast IT": one card, the one the walk stopped at.
               OfferCast.repetition = CastRepetition.Once,
@@ -8729,7 +8757,8 @@ ripple n =
                     CastOffer.offeredBy = Nothing,
                     CastOffer.faceDown = Nothing,
                     CastOffer.payableFromSpent = False,
-                    CastOffer.reduction = 0
+                    CastOffer.reduction = 0,
+                    CastOffer.additionalMana = Nothing
                   },
               -- Rule 702.60a's "cast ANY OF those cards".
               OfferCast.repetition = CastRepetition.AnyNumber,
@@ -8829,7 +8858,7 @@ suspendLastCounter keyword =
               -- trigger's controller, and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just keyword, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               -- rule 702.62a's "play it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -8908,7 +8937,7 @@ reboundUpkeep =
               -- and a "may".
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just Keyword.Rebound, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               -- rule 702.88a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -8959,7 +8988,7 @@ cipherTrigger card =
               OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
@@ -9067,7 +9096,7 @@ paradigmCopy =
               OfferCast.outsideTheGame = False,
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = True, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Nothing, CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Nothing, CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = True,
               OfferCast.verb = PermissionVerb.Cast,
@@ -9119,7 +9148,7 @@ madnessCast payload =
               -- trigger's controller and the two seats coincide.
               OfferCast.caster = PlayerRef.Relative PlayerRelation.You,
               OfferCast.optionality = CastObligation.Optional,
-              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf payload), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0},
+              OfferCast.offer = CastOffer.MkCastOffer {CastOffer.transformed = False, CastOffer.withoutPayingManaCost = False, CastOffer.payingManaValue = Nothing, CastOffer.payingInstead = Just (insteadCostOf payload), CastOffer.spending = ManaSpending.AsProduced, CastOffer.restriction = Nothing, CastOffer.offeredBy = Just (Keyword.Madness payload), CastOffer.faceDown = Nothing, CastOffer.payableFromSpent = False, CastOffer.reduction = 0, CastOffer.additionalMana = Nothing},
               -- rule 702.35a's "cast it": one card, the one the slot names.
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,

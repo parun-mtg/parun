@@ -187,6 +187,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerRef" $ do
       PlayerRef.codec
       (PlayerRef.Neighbor (Neighbor.MkNeighbor SeatSide.Leftward PlayerRelation.Opponent))
       " {\"type\":\"Neighbor\",\"value\":{\"side\":\"Leftward\",\"relation\":\"Opponent\"}} "
+  -- Rampant Frogantua's "each player who has lost the game".
+  Spec.it s "LostTheGame" $
+    CommonSpec.assertCodec
+      s
+      PlayerRef.codec
+      PlayerRef.LostTheGame
+      " {\"type\":\"LostTheGame\"} "
   Spec.it s "EachOpponentExcept" $
     CommonSpec.assertCodec
       s

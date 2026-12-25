@@ -80,6 +80,7 @@ import qualified Parun.Types.InherentTriggerSource as InherentTriggerSource
 import qualified Parun.Types.Keyword as Keyword.Type
 import qualified Parun.Types.KeywordInstance as KeywordInstance
 import qualified Parun.Types.LastKnown as LastKnown
+import qualified Parun.Types.LentKeyword as LentKeyword
 import qualified Parun.Types.Loyalty as Loyalty
 import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
@@ -144,8 +145,9 @@ viewOfCard = viewOfCardLapsed Set.empty
 viewOfCardLapsed :: Set.Set Condition.Type.Condition -> Face.Face Card.Type.Card -> Filter.View
 viewOfCardLapsed lapsed face =
   let typeLine = Face.typeLine face
+      subtypes = definedSubtypesOf face
       roster = filter (Count.grantHeld lapsed) (printedAbilitiesOf face)
-      activated = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicMana (TypeLine.types typeLine) (Set.fromList (TypeLine.subtypes typeLine)))) roster
+      activated = ManaAbility.abilityCosts (Foldable.length (Subtype.intrinsicMana (TypeLine.types typeLine) subtypes)) roster
    in Filter.MkView
         { -- CR 201.1 off the printed FACE. A multi-faced card's combined view
           -- carries the halves joined for rendering (Engine.Card.merge2); CR
@@ -162,12 +164,8 @@ viewOfCardLapsed lapsed face =
               then Set.empty
               else printedColorsOf face,
           Filter.damageColors = Nothing,
-          -- CR 604.3 / 702.73a, the same one layer down: changeling "works
-          -- everywhere".
-          Filter.subtypes =
-            if definesEveryCreatureType (Face.keywordSet face)
-              then Set.union Subtype.everyCreatureType (Set.fromList (TypeLine.subtypes typeLine))
-              else Set.fromList (TypeLine.subtypes typeLine),
+          -- CR 604.3, the same one layer down.
+          Filter.subtypes = subtypes,
           -- CR 702: read off the printed face, like the type line above.
           Filter.keywords = Face.keywords face,
           Filter.enchant = Face.enchant face,
@@ -1205,7 +1203,7 @@ copiableCharacteristics oid gs =
 -- 707.2) -- re-applies them in the order they first applied. `this` and `own`
 -- are applyCopyException's; a re-application passes Nothing for both, which the
 -- settled list no longer asks about.
-withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withCopyExceptions this own exceptions pc =
   (Foldable.foldl' (applyCopyException this own) pc exceptions)
     { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
@@ -1234,7 +1232,7 @@ withCopyExceptions this own exceptions pc =
 -- and mirrorhall-mimic-copying-an-animated-treetop-village-is-no-spirit prove
 -- the two, and mirrorhall-mimic-copying-an-animated-room-is-no-spirit the
 -- recorded list.
-applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 applicableCopyExceptions copied exceptions =
   let types = Foldable.foldl' typesAfter (PC.cardTypes copied) exceptions
       typesAfter current exception = case exception of
@@ -1249,6 +1247,7 @@ applicableCopyExceptions copied exceptions =
           CopyPowerToughness.Own -> numbers exception
           CopyPowerToughness.Defined _ -> Just exception
         CopyException.GainKeywords _ -> Just exception
+        CopyException.LoseKeywords _ -> Just exception
         CopyException.GainThisAbility -> Just exception
         CopyException.CardTypes {} -> Just exception
         CopyException.AddSupertypes _ -> Just exception
@@ -1279,7 +1278,7 @@ exceptedCardTypes mode stated current = case mode of
 -- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan
 -- Doppelganger, Unstable Shapeshifter and Hulking Metamorph reach by copying an
 -- animated Room, and no test builds that board.
-settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
   CopyException.GainThisAbility -> case this of
     Just (Source.OfTrigger triggered) -> [CopyException.GainAbility (GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered))]
@@ -1301,6 +1300,7 @@ settleCopyException this own exception = case exception of
     Nothing -> []
   CopyException.SetPowerToughness _ -> [exception]
   CopyException.GainKeywords _ -> [exception]
+  CopyException.LoseKeywords _ -> [exception]
   CopyException.CardTypes {} -> [exception]
   CopyException.AddSubtypes _ -> [exception]
   CopyException.AddSupertypes _ -> [exception]
@@ -1324,6 +1324,19 @@ keptActivated activated =
       name = ActivatedAbility.name ability
    in if maybe False (Binding.isKeptOn holder) name then ability else ability {ActivatedAbility.name = Just (Binding.keptAbility holder name)}
 
+-- The object with what `left` leaves of each of its keywords, lent ones
+-- included, every instance of one going together, and its printed words with it.
+-- The last is a regression fence: no test takes a reworded evoke away by name.
+keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+keepingKeywords left pc =
+  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
+      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
+   in pc
+        { PC.keywords = rekeyed (+) (PC.keywords pc),
+          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
+          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
+        }
+
 -- CR 702.165c: copiable values less every ability their CR 707.9a exceptions
 -- added, one instance per exception, so an ability both copied and excepted
 -- keeps its copied instance. `PC.exceptions` survives a copy of the copy (CR
@@ -1334,7 +1347,7 @@ withoutExceptedAbilities pc = Foldable.foldl' withoutExceptedAbility pc (PC.exce
 
 -- One arm per CopyException constructor, applyCopyException's reason. Each
 -- removes the LAST equal instance, the one applyCopyException appended.
-withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
+withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 withoutExceptedAbility pc exception = case exception of
   CopyException.GainKeywords keywords ->
     let less :: Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword Natural.Type.Natural -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
@@ -1352,6 +1365,8 @@ withoutExceptedAbility pc exception = case exception of
     GrantedAbility.SelfSpendManaAsThough clause -> pc {PC.grantedSpendManaAsThough = deleteLast clause (PC.grantedSpendManaAsThough pc)}
   -- Settled into GainAbility before it is recorded (settleCopyException).
   CopyException.GainThisAbility -> pc
+  -- An ability taken away is none the exceptions added.
+  CopyException.LoseKeywords _ -> pc
   CopyException.SetPowerToughness _ -> pc
   CopyException.CardTypes {} -> pc
   CopyException.AddSubtypes _ -> pc
@@ -1395,7 +1410,7 @@ deleteLast x = reverse . List.delete x . reverse
 -- One arm per CopyException constructor, no wildcard, for Event.apply's reason: a
 -- new exception shape must break the build here rather than silently copy without
 -- it.
-applyCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
+applyCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b sets the pair; CR 707.9d is the second write -- an exception that
   -- "provides a specific set of values for a certain characteristic" does not
@@ -1461,6 +1476,11 @@ applyCopyException this own snapshot exception = case exception of
   -- characteristic, and gaining an ability provides none.
   CopyException.GainKeywords keywords ->
     snapshot {PC.keywords = Map.unionWith (+) (PC.keywords snapshot) (Map.fromSet (const 1) keywords)}
+  -- CR 707.9b: the lost keywords leave the copiable values, so the token enters
+  -- without them and a copy of it has none either (CR 707.2). The scenarios
+  -- mirage-phalanx-* prove both.
+  CopyException.LoseKeywords keywords ->
+    Foldable.foldl' (\pc lost -> keepingKeywords (Keyword.leftAfterLosing lost) pc) snapshot keywords
   -- CR 707.9a over a whole ability rather than a keyword: "this ability" is
   -- appended to the copied ones for the arm above's reason.
   --
@@ -1595,7 +1615,7 @@ applyCopyException this own snapshot exception = case exception of
           else
             set
               { PC.keywords = Map.delete Keyword.Type.Changeling (PC.keywords set),
-                PC.staticAbilities = filter (not . definesCreatureTypes) (PC.staticAbilities set)
+                PC.staticAbilities = filter (Set.null . definedSubtypes) (PC.staticAbilities set)
               }
   -- CR 707.9b over CR 205.4a's part of the type line: "except it isn't legendary"
   -- (Multiversal Recruitment), so a DIFFERENCE rather than an empty set -- the
@@ -2767,15 +2787,31 @@ definesColorless = Set.member Keyword.Type.Devoid
 definesEveryCreatureType :: Set.Set Keyword.Type.Keyword -> Bool
 definesEveryCreatureType = Set.member Keyword.Type.Changeling
 
--- CR 604.3a(1): a characteristic-defining static ability that defines creature
--- types (Stonework Packbeast, Mistform Ultimus).
-definesCreatureTypes :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Bool
-definesCreatureTypes ability =
+-- CR 604.3a(1): the subtypes a characteristic-defining static ability defines
+-- (Stonework Packbeast, Mistform Ultimus, Planar Nexus); none for any other
+-- ability. Parun.CardSpec's "CR 604.3a a static ability is
+-- characteristic-defining exactly when it has the rule's shape" holds a flagged
+-- one to these arms.
+definedSubtypes :: StaticAbility.StaticAbility (GrantedAbility.GrantedAbility Card.Type.Card) -> Set.Set Subtype.Type.Subtype
+definedSubtypes ability =
   let writes modification = case modification of
-        Modification.CreatureSubtype {} -> True
-        Modification.AddEveryCreatureSubtype -> True
-        _ -> False
-   in StaticAbility.characteristicDefining ability && Foldable.any writes (StaticAbility.modifications ability)
+        Modification.CreatureSubtype _ subtype -> Set.singleton subtype
+        Modification.LandSubtype _ subtype -> Set.singleton subtype
+        Modification.Subtype _ subtype -> Set.singleton subtype
+        Modification.AddEverySubtype family -> Subtype.everyInFamily family
+        _ -> Set.empty
+   in if StaticAbility.characteristicDefining ability then foldMap writes (StaticAbility.modifications ability) else Set.empty
+
+-- CR 113.6a / 604.3: a printed face's subtypes with what its own
+-- characteristic-defining abilities add, changeling (CR 702.73a) among them,
+-- for a card no CR 613 fold reaches.
+definedSubtypesOf :: Face.Face Card.Type.Card -> Set.Set Subtype.Type.Subtype
+definedSubtypesOf face =
+  Set.unions
+    [ Set.fromList (TypeLine.subtypes (Face.typeLine face)),
+      if definesEveryCreatureType (Face.keywordSet face) then Subtype.everyCreatureType else Set.empty,
+      foldMap definedSubtypes (Face.staticAbilities face)
+    ]
 
 -- CR 202.1b: a land has no mana cost at all, so it contributes no colours.
 manaCostColors :: Maybe ManaCost.ManaCost -> Set.Set Color.Color

@@ -71,8 +71,10 @@ import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
 import qualified Parun.Types.NameReading as NameReading
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.OutsideCard as OutsideCard
@@ -81,7 +83,6 @@ import qualified Parun.Types.PayOffer as PayOffer
 import qualified Parun.Types.PayerAnswer as PayerAnswer
 import qualified Parun.Types.PaymentDecision as PaymentDecision
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -217,15 +218,18 @@ data Prompt r where
   -- Krark's Thumb's coins is kept (the Thumb's "ignore one"), and which of
   -- rolls tied for the lowest CR 706.6 ignores where they differ in thrower,
   -- call, the rerolls they carry or, inside a reroll, face
-  -- (Parun.Engine.Dice.ignoreLowest), where no resolving object is at hand.
+  -- (Parun.Engine.Dice.ignoreLowest), where no resolving object is at hand;
+  -- and which planar die Ichor Elixir's "ignore one" ignores. The Bool is
+  -- whether the result chosen is ignored rather than used.
   --
   -- Each result is its number, the player who threw it, the events the die
   -- carries (the natural results it came up, a coin flipped for it), and the
   -- place of each reroll it carries among those the roll's dice carry,
   -- counted from 1 in the order made, which tell apart results reading the
-  -- same number: two rerolls differing only in the board they came up on, or
+  -- same number (a planar die's event tells its face, CR 901.3a): two
+  -- rerolls differing only in the board they came up on, or
   -- in the group they record under, differ in place.
-  ChooseDieResult :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> NonEmpty.NonEmpty (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural]) -> Prompt Natural.Natural
+  ChooseDieResult :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> Bool -> NonEmpty.NonEmpty (Natural.Natural, PlayerId.PlayerId, [GameEvent.GameEvent], [Natural.Natural]) -> Prompt Natural.Natural
   -- | CR 706.8b: how many of each stored result on the object the seat
   -- rerolls (Centaur of Attention's "reroll any number of this creature's
   -- stored results"); the Map is what the object has, the answer clamped to
@@ -390,8 +394,9 @@ data Prompt r where
   -- | CR 701.38a / 701.38b: which of the listed choices -- objects, words or
   -- players -- this player votes for; the seats are asked one at a time,
   -- starting with the one the effect specifies and proceeding in turn order.
-  -- Not raised for one candidate, where rule 701.38a's list holds a single
-  -- choice and voting decides nothing. The Bool offers casting no ballot
+  -- The Decider may be a player an effect has choose for them (Illusion of
+  -- Choice). Not raised for one candidate, where rule 701.38a's list holds a
+  -- single choice and voting decides nothing. The Bool offers casting no ballot
   -- (Nothing), Parun.Types.Vote's upToOne, and is then raised for one
   -- candidate too.
   ChooseVote :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (BallotChoice.BallotChoice ObjectId.ObjectId) -> Bool -> Prompt (Maybe (BallotChoice.BallotChoice ObjectId.ObjectId))
@@ -412,9 +417,11 @@ data Prompt r where
   -- several destinations, the total the MoveSpread states; the sum comes off
   -- the first object, the tallies clamped in offered order.
   ChooseDistributedMovedCounters :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> MoveSpread.MoveSpread -> Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural -> NonEmpty.NonEmpty ObjectId.ObjectId -> Prompt (Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Keyword) Natural.Natural))
-  -- | CR 122.5: a move's ChooseCounterKind with declining added ("up to one"); raised
-  -- for one candidate too, and an unoffered kind reads as declining.
-  ChooseMovedCounterOrNone :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword) -> Prompt (Maybe (CounterKind.CounterKind Keyword.Keyword))
+  -- | ChooseCounterKind with declining added, for the second object: a kind moved
+  -- off the first (CR 122.5's "up to one"), or put where there is no first (CR
+  -- 608.2d, Bribe Taker's "you may put your choice"). Raised for one candidate
+  -- too, and an unoffered kind reads as declining.
+  ChooseCounterOrNone :: Decider.Decider -> PlayerId.PlayerId -> Maybe ObjectId.ObjectId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (CounterKind.CounterKind Keyword.Keyword) -> Prompt (Maybe (CounterKind.CounterKind Keyword.Keyword))
   -- | CR 107.14: how much {E} the player pays to an energy Effect.PayAny as
   -- the object resolves; the Natural is their energy, enforced (CR 118.3),
   -- and zero declines the "may". Not raised for a bound of 0, where that same
@@ -579,9 +586,9 @@ data Prompt r where
   -- seat announcing those slots, not necessarily the controller.
   AnnounceTargets :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Map.Map SlotName.SlotName (TargetCount.TargetCount, Set.Set Recipient.Recipient) -> Prompt (Map.Map SlotName.SlotName Natural.Natural)
   -- | CR 612: the two words of one of these families a text-changing effect's
-  -- slot swaps, asked as the effect is applied (CR 608.2d); the second Set is
-  -- the words the new one may not be.
-  ChooseWordSwap :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> SlotName.SlotName -> Set.Set WordFamily.WordFamily -> Set.Set TextWord.TextWord -> Prompt (TextWord.TextWord, TextWord.TextWord)
+  -- slot swaps, asked as the effect is applied (CR 608.2d), and what the new
+  -- one may be.
+  ChooseWordSwap :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> SlotName.SlotName -> Set.Set WordFamily.WordFamily -> NewWord.NewWord -> Prompt (TextWord.TextWord, TextWord.TextWord)
   -- | CR 205.3: the one subtype of the family a player chooses for an object,
   -- written to ObjectChoices.subtype. Nothing lists no candidates, every member
   -- of the family's closed list being legal (CR 305.6, 205.3m, 205.3j); a
@@ -695,7 +702,7 @@ data Prompt r where
   -- assisting player pays, asked of THEM once CR 601.2g's windows have closed;
   -- the Natural is the most their pool pays, enforced (CR 118.3), and zero
   -- declines. Not raised for a bound of 0, where zero is the only payable
-  -- amount.
+  -- amount, nor where only some mana may pay the cost's X (ChooseCost).
   ChooseAssistAmount :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Natural.Natural -> Prompt Natural.Natural
   -- | CR 903.9a: whether the owner returns their commander from a graveyard or
   -- exile; declining leaves it until it moves there afresh. The Seq is
@@ -816,10 +823,11 @@ data Prompt r where
   -- is CR 109.5's "you" at entry, the rule's actor at the fateseal and the
   -- proliferate, and the ability's controller at the announcement.
   --
-  -- The PlayerChoice is the record the answer is written to, where it is one:
-  -- CR 702.174a's promise of one gift instance as its cost is paid, which tells
-  -- two gift abilities' promises apart. Nothing for every other choice.
-  ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
+  -- The OpponentPurpose is what the answer is for, where one object can ask
+  -- twice at once: the slot announced (Volcanic Offering), or CR 702.174a's
+  -- promise of one gift instance as its cost is paid. Nothing for every other
+  -- choice.
+  ChooseOpponent :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> NonEmpty.NonEmpty PlayerId.PlayerId -> Prompt PlayerId.PlayerId
   -- | CR 310.9a: which player protects the battle, chosen by its controller as
   -- it enters and again under CR 310.11's state-based action; the candidates
   -- are Parun.Engine.Battle.protectorCandidates. The Seq is ChooseLegend's,
@@ -885,7 +893,8 @@ data Prompt r where
   -- Island Sanctuary), step or turn (CR 614.10b, Fasting, Time Vault), token
   -- creation ("you may instead create", Mirrormind Crown) or permanent's entry
   -- (CR 614.1c, "you may have this land enter tapped", Mariposa Military Base).
-  -- Never elided, ChooseDredge's reason.
+  -- Never elided, ChooseDredge's reason, but where taking it is impossible (CR
+  -- 608.2d, The Mimeoplasm with one creature card to exile).
   ChooseSubstitute :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
   -- | CR 614.1a: which of the token kinds a token replacement whose source the
   -- ObjectId names offers ("that many ... Cat ... or that many ... Dog", Jinnie
@@ -1026,7 +1035,7 @@ data Prompt r where
   -- printed "you may attach it"; never elided, declining leaving it to CR
   -- 704.5m.
   ChooseTurnUpAttachment :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> Prompt OptionalDecision.OptionalDecision
-  -- | Which of several costs the named player pays. Asked at five moments, all
+  -- | Which of several costs the named player pays. Asked at six moments, all
   -- of them "which cost", which is why one constructor serves all: CR 118.12\'s
   -- choice among a resolution-time cost\'s options, ahead of Prompt.ChooseToPay
   -- (Parun.Engine.Resolve.Common.payGateAgreed); CR 601.2b\'s payable alternative and additional costs, after modes and
@@ -1037,8 +1046,11 @@ data Prompt r where
   -- card printing more than one (Parun.Engine.FaceDown.turnFaceUp); and CR
   -- 616.1\'s choice of which CR 702.35a madness ability exiled a discarded card,
   -- offered as the costs they settle to and unfiltered, since nothing is paid yet
-  -- (Parun.Engine.Event.Caused.madnessChoice). The candidates are filtered by
-  -- payability at the first four, and an answer outside them is rejected.
+  -- (Parun.Engine.Event.Caused.madnessChoice); and which part of a total
+  -- cost's generic mana CR 702.132a's assisting player pays, where some of it is
+  -- an X only some mana may pay (Parun.Engine.Cost.payAssist). The candidates are
+  -- filtered by payability at all but the fifth, and an answer outside them is
+  -- rejected.
   -- Each carries the keyword ability that offered it, so two equal costs
   -- offered by different abilities are two answers (CR 601.2b, 702.152a), and so
   -- are two equal instances of blitz (CR 702.152b).

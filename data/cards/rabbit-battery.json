@@ -7,17 +7,19 @@
         },
         {
           "type": "Reconfigure",
-          "value": {
-            "mana": [
-              {
-                "type": "OfType",
-                "value": {
-                  "type": "Colored",
-                  "value": "Red"
+          "value": [
+            {
+              "mana": [
+                {
+                  "type": "OfType",
+                  "value": {
+                    "type": "Colored",
+                    "value": "Red"
+                  }
                 }
-              }
-            ]
-          }
+              ]
+            }
+          ]
         }
       ],
       "manaCost": [

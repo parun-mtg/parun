@@ -154,6 +154,8 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Player as Player
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PriorityWindow as PriorityWindow
@@ -302,7 +304,8 @@ passPriorityFrom gs pid =
 -- CR 122.1d's stun counters are NOT one of those and are not subtracted here: a
 -- replacement effect does not stop the permanent being determined to untap, it
 -- takes the untap event once it happens (CR 614.6). That is Event.proposeUntap's
--- job, one paragraph down.
+-- job, one paragraph down. One that can't be removed is a "can't"
+-- (UntapRestriction.gathered).
 --
 -- FOUR carriers, subtracted together. The printed static one is re-derived live,
 -- and a resolution's stored rows (StoredEffects.objectProhibitions) are read beside it,
@@ -1319,6 +1322,9 @@ placeBorne srcId pending = do
       -- CR 700.17: the controller faced a dilemma.
       Monad.when (Modal.facesDilemma chosenModes modal) $
         State.modify' (Event.recordEvent (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma controller abilId)))
+      -- CR 700.2b: drawn at random, whether or not one selection alone was legal.
+      Monad.when (Modal.drawsModes selection) $
+        State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.ChooseModeAtRandom controller)))
       -- Remembered as chosen, before targets: a mode chosen for an instance
       -- that never resolves still counts (Demonic Pact's rulings), which
       -- data/scenarios' demonic-pact-counts-a-mode-chosen-for-a-countered-trigger
@@ -1446,6 +1452,7 @@ placeBorne srcId pending = do
               -- target.
               announced <- State.get
               Event.becameTarget announced abilId StackObjectKind.TriggeredAbility controller Nothing (Target.playerChose slots chosen) chosen
+              Event.selectedAtRandom announced (Target.drewTargets slots seats chosen)
               -- CR 700.13: and putting it on the stack may be a crime.
               Event.committedCrime announced abilId controller chosen
               -- CR 603.3: the ability is on the stack, its targets announced, which
@@ -2991,7 +2998,9 @@ fileTurnBegan gs = case TurnRegisters.asTurnBegan (GameState.turn gs) of
                 Just
                   TurnOpening.MkTurnOpening
                     { TurnOpening.objects = Map.fromList (Maybe.mapMaybe (\oid -> fmap ((,) oid) (Event.lastKnownRecord gs oid)) (Set.toAscList (GameState.battlefield gs) <> filter (\oid -> Game.isCardObject oid gs) (Game.ownedMembers Zone.Hand Nothing gs))),
-                      TurnOpening.lives = fmap Player.life (GameState.players gs)
+                      TurnOpening.lives = fmap Player.life (GameState.players gs),
+                      TurnOpening.crowns = GameState.crowns gs,
+                      TurnOpening.initiative = GameState.initiative gs
                     }
             }
       }

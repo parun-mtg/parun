@@ -41,6 +41,7 @@ import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
 import qualified Parun.Types.EntryR as EntryR
+import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Expiry as Expiry.Type
 import qualified Parun.Types.Face as Face
 import qualified Parun.Types.Game as Game.Type
@@ -64,6 +65,7 @@ import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.Settle as Settle
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.Subtype as Subtype
 import qualified Parun.Types.TypeLine as TypeLine
@@ -106,6 +108,17 @@ unlinkLostPayments oid gs = case Game.lookupObject oid gs of
               Object.castInstance = castUsing *> Object.castInstance obj
             }
      in gs {GameState.objects = Map.insert oid settled (GameState.objects gs)}
+
+-- CR 607.5: the abilities a permanent entering as a copy acquires aren't linked
+-- to what its own as-enters exile took before the copy was made (The Mimeoplasm
+-- entering as Sutured Ghoul, or as another The Mimeoplasm). Those links alone:
+-- CR 607.2q links the cards exiled to pay for a spell to whatever the permanent
+-- it becomes has. The scenarios
+-- copy/cr-607-5-the-mimeoplasm-entering-as-* prove it.
+unlinkEntryExiles :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+unlinkEntryExiles oid gs =
+  let its link = ExileLink.source link == oid && ExileLink.ability link == Just Binding.entryExileLink
+   in gs {GameState.exiledWith = Map.filter (not . its) (GameState.exiledWith gs)}
 
 -- CR 303.4f for an object that is an Aura only once its entry loop has run --
 -- Copy Enchantment entering as a copy of Unholy Strength (CR 707.5, 614.12a) --
@@ -407,3 +420,17 @@ findDeclinedMadness old new gs =
 queueEntryEffect :: PendingEntryEffect.PendingEntryEffect -> GameState.GameState -> GameState.GameState
 queueEntryEffect pending g =
   g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = StoredEffects.pendingEntryEffects (GameState.stored g) |> pending}}
+
+-- CR 614.1c / 616.1f: run an as-enters rewrite's work where it applies, inside
+-- the entry loop, so the search for applicable effects repeats over what it
+-- left (a text box exchanged by Deadpool, Trading Card). Alone: what else is
+-- queued (EntryRewrite.EntersAttacking's CR 508.4 entry into combat) waits for
+-- the entry, a fence no scenario observes. A road whose Settle reaches no
+-- resolver leaves it queued.
+runEntryEffectNow :: Settle.Settle -> PendingEntryEffect.PendingEntryEffect -> Game.Type.Game ()
+runEntryEffectNow settle pending = do
+  let setQueue q g = g {GameState.stored = (GameState.stored g) {StoredEffects.pendingEntryEffects = q}}
+  waiting <- State.gets (StoredEffects.pendingEntryEffects . GameState.stored)
+  State.modify' (queueEntryEffect pending . setQueue Seq.empty)
+  Settle.entryEffects settle (== PendingEntryEffect.run pending)
+  State.modify' (\g -> setQueue (waiting <> StoredEffects.pendingEntryEffects (GameState.stored g)) g)

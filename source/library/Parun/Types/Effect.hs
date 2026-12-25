@@ -20,6 +20,7 @@ import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
@@ -204,8 +205,8 @@ data Effect card ability
   | -- | CR 728.1 / 728.1a: restart the game, with the resolving controller as
     -- the new game's starting player; the ObjectRef is CR 728.5's exemption.
     RestartGame (Maybe ObjectRef.ObjectRef)
-  | -- | CR 724.1: you control the slot's player during their next turn
-    -- (Mindslaver) or next combat phase (Secret of Bloodbending).
+  | -- | CR 724.1: a player, you by default, controls the slot's player
+    -- during their next turn (Mindslaver) or next combat phase (Secret of Bloodbending).
     ControlPlayerNext ControlPlayerNext.ControlPlayerNext
   | -- | CR 724.2: you control the slot's player until this object finishes
     -- resolving (Word of Command). Its second span, while the forced spell
@@ -314,9 +315,9 @@ data Effect card ability
     -- Scry's library rewrite over an opponent's library, that opponent chosen as
     -- the effect applies.
     Fateseal PlayerQuantity.PlayerQuantity
-  | -- | CR 701.30b: the resolving controller chooses an opponent, and the two of
-    -- them clash (Parun.Engine.Resolve.Common's clash), the outcome and the
-    -- opponent bound for a later clause of the same resolution.
+  | -- | CR 701.30b: the resolving controller and an opponent they choose, or
+    -- the player named, clash (Parun.Engine.Resolve.Common's clash), the outcome
+    -- and the opponent bound for a later clause of the same resolution.
     Clash Clash.Clash
   | -- | CR 702.85b: the resolving controller takes each "as you cascade" action
     -- (Parun.Types.PlayerEffect's PutTappedAsYouCascade) over the cards the slot
@@ -473,8 +474,8 @@ data Effect card ability
     -- already made the first object's counters cease.
     PutCountersFrom PutCountersFrom.PutCountersFrom
   | -- | CR 122.6: put one counter of each kind among the permanents one
-    -- ObjectRef names on what another names, that one read per kind (Exotic
-    -- Pets).
+    -- ObjectRef names, or of one kind chosen from them, on what another names,
+    -- that one read per kind (Exotic Pets, Aven Courier).
     PutCounterOfEachKind PutCounterOfEachKind.PutCounterOfEachKind
   | -- | CR 122 / 107.14: the players the PlayerRef names each get N counters of
     -- a player-counter kind (energy, experience, poison, rad).
@@ -574,9 +575,8 @@ data Effect card ability
   | -- | CR 508.4: an effect states that the named creatures are attacking, each
     -- what the payload says (Tahngarth, First Mate; Midnight Crusader Shuttle).
     JoinAttack JoinAttack.JoinAttack
-  | -- | CR 508.7: the resolving controller may reselect what each named
-    -- attacking creature is attacking, among the kinds the payload allows
-    -- (Capricopian, Portal Mage).
+  | -- | CR 508.7: what each named attacking creature is attacking changes, to
+    -- what the payload says (Capricopian, Portal Mage, Portal Manipulator).
     ReselectAttack ReselectAttack.ReselectAttack
   | -- | CR 509.3b's third road onto the battlefield's blocking side: an effect
     -- makes creatures ALREADY in combat block the other of two attacking
@@ -671,7 +671,7 @@ data Effect card ability
     -- this Class is level N-1" half rides the ability's own
     -- ActivationRestriction.OnlyIf, CR 602.5's rider.
     SetClassLevel SetClassLevel.SetClassLevel
-  | -- | CR 701.60a and CR 723.3b: the named permanents lose a designation.
+  | -- | CR 701.60a, CR 723.3b and CR 701.15b: the named permanents lose a designation.
     Undesignate Undesignate.Undesignate
   | -- | CR 709.5f and CR 709.5g: lock or unlock halves of the slot's permanent
     -- (Keys to the House). One opcode over a setting, the two rules being one
@@ -790,7 +790,7 @@ data Effect card ability
   | -- | CR 701.39a: "bolster N" -- choose a creature the resolving controller
     -- controls with the least toughness, or tied for least, then put that many
     -- +1\/+1 counters on it. Choose, not target.
-    Bolster Quantity.Quantity
+    Bolster Bolster.Bolster
   | -- | CR 701.46a: "adapt N" -- the effect's source, if it is a permanent with
     -- no +1\/+1 counters on it, gets N of them (Sauroform Hybrid).
     Adapt Quantity.Quantity

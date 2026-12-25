@@ -15,7 +15,8 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.Condition as Condition
 import qualified Parun.Types.Crown as Crown
-import qualified Parun.Types.Crowned as Crowned
+import qualified Parun.Types.CrownHeld as CrownHeld
+import qualified Parun.Types.CrownMoment as CrownMoment
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -41,7 +42,7 @@ spec s = Spec.describe s "Parun.Codec.RulePermission" $ do
       RulePermission.codec
       ( RulePermission.MkRulePermission
           (Affected.Matching Filter.IsSource)
-          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (Crowned.MkCrowned (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You))) Comparison.AtLeast (Quantity.Literal 1))))
+          (Just (Condition.Compares (Compares.MkCompares (Quantity.IsMonarch (CrownHeld.MkCrownHeld (SoleDesignation.Crown Crown.Monarch) (PlayerRef.Relative PlayerRelation.You) CrownMoment.Now)) Comparison.AtLeast (Quantity.Literal 1))))
           RuleWaiver.Defender
           Nothing
           Nothing

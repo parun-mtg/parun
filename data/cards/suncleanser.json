@@ -236,6 +236,26 @@
                         }
                       },
                       {
+                        "type": "RemovePlayerCounters",
+                        "value": {
+                          "kind": "Contract",
+                          "player": {
+                            "type": "InSlot",
+                            "value": "opponent"
+                          },
+                          "quantity": {
+                            "type": "PlayerCounters",
+                            "value": {
+                              "kind": "Contract",
+                              "player": {
+                                "type": "InSlot",
+                                "value": "opponent"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      {
                         "type": "AffectPlayers",
                         "value": {
                           "duration": {

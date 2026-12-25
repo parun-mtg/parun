@@ -1,0 +1,39 @@
+{
+  "description": "CR 614.5 / 707.5 a Captive Audience bob's Infinite Reflection makes a copy of another changes control again",
+  "note": "Under Opalescence each Captive Audience is a creature. Alice's enters under bob's control (CR 616.1b), so his Infinite Reflection makes it a copy of the Captive Audience it enchants. The \"enters under the control of an opponent\" ability it copied is a new one that takes effect, so it enters under alice's control. An engine telling the two apart by their text alone leaves it bob's.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Opalescence"},
+          {"card": "Swamp", "ready": true},
+          {"card": "Swamp", "ready": true},
+          {"card": "Swamp", "ready": true},
+          {"card": "Swamp", "ready": true},
+          {"card": "Swamp", "ready": true},
+          {"card": "Swamp", "ready": true},
+          {"card": "Mountain", "ready": true}
+        ],
+        "hand": [
+          {"card": "Captive Audience", "label": "second"}
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {"card": "Captive Audience", "label": "first"},
+          {"card": "Infinite Reflection", "attached": "first"}
+        ]
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$second", "mana": ["Swamp", "Swamp#2", "Swamp#3", "Swamp#4", "Swamp#5", "Swamp#6", "Mountain"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "Captive Audience#2", "is": "alice"}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"View": {"of": "Controller", "object": "$first", "is": "bob"}}}
+  ]
+}

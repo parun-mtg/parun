@@ -15,6 +15,7 @@ import qualified Parun.Spec as Spec
 import qualified Parun.Types.AbilityName as AbilityName
 import qualified Parun.Types.Acquisition as Acquisition
 import qualified Parun.Types.Binding as Binding
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.DelayedKind as DelayedKind
 import qualified Parun.Types.DelayedTrigger as DelayedTrigger
 import qualified Parun.Types.EventGroup as EventGroup
@@ -37,7 +38,7 @@ entry =
       DelayedTrigger.source = ObjectId.MkObjectId 4,
       DelayedTrigger.controller = PlayerId.MkPlayerId 0,
       DelayedTrigger.bindings = Map.singleton (SlotName.MkSlotName (Text.pack "token")) (Binding.empty {Binding.amount = Just 9}),
-      DelayedTrigger.choices = noChoices {SourceChoices.subtype = Just (NonEmpty.singleton Subtype.Goblin)},
+      DelayedTrigger.choices = noChoices {SourceChoices.subtype = Just (NonEmpty.singleton (ChosenSubtype.MkChosenSubtype (PlayerId.MkPlayerId 3) Subtype.Goblin))},
       DelayedTrigger.delayed = Map.empty,
       DelayedTrigger.window = TurnWindow.AnyTurn,
       DelayedTrigger.expiry = Nothing,
@@ -53,7 +54,7 @@ noChoices = SourceChoices.MkSourceChoices Map.empty Set.empty Nothing Nothing No
 entryJson :: String
 entryJson =
   "{\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0,"
-    <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[\"Goblin\"]},"
+    <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},"
     <> "\"window\":{\"type\":\"AnyTurn\"},\"createdAt\":7,\"armedIn\":3}"
 
 spec :: (Stack.HasCallStack, Monad m, Monad n) => Spec.Spec m n -> n ()
@@ -68,7 +69,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       DelayedTrigger.codec
       entry {DelayedTrigger.expiry = Just Expiry.AtCleanup}
       ( "{\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0,"
-          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[\"Goblin\"]},"
+          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},"
           <> "\"window\":{\"type\":\"AnyTurn\"},\"expiry\":{\"type\":\"AtCleanup\"},\"createdAt\":7,\"armedIn\":3}"
       )
   -- CR 113.7a: the declarations the entry can arm by name.
@@ -78,7 +79,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       DelayedTrigger.codec
       entry {DelayedTrigger.delayed = Map.singleton (AbilityName.MkAbilityName (Text.pack "sacrifice it")) FaceSpec.minimalTriggeredAbility}
       ( "{\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0,"
-          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[\"Goblin\"]},"
+          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},"
           <> "\"delayed\":{\"sacrifice it\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}}},"
           <> "\"window\":{\"type\":\"AnyTurn\"},\"createdAt\":7,\"armedIn\":3}"
       )
@@ -89,7 +90,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       DelayedTrigger.codec
       entry {DelayedTrigger.window = TurnWindow.NextTurnOf (Just (PlayerId.MkPlayerId 2))}
       ( "{\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0,"
-          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[\"Goblin\"]},"
+          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},"
           <> "\"window\":{\"type\":\"NextTurnOf\",\"value\":2},\"createdAt\":7,\"armedIn\":3}"
       )
   -- Underbridge Warlock's "if you have a boon" counts this mark.
@@ -99,7 +100,7 @@ spec s = Spec.describe s "Parun.Codec.DelayedTrigger" $ do
       DelayedTrigger.codec
       entry {DelayedTrigger.kind = DelayedKind.OneTimeBoon}
       ( "{\"ability\":{\"condition\":{\"type\":\"Enters\",\"value\":{}},\"modal\":{\"modes\":[{}]}},\"source\":4,\"controller\":0,"
-          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[\"Goblin\"]},"
+          <> "\"bindings\":{\"token\":{\"amount\":9}},\"choices\":{\"subtype\":[{\"chooser\":3,\"subtype\":\"Goblin\"}]},"
           <> "\"window\":{\"type\":\"AnyTurn\"},\"createdAt\":7,\"armedIn\":3,\"kind\":\"OneTimeBoon\"}"
       )
   -- 'bindings' at its default and no stated 'expiry'. 'window' stays a required

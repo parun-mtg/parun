@@ -19,7 +19,7 @@ import qualified Parun.Codec.CompletedDungeon as CompletedDungeon
 import qualified Parun.Codec.ControllerGrant as ControllerGrant
 import qualified Parun.Codec.Count as Count
 import qualified Parun.Codec.CounterKind as CounterKind
-import qualified Parun.Codec.Crowned as Crowned
+import qualified Parun.Codec.CrownHeld as CrownHeld
 import qualified Parun.Codec.DamageTally as DamageTally
 import qualified Parun.Codec.Daytime as Daytime
 import qualified Parun.Codec.DealtDamage as DealtDamage
@@ -53,7 +53,6 @@ import qualified Parun.Codec.ProductionTag as ProductionTag
 import qualified Parun.Codec.Quotient as Quotient
 import qualified Parun.Codec.RollTotalsThisTurn as RollTotalsThisTurn
 import qualified Parun.Codec.SlotName as SlotName
-import qualified Parun.Codec.SoleDesignation as SoleDesignation
 import qualified Parun.Codec.SpellTally as SpellTally
 import qualified Parun.Codec.StartingLifeTotal as StartingLifeTotal
 import qualified Parun.Codec.Times as Times
@@ -71,7 +70,6 @@ import qualified Parun.Types.AttackedDuring as AttackedDuringType
 import qualified Parun.Types.BlockCompany as BlockCompanyType
 import qualified Parun.Types.CombatPart as CombatPartType
 import qualified Parun.Types.ControlWindow as ControlWindow
-import qualified Parun.Types.Crown as Crown
 import qualified Parun.Types.DiscardTally as DiscardTally
 import qualified Parun.Types.DiscardWay as DiscardWayType
 import qualified Parun.Types.Filter as FilterType
@@ -80,7 +78,6 @@ import qualified Parun.Types.PlayerCounterKind as PlayerCounterKindType
 import qualified Parun.Types.PlayerRecord as PlayerRecord
 import qualified Parun.Types.PlayerRef as PlayerRefType
 import qualified Parun.Types.Quantity as Quantity
-import qualified Parun.Types.SoleDesignation as SoleDesignation.Type
 import qualified Parun.Types.TurnKind as TurnKind
 import qualified Parun.Types.TurnTally as TurnTally
 import qualified Parun.Types.TurnTrait as TurnTrait
@@ -144,7 +141,7 @@ codec =
       -- CR 726.1's designation, with only a PlayerRef on the wire: the answer is
       -- a 0/1 rather than a stored number, so there is nothing beside the
       -- reference.
-      Arm.payload "IsMonarch" (Crowned.codec (SoleDesignation.Type.Crown Crown.Monarch) SoleDesignation.codec PlayerRef.codec) Quantity.IsMonarch (\x -> case x of Quantity.IsMonarch y -> Just y; _ -> Nothing),
+      Arm.payload "IsMonarch" CrownHeld.codec Quantity.IsMonarch (\x -> case x of Quantity.IsMonarch y -> Just y; _ -> Nothing),
       Arm.payload "Boons" PlayerRef.codec Quantity.Boons (\x -> case x of Quantity.Boons y -> Just y; _ -> Nothing),
       Arm.payload "HasDaytime" Daytime.codec Quantity.HasDaytime (\x -> case x of Quantity.HasDaytime y -> Just y; _ -> Nothing),
       -- CR 702.131c / 702.195b's marks, IsMonarch's 0/1 answer with the mark

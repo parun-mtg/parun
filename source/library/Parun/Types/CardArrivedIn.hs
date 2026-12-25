@@ -20,7 +20,8 @@ data CardArrivedIn = MkCardArrivedIn
     -- An EXCLUSION rather than the inclusive origin set Parun.Types.MovedBetween
     -- names, because that is the shape the printed template takes: an inclusive
     -- origin beside a destination is MovedBetween's own question asked of cards
-    -- instead of objects, and no card in data/cards/ asks it.
+    -- instead of objects. Welcome the Dead's "from your hand or library" is
+    -- written here as every other origin excluded.
     excluding :: Set.Set Zone.Zone,
     -- | CR 608.2i: which turn's log the arrivals are read from -- this turn,
     -- or Ephara, God of the Polis's "last turn" (Game.turnLog).

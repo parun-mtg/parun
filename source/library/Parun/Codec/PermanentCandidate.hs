@@ -23,3 +23,4 @@ codec =
       <*> Fields.required "provenance" ReplacementProvenance.codec PermanentCandidate.provenance
       <*> Fields.required "effect" (ReplacementEffect.codec Card.codec (GrantedAbility.codec Card.codec) (Effect.codec Card.codec (GrantedAbility.codec Card.codec))) PermanentCandidate.effect
       <*> Fields.required "ordinal" InstanceOrdinal.codec PermanentCandidate.ordinal
+      <*> Fields.optional "textBox" ObjectId.codec PermanentCandidate.textBox

@@ -78,6 +78,8 @@ import qualified Parun.Types.MoveThisFrom as MoveThisFrom
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerCostAction as PlayerCostAction
+import qualified Parun.Types.PlayersActCost as PlayersActCost
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RemoveCounters as RemoveCounters
@@ -344,12 +346,18 @@ costMovesLibraryCard component = case component of
   -- neither of which is a library, so this cost leaves CR 605.1a's clause intact
   -- -- Thornvault Forager's "{T}, Forage: Add two mana" is a mana ability.
   CostComponent.Forage _ -> False
+  -- CR 706.1's roll, FlipCoin's answer just below and for its reason.
+  CostComponent.RollDie _ -> False
   -- CR 705.1's coin is not a card and no zone is touched, so this cost leaves
   -- CR 605.1a's clause intact too -- the arm above's answer.
   CostComponent.FlipCoin -> False
   -- CR 702.174a names a player and no card, the arm above's answer.
   CostComponent.ChooseOpponent _ -> False
-  CostComponent.PlayersAct _ -> False
+  CostComponent.PlayersAct cost -> case PlayersActCost.action cost of
+    PlayerCostAction.GainLife _ -> False
+    PlayerCostAction.CreateToken _ -> False
+    -- DrawCard's answer: CR 605.1a doesn't ask whose library.
+    PlayerCostAction.DrawCards _ -> True
   CostComponent.AddMana _ -> False
   CostComponent.GainControl _ -> False
   CostComponent.ChooseQuality _ -> False
@@ -422,6 +430,7 @@ costFills component = case component of
   -- CR 704.3: a creature its counters kill dies only when state-based actions
   -- are next checked, after the payment.
   CostComponent.Blight _ -> Nothing
+  CostComponent.RollDie _ -> Nothing
   CostComponent.FlipCoin -> Nothing
   CostComponent.ChooseOpponent _ -> Nothing
   CostComponent.PlayersAct _ -> Nothing
@@ -1556,4 +1565,8 @@ refReachesLibrary ref = case ref of
   ObjectRef.DamageSourcesThisTurn _ -> False
   -- TRUE: the object followed may be in a library by now.
   ObjectRef.FromAnywhere _ -> True
+  -- What it names as the grant applies, a library card or not.
+  ObjectRef.AtGrant inner -> refReachesLibrary inner
+  -- A library's order is hidden (CR 401.2), so a card there is never followed by id.
+  ObjectRef.Specific _ -> False
   ObjectRef.AllOf refs -> Foldable.any refReachesLibrary refs

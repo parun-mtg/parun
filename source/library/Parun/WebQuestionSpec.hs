@@ -132,6 +132,7 @@ import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.NameReading as NameReading
 import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
@@ -144,6 +145,9 @@ import qualified Parun.Types.PermissionPool as PermissionPool
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhasedOut as PhasedOut
+import qualified Parun.Types.PlanarDieFace as PlanarDieFace
+import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
+import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -520,12 +524,19 @@ spec s registry = Spec.describe s "WebQuestion" $ do
   Spec.it s "CR 612.2 a text change picks the word to change and the word it becomes" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
     let (source, gs) = S.addPermanent bears S.alice (Setup.emptyGame S.bothPlayers)
-        prompt = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) Set.empty
+        prompt = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) (NewWord.Another Set.empty)
         request = requestFor gs prompt
         picks = picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 1 1]
     Spec.assertEqWith s "white to blue" (answered prompt request picks) (Right (TextWord.ColorWord Color.White, TextWord.ColorWord Color.Blue))
-    Spec.assertEqWith s "two families" (Question.Web.step Wording.unnamed (requestFor gs (Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) Set.empty)) (Set.fromList [(0, 1), (1, 6)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two words of the same kind, the new one allowed."))
+    Spec.assertEqWith s "two families" (Question.Web.step Wording.unnamed (requestFor gs (Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) (NewWord.Another Set.empty))) (Set.fromList [(0, 1), (1, 6)]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two words of the same kind, the new one allowed."))
     Spec.assertEqWith s "the same word twice" (Question.Web.step Wording.unnamed request (picking request [Question.Web.MkToggle 0 0, Question.Web.MkToggle 1 0]) Question.Web.MkSubmit Text.empty) (Question.Web.MkRefused (Text.pack "Choose two different words."))
+    -- New Blood: one new word on offer, itself replaceable.
+    let toVampire = Prompt.ChooseWordSwap (Decider.MkDecider S.alice) S.alice source (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))
+        vampires = requestFor gs toVampire
+        creatureTypes = Set.toAscList Engine.Subtype.everyCreatureType
+        replacing word = answered toVampire vampires (picking vampires [Question.Web.MkToggle 0 (Natural.length (takeWhile (/= word) creatureTypes)), Question.Web.MkToggle 1 0])
+    Spec.assertEqWith s "Goblin to Vampire" (replacing Subtype.Goblin) (Right (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire))
+    Spec.assertEqWith s "Vampire to itself" (replacing Subtype.Vampire) (Right (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire))
 
   Spec.it s "CR 700.3 creatures divided into piles start in the first" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -651,7 +662,7 @@ spec s registry = Spec.describe s "WebQuestion" $ do
       s
       "typed"
       [ typedFor (Prompt.ChooseCounterKind decider S.alice (CounterKindFor.MovedBetween a b) (pure plusOne)),
-        typedFor (Prompt.ChooseMovedCounterOrNone decider S.alice a b (pure plusOne)),
+        typedFor (Prompt.ChooseCounterOrNone decider S.alice (Just a) b (pure plusOne)),
         typedFor (Prompt.ChooseDistributedMovedCounters decider S.alice a MoveSpread.AnyNumber (Map.singleton plusOne 2) (pure b)),
         typedFor (Prompt.ChooseForage decider S.alice a),
         typedFor (Prompt.ChooseAnyNumber decider S.alice a AnyNumberOf.ToSacrifice [a, b] Nothing Seq.empty),
@@ -1329,11 +1340,16 @@ spec s registry = Spec.describe s "WebQuestion" $ do
     let thrownBeside = gs {GameState.scratch = (GameState.scratch gs) {Scratch.thrownBeside = Seq.singleton (ThrownBeside.MkThrownBeside S.bob [(Nothing, ThrowResult.DieCameUp 10)])}}
         shift = Question.Web.view Wording.unnamed (requestFor thrownBeside (Prompt.AdjustDieRoll alice S.alice (10 :| []) 1 Nothing)) Question.Web.blank
     Spec.assertBool s (Text.isInfixOf (Text.pack "Thrown at the same time by Player 2: 10.") (Html.content shift)) "CR 608.2f a result is adjusted beside another player's"
-    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 3], [])]))
+    let results = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.bob, [], []) :| [(5, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 3], [])]))
     Spec.assertBool s (button "5 (thrown by Player 2)" results) "a result another player threw"
     Spec.assertBool s (button "5 (you rolled 3)" results) "a result carrying a natural result"
-    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult S.alice 2], [2])]))
+    let rerolled = shown (Prompt.ChooseDieResult alice S.alice Nothing False ((2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 2], [1]) :| [(2, S.alice, [Resolve.Common.settledResult RollReading.NaturalResult 6 S.alice 2], [2])]))
     Spec.assertBool s (button "2 (you rolled 2; from the roll's reroll 1)" rerolled && button "2 (you rolled 2; from the roll's reroll 2)" rerolled) "CR 706.6 results alike but for the reroll each carries"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the result to use.") (Html.content rerolled)) "CR 706.4 a result used"
+    let face number symbol = (number, S.alice, [GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled S.alice (Just symbol) PlanarRollCause.Instruction)], [])
+        planar = shown (Prompt.ChooseDieResult alice S.alice Nothing True (face 5 PlanarDieFace.Chaos :| [face 1 PlanarDieFace.Blank]))
+    Spec.assertBool s (Text.isInfixOf (Text.pack "Choose the result to ignore.") (Html.content planar)) "CR 706.6 a result ignored"
+    Spec.assertBool s (Text.isInfixOf (Text.pack "a blank on the planar die") (Html.content planar)) "CR 901.3a a planar die by its face"
 
   Spec.it s "options the seat can't tell apart share a stepper, whose plus picks the next and whose minus reaches none" $ do
     bears <- S.printingOf s registry "Grizzly Bears"
@@ -2946,6 +2962,7 @@ replaySpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.describe s
     let cases :: [(String, Natural.Type.Natural, String, String, String)]
         cases =
           [ ("heralds-horn-discounts-and-finds-creatures-of-the-chosen-type", 4, "Herald's Horn", "Goblin", "Chosen type: Goblin"),
+            ("grave-sifter-returns-to-each-player-only-cards-of-the-type-that-player-chose", 10, "Grave Sifter", "Goblin", "Player 1 chose Goblin"),
             ("voice-of-all-has-protection-from-the-chosen-color", 3, "Voice of All", "Red", "Chosen color: Red"),
             ("pithing-needle-stops-the-named-cards-non-mana-abilities", 3, "Pithing Needle", "Named Prodigal Sorcerer", "Named Prodigal Sorcerer"),
             ("entry-replacement/cr-120-1-the-doll-s-own-t-ability-feeds-its-own-trigger", 3, "Stuffy Doll", "Player 2", "Chosen player: Player 2"),
@@ -3228,6 +3245,13 @@ multiplayerSpec dataRoot s registry = Spec.describe s "WebQuestion" . Spec.descr
     Spec.assertEqWith s "handed" (fmap (Html.content . Question.Web.handOff Wording.unnamed) asked) (fmap (\n -> Text.pack ("Pass the screen to Player " <> show (n :: Int) <> " to vote.Ready")) [1, 2, 3])
     -- Two votes for bob, one for carol, at 2 damage each.
     Spec.assertEqWith s "life" (fmap Player.life (Map.elems (GameState.players gs))) [20, 16, 18]
+
+  Spec.it s "CR 701.38a a player choosing how each player votes is told whose vote each form is" $ do
+    -- Player 2's Illusion of Choice over Player 1's Plea for Power.
+    (asked, _) <- playedThrough dataRoot s registry "vote/cr-701-38a-illusion-of-choice-s-caster-chooses-each-player-s-vote" 5 "ChooseVote" [["time"], ["knowledge"], ["time"]]
+    Spec.assertEqWith s "one seat asked throughout" (fmap (Question.seat . Request.question) asked) [S.bob, S.bob, S.bob]
+    let headed heading request = Text.isInfixOf (Text.pack heading) (Html.content (Question.Web.view Wording.unnamed request Question.Web.blank))
+    Spec.assertEqWith s "whose vote" (zipWith headed ["Choose Player 1's vote for Plea for Power.", "Vote for Plea for Power.", "Choose Player 3's vote for Plea for Power."] asked) [True, True, True]
 
   Spec.it s "CR 101.4 / 118.12a each opponent decides on their own form in turn order, the hand-off naming them" $ do
     -- Acererak the Archlich: for each opponent, a Zombie unless that player sacrifices a creature.

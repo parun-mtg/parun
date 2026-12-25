@@ -223,7 +223,8 @@ data PlayerRef
     Superlative Superlative.Superlative
   | -- | CR 119.3: every player each reference names, a player named twice named
     -- twice -- Angel of Destiny's "you and that player each gain". Only an
-    -- Effect.GainLife's, Effect.Draw's or Discard.Counted's player, an
+    -- Effect.GainLife's, Effect.Draw's or Discard.Counted's player, a
+    -- discarded RandomCard's, an
     -- Effect.FlipCoin's flippers, an Effect.Create's creator, a PayGate's payer,
     -- a QualityChooser.EachPlayer's players, an Optionality's deciders or an
     -- OrElse's chooser, Parun.FilterPositionLintSpec's Together sweep.
@@ -235,4 +236,6 @@ data PlayerRef
   | -- | CR 103.1 / 800.5: this neighbor of the perspective -- Barroom Brawl's
     -- "the opponent to your left", Hithlain Rope's "the player to your right".
     Neighbor Neighbor.Neighbor
+  | -- | CR 104.3: the players who have lost the game, for a Scope.OverPlayers count (Rampant Frogantua).
+    LostTheGame
   deriving (Eq, Ord, Show)

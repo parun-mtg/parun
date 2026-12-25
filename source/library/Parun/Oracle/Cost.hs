@@ -270,6 +270,10 @@ component self named c =
               face = Face.bare name Nothing Nothing (Set.fromList colors) typeLine (Just (Power.MkPower (stat (VanillaCreatureToken.power token)))) (Just (Toughness.MkToughness (stat (VanillaCreatureToken.toughness token)))) Map.empty
           (one, _) <- Face.token (const []) Card.MkCard {Card.layout = Layout.Normal, Card.synthetic = False, Card.faces = pure face}
           [Text.pack "Have an opponent create " <> Prose.article one <> Text.pack " " <> one]
+        -- The codec admits only a player a slot names, and the one printing's
+        -- (Tresserhorn's Lord, Returned) is a target.
+        CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards n) _ _) ->
+          fmap (Text.pack "Have target opponent draw " <>) (some (toInteger n) card (Filter.MkPhrase [] [card] []))
         CostComponent.AddMana t -> [Text.pack "Add " <> braced (manaType t)]
         CostComponent.GainControl f -> fmap (Text.pack "Gain control of " <>) (some 1 permanent =<< Filter.phrase f named)
         CostComponent.PutCountersOnPayer (CountersOnPayer.MkCountersOnPayer kind n) ->
@@ -282,6 +286,7 @@ component self named c =
         CostComponent.ReturnThis -> [Text.pack "Return " <> self <> Text.pack " to its owner's hand"]
         CostComponent.RevealThis -> [Text.pack "Reveal " <> self <> Text.pack " from your hand"]
         CostComponent.FlipCoin -> [Text.pack "Flip a coin"]
+        CostComponent.RollDie sides -> [Text.pack ("Roll a d" <> show sides)]
         CostComponent.DrawCard -> [Text.pack "Draw a card"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Itself) -> [Text.pack "Pay " <> self <> Text.pack "'s mana cost"]
         CostComponent.PayManaCostOf (ManaCostSource.OfObject Hop.Host) -> fmap (\noun -> Text.pack "Pay enchanted " <> Text.pack noun <> Text.pack "'s mana cost") ["creature", "artifact", "enchantment", "land", "permanent"]
@@ -416,6 +421,7 @@ playerCounterWord kind = Text.pack $ case kind of
   PlayerCounterKind.Rad -> "rad"
   PlayerCounterKind.Experience -> "experience"
   PlayerCounterKind.Point -> "point"
+  PlayerCounterKind.Contract -> "contract"
 
 -- | One object of a filter, named as a card: "land card", "Shrine card".
 singular :: (k -> [Text.Text]) -> Filter.Noun -> Filter.Type.Filter k -> [Text.Text]

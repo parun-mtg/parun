@@ -84,7 +84,6 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -115,6 +114,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -630,14 +630,7 @@ applyingGiven printed pid gs =
           \who -> applies who (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active),
           ActivePlayerEffect.effect active
         )
-      -- CR 611.2a: a row whose window has not begun applies to nobody yet --
-      -- Sphinx's Decree's "during that player's next turn" (Expiry.begun).
-      -- CR 611.2b: nor does one whose duration has ended though the sweep at the
-      -- next settle has yet to drop it, as inside one instruction. Parun.VisibilitySpec's
-      -- "CR 611.2b Temporal Aperture's reveal ends as its card leaves the top,
-      -- inside one instruction" proves it.
-      standing active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs Expiry.Settle (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
-      stored = fmap storedOne (filter standing (StoredEffects.playerEffects (GameState.stored gs)))
+      stored = fmap storedOne (filter (standing gs) (StoredEffects.playerEffects (GameState.stored gs)))
       -- CR 116.2d: a player who has paid to ignore a permanent's static ability
       -- sees no row that ability produced -- "the effect from that ability",
       -- matched by the name its face gives it, so a permanent's OTHER abilities
@@ -662,13 +655,22 @@ applyingGiven printed pid gs =
       stampOf (timestamp, _, _, _, _) = timestamp
    in fmap effectOf (List.sortOn stampOf (filter applyingScope (filter notIgnored printed <> stored)))
 
+-- CR 611.2a: a stored row whose window has not begun applies to nobody yet --
+-- Sphinx's Decree's "during that player's next turn" (Expiry.begun).
+-- CR 611.2b: nor does one whose duration has ended though the sweep at the
+-- next settle has yet to drop it, as inside one instruction. Parun.VisibilitySpec's
+-- "CR 611.2b Temporal Aperture's reveal ends as its card leaves the top,
+-- inside one instruction" proves it.
+standing :: GameState.GameState -> ActivePlayerEffect.ActivePlayerEffect -> Bool
+standing gs active = Expiry.begun gs (ActivePlayerEffect.expiry active) && not (Expiry.endsAt gs Expiry.Settle (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active))
+
 -- A printed row's source: its choices are read off the object live (CR 611.3a).
 liveSource :: Maybe ObjectId.ObjectId -> RowSource.RowSource
-liveSource source = RowSource.MkRowSource source Nothing Nothing Map.empty Nothing
+liveSource source = RowSource.MkRowSource source Nothing Nothing Map.empty Nothing Nothing
 
 -- A stored row's source, carrying the choices baked as it began (CR 608.2h).
 storedSource :: ActivePlayerEffect.ActivePlayerEffect -> RowSource.RowSource
-storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source active)) (Just (ActivePlayerEffect.choices active)) (ActivePlayerEffect.ability active) (ActivePlayerEffect.slots active) (Just (ActivePlayerEffect.controller active))
+storedSource active = RowSource.MkRowSource (Just (ActivePlayerEffect.source active)) (Just (ActivePlayerEffect.choices active)) (ActivePlayerEffect.ability active) (ActivePlayerEffect.slots active) (Just (ActivePlayerEffect.controller active)) (Just (ActivePlayerEffect.began active))
 
 -- CR 601.2i: how many spells matching `criterion` this player has cast this
 -- turn, each judged as it was cast (CR 608.2i). The whole log is exactly "this
@@ -807,7 +809,7 @@ prohibitsCasting pid oid variable gs =
         -- 601.3 is about beginning to cast one: an uncounterable spell is not a
         -- spell anyone is more or less allowed to cast.
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -1017,7 +1019,7 @@ prohibitsPlayingLand effects pid oid gs =
         -- CR 305.1 again: a land is never put on the stack, so nothing about
         -- countering reaches a land play.
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -1100,7 +1102,7 @@ searchPortion pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -1203,7 +1205,7 @@ prohibitsSearching pid owner causeController gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -1261,20 +1263,20 @@ searchingController pid gs =
         )
     )
 
--- CR 508.1a / 509.1a / 613.11: the row changing how `pid` declares attackers
--- or blockers, among those `wanted` keeps -- handing the declaration on
--- (Master Warcraft, Odric, Master Tactician, Invasion Plans) or making the
--- blockers from piles (Camouflage) -- the latest, CR 613.11's timestamp order
--- making the last one created the one that applies. Nothing where none does.
+-- CR 508.1a / 509.1a / 701.38a / 613.11: the row changing how `pid` declares
+-- attackers or blockers or votes, among those `wanted` keeps -- handing the
+-- choice on (Master Warcraft, Odric, Master Tactician, Invasion Plans, Illusion
+-- of Choice) or making the blockers from piles (Camouflage) -- the latest, CR
+-- 613.11's timestamp order making the last one created the one that applies. Nothing where none does.
 -- Parun.Engine.Combat.rowChooser asks who that leaves choosing.
-declarationRow :: (PlayerEffect.PlayerEffect -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Maybe (RowSource.RowSource, PlayerEffect.PlayerEffect)
-declarationRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd) (applying pid gs)))
+choiceRow :: (PlayerEffect.PlayerEffect -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Maybe (RowSource.RowSource, PlayerEffect.PlayerEffect)
+choiceRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd) (applying pid gs)))
 
--- CR 508.1a / 509.1a: whether this effect hands that declaration on, and to
+-- CR 508.1a / 509.1a / 701.38a: whether this effect hands that choice on, and to
 -- whom: Nothing for CR 109.5's "you" of the row, else the role's holder.
-handedBy :: CombatDeclaration.CombatDeclaration -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
-handedBy declaration effect = case effect of
-  PlayerEffect.YouChoose chooser handed | handed == declaration -> Just chooser
+handedBy :: HandedChoice.HandedChoice -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
+handedBy choice effect = case effect of
+  PlayerEffect.YouChoose chooser handed | handed == choice -> Just chooser
   _ -> Nothing
 
 -- CR 701.23 / Opposition Agent: the objects whose rows have `pid` exile each
@@ -1336,7 +1338,7 @@ prohibitsCounters pid kind gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -1446,7 +1448,7 @@ exemptsFrom action oid gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -1576,7 +1578,7 @@ schemesCantBeSetInMotion gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -1616,7 +1618,7 @@ schemesCantBeSetInMotion gs =
 entryTriggerings :: PlayerId.PlayerId -> ObjectId.ObjectId -> ObjectId.ObjectId -> GameState.GameState -> [EntryTriggering.EntryTriggering]
 entryTriggerings pid entrant bearer gs = moveTriggerings TriggeringMove.Entering pid [entrant] (bearer, gs) gs gs
 
--- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 708.8 / 613.11 / 101.2: how the effects
+-- CR 603.6a / 603.2d / 603.6c / 700.4 / 508.3 / 119.9 / 601.2i / 707.10 / 708.8 / 510.2 / 120.3 / 613.11 / 101.2: how the effects
 -- applying to `pid` in `effects` change the triggering of `pid`'s abilities of
 -- the bearer that `subjects` making `move`, `pid` gaining life, or `pid`
 -- casting or copying `subjects`, cause to trigger, one entry per effect admitting any of them (Windcrag Siege's "a
@@ -1669,7 +1671,7 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -1713,6 +1715,8 @@ moveTriggerings move pid subjects (bearer, atBearer) effects board =
         TriggeringMove.CastingOrCopying -> anySubject source entries
         TriggeringMove.Drawing -> True
         TriggeringMove.TurningFaceUp -> anySubject source entries
+        TriggeringMove.DealingCombatDamageToPlayer -> anySubject source entries
+        TriggeringMove.BeingDealtDamage -> anySubject source entries
       anySubject source entries = Foldable.any (\subject -> matchesObjectFor pid source (EntriesTrigger.entrants entries) subject board) subjects
    in Maybe.mapMaybe triggering (applying pid effects)
 
@@ -1793,7 +1797,7 @@ bearerTriggerings pid bearer ability gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -1901,7 +1905,7 @@ attackBans pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -1978,7 +1982,7 @@ combatCostsOver pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -2294,7 +2298,6 @@ spellCostAdjustments targets pid oid gs =
   let peers = Projection.fullView gs
    in modifierAdjustments
         (spellCostRows pid oid gs)
-        (\source wanted -> Foldable.any (perTargetMatches peers pid source gs wanted) (Set.toList targets))
         (\source wanted -> perTargetCount peers targets pid source gs wanted)
         (perEachCount pid oid gs)
 
@@ -2316,7 +2319,6 @@ specialActionCostAdjustments action pid oid gs =
             Monad.guard (reaches source modifier)
             pure (source, modifier)
         )
-        (\_ _ -> False)
         (\_ _ -> 0)
         (perEachCount pid oid gs)
 
@@ -2340,7 +2342,6 @@ keywordCostAdjustmentsGiven effects family pid oid gs =
             Monad.guard (reaches source modifier)
             pure (source, modifier)
         )
-        (\_ _ -> False)
         (\_ _ -> 0)
         (perEachCount pid oid gs)
 
@@ -2360,11 +2361,11 @@ keywordCostChange effects keyword beside pid oid gs = case Keyword.familyOf =<< 
           }
 
 -- CR 601.2f, once for every subject (CR 602.2b): the adjustments the given
--- modifiers make, every one of them already known to reach the payment. `aims`
--- answers `whichTargets` -- SOME announced target matches, once however many do
--- (Kopala, Warden of Waves' ruling) -- `counted` answers `perTarget`, the
--- distinct announced targets matching, each weighed by its own count
--- (perTargetTimes), which repeats the change, and `each`
+-- modifiers make, every one of them already known to reach the payment.
+-- `counted` answers `perTarget`, the distinct announced targets matching, each
+-- weighed by its own count (perTargetTimes), which repeats the change, and,
+-- each weighed once, `whichTargets`: with `leastTargets` or more matching the
+-- change applies, once however many do (Kopala, Warden of Waves' ruling). `each`
 -- answers `perEach` (perEachCount), which repeats it again.
 --
 -- A repeated increase or reduction is its amount REPEATED rather than multiplied, as
@@ -2376,10 +2377,11 @@ keywordCostChange effects keyword beside pid oid gs = case Keyword.familyOf =<< 
 -- Additions are CONCATENATED rather than resolved between, because two effects
 -- each adding a cost both add it, and each keeps its SCALE for
 -- Parun.Engine.Cost.plusComponents to cash against the cost being adjusted.
-modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> Filter.Type.Filter Keyword.Type.Keyword -> Bool) -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
-modifierAdjustments rows aims counted each =
-  let applying' =
-        fmap (\(source, modifier) -> (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))) (filter (\(source, modifier) -> maybe True (aims source) (CostModifier.whichTargets modifier)) rows)
+modifierAdjustments :: [(RowSource.RowSource, CostModifier.CostModifier)] -> (RowSource.RowSource -> PerTarget.PerTarget -> Natural.Type.Natural) -> (RowSource.RowSource -> CountedAgainst.CountedAgainst -> Quantity.Type.Quantity -> Natural.Type.Natural) -> CostAdjustments.CostAdjustments
+modifierAdjustments rows counted each =
+  let aims source modifier = maybe True (\wanted -> counted source PerTarget.MkPerTarget {PerTarget.matching = wanted, PerTarget.each = Nothing} >= CostModifier.leastTargets modifier) (CostModifier.whichTargets modifier)
+      applying' =
+        fmap (\(source, modifier) -> (source, modifier, maybe 1 (counted source) (CostModifier.perTarget modifier) * maybe 1 (each source (CostModifier.countedAgainst modifier)) (CostModifier.perEach modifier))) (filter (uncurry aims) rows)
    in CostAdjustments.MkCostAdjustments
         { CostAdjustments.increases = do
             (_, modifier, times) <- applying'
@@ -2625,8 +2627,8 @@ targetPerspective pid source gs = Maybe.fromMaybe pid (Foldable.asum [RowSource.
 
 -- Every question a cost change in force for `pid` asks of ONE target, answered:
 -- its `whichTargets` as 0 or 1 and its `perTarget` as the times the target
--- repeats the change, -1 where it does not match (modifierAdjustments' `aims`
--- and `counted`). These are the only
+-- repeats the change, -1 where it does not match (modifierAdjustments'
+-- `counted`). These are the only
 -- reads the gathered adjustments make of CR 601.2c's targets, so two targets
 -- answering alike are interchangeable to them (Parun.Engine.Cost.aimingSignature).
 -- Asked of every such change in force rather than only those reaching the cost
@@ -2878,7 +2880,6 @@ activationCostAdjustmentsGiven effects pid targets facts srcId gs =
               Monad.guard (reaches source modifier)
               pure (source, modifier)
           )
-          (\source wanted -> not (Foldable.null (matchingTargets source wanted)))
           (\source perTarget -> Foldable.sum (fmap (perTargetTimes peers pid source gs perTarget . Just) (matchingTargets source (PerTarget.matching perTarget))))
           (perEachCount pid srcId gs)
       -- CR 702.193a/b: power-up's own reduction by "this permanent's mana cost",
@@ -2993,13 +2994,15 @@ keywordRiderGrantsGiven effects stamp srcId gs =
 -- loyalty abilities of `srcId`, one per grant -- The Wandering Emperor's window,
 -- each The Chain Veil resolution a row of its own. The criterion is asked of the
 -- permanent, from the effect's source, so `IsSource` is "her loyalty
--- abilities".
-loyaltyGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [LoyaltyClause.LoyaltyClause]
+-- abilities". Each comes with the row it is from and the one ability it covers,
+-- if it names one, as the ability that made the row means the name
+-- (Binding.nameAsRead).
+loyaltyGrants :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [(RowSource.RowSource, Maybe AbilityName.AbilityName, LoyaltyClause.LoyaltyClause)]
 loyaltyGrants pid srcId gs =
   do
     (source, PlayerEffect.LoyaltyGrant grant) <- applying pid gs
     Monad.guard (matchesObjectFrom source (LoyaltyGrant.permanents grant) srcId gs)
-    pure (LoyaltyGrant.relaxes grant)
+    pure (source, fmap (Binding.nameAsRead (RowSource.ability source)) (LoyaltyGrant.ability grant), LoyaltyGrant.relaxes grant)
 
 -- CR 116.2c: the life the player may pay for mana now, each beside an object the effect
 -- came from, one per distinct price and mana: two Channels offer one action, since
@@ -3097,7 +3100,7 @@ landPlayFlashGrant effect = case effect of
   PlayerEffect.SpendManaAsThough _ -> Nothing
   PlayerEffect.CantBeTargetedBy {} -> Nothing
   PlayerEffect.CantBeCountered _ -> Nothing
-  PlayerEffect.NextSpell _ _ -> Nothing
+  PlayerEffect.SpellsYouCast _ _ -> Nothing
   PlayerEffect.AdaptIgnoringCounters _ -> Nothing
   PlayerEffect.RestrictTargeting _ -> Nothing
   PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -3426,7 +3429,7 @@ castFromGrantOf effect = case effect of
   PlayerEffect.SpendManaAsThough _ -> Nothing
   PlayerEffect.CantBeTargetedBy {} -> Nothing
   PlayerEffect.CantBeCountered _ -> Nothing
-  PlayerEffect.NextSpell _ _ -> Nothing
+  PlayerEffect.SpellsYouCast _ _ -> Nothing
   PlayerEffect.AdaptIgnoringCounters _ -> Nothing
   PlayerEffect.RestrictTargeting _ -> Nothing
   PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -3944,7 +3947,7 @@ ratherThanManaCost variable pid oid gs =
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -4040,7 +4043,7 @@ playLandPiles effects pid gs =
         PlayerEffect.SpendManaAsThough _ -> []
         PlayerEffect.CantBeTargetedBy {} -> []
         PlayerEffect.CantBeCountered _ -> []
-        PlayerEffect.NextSpell _ _ -> []
+        PlayerEffect.SpellsYouCast _ _ -> []
         PlayerEffect.AdaptIgnoringCounters _ -> []
         PlayerEffect.RestrictTargeting _ -> []
         PlayerEffect.TargetPastHexproof _ -> []
@@ -4178,7 +4181,7 @@ protectedFromTargeting rows pastHexproof kind caster source sourceView pid gs =
         -- says the same about CR 113.6g, and a Cancel at a spell Spider-Punk
         -- protects still targets it legally and still resolves.
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -4306,7 +4309,7 @@ protectedFromGiven rows aimer view gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -4415,7 +4418,7 @@ protectionCarriers gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -4516,7 +4519,7 @@ landPlaysAllowed effects pid gs =
         PlayerEffect.SpendManaAsThough _ -> Nothing
         PlayerEffect.CantBeTargetedBy {} -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -4619,7 +4622,7 @@ votesAllowed pid gs =
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
-        PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
@@ -4699,7 +4702,7 @@ offeredExtras pid gs =
         PlayerEffect.LoyaltyGrant {} -> False
         PlayerEffect.MayTapForMana {} -> False
         PlayerEffect.CantBeCountered {} -> False
-        PlayerEffect.NextSpell {} -> False
+        PlayerEffect.SpellsYouCast {} -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting {} -> False
         PlayerEffect.TargetPastHexproof {} -> False
@@ -4780,7 +4783,7 @@ cascadeActions pid gs =
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
-        PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
@@ -4860,7 +4863,7 @@ drawReveals pid nth gs =
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
-        PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
@@ -4942,7 +4945,7 @@ shownGrantsGiven printed pid gs =
         PlayerEffect.LoyaltyGrant {} -> Nothing
         PlayerEffect.MayTapForMana {} -> Nothing
         PlayerEffect.CantBeCountered {} -> Nothing
-        PlayerEffect.NextSpell {} -> Nothing
+        PlayerEffect.SpellsYouCast {} -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting {} -> Nothing
         PlayerEffect.TargetPastHexproof {} -> Nothing
@@ -5065,7 +5068,7 @@ maximumHandSize pid gs =
         PlayerEffect.LoyaltyGrant _ -> current
         PlayerEffect.MayTapForMana _ -> current
         PlayerEffect.CantBeCountered _ -> current
-        PlayerEffect.NextSpell _ _ -> current
+        PlayerEffect.SpellsYouCast _ _ -> current
         PlayerEffect.AdaptIgnoringCounters _ -> current
         PlayerEffect.RestrictTargeting _ -> current
         PlayerEffect.TargetPastHexproof _ -> current
@@ -5187,7 +5190,7 @@ unspentManaRows pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -5277,7 +5280,7 @@ losesLifeForUnspentMana pid gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -5380,7 +5383,7 @@ forbids reaches pid live =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -5629,7 +5632,7 @@ precludes outcome pid gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         PlayerEffect.CantBeCountered _ -> False
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         PlayerEffect.RestrictTargeting _ -> False
         PlayerEffect.TargetPastHexproof _ -> False
@@ -5723,7 +5726,7 @@ spendManaAsThoughRows pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -5921,7 +5924,7 @@ cantBeCountered pid counterer oid gs =
         PlayerEffect.LoyaltyGrant _ -> False
         PlayerEffect.MayTapForMana _ -> False
         -- Theorist's Proxy's marker: it binds the spell this reads, and stops nothing.
-        PlayerEffect.NextSpell _ _ -> False
+        PlayerEffect.SpellsYouCast _ _ -> False
         PlayerEffect.AdaptIgnoringCounters _ -> False
         -- Autumn's Veil's OTHER clause, which CR 115 reads at targeting.
         PlayerEffect.RestrictTargeting _ -> False
@@ -6046,7 +6049,7 @@ targetingRestrictions =
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
    in Maybe.mapMaybe restriction
 
@@ -6147,7 +6150,7 @@ hexproofExemptions =
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
    in Maybe.mapMaybe exemption
 
@@ -6261,7 +6264,7 @@ unpreventable gs =
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -6358,7 +6361,7 @@ unredirectable gs =
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -6439,7 +6442,7 @@ damageAsThough gs =
         PlayerEffect.Precluded _ -> Nothing
         PlayerEffect.Shows _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -6522,7 +6525,7 @@ statedFlips pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -6615,7 +6618,7 @@ rollModifiers pid gs =
         PlayerEffect.LoyaltyGrant _ -> Nothing
         PlayerEffect.MayTapForMana _ -> Nothing
         PlayerEffect.CantBeCountered _ -> Nothing
-        PlayerEffect.NextSpell _ _ -> Nothing
+        PlayerEffect.SpellsYouCast _ _ -> Nothing
         PlayerEffect.AdaptIgnoringCounters _ -> Nothing
         PlayerEffect.RestrictTargeting _ -> Nothing
         PlayerEffect.TargetPastHexproof _ -> Nothing
@@ -6699,8 +6702,8 @@ manaCostUse effect = case effect of
 -- cast this turn costs {1} less"), spent by the next spell its own Filter names
 -- whatever that spell's cost leaves it to take off, CR 118.9's free cast (World
 -- War Hulk's "the next red or green creature spell you cast this turn"), spent
--- likewise whichever cost that spell is cast for, and PlayerEffect.NextSpell,
--- which is nothing but this axis. The fallthrough is to
+-- likewise whichever cost that spell is cast for, and the spell
+-- PlayerEffect.SpellsYouCast gives its keywords. The fallthrough is to
 -- castFlashGrant, whose own is exhaustive. Parun.EffectLintSpec reads it too: a
 -- card may write Duration.UntilUsed on a player effect only on an axis this,
 -- manaCostUse or adaptUse answers for.
@@ -6719,15 +6722,18 @@ castUse effect = case effect of
   -- `limit`. No card in `data/cards/` writes one under Duration.UntilUsed.
   PlayerEffect.PayRatherThanManaCost grant
     | Maybe.isNothing (FreeCast.amount grant) && Maybe.isNothing (FreeCast.from grant) && Maybe.isNothing (FreeCast.onlyNth grant) && FreeCast.limit grant == PermissionLimit.Unlimited -> Just (FreeCast.spells grant)
-  PlayerEffect.NextSpell criterion _ -> Just criterion
+  PlayerEffect.SpellsYouCast criterion _ -> Just criterion
   _ -> fst <$> castFlashGrant effect
 
--- CR 611.2f: the keywords the spent rows give the spell spending them, one per
--- row and keyword, so two Dark Apostles' rows give two cascades.
-spellKeywordsOf :: [ActivePlayerEffect.ActivePlayerEffect] -> [Keyword.Type.Keyword]
-spellKeywordsOf spent = do
-  row <- spent
-  PlayerEffect.NextSpell _ keywords <- [ActivePlayerEffect.effect row]
+-- CR 611.2f: the keywords the stored rows give `oid` as `pid` casts it, one per
+-- row and keyword, so two Dark Apostles' rows give two cascades. Read whatever
+-- ends the row: a one-shot one is spent beside this (spentByCast), and Yidris,
+-- Maelstrom Wielder's stands for every spell cast that turn. Asked of the state
+-- spentByCast is asked of, for its reasons.
+spellKeywords :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [Keyword.Type.Keyword]
+spellKeywords pid oid gs = do
+  row <- matchingGrants castUse pid oid gs
+  PlayerEffect.SpellsYouCast _ keywords <- [ActivePlayerEffect.effect row]
   keywords
 
 -- CR 611.2a / 601.1a's other half: the rows `pid` would spend by playing `oid`
@@ -6737,12 +6743,17 @@ spentByLandPlay :: PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState
 spentByLandPlay = spentGrants (fmap fst . landPlayFlashGrant)
 
 spentGrants :: (PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
-spentGrants useOf pid oid gs =
-  let spent active =
-        applies pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
-          && Expiry.endsAt gs Expiry.Used (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active)
+spentGrants useOf pid oid gs = filter (\active -> Expiry.endsAt gs Expiry.Used (ActivePlayerEffect.source active) (ActivePlayerEffect.expiry active)) (matchingGrants useOf pid oid gs)
+
+-- The stored rows applying to `pid` whose criterion on this axis matches `oid`,
+-- one-shot or not.
+matchingGrants :: (PlayerEffect.PlayerEffect -> Maybe (Filter.Type.Filter Keyword.Type.Keyword)) -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> [ActivePlayerEffect.ActivePlayerEffect]
+matchingGrants useOf pid oid gs =
+  let matching active =
+        standing gs active
+          && applies pid (ActivePlayerEffect.controller active) gs (ActivePlayerEffect.scope active)
           && maybe False (\criterion -> matchesObjectFor pid (storedSource active) criterion oid gs) (useOf (ActivePlayerEffect.effect active))
-   in filter spent (StoredEffects.playerEffects (GameState.stored gs))
+   in filter matching (StoredEffects.playerEffects (GameState.stored gs))
 
 -- CR 701.46a / 609.4: does `oid`, adapting for `pid`, adapt as though it had no
 -- +1\/+1 counters on it, and which one-shot rows does that adapt use up? Every
@@ -6804,7 +6815,7 @@ overPlayerRefs f effect = case effect of
   PlayerEffect.LoyaltyGrant _ -> pure effect
   PlayerEffect.MayTapForMana _ -> pure effect
   PlayerEffect.CantBeCountered _ -> pure effect
-  PlayerEffect.NextSpell _ _ -> pure effect
+  PlayerEffect.SpellsYouCast _ _ -> pure effect
   PlayerEffect.AdaptIgnoringCounters _ -> pure effect
   PlayerEffect.RestrictTargeting _ -> pure effect
   PlayerEffect.TargetPastHexproof _ -> pure effect
@@ -6919,7 +6930,7 @@ overDamagePatterns f effect = case effect of
   PlayerEffect.LoyaltyGrant _ -> pure effect
   PlayerEffect.MayTapForMana _ -> pure effect
   PlayerEffect.CantBeCountered _ -> pure effect
-  PlayerEffect.NextSpell _ _ -> pure effect
+  PlayerEffect.SpellsYouCast _ _ -> pure effect
   PlayerEffect.AdaptIgnoringCounters _ -> pure effect
   PlayerEffect.RestrictTargeting _ -> pure effect
   PlayerEffect.TargetPastHexproof _ -> pure effect

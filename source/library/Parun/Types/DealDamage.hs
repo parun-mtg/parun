@@ -121,7 +121,9 @@ data DealDamage = MkDealDamage
     damaged :: Maybe SlotName.SlotName,
     -- | Where to record how much of `tally`'s settled damage was EXCESS (CR
     -- 120.10), summed over the instruction's own recipients: Goblin Negotiation's
-    -- "excess damage dealt to that creature this way".
+    -- "excess damage dealt to that creature this way". Beside `excess`, how much
+    -- was sent there instead, before prevention (CR 120.4a): Megatron,
+    -- Destructive Force's "if excess damage would be dealt to that creature".
     excessTally :: Maybe SlotName.SlotName,
     -- | CR 615.12: "the damage can't be prevented", said of THIS instruction's
     -- damage (Volcano Hellion), so each event it deals carries

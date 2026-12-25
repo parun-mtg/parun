@@ -9,6 +9,7 @@ import qualified Parun.Codec.Condition as Condition
 import qualified Parun.Codec.ExileLink as ExileLink
 import qualified Parun.Codec.Keyword as Keyword
 import qualified Parun.Codec.KeywordInstance as KeywordInstance
+import qualified Parun.Codec.Mana as Mana
 import qualified Parun.Codec.ObjectId as ObjectId
 import qualified Parun.Codec.ObjectSnapshot as ObjectSnapshot
 import qualified Parun.Codec.PlayerId as PlayerId
@@ -17,6 +18,7 @@ import qualified Parun.Codec.Zone as Zone
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.SpellWasCast as SpellWasCast
 
 -- | A bare object keyed by the record's field names, replacing the positional
@@ -38,3 +40,5 @@ codec =
       <*> Fields.defaulted "exiledWith" Nothing (Common.maybe ExileLink.codec) SpellWasCast.exiledWith
       <*> Fields.defaulted "targets" [] (Common.list ObjectSnapshot.codec) SpellWasCast.targets
       <*> Fields.defaulted "permission" Nothing (Common.maybe ObjectId.codec) SpellWasCast.permission
+      <*> Fields.defaulted "manaSpent" (Mana.MkMana []) Mana.codec SpellWasCast.manaSpent
+      <*> Fields.defaulted "faceDown" False Common.boolean SpellWasCast.faceDown

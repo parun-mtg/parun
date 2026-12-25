@@ -45,6 +45,7 @@ import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Parity as Parity
@@ -159,11 +160,12 @@ encode p answer = case p of
     CounterKindFor.AnotherOn _ -> Response.ChoseAnotherCounter answer
     CounterKindFor.AnotherOnPlayer _ -> Response.ChoseAnotherPlayerCounter answer
     CounterKindFor.PlacedOn _ -> Response.ChosePlacedCounter answer
+    CounterKindFor.CopiedBy _ -> Response.ChoseCopiedCounter answer
   Prompt.ChooseMovedCounters {} -> Response.ChoseMovedCounters answer
   Prompt.ChooseStoredRerolls {} -> Response.ChoseStoredRerolls answer
   Prompt.ChooseMovedCountersAtLeastOne {} -> Response.ChoseMovedCountersAtLeastOne answer
   Prompt.ChooseDistributedMovedCounters _ _ _ spread _ _ -> Response.ChoseDistributedMovedCounters spread answer
-  Prompt.ChooseMovedCounterOrNone {} -> Response.ChoseMovedCounterOrNone answer
+  Prompt.ChooseCounterOrNone _ _ off _ _ -> maybe Response.ChosePlacedCounterOrNone (const Response.ChoseMovedCounterOrNone) off answer
   Prompt.ChooseCardInGraveyard {} -> Response.ChoseCardInGraveyard answer
   Prompt.ChooseCardInHand {} -> Response.ChoseCardInHand answer
   Prompt.ChooseCardFromAmong {} -> Response.ChoseCardFromAmong answer
@@ -479,6 +481,7 @@ decode p response = case p of
     (CounterKindFor.AnotherOn _, Response.ChoseAnotherCounter kind) -> Just kind
     (CounterKindFor.AnotherOnPlayer _, Response.ChoseAnotherPlayerCounter kind) -> Just kind
     (CounterKindFor.PlacedOn _, Response.ChosePlacedCounter kind) -> Just kind
+    (CounterKindFor.CopiedBy _, Response.ChoseCopiedCounter kind) -> Just kind
     _ -> Nothing
   Prompt.ChooseMovedCounters {} -> case response of
     Response.ChoseMovedCounters counters -> Just counters
@@ -492,8 +495,9 @@ decode p response = case p of
   Prompt.ChooseDistributedMovedCounters _ _ _ spread _ _ -> case response of
     Response.ChoseDistributedMovedCounters recorded counters | recorded == spread -> Just counters
     _ -> Nothing
-  Prompt.ChooseMovedCounterOrNone {} -> case response of
-    Response.ChoseMovedCounterOrNone kind -> Just kind
+  Prompt.ChooseCounterOrNone _ _ off _ _ -> case (off, response) of
+    (Just _, Response.ChoseMovedCounterOrNone kind) -> Just kind
+    (Nothing, Response.ChosePlacedCounterOrNone kind) -> Just kind
     _ -> Nothing
   Prompt.ChooseCardInGraveyard {} -> case response of
     Response.ChoseCardInGraveyard oid -> Just oid
@@ -1109,7 +1113,7 @@ defaultAnswer p = case p of
   -- CR 122.5 once more: "up to one" includes none, and ChooseMovedCounters'
   -- reason for declining is this prompt's too -- a default that took a counter
   -- off the first object would rewrite a board rather than leave it alone.
-  Prompt.ChooseMovedCounterOrNone {} -> Nothing
+  Prompt.ChooseCounterOrNone {} -> Nothing
   -- CR 608.2d: the prompt is only raised with two or more matching cards in the
   -- named graveyards, and every one of them is a legal choice.
   Prompt.ChooseCardInGraveyard _ _ _ candidates _ -> NonEmpty.head candidates
@@ -1195,7 +1199,7 @@ defaultAnswer p = case p of
   Prompt.AnnounceTargets _ _ _ offers -> fmap (\(count, rs) -> TargetCount.ceilingOn (Natural.length rs) count) offers
   -- CR 612.2: the swap the engine itself falls back to on an unswappable
   -- answer (Parun.Engine.Resolve.Arms.Damage's ChangeText arm), so the two agree.
-  Prompt.ChooseWordSwap _ _ _ _ families forbidden -> swapDefault families forbidden
+  Prompt.ChooseWordSwap _ _ _ _ families newWord -> swapDefault families newWord
   -- Every zone the card named. Always legal -- "and/or" permits all of them --
   -- and deliberately the MAXIMAL answer rather than a least-eventful one: it is
   -- what parun did before the searcher was asked at all, so a board that does not
@@ -1388,9 +1392,9 @@ defaultAnswer p = case p of
   -- battlefield-and-graveyard union `Parun.Engine.Cost.materialCandidates` offers.
   -- The Bool is ignored because `count` is legal under both readings of it --
   -- exactly the count, and the smallest answer a minimum admits. The prompt
-  -- does not carry ExileMaterials' oneEach, so under it this answer may meet
-  -- too few criteria; the payment is then Unpaid and the action reversed (CR
-  -- 734.1).
+  -- does not carry ExileMaterials' oneEach or sharing, so under either this
+  -- answer may not meet them; the payment is then Unpaid and the action
+  -- reversed (CR 734.1).
   Prompt.ChooseMaterials _ _ _ candidates count _ -> Set.fromList (List.genericTake count candidates)
   -- CR 701.59a: every candidate where the total is a floor,
   -- ChooseForTotalPower's maximal subset and for its reason read over mana
@@ -1563,7 +1567,7 @@ defaultAnswer p = case p of
 
 -- defaultAnswer's swap: TextWord.firstSwap, or, when the card leaves no legal
 -- swap, an identity the engine refuses and so applies nothing for.
-swapDefault :: Set.Set WordFamily.WordFamily -> Set.Set TextWord.Type.TextWord -> (TextWord.Type.TextWord, TextWord.Type.TextWord)
+swapDefault :: Set.Set WordFamily.WordFamily -> NewWord.NewWord -> (TextWord.Type.TextWord, TextWord.Type.TextWord)
 swapDefault families = Maybe.fromMaybe (TextWord.Type.SubtypeWord Subtype.Mountain, TextWord.Type.SubtypeWord Subtype.Mountain) . TextWord.firstSwap families
 
 -- Run a game under a base interpreter, keeping every answer in order.

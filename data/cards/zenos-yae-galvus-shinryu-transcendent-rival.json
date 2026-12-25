@@ -205,10 +205,13 @@
           "condition": {
             "type": "PlayerLosesGame",
             "value": {
-              "type": "NamedBySource",
-              "value": {
-                "type": "Chosen"
-              }
+              "type": "ChosenPlayerOfBound",
+              "value": [
+                "self",
+                {
+                  "type": "ChosenPlayer"
+                }
+              ]
             }
           },
           "modal": {

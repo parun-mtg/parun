@@ -48,6 +48,8 @@ import qualified Parun.Types.CandidateScope as CandidateScope
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.ChoiceReading as ChoiceReading
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
@@ -368,6 +370,10 @@ data View = MkView
     -- narrowing is the point: CR 509.1a and CR 802.4a both keep "that player"
     -- apart from "a planeswalker they control", so this field is CR 508.1b's
     -- player and never CR 508.5's defending player (Parun.Engine.Defender).
+    --
+    -- An attack look-back's member answers whom it was declared attacking,
+    -- `attacking` or not (Parun.Engine.Count.snapshotView, Ramses, Assassin
+    -- Lord).
     attackingPlayer :: Maybe PlayerId.PlayerId,
     -- CR 508.1b: WHICH planeswalker is this candidate attacking, and WHO CONTROLS it? The
     -- same map's value as `attackingPlayer` above, read off its other arm and then
@@ -478,7 +484,7 @@ data View = MkView
     -- | CR 701.15b: is the candidate goaded? Object.goadedBy or PC.goadedBy
     -- non-empty.
     goaded :: Bool,
-    -- CR 121.1, 701.17a: how this candidate left a library earlier this turn.
+    -- CR 121.1, 701.17a, 701.25a: how this candidate left a library earlier this turn.
     -- LAZY for `declaredThisTurn`'s reason -- nothing forces it unless a Filter
     -- contains LeftLibraryThisTurn.
     leftLibraryThisTurn :: Set.Set LibraryDeparture.LibraryDeparture,
@@ -507,7 +513,7 @@ data View = MkView
     -- ActivatedThisTurn.
     activatedThisTurn :: Bool,
     -- CR 603.2 / 608.2i: what this candidate did earlier this turn, as the object
-    -- it is now, read off GameEvent.PermanentActed in the turn's log; LAZY for
+    -- it is now, read off the turn's log (Game.permanentActOf); LAZY for
     -- `declaredThisTurn`'s reason.
     actedThisTurn :: Set.Set PermanentAction.PermanentAction,
     -- CR 400.7 / 608.2i: the zone change earlier this turn that made this
@@ -790,7 +796,8 @@ data View = MkView
     -- this.
     --
     -- False for every candidate with no object behind it: a printed face, a
-    -- player, an event snapshot. Each says so at its own site.
+    -- player, an event snapshot. Each says so at its own site, bar a past cast's,
+    -- which its event answers (Parun.Types.SpellWasCast.faceDown).
     faceDown :: Bool,
     -- | CR 708.12's "the characteristics of that object ignoring any continuous
     -- effects": the view of the CARD REPRESENTING the candidate, built off its
@@ -1649,11 +1656,13 @@ data Context = MkContext
     -- atom that asks (HeldByRecipient) --
     -- Biorhythm's "the number of creatures they control", Stronghold Discipline's "1 life for each creature
     -- they control". Supplied by the caller for defendingPlayer's reason, and by
-    -- two callers: Parun.Engine.Resolve's evaluateForRecipient, which every
+    -- three callers: Parun.Engine.Resolve's evaluateForRecipient, which every
     -- per-player opcode evaluates its amount through, once per recipient with this
-    -- field pointed at each in turn; and Parun.Engine.PlayerEffect.printedRows,
+    -- field pointed at each in turn; Parun.Engine.PlayerEffect.printedRows,
     -- which asks a player static ability's condition once per affected player
-    -- (Ethersworn Canonist's "each player who has cast a nonartifact spell").
+    -- (Ethersworn Canonist's "each player who has cast a nonartifact spell");
+    -- and Parun.Engine.Replacement.matchesDamageSource, the player dealt the
+    -- damage or controlling the permanent dealt it (Bitter Feud).
     -- Parun.Engine.Quantity's Count arm re-points it at the member of a fold
     -- over players whose quantity it is reading (Jace's Archivist).
     --
@@ -1807,7 +1816,8 @@ data Context = MkContext
     -- separate from `slotObjects` because an id
     -- is not a controller until a board has been asked, lazy so that a filter
     -- omitting the atom never forces the projection, and read through CR 608.2h's
-    -- last-known reader so a bound object that has left is still answerable.
+    -- last-known reader so a bound object that has left is still answerable. A
+    -- PLAYER a slot holds is here as themselves (Portal Manipulator).
     --
     -- What keeps a card out of the positions this is empty in is Parun.FilterPositionLintSpec's
     -- "CR 110.2 no card asks ControllerRelatesToBound outside a mode's target slot, an attach destination, a stored class, an effect's object, a clause's if or a resolution's amount",
@@ -2192,7 +2202,7 @@ data Context = MkContext
     --
     -- Vacuously False everywhere else, sourceChosenColors's posture, and fenced by
     -- the same lint's subtype twin.
-    sourceChosenSubtype :: Maybe (NonEmpty.NonEmpty Subtype.Subtype),
+    sourceChosenSubtype :: Maybe (NonEmpty.NonEmpty ChosenSubtype.ChosenSubtype),
     -- CR 205.2a: the card type the SOURCE chose as it entered (CR 614.1c), for
     -- HasChosenCardType. Filled where sourceChosenColors above is, and Nothing
     -- everywhere else, so the atom is vacuously False there.
@@ -2538,7 +2548,7 @@ readsUndefinedChoice :: Context -> Filter.Filter keyword -> Bool
 readsUndefinedChoice context predicate = case predicate of
   Filter.HasChosenName _ -> Map.null (sourceChosenNames context)
   Filter.HasChosenColor _ | Set.null (sourceChosenColors context) -> True
-  Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  Filter.HasChosenSubtype reading -> Foldable.null (foldMap (ChoiceOrdinal.chosenBy reading (const True)) (sourceChosenSubtype context))
   Filter.HasChosenCardType ordinal -> Maybe.isNothing (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   Filter.MeasureParity _ ParityOperand.ChosenParity -> Maybe.isNothing (sourceChosenNumber context)
   Filter.Measures (Measures.MkMeasures _ _ Operand.ChosenNumber) -> Maybe.isNothing (sourceChosenNumber context)
@@ -2800,6 +2810,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Just (\context view -> meets (Sector.sectorsIn (designations view)) (sourceSectors context))
           Trait.CreatureType -> Just (\context view -> meets (creatureTypes view) (sourceCreatureTypes context))
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           -- CR 508.1b: the scenarios named for Kitesail Skirmisher prove it.
@@ -2817,6 +2828,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2847,6 +2859,7 @@ sharesAnchored trait anchor =
           -- on the candidate's side alone, which is enough, since a type outside them
           -- then has nothing to meet.
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2865,6 +2878,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Just (\context view -> maybe False (meets (held view) . held) (evaluatedView context))
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2961,6 +2975,7 @@ sharesAnchored trait anchor =
                 -- CR 202.3, one number a side. The scenarios named for Thought Prison
                 -- prove it.
                 Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
+                Trait.CardTypeSet -> Nothing
                 Trait.Attacked -> Nothing
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
@@ -2974,6 +2989,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2988,6 +3004,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3001,6 +3018,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3016,6 +3034,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3367,7 +3386,7 @@ matches context view predicate = case predicate of
   -- below replaces the atom before either of CR 115's moments judges the slot; a
   -- COUNT is matched unbaked, so the atom reads the Context's slotPlayers there --
   -- Mana Cache's "for each untapped land that player controls" (data/scenarios/mana/cr-122-1-at-bob-s-end-step-the-cache-gets-a-counter-per-untapped-land-bob.json) --
-  -- and so is an AbilityActivated trigger's Filter, its activator bound (Avalanche of Sector 7). False unless the slot names exactly one player, bakeBound's
+  -- and so is an AbilityActivated trigger's Filter, its activator bound (Avalanche of Sector 7), and a counter trigger's holder Filter, the putter bound (Bold Plagiarist). False unless the slot names exactly one player, bakeBound's
   -- own posture and the vacuous one every player-referencing atom takes.
   Filter.HeldByBound holder slot -> case fmap Set.toList (Map.lookup slot (slotPlayers context)) of
     Just [pid] -> heldBy holder view == Just pid
@@ -3380,7 +3399,8 @@ matches context view predicate = case predicate of
   -- effect has got rather than about the candidate. False unless both are
   -- readable, ControlledByRole's posture: a candidate with no such player has
   -- nothing to compare, and no recipient at all is every position but a
-  -- per-recipient effect's quantity and a fold over players' member quantity.
+  -- per-recipient effect's quantity, a fold over players' member quantity and a
+  -- damage pattern's source.
   Filter.HeldByRecipient holder -> case (heldBy holder view, recipient context) of
     (Just c, Just r) -> c == r
     _ -> False
@@ -3535,7 +3555,9 @@ matches context view predicate = case predicate of
   -- wearing is what CR 607.2d's link is compared against. A source that has
   -- chosen none matches nothing, so "isn't of the chosen type" spares nothing
   -- (docs/decisions/a-lent-callous-oppressor-ability-spares-no-creature-type.md).
-  Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context))
+  -- CandidateOwner reads only what the candidate's owner chose, HasChosenName's
+  -- reading above.
+  Filter.HasChosenSubtype reading -> Foldable.any (\x -> Set.member x (subtypes view)) (foldMap (ChoiceOrdinal.chosenBy reading (\pid -> owner view == Just pid)) (sourceChosenSubtype context))
   -- CR 205.2a, HasChosenSubtype's arm one characteristic over.
   Filter.HasChosenCardType ordinal -> maybe False (\x -> Set.member x (cardTypes view)) (ChoiceOrdinal.chosenAt ordinal =<< sourceChosenCardType context)
   -- CR 607.2d by identity: what the source chose names an object, not a quality.
@@ -3679,7 +3701,7 @@ matches context view predicate = case predicate of
   -- Unprinted: an Among relation, a baked resolution's players, which admits
   -- nobody. Parun.FilterPositionLintSpec's "CR 303.4b no card asks
   -- IsAttackingPlayer or HeldBy of a player the filter cannot read" rejects it,
-  -- and an InSlot one where no resolution fills the slots.
+  -- and an InSlot one where no resolution or trigger fills the slots.
   Filter.IsAttackingPlayer rel -> case (attackingPlayer view, rel) of
     (Nothing, _) -> False
     (Just a, ControllerRelation.Related relation) -> maybe False (\p -> relationHolds context relation p a) (perspective context)
@@ -4303,12 +4325,13 @@ bakeRelations related predicate = case predicate of
 -- and its reason for not entering a keyword.
 --
 -- Unprinted: an anchored HasChosenColor in a stored class, which no Filter atom
--- could bake it to, or a HasChosenCardType there; each is left reading the
--- source.
+-- could bake it to, a HasChosenCardType there, or a HasChosenSubtype
+-- CandidateOwner; each is left reading the source.
 bakeChosen :: Context -> Filter.Filter Keyword.Type.Keyword -> Filter.Filter Keyword.Type.Keyword
 bakeChosen context predicate = case predicate of
   Filter.HasChosenColor Nothing -> Filter.Or (fmap Filter.HasColor (Set.toList (sourceChosenColors context)))
-  Filter.HasChosenSubtype reading -> Filter.Or (fmap Filter.HasSubtype (foldMap (ChoiceOrdinal.chosenBy reading) (sourceChosenSubtype context)))
+  Filter.HasChosenSubtype ChoiceReading.CandidateOwner -> predicate
+  Filter.HasChosenSubtype reading -> Filter.Or (fmap Filter.HasSubtype (foldMap (ChoiceOrdinal.chosenBy reading (const False)) (sourceChosenSubtype context)))
   _ -> Identity.runIdentity (Children.filterChildren (Children.descending (Identity.Identity . bakeChosen context)) predicate)
 
 -- CR 601.2h / 609.7b: every Shares Color SpentMana named outright as the
@@ -4832,6 +4855,7 @@ readsSourceValues predicate = case predicate of
       Trait.Sector -> False
       Trait.CreatureType -> False
       Trait.CardType _ -> False
+      Trait.CardTypeSet -> False
       Trait.LandType -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
@@ -5196,6 +5220,7 @@ traitValues trait view = case trait of
   Trait.CreatureType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isCreatureType (subtypes view))
   Trait.LandType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isLandType (subtypes view))
   Trait.CardType among -> Set.map DifferingValue.MkCardType (cardTypesAmong among view)
+  Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
 

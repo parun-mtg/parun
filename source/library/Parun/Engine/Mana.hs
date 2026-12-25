@@ -25,6 +25,7 @@ import qualified Parun.Engine.Claim as Claim
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.CostAmount as CostAmount.Engine
 import qualified Parun.Engine.Count as Count
+import qualified Parun.Engine.CounterRestriction as CounterRestriction
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Entry as Entry
 import qualified Parun.Engine.Event.Leave as Leave
@@ -653,8 +654,8 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
           | Foldable.any (Foldable.any (Set.member Binding.removedCounters . QuantitySlot.slots . ManaAddition.count) . Maybe.mapMaybe ManaAbility.manaProduced . Foldable.toList . Clause.effects . fst) (ManaOption.steps option) ->
               let context = Projection.sourceContext gs (Just pid) oid
                   carried candidate = case which of
-                    WhichCounters.OfKind kind -> Map.findWithDefault 0 kind (foldMap Object.counters (Game.lookupObject candidate gs))
-                    WhichCounters.OfAnyKind -> Foldable.sum (foldMap Object.counters (Game.lookupObject candidate gs))
+                    WhichCounters.OfKind kind -> Map.findWithDefault 0 kind (CounterRestriction.removable gs candidate)
+                    WhichCounters.OfAnyKind -> Foldable.sum (CounterRestriction.removable gs candidate)
                   carriers = fmap carried (filter (maybe False (\view -> Filter.matches context view criterion) . Projection.fullView gs) (Game.permanentsAnd partner gs))
                in Just $ case spread of
                     CounterSpread.FromAmongAtLeast -> [floor_ .. Foldable.sum carriers]
@@ -679,8 +680,9 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
             Monad.guard (ChoosePlayer.chooser choice == PlayerRef.Relative PlayerRelation.You && ChoosePlayer.perspective choice == PlayerRef.Relative PlayerRelation.You)
             Monad.guard
               ( Foldable.elem pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just oid) (Just pid) (Just pid) gs (ChoosePlayer.scope choice)))
-                  -- The resolving arm's CR 608.2d cut (Resolve.Arms.Damage.choosePlayer).
-                  && (not (ChoosePlayer.attaching choice) || Attach.canHostPlayer oid pid gs)
+                  -- The resolving arm's CR 608.2d cuts (Resolve.Arms.Damage.choosePlayer).
+                  && Foldable.all (\who -> Count.playerMatches (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs who pid) (ChoosePlayer.who choice)
+                  && Foldable.all (\slot -> slot == Binding.triggerSource && Attach.canHostPlayer oid pid gs) (ChoosePlayer.attaching choice)
               )
             pure (ChoosePlayer.slot choice, Set.singleton pid)
       options = Production.manaOptionsReading (Just pid) Production.Activating readings pcs oid gs
@@ -869,7 +871,7 @@ triggerAdds pid gs pending = case PendingTrigger.source pending of
                 ManaUnit.retention = ManaAddition.retention addition,
                 ManaUnit.restrictions = Set.fromList (Maybe.maybeToList (ManaAddition.restriction addition)),
                 ManaUnit.rider = ManaAddition.rider addition,
-                ManaUnit.spendTrigger = Production.spendTriggerOf (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
+                ManaUnit.spendTrigger = Production.spendTriggerOf Nothing bound (TriggeredAbility.name (PendingTrigger.ability pending)) controller source gs =<< ManaAddition.whenSpent addition,
                 ManaUnit.sourceChoices = Production.sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionOf source gs) source gs,
                 ManaUnit.sourceLastExiled = Production.lastExiledWith (ManaAddition.restriction addition) Nothing (Game.acquisitionOf source gs) source gs,
                 ManaUnit.producer = Production.producerOf sourceHere source gs,

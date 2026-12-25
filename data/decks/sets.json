@@ -7,6 +7,14 @@
     "name": "Unlimited Edition",
     "releaseDate": "1993-12-01"
   },
+  "2X2": {
+    "name": "Double Masters 2022",
+    "releaseDate": "2022-07-08"
+  },
+  "2XM": {
+    "name": "Double Masters",
+    "releaseDate": "2020-08-07"
+  },
   "3ED": {
     "name": "Revised Edition",
     "releaseDate": "1994-04-11"
@@ -42,6 +50,10 @@
   "9ED": {
     "name": "Ninth Edition",
     "releaseDate": "2005-07-29"
+  },
+  "A25": {
+    "name": "Masters 25",
+    "releaseDate": "2018-03-16"
   },
   "ACR": {
     "name": "Assassin's Creed",
@@ -107,6 +119,10 @@
     "name": "Avacyn Restored",
     "releaseDate": "2012-05-04"
   },
+  "BBD": {
+    "name": "Battlebond",
+    "releaseDate": "2018-06-08"
+  },
   "BCHR": {
     "name": "Chronicles Foreign Black Border",
     "releaseDate": "1995-07-01"
@@ -123,6 +139,10 @@
     "name": "Bloomburrow",
     "releaseDate": "2024-08-02"
   },
+  "BLC": {
+    "name": "Bloomburrow Commander",
+    "releaseDate": "2024-08-02"
+  },
   "BNG": {
     "name": "Born of the Gods",
     "releaseDate": "2014-02-07"
@@ -131,9 +151,17 @@
     "name": "Betrayers of Kamigawa",
     "releaseDate": "2005-02-04"
   },
+  "BOT": {
+    "name": "Transformers",
+    "releaseDate": "2022-11-18"
+  },
   "BRB": {
     "name": "Battle Royale Box Set",
     "releaseDate": "1999-11-12"
+  },
+  "BRC": {
+    "name": "The Brothers' War Commander",
+    "releaseDate": "2022-11-18"
   },
   "BRO": {
     "name": "The Brothers' War",
@@ -146,6 +174,26 @@
   "BTD": {
     "name": "Beatdown Box Set",
     "releaseDate": "2000-10-01"
+  },
+  "C15": {
+    "name": "Commander 2015",
+    "releaseDate": "2015-11-13"
+  },
+  "C17": {
+    "name": "Commander 2017",
+    "releaseDate": "2017-08-25"
+  },
+  "C18": {
+    "name": "Commander 2018",
+    "releaseDate": "2018-08-10"
+  },
+  "C19": {
+    "name": "Commander 2019",
+    "releaseDate": "2019-08-23"
+  },
+  "C21": {
+    "name": "Commander 2021",
+    "releaseDate": "2021-04-23"
   },
   "CC1": {
     "name": "Commander Collection: Green",
@@ -166,6 +214,22 @@
   "CLB": {
     "name": "Commander Legends: Battle for Baldur's Gate",
     "releaseDate": "2022-06-10"
+  },
+  "CLU": {
+    "name": "Ravnica: Clue Edition",
+    "releaseDate": "2024-02-23"
+  },
+  "CM1": {
+    "name": "Commander's Arsenal",
+    "releaseDate": "2012-11-02"
+  },
+  "CMA": {
+    "name": "Commander Anthology",
+    "releaseDate": "2017-06-09"
+  },
+  "CMD": {
+    "name": "Commander 2011",
+    "releaseDate": "2011-06-17"
   },
   "CMM": {
     "name": "Commander Masters",
@@ -327,9 +391,17 @@
     "name": "From the Vault: Dragons",
     "releaseDate": "2008-08-29"
   },
+  "DRC": {
+    "name": "Aetherdrift Commander",
+    "releaseDate": "2025-02-14"
+  },
   "DRK": {
     "name": "The Dark",
     "releaseDate": "1994-08-01"
+  },
+  "DSC": {
+    "name": "Duskmourn: House of Horror Commander",
+    "releaseDate": "2024-09-27"
   },
   "DSK": {
     "name": "Duskmourn: House of Horror",
@@ -379,6 +451,10 @@
     "name": "Throne of Eldraine",
     "releaseDate": "2019-10-04"
   },
+  "EMA": {
+    "name": "Eternal Masters",
+    "releaseDate": "2016-06-10"
+  },
   "EMN": {
     "name": "Eldritch Moon",
     "releaseDate": "2016-07-22"
@@ -410,6 +486,10 @@
   "EXP": {
     "name": "Zendikar Expeditions",
     "releaseDate": "2015-10-02"
+  },
+  "FCA": {
+    "name": "Final Fantasy: Through the Ages",
+    "releaseDate": "2025-06-13"
   },
   "FDC": {
     "name": "Foundations Commander",
@@ -451,6 +531,10 @@
     "name": "2017 Gift Pack",
     "releaseDate": "2017-10-20"
   },
+  "G18": {
+    "name": "M19 Gift Pack",
+    "releaseDate": "2018-11-16"
+  },
   "GK1": {
     "name": "GRN Guild Kit",
     "releaseDate": "2018-11-02"
@@ -463,6 +547,14 @@
     "name": "Game Night 2019",
     "releaseDate": "2019-11-15"
   },
+  "GN3": {
+    "name": "Game Night: Free-for-All",
+    "releaseDate": "2022-10-14"
+  },
+  "GNT": {
+    "name": "Game Night",
+    "releaseDate": "2018-11-16"
+  },
   "GPT": {
     "name": "Guildpact",
     "releaseDate": "2006-02-03"
@@ -470,6 +562,10 @@
   "GRN": {
     "name": "Guilds of Ravnica",
     "releaseDate": "2018-10-05"
+  },
+  "GS1": {
+    "name": "Global Series Jiang Yanggu & Mu Yanling",
+    "releaseDate": "2018-06-22"
   },
   "GTC": {
     "name": "Gatecrash",
@@ -535,6 +631,14 @@
     "name": "Ikoria: Lair of Behemoths",
     "releaseDate": "2020-04-24"
   },
+  "IMA": {
+    "name": "Iconic Masters",
+    "releaseDate": "2017-11-17"
+  },
+  "INR": {
+    "name": "Innistrad Remastered",
+    "releaseDate": "2025-01-24"
+  },
   "INV": {
     "name": "Invasion",
     "releaseDate": "2000-10-02"
@@ -547,6 +651,14 @@
     "name": "Introductory Two-Player Set",
     "releaseDate": "1996-12-31"
   },
+  "J22": {
+    "name": "Jumpstart 2022",
+    "releaseDate": "2022-12-02"
+  },
+  "J25": {
+    "name": "Foundations Jumpstart",
+    "releaseDate": "2024-11-15"
+  },
   "JOU": {
     "name": "Journey into Nyx",
     "releaseDate": "2014-05-02"
@@ -558,6 +670,10 @@
   "JVC": {
     "name": "Duel Decks Anthology: Jace vs. Chandra",
     "releaseDate": "2014-12-05"
+  },
+  "KHC": {
+    "name": "Kaldheim Commander",
+    "releaseDate": "2021-02-05"
   },
   "KHM": {
     "name": "Kaldheim",
@@ -574,6 +690,10 @@
   "KTK": {
     "name": "Khans of Tarkir",
     "releaseDate": "2014-09-26"
+  },
+  "LCC": {
+    "name": "The Lost Caverns of Ixalan Commander",
+    "releaseDate": "2023-11-17"
   },
   "LCI": {
     "name": "The Lost Caverns of Ixalan",
@@ -635,6 +755,10 @@
     "name": "Core Set 2021",
     "releaseDate": "2020-07-03"
   },
+  "MAR": {
+    "name": "Marvel Universe",
+    "releaseDate": "2025-09-26"
+  },
   "MAT": {
     "name": "March of the Machine: The Aftermath",
     "releaseDate": "2023-05-12"
@@ -662,6 +786,10 @@
   "ME4": {
     "name": "Masters Edition IV",
     "releaseDate": "2011-01-10"
+  },
+  "MED": {
+    "name": "Mythic Edition",
+    "releaseDate": "2018-10-05"
   },
   "MGB": {
     "name": "Multiverse Gift Box",
@@ -707,6 +835,10 @@
     "name": "Mercadian Masques",
     "releaseDate": "1999-10-04"
   },
+  "MOC": {
+    "name": "March of the Machine Commander",
+    "releaseDate": "2023-04-21"
+  },
   "MOM": {
     "name": "March of the Machine",
     "releaseDate": "2023-04-21"
@@ -719,6 +851,10 @@
     "name": "Amonkhet Invocations",
     "releaseDate": "2017-04-28"
   },
+  "MPS": {
+    "name": "Kaladesh Inventions",
+    "releaseDate": "2016-09-30"
+  },
   "MRD": {
     "name": "Mirrodin",
     "releaseDate": "2003-10-02"
@@ -730,6 +866,14 @@
   "MSH": {
     "name": "Marvel Super Heroes",
     "releaseDate": "2026-06-26"
+  },
+  "MUL": {
+    "name": "Multiverse Legends",
+    "releaseDate": "2023-04-21"
+  },
+  "NEC": {
+    "name": "Neon Dynasty Commander",
+    "releaseDate": "2022-02-18"
   },
   "NEM": {
     "name": "Nemesis",
@@ -767,6 +911,10 @@
     "name": "Through the Omenpaths",
     "releaseDate": "2025-09-23"
   },
+  "ONC": {
+    "name": "Phyrexia: All Will Be One Commander",
+    "releaseDate": "2023-02-10"
+  },
   "ONE": {
     "name": "Phyrexia: All Will Be One",
     "releaseDate": "2023-02-10"
@@ -786,6 +934,10 @@
   "ORI": {
     "name": "Magic Origins",
     "releaseDate": "2015-07-17"
+  },
+  "OTC": {
+    "name": "Outlaws of Thunder Junction Commander",
+    "releaseDate": "2024-04-19"
   },
   "OTJ": {
     "name": "Outlaws of Thunder Junction",
@@ -871,6 +1023,10 @@
     "name": "Vanguard Series",
     "releaseDate": "1997-05-01"
   },
+  "PZA": {
+    "name": "Teenage Mutant Ninja Turtles Source Material",
+    "releaseDate": "2026-03-06"
+  },
   "Q01": {
     "name": "Challenger Decks 2018",
     "releaseDate": "2018-04-06"
@@ -935,6 +1091,10 @@
     "name": "Return to Ravnica",
     "releaseDate": "2012-10-05"
   },
+  "RVR": {
+    "name": "Ravnica Remastered",
+    "releaseDate": "2024-01-12"
+  },
   "S00": {
     "name": "Starter 2000",
     "releaseDate": "2000-04-01"
@@ -942,6 +1102,10 @@
   "S99": {
     "name": "Starter 1999",
     "releaseDate": "1999-07-01"
+  },
+  "SCD": {
+    "name": "Starter Commander Decks",
+    "releaseDate": "2022-12-02"
   },
   "SCG": {
     "name": "Scourge",
@@ -963,13 +1127,29 @@
     "name": "Shadows of the Past",
     "releaseDate": "2023-03-21"
   },
+  "SLC": {
+    "name": "Secret Lair Countdown",
+    "releaseDate": "2022-11-01"
+  },
   "SLU": {
     "name": "Secret Lair: Ultimate Edition",
     "releaseDate": "2020-05-29"
   },
+  "SLX": {
+    "name": "Universes Within",
+    "releaseDate": "2022-03-03"
+  },
+  "SLZ": {
+    "name": "The Zeta Set",
+    "releaseDate": "2026-09-02"
+  },
   "SNC": {
     "name": "Streets of New Capenna",
     "releaseDate": "2022-04-29"
+  },
+  "SOA": {
+    "name": "Secrets of Strixhaven Mystical Archive",
+    "releaseDate": "2026-04-24"
   },
   "SOC": {
     "name": "Secrets of Strixhaven Commander",
@@ -995,6 +1175,10 @@
     "name": "Marvel's Spider-Man Eternal",
     "releaseDate": "2025-09-26"
   },
+  "SPG": {
+    "name": "Special Guests",
+    "releaseDate": "2023-11-17"
+  },
   "SPM": {
     "name": "Marvel's Spider-Man",
     "releaseDate": "2025-09-26"
@@ -1002,6 +1186,10 @@
   "SS1": {
     "name": "Signature Spellbook: Jace",
     "releaseDate": "2018-06-15"
+  },
+  "SS2": {
+    "name": "Signature Spellbook: Gideon",
+    "releaseDate": "2019-06-28"
   },
   "SS3": {
     "name": "Signature Spellbook: Chandra",
@@ -1026,6 +1214,10 @@
   "TD2": {
     "name": "Duel Decks: Mirrodin Pure vs. New Phyrexia",
     "releaseDate": "2011-05-14"
+  },
+  "TDC": {
+    "name": "Tarkir: Dragonstorm Commander",
+    "releaseDate": "2025-04-11"
   },
   "TDM": {
     "name": "Tarkir: Dragonstorm",
@@ -1083,6 +1275,10 @@
     "name": "Time Spiral",
     "releaseDate": "2006-10-06"
   },
+  "TSR": {
+    "name": "Time Spiral Remastered",
+    "releaseDate": "2021-03-19"
+  },
   "UDS": {
     "name": "Urza's Destiny",
     "releaseDate": "1999-06-07"
@@ -1123,6 +1319,10 @@
     "name": "From the Vault: Annihilation",
     "releaseDate": "2014-08-22"
   },
+  "V15": {
+    "name": "From the Vault: Angels",
+    "releaseDate": "2015-08-21"
+  },
   "V16": {
     "name": "From the Vault: Lore",
     "releaseDate": "2016-08-19"
@@ -1134,6 +1334,10 @@
   "VIS": {
     "name": "Visions",
     "releaseDate": "1997-02-03"
+  },
+  "VOC": {
+    "name": "Crimson Vow Commander",
+    "releaseDate": "2021-11-19"
   },
   "VOW": {
     "name": "Innistrad: Crimson Vow",
@@ -1187,8 +1391,16 @@
     "name": "Doctor Who",
     "releaseDate": "2023-10-13"
   },
+  "WOC": {
+    "name": "Wilds of Eldraine Commander",
+    "releaseDate": "2023-09-08"
+  },
   "WOE": {
     "name": "Wilds of Eldraine",
+    "releaseDate": "2023-09-08"
+  },
+  "WOT": {
+    "name": "Wilds of Eldraine: Enchanting Tales",
     "releaseDate": "2023-09-08"
   },
   "WTH": {
@@ -1206,6 +1418,10 @@
   "ZEN": {
     "name": "Zendikar",
     "releaseDate": "2009-10-02"
+  },
+  "ZNC": {
+    "name": "Zendikar Rising Commander",
+    "releaseDate": "2020-09-25"
   },
   "ZNE": {
     "name": "Zendikar Rising Expeditions",

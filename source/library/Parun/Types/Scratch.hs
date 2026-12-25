@@ -61,9 +61,9 @@ data Scratch = MkScratch
     -- in its cost takes as its cause (Parun.Engine.Game.gainOrDrawCause). Nothing
     -- outside such a payment.
     payingFor :: !(Maybe Cause.Cause),
-    -- | CR 701.8a / 701.21a: the permanent whose destruction or sacrifice is
-    -- moving it, and which of the two (Parun.Engine.Event.Core.removing), which
-    -- Moved.removal records. Nothing outside one.
+    -- | CR 701.8a / 701.21a / 701.25a: the object a destruction, sacrifice or
+    -- surveil is moving, and which of them (Parun.Engine.Event.Core.removing),
+    -- which Moved.removal records. Nothing outside one.
     removing :: !(Maybe (ObjectId.ObjectId, Removal.Removal)),
     -- | CR 616.1 and Lich's Mirror's ruling: the objects a state-based action
     -- check moves, keyed to the source of the replacement whose effects run in
@@ -118,9 +118,9 @@ data Scratch = MkScratch
     -- at or past it changed zones during the batch's entry. Nothing at every
     -- priority window.
     enteringSince :: !(Maybe ObjectId.ObjectId),
-    -- | CR 616.1 / 608.2f: inside Parun.Engine.Event.Create.enteringAtOnce, the token
-    -- lots each creation of the action has minted and not yet entered, in
-    -- creation order. Nothing outside one, and at every priority window.
+    -- | CR 616.1 / 608.2f: inside Parun.Engine.Event.Create.enteringAtOnce, the lots
+    -- of tokens or conjured cards each creation of the action has minted and not
+    -- yet entered, in creation order. Nothing outside one, and at every priority window.
     deferredLots :: !(Maybe (Seq.Seq DeferredLot.DeferredLot)),
     -- | CR 614.3: the one-use floating replacements applied in the
     -- Event.arrivingTogether scope or damage batch under way, held standing

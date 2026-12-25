@@ -15,6 +15,10 @@
 - **Consequence**: The helper's expend is still no cast of theirs, so Veyran,
   Voice of Duality doubles it for nobody but the spell's controller
   (a-crime-or-an-expend-is-the-cast-making-it.md).
+- **Consequence**: "When you spend this mana to cast a spell" (Sunken Palace)
+  is met for the helper, whose copy of the caster's spell it is.
 - **Site**: `Parun.Engine.Cast.castProposed`, proved by the scenario
-  cost/cr-700-14-mana-bob-pays-through-assist-is-bob-s-own-expend.
+  cost/cr-700-14-mana-bob-pays-through-assist-is-bob-s-own-expend, and
+  `Parun.Engine.Cost.armSpentOnSpell`, proved by the scenario
+  sunken-palace/copies-the-spell-its-controller-helps-pay-for.
 - **Issue**: #14579.

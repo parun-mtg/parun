@@ -27,6 +27,8 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.LandedThrow as LandedThrow
 import qualified Parun.Types.OptionalDecision as OptionalDecision
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
@@ -136,6 +138,13 @@ flipSettled reflip flipper stated flips = do
   pure $ do
     landed <- traverse (traverse (traverse (\(coins, call) -> fmap ((,) call) (Monad.replicateM (Natural.toIntSaturating coins) (Game.ask Prompt.FlipCoin))))) called
     pure (landedCoins reflip flipper stated landed)
+
+-- | CR 705.1: the one PlayerAction.FlipCoin of the coins these events record,
+-- all flipped at once by one player; Nothing where no coin was flipped.
+flipAct :: [GameEvent.GameEvent] -> Maybe GameEvent.GameEvent
+flipAct events = Maybe.listToMaybe $ do
+  GameEvent.CoinFlipped flipped <- events
+  pure (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.FlipCoin (CoinFlipped.flipper flipped)))
 
 -- | CR 705.2's call. The decider is read as the call is made, so CR 724.1's
 -- control is read then.

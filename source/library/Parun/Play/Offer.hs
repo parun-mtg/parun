@@ -67,6 +67,7 @@ import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ManaType as ManaType
 import qualified Parun.Types.ManaUnit as ManaUnit
 import qualified Parun.Types.Naming as Naming
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.ObjectView as ObjectView
 import qualified Parun.Types.PhyrexianPayment as PhyrexianPayment
@@ -790,24 +791,28 @@ encoded :: Codec.Codec a -> a -> R.Reply
 encoded codec = Either.fromRight R.Null . Codec.Reply.fromValue . Codec.encode codec
 
 -- | A ChooseWordSwap offer's words (CR 612.2): those the change may replace,
--- and those it may replace one with, outside the card's forbidden words
--- (Parun.Engine.TextWord.swappable), each as the answer spells it and named.
+-- and those it may replace one with (Parun.Engine.TextWord.swappable), each as
+-- the answer spells it and named.
 wordSwap :: R.Reply -> Maybe ([(R.Reply, Text.Text)], [(R.Reply, Text.Text)])
 wordSwap offer = do
   families <- Protocol.field "families" offer >>= decoded (Common.set Codec.WordFamily.codec)
-  let forbidden = Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec))
-      words' = filter (\w -> Foldable.any (\x -> TextWord.Engine.choosable x w) families) TextWord.Engine.everyWord
+  let words' = filter (\w -> Foldable.any (\x -> TextWord.Engine.choosable x w) families) TextWord.Engine.everyWord
       option w = (encoded Codec.TextWord.codec w, wordName w)
-  pure (fmap option words', fmap option (filter (\x -> Set.notMember x forbidden) words'))
+  pure (fmap option words', fmap option (filter (\to -> Foldable.any (\from -> TextWord.Engine.swappable families (newWordOf offer) (from, to)) words') words'))
 
 -- | Whether a ChooseWordSwap offer lets this pair stand (CR 612.2): both words
--- one family's, and the new one not forbidden (Parun.Engine.TextWord.swappable).
+-- one family's, and the new one allowed (Parun.Engine.TextWord.swappable).
 swapAllowed :: R.Reply -> R.Reply -> R.Reply -> Bool
 swapAllowed offer from to = Maybe.fromMaybe False $ do
   families <- Protocol.field "families" offer >>= decoded (Common.set Codec.WordFamily.codec)
-  let forbidden = Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec))
   pair <- (,) <$> decoded Codec.TextWord.codec from <*> decoded Codec.TextWord.codec to
-  pure (TextWord.Engine.swappable families forbidden pair)
+  pure (TextWord.Engine.swappable families (newWordOf offer) pair)
+
+-- What a ChooseWordSwap offer's new word may be (Parun.Scenario.PromptOffer).
+newWordOf :: R.Reply -> NewWord.NewWord
+newWordOf offer = case Protocol.field "newWord" offer >>= decoded Codec.TextWord.codec of
+  Just word -> NewWord.Exactly word
+  Nothing -> NewWord.Another (Maybe.fromMaybe Set.empty (Protocol.field "forbidden" offer >>= decoded (Common.set Codec.TextWord.codec)))
 
 -- | A word a text change swaps, as Oracle text prints it.
 wordName :: TextWord.TextWord -> Text.Text

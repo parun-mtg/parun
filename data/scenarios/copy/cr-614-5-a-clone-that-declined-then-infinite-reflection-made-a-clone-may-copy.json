@@ -1,0 +1,39 @@
+{
+  "description": "CR 614.5 / 707.5 a Clone that declined to copy, made a Clone by Infinite Reflection, may copy again",
+  "note": "Alice's Infinite Reflection enchants a Clone that copied nothing. The Clone she casts applies its own ability first and declines, then Infinite Reflection's, which makes it a copy of the enchanted Clone. The ability it copied is not the one it declined, so it is offered and becomes the Hill Giant: 4/4 under Glorious Anthem. An engine telling the two apart by their text alone leaves a 1/1 Clone.",
+  "board": {
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {"card": "Glorious Anthem"},
+          {"card": "Clone", "label": "first"},
+          {"card": "Infinite Reflection", "attached": "first"},
+          {"card": "Hill Giant", "label": "giant"},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true},
+          {"card": "Island", "ready": true}
+        ],
+        "hand": [
+          {"card": "Clone", "label": "second"}
+        ]
+      },
+      {
+        "name": "bob"
+      }
+    ],
+    "active": "alice",
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Cast": {"object": "$second", "mana": ["Island", "Island#2", "Island#3", "Island#4"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": "Pass"},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Answer": {"prompt": "ChooseReplacement", "with": 1}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": null}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"ChooseCopyTarget": "$giant"}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "Clone#2", "names": ["Hill Giant"]}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"PowerToughness": {"object": "Clone#2", "power": 4, "toughness": 4}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Names": {"object": "$first", "names": ["Clone"]}}}
+  ]
+}

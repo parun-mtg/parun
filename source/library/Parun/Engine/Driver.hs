@@ -114,7 +114,7 @@ subjectOf prompt = case prompt of
   Prompt.LookUpCard {} -> Nothing
   Prompt.ReferenceCards {} -> Nothing
   Prompt.ReferenceNames {} -> Nothing
-  Prompt.ChooseDieResult _ pid _ _ -> Just pid
+  Prompt.ChooseDieResult _ pid _ _ _ -> Just pid
   Prompt.ChooseStoredRerolls _ pid _ _ -> Just pid
   Prompt.Rethrow _ pid _ _ _ -> Just pid
   Prompt.RerollDice _ pid _ _ -> Just pid
@@ -148,7 +148,7 @@ subjectOf prompt = case prompt of
   Prompt.ChooseMovedCounters _ pid _ _ _ -> Just pid
   Prompt.ChooseMovedCountersAtLeastOne _ pid _ _ _ -> Just pid
   Prompt.ChooseDistributedMovedCounters _ pid _ _ _ _ -> Just pid
-  Prompt.ChooseMovedCounterOrNone _ pid _ _ _ -> Just pid
+  Prompt.ChooseCounterOrNone _ pid _ _ _ -> Just pid
   Prompt.ChoosePaidEnergy _ pid _ _ -> Just pid
   Prompt.ChooseNumber _ pid _ _ _ _ _ -> Just pid
   Prompt.ChooseReadAheadChapter _ pid _ _ -> Just pid
@@ -314,7 +314,7 @@ deciderOf prompt = case prompt of
   Prompt.LookUpCard {} -> Nothing
   Prompt.ReferenceCards {} -> Nothing
   Prompt.ReferenceNames {} -> Nothing
-  Prompt.ChooseDieResult decider _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseDieResult decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.FlipCoin {} -> Nothing
   Prompt.CallCoin decider _ -> Just (Decider.unwrap decider)
   Prompt.ChooseCoinResult decider _ _ _ _ -> Just (Decider.unwrap decider)
@@ -356,7 +356,7 @@ deciderOf prompt = case prompt of
   Prompt.ChooseStoredRerolls decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseMovedCountersAtLeastOne decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseDistributedMovedCounters decider _ _ _ _ _ -> Just (Decider.unwrap decider)
-  Prompt.ChooseMovedCounterOrNone decider _ _ _ _ -> Just (Decider.unwrap decider)
+  Prompt.ChooseCounterOrNone decider _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChoosePaidEnergy decider _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseNumber decider _ _ _ _ _ _ -> Just (Decider.unwrap decider)
   Prompt.ChooseReadAheadChapter decider _ _ _ -> Just (Decider.unwrap decider)

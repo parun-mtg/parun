@@ -62,11 +62,13 @@ data PromptKind
   | ChooseEntryCounter
   | ChooseAnotherCounter
   | ChoosePlacedCounter
+  | ChooseCopiedCounter
   | ChooseMovedCounters
   | ChooseStoredRerolls
   | ChooseMovedCountersAtLeastOne
   | ChooseDistributedMovedCounters
   | ChooseMovedCounterOrNone
+  | ChoosePlacedCounterOrNone
   | ChoosePaidEnergy
   | ChooseNumber
   | ChooseReadAheadChapter

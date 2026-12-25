@@ -158,7 +158,9 @@ one that is missing or too old; a missing file is a fetch, not a blocker.
    tracker is closed, file the finish issue, and label it once no other set's
    finish is in flight, since each regenerates `data/legalities.json`. Its PR
    commits the set list as `data/decks/sets/<set>/all.txt` (`1 Name` a line,
-   one per card name; `DecksSpec` proves each resolves), adds the set's code,
+   one per card name, a card that makes a choice as its deck is built
+   carrying it (`1 Cryptic Spires {circled: W U}`); `DecksSpec` proves each
+   resolves), adds the set's code,
    name and release date to `data/decks/sets.json` (`DecksSpec` fails on a set
    directory it does not name), regenerates
    `data/legalities.json` with `parun ingest` (no other unit commits it),

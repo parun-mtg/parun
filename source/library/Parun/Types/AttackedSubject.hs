@@ -16,8 +16,9 @@ data AttackedSubject
     -- Unprinted: a battle among the kinds, or no kind at all.
     -- Parun.Codec.AttackedSubject refuses both.
     Related PlayerRelation.PlayerRelation (Set.Set AttackTargetKind.AttackTargetKind)
-  | -- | CR 303.4b / 607.2d: the player this ability's source names.
-    NamedBySource SourcePlayer.SourcePlayer
+  | -- | CR 303.4b / 607.2d: the player this ability's source names, or their
+    -- planeswalker, the kinds as Related's.
+    NamedBySource SourcePlayer.SourcePlayer (Set.Set AttackTargetKind.AttackTargetKind)
   | -- | CR 508.3b: the ability's own source, a planeswalker or battle.
     Source
   | -- | CR 508.3b / 508.3e: a player this holds for, read as PlayerRef.Candidate.

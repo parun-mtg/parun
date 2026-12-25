@@ -89,6 +89,7 @@ import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganDecision as MulliganDecision
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.NameReading as NameReading
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.ObjectId as ObjectId
@@ -393,7 +394,7 @@ combatReplaySpec s =
         -- One prompt, one Response constructor per CounterKindFor: a move's
         -- answer does not replay into an entry's choice, nor the other way.
         Spec.it s "ChooseCounterKind records and replays each purpose, and rejects the other's answer" $ do
-          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid)]
+          let purposes = [("MovedBetween", CounterKindFor.MovedBetween oid (ObjectId.MkObjectId 9)), ("EnteringWith", CounterKindFor.EnteringWith oid), ("AnotherOn", CounterKindFor.AnotherOn oid), ("PlacedOn", CounterKindFor.PlacedOn oid), ("CopiedBy", CounterKindFor.CopiedBy oid)]
               prompt for = Prompt.ChooseCounterKind decider S.alice for (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])
           Foldable.for_ purposes $ \(name, for) ->
             Foldable.for_ purposes $ \(otherName, other) ->
@@ -630,7 +631,7 @@ combatReplaySpec s =
         -- of either kind replays as itself.
         Spec.it s "the CR 612 swap prompt records and replays both kinds of word" $ do
           let slot = SlotName.MkSlotName (Text.pack "target")
-              prompt = Prompt.ChooseWordSwap decider S.alice oid slot (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) Set.empty
+              prompt = Prompt.ChooseWordSwap decider S.alice oid slot (Set.fromList [WordFamily.Color, WordFamily.BasicLandType]) (NewWord.Another Set.empty)
               lands = (TextWord.SubtypeWord Subtype.Mountain, TextWord.SubtypeWord Subtype.Island)
               colors = (TextWord.ColorWord Color.Black, TextWord.ColorWord Color.Blue)
           Spec.assertEqWith s "land round trip" (Replay.decode prompt (Replay.encode prompt lands)) (Just lands)
@@ -639,12 +640,13 @@ combatReplaySpec s =
         -- swap its card allows, Wall forbidden for the creature types.
         Spec.it s "defaultAnswer answers every CR 612 swap prompt with a legal swap" $ do
           let slot = SlotName.MkSlotName (Text.pack "target")
-              wall = Set.singleton (TextWord.SubtypeWord Subtype.Wall)
-              legal families forbidden = TextWord.Engine.swappable families forbidden (Replay.defaultAnswer (Prompt.ChooseWordSwap decider S.alice oid slot families forbidden))
-          Spec.assertEqWith s "a basic land swap" (legal (Set.singleton WordFamily.BasicLandType) Set.empty) True
+              wall = NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))
+              legal families newWord = TextWord.Engine.swappable families newWord (Replay.defaultAnswer (Prompt.ChooseWordSwap decider S.alice oid slot families newWord))
+          Spec.assertEqWith s "a basic land swap" (legal (Set.singleton WordFamily.BasicLandType) (NewWord.Another Set.empty)) True
           Spec.assertEqWith s "a creature swap to no Wall" (legal (Set.singleton WordFamily.CreatureType) wall) True
-          Spec.assertEqWith s "an enchantment swap" (legal (Set.singleton WordFamily.EnchantmentType) Set.empty) True
-          Spec.assertEqWith s "a colour swap" (legal (Set.singleton WordFamily.Color) Set.empty) True
+          Spec.assertEqWith s "an enchantment swap" (legal (Set.singleton WordFamily.EnchantmentType) (NewWord.Another Set.empty)) True
+          Spec.assertEqWith s "a creature swap to Vampire" (legal (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire))) True
+          Spec.assertEqWith s "a colour swap" (legal (Set.singleton WordFamily.Color) (NewWord.Another Set.empty)) True
         Spec.it s "DeclareMulligan records and replays a MulliganDecision" $ do
           let offer = MulliganOffer.MkMulliganOffer {MulliganOffer.taken = 0, MulliganOffer.bottomCount = 1}
               p = Prompt.DeclareMulligan decider S.alice offer
@@ -1114,7 +1116,7 @@ combatReplaySpec s =
         -- results may compare equal, which is why it is a position and not the
         -- number itself.
         Spec.it s "ChooseDieResult round-trips through the transcript" $ do
-          let p = Prompt.ChooseDieResult decider S.alice (Just oid) ((5, S.alice, [], []) :| [(2, S.alice, [], [])])
+          let p = Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])])
           Spec.assertEqWith s "choosing the second round trips" (Replay.decode p (Replay.encode p 1)) (Just 1)
           Spec.assertEqWith s "choosing the first round trips" (Replay.decode p (Replay.encode p 0)) (Just 0)
         -- Discriminating: fails if ChooseDieResult reuses ChoseDelayedTriggerEvent
@@ -1125,10 +1127,10 @@ combatReplaySpec s =
           Spec.assertEqWith
             s
             "mismatch"
-            (Replay.decode (Prompt.ChooseDieResult decider S.alice (Just oid) ((5, S.alice, [], []) :| [(2, S.alice, [], [])])) (Response.ChoseDelayedTriggerEvent 1))
+            (Replay.decode (Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])])) (Response.ChoseDelayedTriggerEvent 1))
             Nothing
         Spec.it s "a short die-result transcript takes the first die rolled" $
-          Spec.assertEqWith s "the head" (Replay.defaultAnswer (Prompt.ChooseDieResult decider S.alice (Just oid) ((5, S.alice, [], []) :| [(2, S.alice, [], [])]))) 0
+          Spec.assertEqWith s "the head" (Replay.defaultAnswer (Prompt.ChooseDieResult decider S.alice (Just oid) False ((5, S.alice, [], []) :| [(2, S.alice, [], [])]))) 0
         -- The assertion that fails if RollDie reuses Response.ChoseX rather than
         -- getting its own constructor: both carry one Natural, so the types
         -- would not object, and a player's ANNOUNCED X replaying as a die roll
@@ -1856,21 +1858,25 @@ combatReplaySpec s =
         -- CR 122.5 once more, for "up to one": the answer is a kind OR none, so a
         -- transcript has to carry the declining half that a move's ChooseCounterKind
         -- cannot say.
-        Spec.it s "ChooseMovedCounterOrNone round-trips through the transcript" $ do
+        Spec.it s "ChooseCounterOrNone round-trips through the transcript" $ do
           let a = CounterKind.PlusOnePlusOne
               b = CounterKind.Shield
-              p = Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) (a :| [b])
+              p = Prompt.ChooseCounterOrNone decider S.alice (Just oid) (ObjectId.MkObjectId 9) (a :| [b])
           Spec.assertEqWith s "declining round trips" (Replay.decode p (Replay.encode p Nothing)) (Just Nothing)
           -- Discriminating: a decode that ignored the response would answer the
           -- case above whatever was encoded.
           Spec.assertEqWith s "and so does choosing the second" (Replay.decode p (Replay.encode p (Just b))) (Just (Just b))
+          let put = Prompt.ChooseCounterOrNone decider S.alice Nothing oid (a :| [b])
+          Spec.assertEqWith s "a placement's round trips" (Replay.decode put (Replay.encode put (Just b))) (Just (Just b))
+          Spec.assertEqWith s "a move's answer is not a placement's" (Replay.decode put (Replay.encode p (Just b))) Nothing
+          Spec.assertEqWith s "a placement's answer is not a move's" (Replay.decode p (Replay.encode put (Just b))) Nothing
         Spec.it s "a short up-to-one transcript moves nothing" $
           -- CR 122.5: "up to one" includes none, so the quiet answer is always
           -- legal and leaves the board where a short transcript found it.
           Spec.assertEqWith
             s
             "declining"
-            (Replay.defaultAnswer (Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])))
+            (Replay.defaultAnswer (Prompt.ChooseCounterOrNone decider S.alice (Just oid) (ObjectId.MkObjectId 9) (CounterKind.PlusOnePlusOne :| [CounterKind.Shield])))
             Nothing
         -- CR 701.68a: which creature a blighting player put the counters on is a
         -- decision, so it has to survive a transcript like any other.

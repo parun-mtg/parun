@@ -134,6 +134,32 @@
       "turn": 2
     },
     {
+      "do": {
+        "OrderTriggers": [
+          "$baron",
+          "$baron"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $baron",
+            "trigger of $baron",
+            "trigger of $baron"
+          ],
+          "of": "Stack"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
       "do": "Pass",
       "player": "alice",
       "step": "PrecombatMain",
@@ -154,6 +180,20 @@
           "with": [
             "$giant"
           ]
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 2
+    },
+    {
+      "check": {
+        "View": {
+          "is": [
+            "trigger of $baron",
+            "trigger of $baron"
+          ],
+          "of": "Stack"
         }
       },
       "player": "alice",

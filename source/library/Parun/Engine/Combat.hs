@@ -73,6 +73,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -93,6 +94,7 @@ import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.RowSource as RowSource
 import qualified Parun.Types.RuleWaiver as RuleWaiver
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.StoredEffects as StoredEffects
 import qualified Parun.Types.TapCause as TapCause
 import qualified Parun.Types.TapState as TapState
@@ -235,7 +237,7 @@ gathered perSeat gs =
 -- attackableOpponents for one attacking player, `pid`.
 attackableBy :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 attackableBy pid gs =
-  let others = drop 1 (Game.seatsFrom pid gs)
+  let others = drop 1 (Game.seatsFrom SeatSide.Leftward pid gs)
       opponents = opponentsInRangeOf pid gs
       seatedAt neighbour = filter (\p -> Just p == neighbour) opponents
       beside = filter (\p -> Foldable.elem p (Game.neighbours pid gs))
@@ -905,7 +907,7 @@ attackCeilingGiven limits alone barred candidates gs =
             -- once here, with the true `freely`, so couldAttack's narrowed searches
             -- score against the same credits; Requirement.boosted weighs past them.
             achievable these =
-              let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.exactly = Map.empty, Requirement.conditional = Map.empty}
+              let only = Requirement.MkInstances {Requirement.pairs = these, Requirement.groups = Map.empty, Requirement.counted = Map.empty, Requirement.conditional = Map.empty}
                in attackRequirementsMet only (search ceilingPlain only)
             search searching these = best (attackRequirementsMet these) (\forbidden -> snd (searching (\oid target -> freely oid target && Set.notMember (oid, target) forbidden) these limits alone barred candidates gs))
             credited = Requirement.settled achievable required
@@ -2020,7 +2022,7 @@ declaredPairs declaration =
 -- blocker is what makes the required block legal). A
 -- block of any other attacker adds no requirement obeyed and can be dropped
 -- from a legal declaration without making it illegal -- dropping every block of
--- an unwanted menace attacker together, and an exactly-one group names every
+-- an unwanted menace attacker together, and a counted group names every
 -- able block of its attacker, so none of its blocks is dropped. So the answer
 -- lies in this smaller space, and the drop only moves a declaration earlier, so the first maximum is
 -- unchanged. A partial declaration is abandoned once what it has obeyed plus
@@ -2048,7 +2050,7 @@ bestBlockDeclaration least requirements limit most alone arity pcs able payable 
       -- Every pair some requirement names, a GROUP's members included: a block
       -- of one of those is what obeys the group, so the same options walk
       -- reaches it.
-      named = Map.keys weights <> Foldable.concatMap Set.toList (Map.keys (Requirement.groups requirements) <> Map.keys (Requirement.exactly requirements))
+      named = Map.keys weights <> Foldable.concatMap Set.toList (Map.keys (Requirement.groups requirements) <> fmap snd (Map.keys (Requirement.counted requirements)))
       requiredOf = Map.fromListWith Set.union (fmap (Bifunctor.second Set.singleton) named)
       wanted = Set.fromList (fmap snd named)
       -- Phyrexian Colossus' "three or more" and Tromokratis' floor over the
@@ -2090,27 +2092,26 @@ bestBlockDeclaration least requirements limit most alone arity pcs able payable 
       -- The most a completion of this node could obey. Every group not yet
       -- obeyed is counted in whole, which over-estimates rather than
       -- under-estimates -- a group is worth its weight once -- so the prune
-      -- still skips no leaf that could replace the best. An exactly-one group
-      -- is counted while it holds at most one block, since blocks are only
-      -- ever added below this node.
+      -- still skips no leaf that could replace the best. A counted group
+      -- is added in whole until no further block could make it obeyed, since
+      -- blocks are only ever added below this node.
       ceilingOf declaration met used remaining obeyed =
         let values = List.sortBy (flip compare) (fmap (\(_, _, v) -> v) remaining)
          in met
               + Foldable.sum (maybe values (\k -> take (Natural.toIntSaturating k) values) (room used))
               + Requirement.unobeyed requirements obeyed
-              + Requirement.exactlyLive requirements (declaredPairs declaration)
-      -- `met` tracks the monotone halves as blocks are pinned; the exactly-one
-      -- groups are scored at the leaf, where no further block can un-obey one.
+              + Requirement.countedLive requirements (declaredPairs declaration)
+      -- `met` tracks the monotone halves as blocks are pinned; the counted
+      -- groups are scored at the leaf, where no further block can change one.
       -- The leaf is compared on its SCORE rather than on its ceiling, which
-      -- still counts the groups it left unobeyed: a REGRESSION FENCE, since
-      -- comparing the ceiling leaves the Combat subtree and the Nacatl War-Pride
-      -- scenarios green -- no board built yet ends on a worse leaf.
+      -- still counts the groups it left unobeyed: no block of Gorm the Great would
+      -- tie with two (the Gorm the Great scenarios).
       go best declaration met used remaining obeyed =
         if ceilingOf declaration met used remaining obeyed <= snd best
           then best
           else case remaining of
             [] ->
-              let score = met + Requirement.exactlyMet requirements (declaredPairs declaration)
+              let score = met + Requirement.countedMet requirements (declaredPairs declaration)
                in if score > snd best && blockDeclarationAllowed limit most alone arity pcs able declaration gs && payable declaration
                     then (declaration, score)
                     else best
@@ -2334,7 +2335,7 @@ blockersRequired pid gs =
       legal declaration = blockTollsPayable pid declaration gs && obeysBlockRequirements boundOf declaration
       tolls = Map.fromList (fmap (\(b, a) -> ((b, a), BlockCost.costsOn b (Set.singleton a) gs)) ((,) <$> candidates <*> attackers))
       unread =
-        Map.null (Requirement.exactly requirements)
+        Map.null (Requirement.counted requirements)
           && Map.null alone
           && limit == mempty
           && Foldable.all tollOnlyMana tolls
@@ -2361,7 +2362,7 @@ blockersNamed required =
   let alone group = case Set.toList (Set.map fst group) of
         [blocker] -> Set.singleton blocker
         _ -> Set.empty
-   in Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> Map.keys (Requirement.exactly required)))
+   in Set.unions (Set.map fst (Map.keysSet (Requirement.pairs required)) : fmap alone (Map.keys (Requirement.groups required) <> fmap snd (Map.keys (Requirement.counted required))))
 
 -- CR 509.1: is this declaration one the defending player may make? Both checks
 -- the rule asks for, in the order it asks them: CR 509.1b's restrictions, then CR
@@ -3996,15 +3997,15 @@ tollPayable payer charges gs = case charges of
   [] -> True
   (source, first) : rest -> Cost.canPayToll payer source (Foldable.foldl' Cost.plus first (fmap snd rest)) gs
 
--- CR 508.1a / 509.1a: the player one row handing a declaration on names,
--- Nothing where that leaves the declarer choosing.
+-- CR 508.1a / 509.1a / 701.38a: the player one row handing a choice on names,
+-- Nothing where that leaves the declarer or voter choosing.
 --
 -- A row naming its controller, CR 109.5's "you", whose controller has left the
 -- game is CR 800.4g's object requiring a departed player to choose, and that
 -- rule's reassigner is the object's controller, the same departed player. So CR
--- 800.4h hands THAT choice -- who makes the declaration -- to the next player in
+-- 800.4h hands THAT choice -- who makes the handed one -- to the next player in
 -- turn order, who names any player still in the game. Nobody left to ask
--- leaves the declarer choosing.
+-- leaves the declarer or voter choosing.
 --
 -- A row naming a role names its holder, Invasion Plans' attacking player (CR
 -- 506.2). Where shared team turns make several (CR 805.10a), CR 805.10c has the
@@ -4017,10 +4018,10 @@ tollPayable payer charges gs = case charges of
 -- Unprinted: a row naming the defending player. Parun.CardSpec's "CR 509.1a no
 -- card hands a combat declaration to the defending player" keeps it out of
 -- card data.
-rowChooser :: CombatDeclaration.CombatDeclaration -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
-rowChooser declaration source effect = do
+rowChooser :: HandedChoice.HandedChoice -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
+rowChooser choice source effect = do
   gs <- State.get
-  case (RowSource.object source, RowSource.controller source, PlayerEffect.handedBy declaration effect) of
+  case (RowSource.object source, RowSource.controller source, PlayerEffect.handedBy choice effect) of
     (Just oid, Just you, Just chooser) ->
       let living = Game.stillPlaying gs
           asker = if Foldable.elem you living then Just you else Game.ruleChooser gs you
@@ -4212,6 +4213,24 @@ joinAttack chooser alongside oid = do
 -- declaration's requirements and restrictions, and nothing is paid. Its current target heads the offer as
 -- the decline, which is indistinguishable from reselecting it (CR 508.7a);
 -- elided at one candidate, and a no-op for a creature not attacking.
+reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
+reselectAttack kinds chooser oid = do
+  gs <- State.get
+  let allowed = filter (\target -> Set.member (Game.attackTargetKind target) kinds) (reselectableTargets oid gs)
+  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
+    target <- announceAttackTarget chooser oid (current :| List.delete current allowed)
+    redirectAttack target oid
+
+-- CR 508.7c-e: what an attacking creature may be moved onto. CR 508.7e: under
+-- shared team turns, only the targets within its own controller's reach.
+reselectableTargets :: ObjectId.ObjectId -> GameState.GameState -> [AttackTarget.AttackTarget]
+reselectableTargets oid gs = filter (withinControllerReach oid gs) (declarableTargets gs)
+
+-- CR 508.7: the attacking creature is attacking `target` from now on, asking
+-- nobody: reselectAttack's rewrite, and the whole of an effect stating the
+-- target (Portal Manipulator). A no-op for a creature not attacking, one already
+-- attacking `target`, or a target outside reselectableTargets
+-- (docs/decisions/whether-portal-manipulator-moves-attackers-onto-a-player-who-is-not-defending.md).
 --
 -- Only the attack's present is rewritten: what it is attacking, and the seats
 -- recorded for it as it joined combat, which CR 508.5 and CR 802.2a move with
@@ -4226,15 +4245,11 @@ joinAttack chooser alongside oid = do
 --
 -- Its band moves with it (CR 702.22d, 702.22e):
 -- docs/decisions/a-reselected-attacker-takes-its-band-along.md.
-reselectAttack :: Set.Set AttackTargetKind.AttackTargetKind -> PlayerId.PlayerId -> ObjectId.ObjectId -> Game.Type.Game ()
-reselectAttack kinds chooser oid = do
+redirectAttack :: AttackTarget.AttackTarget -> ObjectId.ObjectId -> Game.Type.Game ()
+redirectAttack target oid = do
   gs <- State.get
-  -- CR 508.7e: under shared team turns, only the targets within the
-  -- creature's own controller's reach.
-  let allowed target = Set.member (Game.attackTargetKind target) kinds && withinControllerReach oid gs target
-  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current -> do
-    target <- announceAttackTarget chooser oid (current :| List.delete current (filter allowed (declarableTargets gs)))
-    Monad.when (target /= current) . State.modify' $ \g ->
+  Foldable.for_ (Map.lookup oid (Combat.attackers (TurnRegisters.combat (GameState.turn gs)))) $ \current ->
+    Monad.when (target /= current && Foldable.elem target (reselectableTargets oid gs)) . State.modify' $ \g ->
       let seated = Defender.playerOf Projection.viewWithLastKnownAnywhere target g
           c = TurnRegisters.combat (GameState.turn g)
           moved = Set.insert oid (Game.bandmatesOf oid c)
@@ -4534,7 +4549,7 @@ declareBlockers perform = do
 pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
 pileBlocksFor declarers = do
   start <- State.get
-  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
+  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.choiceRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
   (divided, settled) <-
     Foldable.foldlM
       ( \(acc, memo) p -> do
@@ -4558,27 +4573,27 @@ pileBlocksFor declarers = do
 -- `settled` holds each handing row's chooser already asked this combat
 -- (rowChooser), Nothing where it left the declarer choosing.
 pileChooser :: Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
-pileChooser settled p = Bifunctor.first (Maybe.fromMaybe p) <$> handedChooser CombatDeclaration.Blockers settled p
+pileChooser settled p = Bifunctor.first (Maybe.fromMaybe p) <$> handedChooser (HandedChoice.Declaration CombatDeclaration.Blockers) settled p
 
--- CR 508.1a / 509.1a: the player the latest row handing `p`'s declaration on
--- names (PlayerEffect.declarationRow, rowChooser), asked through `settled`. For
+-- CR 508.1a / 509.1a / 701.38a: the player the latest row handing `p`'s choice on
+-- names (PlayerEffect.choiceRow, rowChooser), asked through `settled`. For
 -- blockers, a later piles row overrides it (pileChooser). Nothing leaves the
 -- choice where it was.
-handedChooser :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
-handedChooser declaration settled p = do
+handedChooser :: HandedChoice.HandedChoice -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
+handedChooser choice settled p = do
   gs <- State.get
-  let handing = Maybe.isJust . PlayerEffect.handedBy declaration
-      piles effect = declaration == CombatDeclaration.Blockers && effect == PlayerEffect.Type.BlocksFromPiles
-  case PlayerEffect.declarationRow (\effect -> handing effect || piles effect) p gs of
+  let handing = Maybe.isJust . PlayerEffect.handedBy choice
+      piles effect = choice == HandedChoice.Declaration CombatDeclaration.Blockers && effect == PlayerEffect.Type.BlocksFromPiles
+  case PlayerEffect.choiceRow (\effect -> handing effect || piles effect) p gs of
     Just (source, effect) | handing effect -> do
-      chosen <- maybe (rowChooser declaration source effect) pure (Map.lookup source settled)
+      chosen <- maybe (rowChooser choice source effect) pure (Map.lookup source settled)
       pure (chosen, Map.insert source chosen settled)
     _ -> pure (Nothing, settled)
 
 -- CR 508.1a / 509.1a / 613.11 / 801.10 / 805.10b / 805.10d: who chooses which
 -- part of `pid`'s declaration, as (chooser, the players whose creatures they
 -- declare for), grouped in sideOf's order. A handing row applies to a player
--- within its controller's range alone (PlayerEffect.declarationRow), and CR
+-- within its controller's range alone (PlayerEffect.choiceRow), and CR
 -- 801.2d puts that player's creatures in range with them, so a team's one
 -- combined attack or block is cut by controller: each player's creatures go to
 -- their own row's chooser, asked once per combat through `settled`
@@ -4595,7 +4610,7 @@ declarationParts declaration settled pid members = do
   (choosers, settled') <-
     Foldable.foldlM
       ( \(acc, memo) p -> do
-          (chosen, memo') <- handedChooser declaration memo p
+          (chosen, memo') <- handedChooser (HandedChoice.Declaration declaration) memo p
           pure (acc <> [(p, Maybe.fromMaybe pid chosen)], memo')
       )
       ([], settled)

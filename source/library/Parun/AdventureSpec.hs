@@ -86,7 +86,8 @@ spec s registry = Spec.describe s "Adventure" $ do
               CastOffer.offeredBy = Nothing,
               CastOffer.faceDown = Nothing,
               CastOffer.payableFromSpent = False,
-              CastOffer.reduction = 0
+              CastOffer.reduction = 0,
+              CastOffer.additionalMana = Nothing
             }
         context bound = (Filter.contextIn gs (Just S.alice) Nothing) {Filter.sourceMeasures = Map.singleton Measure.ManaValue bound}
         under bound = S.runPure preferringTheCreature gs (Resolve.offerCast Resolve.noSubgame (context bound) (\_ _ -> Nothing) (\_ _ _ -> True) [exiledId] S.alice CastObligation.Optional PermissionVerb.Cast Nothing CastRepetition.Once False offer)

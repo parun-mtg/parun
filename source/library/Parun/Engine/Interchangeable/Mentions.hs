@@ -96,6 +96,7 @@ import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardArrivedIn as CardArrivedIn
+import qualified Parun.Types.CardTypeOffer as CardTypeOffer
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastingCosts as CastingCosts
 import qualified Parun.Types.CastingPermission as CastingPermission
@@ -583,7 +584,7 @@ filterNames asking criterion = case criterion of
   -- A finished turn's log, which no loop of this turn can grow (turnHistory's
   -- reason).
   Filter.AttackedInControllersLastTurn -> keyed asking
-  Filter.LeftLibraryThisTurn how -> keyed asking <> case how of LibraryDeparture.Drawn -> mempty; LibraryDeparture.LastDrawn -> mempty; LibraryDeparture.Milled -> history asking HistoryRead.Mills
+  Filter.LeftLibraryThisTurn how -> keyed asking <> case how of LibraryDeparture.Drawn -> mempty; LibraryDeparture.LastDrawn -> mempty; LibraryDeparture.Milled -> history asking HistoryRead.Mills; LibraryDeparture.Surveilled -> history asking HistoryRead.Moves
   Filter.CantPayKeywordCost _ -> contextNames asking
   Filter.ActedOnThisTurn (ActedOn.MkActedOn action actor) -> keyed asking <> history asking (HistoryRead.PairedActs action) <> actorNames asking actor
   Filter.ConvokedSourceThisTurn -> keyed asking <> history asking HistoryRead.Convokes <> history asking HistoryRead.Moves
@@ -822,8 +823,8 @@ controllerRelationNames asking x = case x of
   ControllerRelation.Among _playerId -> mempty
   ControllerRelation.Neighbor _neighbor anchor -> foldMap (slotNames asking) anchor
 
-copyExceptionNames :: (Monoid r) => Asking r -> (ability -> r) -> CopyException.CopyException ability -> r
-copyExceptionNames asking onAbility = Const.getConst . Children.copyExceptionChildren (copyVisitors asking onAbility (const mempty))
+copyExceptionNames :: (Monoid r) => Asking r -> (ability -> r) -> (count -> Const.Const r count) -> CopyException.CopyException count ability -> Const.Const r (CopyException.CopyException count ability)
+copyExceptionNames asking onAbility onCount = Children.copyExceptionChildren onCount (copyVisitors asking onAbility (const mempty))
 
 -- Parun.Engine.Children's traversal at Const. A subtype, a colour and a type
 -- line name no object and read no history.
@@ -881,6 +882,7 @@ costVisitors asking =
     { Children.costFilter = Const.Const . filterNames asking,
       Children.costCounterKind = Const.Const . counterKindNames asking (keywordNames asking),
       Children.costSlot = Const.Const . slotNames asking,
+      Children.costPlayer = Const.Const . playerRefNames asking,
       -- A colour or creature type names no object and reads no history.
       Children.costColor = const (Const.Const mempty),
       Children.costSubtype = const (Const.Const mempty),
@@ -986,7 +988,9 @@ durationVisitors asking =
 effectNames :: (Monoid r) => Asking r -> (card -> r) -> (ability -> r) -> Effect.Effect card ability -> r
 effectNames asking onCard onAbility x =
   let own = case x of
-        Effect.ChooseQuality chosen | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
+        Effect.ChooseQuality chosen
+          | ChosenQuality.ExiledCard _ _ <- ChooseQuality.quality chosen -> exilePile asking
+          | ChosenQuality.CardType _ _ _ (CardTypeOffer.SharedIn _ _) <- ChooseQuality.quality chosen -> exilePile asking
         Effect.Fight fight -> hoppedNames asking (Fight.hop fight) (Fight.first fight)
         _ -> mempty
    in own <> effectParts asking onCard onAbility x
@@ -1021,7 +1025,7 @@ effectParts asking onCard onAbility =
           Children.onPayGate = Const.Const . payGateNames asking,
           Children.onEntryRiders = Const.Const . entryRidersNames asking onAbility,
           Children.onPlacement = Const.Const . libraryPlacementNames asking,
-          Children.onCopyException = Const.Const . copyExceptionNames asking onAbility,
+          Children.onCopyException = copyExceptionNames asking onAbility,
           Children.onFaceDown = Const.Const . faceDownCharacteristicsNames asking onAbility,
           Children.onManaAddition = Const.Const . manaAdditionNames asking,
           Children.onOnset = Const.Const . onsetNames asking,
@@ -1071,7 +1075,7 @@ eventShapeNames asking x = case x of
   EventShape.CountersMoved -> history asking HistoryRead.CounterMoves
   EventShape.Sacrificed -> history asking HistoryRead.Sacrifices
   EventShape.TappedToPay -> history asking HistoryRead.TapsToPay
-  EventShape.TurnedFaceUp -> history asking HistoryRead.FaceUpTurns
+  EventShape.TurnedFaceUp -> history asking (HistoryRead.PermanentActs PermanentAction.TurnFaceUp)
   EventShape.SourceDealtDamage _sourceDealtDamage -> history asking HistoryRead.Damage
   EventShape.PermanentDealtDamage -> history asking HistoryRead.Damage
   EventShape.Countered _counteringTrigger -> history asking HistoryRead.Counterings
@@ -1322,6 +1326,7 @@ objectRefNames asking ref =
         ObjectRef.ChosenPermanents chosen -> chosenPermanentsNames asking chosen
         ObjectRef.EachCardInExiledPile pile -> exilePile asking <> (if EachCardInExiledPile.departed pile then exileTally asking else mempty) <> nested
         ObjectRef.HostOfBound bound -> hoppedNames asking Hop.Host (HostOfBound.slot bound) <> nested
+        ObjectRef.Specific oids -> foldMap (\oid -> names asking (== oid)) oids
         _ -> nested
 
 operandNames :: (Monoid r) => Asking r -> Operand.Operand -> r
@@ -1366,7 +1371,7 @@ pendingEntryEffectNames asking = Const.getConst . Children.pendingEntryEffectChi
 
 permanentCandidateNames :: (Monoid r) => Asking r -> PermanentCandidate.PermanentCandidate -> r
 permanentCandidateNames asking x = case x of
-  PermanentCandidate.MkPermanentCandidate source _provenance effect _ordinal -> names asking (== source) <> replacementEffectNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty))) effect
+  PermanentCandidate.MkPermanentCandidate source _provenance effect _ordinal textBox -> names asking (== source) <> foldMap (\holder -> names asking (== holder)) textBox <> replacementEffectNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty))) effect
 
 activationCriteriaNames :: (Monoid r) => Asking r -> ActivationCriteria.ActivationCriteria Keyword.Keyword -> r
 activationCriteriaNames asking x = case x of
@@ -1445,6 +1450,7 @@ playerRefNames asking x = case x of
   PlayerRef.Superlative _ -> mempty
   PlayerRef.InRole _ -> mempty
   PlayerRef.Neighbor _ -> mempty
+  PlayerRef.LostTheGame -> mempty
   PlayerRef.Together refs -> foldMap (playerRefNames asking) refs
 
 playerStaticAbilityNames :: (Monoid r) => Asking r -> PlayerStaticAbility.PlayerStaticAbility -> r
@@ -1473,7 +1479,7 @@ lentKeywordNames asking x = case x of
 
 projectedCharacteristicsNames :: (Monoid r) => Asking r -> ProjectedCharacteristics.ProjectedCharacteristics -> r
 projectedCharacteristicsNames asking x = case x of
-  ProjectedCharacteristics.MkProjectedCharacteristics _names _supertypes keywords _colors _underlyingColors _strippedColors _damageColors _manaCost _manaValue _power _toughness _basePower _baseToughness _loyalty _defense _intensity characteristicPT _cardTypes _subtypes _printedSubtypes staticAbilities playerAbilities grantedPlayerAbilities grantedStaticAbilities grantedRuleAbilities storedStaticAbilities storedRuleAbilities specialActions activatedAbilities replacementEffects triggeredAbilities delayedAbilities enchant castingPermissions ruleAbilities _lostAbilities _lostRulesText barredKeywords lentKeywords _hasFullText _wordChanges textChangedKeywords rewordedKeywords _combatDamageAmount _combatDamageOptions _controllerGrants _goadedBy _tapCounts _loyaltyIsToughness _lethalDamage _notesExiled (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices optionalCosts alternativeCosts costReductions) castingRestrictions grantedCostReductions grantedAlternativeCosts grantedSpendManaAsThough _halves exceptions mergedDonors prepare alternativeSpell _prototyped spell counterability _copyability _circled _characteristicColors _countsAsNamedFor flipped -> foldMap (keywordNames asking) (Map.keys keywords) <> foldMap (keywordDesignatorNames asking) barredKeywords <> foldMap (lentKeywordNames asking) lentKeywords <> foldMap (characteristicPTNames asking) characteristicPT <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty))) staticAbilities <> foldMap (playerStaticAbilityNames asking) playerAbilities <> foldMap (playerStaticAbilityNames asking . snd) grantedPlayerAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty)) . snd) grantedStaticAbilities <> ruleAbilitiesNames asking grantedRuleAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty))) storedStaticAbilities <> ruleAbilitiesNames asking storedRuleAbilities <> foldMap (specialActionNames asking (const mempty)) specialActions <> foldMap (activatedAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) activatedAbilities <> foldMap (printedReplacementNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty)))) replacementEffects <> foldMap (triggeredAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) triggeredAbilities <> foldMap (triggeredAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) delayedAbilities <> foldMap (targetSlotNames asking) enchant <> foldMap (castingPermissionNames asking) castingPermissions <> ruleAbilitiesNames asking ruleAbilities <> foldMap (keywordNames asking) (Map.keys textChangedKeywords) <> foldMap (foldMap (keywordNames asking) . Map.keys) rewordedKeywords <> foldMap (costComponentNames asking) additionalCosts <> foldMap (costChoiceNames asking) additionalCostChoices <> foldMap (optionalCostNames asking) optionalCosts <> foldMap (alternativeCostNames asking) alternativeCosts <> foldMap (costReductionNames asking) costReductions <> foldMap (castingRestrictionNames asking) castingRestrictions <> foldMap (costReductionNames asking) grantedCostReductions <> foldMap (alternativeCostNames asking) grantedAlternativeCosts <> foldMap (spendManaAsThoughNames asking) grantedSpendManaAsThough <> foldMap (copyExceptionNames asking (grantedAbilityNames asking (const mempty))) exceptions <> foldMap (projectedCharacteristicsNames asking) mergedDonors <> foldMap (faceNames asking (const mempty)) prepare <> foldMap (faceNames asking (const mempty)) alternativeSpell <> modalNames asking (const mempty) (grantedAbilityNames asking (const mempty)) spell <> counterabilityNames asking counterability <> foldMap (projectedCharacteristicsNames asking) flipped
+  ProjectedCharacteristics.MkProjectedCharacteristics _names _supertypes keywords _colors _underlyingColors _strippedColors _damageColors _manaCost _manaValue _power _toughness _basePower _baseToughness _loyalty _defense _intensity characteristicPT _cardTypes _subtypes _printedSubtypes staticAbilities playerAbilities grantedPlayerAbilities grantedStaticAbilities grantedRuleAbilities storedStaticAbilities storedRuleAbilities specialActions activatedAbilities replacementEffects triggeredAbilities delayedAbilities enchant castingPermissions ruleAbilities _lostAbilities _lostRulesText barredKeywords lentKeywords _hasFullText _wordChanges textChangedKeywords rewordedKeywords _combatDamageAmount _combatDamageOptions _controllerGrants _goadedBy _tapCounts _loyaltyIsToughness _lethalDamage _notesExiled (CastingCosts.MkCastingCosts additionalCosts additionalCostChoices optionalCosts alternativeCosts costReductions) castingRestrictions grantedCostReductions grantedAlternativeCosts grantedSpendManaAsThough _halves exceptions mergedDonors prepare alternativeSpell _prototyped spell counterability _copyability _circled _characteristicColors _countsAsNamedFor flipped -> foldMap (keywordNames asking) (Map.keys keywords) <> foldMap (keywordDesignatorNames asking) barredKeywords <> foldMap (lentKeywordNames asking) lentKeywords <> foldMap (characteristicPTNames asking) characteristicPT <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty))) staticAbilities <> foldMap (playerStaticAbilityNames asking) playerAbilities <> foldMap (playerStaticAbilityNames asking . snd) grantedPlayerAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty)) . snd) grantedStaticAbilities <> ruleAbilitiesNames asking grantedRuleAbilities <> foldMap (staticAbilityNames asking (grantedAbilityNames asking (const mempty))) storedStaticAbilities <> ruleAbilitiesNames asking storedRuleAbilities <> foldMap (specialActionNames asking (const mempty)) specialActions <> foldMap (activatedAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) activatedAbilities <> foldMap (printedReplacementNames asking (const mempty) (grantedAbilityNames asking (const mempty)) (effectNames asking (const mempty) (grantedAbilityNames asking (const mempty)))) replacementEffects <> foldMap (triggeredAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) triggeredAbilities <> foldMap (triggeredAbilityNames asking (const mempty) (grantedAbilityNames asking (const mempty))) delayedAbilities <> foldMap (targetSlotNames asking) enchant <> foldMap (castingPermissionNames asking) castingPermissions <> ruleAbilitiesNames asking ruleAbilities <> foldMap (keywordNames asking) (Map.keys textChangedKeywords) <> foldMap (foldMap (keywordNames asking) . Map.keys) rewordedKeywords <> foldMap (costComponentNames asking) additionalCosts <> foldMap (costChoiceNames asking) additionalCostChoices <> foldMap (optionalCostNames asking) optionalCosts <> foldMap (alternativeCostNames asking) alternativeCosts <> foldMap (costReductionNames asking) costReductions <> foldMap (castingRestrictionNames asking) castingRestrictions <> foldMap (costReductionNames asking) grantedCostReductions <> foldMap (alternativeCostNames asking) grantedAlternativeCosts <> foldMap (spendManaAsThoughNames asking) grantedSpendManaAsThough <> foldMap (Const.getConst . copyExceptionNames asking (grantedAbilityNames asking (const mempty)) pure) exceptions <> foldMap (projectedCharacteristicsNames asking) mergedDonors <> foldMap (faceNames asking (const mempty)) prepare <> foldMap (faceNames asking (const mempty)) alternativeSpell <> modalNames asking (const mempty) (grantedAbilityNames asking (const mempty)) spell <> counterabilityNames asking counterability <> foldMap (projectedCharacteristicsNames asking) flipped
 
 quantityNames :: (Monoid r) => Asking r -> Quantity.Quantity -> r
 quantityNames asking x =

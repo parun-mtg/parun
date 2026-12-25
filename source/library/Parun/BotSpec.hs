@@ -104,6 +104,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NumberFloor as NumberFloor
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
@@ -322,7 +323,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith
       s
       "swaps"
-      (drawn (Prompt.ChooseWordSwap decider S.alice oid (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) Set.empty))
+      (drawn (Prompt.ChooseWordSwap decider S.alice oid (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.Color) (NewWord.Another Set.empty)))
       ( Set.fromList
           ( do
               from <- colors
@@ -656,7 +657,7 @@ spec s registry = Spec.describe s "Bot" $ do
         shape power = EntryOption.MkEntryOption {EntryOption.power = power, EntryOption.toughness = 3, EntryOption.keywords = Set.empty, EntryOption.subtypes = Set.empty, EntryOption.cardTypes = Set.empty}
         entry source = ReplacementEntry.MkReplacementEntry (ObjectId.MkObjectId source) (ReplacementEffect.PerformerR (PerformerR.MkPerformerR PlayerInstruction.Assemble (Filter.And []) (InstructionRewrite.Scaled (Scaling.Multiply 2)))) Nothing
     Spec.assertEqWith s "occurrences" (drawn (Prompt.ChooseDelayedTriggerEvent decider S.alice oid (gained S.alice :| [gained S.bob]))) (Set.fromList [0, 1])
-    Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing ((3, S.alice, [], []) :| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
+    Spec.assertEqWith s "die results" (drawn (Prompt.ChooseDieResult decider S.alice Nothing False ((3, S.alice, [], []) :| [(5, S.alice, [], []), (5, S.alice, [], [])]))) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "entry options" (drawn (Prompt.ChooseEntryOption decider S.alice oid [shape 3, shape 2])) (Set.fromList [0, 1])
     Spec.assertEqWith s "replacements" (drawn (Prompt.ChooseReplacement decider S.alice [entry 8, entry 9, entry 10])) (Set.fromList [0, 1, 2])
     Spec.assertEqWith s "roll modifiers" (drawn (Prompt.ChooseRollModifier decider S.alice ((Just oid, Nothing) :| [(Nothing, Nothing)]))) (Set.fromList [0, 1])
@@ -758,7 +759,7 @@ spec s registry = Spec.describe s "Bot" $ do
     Spec.assertEqWith s "encodes" (drawn (Prompt.ChooseEncode decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "enlists" (drawn (Prompt.ChooseEnlist decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "learns" (drawn (Prompt.ChooseLearn decider S.alice oid (LearnMode.TakeLesson :| [LearnMode.DiscardAndDraw]))) (orNone [LearnMode.TakeLesson, LearnMode.DiscardAndDraw])
-    Spec.assertEqWith s "moved counters" (drawn (Prompt.ChooseMovedCounterOrNone decider S.alice oid (ObjectId.MkObjectId 9) kinds)) (orNone kinds)
+    Spec.assertEqWith s "moved counters" (drawn (Prompt.ChooseCounterOrNone decider S.alice (Just oid) (ObjectId.MkObjectId 9) kinds)) (orNone kinds)
     Spec.assertEqWith s "reveals" (drawn (Prompt.ChooseRevealOnEntry decider S.alice oid objects)) (orNone objects)
     Spec.assertEqWith s "stickers" (drawn (Prompt.ChooseStickerOrNone decider S.alice oid stickers)) (orNone stickers)
     Spec.assertEqWith s "mulligan actions" (drawn (Prompt.MulliganAction decider S.alice actions)) (orNone actions)

@@ -90,6 +90,7 @@ import qualified Parun.Types.ChangeMode as ChangeMode
 import qualified Parun.Types.ChangeWord as ChangeWord
 import qualified Parun.Types.CharacteristicPT as CharacteristicPT
 import qualified Parun.Types.Chosen as Chosen
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Clause as Clause
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.ColorScope as ColorScope
@@ -258,7 +259,7 @@ layer m = case m of
   Modification.LandSubtype {} -> Layer.Type
   Modification.ChosenSubtype {} -> Layer.Type
   Modification.CreatureSubtype {} -> Layer.Type
-  Modification.AddEveryCreatureSubtype -> Layer.Type
+  Modification.AddEverySubtype _ -> Layer.Type
   -- CR 613.1d. Proved by the
   -- a-later-urborg-makes-a-named-land-a-swamp-again scenario: a later Urborg,
   -- Tomb of Yawgmoth makes a land Alpine Moon named a Swamp again, so a
@@ -338,19 +339,6 @@ wordSwapsOf src gs m = case m of
     Just [chosen] -> fmap (\c -> ChangeWord.MkChangeWord (TextWord.ColorWord c) (TextWord.ColorWord chosen)) (filter (\c -> c /= chosen) [minBound .. maxBound])
     _ -> []
   _ -> []
-
--- The object with what `left` leaves of each of its keywords, lent ones
--- included, every instance of one going together, and its printed words with it.
--- The last is a regression fence: no test takes a reworded evoke away by name.
-keepingKeywords :: (Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword) -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
-keepingKeywords left pc =
-  let rekeyed :: (a -> a -> a) -> Map.Map Keyword.Type.Keyword a -> Map.Map Keyword.Type.Keyword a
-      rekeyed combine = Map.fromListWith combine . Maybe.mapMaybe (\(keyword, held) -> fmap (\kept -> (kept, held)) (left keyword)) . Map.toList
-   in pc
-        { PC.keywords = rekeyed (+) (PC.keywords pc),
-          PC.rewordedKeywords = rekeyed (Map.unionWith (+)) (PC.rewordedKeywords pc),
-          PC.lentKeywords = Maybe.mapMaybe (\lent -> fmap (\kept -> lent {LentKeyword.keyword = kept}) (left (LentKeyword.keyword lent))) (PC.lentKeywords pc)
-        }
 
 -- A `keepingKeywords` that takes whole each keyword `taken` admits.
 unlessTaken :: (Keyword.Type.Keyword -> Bool) -> Keyword.Type.Keyword -> Maybe Keyword.Type.Keyword
@@ -872,7 +860,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- back, which is CR 613.7 and not this arm. Keyword.leftAfterLosing adds
         -- CR 702.22b's "bands with other" abilities to banding, and reads
         -- protection by its quality (CR 702.16h).
-        Modification.LoseKeyword k -> keepingKeywords (Keyword.leftAfterLosing k) pc
+        Modification.LoseKeyword k -> View.keepingKeywords (Keyword.leftAfterLosing k) pc
         -- CR 613.1f layer 6, scoped to CR 702.14a's generic term rather than to
         -- one written instance: every key whose family matches goes, so
         -- Hammerheim takes forestwalk and swampwalk off a Stalker Hag together.
@@ -882,11 +870,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- Keyword.familyOf answers Nothing for a nullary keyword but trample, which
         -- the Just here keeps out: flying has no family, so no family removal reaches it.
         Modification.LoseKeywordFamily f ->
-          keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
+          View.keepingKeywords (unlessTaken ((== Just f) . Keyword.familyOf)) pc
         -- CR 113.11: the object loses the keyword, as the two arms above take
         -- it, and `granting` adds it no more for as long as this applies.
         Modification.CantHaveKeyword d ->
-          (keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
+          (View.keepingKeywords (unlessTaken (Keyword.designates d)) pc) {PC.barredKeywords = Set.insert d (PC.barredKeywords pc)}
         -- An absent half is not set at all (CR 613.4b's "and/or").
         Modification.SetBasePowerToughness (SetBasePowerToughness.MkSetBasePowerToughness p t) ->
           pc
@@ -909,11 +897,11 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
           gainSubtype unitTypes s $ case mode of
             ChangeMode.Replace -> pc {PC.subtypes = Set.filter (not . Subtype.isCreatureType) (PC.subtypes pc)}
             ChangeMode.InAddition -> pc
-        -- The same add over CR 205.3m's whole list (CR 702.73a).
-        -- applySubtypeDefining writes the same thing at the start of this layer
-        -- (CR 613.3); this runs in timestamp order (CR 613.7).
-        Modification.AddEveryCreatureSubtype ->
-          pc {PC.subtypes = Set.union (gainableSubtypes unitTypes Subtype.everyCreatureType) (PC.subtypes pc)}
+        -- The same add over a family's whole list. For the creature types (CR
+        -- 702.73a) applySubtypeDefining writes the same thing at the start of
+        -- this layer (CR 613.3); this runs in timestamp order (CR 613.7).
+        Modification.AddEverySubtype family ->
+          pc {PC.subtypes = Set.union (gainableSubtypes unitTypes (Subtype.everyInFamily family)) (PC.subtypes pc)}
         -- CR 205.1a's last sentence: the removal reaches the card type's subtype
         -- set (Subtype.correlatedCardTypes) and nothing else, so PC.cardTypes and
         -- PC.supertypes are untouched here: a stripped artifact creature is still
@@ -993,7 +981,7 @@ applyModification lenderOf viewOf src stamp gs oid unitTypes affected m pc =
         -- proves it. A resolution stores this arm already baked
         -- (freezeQuantities).
         Modification.ChosenSubtype ordinal mode family ->
-          case ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs of
+          case ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.currentChoice Chosen.Subtype src gs) of
             Nothing -> pc
             Just s -> applyModification lenderOf viewOf src stamp gs oid unitTypes affected (chosenSubtypeAs mode family s) pc
         -- CR 612.1/612.2: a text-changing effect swaps a subtype word in the type
@@ -1333,13 +1321,13 @@ gainSubtype types s pc
   | View.correspondsTo types s = pc {PC.subtypes = Set.insert s (PC.subtypes pc)}
   | otherwise = pc
 
--- The same refusal over a whole set, for the two grants that write CR 205.3m's
--- list at once.
+-- The same refusal over a whole set, for the grants that write a family's list
+-- at once.
 --
 -- A regression fence rather than a proved behaviour: neutering it leaves the
--- whole suite green, because neither caller can reach an object CR 205.3d
--- refuses. Maskwood Nexus names creatures in its affected set, and every printed
--- changeling is a creature or Kindred card, both of which correlate.
+-- whole suite green, because no caller can reach an object CR 205.3d refuses.
+-- Maskwood Nexus names creatures in its affected set and Omo lands, and every
+-- printed changeling is a creature or Kindred card, both of which correlate.
 gainableSubtypes :: Set.Set CardType.CardType -> Set.Set Subtype.Type.Subtype -> Set.Set Subtype.Type.Subtype
 gainableSubtypes types = Set.filter (View.correspondsTo types)
 
@@ -1391,7 +1379,7 @@ cardTypesAfter m types = case m of
   Modification.LandSubtype {} -> types
   Modification.ChosenSubtype {} -> types
   Modification.CreatureSubtype {} -> types
-  Modification.AddEveryCreatureSubtype -> types
+  Modification.AddEverySubtype _ -> types
   Modification.LoseEverySubtype _ -> types
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> types
   Modification.Subtype {} -> types
@@ -2068,11 +2056,14 @@ departedDamageColors gs oid record =
 -- controller is the projected one, not its owner" in data/scenarios/aura
 -- proves.
 --
--- A key for every slot the map names, so a slot holding only a player, one
--- answered with no target (CR 601.2c's "up to"), or one CR 608.2b emptied
--- answers an EMPTY set and ControllerRelatesToBound and
--- Shares CreatureType Bound refuse there; only a slot nobody has answered yet
--- is absent, where they widen. slotObjects keeps only the slots naming an
+-- slotControllers holds a slot's player as themselves (Portal Manipulator's
+-- "their opponents").
+--
+-- A key for every slot the map names, so a slot answered with no target (CR
+-- 601.2c's "up to") or one CR 608.2b emptied answers an EMPTY set and
+-- ControllerRelatesToBound and Shares CreatureType Bound refuse there, the
+-- latter for a slot holding only a player too; only a slot nobody has answered
+-- yet is absent, where they widen. slotObjects keeps only the slots naming an
 -- object, its own doctrine. Measures only for a slot naming exactly ONE
 -- object: no printed comparison asks a group for one. All thunks: a filter
 -- naming none of the atoms forces no projection.
@@ -2103,7 +2094,7 @@ framedBySlots gs recipients context =
           Filter.slotPlayers = Binding.playersBySlot recipients,
           Filter.slotNames = over Filter.names,
           Filter.slotSplicedNames = fmap (foldMap (\oid -> Game.splicedNamesOf oid gs) . objectsOf) recipients,
-          Filter.slotControllers = over (maybe Set.empty Set.singleton . Filter.controller),
+          Filter.slotControllers = Map.unionWith Set.union (over (maybe Set.empty Set.singleton . Filter.controller)) (Binding.playersBySlot recipients),
           Filter.slotCreatureTypes = fmap (Map.unionsWith Set.union . fmap (\view -> Map.singleton (Filter.controller view) (Set.filter Subtype.isCreatureType (Filter.subtypes view))) . Maybe.mapMaybe lastKnown . Set.toList . objectsOf) recipients,
           Filter.slotCardTypes = over Filter.cardTypes,
           -- CR 608.2h: beside the stack's objects, each stack object a slot
@@ -2715,9 +2706,9 @@ freezeQuantities viewOf gs announcedOn source context m =
         -- by data/scenarios/'s Mystic Compass scenario, which Disenchants the
         -- Compass after it resolves.
         Modification.ChosenSubtype ordinal mode family ->
-          chosenSubtypeAs mode family <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.choiceWithLastKnown Chosen.Subtype (Game.readingAcquisition announcedOn source gs source) source gs)
+          chosenSubtypeAs mode family . ChosenSubtype.subtype <$> (ChoiceOrdinal.chosenAt ordinal =<< Game.choiceWithLastKnown Chosen.Subtype (Game.readingAcquisition announcedOn source gs source) source gs)
         Modification.CreatureSubtype {} -> Just m
-        Modification.AddEveryCreatureSubtype -> Just m
+        Modification.AddEverySubtype _ -> Just m
         Modification.LoseEverySubtype _ -> Just m
         -- Nothing frozen: no resolution stores this arm, and the card it reads is
         -- re-picked at every projection (CR 611.3a).
@@ -2799,7 +2790,7 @@ quantitiesOf m = case m of
   Modification.LandSubtype {} -> []
   Modification.ChosenSubtype {} -> []
   Modification.CreatureSubtype {} -> []
-  Modification.AddEveryCreatureSubtype -> []
+  Modification.AddEverySubtype _ -> []
   Modification.LoseEverySubtype _ -> []
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> []
   Modification.Subtype {} -> []
@@ -2861,7 +2852,7 @@ referenceQuery m = case m of
   Modification.LandSubtype {} -> Nothing
   Modification.ChosenSubtype {} -> Nothing
   Modification.CreatureSubtype {} -> Nothing
-  Modification.AddEveryCreatureSubtype -> Nothing
+  Modification.AddEverySubtype _ -> Nothing
   Modification.LoseEverySubtype _ -> Nothing
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> Nothing
   Modification.Subtype {} -> Nothing
@@ -2941,7 +2932,7 @@ setsLandSubtype m = case m of
   -- The OTHER subtype set: CR 305.7's strip is about a LAND whose subtype is set,
   -- and CR 205.1a/205.1b's creature-type set carries no such clause.
   Modification.CreatureSubtype {} -> False
-  Modification.AddEveryCreatureSubtype -> False
+  Modification.AddEverySubtype _ -> False
   Modification.LoseEverySubtype _ -> False
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
   -- Not a SET, so CR 305.7 does not fire whatever family the subtype belongs to
@@ -3884,7 +3875,7 @@ gatherGiven typesSettled stripped waited functioning gs =
       -- one, whose parts frozenStaticParts split before handing them over. Its
       -- keyword half is split a second time here, which costs a duplicate part
       -- rather than a wrong answer -- same layer, same timestamp, same set, and
-      -- both Colors Replace Set.empty and AddEveryCreatureSubtype are
+      -- both Colors Replace Set.empty and AddEverySubtype are
       -- idempotent. No board reaches it: Titania's Song is the pool's only
       -- StaticAbility.lingers and it grants neither keyword.
       fromStored eff =
@@ -4609,7 +4600,7 @@ removesAbilities m = case m of
   Modification.LandSubtype {} -> False
   Modification.ChosenSubtype {} -> False
   Modification.CreatureSubtype {} -> False
-  Modification.AddEveryCreatureSubtype -> False
+  Modification.AddEverySubtype _ -> False
   Modification.LoseEverySubtype _ -> False
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
   Modification.Subtype {} -> False
@@ -4731,7 +4722,7 @@ withColors mode new old = case mode of
 -- applied in timestamp order rather than at the start of its layer (CR 613.3).
 --
 --   * CR 702.114a, devoid: Colors Replace with no colours (CR 105.3), layer 5.
---   * CR 702.73a, changeling: AddEveryCreatureSubtype, layer 4.
+--   * CR 702.73a, changeling: AddEverySubtype CreatureType, layer 4.
 --
 -- Emitted as a second PART of the granting ability rather than an effect of its
 -- own, per CR 613.6 and CR 613.7a: one affected set, one timestamp. Neither part
@@ -4749,7 +4740,7 @@ withColors mode new old = case mode of
 grantedDefiningParts :: Rewrite.Modification -> NonEmpty.NonEmpty Rewrite.Modification
 grantedDefiningParts m = case m of
   Modification.GainKeyword Keyword.Type.Devoid -> m :| [Modification.Colors ColorScope.AsCharacteristic ChangeMode.Replace Set.empty]
-  Modification.GainKeyword Keyword.Type.Changeling -> m :| [Modification.AddEveryCreatureSubtype]
+  Modification.GainKeyword Keyword.Type.Changeling -> m :| [Modification.AddEverySubtype SubtypeFamily.CreatureType]
   _ -> m :| []
 
 -- Can a layer-6 removal cost this ability its effect, `lowest` being CR 613.6's
@@ -5261,7 +5252,7 @@ designationGathered gs =
 -- CR 400.7g / 613.1f: the ability an effect granted a card that ALLOWED it to be
 -- cast "continues to apply to the new object that card became after it moved to
 -- the stack", emitted as a layer-6 grant on the spell itself; and CR 611.2f's
--- keywords the next spell has, one grant each, so two give two instances (CR
+-- keywords a player effect gives a spell as it is cast, one grant each, so two give two instances (CR
 -- 702.85c, Dark Apostle's ruling).
 --
 -- Read off Object.castGrants on every projection, designationGathered above's
@@ -5491,6 +5482,7 @@ traitReads trait = case trait of
   Trait.CreatureType -> Set.singleton Subtypes
   Trait.LandType -> Set.singleton Subtypes
   Trait.CardType _ -> Set.singleton Types
+  Trait.CardTypeSet -> Set.singleton Types
   -- Measure.ManaValue's reading, and for its reason.
   Trait.ManaValue -> Set.empty
   -- IsAttackingPlaneswalker's, and a regression fence for its reason.
@@ -6172,7 +6164,7 @@ modificationWrites m = case m of
     ChangeMode.InAddition -> Set.singleton Subtypes
   Modification.ChosenSubtype _ mode family -> modificationWrites (chosenSubtypeAs mode family Subtype.Type.Forest)
   Modification.CreatureSubtype {} -> Set.singleton Subtypes
-  Modification.AddEveryCreatureSubtype -> Set.singleton Subtypes
+  Modification.AddEverySubtype _ -> Set.singleton Subtypes
   -- The honest answer -- the arm writes PC.subtypes and nothing else, and CR
   -- 205.1a's last sentence is why it writes no card type -- but a regression
   -- fence rather than a proved behaviour: no board in the pool makes another
@@ -6327,7 +6319,7 @@ modificationReads m = case m of
   Modification.LandSubtype {} -> Set.singleton Types
   Modification.ChosenSubtype {} -> Set.singleton Types
   Modification.CreatureSubtype {} -> Set.singleton Types
-  Modification.AddEveryCreatureSubtype -> Set.singleton Types
+  Modification.AddEverySubtype _ -> Set.singleton Types
   Modification.LoseEverySubtype _ -> Set.empty
   -- The exiled card's subtypes too, and what the filter picking it reads:
   -- Maskwood Nexus's set reaches a card in exile.
@@ -8744,7 +8736,7 @@ grantsKeywordWhere p m = case m of
   Modification.LandSubtype {} -> False
   Modification.ChosenSubtype {} -> False
   Modification.CreatureSubtype {} -> False
-  Modification.AddEveryCreatureSubtype -> False
+  Modification.AddEverySubtype _ -> False
   Modification.LoseEverySubtype _ -> False
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
   Modification.Subtype {} -> False
@@ -8846,7 +8838,7 @@ grantsMintingType m = case m of
   Modification.LandSubtype {} -> False
   Modification.ChosenSubtype {} -> False
   Modification.CreatureSubtype {} -> False
-  Modification.AddEveryCreatureSubtype -> False
+  Modification.AddEverySubtype _ -> False
   Modification.LoseEverySubtype _ -> False
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
   Modification.AddSupertype _ -> False
@@ -8957,7 +8949,7 @@ grantsAbilityWhere p m = case m of
   Modification.LandSubtype {} -> False
   Modification.ChosenSubtype {} -> False
   Modification.CreatureSubtype {} -> False
-  Modification.AddEveryCreatureSubtype -> False
+  Modification.AddEverySubtype _ -> False
   Modification.LoseEverySubtype _ -> False
   Modification.SetCreatureSubtypesOfLastCardExiledWith _ -> False
   Modification.AddSupertype _ -> False

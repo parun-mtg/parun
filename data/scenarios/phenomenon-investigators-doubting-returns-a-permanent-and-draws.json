@@ -1,0 +1,184 @@
+{
+  "description": "Phenomenon Investigators chosen as Doubt returns a nonland permanent you own at your end step and draws",
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Island",
+            "label": "i0"
+          },
+          {
+            "card": "Island",
+            "label": "i1"
+          },
+          {
+            "card": "Swamp",
+            "label": "s0"
+          },
+          {
+            "card": "Swamp",
+            "label": "s1"
+          },
+          {
+            "card": "Sol Ring",
+            "label": "ring"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Phenomenon Investigators",
+            "label": "inv"
+          }
+        ],
+        "graveyard": [],
+        "library": [
+          {
+            "card": "Forest"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [],
+        "hand": [],
+        "graveyard": [],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "timeline": [
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Cast": {
+          "object": "$inv",
+          "mana": [
+            "$i0",
+            "$i1",
+            "$s0",
+            "$s1",
+            null
+          ]
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": "Pass"
+    },
+    {
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChooseWord",
+          "with": "Doubt"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "ChooseOptional": "Exercises"
+      },
+      "source": "Phenomenon Investigators"
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "do": {
+        "Answer": {
+          "prompt": "ChoosePermanent",
+          "with": "$ring"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Sol Ring",
+          "player": "alice",
+          "count": 1,
+          "zone": "Hand"
+        }
+      }
+    },
+    {
+      "player": "alice",
+      "step": "EndStep",
+      "turn": 1,
+      "check": {
+        "Count": {
+          "card": "Forest",
+          "player": "alice",
+          "count": 1,
+          "zone": "Hand"
+        }
+      }
+    }
+  ]
+}

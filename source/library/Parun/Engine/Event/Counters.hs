@@ -27,7 +27,9 @@ import qualified Parun.Extra.Natural as Natural
 import qualified Parun.Types.ActivePlayerEffect as ActivePlayerEffect
 import qualified Parun.Types.Affected as Affected
 import qualified Parun.Types.AffectedPlayers as AffectedPlayers
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -157,7 +159,7 @@ settleCounters placements = do
       -- NOT a CR 614.16 replacement: that rule scales a placement that was
       -- possible, and these cards say "can't". See
       -- Parun.Types.CounterRestriction.
-      lands target kind n = n > 0 && Maybe.isJust (Game.lookupObject target gs) && not (CounterRestriction.prohibited target kind gs)
+      lands target kind n = n > 0 && Maybe.isJust (Game.lookupObject target gs) && not (CounterRestriction.prohibited CounterAct.Put target kind gs)
       landing = fmap (\(putter, target, kinds) -> (putter, target, Map.filterWithKey (lands target) kinds)) placements
   written <- fmap Foldable.concat . Traversable.for landing $ \(putter, target, kinds) ->
     Traversable.for (Map.toAscList kinds) $ \(kind, n) -> do
@@ -318,6 +320,10 @@ takeBackCopyException oid = State.modify' $ \gs ->
 -- rather than negative, which is what keeps Object.counters a tally of what is
 -- there. CR 122 states no rule making an over-large removal fail.
 --
+-- CR 101.2: nothing comes off where an effect says it can't
+-- (CounterRestriction.prohibited), whoever asks. A fence: every road in the pool
+-- that could meet one reads CounterRestriction.removable first.
+--
 -- CR 704.5q's annihilation IS a removal (rule 122.3 says so) and comes through
 -- `removeCountersPure`, this door's pure core, from Parun.Engine.Sba's pure fold
 -- inside the CR 704.3 single-event pass. CR 122.2's zone change is NOT one and
@@ -341,7 +347,7 @@ loyaltyAsToughness oid kind gs =
 -- Core.putCountersTogether's gate, a loyalty that is toughness moving no counter
 -- to refuse.
 takes :: GameState.GameState -> ObjectId.ObjectId -> CounterKind.CounterKind Keyword.Type.Keyword -> Bool
-takes gs oid kind = loyaltyAsToughness oid kind gs || not (CounterRestriction.prohibited oid kind gs)
+takes gs oid kind = loyaltyAsToughness oid kind gs || not (CounterRestriction.prohibited CounterAct.Put oid kind gs)
 
 -- CR 613.4c: a layer 7c change to this permanent's toughness that lasts (CR
 -- 611.2a), timestamped now (CR 613.7a); the permanent is its own source.
@@ -391,7 +397,7 @@ removeCountersPure remover oid kind n gs
               -- The snapshot is the object as the counters left, before the
               -- write, as putCounters' is the object as they landed.
               case Projection.objectSnapshot oid gs of
-                Just snapshot | before > 0 -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot remover)) dropped
+                Just snapshot | before > 0 && not (CounterRestriction.prohibited CounterAct.Remove oid kind gs) -> Record.recordEvent (GameEvent.CountersRemoved (CounterChange.MkCounterChange oid kind before after snapshot remover)) dropped
                 _ -> gs
 
 -- CR 122.1 / 810.10b: remove up to this many counters of this kind from this
@@ -421,6 +427,7 @@ barPlayerCounters candidate pid kind gs =
             ActivePlayerEffect.controller = Maybe.fromMaybe pid (ReplacementCandidate.controller candidate),
             ActivePlayerEffect.choices = SourceContext.choicesOf (Game.acquisitionOf src gs) src gs,
             ActivePlayerEffect.timestamp = ts,
+            ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping gs),
             ActivePlayerEffect.expiry = Expiry.Type.AtCleanup,
             ActivePlayerEffect.scope = AffectedPlayers.Named pid,
             ActivePlayerEffect.effect = PlayerEffect.Type.CantGetCounters (Just kind),

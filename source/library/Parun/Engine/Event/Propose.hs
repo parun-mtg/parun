@@ -313,8 +313,9 @@ settledParts parts settled =
 
 -- CR 706.1's instruction to roll dice, as a replaceable event. The ONE road every
 -- roll in the engine takes: Parun.Engine.Resolve.Effect.proposeDice calls it once per
--- roll, before the first die -- for Effect.RollDie and for CR 703.4g's roll to
--- visit -- and its CR 706.2b reroll once per die rerolled. No cost names a roll.
+-- roll, before the first die -- for Effect.RollDie, CR 703.4g's roll to visit and
+-- a cost's (CostComponent.RollDie) -- and its CR 706.2b reroll once per die
+-- rerolled.
 --
 -- HERE rather than in Parun.Engine.Dice, `Core.proposeFlips` and for its reason:
 -- the roll is a replaceable event, CR 614's loop lives in this module, and this
@@ -345,8 +346,7 @@ proposeDiceRoll reflip pid sides named ignore = do
   if named == 0
     then pure (Right proposed)
     else do
-      outcome <- Core.applyReplacements (ProposedEvent.WouldThrow proposed)
-      let settled = Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow)
+      settled <- replacedThrow proposed
       case Throw.kind settled of
         ThrowKind.Dice _ -> pure (Right settled)
         -- Unreachable: no row turns a roll into the planar die.
@@ -357,6 +357,13 @@ proposeDiceRoll reflip pid sides named ignore = do
           member <- State.gets (Scratch.thrownFor . GameState.scratch)
           land <- Flip.flipSettled reflip (Throw.thrower settled) statements [(member, settled, Nothing)]
           pure (Left (fmap (LandedThrow.finishing (pure . fmap (\(face, _, flipped) -> (Flip.resultOfFace face, flipped)) . Foldable.concat)) land))
+
+-- | A roll of at least one die through CR 614's loop, for `proposeDiceRoll`
+-- and the planar die (CR 901.9), which no row turns into coins.
+replacedThrow :: Throw.Throw -> Game.Type.Game Throw.Throw
+replacedThrow proposed = do
+  outcome <- Core.applyReplacements (ProposedEvent.WouldThrow proposed)
+  pure (Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow))
 
 -- CR 705's flips of one instruction, whole: each player's number of coins, all
 -- flipped at once (CR 608.2f), answering coin by coin whether each hit -- was

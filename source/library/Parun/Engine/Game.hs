@@ -79,6 +79,7 @@ import qualified Parun.Types.DamageDirection as DamageDirection
 import qualified Parun.Types.DamageEvent as DamageEvent
 import qualified Parun.Types.DamageKind as DamageKind
 import qualified Parun.Types.Decider as Decider
+import qualified Parun.Types.Departure as Departure
 import qualified Parun.Types.DiscardCause as DiscardCause
 import qualified Parun.Types.DiscardWay as DiscardWay
 import qualified Parun.Types.Discarded as Discarded
@@ -149,6 +150,7 @@ import qualified Parun.Types.RangeOfInfluence as RangeOfInfluence
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Regenerated as Regenerated
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.ShownComponent as ShownComponent
 import qualified Parun.Types.SideDeck as SideDeck
 import qualified Parun.Types.SlotName as SlotName
@@ -178,6 +180,7 @@ import qualified Parun.Types.TokenLot as TokenLot
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 import qualified Parun.Types.TriggeredAbilitySource as TriggeredAbilitySource
 import qualified Parun.Types.TurnRegisters as TurnRegisters
+import qualified Parun.Types.TurnedFaceUp as TurnedFaceUp
 import qualified Parun.Types.TypeLine as TypeLine
 import qualified Parun.Types.Undoing as Undoing
 import qualified Parun.Types.WhichTurn as WhichTurn
@@ -3892,6 +3895,17 @@ stillPlaying gs =
   let isPlaying entry = Player.status (snd entry) == Status.Playing
    in fmap fst (filter isPlaying (Map.toList (GameState.players gs)))
 
+-- CR 104.3: has this player lost the game? One who conceded has (CR 104.3a),
+-- and one for whom the game was a draw left without losing it (CR 104.5).
+hasLost :: PlayerId.PlayerId -> GameState.GameState -> Bool
+hasLost pid gs = case fmap Player.status (Map.lookup pid (GameState.players gs)) of
+  Just (Status.Departed why) -> case why of
+    Departure.Lost -> True
+    Departure.Conceded -> True
+    Departure.Drew -> False
+  Just Status.Playing -> False
+  Nothing -> False
+
 -- Who is still in the game, in SEATING order. stillPlaying reads the players
 -- map, so it comes back in PlayerId order; GameState.seating is the permanent
 -- seating roster (CR 800.5, CR 806.3). The order is load-bearing: CR 103.5 has
@@ -4123,11 +4137,19 @@ turnOrderFrom :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
 turnOrderFrom start = rotateTo start . Turn.turnOrder
 
 -- CR 801.5c / 803.1a: the seating roster rotated to start with this player,
--- then each seat to their left in turn. turnOrderFrom's walk while the turn
--- order is not reversed; a left or a right is a seat, so this ignores a
--- reversal. A player absent from the roster degrades to the roster itself.
-seatsFrom :: PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
-seatsFrom start = rotateTo start . GameState.seating
+-- then each seat to the side named in turn. Leftward is turnOrderFrom's walk
+-- while the turn order is not reversed; a left or a right is a seat, so this
+-- ignores a reversal. A player absent from the roster degrades to the roster
+-- itself.
+seatsFrom :: SeatSide.SeatSide -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+seatsFrom side start gs = rotateTo start $ case side of
+  SeatSide.Leftward -> GameState.seating gs
+  SeatSide.Rightward -> reverse (GameState.seating gs)
+
+-- The walk LoopOrder.StartingWith names: turnOrderFrom, or seatsFrom toward the
+-- side it states.
+walkFrom :: Maybe SeatSide.SeatSide -> PlayerId.PlayerId -> GameState.GameState -> [PlayerId.PlayerId]
+walkFrom = maybe turnOrderFrom seatsFrom
 
 -- CR 103 / 728.1a: put `starter` at the head of the order, preserving the
 -- cyclic order. Total: a `starter` not in the order leaves it as-is.
@@ -5392,10 +5414,12 @@ damageDealtToPlayerThisTurn kind by gs pid =
     )
 
 -- CR 120.1 / 608.2i: how much damage was dealt to, or by, this OBJECT this
--- turn -- wasDealtDamage's twin over CR 120.1's other three recipients,
--- summing amounts where that one asks a yes or no. Burning-Eye Zubera's "if 4
--- or more damage was dealt to it this turn" reads DealtTo and Chandra, Fire of
--- Kaladesh's "if Chandra has dealt 3 or more damage this turn" DealtBy, through
+-- turn, keyed by the event's other side: each source, or each recipient by
+-- Recipient.referent, so one permanent hit under two CR 115.4 tags is one key.
+-- wasDealtDamage's twin over CR 120.1's other three recipients, summing amounts
+-- where that one asks a yes or no. Burning-Eye Zubera's "if 4 or more damage was
+-- dealt to it this turn" reads DealtTo and Chandra, Fire of Kaladesh's "if
+-- Chandra has dealt 3 or more damage this turn" DealtBy, through
 -- Parun.Engine.Quantity's DamageDealtThisTurn arm.
 --
 -- The LOG and not Object.damage, which is the marks CR 120.3e leaves rather than
@@ -5406,15 +5430,18 @@ damageDealtToPlayerThisTurn kind by gs pid =
 -- from. Its extent already IS the turn: Parun.Engine.Engine.beginTurnOf clears it
 -- at the handoff and nothing else does. `admits` keeps only the events whose
 -- source passes the caller's ObjectDamage.by.
-damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
+damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Type.Natural
 damageDealtThisTurn direction admits gs oid =
-  let endOf recipient ev = case direction of
-        DamageDirection.DealtTo -> Recipient.objectOf recipient
-        DamageDirection.DealtBy -> Just (DamageEvent.source ev)
-   in Foldable.sum
+  let source ev = Recipient.ToObject (DamageEvent.source ev)
+      ends recipient ev = case direction of
+        DamageDirection.DealtTo -> (Recipient.referent recipient, source ev)
+        DamageDirection.DealtBy -> (source ev, Recipient.referent recipient)
+   in Map.fromListWith
+        (+)
         ( Maybe.mapMaybe
             ( \logged -> case (damageDealt (LoggedEvent.event logged), LoggedEvent.event logged) of
-                (Just (recipient, amount), GameEvent.DamageDealt ev) | endOf recipient ev == Just oid && admits ev -> Just amount
+                (Just (recipient, amount), GameEvent.DamageDealt ev)
+                  | (this, other) <- ends recipient ev, this == Recipient.ToObject oid, admits ev -> Just (other, amount)
                 _ -> Nothing
             )
             (Foldable.toList (Turn.eventsThisTurn gs))
@@ -5564,6 +5591,15 @@ actOf event = case event of
   GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted}
   _ -> Nothing
 
+-- | CR 603.2: the Parun.Types.PermanentAction an event records, and which
+-- permanent did it -- GameEvent.PermanentActed's own, and a
+-- GameEvent.TurnedFaceUp's (CR 708.7), which carries its turner and X.
+permanentActOf :: GameEvent.GameEvent -> Maybe (PermanentAction.PermanentAction, ObjectId.ObjectId)
+permanentActOf event = case event of
+  GameEvent.PermanentActed acted -> Just (PermanentActed.action acted, PermanentActed.permanent acted)
+  GameEvent.TurnedFaceUp turned -> Just (PermanentAction.TurnFaceUp, TurnedFaceUp.object turned)
+  _ -> Nothing
+
 -- CR 603.1b / 608.2i: how many DISTINCT acts of these this player has done this
 -- turn -- Avatar Aang's four bendings, Surveillance Phantasm's scry or surveil.
 -- lifeChangedIn's footing.
@@ -5602,6 +5638,16 @@ manaExpendedThisTurn gs pid =
         GameEvent.Expended expended | Expended.player expended == pid -> Just (Expended.after expended)
         _ -> Nothing
    in Maybe.fromMaybe 0 (Foldable.foldl' (\latest logged -> Foldable.asum [reached (LoggedEvent.event logged), latest]) Nothing (Turn.eventsThisTurn gs))
+
+-- | CR 702.132a: the player other than `caster` who spent mana this turn to cast
+-- `spell`, if any, off its GameEvent.Expended: a player chosen to assist who
+-- paid nothing has none.
+assistantOf :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> Maybe PlayerId.PlayerId
+assistantOf spell caster gs =
+  let helped event = case event of
+        GameEvent.Expended expended | Expended.spell expended == spell && Expended.player expended /= caster -> Just (Expended.player expended)
+        _ -> Nothing
+   in Foldable.asum (fmap (helped . LoggedEvent.event) (Turn.eventsThisTurn gs))
 
 -- CR 508.1a / 608.2i: how many distinct creatures this player declared as
 -- attackers this turn, one declared in two combat phases once (Windbrisk

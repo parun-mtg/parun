@@ -1,0 +1,251 @@
+{
+  "faces": [
+    {
+      "enchant": [
+        {
+          "filter": {
+            "type": "HasCardType",
+            "value": "Land"
+          },
+          "pool": {
+            "type": "Permanents"
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 3
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Black"
+          }
+        }
+      ],
+      "name": "Discreet Retreat",
+      "oracleText": "Enchant land\nEnchanted land has \"{T}: Add two mana of any one color. Spend this mana only to cast outlaw spells or activate abilities of outlaw sources.\" (Assassins, Mercenaries, Pirates, Rogues, and Warlocks are outlaws.)\nWhenever you cast your first outlaw spell each turn, you draw a card and you lose 1 life.",
+      "staticAbilities": [
+        {
+          "affected": {
+            "type": "Matching",
+            "value": {
+              "type": "And",
+              "value": [
+                {
+                  "type": "HasCardType",
+                  "value": "Land"
+                },
+                {
+                  "type": "HasAttached",
+                  "value": {
+                    "type": "IsSource"
+                  }
+                }
+              ]
+            }
+          },
+          "modifications": [
+            {
+              "type": "GainAbility",
+              "value": {
+                "type": "Activated",
+                "value": {
+                  "cost": {
+                    "components": [
+                      {
+                        "type": "TapThis"
+                      }
+                    ],
+                    "mana": []
+                  },
+                  "modal": {
+                    "modes": [
+                      {
+                        "clauses": [
+                          {
+                            "effects": [
+                              {
+                                "type": "AddMana",
+                                "value": {
+                                  "count": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  },
+                                  "production": {
+                                    "type": "AnyColor"
+                                  },
+                                  "restriction": {
+                                    "activations": {
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Assassin"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Mercenary"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Pirate"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Rogue"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Warlock"
+                                        }
+                                      ]
+                                    },
+                                    "casts": {
+                                      "type": "Or",
+                                      "value": [
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Assassin"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Mercenary"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Pirate"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Rogue"
+                                        },
+                                        {
+                                          "type": "HasSubtype",
+                                          "value": "Warlock"
+                                        }
+                                      ]
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "triggeredAbilities": [
+        {
+          "condition": {
+            "type": "SpellCast",
+            "value": {
+              "ordinal": 1,
+              "scope": {
+                "type": "PlayersTurn",
+                "value": {
+                  "type": "Relative",
+                  "value": "AnyPlayer"
+                }
+              },
+              "spell": {
+                "type": "Matching",
+                "value": {
+                  "type": "And",
+                  "value": [
+                    {
+                      "type": "HeldBy",
+                      "value": {
+                        "holder": "Controller",
+                        "relation": "You"
+                      }
+                    },
+                    {
+                      "type": "Or",
+                      "value": [
+                        {
+                          "type": "HasSubtype",
+                          "value": "Assassin"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Mercenary"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Pirate"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Rogue"
+                        },
+                        {
+                          "type": "HasSubtype",
+                          "value": "Warlock"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "modal": {
+            "modes": [
+              {
+                "clauses": [
+                  {
+                    "effects": [
+                      {
+                        "type": "Draw",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      },
+                      {
+                        "type": "LoseLife",
+                        "value": {
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "quantity": {
+                            "type": "Literal",
+                            "value": 1
+                          }
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "typeLine": {
+        "subtypes": [
+          "Aura"
+        ],
+        "types": [
+          "Enchantment"
+        ]
+      }
+    }
+  ]
+}

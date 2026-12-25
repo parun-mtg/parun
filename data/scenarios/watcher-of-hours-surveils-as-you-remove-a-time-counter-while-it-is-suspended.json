@@ -1,0 +1,20 @@
+{
+  "description": "CR 702.62a, 122.1: Watcher of Hours surveils when you remove a time counter from it in exile",
+  "board": {
+    "active": "alice",
+    "step": "PrecombatMain",
+    "seats": [
+      {"name": "alice", "hand": [{"card": "Watcher of Hours", "label": "watcher"}], "library": [{"card": "Island"}, {"card": "Island", "label": "top"}, {"card": "Island"}], "manaPool": "UU"},
+      {"name": "bob", "library": [{"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}, {"card": "Island"}]}
+    ]
+  },
+  "timeline": [
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "do": {"Take": {"action": "Suspend $watcher", "mana": []}}},
+    {"turn": 1, "step": "PrecombatMain", "player": "alice", "check": {"Counters": {"object": "Watcher of Hours", "kind": {"type": "Time"}, "count": 6}}},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "do": "Pass"},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "do": "Pass"},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "do": {"Answer": {"prompt": "ChooseSurveil", "with": [["Island"], []]}}},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "check": {"Counters": {"object": "Watcher of Hours", "kind": {"type": "Time"}, "count": 5}}},
+    {"turn": 3, "step": "Upkeep", "player": "alice", "check": {"Count": {"player": "alice", "zone": "Graveyard", "card": "Island", "count": 1}}}
+  ]
+}

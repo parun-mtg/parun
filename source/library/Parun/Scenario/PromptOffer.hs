@@ -114,7 +114,9 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MulliganOffer as MulliganOffer
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.OptionalCostSource as OptionalCostSource
 import qualified Parun.Types.OptionalDecision as OptionalDecision
 import qualified Parun.Types.Optionality as Optionality
@@ -398,18 +400,19 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseBlight _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   Prompt.ChooseBehold _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   -- Every choice of one vote is of one kind (Parun.Types.VoteChoices); then
-  -- no ballot where it is offered.
-  Prompt.ChooseVote _ _ source choices abstain ->
+  -- no ballot where it is offered. The voter is named where another
+  -- player chooses their vote (Illusion of Choice, CR 724.1).
+  Prompt.ChooseVote _ voter source choices abstain ->
     choosing
       namer
       prompt
       (case NonEmpty.head choices of BallotChoice.ForPlayer _ -> "players"; _ -> "options")
       (Just source)
-      []
+      (Monad.guard (Driver.deciderOf prompt /= Just voter) *> [("voter", Reply.encode Reply.player namer voter)])
       (fmap Just (NonEmpty.toList choices) <> (Monad.guard abstain *> [Nothing]))
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.
-  Prompt.ChooseMovedCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing [("off", object namer off), ("onto", object namer onto)] (orNone kinds)
+  Prompt.ChooseCounterOrNone _ _ off onto kinds -> choosing namer prompt "options" Nothing (foldMap (\from -> [("off", object namer from)]) off <> [("onto", object namer onto)]) (orNone kinds)
   Prompt.ChooseDamageSource _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   -- CR 101.4b: the cards earlier choosers took, beside who took each.
   Prompt.ChooseCardInGraveyard _ _ source cards earlier -> choosing namer prompt "options" (Just source) [("earlier", Reply.encode (Reply.seqOf (Reply.pairOf Reply.player Reply.object)) namer earlier)] (NonEmpty.toList cards)
@@ -437,7 +440,12 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseDesignation _ _ source designations -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList designations)
   Prompt.ChooseManaType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
   Prompt.ChooseCardType _ _ source types -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList types)
-  Prompt.ChooseOpponent _ _ source _ players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
+  -- Under @"slot"@, the target slot the opponent will announce (CR 601.7a).
+  Prompt.ChooseOpponent _ _ source purpose players ->
+    let slotOf x = case x of
+          OpponentPurpose.Announces slot -> [("slot", Reply.encode (Reply.viaCodec Codec.SlotName.codec) namer slot)]
+          OpponentPurpose.Records _ -> []
+     in choosing namer prompt "players" (Just source) (foldMap slotOf purpose) (NonEmpty.toList players)
   Prompt.ChooseProtector _ _ source players earlier -> choosing namer prompt "players" (Just source) [("earlier", checkAnswers namer earlier)] (NonEmpty.toList players)
   Prompt.ChoosePlayer _ _ source players -> choosing namer prompt "players" (Just source) [] (NonEmpty.toList players)
   Prompt.ChooseActivePlayer _ _ players -> choosing namer prompt "players" Nothing [] (NonEmpty.toList players)
@@ -573,8 +581,9 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.4: each result as its number and, where any was thrown by another
   -- player or carries events, each one's thrower and events under "carries",
   -- in the same order, with the places of the rerolls it carries under
-  -- "rerolls" where it carries any.
-  Prompt.ChooseDieResult _ roller source results ->
+  -- "rerolls" where it carries any; "ignored" where the result chosen is the
+  -- one ignored (CR 706.6).
+  Prompt.ChooseDieResult _ roller source ignored results ->
     indexing
       namer
       prompt
@@ -587,6 +596,7 @@ offerOf namer gs prompt = case prompt of
                   (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
               )
         )
+          <> (Monad.guard ignored *> [("ignored", R.Boolean True)])
           <> thrownBeside namer gs
       )
       (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))
@@ -708,14 +718,16 @@ offerOf namer gs prompt = case prompt of
   -- CR 205.3: every member of the family, or of the card's list of them.
   Prompt.ChooseSubtype _ _ source family among -> choosing namer prompt "options" (Just source) [] (filter (Subtype.offered family among) [minBound ..])
   -- CR 612.2: the families the swap is drawn from and the words the new one
-  -- may not be; not the pairs, which number in the tens of thousands for
+  -- may not be, or the one it is; not the pairs, which number in the tens of thousands for
   -- creature types.
-  Prompt.ChooseWordSwap _ _ source slot families forbidden ->
+  Prompt.ChooseWordSwap _ _ source slot families newWord ->
     fields
       [ ("source", object namer source),
         ("slot", Reply.encode (Reply.viaCodec Codec.SlotName.codec) namer slot),
         ("families", Reply.encode (Reply.setOf (Reply.viaCodec Codec.WordFamily.codec)) namer families),
-        ("forbidden", Reply.encode (Reply.setOf Reply.textWord) namer forbidden)
+        case newWord of
+          NewWord.Another forbidden -> ("forbidden", Reply.encode (Reply.setOf Reply.textWord) namer forbidden)
+          NewWord.Exactly word -> ("newWord", Reply.encode Reply.textWord namer word)
       ]
   _ -> R.Null
 

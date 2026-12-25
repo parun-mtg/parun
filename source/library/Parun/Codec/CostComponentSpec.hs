@@ -58,6 +58,7 @@ import qualified Parun.Types.MoveTopOfLibrary as MoveTopOfLibrary
 import qualified Parun.Types.ObjectCount as ObjectCount
 import qualified Parun.Types.PlayerCostAction as PlayerCostAction
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
+import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
 import qualified Parun.Types.PlayersActCost as PlayersActCost
@@ -323,39 +324,53 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
       codec
       CostComponent.FlipCoin
       " {\"type\":\"FlipCoin\"} "
+  -- Clay Golem's "Roll a d8".
+  Spec.it s "RollDie" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.RollDie 8)
+      " {\"type\":\"RollDie\",\"value\":8} "
   -- Wall of Shards' "An opponent gains 1 life".
   Spec.it s "PlayersAct" $
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 1) PlayerRelation.Opponent GroupQuantifier.AnyMember))
-      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 1) (PlayerRef.Relative PlayerRelation.Opponent) GroupQuantifier.AnyMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantifier\":\"AnyMember\"}} "
   -- Reverent Silence's "have each other player gain 6 life".
   Spec.it s "PlayersAct for each other player" $
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 6) PlayerRelation.AnotherPlayer GroupQuantifier.EachMember))
-      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":6},\"players\":\"AnotherPlayer\",\"quantifier\":\"EachMember\"}} "
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.GainLife 6) (PlayerRef.Relative PlayerRelation.AnotherPlayer) GroupQuantifier.EachMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":6},\"players\":{\"type\":\"Relative\",\"value\":\"AnotherPlayer\"},\"quantifier\":\"EachMember\"}} "
   -- Varchild's War-Riders' "Have an opponent create a 1/1 red Survivor
   -- creature token".
   Spec.it s "PlayersAct creating a token" $
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken (VanillaCreatureToken.MkVanillaCreatureToken (Set.singleton Color.Red) [Subtype.Survivor] 1 1)) PlayerRelation.Opponent GroupQuantifier.AnyMember))
-      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"colors\":[\"Red\"],\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":\"Opponent\",\"quantifier\":\"AnyMember\"}} "
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.CreateToken (VanillaCreatureToken.MkVanillaCreatureToken (Set.singleton Color.Red) [Subtype.Survivor] 1 1)) (PlayerRef.Relative PlayerRelation.Opponent) GroupQuantifier.AnyMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"colors\":[\"Red\"],\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantifier\":\"AnyMember\"}} "
+  -- Tresserhorn's Lord, Returned's "have target opponent draw three cards".
+  Spec.it s "PlayersAct drawing cards" $
+    CommonSpec.assertCodec
+      s
+      codec
+      (CostComponent.PlayersAct (PlayersActCost.MkPlayersActCost (PlayerCostAction.DrawCards 3) (PlayerRef.InSlot (SlotName.MkSlotName (Text.pack "target"))) GroupQuantifier.EachMember))
+      " {\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"DrawCards\",\"value\":3},\"players\":{\"type\":\"InSlot\",\"value\":\"target\"},\"quantifier\":\"EachMember\"}} "
   -- Unprinted: each opponent gaining life as a cost, so refused.
   Spec.it s "PlayersAct rejects each opponent" $
     Spec.assertBool
       s
-      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":\"Opponent\",\"quantifier\":\"EachMember\"}}")))
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"GainLife\",\"value\":1},\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"},\"quantifier\":\"EachMember\"}}")))
       "expected a decode failure"
   -- Unprinted: each other player creating a token as a cost, so refused.
   Spec.it s "PlayersAct rejects each other player creating a token" $
     Spec.assertBool
       s
-      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":\"AnotherPlayer\",\"quantifier\":\"EachMember\"}}")))
+      (Either.isLeft (Codec.decode codec =<< Common.parse (Text.pack "{\"type\":\"PlayersAct\",\"value\":{\"action\":{\"type\":\"CreateToken\",\"value\":{\"subtypes\":[\"Survivor\"],\"power\":1,\"toughness\":1}},\"players\":{\"type\":\"Relative\",\"value\":\"AnotherPlayer\"},\"quantifier\":\"EachMember\"}}")))
       "expected a decode failure"
   -- Braid of Fire's "Add {R}".
   Spec.it s "AddMana" $
@@ -408,7 +423,7 @@ spec s = Spec.describe s "Parun.Codec.CostComponent" $ do
     CommonSpec.assertCodec
       s
       codec
-      (CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) []))
+      (CostComponent.ExileMaterials (ExileMaterials.MkExileMaterials 1 False (Filter.HasCardType CardType.Creature) [] Nothing))
       " {\"type\":\"ExileMaterials\",\"value\":{\"count\":1,\"whichObjects\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}} "
   Spec.it s "ExileTopFromGraveyard" $
     CommonSpec.assertCodec

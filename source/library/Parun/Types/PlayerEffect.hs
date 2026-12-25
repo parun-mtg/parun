@@ -12,7 +12,6 @@ import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -23,6 +22,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameOutcome as GameOutcome
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -167,11 +167,11 @@ data PlayerEffect
     -- abilities on the stack controlled by the players this effect's scope names
     -- can't be countered by the matching counterers.
     CantBeCountered CounterProhibition.CounterProhibition
-  | -- | CR 611.2a / 611.2f / Theorist's Proxy, Wand of the Worldsoul: the next
-    -- matching spell this player casts uses it up, has these keywords from CR
-    -- 601.2a on (Parun.Types.Object.castGrants), and becomes "that spell" to the
-    -- rows its source installed beside it (Parun.Engine.Cast.bindUser).
-    NextSpell (Filter.Filter Keyword.Keyword) [Keyword.Keyword]
+  | -- | CR 611.2a / 611.2f / Yidris, Maelstrom Wielder, Wand of the Worldsoul,
+    -- Theorist's Proxy: a matching spell this player casts has these keywords
+    -- from CR 601.2a on (Parun.Types.Object.castGrants); under
+    -- Duration.UntilUsed, the next one alone, which uses the row up.
+    SpellsYouCast (Filter.Filter Keyword.Keyword) [Keyword.Keyword]
   | -- | CR 701.46a / 609.4 / Biomancer's Familiar: a matching permanent adapts
     -- as though it had no +1\/+1 counters on it.
     AdaptIgnoringCounters (Filter.Filter Keyword.Keyword)
@@ -224,11 +224,11 @@ data PlayerEffect
   | -- | CR 121.1 / 613.11 / River Song: this player draws the bottom card of
     -- their library rather than the top.
     DrawsFromBottom
-  | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 601.2i / 121.1 / 708.8 / 613.11 / Hushwing
+  | -- | CR 603.6a / 603.2d / 700.4 / 508.3 / 601.2i / 121.1 / 708.8 / 510.2 / 120.3 / 613.11 / Hushwing
     -- Gryff, Yarok, the Desecrated, Hushbringer, Teysa Karlov, The Masamune,
     -- Windcrag Siege, Veyran, Voice of Duality, Krang, the All-Powerful, Panoptic
-    -- Projektor: how entries, deaths, attacks, casts, draws or turnings face up
-    -- change the triggering of this player's abilities.
+    -- Projektor, Felix Five-Boots, Wayta, Trainer Prodigy: how entries, deaths, attacks, casts, draws,
+    -- turnings face up, combat damage to a player or damage to a permanent change the triggering of this player's abilities.
     EntriesTrigger EntriesTrigger.EntriesTrigger
   | -- | CR 603.2d / 613.11 / Sanctum of All, Nowhere to Run: how this player's
     -- triggered abilities of matching objects trigger, whatever their event.
@@ -236,11 +236,11 @@ data PlayerEffect
   | -- | CR 724.2 / Opposition Agent: while this player searches their library,
     -- CR 109.5's "you" of the row controls them.
     ControlledWhileSearching
-  | -- | CR 508.1a / 509.1a / 613.11 / Master Warcraft, Invasion Plans: CR
-    -- 109.5's "you" of the row (Nothing), or the role's holder (CR 506.2's
-    -- attacking player), chooses which of this player's creatures attack, or
-    -- which block and how; announcements and payments stay theirs.
-    YouChoose (Maybe PlayerRole.PlayerRole) CombatDeclaration.CombatDeclaration
+  | -- | CR 508.1a / 509.1a / 701.38a / 613.11 / Master Warcraft, Invasion
+    -- Plans, Illusion of Choice: CR 109.5's "you" of the row (Nothing), or the
+    -- role's holder (CR 506.2's attacking player), makes this choice for this
+    -- player, who still attacks, blocks, pays or votes.
+    YouChoose (Maybe PlayerRole.PlayerRole) HandedChoice.HandedChoice
   | -- | CR 509.1 / 700.3 / Camouflage: instead of declaring blockers, this player
     -- divides creatures they control into piles, one per creature attacking
     -- them, assigned to those attackers at random.

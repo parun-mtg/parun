@@ -1,0 +1,299 @@
+1 Abundance
+1 Akoum Refuge
+1 Alms Collector
+1 Ambition's Cost
+1 Anowon, the Ruin Sage
+1 Apprentice Necromancer
+1 Arahbo, Roar of the World
+1 Arcane Sanctum
+1 Arcanis the Omnipotent
+1 Archaeomancer
+1 Argentum Armor
+1 Armillary Sphere
+1 Atarka, World Render
+1 Azami, Lady of Scrolls
+1 Balan, Wandering Knight
+1 Behemoth Sledge
+1 Black Market
+1 Blade of the Bloodchief
+1 Bladewing the Risen
+1 Blighted Woodland
+1 Blind Obedience
+1 Blood Artist
+1 Blood Baron of Vizkopa
+1 Blood Tribute
+1 Bloodfell Caves
+1 Bloodforged Battle-Axe
+1 Bloodhusk Ritualist
+1 Bloodline Necromancer
+1 Bloodlord of Vaasgoth
+1 Bloodsworn Steward
+1 Blossoming Sands
+1 Body Double
+1 Bojuka Bog
+1 Boneyard Scourge
+1 Boros Garrison
+1 Boros Guildgate
+1 Boros Signet
+1 Broodmate Dragon
+1 Butcher of Malakir
+1 Captivating Vampire
+1 Cauldron Dance
+1 Chaos Warp
+1 Cinder Barrens
+1 Clone Legion
+1 Comet Storm
+1 Command Tower
+1 Commander's Sphere
+1 Condemn
+1 Consuming Vapors
+1 Corpse Augur
+1 Crackling Doom
+1 Crimson Honor Guard
+1 Crosis's Charm
+1 Crosis, the Purger
+1 Crucible of Fire
+1 Crucible of the Spirit Dragon
+1 Crumbling Necropolis
+1 Crushing Vines
+1 Crux of Fate
+1 Cultivate
+1 Curse of Bounty
+1 Curse of Disturbance
+1 Curse of Opulence
+1 Curse of Verbosity
+1 Curse of Vitality
+1 Damnable Pact
+1 Dark Impostor
+1 Darksteel Ingot
+1 Deathbringer Regent
+1 Decree of Pain
+1 Dimir Aqueduct
+1 Dismal Backwater
+1 Disrupt Decorum
+1 Divine Reckoning
+1 Door of Destinies
+1 Dragon Tempest
+1 Dragonlord's Servant
+1 Dragonspeaker Shaman
+1 Drana, Kalastria Bloodchief
+1 Dreamstone Hedron
+1 Dromoka, the Eternal
+1 Earthquake
+1 Edgar Markov
+1 Elemental Bond
+1 Elfhame Palace
+1 Etherium-Horn Sorcerer
+1 Evolving Wilds
+1 Exotic Orchard
+1 Falkenrath Noble
+1 Farseek
+1 Fell the Mighty
+1 Fellwar Stone
+1 Fist of Suns
+1 Fleecemane Lion
+1 Forest
+1 Forsaken Sanctuary
+1 Fortunate Few
+1 Fractured Identity
+1 Frontier Bivouac
+1 Frontier Siege
+1 Galecaster Colossus
+1 Go for the Throat
+1 Grappling Hook
+1 Grasslands
+1 Graypelt Refuge
+1 Grixis Panorama
+1 Hammer of Nazahn
+1 Harbinger of the Tides
+1 Harmonize
+1 Haven of the Spirit Dragon
+1 Havengul Lich
+1 Hedron Archive
+1 Heirloom Blade
+1 Hellkite Charger
+1 Herald's Horn
+1 Hero's Blade
+1 Hungry Lynx
+1 Hunter's Prowess
+1 Inalla, Archmage Ritualist
+1 Intet, the Dreamer
+1 Into the Roil
+1 Island
+1 Izzet Boilerworks
+1 Izzet Chemister
+1 Izzet Chronarch
+1 Jareth, Leonine Titan
+1 Jazal Goldmane
+1 Jedit Ojanen of Efrava
+1 Jungle Shrine
+1 Jwar Isle Refuge
+1 Kabira Crossroads
+1 Kemba, Kha Regent
+1 Kess, Dissident Mage
+1 Kheru Mind-Eater
+1 Kindred Boon
+1 Kindred Charge
+1 Kindred Discovery
+1 Kindred Dominance
+1 Kindred Summons
+1 Kodama's Reach
+1 Kolaghan, the Storm's Fury
+1 Krosan Verge
+1 Leonin Arbiter
+1 Leonin Relic-Warder
+1 Leonin Shikari
+1 Licia, Sanguine Tribune
+1 Lightning Greaves
+1 Loxodon Warhammer
+1 Magus of the Abyss
+1 Magus of the Mind
+1 Mairsil, the Pretender
+1 Malakir Bloodwitch
+1 Marchesa, the Black Rose
+1 Mathas, Fiend Seeker
+1 Memory Plunder
+1 Merchant of Secrets
+1 Merciless Eviction
+1 Mercurial Chemister
+1 Mirari's Wake
+1 Mirri, Weatherlight Duelist
+1 Mirror of the Forebears
+1 Monastery Siege
+1 Mortify
+1 Mosswort Bridge
+1 Mountain
+1 Myriad Landscape
+1 Mystic Monastery
+1 Mystifying Maze
+1 Nazahn, Revered Bladesmith
+1 Necromantic Selection
+1 Nevinyrral's Disk
+1 New Blood
+1 Nihil Spellbomb
+1 Nin, the Pain Artist
+1 Nissa's Pilgrimage
+1 Niv-Mizzet, Dracogenius
+1 Niv-Mizzet, the Firemind
+1 Nivix Guildmage
+1 Nomad Outpost
+1 O-Kagachi, Vengeful Kami
+1 Ojutai, Soul of Winter
+1 Opal Palace
+1 Opportunity
+1 Opulent Palace
+1 Orator of Ojutai
+1 Oreskos Explorer
+1 Orzhov Basilica
+1 Orzhov Guildgate
+1 Orzhov Signet
+1 Outpost Siege
+1 Painful Truths
+1 Palace Siege
+1 Path of Ancestry
+1 Patron of the Vein
+1 Pawn of Ulamog
+1 Phantom Nishoba
+1 Plains
+1 Polymorphist's Jest
+1 Portal Mage
+1 Puppeteer Clique
+1 Qasali Pridemage
+1 Qasali Slingers
+1 Quietus Spike
+1 Rain of Thorns
+1 Rakdos Carnarium
+1 Rakdos Charm
+1 Rakdos Guildgate
+1 Rakdos Signet
+1 Rakish Heir
+1 Raksha Golden Cub
+1 Ramos, Dragon Engine
+1 Read the Bones
+1 Reality Shift
+1 Relic Crush
+1 Return to Dust
+1 Rogue's Passage
+1 Rout
+1 Ryusei, the Falling Star
+1 Saltcrusted Steppe
+1 Sandsteppe Citadel
+1 Sangromancer
+1 Sanguine Bond
+1 Savage Lands
+1 Savage Ventmaw
+1 Scalelord Reckoner
+1 Scion of the Ur-Dragon
+1 Scoured Barrens
+1 Scourge of Valkas
+1 Sea Gate Oracle
+1 Seaside Citadel
+1 Secluded Steppe
+1 Seht's Tiger
+1 Selesnya Guildgate
+1 Selesnya Sanctuary
+1 Serendib Sorcerer
+1 Shadowmage Infiltrator
+1 Shifting Shadow
+1 Silumgar's Command
+1 Silumgar, the Drifting Death
+1 Skeletal Scrying
+1 Skeletal Vampire
+1 Skullclamp
+1 Sol Ring
+1 Soul's Majesty
+1 Spellbound Dragon
+1 Spelltwine
+1 Spirit of the Hearth
+1 Staff of Nin
+1 Stalking Leonin
+1 Steel Hellkite
+1 Stirring Wildwood
+1 Stone Quarry
+1 Stromkirk Captain
+1 Sunscorch Regent
+1 Sunspear Shikari
+1 Swamp
+1 Swiftfoot Boots
+1 Swiftwater Cliffs
+1 Sword of Vengeance
+1 Sword of the Animist
+1 Swords to Plowshares
+1 Syphon Mind
+1 Taigam, Ojutai Master
+1 Taigam, Sidisi's Hand
+1 Taj-Nar Swordsmith
+1 Teferi's Protection
+1 Temple of the False God
+1 Temur Sabertooth
+1 Teneb, the Harvester
+1 Terminate
+1 Terramorphic Expanse
+1 Territorial Hellkite
+1 The Ur-Dragon
+1 Tithe Drinker
+1 Tranquil Expanse
+1 Tranquil Thicket
+1 Traverse the Outlands
+1 Tyrant's Familiar
+1 Underworld Connections
+1 Unstable Obelisk
+1 Urborg Volcano
+1 Utvara Hellkite
+1 Vampire Nighthawk
+1 Vein Drinker
+1 Vela the Night-Clad
+1 Vindictive Lich
+1 Vivid Crag
+1 Vivid Creek
+1 Vivid Grove
+1 Vivid Marsh
+1 Vivid Meadow
+1 Wasitora, Nekoru Queen
+1 Wayfarer's Bauble
+1 Well of Lost Dreams
+1 White Sun's Zenith
+1 Wind-Scarred Crag
+1 Wing Shards
+1 Worn Powerstone
+1 Zendikar Resurgent

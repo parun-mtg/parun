@@ -13,6 +13,7 @@ module Parun.Engine.Resolve.Effect where
 import qualified Control.Monad as Monad
 import qualified Control.Monad.Trans.State.Strict as State
 import qualified Data.Bifunctor as Bifunctor
+import qualified Data.Containers.ListUtils as ListUtils
 import qualified Data.Foldable as Foldable
 import qualified Data.List as List
 import Data.List.NonEmpty (NonEmpty ((:|)))
@@ -52,6 +53,7 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Keyword as Keyword
 import qualified Parun.Engine.Mint as Mint
 import qualified Parun.Engine.Modal as Modal
+import qualified Parun.Engine.Planechase as Planechase
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Production as Production
 import qualified Parun.Engine.Projection as Projection
@@ -127,6 +129,7 @@ import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaNarrowing as ManaNarrowing
+import qualified Parun.Types.ManaPayment as ManaPayment
 import qualified Parun.Types.ManaSpending as ManaSpending
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.Modal as Modal.Type
@@ -158,6 +161,7 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermissionCost as PermissionCost
 import qualified Parun.Types.PermissionVerb as PermissionVerb
+import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.PlayerActed as PlayerActed
@@ -560,8 +564,15 @@ offerCastAttempt runSubgame bare context fits dropped named caster optionality v
             -- every candidate, the printed cost and an alternative alike, so it
             -- applies after any increase.
             lessened candidate = candidate {CandidateCost.reductions = CandidateCost.reductions candidate <> [AppliedReduction.MkAppliedReduction (ManaCost.MkManaCost [ManaSymbol.Generic (CastOffer.reduction offer)]) 0 Nothing]}
+            -- CR 118.8 / 601.2f: the offer's additional mana joins every
+            -- candidate the same way, appended so the printed mana cost stays
+            -- its prefix (Cost.overPrinted, Cast.manaCostPaid).
+            laden candidate = case CastOffer.additionalMana offer of
+              Nothing -> candidate
+              Just extra -> candidate {CandidateCost.cost = Cost.plus (CandidateCost.cost candidate) (Cost.Type.MkCost (Just extra) [])}
             priceable =
-              (if CastOffer.reduction offer == 0 then id else fmap lessened)
+              fmap
+                (if CastOffer.reduction offer == 0 then laden else lessened . laden)
                 (if alternative then applied else Cost.candidateCostsGiven True here (Cost.asSpellProjected caster oid proposed) caster name oid proposed)
             -- The cast is handed the candidates the offer's quality admits rather
             -- than finding its own, so a prototyped cast that has it brings no
@@ -803,7 +814,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.RerollStoredResults payload -> Damage.rerollStoredResults throwDice runSubgame resolving source controller legal payload
   Effect.FlipCoin payload -> Damage.flipCoinArm settleWith runSubgame resolving source controller legal chosen payload
   Effect.Guess payload -> Zones.guess resolving source controller legal chosen payload
-  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext controller legal payload
+  Effect.ControlPlayerNext payload -> Damage.controlPlayerNext resolving source controller legal payload
   Effect.ControlPlayerThisResolution payload -> Damage.controlPlayerThisResolution controller legal payload
   Effect.Destroy payload -> Damage.destroy (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.Sacrifice payload -> Damage.sacrifice (settleWith runSubgame) resolving source controller legal chosen payload
@@ -848,7 +859,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Scry payload -> Zones.scry (settleWith runSubgame) resolving source controller legal payload
   Effect.Surveil payload -> Zones.surveil (settleWith runSubgame) resolving source controller legal payload
   Effect.Fateseal payload -> Zones.fateseal resolving source controller legal payload
-  Effect.Clash payload -> Zones.clash resolving source controller payload
+  Effect.Clash payload -> Zones.clash resolving source controller legal payload
   Effect.AsYouCascade payload -> Zones.asYouCascade applyOneEffect runSubgame resolving source controller legal chosen payload
   Effect.Explore payload -> Zones.explore (settleWith runSubgame) resolving source controller legal payload
   Effect.Connive payload -> Zones.connive (settleWith runSubgame) resolving source controller legal payload
@@ -868,7 +879,7 @@ applyOneEffect runSubgame resolving source controller legal chosen effect = case
   Effect.Vote payload -> Zones.vote resolving source controller legal payload
   Effect.Bid payload -> Zones.bid resolving source controller legal payload
   Effect.Create payload -> Objects.create (settleWith runSubgame) resolving source controller legal chosen payload
-  Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolving source controller legal payload
+  Effect.Conjure payload -> Objects.conjure (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.CreateCopy payload -> Objects.createCopy (settleWith runSubgame) resolving source controller legal chosen payload
   Effect.BecomeCopy payload -> Objects.becomeCopy resolving source controller legal chosen payload
   Effect.CopyStackObject payload -> Objects.copyStackObject resolving source controller legal payload
@@ -1145,7 +1156,11 @@ recopyAbility runSubgame row = Foldable.for_ (ActiveCopyCast.recopy row) $ \cond
 -- -- runPreventionRiders above in every structural respect and for the same
 -- reason. Emptied before the effects run.
 --
--- Three callers. Settle.entryEffects runs it before a land play files its board
+-- Four callers. Settle.entryEffects runs it as each EntryRun.AsEnters rewrite
+-- applies, inside the entry loop, so that CR 616.1f's next search reads the
+-- permanent as the effects left it (Event.Entry.runEntryEffectNow; the scenario
+-- deadpool-trading-card-enters-with-the-counters-of-spike-feeder-s-text-box
+-- proves it), before a land play files its board
 -- (Cast.playLandAs) and after each member of a batch
 -- entering the battlefield, so the next member's entry applies after it (CR
 -- 616.1g's Voice of All example, Event.orderEntries), for EntryRun.AsEnters
@@ -1260,7 +1275,7 @@ runReplacementEffects runSubgame = do
   Foldable.traverse_ (runDamageRewriteEffect runSubgame) queued
 
 -- The Parun.Types.Settle every road below Resolve takes from a resolution:
--- runReplacementEffects, runEntryEffects, throwRecorded, reflipWindow and
+-- runReplacementEffects, runEntryEffects, throwRecorded, rollOne, reflipWindow and
 -- Common.observeAction around CR 730.1a's subgame runner.
 settleWith :: Game.Type.Game Result.Result -> Settle.Settle
 settleWith runSubgame =
@@ -1268,8 +1283,10 @@ settleWith runSubgame =
     { Settle.queued = runReplacementEffects runSubgame,
       Settle.entryEffects = runEntryEffects runSubgame,
       Settle.throwRecorded = Just (throwRecorded runSubgame),
+      Settle.rollDie = rollOne runSubgame,
       Settle.reflipWindow = reflipWindow runSubgame,
-      Settle.observed = Common.observeAction (settleWith runSubgame) Nothing
+      Settle.observed = Common.observeAction (settleWith runSubgame) Nothing,
+      Settle.entering = \_ -> pure ()
     }
 
 -- One queued row's effects, in printed order: for damage, one run for all of a
@@ -1390,11 +1407,18 @@ performHandAction runSubgame source player =
 -- roll like any other (CR 706), then the result the Visit triggers read.
 rollToVisit :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Game.Type.Game ()
 rollToVisit runSubgame pid = do
-  (results, throwers, rolled) <- throwDice runSubgame pid 6 1 0 (pure 0)
-  Monad.unless (Foldable.null rolled) (Common.recordRoll pid throwers rolled)
+  rolled <- rollOne runSubgame pid 6
+  Foldable.for_ rolled $ \result ->
+    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.sides = 6, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+
+-- | CR 706.1: one die with `sides` sides, thrown for `pid` by no effect -- a roll
+-- to visit, or a cost's (Settle.rollDie) -- and recorded; answers its result.
+rollOne :: Game.Type.Game Result.Result -> PlayerId.PlayerId -> Natural.Type.Natural -> Game.Type.Game (Maybe Natural.Type.Natural)
+rollOne runSubgame pid sides = do
+  (results, throwers, rolled) <- throwDice runSubgame pid sides 1 0 (pure 0)
+  Monad.unless (Foldable.null rolled) (Common.recordRoll pid sides throwers rolled)
   -- CR 706.6 can throw a second die and ignore the lower; one is left.
-  Foldable.for_ (Maybe.listToMaybe results) $ \result ->
-    State.modify' (Event.recordEvent (GameEvent.RolledToVisit DieResult.MkDieResult {DieResult.roller = pid, DieResult.result = result, DieResult.reading = RollReading.FinalResult}))
+  pure (Maybe.listToMaybe results)
 
 -- | CR 706.1-706.6: throw `named` dice with `sides` sides for `controller`,
 -- through every modification rule 706 names -- CR 614.1a's replacements, CR
@@ -1405,7 +1429,7 @@ rollToVisit runSubgame pid = do
 -- `ignore` is the instruction's own CR 706.6 ignore (what
 -- Parun.Types.RollDie's `keep` leaves out), and
 -- `perDie` its own modifier (CR 706.2). Shared by
--- Effect.RollDie's arm and CR 701.52a's roll to visit, which records nothing
+-- Effect.RollDie's arm and `rollOne`, and records nothing
 -- here: each caller records its own events.
 --
 -- Answers what the INSTRUCTION reads, the throwers, and what was actually
@@ -1428,7 +1452,8 @@ proposeDice runSubgame controller sides named ignore perDie = do
   settled <- Event.proposeDiceRoll (reflipWindow runSubgame) controller sides named ignore
   pure $ case settled of
     Left land -> flip fmap land . LandedThrow.finishing $ \flipped -> do
-      Foldable.for_ flipped (State.modify' . Event.recordEvent . snd)
+      let events = fmap snd flipped
+      Foldable.for_ (events <> Foldable.toList (Event.flipAct events)) (State.modify' . Event.recordEvent)
       pure (fmap fst flipped, fmap (const (controller, [])) flipped, [])
     Right roll ->
       -- A roll standing for Pokey's flip throws with no modifier of the
@@ -1450,8 +1475,18 @@ throwRecorded runSubgame roll = flip fmap (throwSettled runSubgame roll (pure 0)
     -- CR 901.9d: a roll of dice, but no number came up for "whenever you roll
     -- a 6" to read.
     ThrowKind.PlanarDie -> State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice (Throw.thrower roll))))
-    _ -> Common.recordRoll (Throw.thrower roll) throwers results
+    _ -> Common.recordRoll (Throw.thrower roll) (sidesOf (Throw.kind roll)) throwers results
   pure results
+
+-- | How many sides what a roll throws has (CR 706.1a). Unreachable for coins:
+-- both funnels settle a flip themselves (Event.flipSettled), so a thrower is
+-- handed dice alone.
+sidesOf :: ThrowKind.ThrowKind -> Natural.Type.Natural
+sidesOf kind = case kind of
+  ThrowKind.Dice n -> n
+  ThrowKind.Coins -> 1
+  -- CR 901.3a, Parun.Engine.Planechase.faceOf's numbering.
+  ThrowKind.PlanarDie -> 6
 
 -- | One place in a roll whose dice are being offered CR 706.2b's rerolls
 -- (throwSettled's `offeringAll`).
@@ -1541,22 +1576,20 @@ settledSlots closed held slots =
 throwSettled :: Game.Type.Game Result.Result -> Throw.Throw -> Game.Type.Game Integer -> Game.Type.Game (LandedThrow.LandedThrow ([Natural.Type.Natural], [(PlayerId.PlayerId, [(PlayerId.PlayerId, Natural.Type.Natural)])]))
 throwSettled runSubgame roll perDie = do
   let controller = Throw.thrower roll
-      -- Unreachable for coins: both funnels settle a flip themselves
-      -- (Event.flipSettled), so a thrower is handed dice alone.
-      sides = case Throw.kind roll of
-        ThrowKind.Dice n -> n
-        ThrowKind.Coins -> 1
-        -- CR 901.3a, Parun.Engine.Planechase.faceOf's numbering.
-        ThrowKind.PlanarDie -> 6
+      sides = sidesOf (Throw.kind roll)
       -- CR 901.9d: an effect reading a die's number ignores the planar die, so
       -- only a reroll that names no number reaches it (Wall of Fortune, Monitor
       -- Monitor), and an adjustment changes nothing (Night Shift of the Living
       -- Dead's ruling: the life is paid, the result stands).
       numbered = Throw.kind roll /= ThrowKind.PlanarDie
       -- CR 706.1a's outcomes "numbered from 1 to N", BOTH ends included: the
-      -- answer filtered back to a face the die could show. Its own binding
-      -- because a reroll runs it a second time.
-      faceOf rolled = if rolled >= 1 && rolled <= sides then rolled else 1
+      -- answer filtered back to a face the die could show, the planar die's
+      -- blanks to one of them, since nothing tells them apart (CR 901.3a). Its
+      -- own binding because a reroll runs it a second time.
+      faceOf rolled = if rolled >= 1 && rolled <= sides && (numbered || Planechase.faceOf rolled /= PlanarDieFace.Blank) then rolled else 1
+      -- The face a reroll's event reads, which the planar die's reads none of
+      -- (`recordRerolls`), so that dice differing in it alone are not told apart.
+      readFace face = if numbered then face else 1
       -- CR 706.2b's FIRST step, taken before the instruction's own modifier
       -- is added below: a source other than this instruction offers to throw
       -- the same die again and take the new number as the natural result
@@ -1797,17 +1830,17 @@ throwSettled runSubgame roll perDie = do
       rethrow by key count =
         let -- Defensive: a short answer is filled with a die of 1.
             padded filler xs = take (Natural.toIntSaturating count) (xs <> repeat filler)
-            rerolled stamp again face (thrower, natural, faces, pending) = (thrower, readBack again natural, [], pending <> foldMap (\(came, landed) -> (stamp, key, Right (by, came), landed) : fmap (\(who, shown) -> (stamp, Nothing, Left (Common.settledResult RollReading.NaturalResult who shown), landed)) faces) face)
+            rerolled stamp again face (thrower, natural, faces, pending) = (thrower, readBack again natural, [], pending <> foldMap (\(came, landed) -> (stamp, key, Right (by, came), landed) : fmap (\(who, shown) -> (stamp, Nothing, Left (Common.settledResult RollReading.NaturalResult sides who shown), landed)) faces) face)
          in do
               -- What tells this reroll apart from the roll's others where a CR 706.6
               -- tie asks between dice carrying them: when it was made (`asOption`).
               stamp <- State.state Game.freshTimestamp
-              -- The planar die past CR 614.1a's loop: every printed row reads a
-              -- number (Parun.Engine.Replacement's DieRollR arm).
+              -- The planar die through the same loop, whose rows leave it
+              -- planar: Ichor Elixir adds a die to its reroll too.
               settled <-
                 if numbered
                   then Event.proposeDiceRoll (reflipWindow runSubgame) by sides count 0
-                  else pure (Right roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0})
+                  else fmap Right (Event.replacedThrow roll {Throw.thrower = by, Throw.units = Seq.replicate (Natural.toIntSaturating count) 1, Throw.ignored = 0})
               case settled of
                 -- Each coin's event rides with the die it stood in for, ahead
                 -- of that die's later rerolls: a die CR 706.6 ignores never
@@ -1824,7 +1857,7 @@ throwSettled runSubgame roll perDie = do
                   | Foldable.all (== 1) (Throw.units again) && Throw.ignored again == 0 && not (Throw.instead again) -> do
                       faces <- traverse (const (fmap faceOf (Game.ask (Prompt.RollDie sides)))) (Foldable.toList (Throw.units again))
                       landed <- State.gets Trigger.battlefieldCandidates
-                      pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (face, landed)))) faces))
+                      pure (padded (DoneDie (by, 1, [], [])) (fmap (\face -> opened numbered (Throw.thrower again) face (rerolled stamp again (Just (readFace face, landed)))) faces))
                 Right again -> do
                   (thrownFaces, landed, dice) <- throwing again
                   -- `count` kept: every die a row adds comes with an ignore. A d20
@@ -1878,9 +1911,9 @@ throwSettled runSubgame roll perDie = do
             rolled by faces =
               if numbered
                 then [Common.rolledDice by faces]
-                else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by Nothing PlanarRollCause.Instruction)]
+                else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), planarRolled by Nothing]
             over landed = fmap (\event -> (event, landed))
-            settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult by face, landed)]
+            settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult sides by face, landed)]
             groups seen entries = case entries of
               [] -> []
               (_, _, Left event, landed) : rest -> (event, landed) : groups seen rest
@@ -1902,8 +1935,16 @@ throwSettled runSubgame roll perDie = do
                       )
                       <> settled by face landed
                       <> groups (Set.insert key seen) rest
-         in Foldable.for_ (groups Set.empty pending) $ \(event, landed) ->
+            -- The coins one reroll flipped share its stamp, and are one
+            -- PlayerAction.FlipCoin.
+            flips =
+              fmap snd . ListUtils.nubOrdOn fst $ do
+                (stamp, _, Left event, landed) <- pending
+                act <- Foldable.toList (Event.flipAct [event])
+                pure (stamp, (act, landed))
+         in Foldable.for_ (groups Set.empty pending <> flips) $ \(event, landed) ->
               State.modify' (Event.recordEventOver landed event)
+      planarRolled by face = GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by face PlanarRollCause.Instruction)
       rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
       readBack again natural = if Throw.instead again then maybe natural Event.resultOfFace (Event.faceOfResult natural) else natural
       -- Whether an offer can still go through: a static offer's budget admits
@@ -2099,7 +2140,8 @@ throwSettled runSubgame roll perDie = do
       -- Each die keeps the player who threw its final natural result, which a
       -- Goblin Bookie reroll can make another seat's (Pippa's ruling), so
       -- dice tied for CR 706.6's lowest but thrown by different players are
-      -- asked about (Dice.ignoreLowest).
+      -- asked about (Dice.ignoreLowest). Planar dice have no lowest (CR
+      -- 901.3a), so all of them tie, told apart by face as well.
       --
       -- `atTop` is whether this is the roll itself or a die `rethrow` rerolls.
       --
@@ -2125,7 +2167,7 @@ throwSettled runSubgame roll perDie = do
         pure (thrownFaces, landed, fmap (\face -> opened numbered (Throw.thrower settled) face id) (Foldable.concat thrownFaces))
       settling atTop settled modifierOf thrownFaces landed done = do
         let thrown = regroup thrownFaces done
-            faces = fmap (fmap (\face -> if atTop then Nothing else Just (face, landed))) thrownFaces
+            faces = fmap (fmap (\face -> if atTop then Nothing else Just (readFace face, landed))) thrownFaces
         -- After the rerolls (`offeringAll`), which is CR 706.2b's order: rerolls are
         -- considered first, and what they leave is the natural result the
         -- instruction's own modifier adds to.
@@ -2142,9 +2184,9 @@ throwSettled runSubgame roll perDie = do
             | Foldable.all ((== unstamped (NonEmpty.head offered)) . unstamped) (NonEmpty.tail offered) -> pure (NonEmpty.head offered)
             | otherwise -> do
                 gs <- State.get
-                answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
+                answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor (Throw.thrower settled) gs) (Throw.thrower settled) Nothing False (fmap (asOption (Throw.thrower settled) (rerollsOf dice)) offered))
                 pure (Replacement.at dice answer (NonEmpty.head offered))
-        Dice.ignoreLowest (Throw.thrower settled) (\((total, _, _, _), _) -> total) (\die -> let ((_, thrower, rolls, pending), face) = unstamped die in (thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked)) (Throw.ignored settled) picked
+        Dice.ignoreLowest (Throw.thrower settled) (\((total, _, _, _), _) -> if numbered then total else 0) (\die -> let ((total, thrower, rolls, pending), face) = unstamped die in (Monad.guard (not numbered) *> Just total, thrower, rolls, pending, face)) (asOption (Throw.thrower settled) (rerollsOf picked)) (Throw.ignored settled) picked
       -- A die without when its rerolls were made, which only `asOption`
       -- reads: the board each came up on and the group it records under are
       -- what a card can tell, and two rerolls alike in both record alike.
@@ -2165,13 +2207,14 @@ throwSettled runSubgame roll perDie = do
       -- and each reroll it carries as its place among `made`, the rerolls of
       -- the dice offered beside it. Rerolls differing in board or group are
       -- different rerolls, so the places tell apart dice Dice.ignoreLowest's
-      -- key does.
+      -- key does. A planar die's number is no result (CR 901.9d): its events
+      -- are the face it shows and each reroll of it.
       asOption by made ((total, thrower, rolls, pending), face) =
         ( Integer.toNaturalSaturating total,
           thrower,
-          foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult by came]) face
-            <> fmap (uncurry (Common.settledResult RollReading.NaturalResult)) rolls
-            <> fmap (\(_, _, entry, _) -> either id (uncurry (Common.settledResult RollReading.NaturalResult)) entry) pending,
+          (if numbered then foldMap (\(came, _) -> [Common.settledResult RollReading.NaturalResult sides by came]) face else [planarRolled thrower (Just (Planechase.faceOf (Integer.toNaturalSaturating total)))])
+            <> fmap (uncurry (Common.settledResult RollReading.NaturalResult sides)) rolls
+            <> fmap (\(_, _, entry, _) -> either id (\(who, came) -> if numbered then Common.settledResult RollReading.NaturalResult sides who came else planarRolled who Nothing) entry) pending,
           fmap fst (filter (\(_, stamp) -> Foldable.any (\(carried, _, _, _) -> carried == stamp) pending) (zip [1 ..] made))
         )
       -- The offers are begun again only where a throw made at the same time has
@@ -2539,7 +2582,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
   State.modify' (Event.nowActivating activation)
   announced <- Cost.announceNonManaActivation paying 0 pid oid ability gathered before cost
   adjustments <- Cost.announceReductions pid oid before announced gathered
-  (payment, _) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
+  (payment, manaPayment) <- Cost.payNonManaActivation (const False) (performManaAbility runSubgame) before Nothing paying pid oid ability cost (Cost.totalWith adjustments announced)
   case payment of
     -- CR 734.1: the payment reversed the activation back to `before` itself.
     Payment.Unpaid -> pure False
@@ -2550,6 +2593,7 @@ activateWhileRolling runSubgame pid oid ability = Throwing.throwingFor Nothing .
       State.modify' (ActivationRestriction.recordActivation oid ability)
       State.modify' (ActivationRestriction.logActivation before pid oid (Just ability) AbilityKind.NonManaAbility Set.empty)
       State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots activation)))
+      State.modify' (Cost.armSpentOnAbility pid (foldMap ManaPayment.units manaPayment) Nothing)
       let modal = ActivatedAbility.modal ability
           every = Set.fromList (fmap fst (zip (fmap ModeIndex.MkModeIndex [0 ..]) (Modal.modeEffects modal)))
           bound =

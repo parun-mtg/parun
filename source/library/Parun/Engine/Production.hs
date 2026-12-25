@@ -29,6 +29,7 @@ import qualified Parun.Engine.Commander as Commander
 import qualified Parun.Engine.Condition as Condition
 import qualified Parun.Engine.Count as Count
 import qualified Parun.Engine.Event.Binding as Event.Binding
+import qualified Parun.Engine.Expiry as Expiry
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Foresight as Foresight
 import qualified Parun.Engine.Game as Game
@@ -780,15 +781,23 @@ sourceProjection pcs oid gs
 -- (Binding.nameAsRead), so one acquired from a lending card reads that card's
 -- declaration, proved by the scenario
 -- myr-welder-s-acquired-mana-carries-the-delayed-trigger-of-its-card.
-spendTriggerOf :: Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> WhenSpent.WhenSpent -> Maybe SpendTrigger.SpendTrigger
-spendTriggerOf reader controller source gs whenSpent = do
+--
+-- CR 611.2a: its stated duration begins now, read against `resolution` and the
+-- slots it binds as Expiry.arm reads them (Nothing and none for mana paid
+-- inline). One that never begins creates no ability (CR 611.2b).
+spendTriggerOf :: Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe AbilityName.AbilityName -> PlayerId.PlayerId -> ObjectId.ObjectId -> GameState.GameState -> WhenSpent.WhenSpent -> Maybe SpendTrigger.SpendTrigger
+spendTriggerOf resolution bound reader controller source gs whenSpent = do
   ability <- Projection.declaredDelayedAbility source (Binding.nameAsRead reader (WhenSpent.ability whenSpent)) gs
+  expiry <- traverse (\duration -> Expiry.arm resolution bound controller source duration gs) (WhenSpent.duration whenSpent)
   pure
     SpendTrigger.MkSpendTrigger
       { SpendTrigger.casts = WhenSpent.casts whenSpent,
+        SpendTrigger.activations = WhenSpent.activations whenSpent,
+        SpendTrigger.spender = WhenSpent.spender whenSpent,
         SpendTrigger.ability = ability,
         SpendTrigger.source = source,
-        SpendTrigger.controller = controller
+        SpendTrigger.controller = controller,
+        SpendTrigger.expiry = expiry
       }
 
 -- Every way this object could be tapped for mana, as the COST CR 602.2b makes
@@ -881,7 +890,7 @@ pricedOptionsReading activator asking readings pricedReadings paid resolving pcs
             ManaUnit.spendTrigger = do
               controller <- you
               whenSpent <- ManaAddition.whenSpent addition
-              spendTriggerOf reader controller oid gs whenSpent,
+              spendTriggerOf Nothing Map.empty reader controller oid gs whenSpent,
             ManaUnit.sourceChoices = sourceChoicesOf (ManaAddition.restriction addition) (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.sourceLastExiled = lastExiledWith (ManaAddition.restriction addition) reader (Game.acquisitionFor reader oid gs) oid gs,
             ManaUnit.producer = producerOf here oid gs,
@@ -1336,12 +1345,13 @@ taggedSupertypes :: Set.Set Supertype.Supertype
 taggedSupertypes = Set.fromList [Supertype.Basic, Supertype.Snow]
 
 -- The subtypes a unit's ProductionTag.Subtype records of its source: the ones a
--- card asks about, Forsworn Paladin's Treasure and Bat Colony's Cave. Stamping
--- every subtype would change every unit a scenario names; a card asking about one
--- this leaves out fails Parun.FilterPositionLintSpec's "no card asks about mana
--- from a subtype the engine does not stamp".
+-- card asks about, Forsworn Paladin's Treasure, Bat Colony's Cave and Cataclysmic
+-- Prospecting's Desert. Stamping every subtype would change every unit a scenario
+-- names; a card asking about one this leaves out fails
+-- Parun.FilterPositionLintSpec's "no card asks about mana from a supertype,
+-- subtype or card type the engine does not stamp".
 taggedSubtypes :: Set.Set Subtype.Subtype
-taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Treasure]
+taggedSubtypes = Set.fromList [Subtype.Cave, Subtype.Desert, Subtype.Treasure]
 
 -- The card types a unit's ProductionTag.CardType records of its source: the ones
 -- a card asks about, Shadow the Hedgehog's artifact, Inga and Esika's creature

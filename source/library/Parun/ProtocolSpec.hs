@@ -123,6 +123,7 @@ import qualified Parun.Types.ModeIndex as ModeIndex
 import qualified Parun.Types.ModeSelection as ModeSelection
 import qualified Parun.Types.MoveSpread as MoveSpread
 import qualified Parun.Types.MutateSide as MutateSide
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.Observer as Observer
@@ -369,7 +370,7 @@ spec s registry = Spec.describe s "Protocol" $ do
         listed = Prompt.ChooseSubtype alice S.alice o7 SubtypeFamily.CreatureType (Just (Subtype.Treefolk :| [Subtype.Kithkin]))
         families = Set.fromList [WordFamily.BasicLandType, WordFamily.Color]
         forbidden = Set.singleton (TextWord.ColorWord Color.Black)
-        swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families forbidden)
+        swap = PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) families (NewWord.Another forbidden))
     Spec.assertEqWith s "CR 201.4a a name's restriction, beside its source" (field "source" naming, fmap Codec.Reply.toValue (field "filter" naming)) (Just (PromptOffer.object Protocol.namer o7), Just (Codec.encode (Codec.Filter.codec Codec.Keyword.codec) restriction))
     Spec.assertEqWith s "CR 101.4b the names earlier choosers chose" (field "earlier" naming) (Just (R.Array [R.Array [R.Text (Text.pack "1"), R.Text (Text.pack "Hill Giant")]]))
     Spec.assertEqWith s "CR 305.6 the basic land types" (options basic) (Right [Subtype.Forest, Subtype.Island, Subtype.Mountain, Subtype.Plains, Subtype.Swamp])
@@ -377,7 +378,8 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 205.3j every planeswalker type" (fmap Set.fromList (options walker)) (Right (Set.fromList (filter Engine.Subtype.isPlaneswalkerType [minBound ..])))
     Spec.assertBool s (either (const False) (Foldable.all (Scenario.withinOffer creature)) (options creature)) "every creature type within the offer"
     Spec.assertBool s (not (Foldable.any (Scenario.withinOffer creature) [Subtype.Clamfolk, Subtype.Die])) "CR 205.3m no un-set creature type within the offer"
-    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) Set.empty)) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertBool s (not (Foldable.any (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Another Set.empty))) [(TextWord.SubtypeWord Subtype.Elf, TextWord.SubtypeWord Subtype.Clamfolk), (TextWord.SubtypeWord Subtype.Die, TextWord.SubtypeWord Subtype.Elf)])) "CR 612.2 nor a word a creature-type swap may name"
+    Spec.assertEqWith s "CR 612.2 a swap to the one word a card names, any creature type replaced" (fmap (Scenario.withinOffer (Prompt.ChooseWordSwap alice S.alice o7 (SlotName.MkSlotName (Text.pack "target")) (Set.singleton WordFamily.CreatureType) (NewWord.Exactly (TextWord.SubtypeWord Subtype.Vampire)))) [(TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Vampire, TextWord.SubtypeWord Subtype.Vampire), (TextWord.SubtypeWord Subtype.Goblin, TextWord.SubtypeWord Subtype.Elf), (TextWord.SubtypeWord Subtype.Island, TextWord.SubtypeWord Subtype.Vampire)]) [True, True, False, False]
     Spec.assertEqWith s "CR 614.12a only the creature types a card lists" (options listed) (Right [Subtype.Kithkin, Subtype.Treefolk])
     Spec.assertBool s (not (Scenario.withinOffer listed Subtype.Goblin)) "a creature type off the list is outside the offer"
     Spec.assertEqWith s "CR 612.2 a swap's families and forbidden words, beside its source and slot" (fmap (\key -> field key swap) ["source", "slot", "families", "forbidden"]) [Just (PromptOffer.object Protocol.namer o7), Just (R.Text (Text.pack "target")), Just (R.Array [R.Text (Text.pack "BasicLandType"), R.Text (Text.pack "Color")]), Just (Reply.encode (Reply.list Reply.textWord) Protocol.namer [TextWord.ColorWord Color.Black])]
@@ -508,7 +510,7 @@ spec s registry = Spec.describe s "Protocol" $ do
           answers <- traverse (Protocol.decodeAnswer prompt) options
           if Foldable.all (Scenario.withinOffer prompt) answers then Right (answers, field "entries" offer) else Left (Text.pack "an option outside the offer")
         entries = Just . R.Array
-        came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
+        came who face = GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = who, DieResult.sides = 12, DieResult.result = face, DieResult.reading = RollReading.NaturalResult}
         carried who face = R.Object [(Text.pack "thrower", Reply.encode Reply.player Protocol.namer who), (Text.pack "events", R.Array [Reply.encode (Reply.viaCodec Codec.GameEvent.codec) Protocol.namer (came who face)])]
         ballot = BallotChoice.ForWord . SlotName.MkSlotName . Text.pack
         tapped = ReplacementEntry.MkReplacementEntry looked (ReplacementEffect.EntryR (EntryR.MkEntryR Filter.Type.IsSource (EntryRewrite.EntersTapState TapState.Tapped))) Nothing
@@ -526,9 +528,9 @@ spec s registry = Spec.describe s "Protocol" $ do
     Spec.assertEqWith s "CR 706.2b a modifier by its object and its die's result and place, null for none" (offered (Prompt.ChooseRollModifier alice S.alice ((Just o7, Just (1, 3)) :| [(Nothing, Nothing)]))) (Right ([0, 1], entries [R.Object [(Text.pack "source", PromptOffer.object Protocol.namer o7), (Text.pack "result", R.Number 3), (Text.pack "place", R.Number 1)], R.Object [(Text.pack "source", R.Null), (Text.pack "result", R.Null), (Text.pack "place", R.Null)]]))
     Spec.assertEqWith s "CR 123.5c a keeper by its card's name" (offered (Prompt.ChooseStickerKeeper alice S.alice (printing :| [printing]))) (Right ([0, 1], entries (replicate 2 (R.Text (Text.pack "Hill Giant")))))
     Spec.assertEqWith s "CR 315.5a a hand as its cards" (offered (Prompt.KeepHand alice S.alice ([o7] :| [[]]))) (Right ([0, 1], entries [R.Array [PromptOffer.object Protocol.namer o7], R.Array []]))
-    Spec.assertEqWith s "CR 706.4 a result as its number" (offered (Prompt.ChooseDieResult alice S.alice (Just o7) ((4, S.alice, [], []) :| [(4, S.alice, [], [])]))) (Right ([0, 1], entries [R.Number 4, R.Number 4]))
-    Spec.assertEqWith s "CR 706.4 nothing else told where every result is the roller's and carries nothing" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice (Just o7) ((4, S.alice, [], []) :| [(4, S.alice, [], [])])))) Nothing
-    Spec.assertEqWith s "CR 706.6 results reading the same number told apart by their throwers and events" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice Nothing ((5, S.alice, [came S.alice 12], []) :| [(5, S.bob, [came S.bob 7], [])])))) (Just (R.Array [carried S.alice 12, carried S.bob 7]))
+    Spec.assertEqWith s "CR 706.4 a result as its number" (offered (Prompt.ChooseDieResult alice S.alice (Just o7) False ((4, S.alice, [], []) :| [(4, S.alice, [], [])]))) (Right ([0, 1], entries [R.Number 4, R.Number 4]))
+    Spec.assertEqWith s "CR 706.4 nothing else told where every result is the roller's and carries nothing" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice (Just o7) False ((4, S.alice, [], []) :| [(4, S.alice, [], [])])))) Nothing
+    Spec.assertEqWith s "CR 706.6 results reading the same number told apart by their throwers and events" (field "carries" (PromptOffer.offerOf Protocol.namer gs (Prompt.ChooseDieResult alice S.alice Nothing False ((5, S.alice, [came S.alice 12], []) :| [(5, S.bob, [came S.bob 7], [])])))) (Just (R.Array [carried S.alice 12, carried S.bob 7]))
     Spec.assertEqWith s "CR 701.48a a branch, then neither" (offered (Prompt.ChooseLearn alice S.alice o7 (LearnMode.TakeLesson :| []))) (Right ([Just LearnMode.TakeLesson, Nothing], entries [R.Text (Text.pack "TakeLesson")]))
     Spec.assertEqWith s "CR 701.38a a vote's choices, then no ballot where it is offered" (fmap (fmap fst . offered . Prompt.ChooseVote alice S.alice o7 (ballot "time" :| [ballot "knowledge"])) [True, False]) [Right [Just (ballot "time"), Just (ballot "knowledge"), Nothing], Right [Just (ballot "time"), Just (ballot "knowledge")]]
     Spec.assertEqWith s "CR 608.2d a clause, as its index where no object resolves, then neither where it is offered" (offered (Prompt.ChooseClause alice S.alice o7 (ModeIndex.MkModeIndex 0) Nothing (clause 1 :| [clause 2]) True Seq.empty)) (Right ([Just (clause 1), Just (clause 2), Nothing], entries [R.Number 1, R.Number 2]))

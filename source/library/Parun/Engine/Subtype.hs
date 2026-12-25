@@ -11,6 +11,7 @@ module Parun.Engine.Subtype where
 
 import qualified Data.Foldable as Foldable
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Map.Strict as Map
 import qualified Data.Maybe as Maybe
 import qualified Data.Set as Set
 import qualified Parun.Types.AbilityKind as AbilityKind
@@ -149,8 +150,16 @@ isLandType subtype = case subtype of
 isCreatureType :: Subtype.Subtype -> Bool
 isCreatureType = Maybe.isJust . Subtype.creatureTypeWord
 
--- | CR 205.3m's list as a SET -- what CR 702.73a's "every creature type" means,
--- so printedOnly's Clamfolk and Die are not in it.
+-- | CR 205.3: a family's list as a SET -- what "every creature type" (CR
+-- 702.73a) or "every land type" means, so printedOnly's Clamfolk and Die are
+-- not in it. A map, so each family's list is sieved once.
+everyInFamily :: SubtypeFamily.SubtypeFamily -> Set.Set Subtype.Subtype
+everyInFamily family = Map.findWithDefault Set.empty family everyByFamily
+
+everyByFamily :: Map.Map SubtypeFamily.SubtypeFamily (Set.Set Subtype.Subtype)
+everyByFamily = Map.fromList (fmap (\family -> (family, Set.fromList (filter (inFamily family) everyInRules))) [minBound ..])
+
+-- | CR 205.3m's list, everyInFamily's.
 --
 -- Sieved out of everyInRules through isCreatureType rather than written out,
 -- so it cannot disagree with Parun.Types.Subtype.creatureTypeWord; a subtype
@@ -158,7 +167,7 @@ isCreatureType = Maybe.isJust . Subtype.creatureTypeWord
 -- Parun.Engine.Mana's five colours, and the reason is size: CR 105.1 names five,
 -- where CR 205.3m names hundreds and parun already holds the list once.
 everyCreatureType :: Set.Set Subtype.Subtype
-everyCreatureType = Set.fromList (filter isCreatureType everyInRules)
+everyCreatureType = everyInFamily SubtypeFamily.CreatureType
 
 -- | CR 205.3: the card types whose subtype list this subtype belongs to. CR
 -- 205.1a's removal clause is one caller -- a subtype stays with an object only

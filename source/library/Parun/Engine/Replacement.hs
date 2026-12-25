@@ -95,7 +95,9 @@ import qualified Parun.Types.CopyCoverage as CopyCoverage
 import qualified Parun.Types.CopyDomain as CopyDomain
 import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
+import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLossR as CounterLossR
@@ -148,6 +150,8 @@ import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.HowMany as HowMany
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstanceOrdinal as InstanceOrdinal
 import qualified Parun.Types.InstructionR as InstructionR
@@ -222,6 +226,7 @@ import qualified Parun.Types.Source as Source
 import qualified Parun.Types.SourceChoices as SourceChoices
 import qualified Parun.Types.SpellExile as SpellExile
 import qualified Parun.Types.StoredEffects as StoredEffects
+import qualified Parun.Types.TextBox as TextBox
 import qualified Parun.Types.Throw as Throw
 import qualified Parun.Types.ThrowKind as ThrowKind
 import qualified Parun.Types.Timestamp as Timestamp
@@ -323,7 +328,8 @@ collect affecting keeps sources floating =
                     -- Parun.Types.ReplacementProvenance and `printedBy`.
                     PermanentCandidate.provenance = provenance,
                     PermanentCandidate.effect = re,
-                    PermanentCandidate.ordinal = instance_
+                    PermanentCandidate.ordinal = instance_,
+                    PermanentCandidate.textBox = exchangedFrom src re
                   },
             ReplacementCandidate.effect = re,
             ReplacementCandidate.source = src,
@@ -354,6 +360,13 @@ collect affecting keeps sources floating =
             -- 611.3a).
             ReplacementCandidate.choices = Nothing
           }
+      -- CR 612.5 / 614.5: the text another object lent the source is a new
+      -- effect, even one equal to a row of its own that has applied (a Deadpool,
+      -- Trading Card exchanged with another).
+      exchangedFrom src re = do
+        (_, box) <- Game.textBoxOn src sources
+        Monad.guard (TextBox.holder box /= src && Foldable.any ((== re) . PrintedReplacement.effect) (PC.replacementEffects (TextBox.text box)))
+        pure (TextBox.holder box)
       costRecordObjects bindings =
         let record = Binding.paidCostRecord bindings
          in Binding.objectsBySlot (Binding.targetsOf record) record
@@ -442,7 +455,8 @@ collect affecting keeps sources floating =
                   { PermanentCandidate.source = src,
                     PermanentCandidate.provenance = ReplacementProvenance.Minted,
                     PermanentCandidate.effect = protectionShield pid quality,
-                    PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0
+                    PermanentCandidate.ordinal = InstanceOrdinal.MkInstanceOrdinal 0,
+                    PermanentCandidate.textBox = Nothing
                   },
             ReplacementCandidate.effect = protectionShield pid quality,
             ReplacementCandidate.source = src,
@@ -1064,6 +1078,12 @@ matchesPrinted viewOf gs event candidate =
         -- hallowed-moonlight-exiles-a-card-that-enters-as-a-copy-of-a-creature,
         -- hallowed-moonlight-judges-heliod-on-the-devotion-of-the-player-it-enters-under
         -- and hallowed-moonlight-leaves-a-caged-creature-card-in-the-graveyard.
+        --
+        -- CR 614.12: the subject's own row applies only where it is confined to
+        -- it, as in the entry arm below: Primeval Spawn's does, and Containment
+        -- Priest's does not (its ruling of 2021-03-19). Proved by the scenarios
+        -- cr-614-12-a-reanimated-primeval-spawn-is-exiled-instead and
+        -- thwart-the-grave-s-containment-priest-lets-the-other-creature-enter.
         (ReplacementEffect.ZoneChangeR (ZoneChangeR.MkZoneChangeR pat _ _ _ _ _ _ _), ProposedEvent.WouldChangeZone zc discarded _ resolving) ->
           let oid = ZoneChange.object zc
               entering = Map.member oid (Scratch.enteringSubjects (GameState.scratch gs))
@@ -1073,6 +1093,7 @@ matchesPrinted viewOf gs event candidate =
               -- cr-400-7a-a-spell-that-became-no-permanent-carries-no-text proves it.
               judgedView o = if entering && o == oid then (viewOf o) {Filter.zone = Just (ZoneChange.from zc)} else viewOf o
            in namesBattlefield == entering
+                && (not entering || src /= oid || Filter.confinedToSource (ZoneChangePattern.whatObject pat))
                 && maybe True (== ZoneChange.to zc) (ZoneChangePattern.whenDestination pat)
                 && Foldable.all (admitsDiscard discarded) (ZoneChangePattern.whenDiscarded pat)
                 && Foldable.all (\relation -> maybe False (PlayerRelation.holdsFor (Game.teams gs) relation (ReplacementCandidate.controller candidate) . Just . Cause.controller) (Scratch.causing (GameState.scratch gs))) (ZoneChangePattern.causedBy pat)
@@ -1391,13 +1412,19 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.DieRollR (DieRollR.MkDieRollR whose rewrite), ProposedEvent.WouldThrow throw) -> case Throw.kind throw of
           ThrowKind.Coins -> False
           -- CR 901.9d: an effect reading a die's number ignores the planar
-          -- die, and both rewrites do: Pixie Guide ignores the lowest roll,
-          -- Pokey reads a d20.
-          ThrowKind.PlanarDie -> False
+          -- die: Pixie Guide ignores the lowest roll, Pokey reads a d20.
+          -- Ichor Elixir's "one or more planar dice" reads none.
+          ThrowKind.PlanarDie ->
+            matchesPlayer gs candidate whose (Throw.thrower throw)
+              && case rewrite of
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
+                DieRollRewrite.FlipCoinInstead -> False
           ThrowKind.Dice sides ->
             matchesPlayer gs candidate whose (Throw.thrower throw)
               && case rewrite of
-                DieRollRewrite.ExtraIgnoringLowest -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a: which instruction the row watches and the permanent
         -- carrying it out, judged by the row's Filter (Steamflogger Boss's "a
@@ -1408,8 +1435,12 @@ matchesPrinted viewOf gs event candidate =
         -- Read through last known information (CR 608.2h, CR 701.50b): a
         -- Rigger that left before its "it assembles" resolved still assembles,
         -- as the Rigger it last was -- damageSourceView's fallback.
-        (ReplacementEffect.PerformerR row, ProposedEvent.WouldPerform instruction (Just oid) _ _) ->
+        --
+        -- An explore a row already made several is one no longer: each of them
+        -- is offered on its own (Parun.Engine.Resolve.Common.exploreSpent).
+        (ReplacementEffect.PerformerR row, ProposedEvent.WouldPerform instruction (Just oid) _ n) ->
           PerformerR.instruction row == instruction
+            && (instruction /= PlayerInstruction.Explore || n == 1)
             && Filter.matches (candidateContext gs candidate) (Maybe.fromMaybe (viewOf oid) (Projection.viewWithLastKnownAnywhere gs oid)) (PerformerR.performer row)
         -- CR 104.3 / 614.1a: whose losses of the game the row watches -- Lich's
         -- Mirror's "you".
@@ -1637,7 +1668,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> True
   EntryRewrite.ChoiceByCoinFlip _ -> True
   EntryRewrite.ChooseQuality {} -> True
-  EntryRewrite.ChoosePlayer _ _ -> True
+  EntryRewrite.ChoosePlayer {} -> True
   EntryRewrite.ChooseCardNames _ -> True
   EntryRewrite.WithCounters {} -> True
   EntryRewrite.ChoiceOfCounters _ -> True
@@ -1826,7 +1857,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> Nothing
   EntryRewrite.ChoiceByCoinFlip _ -> Nothing
   EntryRewrite.ChooseQuality {} -> Nothing
-  EntryRewrite.ChoosePlayer _ _ -> Nothing
+  EntryRewrite.ChoosePlayer {} -> Nothing
   EntryRewrite.ChooseCardNames _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
   EntryRewrite.ChoiceOfCounters _ -> Nothing
@@ -1986,8 +2017,17 @@ matchesController gs candidate rel oid = relationHolds gs candidate rel (Project
 -- controller it last had (CR 113.7a), not by CR 108.4a's owner fallback for the
 -- card it left behind. Proved by Parun.DamageSpec's "a stolen Fire-Eater sacrificed at a
 -- Nemesis naming its owner still deals its damage".
+--
+-- The context's recipient is the player dealt the damage, or the controller of
+-- the permanent dealt it (CR 120.3), so HeldByRecipient relates the source to
+-- them: Bitter Feud's "the other chosen player". The scenarios named for Bitter
+-- Feud prove it.
 matchesDamageSource :: (ObjectId.ObjectId -> Filter.View) -> GameState.GameState -> Filter.Context -> Filter.Type.Filter Keyword.Type.Keyword -> DamageEvent.DamageEvent -> Bool
-matchesDamageSource viewOf gs context filter_ de = Filter.matches context (damageSourceView viewOf gs de) filter_
+matchesDamageSource viewOf gs context filter_ de =
+  let struck = case Recipient.objectOf (DamageEvent.target de) of
+        Just oid -> Filter.controller (viewOf oid)
+        Nothing -> Recipient.playerOf (DamageEvent.target de)
+   in Filter.matches context {Filter.recipient = struck} (damageSourceView viewOf gs de) filter_
 
 -- CR 113.7a: the damage's source as it deals the damage -- as it last existed
 -- if it has departed, zone included, so a dead permanent's record answers a
@@ -2304,6 +2344,20 @@ graveyardCandidates :: PlayerId.PlayerId -> PlayerScope.PlayerScope -> Filter.Ty
 graveyardCandidates pid scope filter_ gs =
   zoneCandidatesOnEntry Zone.Graveyard pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope Nothing (Just pid) (Just pid) gs scope)) filter_ gs
 
+-- An amount an as-enters exile states, for `oid`, with CR 107.3m's announced X
+-- in it.
+entryExileAmount :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> Quantity.Type.Quantity -> Natural.Type.Natural
+entryExileAmount gs candidate oid quantity =
+  maybe 0 Integer.toNaturalSaturating (Quantity.evaluate (enteringViewOf gs) (candidateContext gs candidate) (Projection.boardAsEntering gs) oid (Quantity.substituteAnnouncedX (Game.announcedXOf oid gs) quantity))
+
+-- Whether an as-enters exile of an exact count, by this player, finds too few
+-- cards. Its two readers say what then: nothing enters (Frankenstein's
+-- Monster), or its "may" is not offered (The Mimeoplasm).
+tooFewToExile :: GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ObjectId.ObjectId -> PlayerId.PlayerId -> ExileFromGraveyard.ExileFromGraveyard -> Bool
+tooFewToExile gs candidate oid pid exile = case ExileFromGraveyard.count exile of
+  HowMany.Exactly q -> Natural.length (graveyardCandidates pid (ExileFromGraveyard.players exile) (ExileFromGraveyard.filter exile) gs) < entryExileAmount gs candidate oid q
+  HowMany.UpTo _ -> False
+
 -- CR 406.4 / 614.1c: graveyardCandidates' read of the exiled cards owned within
 -- this player's range of influence (CR 801.5a, 108.4a), the cards an
 -- EntryPrice.PutExiledIntoGraveyard may put into a graveyard. The
@@ -2515,7 +2569,7 @@ matchingEnteringCounters :: GameState.GameState -> ReplacementCandidate.Replacem
 matchingEnteringCounters gs candidate pat oid =
   let admitted named pending
         | maybe False (matchesPutter gs candidate (CounterPattern.subject pat) . CounterCause.ByEffect) (enteringPutter gs oid named) =
-            Map.filterWithKey (\k _ -> not (CounterRestriction.prohibited oid k gs)) (matchingCounters pat pending)
+            Map.filterWithKey (\k _ -> not (CounterRestriction.prohibited CounterAct.Put oid k gs)) (matchingCounters pat pending)
         | otherwise = Map.empty
    in Map.filter (not . Map.null) (Map.mapWithKey admitted (enteringCountersOf gs oid))
 
@@ -2671,7 +2725,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOf _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> ReplacementBucket.Other
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _ _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
@@ -2856,7 +2910,7 @@ readsApplier re = case re of
   -- applier's: the players in the game standing in the relation to the
   -- entering object's controller are the whole offer whoever's row is applying
   -- (Stuffy Doll, Booby Trap).
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _ _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer {})) -> False
   -- Two choosers rather than one, and neither is the candidate's: the entering
   -- object's controller is read live off the board for ChooseQuality's reason, and
   -- CR 102.2's opponent is derived from that same player. The restriction rides
@@ -3155,7 +3209,7 @@ readsApplier re = case re of
   -- effect's own field, so two rows alike in `effect` leave the same roller the
   -- same number of dice and the same number ignored whoever holds them.
   -- InstructionR's answer, and for its reason.
-  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.ExtraIgnoringLowest) -> False
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring _)) -> False
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
@@ -3211,7 +3265,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.InstructionR row -> instructionRewriteSubstitutes (InstructionR.rewrite row)
   ReplacementEffect.PerformerR row -> instructionRewriteSubstitutes (PerformerR.rewrite row)
   ReplacementEffect.DieRollR row -> case DieRollR.rewrite row of
-    DieRollRewrite.ExtraIgnoringLowest -> False
+    DieRollRewrite.ExtraIgnoring _ -> False
     DieRollRewrite.FlipCoinInstead -> True
   ReplacementEffect.DrawR {} -> False
   ReplacementEffect.ZoneChangeR {} -> False
@@ -3786,7 +3840,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.ChoiceByCoinFlip _ -> mempty
         EntryRewrite.ChooseQuality PlayerRelation.You _ -> mempty
         EntryRewrite.ChooseQuality {} -> seeingEverything
-        EntryRewrite.ChoosePlayer _ _ -> mempty
+        EntryRewrite.ChoosePlayer {} -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
@@ -4175,7 +4229,7 @@ recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbi
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
     EntryRewrite.ChooseQuality {} -> True
-    EntryRewrite.ChoosePlayer _ _ -> True
+    EntryRewrite.ChoosePlayer {} -> True
     -- An opponent chooses too (Null Chamber).
     EntryRewrite.ChooseCardNames _ -> False
     -- Writes the copiable values rather than a record (CR 707.2).
@@ -4469,10 +4523,25 @@ applyEntryOption source oid option gs =
 -- Parun.FlipSpec's flipped Sakashima. The retained value the CR 707.9c arm writes
 -- is the subject's UNFLIPPED reading in both, since no flip card prints a
 -- decline-to-copy clause.
-applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCopyExceptions this own exceptions snapshot =
   let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
+
+-- CR 707.5 / 708.11: does the row make the object entering or turned face up a
+-- copy? One making its host a copy instead (Metamorphic Alteration) does not.
+copiesSubject :: ReplacementEffect.ReplacementEffect card ability effect -> Bool
+copiesSubject effect =
+  let onSubject asCopy = AsCopy.recipient asCopy == CopyRecipient.ThisObject
+      entering rewrite = case rewrite of
+        EntryRewrite.AsCopy asCopy -> onSubject asCopy
+        -- The Mimeoplasm exiles two cards and enters as a copy in one ability.
+        EntryRewrite.InOrder _ rewrites -> Foldable.any entering rewrites
+        _ -> False
+   in case effect of
+        ReplacementEffect.EntryR (EntryR.MkEntryR _ rewrite) -> entering rewrite
+        ReplacementEffect.TurnUpR (TurnUpR.MkTurnUpR _ _ _ (TurnUpRewrite.AsCopy asCopy)) -> onSubject asCopy
+        _ -> False
 
 -- CR 707.5 / 614.12a: the objects an entering copy may choose. Members of the
 -- rewrite's domain matching its printed noun phrase, other than itself, minus
@@ -4637,13 +4706,13 @@ controlledOnEntry pid filter_ gs =
 
 -- The counters on each permanent matching a Filter, whoever controls it, that an
 -- as-enters removal may take (Sin, Unending Cataclysm), on controlledOnEntry's CR
--- 614.12a board. One with no counters is left out: choosing it does nothing.
+-- 614.12a board. One with none that can be removed (CR 101.2) is left out:
+-- choosing it does nothing.
 countersOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 countersOnEntry pid entering filter_ gs =
   let board = Projection.boardAsEntering gs
       matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
-      present = Map.restrictKeys (GameState.objects gs) (GameState.battlefield board)
-      carried = Map.filter (not . Map.null) (fmap (Map.filter (> 0) . Object.counters) present)
+      carried = Map.filter (not . Map.null) (Map.fromSet (CounterRestriction.removable gs) (GameState.battlefield board))
    in Map.filterWithKey (\oid _ -> matching oid) carried
 
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being

@@ -1,0 +1,1 @@
+Holds the ability back by a condition on activating it, where the text gives the ability while the condition holds. They play the same.

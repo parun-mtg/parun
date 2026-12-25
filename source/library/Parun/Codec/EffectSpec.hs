@@ -43,6 +43,7 @@ import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -166,6 +167,7 @@ import qualified Parun.Types.JoinAttack as JoinAttack
 import qualified Parun.Types.JoinedAttack as JoinedAttack
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KindStep as KindStep
+import qualified Parun.Types.KindsPut as KindsPut
 import qualified Parun.Types.LaterPayment as LaterPayment
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -175,6 +177,7 @@ import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LookAt as LookAt
 import qualified Parun.Types.LoopMembers as LoopMembers
 import qualified Parun.Types.LoopOrder as LoopOrder
+import qualified Parun.Types.LosableDesignation as LosableDesignation
 import qualified Parun.Types.MakeForetold as MakeForetold
 import qualified Parun.Types.ManaAddition as ManaAddition
 import qualified Parun.Types.ManaCost as ManaCost
@@ -197,6 +200,7 @@ import qualified Parun.Types.MoveMana as MoveMana
 import qualified Parun.Types.MoveToZone as MoveToZone
 import qualified Parun.Types.MovedKinds as MovedKinds
 import qualified Parun.Types.NamedCopySource as NamedCopySource
+import qualified Parun.Types.NewWord as NewWord
 import qualified Parun.Types.NewX as NewX
 import qualified Parun.Types.NextDamageInstance as NextDamageInstance
 import qualified Parun.Types.NextDamageOutcome as NextDamageOutcome
@@ -257,6 +261,7 @@ import qualified Parun.Types.RequireAttack as RequireAttack
 import qualified Parun.Types.RequireBlock as RequireBlock
 import qualified Parun.Types.RequirementArity as RequirementArity
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.RestrictedCreatures as RestrictedCreatures
 import qualified Parun.Types.Reveal as Reveal
 import qualified Parun.Types.RiderObligation as RiderObligation
@@ -376,15 +381,15 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.BasicLandType) Set.empty (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
-      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"BasicLandType\"],\"forbidden\":[],\"slot\":\"target\"}} "
+      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.BasicLandType) (NewWord.Another Set.empty) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
+      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"BasicLandType\"],\"newWord\":{\"type\":\"Another\",\"value\":[]},\"slot\":\"target\"}} "
   Spec.it s "ChangeText, a creature type swap whose new word can't be Wall" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (Set.singleton (TextWord.SubtypeWord Subtype.Wall)) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
-      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"CreatureType\"],\"forbidden\":[{\"type\":\"Wall\"}],\"slot\":\"target\"}} "
+      (Effect.ChangeText (ChangeText.MkChangeText (Set.singleton WordFamily.CreatureType) (NewWord.Another (Set.singleton (TextWord.SubtypeWord Subtype.Wall))) (SlotName.MkSlotName (Text.pack "target")) Duration.Indefinite))
+      " {\"type\":\"ChangeText\",\"value\":{\"families\":[\"CreatureType\"],\"newWord\":{\"type\":\"Another\",\"value\":[{\"type\":\"Wall\"}]},\"slot\":\"target\"}} "
   Spec.it s "AddMana, a fixed type and any color" $ do
     CommonSpec.assertJsonCodec
       s
@@ -481,7 +486,7 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext (SlotName.MkSlotName (Text.pack "target")) ControlSpan.NextTurn))
+      (Effect.ControlPlayerNext (ControlPlayerNext.MkControlPlayerNext (SlotName.MkSlotName (Text.pack "target")) ControlSpan.NextTurn (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ControlPlayerNext\",\"value\":{\"slot\":\"target\",\"during\":\"NextTurn\"}} "
   -- CR 724.2's arm, with rule 724.7's restriction written: Word of Command's.
   Spec.it s "ControlPlayerThisResolution" $
@@ -846,14 +851,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       )
       " {\"type\":\"Guess\",\"value\":{\"subject\":{\"type\":\"SecretNumber\",\"value\":{\"least\":1,\"most\":5,\"slot\":\"guessed\"}},\"guesser\":{\"type\":\"Relative\",\"value\":\"You\"},\"right\":\"right\"}} "
   -- Pulling Teeth's "Clash with an opponent". The payload is the slot the outcome
-  -- is bound at and nothing else: rule 701.30b fixes who clashes, and which
-  -- opponent is chosen as the effect applies.
+  -- is bound at and nothing else: the opponent is chosen as the effect applies
+  -- (CR 701.30b).
   Spec.it s "Clash" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing})
+      (Effect.Clash Clash.MkClash {Clash.slot = SlotName.MkSlotName (Text.pack "won"), Clash.opponent = Nothing, Clash.with = Nothing})
       " {\"type\":\"Clash\",\"value\":{\"slot\":\"won\"}} "
   -- CR 702.85b's window over the slot cascade's walk binds; only
   -- Parun.Engine.Keyword.cascade mints it.
@@ -1603,7 +1608,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
                     CastOffer.Type.offeredBy = Nothing,
                     CastOffer.Type.faceDown = Nothing,
                     CastOffer.Type.payableFromSpent = False,
-                    CastOffer.Type.reduction = 0
+                    CastOffer.Type.reduction = 0,
+                    CastOffer.Type.additionalMana = Nothing
                   },
               OfferCast.repetition = CastRepetition.Once,
               OfferCast.copied = False,
@@ -1654,14 +1660,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "self")) Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature")))))
+      (Effect.PutCountersFrom (PutCountersFrom.MkPutCountersFrom (SlotName.MkSlotName (Text.pack "self")) Nothing (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "creature"))) Nothing))
       " {\"type\":\"PutCountersFrom\",\"value\":{\"from\":\"self\",\"ref\":{\"type\":\"InSlot\",\"value\":\"creature\"}}} "
   Spec.it s "PutCounterOfEachKind" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish")))))
+      (Effect.PutCounterOfEachKind (PutCounterOfEachKind.MkPutCounterOfEachKind (CounterKindsFrom.KindsOn (ObjectRef.EachMatching (Filter.And []))) KindsPut.Every False (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "fish"))) Nothing))
       " {\"type\":\"PutCounterOfEachKind\",\"value\":{\"among\":{\"type\":\"KindsOn\",\"value\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"And\",\"value\":[]}}},\"ref\":{\"type\":\"InSlot\",\"value\":\"fish\"}}} "
   -- CR 122: PutCounters' mirror, and a distinct tag -- a signed amount under one
   -- tag would make the two indistinguishable in a card file.
@@ -2097,8 +2103,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ReselectAttack (ReselectAttack.MkReselectAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (Set.singleton AttackTargetKind.OfPlayer)))
-      " {\"type\":\"ReselectAttack\",\"value\":{\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"},\"kinds\":[\"OfPlayer\"]}} "
+      (Effect.ReselectAttack (ReselectAttack.MkReselectAttack (ObjectRef.InSlot (SlotName.MkSlotName (Text.pack "self"))) (ReselectedAttack.Among (Set.singleton AttackTargetKind.OfPlayer))))
+      " {\"type\":\"ReselectAttack\",\"value\":{\"attacked\":{\"type\":\"Among\",\"value\":[\"OfPlayer\"]},\"creature\":{\"type\":\"InSlot\",\"value\":\"self\"}}} "
   Spec.it s "JoinAttack" $
     CommonSpec.assertJsonCodec
       s
@@ -2544,8 +2550,8 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.Undesignate (Undesignate.MkUndesignate Designation.Suspected (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
-      " {\"type\":\"Undesignate\",\"value\":{\"designation\":\"Suspected\",\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
+      (Effect.Undesignate (Undesignate.MkUndesignate (LosableDesignation.Mark Designation.Suspected) (ObjectRef.EachMatching (Filter.HasCardType CardType.Creature))))
+      " {\"type\":\"Undesignate\",\"value\":{\"designation\":{\"type\":\"Mark\",\"value\":\"Suspected\"},\"ref\":{\"type\":\"EachMatching\",\"value\":{\"type\":\"HasCardType\",\"value\":\"Creature\"}}}} "
   -- CR 709.5g's lock. Keys to the House prints both settings, so the one wire
   -- key that tells them apart is what a round trip has to carry.
   Spec.it s "SetHalfLocked" $
@@ -2633,14 +2639,14 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       toJson
       fromJson
-      (Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) Nothing (SlotName.MkSlotName (Text.pack "opponent")) Nothing Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChoosePlayer\",\"value\":{\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\"}} "
   Spec.it s "ChoosePlayer, a player" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.AnyPlayer) (SlotName.MkSlotName (Text.pack "chosen")) Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)))
+      (Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.AnyPlayer) Nothing (SlotName.MkSlotName (Text.pack "chosen")) Nothing Nothing False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You)))
       " {\"type\":\"ChoosePlayer\",\"value\":{\"scope\":{\"type\":\"AnyPlayer\"},\"slot\":\"chosen\"}} "
   Spec.it s "ChoosePlayerAtRandom" $
     CommonSpec.assertJsonCodec
@@ -2851,10 +2857,18 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       s
       (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Number\",\"value\":{\"least\":0}}}} ")))
       "expected a decode failure"
-  Spec.it s "ChooseQuality refuses each player choosing a word in secret" $
+  -- Prisoner's Dilemma: each opponent secretly chooses a word.
+  Spec.it s "ChooseQuality by each opponent choosing a word in secret" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.ChooseQuality (ChooseQuality.MkChooseQuality (ChosenQuality.Word (Text.pack "silence" :| [Text.pack "snitch"])) False True (QualityChooser.EachPlayer (PlayerRef.Relative PlayerRelation.Opponent) ChoiceDistinct.MayRepeat) Nothing))
+      " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{\"players\":{\"type\":\"Relative\",\"value\":\"Opponent\"}}},\"quality\":{\"type\":\"Word\",\"value\":[\"silence\",\"snitch\"]},\"secret\":true}} "
+  Spec.it s "ChooseQuality refuses each player choosing a distinct word in secret" $
     Spec.assertBool
       s
-      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{}},\"quality\":{\"type\":\"Word\",\"value\":[\"a\"]},\"secret\":true}} ")))
+      (Either.isLeft (fromJson =<< Common.parse (Text.pack " {\"type\":\"ChooseQuality\",\"value\":{\"chooser\":{\"type\":\"EachPlayer\",\"value\":{\"distinct\":\"Distinct\"}},\"quality\":{\"type\":\"Word\",\"value\":[\"a\"]},\"secret\":true}} ")))
       "expected a decode failure"
   -- CR 400.11c: the filter and CR 701.20a's reveal, Burning Wish's "reveal a
   -- sorcery card". Everything else about the sentence is the rule's -- the pool is
@@ -2874,15 +2888,23 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.ExileThisSpell
       " {\"type\":\"ExileThisSpell\"} "
-  -- CR 701.39a: the count alone, because rule 701.39a fixes the chooser, the kind
-  -- of counter and the candidate pool, leaving an author only N to write.
+  -- CR 701.39a: rule 701.39a fixes the chooser, the kind of counter and the
+  -- candidate pool, leaving an author N and a name for the creature chosen.
   Spec.it s "Bolster" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Bolster (Quantity.Literal 3))
-      " {\"type\":\"Bolster\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
+      (Effect.Bolster (Bolster.MkBolster (Quantity.Literal 3) Nothing))
+      " {\"type\":\"Bolster\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3}}} "
+  -- Optimus Prime, Autobot Leader's "the chosen creature".
+  Spec.it s "Bolster, binding the chosen creature" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Bolster (Bolster.MkBolster (Quantity.Literal 2) (Just (SlotName.MkSlotName (Text.pack "chosen")))))
+      " {\"type\":\"Bolster\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"slot\":\"chosen\"}} "
   -- CR 701.46a: the count alone; the adapter is the source, by the rule.
   Spec.it s "Adapt" $
     CommonSpec.assertJsonCodec

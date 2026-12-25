@@ -879,6 +879,21 @@ interchangeableSourcesSpec s registry = Spec.describe s "Interchangeable mana so
     Spec.assertBool s paid "the {G} was paid"
     Spec.assertEqWith s "off exactly one Elf" (tappedCount (NonEmpty.toList elves) after) 1
 
+  -- The same Elves with one total, split otherwise between two players, which
+  -- DamageExtent.GreatestPair and ObjectDamage.to tell apart.
+  Spec.it s "CR 120.1 Elves that divided the same damage differently are candidates of their own" $ do
+    elf <- S.printingOf s registry "Llanowar Elves"
+    let (elves, ready) = elfBoard elf 3
+        (elfA, elfB) = case NonEmpty.toList elves of
+          a : b : _ -> (a, b)
+          _ -> (NonEmpty.head elves, NonEmpty.head elves)
+        hit dealings gs = S.runPure S.identityAnswer gs (Damage.applyDamage Settle.none (fmap (\(source, pid, amount) -> Event.damageEvent gs DamageKind.Noncombat Nothing source (Recipient.ToPlayer pid) amount) dealings))
+        apart = hit [(elfA, S.alice, 1), (elfA, S.bob, 3), (elfB, S.alice, 2), (elfB, S.bob, 2)] ready
+        together = hit [(elfA, S.alice, 1), (elfA, S.bob, 3), (elfB, S.alice, 1), (elfB, S.bob, 3)] ready
+        offered gs = let (offers, _, _) = greenWindow gs in fmap Foldable.length offers
+    Spec.assertEqWith s "asked once, with each Elf that dealt damage a candidate of its own beside the untouched one" (offered apart) [3]
+    Spec.assertEqWith s "and having divided it alike, the two are one candidate" (offered together) [2]
+
   -- CR 603.7c: Salt Road Skirmish ({3}{B} Sorcery, "Destroy target creature.
   -- Create two 1/1 red Warrior creature tokens. They gain haste until end of
   -- turn. Sacrifice them at the beginning of the next end step.") arms a delayed

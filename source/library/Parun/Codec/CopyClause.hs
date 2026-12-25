@@ -19,6 +19,6 @@ codec abilityCodec =
   Fields.object $
     CopyClause.MkCopyClause
       <$> Fields.defaulted "condition" Nothing (Common.maybe Condition.codec) CopyClause.condition
-      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyClause.exceptions
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Common.integer abilityCodec)) CopyClause.exceptions
       <*> Fields.defaulted "counters" Nothing (Common.maybe WithCounters.codec) CopyClause.counters
       <*> Fields.defaulted "copiedCounters" False Common.boolean CopyClause.copiedCounters

@@ -5,6 +5,7 @@ module Parun.Codec.SpellWasCastSpec where
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified GHC.Stack as Stack
+import qualified Parun.Codec.LastKnownSpec as LastKnownSpec
 import qualified Parun.Codec.ProjectedCharacteristicsSpec as ProjectedCharacteristicsSpec
 import qualified Parun.Codec.SpellWasCast as SpellWasCast
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
@@ -18,6 +19,7 @@ import qualified Parun.Types.Cost as Cost
 import qualified Parun.Types.ExileLink as ExileLink
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.KeywordInstance as KeywordInstance
+import qualified Parun.Types.Mana as Mana
 import qualified Parun.Types.ManaCost as ManaCost
 import qualified Parun.Types.ManaSymbol as ManaSymbol
 import qualified Parun.Types.ObjectId as ObjectId
@@ -56,13 +58,17 @@ spec s = Spec.describe s "Parun.Codec.SpellWasCast" $ do
                     ObjectSnapshot.lapsedGrants = Set.empty
                   }
               ],
-            SpellWasCast.permission = Just (ObjectId.MkObjectId 5)
+            SpellWasCast.permission = Just (ObjectId.MkObjectId 5),
+            SpellWasCast.manaSpent = Mana.MkMana [LastKnownSpec.greenUnit],
+            SpellWasCast.faceDown = True
           }
       )
       ( "{\"player\":0,\"spell\":7,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
           <> ",\"announcedColors\":[\"Red\",\"Green\"],\"zone\":\"Hand\",\"pileOf\":1,\"castUsing\":{\"type\":\"JumpStart\"},\"paidCosts\":[{\"key\":{\"type\":\"Offspring\",\"value\":{\"mana\":[{\"type\":\"Generic\",\"value\":2}]}},\"value\":[{\"key\":{\"type\":\"Own\",\"value\":1},\"value\":1}]}],\"lapsedGrants\":[{\"type\":\"Compares\",\"value\":{\"measured\":{\"type\":\"Literal\",\"value\":3},\"comparison\":\"AtLeast\",\"threshold\":{\"type\":\"Literal\",\"value\":5}}}],\"exiledWith\":{\"source\":3},\"targets\":[{\"object\":4,\"characteristics\":"
           <> ProjectedCharacteristicsSpec.testCharacteristicsJson
-          <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5}"
+          <> ",\"controller\":1,\"owner\":1,\"zone\":\"Battlefield\"}],\"permission\":5,\"manaSpent\":["
+          <> LastKnownSpec.greenUnitJson
+          <> "],\"faceDown\":true}"
       )
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s SpellWasCast.codec

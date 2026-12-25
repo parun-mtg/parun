@@ -170,9 +170,12 @@ data CostComponent keyword
     --
     -- Nullary, rule 705.1 fixing everything but the flipper's call.
     -- Parun.Types.Effect's FlipCoin arm is the same instruction from the other
-    -- provenance and binds a tally for a later effect to read, where a cost binds
-    -- nothing; Parun.Engine.Event.Propose.flipTogether is the one procedure both reach.
+    -- provenance and binds a tally for a later effect to read, where this cost
+    -- binds nothing; Parun.Engine.Event.Propose.flipTogether is the one procedure both reach.
     FlipCoin
+  | -- | CR 706.1 as a cost: roll one die with this many sides, binding the result
+    -- (CR 706.2) under Parun.Engine.Binding.rollTotal -- Clay Golem's "Roll a d8".
+    RollDie Natural.Natural
   | -- | CR 406.2 / 400.3 as a cost / Loxodon Surveyor, Brittle Effigy, Timestream
     -- Navigator: move the object the cost is on out of a zone, into exile or onto
     -- the bottom of its owner's library.
@@ -272,9 +275,10 @@ data CostComponent keyword
     -- secretly made for the object the cost is on; unpayable by anyone else,
     -- or where no secret choice was made.
     RevealSecretChoice
-  | -- | CR 119.3 / 111.2 as a cost / Wall of Shards, Varchild's War-Riders:
-    -- players other than the payer gain life or create a token; CR 119.7 makes
-    -- a life gain unpayable toward one who can't.
+  | -- | CR 119.3 / 111.2 / 121.1 as a cost / Wall of Shards, Varchild's
+    -- War-Riders, Tresserhorn's Lord, Returned: players other than the payer
+    -- gain life, create a token or draw; CR 119.7 and CR 121.2b make a gain or a
+    -- draw unpayable toward one who can't.
     PlayersAct PlayersActCost.PlayersActCost
   | -- | CR 106.3 as a cost / Braid of Fire: the paying player adds one mana of
     -- this type, which CR 605.5a leaves off the mana-ability road.

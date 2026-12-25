@@ -11,7 +11,6 @@ import qualified Parun.Codec.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Codec.CastFromZone as CastFromZone
 import qualified Parun.Codec.CastsCounted as CastsCounted
 import qualified Parun.Codec.Color as Color
-import qualified Parun.Codec.CombatDeclaration as CombatDeclaration
 import qualified Parun.Codec.CostModifier as CostModifier
 import qualified Parun.Codec.CounterProhibition as CounterProhibition
 import qualified Parun.Codec.DamagePattern as DamagePattern
@@ -22,6 +21,7 @@ import qualified Parun.Codec.Filter as Filter
 import qualified Parun.Codec.ForbiddenAct as ForbiddenAct
 import qualified Parun.Codec.FreeCast as FreeCast
 import qualified Parun.Codec.GameOutcome as GameOutcome
+import qualified Parun.Codec.HandedChoice as HandedChoice
 import qualified Parun.Codec.HexproofExemption as HexproofExemption
 import qualified Parun.Codec.InZone as InZone
 import qualified Parun.Codec.Keyword as Keyword
@@ -85,11 +85,11 @@ codec =
             <$> Fields.required "matching" filterCodec fst
             <*> Fields.defaulted "onlyFirst" Nothing (Common.maybe TurnScope.codec) snd
       -- The chooser absent is CR 109.5's "you" of the row (Master Warcraft).
-      handedDeclaration =
+      handedChoice =
         Fields.object $
           (,)
             <$> Fields.defaulted "chooser" Nothing (Common.maybe PlayerRole.codec) fst
-            <*> Fields.required "declaration" CombatDeclaration.codec snd
+            <*> Fields.required "choice" HandedChoice.codec snd
       -- The filter absent is every spell, the counted absent every cast this
       -- turn (Rule of Law).
       castLimit =
@@ -99,7 +99,7 @@ codec =
             <*> Fields.required "count" Common.natural (\(_, x, _) -> x)
             <*> Fields.defaulted "counted" CastsCounted.Type.EachTurn CastsCounted.codec (\(_, _, x) -> x)
       -- The keywords absent are none: the next spell gains nothing (CR 611.2f).
-      nextSpell =
+      spellsYouCast =
         Fields.object $
           (,)
             <$> Fields.required "matching" filterCodec fst
@@ -155,7 +155,7 @@ codec =
           Arm.payload "LoyaltyGrant" LoyaltyGrant.codec PlayerEffect.LoyaltyGrant (\x -> case x of PlayerEffect.LoyaltyGrant y -> Just y; _ -> Nothing),
           Arm.payload "MayTapForMana" TapForMana.codec PlayerEffect.MayTapForMana (\x -> case x of PlayerEffect.MayTapForMana y -> Just y; _ -> Nothing),
           Arm.payload "CantBeCountered" CounterProhibition.codec PlayerEffect.CantBeCountered (\x -> case x of PlayerEffect.CantBeCountered y -> Just y; _ -> Nothing),
-          Arm.payload "NextSpell" nextSpell (uncurry PlayerEffect.NextSpell) (\x -> case x of PlayerEffect.NextSpell y z -> Just (y, z); _ -> Nothing),
+          Arm.payload "SpellsYouCast" spellsYouCast (uncurry PlayerEffect.SpellsYouCast) (\x -> case x of PlayerEffect.SpellsYouCast y z -> Just (y, z); _ -> Nothing),
           Arm.payload "AdaptIgnoringCounters" filterCodec PlayerEffect.AdaptIgnoringCounters (\x -> case x of PlayerEffect.AdaptIgnoringCounters y -> Just y; _ -> Nothing),
           Arm.payload "RestrictTargeting" (TargetRestriction.codec filterCodec) PlayerEffect.RestrictTargeting (\x -> case x of PlayerEffect.RestrictTargeting y -> Just y; _ -> Nothing),
           Arm.payload "TargetPastHexproof" HexproofExemption.codec PlayerEffect.TargetPastHexproof (\x -> case x of PlayerEffect.TargetPastHexproof y -> Just y; _ -> Nothing),
@@ -176,7 +176,7 @@ codec =
           Arm.payload "BearersTrigger" BearersTrigger.codec PlayerEffect.BearersTrigger (\x -> case x of PlayerEffect.BearersTrigger y -> Just y; _ -> Nothing),
           Arm.nullary "ControlledWhileSearching" PlayerEffect.ControlledWhileSearching,
           Arm.nullary "BlocksFromPiles" PlayerEffect.BlocksFromPiles,
-          Arm.payload "YouChoose" handedDeclaration (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
+          Arm.payload "YouChoose" handedChoice (uncurry PlayerEffect.YouChoose) (\x -> case x of PlayerEffect.YouChoose y z -> Just (y, z); _ -> Nothing),
           Arm.nullary "ExilesFoundWhileSearching" PlayerEffect.ExilesFoundWhileSearching,
           Arm.payload "CantAttackWithCreatures" attackBan PlayerEffect.CantAttackWithCreatures (\x -> case x of PlayerEffect.CantAttackWithCreatures y -> Just y; _ -> Nothing),
           Arm.payload "CostToAttack" AttackCost.codec PlayerEffect.CostToAttack (\x -> case x of PlayerEffect.CostToAttack y -> Just y; _ -> Nothing),
@@ -227,7 +227,7 @@ tagOf x = case x of
   PlayerEffect.LoyaltyGrant {} -> "LoyaltyGrant"
   PlayerEffect.MayTapForMana {} -> "MayTapForMana"
   PlayerEffect.CantBeCountered {} -> "CantBeCountered"
-  PlayerEffect.NextSpell {} -> "NextSpell"
+  PlayerEffect.SpellsYouCast {} -> "SpellsYouCast"
   PlayerEffect.AdaptIgnoringCounters {} -> "AdaptIgnoringCounters"
   PlayerEffect.RestrictTargeting {} -> "RestrictTargeting"
   PlayerEffect.TargetPastHexproof {} -> "TargetPastHexproof"

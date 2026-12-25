@@ -155,11 +155,11 @@
                       "value": [
                         {
                           "type": "HasCardType",
-                          "value": "Artifact"
+                          "value": "Creature"
                         },
                         {
                           "type": "HasCardType",
-                          "value": "Creature"
+                          "value": "Artifact"
                         }
                       ]
                     },

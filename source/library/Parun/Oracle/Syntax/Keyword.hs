@@ -78,7 +78,7 @@ protections =
 
 keyword :: Grammar Keyword.Type.Keyword
 keyword =
-  let every = Grammar.choice ([bare, chosenWalk, equipping, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
+  let every = Grammar.choice ([bare, chosenWalk, equipping, reconfiguring, equippingOnly, typecycling, splicing, emerging, devouring, championing, offering, suspending, backing] <> qualified <> fmap numbered Keyword.numberedKeywords <> fmap costed Keyword.costedKeywords <> fmap numberedCosted Keyword.numberedCostedKeywords)
    in every {Grammar.render = \s k -> fmap (\t -> (Text.toLower t, s)) (Keyword.printed (Text.pack Reference.self) k)}
 
 -- | A keyword with nothing after its name but words of its own: "gift a card".
@@ -193,19 +193,34 @@ backing =
 -- | "Equip--Pay {3} or discard a card." (CR 602.2b).
 equipping :: Grammar Keyword.Type.Keyword
 equipping =
-  let make options = case options of
-        _ :| _ : _ -> Just (Keyword.Type.Equip Equip.MkEquip {Equip.cost = free, Equip.costChoices = [options], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing})
-        _ -> Nothing
+  let make options = Keyword.Type.Equip Equip.MkEquip {Equip.cost = free, Equip.costChoices = [options], Equip.definedX = Nothing, Equip.quality = Nothing, Equip.target = EquipTarget.Creature, Equip.timesEachTurn = Nothing}
       free = Cost.Type.MkCost {Cost.Type.mana = Just (ManaCost.MkManaCost []), Cost.Type.components = []}
-   in Grammar.partial make (const Nothing) (Grammar.before "equip\8212" (Grammar.after (Cost.options Cost.Base) "."))
+   in choosing "equip" make
 
--- | A keyword quoted as an ability: "\"cumulative upkeep {1}.\"".
-quoted :: Grammar [Keyword.Type.Keyword]
+-- | "Reconfigure--Pay {2} or {E}{E}{E}." (CR 602.2b).
+reconfiguring :: Grammar Keyword.Type.Keyword
+reconfiguring = choosing "reconfigure" Keyword.Type.Reconfigure
+
+-- | A keyword whose cost is a printed choice of two.
+choosing :: String -> (NonEmpty (Cost.Type.Cost Keyword.Type.Keyword) -> Keyword.Type.Keyword) -> Grammar Keyword.Type.Keyword
+choosing named make =
+  let plural options = case options of
+        _ :| _ : _ -> Just (make options)
+        _ -> Nothing
+   in Grammar.partial plural (const Nothing) (Grammar.before (named <> "\8212") (Grammar.after (Cost.options Cost.Base) "."))
+
+-- | A keyword quoted as an ability, with its period: "cumulative upkeep {1}.",
+-- "ward\8212pay 3 life.".
+quoted :: Grammar Keyword.Type.Keyword
 quoted =
   let upkeep k = case k of
         Keyword.Type.CumulativeUpkeep _ -> True
         _ -> False
-   in Grammar.before "\"" (Grammar.after (Grammar.admitting (const (Foldable.all upkeep)) alone) ".\"")
+   in Grammar.choice
+        [ Grammar.after (Grammar.admitting (const upkeep) keyword) ".",
+          -- One with more than mana to pay ends in a period anyway.
+          keyword {Grammar.render = \s k -> filter (Text.isSuffixOf (Text.pack ".") . fst) (Grammar.render keyword s k)}
+        ]
 
 -- | A keyword's name as its spelling of a sample has it, before what follows.
 name :: String -> Keyword.Type.Keyword -> [String]

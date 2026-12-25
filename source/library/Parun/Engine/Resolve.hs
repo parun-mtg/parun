@@ -61,6 +61,7 @@ import qualified Parun.Types.AnnouncedBranches as AnnouncedBranches
 import qualified Parun.Types.ArmDelayedTrigger as ArmDelayedTrigger
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.Binding as Binding.Type
+import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -419,7 +420,7 @@ resolveSpellWith runSubgame oid = do
                                   limb
                                   (exercises (namedByCouldnt indexedClauses limbIdx) (IfTaken.Engine.namedAsCost indexedClauses limbIdx) oid oid effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
                                   Seq.empty
-                                  (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView (Map.mapWithKey legalSlot (Binding.targetsOf (Object.bindings obj)))) (Just facing) Set.empty answers act limb)
+                                  (payGateAdmits runSubgame oid oid effectController idx limbIdx (instanceView . Map.mapWithKey legalSlot . Binding.targetsOf . liveBindings obj oid) (Just facing) Set.empty answers act limb)
                                   answers
                               else pure (False, Seq.empty, False, answers)
                           Monad.when (admitted && not (clauseRunsWithOffer limb)) act
@@ -478,37 +479,35 @@ resolveSpellWith runSubgame oid = do
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
                                   -- CR 118.12: the "may" and the cost paid on resolution, in
-                                  -- printed order (mayAndGate). The cost is read against the
-                                  -- START-of-resolution targets to match CR 608.2b's single
-                                  -- re-validation, to which Common.gateCostOf adds the slots
-                                  -- earlier clauses bound (CR 608.2c). Both maps are projected into THIS
-                                  -- instance's view (CR 700.2d) after legality is decided,
-                                  -- since deciding it after the rename would miss in `slots`.
+                                  -- printed order (mayAndGate). The payer and the cost are read
+                                  -- against the live bindings (CR 608.2c) under CR 608.2b's
+                                  -- single re-validation, projected into THIS instance's view
+                                  -- (CR 700.2d) after legality is decided, since deciding it
+                                  -- after the rename would miss in `slots`.
                                   let act = Replay.replaying (chosenAhead cIdx clause picked2) (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) oid oid applyOne clause))
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
                                     if branch
                                       then
-                                        let chosenAtStart = Binding.targetsOf (Object.bindings obj)
-                                         in mayAndGate
-                                              clause
-                                              (exercises (namedByCouldnt indexedClauses cIdx) (IfTaken.Engine.namedAsCost indexedClauses cIdx) oid oid effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
-                                              prior
-                                              ( payGateAdmits
-                                                  runSubgame
-                                                  oid
-                                                  oid
-                                                  effectController
-                                                  idx
-                                                  cIdx
-                                                  (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) (Map.mapWithKey legalSlot chosenAtStart))
-                                                  seats
-                                                  committed
-                                                  answersIn
-                                                  act
-                                                  clause
-                                              )
+                                        mayAndGate
+                                          clause
+                                          (exercises (namedByCouldnt indexedClauses cIdx) (IfTaken.Engine.namedAsCost indexedClauses cIdx) oid oid effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
+                                          prior
+                                          ( payGateAdmits
+                                              runSubgame
+                                              oid
+                                              oid
+                                              effectController
+                                              idx
+                                              cIdx
+                                              (Modal.instanceView modeOwnedSlots mi (Mode.targetSlots mode) . Map.mapWithKey legalSlot . Binding.targetsOf . liveBindings obj oid)
+                                              seats
+                                              committed
                                               answersIn
+                                              act
+                                              clause
+                                          )
+                                          answersIn
                                       else pure (False, prior, False, answersIn)
                                   Monad.when (admitted && not (clauseRunsWithOffer clause)) act
                                   after <- State.get
@@ -625,6 +624,7 @@ applyEpic oid controller = do
                 ActivePlayerEffect.controller = controller,
                 ActivePlayerEffect.choices = SourceContext.choicesOf (Game.acquisitionOf oid g) oid g,
                 ActivePlayerEffect.timestamp = ts,
+                ActivePlayerEffect.began = Bookkeeping.nextEventGroup (GameState.bookkeeping g),
                 ActivePlayerEffect.expiry = Expiry.Type.Never,
                 ActivePlayerEffect.scope = AffectedPlayers.Scoped (PlayerScope.Related PlayerRelation.You),
                 ActivePlayerEffect.effect = PlayerEffect.CantCastSpells,
@@ -944,7 +944,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                               limb
                               (exercises (namedByCouldnt indexedClauses limbIdx) (IfTaken.Engine.namedAsCost indexedClauses limbIdx) stackId srcId effectController idx limbIdx boundHere legalHere (Just facing) Set.empty Seq.empty limb)
                               Seq.empty
-                              (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView legal) (Just facing) Set.empty answers act limb)
+                              (payGateAdmits runSubgame stackId srcId effectController idx limbIdx (instanceView . Map.mapWithKey legalSlot . Binding.targetsOf . liveBindings obj stackId) (Just facing) Set.empty answers act limb)
                               answers
                           else pure (False, Seq.empty, False, answers)
                       Monad.when (admitted && not (clauseRunsWithOffer limb)) act
@@ -1007,9 +1007,8 @@ resolveChosenModes runSubgame stackId srcId modes = do
                             let branch = maybe True (not . Set.null) announced
                                 attempt seats prior (answersIn, ranIn) = do
                                   -- CR 118.12: the "may" and the cost paid on resolution, in
-                                  -- printed order (mayAndGate), the cost against the
-                                  -- START-of-resolution slots, to which Common.gateCostOf
-                                  -- adds those earlier clauses bound (CR 608.2c).
+                                  -- printed order (mayAndGate), the payer and the cost
+                                  -- against the live bindings (CR 608.2c).
                                   let act = Replay.replaying (chosenAhead cIdx clause picked2) (asCostWhenNamed indexedClauses cIdx (Common.applyClause (Resolve.Effect.settleWith runSubgame) stackId srcId applyOne clause))
                                   before <- State.get
                                   (taken, made, admitted, answers2) <-
@@ -1019,7 +1018,7 @@ resolveChosenModes runSubgame stackId srcId modes = do
                                           clause
                                           (exercises (namedByCouldnt indexedClauses cIdx) (IfTaken.Engine.namedAsCost indexedClauses cIdx) stackId srcId effectController idx cIdx boundNowForMay legalNowForMay seats committed prior clause)
                                           prior
-                                          (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView legal) seats committed answersIn act clause)
+                                          (payGateAdmits runSubgame stackId srcId effectController idx cIdx (instanceView . Map.mapWithKey legalSlot . Binding.targetsOf . liveBindings obj stackId) seats committed answersIn act clause)
                                           answersIn
                                       else pure (False, prior, False, answersIn)
                                   Monad.when (admitted && not (clauseRunsWithOffer clause)) act
@@ -1908,10 +1907,15 @@ clauseIsInert bound legal clause =
 -- 701.46a "if" or CR 603.5 "may". A chosen X is named once per offer, before
 -- it (Common.chooseGateX).
 --
+-- `legalAt` is asked as the offer is made, so the payer may be a player an
+-- earlier clause chose (CR 608.2c): Indoraptor, the Perfect Hybrid's "that
+-- player unless they sacrifice". A REGRESSION FENCE on a spell's clauses and a
+-- villainous limb's: no card there names such a payer.
+--
 -- `act` carries the clause out, run here and not by the caller where
 -- clauseRunsWithOffer says.
-payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
-payGateAdmits runSubgame resolving source controller idx cIdx legal announced committed answers act clause = case Clause.payGate clause of
+payGateAdmits :: Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> ModeIndex.ModeIndex -> ClauseIndex.ClauseIndex -> (GameState.GameState -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient)) -> Maybe (Set.Set PlayerId.PlayerId) -> Set.Set PlayerId.PlayerId -> Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)) -> Game.Type.Game () -> Clause.Clause Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game (Bool, Map.Map ClauseIndex.ClauseIndex (Map.Map PlayerId.PlayerId (Maybe Natural.Type.Natural)))
+payGateAdmits runSubgame resolving source controller idx cIdx legalAt announced committed answers act clause = case Clause.payGate clause of
   Nothing -> pure (True, answers)
   Just gate -> do
     let offerAt = Maybe.fromMaybe cIdx (PayGate.offeredAt gate)
@@ -1924,6 +1928,7 @@ payGateAdmits runSubgame resolving source controller idx cIdx legal announced co
     (asked, answers2) <- case Map.lookup offerAt answers of
       Just recorded -> (recorded, answers) <$ (if here then perform recorded else stamp recorded)
       Nothing -> do
+        legal <- State.gets legalAt
         Common.chooseGateX resolving source controller legal gate
         recorded <- Resolve.Effect.payGatePaid runSubgame resolving source controller (PayOffer.AtClause idx cIdx) legal announced committed (if here then Just consequence else Nothing) gate
         Monad.unless here (stamp recorded)

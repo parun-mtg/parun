@@ -36,6 +36,7 @@ import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.CastOrigin as CastOrigin
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal
 import qualified Parun.Types.ChoiceReading as ChoiceReading
+import qualified Parun.Types.ChosenSubtype as ChosenSubtype
 import qualified Parun.Types.Color as Color
 import qualified Parun.Types.Comparison as Comparison
 import qualified Parun.Types.ControlMargin as ControlMargin
@@ -1317,9 +1318,9 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     -- The slot is REPORTED as read, which is what makes
     -- Parun.Engine.Target.jointlyJudged fire on a slot whose only sibling read is
     -- this atom -- the offer widens for it, so the joint check is the whole of its
-    -- enforcement. Proved here rather than at gameplay level: Bioshift's `to` slot
-    -- also carries Filter.Not (Filter.IsBound "from"), which fires that gate on its
-    -- own, so a card writing this atom alone is what the arm is a fence for.
+    -- enforcement. Bioshift's `to` slot also carries Filter.Not (Filter.IsBound
+    -- "from"), which fires that gate on its own; Portal Manipulator's creatures
+    -- slot carries this atom alone, and its cr-508-7 scenario's refusal needs it.
     Spec.it s "CR 601.2c the atom reports its slot as one the filter reads" $ do
       let buried f = Filter.Type.And [Filter.Type.Or [Filter.Type.HasCardType CardType.Creature, Filter.Type.Not f]]
       Spec.assertEqWith s "at the top" (BoundSlots.boundSlots (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)) (Set.singleton slot)
@@ -1499,7 +1500,7 @@ spec s = Spec.describe s "Parun.Engine.Filter" $ do
     Spec.it s "answers by whether the atom's own choice was made" $ do
       undefinedUntil (Filter.Type.HasChosenName NameChooser.AnyChooser) self {Filter.sourceChosenNames = Map.singleton alice (Set.singleton (CardName.MkCardName (Text.pack "Shock")))} "name"
       undefinedUntil (Filter.Type.HasChosenColor Nothing) self {Filter.sourceChosenColors = Set.singleton Color.Red} "color"
-      undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (Subtype.Island :| [])} "subtype"
+      undefinedUntil (Filter.Type.HasChosenSubtype (ChoiceReading.At ChoiceOrdinal.First)) self {Filter.sourceChosenSubtype = Just (ChosenSubtype.MkChosenSubtype alice Subtype.Island :| [])} "subtype"
       undefinedUntil (Filter.Type.HasChosenCardType ChoiceOrdinal.First) self {Filter.sourceChosenCardType = Just (CardType.Land :| [])} "card type"
       undefinedUntil (Filter.Type.MeasureParity Measure.ManaValue ParityOperand.ChosenParity) self {Filter.sourceChosenNumber = Just 2} "parity"
       undefinedUntil (Filter.Type.Measures (Measures.MkMeasures Measure.ManaValue Comparison.Exactly Operand.ChosenNumber)) self {Filter.sourceChosenNumber = Just 2} "number"

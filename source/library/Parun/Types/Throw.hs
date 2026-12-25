@@ -14,7 +14,8 @@ import qualified Parun.Types.ThrowKind as ThrowKind
 -- inside the same CR 616.1 loop (CR 614.6), unit for unit, and keeps the rest
 -- of the event: Krark's Thumb's extra coins become extra dice and Pixie Guide's
 -- ignored die an ignored coin. `kind` is the classification a row reads --
--- Krark's Thumb applies to coins and Pixie Guide to dice.
+-- Krark's Thumb applies to coins, Pixie Guide to dice and Ichor Elixir to the
+-- planar die.
 --
 -- `thrower` is the player the instruction is aimed at -- CR 705.2's flipper,
 -- one of Parun.Types.RollDie's rollers.
@@ -25,7 +26,8 @@ import qualified Parun.Types.ThrowKind as ThrowKind
 -- Thumb's "flip two coins and ignore one", whose ruling replaces "each
 -- individual coin flip". A printed instruction's entries are all 1.
 --
--- `ignored` is CR 706.6's count of the lowest units then thrown away: the
+-- `ignored` is CR 706.6's count of the lowest units then thrown away, or of
+-- planar dice their roller picks, a symbol being no lower than another: the
 -- instruction's own (what Parun.Types.RollDie's `keep` leaves out), plus one for each Pixie
 -- Guide that applies. A coin standing for a die is low on tails, Pokey's
 -- "tails is 1". What is left -- `units` less `ignored` -- is what the

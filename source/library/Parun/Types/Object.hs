@@ -845,8 +845,8 @@ data Object = MkObject
     -- finds a Bolt cast under a granted flashback (CR 601.2h, Altar of the
     -- Lost).
     --
-    -- Beside it, CR 611.2f's keywords a one-shot PlayerEffect.NextSpell row
-    -- gives the spell spending it (Wand of the Worldsoul's convoke), which
+    -- Beside it, CR 611.2f's keywords a PlayerEffect.SpellsYouCast row gives
+    -- the spell as it is cast (Wand of the Worldsoul's convoke), which
     -- begin to apply as it is put on the stack and so have to be here for CR
     -- 601.2h's payment. A list, so two Dark Apostles' rows give two cascades.
     -- So do CR 400.7h's keywords the exile permission it was cast under gives
@@ -886,7 +886,8 @@ data Object = MkObject
     -- reaches it.
     detainedUntil :: Set.Set PlayerId.PlayerId,
     -- | CR 701.15b: the players who have goaded this permanent, each entry
-    -- running until that player's next turn (CR 701.15a). Read by
+    -- running until that player's next turn (CR 701.15a) unless an effect ends
+    -- it first (Parun.Engine.Goad.ungoad). Read by
     -- Parun.Engine.Goad, and turned into CR 508.1d requirements by
     -- Parun.Engine.AttackRequirement.
     --

@@ -38,6 +38,7 @@ import qualified Parun.Json.Value as Value
 import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.Oracle.Syntax.Ability as Ability
 import qualified Parun.Oracle.Syntax.Cost as Cost
+import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.CostChoice as CostChoice
@@ -51,7 +52,7 @@ partsOf :: Static.Statics -> [String]
 partsOf statics =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
    in fmap
-        (written . canonical)
+        (written . canonical . slotted . targeted)
         ( do
             a <- Static.changes statics
             m <- Foldable.toList (StaticAbility.modifications a)
@@ -75,7 +76,7 @@ keyword = written . canonical . Codec.encode Codec.Keyword.codec
 said :: Ability.Ability -> Value.Value
 said a =
   let granted = Codec.GrantedAbility.codec Codec.Card.codec
-   in canonical . slotted $ case a of
+   in canonical . slotted . targeted $ case a of
         Ability.Keywords ks -> Value.array (List.sortOn written (fmap (Codec.encode Codec.Keyword.codec) ks))
         Ability.Enchant slot -> Codec.encode Codec.TargetSlot.codec slot
         Ability.Spell m -> Codec.encode (Codec.Modal.codec Codec.Card.codec granted) m
@@ -89,8 +90,59 @@ said a =
         Ability.Additional (Cost.Paid cs) -> Value.array (fmap (Codec.encode (Codec.CostComponent.codec Codec.Keyword.codec)) cs)
         Ability.Additional (Cost.OneOf (CostChoice.MkCostChoice cs)) -> Value.array (List.sortOn written (fmap (canonical . Codec.encode (Codec.Cost.codec Codec.Keyword.codec)) (NonEmpty.toList cs)))
         Ability.Additional (Cost.Optional c) -> Codec.encode Codec.OptionalCost.codec c
-        Ability.Costing r -> Codec.encode Codec.CostReduction.codec r
+        -- The slot is the spell's, which this ability does not hold.
+        Ability.Costing r -> renamed (foldMap (\slot -> [(Text.unpack (SlotName.unwrap slot), "target")]) (Pricing.counted r)) (Codec.encode Codec.CostReduction.codec r)
         Ability.Uncounterable x -> Codec.encode Codec.Counterability.codec (Counterability.CantBeCountered x)
+
+-- | An ability with the target slots of each mode in it, a quoted ability's and a
+-- token's among them, named by the order its instructions mention them in, the
+-- names meaning nothing.
+targeted :: Value.Value -> Value.Value
+targeted = snd . numbered
+
+-- | 'targeted', and how many modes deep the value is, which tells a mode's slots
+-- from those of a mode around it.
+numbered :: Value.Value -> (Integer, Value.Value)
+numbered value =
+  let depth :: [(Integer, a)] -> Integer
+      depth = Foldable.foldl' (\n (m, _) -> max n m) 0
+   in case value of
+        Value.Array (Array.MkArray vs) -> let inner = fmap numbered vs in (depth inner, Value.array (fmap snd inner))
+        Value.Object (Object.MkObject ps) ->
+          let inner = fmap (\(Pair.MkPair k v) -> let (n, x) = numbered v in (n, Pair.MkPair k x)) ps
+              whole = Object.MkObject (fmap snd inner)
+           in case fields (Value.Object whole) >>= \fs -> (,) <$> (lookup "targetSlots" fs >>= fields) <*> lookup "clauses" fs of
+                Just (slots, instructions) ->
+                  let below = depth inner
+                      mentioned = filter (\t -> Foldable.elem t (fmap fst slots)) (strings instructions)
+                      names = zip (ListUtils.nubOrd (mentioned <> fmap fst slots)) (fmap (\n -> "target " <> show below <> "." <> show n) [1 :: Integer ..])
+                   in (below + 1, renamed names (Value.Object whole))
+                Nothing -> (depth inner, Value.Object whole)
+        _ -> (0, value)
+
+-- | Every string in a value, in order.
+strings :: Value.Value -> [String]
+strings v = case v of
+  Value.Array (Array.MkArray vs) -> foldMap strings vs
+  Value.Object (Object.MkObject ps) -> foldMap (\(Pair.MkPair _ x) -> strings x) ps
+  _ -> foldMap pure (textOf v)
+
+-- | A value with its strings and a slot's key renamed as given.
+renamed :: [(String, String)] -> Value.Value -> Value.Value
+renamed names v = case v of
+  Value.Array (Array.MkArray vs) -> Value.array (fmap (renamed names) vs)
+  Value.Object (Object.MkObject ps) ->
+    Value.Object
+      ( Object.MkObject
+          ( fmap
+              ( \(Pair.MkPair k x) -> case fields x of
+                  Just slots | String.unwrap k == Text.pack "targetSlots" -> Pair.MkPair k (object (fmap (\(slot, y) -> (Maybe.fromMaybe slot (lookup slot names), renamed names y)) slots))
+                  _ -> Pair.MkPair k (renamed names x)
+              )
+              ps
+          )
+      )
+  _ -> Maybe.maybe v Value.string (textOf v >>= \t -> lookup t names)
 
 -- | An ability with the slots its own instructions put cards in named by their
 -- order, the names meaning nothing, and one no other words read left out.
@@ -111,12 +163,12 @@ slotted value =
       -- A look has a slot whether or not anything reads it.
       idle slot = Foldable.notElem ("LookAt", slot) bound && Foldable.length (filter (== slot) every) == 1
       names = zip (ListUtils.nubOrdOn written (filter (not . idle) (fmap snd bound))) (fmap (\n -> Value.string ("slot " <> show n)) [1 :: Integer ..])
-      renamed v = case v of
+      ordering v = case v of
         Value.String _ -> Maybe.fromMaybe v (lookup v names)
-        Value.Array (Array.MkArray vs) -> Value.array (fmap renamed vs)
-        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (renamed x)) (filter (\(Pair.MkPair k x) -> not (String.unwrap k == Text.pack "slot" && idle x && Foldable.elem x (fmap snd bound))) ps)))
+        Value.Array (Array.MkArray vs) -> Value.array (fmap ordering vs)
+        Value.Object (Object.MkObject ps) -> Value.Object (Object.MkObject (fmap (\(Pair.MkPair k x) -> Pair.MkPair k (ordering x)) (filter (\(Pair.MkPair k x) -> not (String.unwrap k == Text.pack "slot" && idle x && Foldable.elem x (fmap snd bound))) ps)))
         _ -> v
-   in renamed value
+   in ordering value
 
 -- | The equivalences 'said' applies, innermost first. Everything here goes
 -- unchecked, so each is two ways to write one thing, never two things.

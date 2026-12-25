@@ -157,6 +157,7 @@ import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.RemoveFromCombat as RemoveFromCombat
 import qualified Parun.Types.ReselectAttack as ReselectAttack
+import qualified Parun.Types.ReselectedAttack as ReselectedAttack
 import qualified Parun.Types.Result as Result
 import qualified Parun.Types.RollDie as RollDie
 import qualified Parun.Types.RollEnd as RollEnd
@@ -256,7 +257,7 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         events = Replacement.oneEventPerRecipient aimed
         -- CR 120.4a, and BEFORE applyDamage's CR 120.4b, against the same
         -- pre-effect state every amount was read against.
-        rewritten = Damage.redirectExcess gs excess events
+        (rewritten, excessMoved) = Damage.redirectExcess gs excess events
     case pool of
       -- One member's part of a loop's damage, dealt with every other's as the
       -- pass ends (Common.dealingTogether).
@@ -271,8 +272,12 @@ dealDamage runPreventionRiders settleWith runSubgame resolving source controller
         -- Unprinted: the excess several dealers deal one recipient together
         -- (CR 120.10). Each dealer's is counted against its own bar, and
         -- Parun.Codec.DealDamage refuses several dealers beside a tally.
+        --
+        -- CR 120.4a: an instruction that sends the excess elsewhere counts what
+        -- it sent instead, before prevention.
         let dealtBy dealt = filter ((== dealt) . DamageEvent.source) settled
-        pure (filter ((\x -> Foldable.elem x (fmap fst dealers)) . DamageEvent.source) settled, Foldable.sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers))
+            excessLeft = Foldable.sum (fmap (\(dealt, _) -> Damage.excessDealt gs dealt (fmap DamageEvent.target events) (dealtBy dealt)) dealers)
+        pure (filter ((\x -> Foldable.elem x (fmap fst dealers)) . DamageEvent.source) settled, if Maybe.isJust excess then excessMoved else excessLeft)
   -- Syphon Soul's "the damage dealt this way": the SETTLED total, after CR
   -- 615's prevention had its say, so a shielded player contributes only what
   -- got through. Bound even at 0, LoseLife's tally's posture.
@@ -486,11 +491,12 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
                             ContinuousEffect.affected = maybe (Affected.TheseObjects (Set.fromList objs)) (Affected.Matching . Common.liveClass legal resolving controller source gs) live
                           }
                    in g1 {GameState.stored = (GameState.stored g1) {StoredEffects.continuousEffects = eff : StoredEffects.continuousEffects (GameState.stored g1)}}
-                -- CR 608.2h: a granted ability's AtGrant seats are fixed now,
-                -- Hellish Rebuke's caster among them; its scenarios prove it.
+                -- CR 608.2h: a granted ability's AtGrant seats and objects are fixed
+                -- now, Hellish Rebuke's caster and the card Massimo, the Magician
+                -- exiled among them; their scenarios prove it.
                 storeSet g (objs, frozen) = case frozen of
                   Nothing -> g
-                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
+                  Just m -> Foldable.foldl' (store objs) g (fmap (Common.bakeAtGrant (Common.oneSeat legal resolving source controller gs) (Slots.objectRefObjects legal resolving controller source gs) . bakeActivator) (Common.expandGrant legal resolving controller source gs m))
                 -- CR 109.5 / 602.1b: a reference to who may activate a granted
                 -- ability, written outside its quotes, is the grant's own text,
                 -- so its "you" is this resolution's controller (Martyrdom's
@@ -514,7 +520,7 @@ modified resolving source controller legal (ModifyTarget.MkModifyTarget duration
 -- choice is made here, as the effect applies. Observable: a countered Magical
 -- Hack is never asked.
 changeText :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ChangeText.ChangeText -> Game.Type.Game ()
-changeText resolving source controller legal (ChangeText.MkChangeText families forbidden slot duration) = case Slots.legalOne slot legal of
+changeText resolving source controller legal (ChangeText.MkChangeText families newWord slot duration) = case Slots.legalOne slot legal of
   Just recipient -> case Recipient.objectOf recipient of
     Nothing -> pure ()
     Just target -> do
@@ -522,13 +528,13 @@ changeText resolving source controller legal (ChangeText.MkChangeText families f
       let decider = Decide.deciderFor controller gs0
           -- CR 612.2: which words are offered is a CLASSIFICATION of the
           -- effect (which families), never its identity; the "can't be Wall"
-          -- restriction rides in from the data as `forbidden`.
-          question = Prompt.ChooseWordSwap decider controller resolving slot families forbidden
+          -- restriction rides in from the data as `newWord`.
+          question = Prompt.ChooseWordSwap decider controller resolving slot families newWord
       answer <- Game.choose question
       -- CR 612.2: an unswappable answer is filtered, not trusted (the
       -- chooseAmong posture), and a card leaving no legal swap changes
       -- nothing. Proved by Parun.CounterspellSpec's TextSwapLegality.
-      Foldable.for_ (if TextWord.swappable families forbidden answer then Just answer else TextWord.firstSwap families forbidden) $ \(from, to) -> State.modify' $ \gs ->
+      Foldable.for_ (if TextWord.swappable families newWord answer then Just answer else TextWord.firstSwap families newWord) $ \(from, to) -> State.modify' $ \gs ->
         -- CR 611.2a's Indefinite unless the card states a duration (Crystal
         -- Spray's "until end of turn"), armed through Expiry like the other
         -- storing arms; Nothing when the duration has already passed.
@@ -605,7 +611,7 @@ addMana resolving source controller legal (ManaAddition.MkManaAddition ref produ
             ManaUnit.retention = retention,
             ManaUnit.restrictions = Set.fromList (Maybe.maybeToList restriction),
             ManaUnit.rider = rider,
-            ManaUnit.spendTrigger = Production.spendTriggerOf (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
+            ManaUnit.spendTrigger = Production.spendTriggerOf (Just resolving) legal (Slots.resolvingAbilityName resolving gs0) controller source gs0 =<< whenSpent,
             ManaUnit.sourceChoices = Production.sourceChoicesOf restriction (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.sourceLastExiled = Production.lastExiledWith restriction (Slots.resolvingAbilityName resolving gs0) (Game.readingAcquisition resolving source gs0 source) source gs0,
             ManaUnit.producer = Production.producerOf sourceHere source gs0,
@@ -1609,15 +1615,21 @@ playSubgame runSubgame resolving slot = do
 -- each member never repeats one. Proved by the scenario
 -- dack-fayden-helping-hand-gives-each-creature-to-a-different-opponent.
 --
--- An `attaching` choice offers only players the source could become attached
--- to (CR 701.3a, 608.2d), so Curse of Leeches is never put onto a player it
--- cannot enchant. Proved by the scenario
--- curse-of-leeches-is-not-offered-a-player-with-protection-from-its-controller.
+-- An `attaching` choice offers only players the objects that slot names could
+-- become attached to (CR 701.3a, 608.2d), so Curse of Leeches is never put onto
+-- a player it cannot enchant, nor is an Aura The Unluckiest Planeswalker moves.
+-- Proved by the scenarios
+-- curse-of-leeches-is-not-offered-a-player-with-protection-from-its-controller
+-- and the-unluckiest-planeswalker-offers-each-aura-only-opponents-it-can-enchant.
 --
 -- A `linked` choice is also written to the source as "the chosen player"
 -- (CR 607.2d), under the acquisition its abilities read, replacing an earlier
 -- one; choosing nobody leaves it as it was. Proved by the scenario
 -- imprison-this-insolent-wretch-keeps-the-chosen-opponent-s-permanents-tapped.
+--
+-- A `secret` one is shown to its chooser alone, who may reveal it later
+-- (Event.recordSecretChoice). Proved by the scenario
+-- stalking-leonin-reveals-the-chosen-opponent-and-exiles-their-attacker.
 --
 -- The `chooser` picks (CR 608.2d); the offer is still read against "you", the
 -- controller. Proved by the scenario
@@ -1636,21 +1648,27 @@ choosePlayer resolving source controller legal choice = do
   gs <- State.get
   let slot = ChoosePlayer.slot choice
       excluded = foldMap (\name -> Map.findWithDefault Set.empty name (Binding.slotPlayers (Slots.slotBindings resolving gs))) (ChoosePlayer.excluding choice)
-      hosts pid = not (ChoosePlayer.attaching choice) || Attach.canHostPlayer source pid gs
+      attached = foldMap (Slots.objectRefObjects legal resolving controller source gs . ObjectRef.InSlot) (ChoosePlayer.attaching choice)
+      hosts pid = Foldable.all (\mover -> Attach.canHostPlayer mover pid gs) attached
       -- CR 109.5: the scope's "you", one seat; naming nobody or several offers nobody (CR 101.3).
       perspective = case ChoosePlayer.perspective choice of
         PlayerRef.Relative PlayerRelation.You -> Just controller
         ref -> case Common.decidersOf legal resolving source controller gs ref of
           [named] -> Just named
           _ -> Nothing
-      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice))))
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      offered = Common.playersWho (Slots.effectViewOf resolving source legal gs) context gs (ChoosePlayer.who choice) . filter (\pid -> Set.notMember pid excluded && hosts pid) $ Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice)))
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Foldable.for_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
-    -- CR 608.2d: announced.
-    Foldable.for_ seat $ \who -> Event.announce who source [AnnouncedChoice.MkPlayer pid]
+    acquisition <- State.gets (\g -> Game.readingAcquisition resolving source g source)
     Monad.when (ChoosePlayer.linked choice) $
-      State.modify' (\g -> Game.recordChoice Chosen.Players (Game.readingAcquisition resolving source g source) (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source g)
+      State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert (PlayerChoice.ChosenPlayer ChoiceOrdinal.First) pid . Maybe.fromMaybe Map.empty) source)
+    -- CR 608.2d: announced, unless secret.
+    Foldable.for_ seat $ \who ->
+      if ChoosePlayer.secret choice
+        then Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice who source (AnnouncedChoice.MkPlayer pid))
+        else Event.announce who source [AnnouncedChoice.MkPlayer pid]
 
 -- ChoosePlayer's twin with the decision replaced by randomness (Ruhan of the
 -- Fomori's "choose an opponent at random", Strax, Sontaran Nurse's "choose a
@@ -1941,7 +1959,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
           fmap
             ( LandedThrow.finishing
                 ( \(results, throwers, thrown) -> do
-                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller throwers thrown)
+                    Monad.unless (Foldable.null thrown) (Common.recordRoll roller sides throwers thrown)
                     pure (roller, results)
                 )
             )
@@ -1986,7 +2004,7 @@ rollDieArm proposeDice runSubgame resolving source controller legal rollDie = do
               if Foldable.all (== NonEmpty.head offered) (NonEmpty.tail offered)
                 then pure 0
                 else do
-                  answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller (Just resolving) (fmap (\n -> (n, roller, [], [])) offered))
+                  answer <- Game.choose (Prompt.ChooseDieResult (Decide.deciderFor roller gs) roller (Just resolving) False (fmap (\n -> (n, roller, [], [])) offered))
                   pure (if answer < List.genericLength results then answer else 0)
             -- CR 706.4's "the other result", off the same throw rather than
             -- re-derived from the count, FlipCoin's `misses` below and for its
@@ -2114,7 +2132,7 @@ rerollShownDie throwDice runSubgame roller oid = do
     State.modify' (setRerolling (Set.insert oid before))
     (results, throwers, rolled) <- throwDice runSubgame roller (ShownDie.sides shown) 1 0 (pure 0)
     State.modify' (setRerolling before)
-    Monad.unless (Foldable.null rolled) (Common.recordRoll roller throwers rolled)
+    Monad.unless (Foldable.null rolled) (Common.recordRoll roller (ShownDie.sides shown) throwers rolled)
     Foldable.for_ (Maybe.listToMaybe results) $ \result ->
       State.modify' (\g -> g {GameState.objects = Map.adjust (\o -> o {Object.die = fmap (\d -> d {ShownDie.result = result}) (Object.die o)}) oid (GameState.objects g)})
 
@@ -2138,7 +2156,7 @@ rerollStoredResults throwDice runSubgame resolving source controller legal slot 
         kinds = Map.fromListWith (+) (fmap (Bifunctor.first StoredResult.sides) (Map.toList rerolled))
     thrown <- Traversable.for (Map.toList kinds) $ \(dieSides, n) -> do
       (results, throwers, rolled) <- throwDice runSubgame controller dieSides n 0 (pure 0)
-      Monad.unless (Foldable.null rolled) (Common.recordRoll controller throwers rolled)
+      Monad.unless (Foldable.null rolled) (Common.recordRoll controller dieSides throwers rolled)
       pure (dieSides, results)
     -- Swapped only once every die is up, in the rule's order.
     let unstore o = o {Object.storedResults = Map.filter (not . Map.null) (Map.adjust (\held -> Map.differenceWith (\have gone -> if have > gone then Just (have - gone) else Nothing) held rerolled) acquisition (Object.storedResults o))}
@@ -2306,12 +2324,12 @@ flipCoinArm settleWith runSubgame resolving source controller legal chosen flipC
       bindSide (FlipCoin.slot flipCoin) (sided True)
       Foldable.for_ (FlipCoin.misses flipCoin) (\x -> bindSide x (sided False))
 
-controlPlayerNext :: PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlPlayerNext.ControlPlayerNext -> Game.Type.Game ()
-controlPlayerNext controller legal next =
+controlPlayerNext :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ControlPlayerNext.ControlPlayerNext -> Game.Type.Game ()
+controlPlayerNext resolving source controller legal next =
   State.modify' $ \gs ->
-    case Slots.legalOne (ControlPlayerNext.slot next) legal of
-      Just (Recipient.ToPlayer target) ->
-        -- CR 724.1: schedule control of `target` by this ability's controller
+    case (Slots.legalOne (ControlPlayerNext.slot next) legal, Slots.playerRefPlayers legal resolving source controller gs (ControlPlayerNext.decider next)) of
+      (Just (Recipient.ToPlayer target), [decider]) ->
+        -- CR 724.1: schedule control of `target` by the player the effect names
         -- (CR 724.5), stamped NOW, as the effect is created.
         let (stamp, stamped) = Game.freshTimestamp gs
             duration = case ControlPlayerNext.during next of
@@ -2319,7 +2337,7 @@ controlPlayerNext controller legal next =
               ControlSpan.NextCombatPhase -> ControlDuration.UntilCombatEnds
             row =
               PlayerControl.MkPlayerControl
-                { PlayerControl.decider = Decider.MkDecider controller,
+                { PlayerControl.decider = Decider.MkDecider decider,
                   PlayerControl.duration = duration,
                   -- CR 724.7: neither Mindslaver nor Secret of Bloodbending
                   -- prints a restriction.
@@ -2333,8 +2351,9 @@ controlPlayerNext controller legal next =
             -- (docs/decisions/whether-a-later-player-controlling-effect-ends-an-earlier-one.md).
             after new old = old <> new
             schedule g pid = g {GameState.pendingControl = Map.insertWith after pid (pure row) (GameState.pendingControl g)}
-         in Foldable.foldl' schedule stamped (Common.controlledTeam controller target stamped)
-      -- Not a player recipient or an illegal slot (CR 608.2b): no-op.
+         in Foldable.foldl' schedule stamped (Common.controlledTeam decider target stamped)
+      -- Not a player recipient, or either player an illegal target (CR 608.2b):
+      -- no-op.
       _ -> gs
 
 -- CR 724.2: control that takes hold NOW and lapses when this object finishes
@@ -2601,13 +2620,20 @@ joinAttack resolving source controller legal (JoinAttack.MkJoinAttack ref attack
     [pid] -> Foldable.traverse_ (join pid) (Slots.objectRefObjects legal resolving controller source gs ref)
     _ -> pure ()
 
--- CR 508.7 for each named creature, through Combat.reselectAttack, which owns
--- the candidates, the decline and the rewrite. The resolving controller
--- chooses (Capricopian's and Portal Mage's "you may").
+-- CR 508.7 for each named creature. Among goes through Combat.reselectAttack,
+-- which owns the candidates and the decline, the resolving controller choosing
+-- (Capricopian's and Portal Mage's "you may"). ThatPlayer is the effect
+-- specifying, so nobody chooses, joinAttack's reading: it names one player or
+-- nothing happens.
 reselectAttack :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ReselectAttack.ReselectAttack -> Game.Type.Game ()
-reselectAttack resolving source controller legal (ReselectAttack.MkReselectAttack ref kinds) = do
+reselectAttack resolving source controller legal (ReselectAttack.MkReselectAttack ref attacked) = do
   gs <- State.get
-  Foldable.traverse_ (Combat.reselectAttack kinds controller) (Slots.objectRefObjects legal resolving controller source gs ref)
+  let move = case attacked of
+        ReselectedAttack.Among kinds -> Just (Combat.reselectAttack kinds controller)
+        ReselectedAttack.ThatPlayer player -> case Slots.playerRefPlayers legal resolving source controller gs player of
+          [pid] -> Just (Combat.redirectAttack (AttackTarget.OfPlayer pid))
+          _ -> Nothing
+  Foldable.for_ move $ \each -> Foldable.traverse_ each (Slots.objectRefObjects legal resolving controller source gs ref)
 
 -- CR 509.3b's third producer, through Combat.switchBlockers, which owns the
 -- whole reassignment: General Jarkeld's hypothetical legality test over CR

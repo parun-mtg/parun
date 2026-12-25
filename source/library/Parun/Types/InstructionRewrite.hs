@@ -13,7 +13,8 @@ data InstructionRewrite
     -- 616.2's next iteration re-collects against it and a second such row
     -- rescales what the first left. Krark's Thumb's "flip two coins", Tekuthal,
     -- Inquiry Dominus's "proliferate twice" and Bruvac the Grandiloquent's "twice
-    -- that many" are Multiply 2; Kenessos, Priest of Thassa's "that many plus
+    -- that many" are Multiply 2, as is Topography Tracker's "it explores, then
+    -- it explores again"; Kenessos, Priest of Thassa's "that many plus
     -- one" and The Valeyard's "an additional time" (CR 701.55c) are AddMore 1.
     Scaled Scaling.Scaling
   | -- | Eligeth, Crossroads Augur's "draw that many cards instead" (CR 614.6):

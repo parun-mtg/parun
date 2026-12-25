@@ -18,6 +18,7 @@ import qualified Parun.Codec.CardNameSpec
 import qualified Parun.Codec.CardSelectionSpec
 import qualified Parun.Codec.CardSpec
 import qualified Parun.Codec.CardTallySpec
+import qualified Parun.Codec.CardTypeOfferSpec
 import qualified Parun.Codec.CardTypeSpec
 import qualified Parun.Codec.CardsFromHandSpec
 import qualified Parun.Codec.CastFromSpec
@@ -153,6 +154,7 @@ import qualified Parun.Codec.CountIsSpec
 import qualified Parun.Codec.CountSpec
 import qualified Parun.Codec.CountedAgainstSpec
 import qualified Parun.Codec.CountedDiscardSpec
+import qualified Parun.Codec.CounterActSpec
 import qualified Parun.Codec.CounterCauseSpec
 import qualified Parun.Codec.CounterChangeSpec
 import qualified Parun.Codec.CounterDestinationSpec
@@ -211,6 +213,7 @@ spec s = do
   Parun.Codec.CardIdentitySpec.spec s
   Parun.Codec.CardNameSpec.spec s
   Parun.Codec.CardSpec.spec s
+  Parun.Codec.CardTypeOfferSpec.spec s
   Parun.Codec.CardTypeSpec.spec s
   Parun.Codec.CastFromSpec.spec s
   Parun.Codec.CastFromZoneSpec.spec s
@@ -330,6 +333,7 @@ spec s = do
   Parun.Codec.CouldProduceSpec.spec s
   Parun.Codec.CountedDiscardSpec.spec s
   Parun.Codec.CounterabilitySpec.spec s
+  Parun.Codec.CounterActSpec.spec s
   Parun.Codec.CounterCauseSpec.spec s
   Parun.Codec.CounterChangeSpec.spec s
   Parun.Codec.CounterDestinationSpec.spec s

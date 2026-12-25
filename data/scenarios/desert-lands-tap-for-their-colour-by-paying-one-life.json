@@ -82,6 +82,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
@@ -117,6 +120,9 @@
                 "value": "Green"
               },
               "tags": [
+                {
+                  "Subtype": "Desert"
+                },
                 {
                   "CardType": "Land"
                 }
@@ -161,6 +167,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
@@ -196,6 +205,9 @@
                 "value": "Black"
               },
               "tags": [
+                {
+                  "Subtype": "Desert"
+                },
                 {
                   "CardType": "Land"
                 }
@@ -240,6 +252,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
@@ -275,6 +290,9 @@
                 "value": "Blue"
               },
               "tags": [
+                {
+                  "Subtype": "Desert"
+                },
                 {
                   "CardType": "Land"
                 }
@@ -319,6 +337,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
@@ -354,6 +375,9 @@
                 "value": "Red"
               },
               "tags": [
+                {
+                  "Subtype": "Desert"
+                },
                 {
                   "CardType": "Land"
                 }
@@ -398,6 +422,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
@@ -433,6 +460,9 @@
                 "value": "White"
               },
               "tags": [
+                {
+                  "Subtype": "Desert"
+                },
                 {
                   "CardType": "Land"
                 }
@@ -476,6 +506,9 @@
                 "sourceChoices": null,
                 "tags": [
                   {
+                    "Subtype": "Desert"
+                  },
+                  {
                     "CardType": "Land"
                   }
                 ]
@@ -510,6 +543,9 @@
                 "type": "Colorless"
               },
               "tags": [
+                {
+                  "Subtype": "Desert"
+                },
                 {
                   "CardType": "Land"
                 }

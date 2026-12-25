@@ -34,6 +34,7 @@ import qualified Parun.Types.LastKnown as LastKnown
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.OpponentPurpose as OpponentPurpose
 import qualified Parun.Types.Player as Player
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerId as PlayerId
@@ -43,6 +44,7 @@ import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Scratch as Scratch
+import qualified Parun.Types.SeatSide as SeatSide
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.Superlative as Superlative
 import qualified Parun.Types.TurnRegisters as TurnRegisters
@@ -178,7 +180,7 @@ chooserOffer you gs relation = case offer you gs relation of
   [] ->
     let playing = Game.stillPlaying gs
         stands pid = Foldable.elem pid playing && PlayerRelation.holds (Game.teams gs) relation you pid
-     in take 1 (filter stands (drop 1 (Game.seatsFrom you gs)))
+     in take 1 (filter stands (drop 1 (Game.seatsFrom SeatSide.Leftward you gs)))
   inRange -> inRange
 
 -- | CR 802.2a: the defending players @chooser@ may choose among where no
@@ -193,15 +195,15 @@ defendersToChoose chooser gs =
 -- | CR 608.2d / 614.12a / 601.2c: @chooser@ picks one of the candidates, for
 -- @source@, through Game.chooseAmong. Prompt.ChoosePlayer where the offer holds
 -- the chooser and Prompt.ChooseOpponent where it cannot, so the prompt follows
--- the candidate set rather than any scope's name; the latter carries @promise@,
--- the CR 702.174a gift a payment names. Hexproof and shroud do not enter into
+-- the candidate set rather than any scope's name; the latter carries @purpose@,
+-- the slot announced or the CR 702.174a gift a payment names. Hexproof and shroud do not enter into
 -- it: a choice is not a target (CR 115.10a).
-chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe PlayerChoice.PlayerChoice -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
-chooseOne chooser source promise =
+chooseOne :: PlayerId.PlayerId -> ObjectId.ObjectId -> Maybe OpponentPurpose.OpponentPurpose -> [PlayerId.PlayerId] -> Game.Type.Game (Maybe PlayerId.PlayerId)
+chooseOne chooser source purpose =
   let question decider asked offered =
         if Foldable.elem asked offered
           then Prompt.ChoosePlayer decider asked source offered
-          else Prompt.ChooseOpponent decider asked source promise offered
+          else Prompt.ChooseOpponent decider asked source purpose offered
    in Game.chooseAmong question chooser
 
 -- | CR 800.4g: who answers a choice other than a cost's that an object of
@@ -414,6 +416,9 @@ namedUncut given gs ref =
         -- effect applies; one found outside the 'roster' is nobody (CR 801.10,
         -- docs/decisions/whether-a-neighbor-out-of-range-is-passed-over.md).
         PlayerRef.Neighbor neighbor -> fmap pure (Monad.mfilter (\x -> Foldable.elem x (roster given)) (you >>= Filter.neighborOf (Game.teams gs) (Game.stillPlayingInOrder gs) neighbor))
+        -- CR 104.3 / 104.5: off the 'roster', so nobody but where a count reads
+        -- the seats that began the game (Count.historyPlayersFor).
+        PlayerRef.LostTheGame -> Just (filter (\x -> Game.hasLost x gs) (roster given))
         -- Every part's players in turn, a player two parts name named twice, so
         -- Resolve.Arms.Zones.gainLife can sum the gains (Angel of Destiny's
         -- ruling). Unanswered only where no part answers.
