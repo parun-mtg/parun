@@ -8,8 +8,8 @@ import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.StackObjectKind as StackObjectKind
 
 -- | CR 609.1: the spell or ability whose effect made an event, as
--- Parun.Types.Moved, Parun.Types.Discarded and Parun.Types.LifeChange record
--- it. Strict, so an event in the log holds no game state.
+-- Parun.Types.Moved, Parun.Types.Discarded, Parun.Types.LifeChange and
+-- Parun.Types.PlayerActed record it. Strict, so an event in the log holds no game state.
 data Cause = MkCause
   { -- | CR 609.1: its controller as the effect was applied.
     controller :: !PlayerId.PlayerId,

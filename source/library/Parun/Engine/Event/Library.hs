@@ -26,7 +26,6 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.OpenSearch as OpenSearch
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.Prompt as Prompt
@@ -83,7 +82,7 @@ shuffleForEntry :: PlayerId.PlayerId -> Game.Type.Game ()
 shuffleForEntry pid = do
   open <- State.gets Record.eventOpen
   if open
-    then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) Seq.|> pid}})
+    then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) Seq.|> (Scratch.causing (GameState.scratch gs), pid)}})
     else shuffleLibrary pid
 
 -- shuffleLibrary leaving `leftOut` out: CR 701.24b's found cards, which "aren't
@@ -111,7 +110,7 @@ shuffleLibraryExcept leftOut pid = do
   -- CR 701.23h: the search of this library ends with its shuffle, and the next
   -- is a new one.
   State.modify' (\g -> g {GameState.scratch = (GameState.scratch g) {Scratch.openSearches = Seq.filter ((/= pid) . OpenSearch.owner) (Scratch.openSearches (GameState.scratch g))}})
-  State.modify' (Record.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle pid)))
+  State.modify' (Record.recordAct PlayerAction.Shuffle pid)
 
 -- Write a whole new order back to a player's library: CR 701.22a's scry, CR
 -- 701.25a's surveil and CR 701.29a's fateseal, CR 401.4's arrangement and CR

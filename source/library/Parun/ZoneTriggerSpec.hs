@@ -1425,6 +1425,7 @@ causedByBob event =
         GameEvent.Discarded d -> GameEvent.Discarded d {Discarded.causedBy = cause}
         GameEvent.LifeGained c -> GameEvent.LifeGained c {LifeChange.causedBy = cause}
         GameEvent.LifeLost c -> GameEvent.LifeLost c {LifeChange.causedBy = cause}
+        GameEvent.PlayerActed a -> GameEvent.PlayerActed a {PlayerActed.causedBy = cause}
         _ -> event
 
 representativeEvents :: TriggerCondition.TriggerCondition -> NonEmpty.NonEmpty (Map.Map ObjectId.ObjectId (Seq.Seq ObjectId.ObjectId), GameEvent.GameEvent)
@@ -1924,9 +1925,9 @@ representativeEvents cond =
         -- a numbered roll's, carrying its highest result and their total.
         TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _)
           | PlayerActed.action watched == PlayerAction.RollDice ->
-              noTable (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.bob))
+              noTable (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice S.bob Nothing))
                 :| [noTable (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.bob 13 (Just 21)))]
-        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob))
+        TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger watched _) -> one (GameEvent.PlayerActed (PlayerActed.MkPlayerActed (PlayerActed.action watched) S.bob Nothing))
         -- CR 603.9's own event, the PlayerActs arm's shape and reasoning.
         TriggerCondition.PlayerLosesGame _ -> one (GameEvent.LostTheGame S.bob)
         TriggerCondition.PlacesSticker _ -> one (GameEvent.StickerPut StickerPut.MkStickerPut {StickerPut.placer = S.bob, StickerPut.object = departed, StickerPut.kind = StickerKind.Art})
@@ -2277,9 +2278,9 @@ everyTriggerCondition =
     -- attacking share Binding.attackingCreature, so the intersection names it.
     TriggerCondition.AnyOf [TriggerCondition.Attacks (AttackTrigger.Attacker AttackerTrigger.defaultValue {AttackerTrigger.creature = Filter.Type.And []}), TriggerCondition.Enters (EntersTrigger.matching (Filter.Type.And [Filter.Type.IsAttacking Nothing]))],
     -- Sacred Ground's narrowing, over the condition whose bindings it keeps.
-    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.And [])))},
+    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.Opponent, CausedBy.toController = False, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = TriggerCondition.Leaves (LeavesTrigger.dies (LeavingPermanent.Matching (Filter.Type.And [])))},
     -- Firesong and Sunspeaker's, narrowed by kind and source Filter as well.
-    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.Type.And []), CausedBy.condition = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)},
+    TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.toController = False, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Just StackObjectKind.Spell, CausedBy.sourceFilter = Just (Filter.Type.And []), CausedBy.condition = TriggerCondition.LifeChanges (LifeTrigger.MkLifeTrigger LifeDirection.Gained PlayerRelation.You (TurnScope.PlayersTurn (PlayerRef.Relative PlayerRelation.AnyPlayer)) Batching.EachOccurrence TriggerFrequency.EveryTime Nothing Nothing Nothing)},
     TriggerCondition.TurnedFaceUp TurnedFaceUpTrigger.defaultValue,
     TriggerCondition.Transforms TransformTrigger.defaultValue,
     TriggerCondition.Transforms TransformTrigger.defaultValue {TransformTrigger.intoItself = True},
@@ -2416,7 +2417,7 @@ everyTriggerCondition =
       action <- [minBound .. maxBound]
       relation <- [minBound .. maxBound]
       frequency <- [minBound .. maxBound]
-      pure (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation) frequency))
+      pure (TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed action relation ()) frequency))
     -- EVERY permanent action under both subjects, for the same reason.
     <> do
       action <- [minBound .. maxBound]

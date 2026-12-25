@@ -19,11 +19,9 @@ import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
 import qualified Parun.Types.EntryRiders as EntryRiders
 import qualified Parun.Types.Game as Game.Type
-import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.ObjectId as ObjectId
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.ProjectedCharacteristics as PC
@@ -53,7 +51,7 @@ open :: Settle.Settle -> PlayerId.PlayerId -> Game.Type.Game ()
 open settle pid = do
   entered <- enterTop settle SideDeck.Attraction pid
   Monad.unless (Foldable.null entered) $
-    State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.OpenAttraction pid)))
+    State.modify' (Event.recordAct PlayerAction.OpenAttraction pid)
 
 -- | CR 701.51b and the Unstable FAQ's assemble: move the top card of this
 -- player's deck of this kind onto the battlefield under their control, answering

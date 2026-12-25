@@ -40,7 +40,8 @@
   Rain of Gore leaves alone the Crystal's gain for a creature an opponent
   sacrifices to Carrion Feeder. A cost's moves and discards stay caused by
   nothing. What else a row
-  does in an event's place (Chains of Mephistopheles' discard, dredge's mill)
+  does in an event's place (Chains of Mephistopheles' discard, dredge's
+  mill, Darksteel Colossus's shuffle or Don't Blink's)
   stays the row's ability's, but for umbra armor's destruction of its Aura,
   which Hyena Umbra's ruling (2024-06-07) forces to be the replaced
   destruction's cause's, none for lethal damage's. So is a sacrifice an as-enters row performs
@@ -97,5 +98,9 @@
   and for sacrifices by
   `tamiyo-collector-of-tales-lets-a-gorger-wurm-an-opponent-exhumes-devour`
   and
-  `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`.
-- **Issue**: #5810, #10296, #10402, #10529, #10530, #10534, #10535, #15592, #15637.
+  `tamiyo-collector-of-tales-lets-heart-of-yavimaya-sacrifice-a-forest-under-omen-machine`,
+  and for shuffles by
+  `widespread-panic-triggers-for-a-darksteel-colossus-an-opponent-s-edict-shuffles-in`
+  and
+  `widespread-panic-ignores-an-opponent-s-blink-don-t-blink-turns-into-a-shuffle`.
+- **Issue**: #5810, #10296, #10402, #10529, #10530, #10534, #10535, #15592, #15637, #15980.

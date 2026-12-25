@@ -174,7 +174,6 @@ import qualified Parun.Types.PayGate as PayGate
 import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlayBudget as PlayBudget
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerEffect as PlayerEffect.Type
 import qualified Parun.Types.PlayerId as PlayerId
@@ -2177,7 +2176,7 @@ surveil settle resolving source controller legal (Surveil.MkSurveil ref quantity
   -- where they arrived, the Mill arm's binding and for its reasons.
   Common.bindObjects resolving mSlot (Foldable.concat arrivals)
   -- CR 701.25d, scry's placement and for its rule.
-  Foldable.traverse_ (\(pid, _) -> State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Surveil pid)))) decided
+  Foldable.traverse_ (\(pid, _) -> State.modify' (Event.recordAct PlayerAction.Surveil pid)) decided
 
 fateseal :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerQuantity.PlayerQuantity -> Game.Type.Game ()
 fateseal resolving source controller legal (PlayerQuantity.MkPlayerQuantity ref quantity) = do

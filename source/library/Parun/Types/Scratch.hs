@@ -196,9 +196,9 @@ data Scratch = MkScratch
     -- | CR 608.2c / 608.2e: the libraries a search found from, or a redirect
     -- shuffled an entry into (Event.shuffleForEntry), while an event was open,
     -- shuffled once it closes
-    -- (Parun.Engine.Resolve.Common.runPendingShuffles). Empty at every priority
-    -- window.
-    pendingShuffles :: !(Seq.Seq PlayerId.PlayerId),
+    -- (Parun.Engine.Resolve.Common.runPendingShuffles), each beside the spell or
+    -- ability it is an effect of (CR 609.1). Empty at every priority window.
+    pendingShuffles :: !(Seq.Seq (Maybe Cause.Cause, PlayerId.PlayerId)),
     -- | CR 701.23h: the searches of libraries this resolution has made, each
     -- dropped as its library is shuffled. Empty at every priority window.
     openSearches :: !(Seq.Seq OpenSearch.OpenSearch),

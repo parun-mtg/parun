@@ -10,7 +10,7 @@ import qualified Parun.Types.TriggerFrequency as TriggerFrequency
 -- "you", and how often a turn -- Matoya, Archon Elder's "whenever you scry",
 -- Whispering Snitch's "whenever you surveil for the first time each turn".
 data PlayerActsTrigger = MkPlayerActsTrigger
-  { acted :: PlayerActed.PlayerActed PlayerRelation.PlayerRelation,
+  { acted :: PlayerActed.PlayerActed () PlayerRelation.PlayerRelation,
     frequency :: TriggerFrequency.TriggerFrequency
   }
   deriving (Eq, Ord, Show)

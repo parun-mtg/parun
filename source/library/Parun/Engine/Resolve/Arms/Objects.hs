@@ -163,7 +163,6 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PhasePattern as PhasePattern
 import qualified Parun.Types.PhaseR as PhaseR
 import qualified Parun.Types.PhaseRewrite as PhaseRewrite
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerInstruction as PlayerInstruction
@@ -317,7 +316,7 @@ create settle resolving source controller legal chosen payload@(Create.MkCreate 
     -- "investigated" (2026-12-04) are Erdwal Illuminator, which reads only the
     -- first, and Wernog, Rider's Chaplain, which counts players.
     Monad.when investigate . Foldable.for_ round_ $ \(creating, _) ->
-      State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Investigate creating)))
+      State.modify' (Event.recordAct PlayerAction.Investigate creating)
     -- What this round's entries made follow it before the next, as they follow
     -- a finished instruction (Resolve.Effect.runEntryEffects). A fence: no
     -- scenario sees it. Then the board an intervening "if" reads for this round
@@ -1338,7 +1337,7 @@ changeTargets resolving source controller legal (ChangeTargets.MkChangeTargets r
   drew <- Common.retargetEach (Common.changeTargetsFor count named selection source controller) picked legal resolving controller source ref
   -- One instruction's draws, however many objects they re-aimed (Chef's Kiss's
   -- "the spell and the copy").
-  Monad.when (Foldable.or drew) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SelectTargetAtRandom controller))))
+  Monad.when (Foldable.or drew) (State.modify' (Event.recordAct PlayerAction.SelectTargetAtRandom controller))
 
 -- CR 107.3a: each named object still on the stack takes its new X; one that
 -- left keeps no X to change. A stated quantity is read once, as the
@@ -2532,7 +2531,7 @@ exploit settle resolving source controller legal = do
 -- CR 702.174c's marker, Firebend's reading of who gives it: `controller`
 -- controls the resolving gift spell or gift triggered ability.
 giveGift :: PlayerId.PlayerId -> Game.Type.Game ()
-giveGift controller = State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.GiveGift controller)))
+giveGift controller = State.modify' (Event.recordAct PlayerAction.GiveGift controller)
 
 -- CR 732.1: the GAME gains the designation; what that entails is
 -- Parun.Engine.Daytime's. Nobody is named and nothing is prompted.

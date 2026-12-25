@@ -2125,8 +2125,8 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.SelfHalfUnlocked _ -> pure condition
   TriggerCondition.RoomFullyUnlocked _ -> pure condition
   TriggerCondition.AnyOf conditions -> fmap TriggerCondition.AnyOf (traverse (triggerNested c) conditions)
-  TriggerCondition.CausedBy (CausedBy.MkCausedBy controller sourceKeyword sourceKind sourceFilter narrowed) ->
-    fmap TriggerCondition.CausedBy (CausedBy.MkCausedBy controller sourceKeyword sourceKind <$> traverse (triggerFilter c) sourceFilter <*> triggerNested c narrowed)
+  TriggerCondition.CausedBy (CausedBy.MkCausedBy controller toController sourceKeyword sourceKind sourceFilter narrowed) ->
+    fmap TriggerCondition.CausedBy (CausedBy.MkCausedBy controller toController sourceKeyword sourceKind <$> traverse (triggerFilter c) sourceFilter <*> triggerNested c narrowed)
   TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger permanent turner) -> fmap (\renamed -> TriggerCondition.TurnedFaceUp (TurnedFaceUpTrigger.MkTurnedFaceUpTrigger renamed turner)) (actingChildren c permanent)
   TriggerCondition.Transforms (TransformTrigger.MkTransformTrigger permanent intoItself) -> fmap (\renamed -> TriggerCondition.Transforms (TransformTrigger.MkTransformTrigger renamed intoItself)) (actingChildren c permanent)
   TriggerCondition.FaceDownPermanentLeavesRevealed -> pure condition
@@ -2171,7 +2171,7 @@ triggerConditionChildren c condition = case condition of
   TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger end direction other) -> (\renamed qualified -> TriggerCondition.AttachmentChanges (AttachmentTrigger.MkAttachmentTrigger renamed direction qualified)) <$> attachmentEndChildren c end <*> triggerFilter c other
   TriggerCondition.Reflexive -> pure condition
   TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action permanent revealed () payer linked) batching) -> (\p r -> TriggerCondition.PermanentActs (PermanentActsTrigger.MkPermanentActsTrigger (PermanentActed.MkPermanentActed action p r () payer linked) batching)) <$> actingChildren c permanent <*> traverse (triggerFilter c) revealed
-  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _) frequency) -> fmap (TriggerCondition.PlayerActs . PlayerActsTrigger.MkPlayerActsTrigger acted) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
+  TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger acted@(PlayerActed.MkPlayerActed action _ ()) frequency) -> fmap (TriggerCondition.PlayerActs . PlayerActsTrigger.MkPlayerActsTrigger acted) (triggerFrequency c (HistoryRead.Acts (Set.singleton action)) frequency)
   TriggerCondition.PlacesSticker (PlacesSticker.MkPlacesSticker placer kinds stickered) -> fmap (TriggerCondition.PlacesSticker . PlacesSticker.MkPlacesSticker placer kinds) (triggerFilter c stickered)
 
 attackTriggerChildren :: (Applicative f) => TriggerChildren f -> AttackTrigger.AttackTrigger -> f AttackTrigger.AttackTrigger

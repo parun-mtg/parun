@@ -18,7 +18,7 @@ codec =
   Fields.object $
     ( \action actor frequency ->
         PlayerActsTrigger.MkPlayerActsTrigger
-          { PlayerActsTrigger.acted = PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = actor},
+          { PlayerActsTrigger.acted = PlayerActed.MkPlayerActed {PlayerActed.action = action, PlayerActed.player = actor, PlayerActed.causedBy = ()},
             PlayerActsTrigger.frequency = frequency
           }
     )

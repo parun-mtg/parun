@@ -2,6 +2,7 @@
 
 module Parun.Types.EntryRefusal where
 
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.LibraryPosition as LibraryPosition
 import qualified Parun.Types.Zone as Zone
 
@@ -16,6 +17,6 @@ data EntryRefusal
     Unhosted
   | -- | CR 614.17d: an entry prohibition names it as it would exist on the battlefield.
     Prohibited
-  | -- | CR 614.6: a zone-change redirect sends it to this zone and end instead, shuffling that library where True (CR 701.24a).
-    Diverted Zone.Zone LibraryPosition.LibraryPosition Bool
+  | -- | CR 614.6: a zone-change redirect sends it to this zone and end instead, shuffling that library where Just (CR 701.24a), as the effect it names (CR 609.1).
+    Diverted Zone.Zone LibraryPosition.LibraryPosition (Maybe (Maybe Cause.Cause))
   deriving (Eq, Ord, Show)

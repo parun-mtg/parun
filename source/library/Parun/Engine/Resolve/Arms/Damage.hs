@@ -146,7 +146,6 @@ import qualified Parun.Types.OutsideDestination as OutsideDestination
 import qualified Parun.Types.PastRoll as PastRoll
 import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerControl as PlayerControl
@@ -1133,7 +1132,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
             -- search (CR 701.23h):
             -- clarion-ultimatum-is-one-search-to-archivist-of-oghma and
             -- tithe-s-two-searches-are-one-to-archivist-of-oghma prove it.
-            Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.SearchLibrary searcher))))
+            Monad.when (ownLibrary && Maybe.isNothing continuing) (State.modify' (Event.recordAct PlayerAction.SearchLibrary searcher))
             Monad.when (searcher == owner && Set.member Zone.Library searchedZones) (Cast.castWhileSearching portion (performManaAbility runSubgame) searcher)
             looking <- State.get
             Foldable.for_ (Set.toAscList searchedZones) $ \zone -> Foldable.traverse_ (Event.look searcher) (filter (inPortion zone) (Game.cardsIn zone owner looking))
@@ -1447,7 +1446,7 @@ search settle performManaAbility runSubgame resolving source controller legal (S
         Settle.entryEffects settle (const True)
         open <- State.gets Event.eventOpen
         if open && Maybe.isNothing (Common.putsOnTop destination)
-          then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) <> Seq.fromList shuffled}})
+          then State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Scratch.pendingShuffles (GameState.scratch gs) <> Seq.fromList (fmap ((,) (Scratch.causing (GameState.scratch gs))) shuffled)}})
           else Foldable.for_ shuffled (Event.shuffleLibraryExcept leftOut)
         placed <- case Common.putsOnTop destination of
           Just beneath -> do

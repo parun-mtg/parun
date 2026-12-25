@@ -160,7 +160,6 @@ import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
 import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
@@ -1615,7 +1614,7 @@ earthbendArm applyEffectWith runSubgame resolving source controller legal chosen
     --
     -- `controller` is CR 109.5's "you", which rule 701.66a's "target land YOU
     -- control" and CR 603.7d's controller of the delayed ability agree on.
-    State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Earthbend controller)))
+    State.modify' (Event.recordAct PlayerAction.Earthbend controller)
 
 -- CR 701.65a: "airbend" -- the whole keyword action, whose exile
 -- Parun.Engine.Airbend writes as an Effect and this arm runs through the SAME
@@ -1646,7 +1645,7 @@ airbend applyEffectWith runSubgame resolving source controller legal chosen ref 
   -- one or more objects -- the binding accumulates across a resolution, so an
   -- earlier airbend's arrivals are not this one's. A regression fence: no
   -- card in data/cards/ airbends twice in one resolution.
-  Monad.unless (Set.null (Set.difference exiled before)) (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Airbend controller))))
+  Monad.unless (Set.null (Set.difference exiled before)) (State.modify' (Event.recordAct PlayerAction.Airbend controller))
 
 -- CR 701.72a / 701.72b: "assimilate" -- the whole keyword action, whose
 -- instructions Parun.Engine.Assimilate writes as Effects and this arm runs
@@ -1682,7 +1681,7 @@ assimilate applyEffectWith runSubgame resolving source controller legal chosen r
 firebend :: (Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) -> Game.Type.Game ()) -> Game.Type.Game Result.Result -> ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ManaAddition.ManaAddition -> Game.Type.Game ()
 firebend applyEffectWith runSubgame resolving source controller legal chosen addition = do
   applyEffectWith runSubgame resolving source controller legal chosen (Effect.AddMana addition)
-  State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Firebend controller)))
+  State.modify' (Event.recordAct PlayerAction.Firebend controller)
 
 -- CR 701.47a / 701.71a: each player the PlayerRef names amasses or empowers
 -- Jace, APNAP (CR 101.4); the keyword action is Parun.Engine.Amass.amass's, and
@@ -1832,7 +1831,7 @@ setInMotion resolving source controller legal ref = do
 -- CR 702.159b: the prize's actions are the effects after this one, so the
 -- claim itself is only the event "whenever you claim the prize" reads.
 claimPrize :: PlayerId.PlayerId -> Game.Type.Game ()
-claimPrize controller = State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.ClaimPrize controller)))
+claimPrize controller = State.modify' (Event.recordAct PlayerAction.ClaimPrize controller)
 
 -- CR 701.61a: the resolving controller forages; the keyword action is
 -- Parun.Engine.Forage.forage's, prompts and all. A Food is a candidate where

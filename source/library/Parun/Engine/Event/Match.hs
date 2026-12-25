@@ -2825,9 +2825,15 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- way a Discarder discard relates the discarder. The controller is the one the
         -- event recorded as it happened (Moved.causedBy), so a later change of
         -- control cannot reach back.
+        --
+        -- Under toController, that controller is CR 603.2's "that player" of the
+        -- narrowed condition too: the scenario
+        -- widespread-panic-ignores-a-search-a-spell-makes-another-player-perform.
         TriggerCondition.CausedBy narrowed ->
-          maybe False (causeAdmitted bearerContext atEvent gs bearer you narrowed) (Event.Binding.causeOf event)
-            && matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you (CausedBy.condition narrowed) event
+          let actor = Map.lookup Binding.triggerPlayer (Binding.playerSlots (Event.Binding.eventBindingsOver board atEvent gs Nothing Map.empty bearer you (CausedBy.condition narrowed) event))
+           in maybe False (causeAdmitted bearerContext atEvent gs bearer you narrowed) (Event.Binding.causeOf event)
+                && matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you (CausedBy.condition narrowed) event
+                && (not (CausedBy.toController narrowed) || fmap Cause.controller (Event.Binding.causeOf event) == actor)
         -- CR 715.2d's watcher. At ChapterMoment.Triggers it is CR 603.3b's second
         -- class, the one condition in this type whose event is another ability
         -- triggering: "whenever the final chapter ability of a Saga you control

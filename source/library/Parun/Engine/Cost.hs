@@ -12317,14 +12317,14 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- Binds the amount under Binding.waterbendCost for the same reason: it is
   -- what "if this spell's additional cost was paid" reads (Quantity.WasBound).
   CostComponent.Waterbend amount -> paidAnnounced amount $ \n -> do
-    State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Waterbend pid)))
+    State.modify' (Event.recordAct PlayerAction.Waterbend pid)
     pure (Payment.Paid (Map.singleton Binding.waterbendCost (Binding.toAmount n)))
   -- CR 701.67c's event, Waterbend's reason, and NO record: this waterbend is
   -- CR 118.9's alternative cost, so "if this spell's additional cost was paid"
   -- must not read it. Parun.CostSpec's "CR 118.8b Spirit Water Revival cast
   -- through Hama without its {6} draws two" is the proof.
   CostComponent.WaterbendInstead _ -> do
-    State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Waterbend pid)))
+    State.modify' (Event.recordAct PlayerAction.Waterbend pid)
     pure bindsNothing
   -- NOTHING TO PAY, Waterbend's reason: a licence `announceSubstitutions` has
   -- already cashed into a TapPermanents component. No rule gives it an event.
@@ -12476,7 +12476,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
       Just (chosen, arrived) -> do
         linkPaidExiles pid paidFor oid component arrived
         -- Evidence Examiner's "Whenever you collect evidence" reads this.
-        State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.CollectEvidence pid)))
+        State.modify' (Event.recordAct PlayerAction.CollectEvidence pid)
         pure (Payment.Paid (Binding.paidObjects Binding.collectedEvidence (Set.map Recipient.ToObject chosen)))
   -- An unannounced amount is unpaid, payableAnnounced's fence.
   CostComponent.CollectEvidence {} -> pure Payment.Unpaid
