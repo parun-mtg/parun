@@ -14,8 +14,9 @@ data Vote = MkVote
     starter :: PlayerRef.PlayerRef,
     -- | CR 701.38b: the listed choices.
     choices :: VoteChoices.VoteChoices,
-    -- | Whether each ballot is shown to its voter alone until every ballot is
-    -- revealed at once: secret council's card text; the ability word has no
+    -- | Whether each ballot is shown only to its voter, and to a player an
+    -- effect had choose it (Illusion of Choice), until every ballot is revealed
+    -- at once: secret council's card text; the ability word has no
     -- rules meaning (CR 207.2c).
     secret :: Bool,
     -- | Whether a voter may cast no ballot: Vault 11: Voter's Dilemma's "votes

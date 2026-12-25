@@ -42,6 +42,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameOutcome as GameOutcome
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -578,15 +579,15 @@ spec s = Spec.describe s "Parun.Codec.PlayerEffect" $ do
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.YouChoose Nothing CombatDeclaration.Blockers)
-      " {\"type\":\"YouChoose\",\"value\":{\"declaration\":\"Blockers\"}} "
+      (PlayerEffect.YouChoose Nothing (HandedChoice.Declaration CombatDeclaration.Blockers))
+      " {\"type\":\"YouChoose\",\"value\":{\"choice\":{\"type\":\"Declaration\",\"value\":\"Blockers\"}}} "
   -- CR 506.2 / 509.1a / Invasion Plans.
   Spec.it s "YouChoose with a chooser" $
     CommonSpec.assertCodec
       s
       PlayerEffect.codec
-      (PlayerEffect.YouChoose (Just PlayerRole.Active) CombatDeclaration.Blockers)
-      " {\"type\":\"YouChoose\",\"value\":{\"chooser\":\"Active\",\"declaration\":\"Blockers\"}} "
+      (PlayerEffect.YouChoose (Just PlayerRole.Active) (HandedChoice.Declaration CombatDeclaration.Blockers))
+      " {\"type\":\"YouChoose\",\"value\":{\"chooser\":\"Active\",\"choice\":{\"type\":\"Declaration\",\"value\":\"Blockers\"}}} "
   -- CR 509.1 / 700.3 / Camouflage.
   Spec.it s "BlocksFromPiles" $
     CommonSpec.assertCodec

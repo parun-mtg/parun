@@ -400,14 +400,15 @@ offerOf namer gs prompt = case prompt of
   Prompt.ChooseBlight _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   Prompt.ChooseBehold _ _ source candidates -> choosing namer prompt "options" (Just source) [] (NonEmpty.toList candidates)
   -- Every choice of one vote is of one kind (Parun.Types.VoteChoices); then
-  -- no ballot where it is offered.
-  Prompt.ChooseVote _ _ source choices abstain ->
+  -- no ballot where it is offered. The voter is named where another
+  -- player chooses their vote (Illusion of Choice, CR 724.1).
+  Prompt.ChooseVote _ voter source choices abstain ->
     choosing
       namer
       prompt
       (case NonEmpty.head choices of BallotChoice.ForPlayer _ -> "players"; _ -> "options")
       (Just source)
-      []
+      (Monad.guard (Driver.deciderOf prompt /= Just voter) *> [("voter", Reply.encode Reply.player namer voter)])
       (fmap Just (NonEmpty.toList choices) <> (Monad.guard abstain *> [Nothing]))
   Prompt.ChooseCounterKind _ _ _ kinds -> choosing namer prompt "options" Nothing [] (NonEmpty.toList kinds)
   -- CR 122.5: the object the counters move off, and the one they move onto.

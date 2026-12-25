@@ -73,6 +73,7 @@ import qualified Parun.Types.Game as Game.Type
 import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.LeftOut as LeftOut
 import qualified Parun.Types.ManaAbilityPerformer as ManaAbilityPerformer
@@ -3996,15 +3997,15 @@ tollPayable payer charges gs = case charges of
   [] -> True
   (source, first) : rest -> Cost.canPayToll payer source (Foldable.foldl' Cost.plus first (fmap snd rest)) gs
 
--- CR 508.1a / 509.1a: the player one row handing a declaration on names,
--- Nothing where that leaves the declarer choosing.
+-- CR 508.1a / 509.1a / 701.38a: the player one row handing a choice on names,
+-- Nothing where that leaves the declarer or voter choosing.
 --
 -- A row naming its controller, CR 109.5's "you", whose controller has left the
 -- game is CR 800.4g's object requiring a departed player to choose, and that
 -- rule's reassigner is the object's controller, the same departed player. So CR
--- 800.4h hands THAT choice -- who makes the declaration -- to the next player in
+-- 800.4h hands THAT choice -- who makes the handed one -- to the next player in
 -- turn order, who names any player still in the game. Nobody left to ask
--- leaves the declarer choosing.
+-- leaves the declarer or voter choosing.
 --
 -- A row naming a role names its holder, Invasion Plans' attacking player (CR
 -- 506.2). Where shared team turns make several (CR 805.10a), CR 805.10c has the
@@ -4017,10 +4018,10 @@ tollPayable payer charges gs = case charges of
 -- Unprinted: a row naming the defending player. Parun.CardSpec's "CR 509.1a no
 -- card hands a combat declaration to the defending player" keeps it out of
 -- card data.
-rowChooser :: CombatDeclaration.CombatDeclaration -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
-rowChooser declaration source effect = do
+rowChooser :: HandedChoice.HandedChoice -> RowSource.RowSource -> PlayerEffect.Type.PlayerEffect -> Game.Type.Game (Maybe PlayerId.PlayerId)
+rowChooser choice source effect = do
   gs <- State.get
-  case (RowSource.object source, RowSource.controller source, PlayerEffect.handedBy declaration effect) of
+  case (RowSource.object source, RowSource.controller source, PlayerEffect.handedBy choice effect) of
     (Just oid, Just you, Just chooser) ->
       let living = Game.stillPlaying gs
           asker = if Foldable.elem you living then Just you else Game.ruleChooser gs you
@@ -4548,7 +4549,7 @@ declareBlockers perform = do
 pileBlocksFor :: [PlayerId.PlayerId] -> Game.Type.Game (Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
 pileBlocksFor declarers = do
   start <- State.get
-  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.declarationRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
+  let piled = filter (\pid -> Maybe.isJust (PlayerEffect.choiceRow (== PlayerEffect.Type.BlocksFromPiles) pid start)) declarers
   (divided, settled) <-
     Foldable.foldlM
       ( \(acc, memo) p -> do
@@ -4572,27 +4573,27 @@ pileBlocksFor declarers = do
 -- `settled` holds each handing row's chooser already asked this combat
 -- (rowChooser), Nothing where it left the declarer choosing.
 pileChooser :: Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
-pileChooser settled p = Bifunctor.first (Maybe.fromMaybe p) <$> handedChooser CombatDeclaration.Blockers settled p
+pileChooser settled p = Bifunctor.first (Maybe.fromMaybe p) <$> handedChooser (HandedChoice.Declaration CombatDeclaration.Blockers) settled p
 
--- CR 508.1a / 509.1a: the player the latest row handing `p`'s declaration on
--- names (PlayerEffect.declarationRow, rowChooser), asked through `settled`. For
+-- CR 508.1a / 509.1a / 701.38a: the player the latest row handing `p`'s choice on
+-- names (PlayerEffect.choiceRow, rowChooser), asked through `settled`. For
 -- blockers, a later piles row overrides it (pileChooser). Nothing leaves the
 -- choice where it was.
-handedChooser :: CombatDeclaration.CombatDeclaration -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
-handedChooser declaration settled p = do
+handedChooser :: HandedChoice.HandedChoice -> Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId) -> PlayerId.PlayerId -> Game.Type.Game (Maybe PlayerId.PlayerId, Map.Map RowSource.RowSource (Maybe PlayerId.PlayerId))
+handedChooser choice settled p = do
   gs <- State.get
-  let handing = Maybe.isJust . PlayerEffect.handedBy declaration
-      piles effect = declaration == CombatDeclaration.Blockers && effect == PlayerEffect.Type.BlocksFromPiles
-  case PlayerEffect.declarationRow (\effect -> handing effect || piles effect) p gs of
+  let handing = Maybe.isJust . PlayerEffect.handedBy choice
+      piles effect = choice == HandedChoice.Declaration CombatDeclaration.Blockers && effect == PlayerEffect.Type.BlocksFromPiles
+  case PlayerEffect.choiceRow (\effect -> handing effect || piles effect) p gs of
     Just (source, effect) | handing effect -> do
-      chosen <- maybe (rowChooser declaration source effect) pure (Map.lookup source settled)
+      chosen <- maybe (rowChooser choice source effect) pure (Map.lookup source settled)
       pure (chosen, Map.insert source chosen settled)
     _ -> pure (Nothing, settled)
 
 -- CR 508.1a / 509.1a / 613.11 / 801.10 / 805.10b / 805.10d: who chooses which
 -- part of `pid`'s declaration, as (chooser, the players whose creatures they
 -- declare for), grouped in sideOf's order. A handing row applies to a player
--- within its controller's range alone (PlayerEffect.declarationRow), and CR
+-- within its controller's range alone (PlayerEffect.choiceRow), and CR
 -- 801.2d puts that player's creatures in range with them, so a team's one
 -- combined attack or block is cut by controller: each player's creatures go to
 -- their own row's chooser, asked once per combat through `settled`
@@ -4609,7 +4610,7 @@ declarationParts declaration settled pid members = do
   (choosers, settled') <-
     Foldable.foldlM
       ( \(acc, memo) p -> do
-          (chosen, memo') <- handedChooser declaration memo p
+          (chosen, memo') <- handedChooser (HandedChoice.Declaration declaration) memo p
           pure (acc <> [(p, Maybe.fromMaybe pid chosen)], memo')
       )
       ([], settled)

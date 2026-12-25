@@ -142,6 +142,7 @@ import qualified Parun.Types.Guess as Guess
 import qualified Parun.Types.GuessAnswer as GuessAnswer
 import qualified Parun.Types.GuessOver as GuessOver
 import qualified Parun.Types.GuessSubject as GuessSubject
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HowMany as HowMany
 import qualified Parun.Types.LibraryPlacement as LibraryPlacement
 import qualified Parun.Types.LibraryPosition as LibraryPosition
@@ -2996,15 +2997,22 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- way to abstain. Card text that does ("up to one", Vote.upToOne) makes
       -- no ballot an answer, so one candidate is asked too, and an answer
       -- outside the offer casts none, Game.mayChooseAmong's posture.
-      ballotAmong voter offered = case NonEmpty.nonEmpty offered of
+      ballotAmong chooser voter offered = case NonEmpty.nonEmpty offered of
         Nothing -> pure Nothing
         Just (sole :| []) | not upToOne -> pure (Just sole)
         Just listed -> do
-          answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor voter gs) voter resolving listed upToOne)
+          answer <- Game.choose (Prompt.ChooseVote (Decide.deciderFor chooser gs) voter resolving listed upToOne)
           pure $ case answer of
             Just picked | Foldable.elem picked listed -> Just picked
             _ | upToOne -> Nothing
             _ -> Just (NonEmpty.head listed)
+      -- CR 801.5a / 801.5b: whether a player of this range may choose this, a
+      -- word being no object or player.
+      choosable reach choice = case choice of
+        BallotChoice.ForObject oid -> Foldable.all (\you -> Projection.objectInRangeGiven grants you oid gs) reach
+        BallotChoice.ForPlayer pid -> Foldable.elem pid (Players.table reach gs)
+        BallotChoice.ForWord _ -> True
+      grants = Projection.controlGrants gs
       -- Each ballot is logged as it is cast, an object snapshotted as it is
       -- voted for, and the vote is logged as finished once the last is in,
       -- which reveals a secret one's. Answered beside its voter.
@@ -3016,12 +3024,30 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
       -- cr-801-7-model-of-unity-misses-a-vote-with-an-abstainer-out-of-range
       -- proves it.
       --
-      -- `offers` is each voter's share of the listed choices.
-      cast offers = do
-        let logged voter = do
-              picked <- ballotAmong voter (offers voter)
+      -- `listedFor` is each voter's share of the listed choices.
+      --
+      -- An effect may have another player choose how a seat votes (Illusion of
+      -- Choice; Combat.handedChooser), each handing row's chooser settled once
+      -- for the whole vote. The seat still votes, so its extra votes, its "may"
+      -- and its ballots stay its own (Illusion of Choice's ruling of
+      -- 2016-08-23). The chooser is asked too, so what they choose lies in their
+      -- range as well as the voter's:
+      -- docs/decisions/whose-range-cuts-a-vote-another-player-chooses.md.
+      cast listedFor = do
+        (choosers, _) <-
+          Foldable.foldlM
+            ( \(acc, settled) voter -> do
+                (handed, settled') <- Combat.handedChooser HandedChoice.Votes settled voter
+                pure (maybe acc (\chooser -> Map.insert voter chooser acc) handed, settled')
+            )
+            (Map.empty, Map.empty)
+            (filter (not . Foldable.null . listedFor) voters)
+        let chooserOf voter = Map.findWithDefault voter voter choosers
+            offers voter = filter (choosable (Plane.rangePerspective source (chooserOf voter) gs)) (listedFor voter)
+            logged voter = do
+              picked <- ballotAmong (chooserOf voter) voter (offers voter)
               let ballot = fmap (Ballot.MkBallot voter) (picked >>= traverse (\x -> Projection.objectSnapshot x gs))
-              Foldable.for_ ballot (Common.logBallot secret)
+              Foldable.for_ ballot (Common.logBallot secret (chooserOf voter))
               pure ((voter, picked), ballot)
         ballots <- fmap Foldable.concat (Traversable.for voters (ballotsOf offers logged))
         let voted = Set.fromList (if upToOne then voters else Maybe.mapMaybe (fmap Ballot.voter . snd) ballots)
@@ -3033,7 +3059,6 @@ vote resolving source controller legal (Vote.MkVote starter choices secret upToO
           candidates = case VoteObjects.graveyards objects of
             Nothing -> Slots.battlefieldMatching legal resolving controller source gs (VoteObjects.filter objects)
             Just scope -> Common.graveyardCards (Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)) legal source controller gs (ZoneScope.Scoped scope) (VoteObjects.filter objects)
-          grants = Projection.controlGrants gs
           -- CR 801.5a: each voter's share of the list is what lies in their
           -- own range as well, a voter left with none casting no ballot (CR
           -- 101.3).

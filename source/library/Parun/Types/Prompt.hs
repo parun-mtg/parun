@@ -394,8 +394,9 @@ data Prompt r where
   -- | CR 701.38a / 701.38b: which of the listed choices -- objects, words or
   -- players -- this player votes for; the seats are asked one at a time,
   -- starting with the one the effect specifies and proceeding in turn order.
-  -- Not raised for one candidate, where rule 701.38a's list holds a single
-  -- choice and voting decides nothing. The Bool offers casting no ballot
+  -- The Decider may be a player an effect has choose for them (Illusion of
+  -- Choice). Not raised for one candidate, where rule 701.38a's list holds a
+  -- single choice and voting decides nothing. The Bool offers casting no ballot
   -- (Nothing), Parun.Types.Vote's upToOne, and is then raised for one
   -- candidate too.
   ChooseVote :: Decider.Decider -> PlayerId.PlayerId -> ObjectId.ObjectId -> NonEmpty.NonEmpty (BallotChoice.BallotChoice ObjectId.ObjectId) -> Bool -> Prompt (Maybe (BallotChoice.BallotChoice ObjectId.ObjectId))

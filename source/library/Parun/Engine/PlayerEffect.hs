@@ -84,7 +84,6 @@ import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.CausedAct as CausedAct
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.Cost as Cost.Type
 import qualified Parun.Types.CostAddition as CostAddition
 import qualified Parun.Types.CostAdjustments as CostAdjustments
@@ -115,6 +114,7 @@ import qualified Parun.Types.GameEvent as GameEvent
 import qualified Parun.Types.GameOutcome as GameOutcome
 import qualified Parun.Types.GameSettings as GameSettings
 import qualified Parun.Types.GameState as GameState
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword.Type
@@ -1261,20 +1261,20 @@ searchingController pid gs =
         )
     )
 
--- CR 508.1a / 509.1a / 613.11: the row changing how `pid` declares attackers
--- or blockers, among those `wanted` keeps -- handing the declaration on
--- (Master Warcraft, Odric, Master Tactician, Invasion Plans) or making the
--- blockers from piles (Camouflage) -- the latest, CR 613.11's timestamp order
--- making the last one created the one that applies. Nothing where none does.
+-- CR 508.1a / 509.1a / 701.38a / 613.11: the row changing how `pid` declares
+-- attackers or blockers or votes, among those `wanted` keeps -- handing the
+-- choice on (Master Warcraft, Odric, Master Tactician, Invasion Plans, Illusion
+-- of Choice) or making the blockers from piles (Camouflage) -- the latest, CR
+-- 613.11's timestamp order making the last one created the one that applies. Nothing where none does.
 -- Parun.Engine.Combat.rowChooser asks who that leaves choosing.
-declarationRow :: (PlayerEffect.PlayerEffect -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Maybe (RowSource.RowSource, PlayerEffect.PlayerEffect)
-declarationRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd) (applying pid gs)))
+choiceRow :: (PlayerEffect.PlayerEffect -> Bool) -> PlayerId.PlayerId -> GameState.GameState -> Maybe (RowSource.RowSource, PlayerEffect.PlayerEffect)
+choiceRow wanted pid gs = Maybe.listToMaybe (reverse (filter (wanted . snd) (applying pid gs)))
 
--- CR 508.1a / 509.1a: whether this effect hands that declaration on, and to
+-- CR 508.1a / 509.1a / 701.38a: whether this effect hands that choice on, and to
 -- whom: Nothing for CR 109.5's "you" of the row, else the role's holder.
-handedBy :: CombatDeclaration.CombatDeclaration -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
-handedBy declaration effect = case effect of
-  PlayerEffect.YouChoose chooser handed | handed == declaration -> Just chooser
+handedBy :: HandedChoice.HandedChoice -> PlayerEffect.PlayerEffect -> Maybe (Maybe PlayerRole.PlayerRole)
+handedBy choice effect = case effect of
+  PlayerEffect.YouChoose chooser handed | handed == choice -> Just chooser
   _ -> Nothing
 
 -- CR 701.23 / Opposition Agent: the objects whose rows have `pid` exile each

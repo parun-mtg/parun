@@ -116,6 +116,7 @@ exist and on an entry the index misses.
 - [Whether a player with an empty library clashes](whether-a-player-with-an-empty-library-clashes.md)
 - [Whether you clash with a player who has left](whether-you-clash-with-a-player-who-has-left.md)
 - [Whether players finish voting when every voter abstains](whether-players-finish-voting-when-every-voter-abstains.md)
+- [Whose range cuts a vote another player chooses](whose-range-cuts-a-vote-another-player-chooses.md)
 - [What an additional copy of a spell targets](what-an-additional-copy-of-a-spell-targets.md)
 - [Who on a winning team takes the ante](who-on-a-winning-team-takes-the-ante.md)
 - [What ends a duration until combat on your next turn when it has no combat phase](what-ends-a-duration-until-combat-on-your-next-turn-when-it-has-no-combat-phase.md)

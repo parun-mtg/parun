@@ -59,7 +59,10 @@
                       "effect": {
                         "type": "YouChoose",
                         "value": {
-                          "declaration": "Attackers"
+                          "choice": {
+                            "type": "Declaration",
+                            "value": "Attackers"
+                          }
                         }
                       },
                       "players": {
@@ -79,7 +82,10 @@
                       "effect": {
                         "type": "YouChoose",
                         "value": {
-                          "declaration": "Blockers"
+                          "choice": {
+                            "type": "Declaration",
+                            "value": "Blockers"
+                          }
                         }
                       },
                       "players": {
