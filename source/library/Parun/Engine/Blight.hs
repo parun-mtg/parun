@@ -27,6 +27,7 @@ import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Game as Game
 import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Game as Game.Type
@@ -58,7 +59,7 @@ candidates pid gs = List.sort (filter (\oid -> Projection.isCreatureOf oid gs) (
 -- a-blight-cost-goes-on-the-creature-suncleanser-did-not-name.json and its
 -- twins.
 payable :: PlayerId.PlayerId -> GameState.GameState -> [ObjectId.ObjectId]
-payable pid gs = filter (\oid -> not (CounterRestriction.prohibited oid CounterKind.MinusOneMinusOne gs)) (candidates pid gs)
+payable pid gs = filter (\oid -> not (CounterRestriction.prohibited CounterAct.Put oid CounterKind.MinusOneMinusOne gs)) (candidates pid gs)
 
 -- | CR 701.68a's pool for a blight an effect INSTRUCTS: `payable` where it
 -- holds a creature, since CR 608.2d forbids choosing an impossible option, and

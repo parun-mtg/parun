@@ -97,6 +97,7 @@ import qualified Parun.Types.CopyException as CopyException
 import qualified Parun.Types.CopyPowerToughness as CopyPowerToughness
 import qualified Parun.Types.CopyRecipient as CopyRecipient
 import qualified Parun.Types.Count as Count.Type
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.CounterLossR as CounterLossR
@@ -2542,7 +2543,7 @@ matchingEnteringCounters :: GameState.GameState -> ReplacementCandidate.Replacem
 matchingEnteringCounters gs candidate pat oid =
   let admitted named pending
         | maybe False (matchesPutter gs candidate (CounterPattern.subject pat) . CounterCause.ByEffect) (enteringPutter gs oid named) =
-            Map.filterWithKey (\k _ -> not (CounterRestriction.prohibited oid k gs)) (matchingCounters pat pending)
+            Map.filterWithKey (\k _ -> not (CounterRestriction.prohibited CounterAct.Put oid k gs)) (matchingCounters pat pending)
         | otherwise = Map.empty
    in Map.filter (not . Map.null) (Map.mapWithKey admitted (enteringCountersOf gs oid))
 
@@ -4679,13 +4680,13 @@ controlledOnEntry pid filter_ gs =
 
 -- The counters on each permanent matching a Filter, whoever controls it, that an
 -- as-enters removal may take (Sin, Unending Cataclysm), on controlledOnEntry's CR
--- 614.12a board. One with no counters is left out: choosing it does nothing.
+-- 614.12a board. One with none that can be removed (CR 101.2) is left out:
+-- choosing it does nothing.
 countersOnEntry :: PlayerId.PlayerId -> ObjectId.ObjectId -> Filter.Type.Filter Keyword.Type.Keyword -> GameState.GameState -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 countersOnEntry pid entering filter_ gs =
   let board = Projection.boardAsEntering gs
       matching = matchesPermanent (Projection.viewsOf board) gs (Just pid) Map.empty (Just entering) filter_
-      present = Map.restrictKeys (GameState.objects gs) (GameState.battlefield board)
-      carried = Map.filter (not . Map.null) (fmap (Map.filter (> 0) . Object.counters) present)
+      carried = Map.filter (not . Map.null) (Map.fromSet (CounterRestriction.removable gs) (GameState.battlefield board))
    in Map.filterWithKey (\oid _ -> matching oid) carried
 
 -- CR 614.3: a floating replacement whose `uses` is Once is spent by being

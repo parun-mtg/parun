@@ -163,6 +163,7 @@ import qualified Parun.Types.CostStep as CostStep
 import qualified Parun.Types.Count as Count.Type
 import qualified Parun.Types.CountedAct as CountedAct
 import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterChange as CounterChange
 import qualified Parun.Types.CounterKind as CounterKind
@@ -4883,14 +4884,14 @@ effectIsImpossible asked resolving source controller legal gs effect =
                  in positive quantity && (noneNamed can ref || choosesFromNone can ref)
            in Foldable.all nothingLands (PutCounters.parts put)
         Effect.Divide {} -> False
-        -- CR 122.1 / 608.2d: permanents bearing none of the kind, or gone, have
-        -- none of them to lose. A ref naming nothing stays open, the arm's no-op.
+        -- CR 122.1 / 608.2d: permanents bearing none of the kind, or none that can
+        -- be removed (CR 101.2), or gone, have none of them to lose. A ref naming nothing stays open, the arm's no-op.
         -- data/scenarios/verazol-killed-in-response-offers-no-counters-to-remove-and-copies-nothing.json
         -- proves the second.
         Effect.RemoveCounters (RemoveCounters.MkRemoveCounters kind quantity ref _) -> case Slots.objectRefObjects legal resolving controller source gs ref of
           [] -> False
           targets -> case Quantity.evaluateFor viewOf context gs resolving source quantity of
-            Just n | n > 0 -> Foldable.all (\target -> maybe True ((== 0) . Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)) targets
+            Just n | n > 0 -> Foldable.null (carrying gs kind targets)
             _ -> False
         -- CR 608.2d: "remove three" is not an option where fewer are there. "Up to"
         -- and "any number" always are, none being an answer, and "all" takes what
@@ -5280,14 +5281,14 @@ countersHad viewOf resolving legal gs fromSlot kind =
         Just moved -> moved
         Nothing -> foldMap had (Slots.legalOne fromSlot legal >>= Recipient.objectOf)
 
--- The kinds on the first object that can cross: present, and not refused by
--- the second (CR 122.5's second and third impossibilities). The MoveCounters
--- arm's `onFrom`.
+-- The kinds on the first object that can cross: present and removable, and not
+-- refused by the second (CR 122.5's second and third impossibilities). The
+-- MoveCounters arm's `onFrom`.
 movableCounters :: GameState.GameState -> ObjectId.ObjectId -> ObjectId.ObjectId -> Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural
 movableCounters gs from to =
   Map.filterWithKey
-    (\kind n -> n > 0 && not (CounterRestriction.prohibited to kind gs))
-    (maybe Map.empty Object.counters (Game.lookupObject from gs))
+    (\kind _ -> not (CounterRestriction.prohibited CounterAct.Put to kind gs))
+    (CounterRestriction.removable gs from)
 
 -- Whether any kind the MovedKinds arm would move is among movableCounters: the
 -- named kind for the arms naming one, an absent kind for EachAbsentKind, and any
@@ -5856,7 +5857,7 @@ bindOrDetach holder slot binding gs =
         then gs {GameState.objects = Map.adjust put holder (GameState.objects gs)}
         else gs {GameState.detachedBindings = Map.insertWith Map.union holder (Map.singleton slot binding) (GameState.detachedBindings gs)}
 
--- The counters of the kinds a removal reaches on each of these permanents, by
+-- The counters of the kinds a removal can take off each of these permanents, by
 -- kind, the ones carrying none dropped.
 removableAmong :: GameState.GameState -> WhichCounters.WhichCounters Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId (Map.Map (CounterKind.CounterKind Keyword.Type.Keyword) Natural.Type.Natural)
 removableAmong gs which candidates = Map.filter (not . Map.null) (Map.fromList (fmap (\candidate -> (candidate, Cost.removableCounters which candidate gs)) candidates))
@@ -5882,10 +5883,10 @@ distributes fewest total offered answer =
     && Foldable.all (> 0) answer
     && Foldable.all (\x -> Foldable.elem x offered) (Map.keys answer)
 
--- The objects a RemoveCountersAmong names that carry the kind, with how many
+-- The objects among these that carry the kind and can lose it, with how many
 -- each carries: Parun.Engine.Cost.spreadRemovalCandidates' shape.
 carrying :: GameState.GameState -> CounterKind.CounterKind Keyword.Type.Keyword -> [ObjectId.ObjectId] -> Map.Map ObjectId.ObjectId Natural.Type.Natural
-carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -> (candidate, Replacement.countersOn kind candidate gs)) candidates))
+carrying gs kind candidates = Map.filter (> 0) (Map.fromList (fmap (\candidate -> (candidate, Map.findWithDefault 0 kind (CounterRestriction.removable gs candidate))) candidates))
 
 -- CR 608.2c: a loop's bindings joined across its runs, for an instruction
 -- after it to name everything the body produced, over the fields a

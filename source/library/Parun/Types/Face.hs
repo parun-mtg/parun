@@ -572,14 +572,15 @@ data Face card = MkFace
     entryRestrictions :: [EntryRestriction.EntryRestriction],
     -- | CR 604.1\/604.2 \/ 122.6 \/ 101.2: this face's printed COUNTER
     -- PROHIBITIONS -- "counters can't be put on artifacts, creatures,
-    -- enchantments, or lands" (Solemnity); read by
+    -- enchantments, or lands" (Solemnity), "stun counters can't be removed from
+    -- permanents your opponents control" (Fear of Sleep Paralysis); read by
     -- Parun.Engine.CounterRestriction, rewritten by no layer, for
     -- blockRequirements' CR 613.11 reason.
     --
     -- Its own field rather than an arm of entryRestrictions above, for the reason
     -- that field gives about attachRestrictions: the two forbid unrelated game
-    -- actions, and this one is read at the funnel every counter placement
-    -- reaches.
+    -- actions, and this one is read at the funnels every counter placement
+    -- and removal reaches.
     --
     -- The PLAYER half of the same printings is not here. "Players can't get
     -- counters" is scoped to a player and reaches a disjoint kind domain, so it

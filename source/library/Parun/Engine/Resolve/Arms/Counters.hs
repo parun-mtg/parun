@@ -104,6 +104,7 @@ import qualified Parun.Types.Cloak as Cloak.Type
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.ControlSides as ControlSides
 import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterAct as CounterAct
 import qualified Parun.Types.CounterCause as CounterCause
 import qualified Parun.Types.CounterDestination as CounterDestination
 import qualified Parun.Types.CounterKind as CounterKind
@@ -691,7 +692,7 @@ removeCounters resolving source controller legal (RemoveCounters.MkRemoveCounter
       -- the count on the object, and an "all" written as a stale reading
       -- would otherwise bind more than it removed. Read BEFORE the removal,
       -- there being nothing left to count after it.
-      present target = maybe 0 (Map.findWithDefault 0 kind . Object.counters) (Game.lookupObject target gs)
+      present target = Map.findWithDefault 0 kind (CounterRestriction.removable gs target)
       removing = filter ((> 0) . snd) asked
   Monad.unless (Foldable.null removing) (Event.simultaneously (Foldable.for_ removing (\(target, n) -> Event.removeCounters (Just controller) target kind n)))
   -- Bound even where nothing came off, which is the answer "that much"
@@ -910,7 +911,9 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
               -- printed spellings part, and rule 122.5's clause reads differently
               -- under each.
               --
-              -- `onFrom` drops the kinds rule 122.5's THIRD impossibility rules out
+              -- `onFrom` leaves out a kind that can't be removed from the first
+              -- object (CR 101.2; Fear of Sleep Paralysis's ruling of
+              -- 2024-09-20), and drops the kinds rule 122.5's THIRD impossibility rules out
               -- as well as the ones the first object does not have, so every
               -- spelling answers it in one place: a kind the destination refuses is
               -- not appropriate for this move, whether the card named it, the
@@ -1150,7 +1153,7 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
         -- make and is simply not offered.
         let others = NonEmpty.filter (\to -> to /= fromOne && Set.member to (GameState.battlefield gs)) candidates
             -- Rule 122.5's third impossibility, asked of one pair at a time.
-            takes kind to = not (CounterRestriction.prohibited to kind gs)
+            takes kind to = not (CounterRestriction.prohibited CounterAct.Put to kind gs)
          in if not (Set.member fromOne (GameState.battlefield gs))
               then pure Map.empty
               else case others of
@@ -1162,8 +1165,8 @@ moveCounters resolving source controller legal (MoveCounters.MkMoveCounters from
                   -- answer is filtered below.
                   let onFrom =
                         Map.filterWithKey
-                          (\kind n -> n > 0 && Foldable.any (takes kind) others)
-                          (maybe Map.empty Object.counters (Game.lookupObject fromOne gs))
+                          (\kind _ -> Foldable.any (takes kind) others)
+                          (CounterRestriction.removable gs fromOne)
                       ofKind wanted = Map.restrictKeys onFrom (Set.singleton wanted)
                       question = case kinds of
                         MovedKinds.AnyNumber -> Just (MoveSpread.AnyNumber, onFrom)
@@ -1458,28 +1461,36 @@ proliferate resolving source controller legal targeted =
 -- Which of the offered kinds lose one is asked once, before either half
 -- runs (CR 608.2d), through the mixed removal prompt capped at one of each
 -- kind; the kinds it leaves get another. An answer outside the offer
--- removes nothing, that prompt's default.
+-- removes nothing, that prompt's default. CR 101.2 / 608.2d: a kind that can't
+-- be removed is not offered and gets another, and one that can be removed but
+-- not put is removed unasked. The scenarios
+-- clockspinning-can-t-remove-an-opponent-s-stun-counter-under-fear-of-sleep-paralysis
+-- and clockspinning-under-solemnity-removes-the-counter-unasked prove it.
 anotherOrRemoveOne :: ObjectId.ObjectId -> PlayerId.PlayerId -> GameState.GameState -> [(ObjectId.ObjectId, [CounterKind.CounterKind Keyword.Keyword])] -> Game.Type.Game ()
 anotherOrRemoveOne source controller gs candidates = do
-  let offered =
+  let present =
         Map.fromList
           ( do
               (oid, kinds) <- candidates
               Monad.guard (not (Foldable.null kinds))
               pure (oid, Map.fromList (fmap (\kind -> (kind, 1 :: Natural.Type.Natural)) kinds))
           )
+      losable = Map.mapWithKey (\oid kinds -> Map.intersection kinds (CounterRestriction.removable gs oid)) present
+      choosing wanted = Map.filter (not . Map.null) (Map.mapWithKey (\oid -> Map.filterWithKey (\kind _ -> Event.takes gs oid kind == wanted)) losable)
+      offered = choosing True
+      forced = Cost.flattenMixed (choosing False)
       owed = Foldable.sum (Cost.flattenMixed offered)
   removed <-
     if Map.null offered
-      then pure Map.empty
+      then pure forced
       else do
         answer <- Game.choose (Prompt.ChooseMixedCounterRemoval (Decide.deciderFor controller gs) controller source CounterSpread.FromAmongAtMost owed offered)
-        pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty))
+        pure (Cost.flattenMixed (if Cost.dividesMixedRemoval CounterSpread.FromAmongAtMost owed offered answer then answer else Map.empty) <> forced)
   -- CR 122.6 for a counter put, one CR 608.2f bracket for both halves. The puts
   -- first, so their CR 616.1 loops read the board before the removals.
   Event.simultaneously $ do
     let kept oid = Map.filterWithKey (\kind _ -> not (Map.member (oid, kind) removed))
-    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept offered))))
+    Monad.void (Event.putCountersTogether Nothing (CounterCause.ByEffect controller) (filter (not . Map.null . snd) (Map.toList (Map.mapWithKey kept present))))
     Foldable.for_ (Map.keys removed) $ \(oid, kind) -> Event.removeCounters (Just controller) oid kind 1
 
 -- CR 701.39a: "bolster N" -- put N +1/+1 counters on a creature you control

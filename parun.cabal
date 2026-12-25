@@ -725,6 +725,8 @@ library
     Parun.Codec.Counter
     Parun.Codec.Counterability
     Parun.Codec.CounterabilitySpec
+    Parun.Codec.CounterAct
+    Parun.Codec.CounterActSpec
     Parun.Codec.CounterCause
     Parun.Codec.CounterCauseSpec
     Parun.Codec.CounterChange
@@ -3333,6 +3335,7 @@ library
     Parun.Types.CountedDiscard
     Parun.Types.Counter
     Parun.Types.Counterability
+    Parun.Types.CounterAct
     Parun.Types.CounterCause
     Parun.Types.CounterChange
     Parun.Types.CounterClaim
