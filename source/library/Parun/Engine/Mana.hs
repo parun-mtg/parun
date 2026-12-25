@@ -680,7 +680,8 @@ manaSuppliesGiven xCeiling capacity watch readings pcs pid borrowed oid gs =
             Monad.guard (ChoosePlayer.chooser choice == PlayerRef.Relative PlayerRelation.You && ChoosePlayer.perspective choice == PlayerRef.Relative PlayerRelation.You)
             Monad.guard
               ( Foldable.elem pid (Maybe.fromMaybe [] (PlayerEffect.playersInScope (Just oid) (Just pid) (Just pid) gs (ChoosePlayer.scope choice)))
-                  -- The resolving arm's CR 608.2d cut (Resolve.Arms.Damage.choosePlayer).
+                  -- The resolving arm's CR 608.2d cuts (Resolve.Arms.Damage.choosePlayer).
+                  && Foldable.all (\who -> Count.playerMatches (Projection.fullView gs) (Projection.sourceContext gs (Just pid) oid) gs who pid) (ChoosePlayer.who choice)
                   && (not (ChoosePlayer.attaching choice) || Attach.canHostPlayer oid pid gs)
               )
             pure (ChoosePlayer.slot choice, Set.singleton pid)
