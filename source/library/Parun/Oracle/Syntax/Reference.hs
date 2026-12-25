@@ -647,14 +647,16 @@ lastKnown g =
       Grammar.render = \s slot -> Foldable.concatMap (Grammar.render g s) ((Monad.guard (Scope.departed s == Just slot) *> [Target.becameSlot]) <> [slot])
     }
 
--- | "The sacrificed creature", sacrificed to pay the cost.
+-- | "The sacrificed creature", sacrificed to pay the cost, which is then what
+-- "it" means (CR 608.2c).
 victim :: Grammar SlotName.SlotName
 victim =
-  Grammar.MkGrammar
-    { Grammar.opens = Grammar.starting ["the sacrificed "],
-      Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) Target.sacrificedSlot) (Scope.victim s))) s t,
-      Grammar.render = \s slot -> Monad.guard (slot == Target.sacrificedSlot) *> fmap (\noun -> (Text.pack "the sacrificed " <> noun, s)) (Scope.victim s)
-    }
+  noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = False}) $
+    Grammar.MkGrammar
+      { Grammar.opens = Grammar.starting ["the sacrificed "],
+        Grammar.parse = \s t -> Grammar.parse (Grammar.choice (fmap (\noun -> Grammar.exactly ("the sacrificed " <> Text.unpack noun) Target.sacrificedSlot) (Scope.victim s))) s t,
+        Grammar.render = \s slot -> Monad.guard (slot == Target.sacrificedSlot) *> fmap (\noun -> (Text.pack "the sacrificed " <> noun, s)) (Scope.victim s)
+      }
 
 -- | "Its controller", "that creature's owner": who holds an object named already
 -- (CR 108.3, CR 109.4).
