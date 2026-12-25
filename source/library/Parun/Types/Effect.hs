@@ -205,8 +205,8 @@ data Effect card ability
   | -- | CR 728.1 / 728.1a: restart the game, with the resolving controller as
     -- the new game's starting player; the ObjectRef is CR 728.5's exemption.
     RestartGame (Maybe ObjectRef.ObjectRef)
-  | -- | CR 724.1: you control the slot's player during their next turn
-    -- (Mindslaver) or next combat phase (Secret of Bloodbending).
+  | -- | CR 724.1: a player, you by default, controls the slot's player
+    -- during their next turn (Mindslaver) or next combat phase (Secret of Bloodbending).
     ControlPlayerNext ControlPlayerNext.ControlPlayerNext
   | -- | CR 724.2: you control the slot's player until this object finishes
     -- resolving (Word of Command). Its second span, while the forced spell
