@@ -2948,6 +2948,7 @@ reservedSlots =
         Binding.revealedCard,
         Binding.revealedThisWay,
         Binding.definingCard,
+        Binding.unattachedPermanent,
         Binding.beheldObject,
         Binding.collectedEvidence,
         Binding.waterbendCost,

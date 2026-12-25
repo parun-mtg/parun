@@ -83,6 +83,7 @@ import qualified Parun.Engine.Mana as Mana
 import qualified Parun.Engine.ManaAbility as ManaAbility
 import qualified Parun.Engine.ManaRider as ManaRider
 import qualified Parun.Engine.ManaSymbolText as ManaSymbolText
+import qualified Parun.Engine.Modal as Modal.Engine
 import qualified Parun.Engine.ObjectRestriction as ObjectRestriction
 import qualified Parun.Engine.PlayerEffect as PlayerEffect
 import qualified Parun.Engine.Players as Players
@@ -316,6 +317,7 @@ import qualified Parun.Types.TapPermanents as TapPermanents
 import qualified Parun.Types.TapState as TapState
 import qualified Parun.Types.TappedForMana as TappedForMana
 import qualified Parun.Types.TappedToPay as TappedToPay
+import qualified Parun.Types.TargetSlot as TargetSlot
 import qualified Parun.Types.TextWord as TextWord
 import qualified Parun.Types.Threshold as Threshold
 import qualified Parun.Types.TotalPowerAct as TotalPowerAct
@@ -3256,6 +3258,31 @@ definedXOf reader player chosen aimed pid oid quantity gs =
 -- choice defines.
 definingCandidates :: PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe [ObjectId.ObjectId]
 definingCandidates pid oid ability gs = abilityPile pid oid ability gs <$> (DefinedX.choice =<< ActivatedAbility.definedX ability)
+
+-- | CR 601.2d / 602.2b: the permanents this ability's cost may unattach, where a
+-- target slot divides a number read off the one it does (dividesByUnattached),
+-- or Nothing where none does. The division is announced before the cost is paid
+-- (CR 601.2h), so which one is chosen ahead of the targets, as CR 601.2b makes
+-- a later choice that defines X.
+unattachChoices :: Snapshot.Snapshot -> PlayerId.PlayerId -> ObjectId.ObjectId -> ActivatedAbility.ActivatedAbility card ability -> GameState.GameState -> Maybe [ObjectId.ObjectId]
+unattachChoices board pid oid ability gs
+  | dividesByUnattached ability = Just $ do
+      CostComponent.Unattach criterion <- Cost.components (ActivatedAbility.cost ability)
+      unattachCandidatesGiven board Map.empty pid oid criterion gs
+  | otherwise = Nothing
+
+-- | CR 601.2d: does a target slot of this ability divide a number read off the
+-- permanent its cost unattaches (Binding.unattachedPermanent)?
+dividesByUnattached :: ActivatedAbility.ActivatedAbility card ability -> Bool
+dividesByUnattached = Foldable.any (Foldable.any (Set.member Binding.unattachedPermanent . QuantitySlot.allSlots) . TargetSlot.divided) . Modal.Engine.allTargetSlots . ActivatedAbility.modal
+
+-- | CR 601.2h: this cost, unattaching `chosen` (unattachChoices) and no other.
+unattaching :: ObjectId.ObjectId -> Cost.Cost Keyword.Type.Keyword -> Cost.Cost Keyword.Type.Keyword
+unattaching chosen cost =
+  let named component = case component of
+        CostComponent.Unattach criterion -> CostComponent.Unattach (Filter.Type.And [criterion, Filter.Type.IsObject chosen])
+        _ -> component
+   in cost {Cost.components = fmap named (Cost.components cost)}
 
 -- | CR 107.3c: is the X this ability's own text defines undefined, so the
 -- ability can't be activated? So where its defining choice (definingCandidates)
@@ -11510,7 +11537,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
         exiledFor paidFor pid oid component chosen (Foldable.fold arrived)
   -- CR 701.3d as a cost: the payer chooses which permanent, asked only between
   -- two or more (Game.chooseAmong), and Event.detach records the
-  -- becomes-unattached event. Binds nothing.
+  -- becomes-unattached event. Binds nothing: a division reading it was bound
+  -- at the announcement (unattachChoices).
   CostComponent.Unattach criterion -> do
     gs <- State.get
     chosen <- Game.chooseAmong (\decider who pool -> Prompt.ChoosePermanent decider who oid pool Seq.empty Nothing) pid (unattachCandidates slots pid oid criterion gs)
