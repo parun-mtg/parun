@@ -191,6 +191,7 @@ import qualified Parun.Types.ChooseInstead as ChooseInstead
 import qualified Parun.Types.ChooseNewTargets as ChooseNewTargets
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChoosePermanents as ChoosePermanents
+import qualified Parun.Types.ChoosePlayer as ChoosePlayer
 import qualified Parun.Types.ChoosePlayerAtRandom as ChoosePlayerAtRandom
 import qualified Parun.Types.ChooseQuality as ChooseQuality
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -6765,7 +6766,7 @@ effectFilters effect = case effect of
   -- position, matched by Parun.Engine.Attach.groupHostsFor.
   Effect.AttachAll (AttachAll.MkAttachAll ref destination) -> frame SourceHostFramed (objectRefFilters ref) <> [(AttachDestination, destination)]
   Effect.PlaySubgame _ -> []
-  Effect.ChoosePlayer _ -> []
+  Effect.ChoosePlayer choice -> unframed (Foldable.toList (ChoosePlayer.who choice))
   Effect.ChoosePlayerAtRandom _ -> []
   Effect.ChooseGroup _ -> []
   -- CR 609.7a's candidates, framed as the shields' chosenSource is.

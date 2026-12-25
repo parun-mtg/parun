@@ -10,7 +10,10 @@ import qualified Parun.JsonCodec.Codec as Codec
 import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.CommonSpec as CommonSpec
 import qualified Parun.Spec as Spec
+import qualified Parun.Types.CardType as CardType
 import qualified Parun.Types.ChoosePlayer as ChoosePlayer
+import qualified Parun.Types.ControlMargin as ControlMargin
+import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.PlayerRef as PlayerRef
 import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.PlayerScope as PlayerScope
@@ -26,6 +29,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "opponent"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
@@ -42,6 +46,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "chosen"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
@@ -58,6 +63,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "opponent"),
             ChoosePlayer.excluding = Just (SlotName.MkSlotName (Text.pack "thoseChosenForOthers")),
             ChoosePlayer.attaching = False,
@@ -74,6 +80,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "player"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = True,
@@ -90,6 +97,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "opponent"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
@@ -106,6 +114,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "opponent"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
@@ -127,6 +136,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.AnyPlayer,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "champion"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
@@ -143,6 +153,7 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
       ChoosePlayer.codec
       ( ChoosePlayer.MkChoosePlayer
           { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.who = Nothing,
             ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "victim"),
             ChoosePlayer.excluding = Nothing,
             ChoosePlayer.attaching = False,
@@ -153,4 +164,21 @@ spec s = Spec.describe s "Parun.Codec.ChoosePlayer" $ do
           }
       )
       " {\"chooser\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"perspective\":{\"type\":\"InSlot\",\"value\":\"thatPlayer\"},\"scope\":{\"type\":\"Opponent\"},\"slot\":\"victim\"} "
+  Spec.it s "MkChoosePlayer, an opponent who controls more lands than you (Boreas Charger)" $
+    CommonSpec.assertCodec
+      s
+      ChoosePlayer.codec
+      ( ChoosePlayer.MkChoosePlayer
+          { ChoosePlayer.scope = PlayerScope.Related PlayerRelation.Opponent,
+            ChoosePlayer.who = Just (Filter.Controls (ControlMargin.MoreThanYou 1) (Filter.HasCardType CardType.Land)),
+            ChoosePlayer.slot = SlotName.MkSlotName (Text.pack "opponent"),
+            ChoosePlayer.excluding = Nothing,
+            ChoosePlayer.attaching = False,
+            ChoosePlayer.linked = False,
+            ChoosePlayer.secret = False,
+            ChoosePlayer.chooser = PlayerRef.Relative PlayerRelation.You,
+            ChoosePlayer.perspective = PlayerRef.Relative PlayerRelation.You
+          }
+      )
+      " {\"scope\":{\"type\":\"Opponent\"},\"slot\":\"opponent\",\"who\":{\"type\":\"Controls\",\"value\":{\"filter\":{\"type\":\"HasCardType\",\"value\":\"Land\"},\"margin\":{\"type\":\"MoreThanYou\",\"value\":1}}}} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s ChoosePlayer.codec

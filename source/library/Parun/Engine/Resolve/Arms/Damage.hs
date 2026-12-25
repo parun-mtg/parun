@@ -1648,7 +1648,8 @@ choosePlayer resolving source controller legal choice = do
         ref -> case Common.decidersOf legal resolving source controller gs ref of
           [named] -> Just named
           _ -> Nothing
-      offered = filter (\pid -> Set.notMember pid excluded && hosts pid) (Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice))))
+      context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
+      offered = Common.playersWho (Slots.effectViewOf resolving source legal gs) context gs (ChoosePlayer.who choice) . filter (\pid -> Set.notMember pid excluded && hosts pid) $ Maybe.fromMaybe [] (perspective >>= (\you -> PlayerEffect.playersInScope (Just source) (Plane.rangePerspective source controller gs) (Just you) gs (ChoosePlayer.scope choice)))
   chosenPlayer <- maybe (pure Nothing) (\who -> Players.chooseOne who source Nothing offered) seat
   Foldable.for_ chosenPlayer $ \pid -> do
     State.modify' (Common.bindPlayerSlot resolving slot (Set.singleton pid))
