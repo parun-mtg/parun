@@ -213,8 +213,8 @@ data TriggerCondition
     -- nested AnyOf inside one.
     AnyOf [TriggerCondition]
   | -- | CR 609.1: the condition, narrowed to an event a spell or ability's
-    -- effect caused (Sacred Ground, Spiritual Focus). Read off Moved and
-    -- Discarded, the events that record a cause.
+    -- effect caused (Sacred Ground, Spiritual Focus). Read off the
+    -- events that record a cause (Parun.Engine.Event.Binding.causeOf).
     CausedBy (CausedBy.CausedBy TriggerCondition)
   | -- | CR 708.7 through CR 603.2: a face-down permanent is turned face up, the
     -- bearer itself (Skirk Marauder) or one the Filter admits (Aven Farseer), by

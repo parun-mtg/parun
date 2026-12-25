@@ -141,6 +141,7 @@ import qualified Parun.Types.LeavingPermanent as LeavingPermanent
 import qualified Parun.Types.LeftTheGame as LeftTheGame
 import qualified Parun.Types.LifeChange as LifeChange
 import qualified Parun.Types.LifeDirection as LifeDirection
+import qualified Parun.Types.LifeLossCause as LifeLossCause
 import qualified Parun.Types.LifeTrigger as LifeTrigger
 import qualified Parun.Types.LoggedEvent as LoggedEvent
 import qualified Parun.Types.ManaAbilityResolved as ManaAbilityResolved
@@ -1517,6 +1518,29 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
       dealtTo watched ev =
         Foldable.all (== DamageEvent.kind ev) (DamageTrigger.kind watched)
           && (Set.null (DamageTrigger.recipients watched) || Foldable.any (damagedIs ev) (DamageTrigger.recipients watched))
+      -- CR 603.2: "deals 4 or more damage", "deals exactly 1 damage" is part of the
+      -- trigger event, so an AnyOf's other conditions cannot answer for it
+      -- (Sahir, Visitor in Darkness). A batch the recipients leave whole is
+      -- summed per damager (CR 603.2c):
+      -- data/scenarios/spinneret-and-spiderling-exiles-for-4-damage-not-3-and-grows-attacking-with-two-spiders.json
+      -- proves it. Any other amount is each recipient's own, one event each since
+      -- Replacement.oneEventPerRecipient has joined what landed on one:
+      -- data/scenarios/ghyrson-starn-answers-each-recipient-goblin-chainwhirler-deals-1.json.
+      -- Matoc, Lavamancer's is asked once of all of them (`perRecipient`). It prints
+      -- an "if", but one about damage already dealt, which CR 608.2a's re-check
+      -- would answer alike:
+      -- data/scenarios/matoc-lavamancer-exiles-once-for-each-source-dealing-exactly-2.json.
+      dealtAmount watched ev =
+        let admits n = Filter.compares (DamageTrigger.comparison watched) (toInteger n) (toInteger (DamageTrigger.amount watched))
+            together = do
+              GameEvent.DamageDealt e <- fmap LoggedEvent.event groupEvents
+              Monad.guard (DamageEvent.source e == DamageEvent.source ev && dealtTo watched e)
+              pure (DamageEvent.amount e)
+            anyAmount = DamageTrigger.comparison watched == Comparison.AtLeast && DamageTrigger.amount watched == 0
+         in anyAmount
+              || if DamageTrigger.perRecipient watched
+                then Foldable.any admits together
+                else admits (if damageBatched watched then Foldable.sum together else DamageEvent.amount ev)
       -- CR 120.1: is the damage's recipient one this DamageRecipient admits? A
       -- permanent's qualifier reads it as damageBy reads the source, off CR
       -- 603.10's sample, so a recipient the damage killed still answers. Scenario
@@ -1583,6 +1607,7 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
           GameEvent.DamageDealt ev ->
             damageBy (Filter.withDealtTargets (Count.viewOfRecipient (Event.Binding.postEventView board atEvent gs) gs) ev) (DamageTrigger.actor watched) (DamageEvent.source ev)
               && dealtTo watched ev
+              && dealtAmount watched ev
               -- "For the first time each turn" (Stensia) narrows the EVENT
               -- (Parun.Types.TriggerFrequency;
               -- docs/decisions/what-a-short-attack-spends-of-desert-were-worms-first-time.md):
@@ -1625,15 +1650,23 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- EVENT as DealsDamage's does, over this recipient's damage whether or
         -- not the ability was there for it. Scenario
         -- hercules-olympian-hero-grows-only-for-the-first-damage-each-turn.
-        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage dealt _ _ excess _ frequency) -> case event of
+        TriggerCondition.IsDealtDamage (PermanentIsDealtDamage.MkPermanentIsDealtDamage dealt _ _ excess atLeast frequency) -> case event of
           GameEvent.DamageDealt ev ->
             let hit = Recipient.objectOf . DamageEvent.target
                 counts e = Game.damageCounts (DealtDamage.kind dealt) (DealtDamage.by dealt) e && (not excess || DamageEvent.excess e > 0)
                 first logged = case logged of
                   GameEvent.DamageDealt e -> hit e == hit ev && counts e
                   _ -> False
+                together = do
+                  GameEvent.DamageDealt e <- fmap LoggedEvent.event groupEvents
+                  Monad.guard (hit e == hit ev && counts e)
+                  pure (if excess then DamageEvent.excess e else DamageEvent.amount e)
              in counts ev
                   && maybe False (damageBy id (DealtDamage.recipient dealt)) (hit ev)
+                  -- "Is dealt 3 or more damage": the permanent's whole share of the
+                  -- event, from however many sources (CR 603.2c). Scenario
+                  -- innocent-bystander-investigates-for-3-damage-not-2-and-sums-two-blockers.
+                  && (atLeast == 0 || Foldable.sum together >= atLeast)
                   && case frequency of
                     TriggerFrequency.EveryTime -> True
                     TriggerFrequency.FirstTimeEachTurn -> firstThisTurn first groupEvents event atEvent
@@ -2819,7 +2852,14 @@ armMatches bindings frozen board atEvent beforeEvent groupEvents gs bearer you c
         -- the SAME event fire the ability once here, which is also the right answer --
         -- CR 603.2 matches an event against "a triggered ability's trigger event", and
         -- the ability is one ability.
-        TriggerCondition.AnyOf conditions -> Foldable.any (\c -> matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you c event) conditions
+        --
+        -- Damage and the loss of life it results in are one event too (CR 120.4d),
+        -- logged as two, so a loss is no second occasion where its damage was one
+        -- (Sahir, Visitor in Darkness;
+        -- docs/decisions/whether-damage-and-the-life-it-costs-trigger-one-ability-twice.md).
+        TriggerCondition.AnyOf conditions ->
+          let matched each = Foldable.any (\c -> matchesAt bindings frozen board atEvent beforeEvent groupEvents gs bearer you c each) conditions
+           in matched event && not (Foldable.any matched (damageCausing groupEvents event))
         -- CR 609.1: the narrowed condition, on an event a spell or ability's effect
         -- caused, that spell or ability's controller related to CR 109.5's "you" the
         -- way a Discarder discard relates the discarder. The controller is the one the
@@ -3304,6 +3344,21 @@ producedSpecified gs bearer specified produced = case specified of
   -- (Parun.FilterPositionLintSpec) keeps both out of card data.
   ManaSpecification.ProducedBy _ -> False
   ManaSpecification.NoMana -> False
+
+-- CR 120.3a / 120.4c: the damage in the group that `event`, a loss of life, is
+-- the result of; empty for every other event.
+damageCausing :: [LoggedEvent.LoggedEvent] -> GameEvent.GameEvent -> [GameEvent.GameEvent]
+damageCausing groupEvents event = case event of
+  GameEvent.LifeLost change | LifeChange.cause change == Just LifeLossCause.ByDamage -> do
+    dealt@(GameEvent.DamageDealt ev) <- fmap LoggedEvent.event groupEvents
+    Monad.guard (Recipient.playerOf (DamageEvent.target ev) == Just (LifeChange.player change) && not (DamageEvent.dealtByInfect ev))
+    pure dealt
+  _ -> []
+
+-- CR 603.2c: whether one damager's damage in an event is one occurrence of the
+-- trigger, however many recipients it reached.
+damageBatched :: DamageTrigger.DamageTrigger -> Bool
+damageBatched watched = Set.null (DamageTrigger.recipients watched) || DamageTrigger.frequency watched == TriggerFrequency.FirstTimeEachTurn || DamageTrigger.batching watched == Batching.OneOrMore
 
 -- CR 609.1: whether a CausedBy condition admits `cause` -- its controller
 -- related as stated to CR 109.5's "you", under a sourceKeyword an ability of
