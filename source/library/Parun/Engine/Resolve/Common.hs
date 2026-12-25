@@ -6880,32 +6880,30 @@ fightSides resolving legal (Fight.MkFight firstSlot secondSlot firstHop _ paired
 -- the "may" offered and the exchange made cannot disagree.
 exchangeSides :: Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> ObjectId.ObjectId -> PlayerId.PlayerId -> ObjectId.ObjectId -> ControlSides.ControlSides -> GameState.GameState -> Maybe (([ObjectId.ObjectId], PlayerId.PlayerId), ([ObjectId.ObjectId], PlayerId.PlayerId))
 exchangeSides legal resolving controller source sides gs =
-  let -- CR 702.26b / 701.12a: a side off the battlefield is none, whichever arm
+  let -- CR 702.26b / 701.12a: a permanent off the battlefield is no side, whichever arm
       -- named it. A slot that is no target gets no CR 608.2b re-check, and
       -- Projection.controllerOf still answers for a phased-out permanent. Proved by
       -- the confusion-in-the-ranks-exchanges-nothing-when-the-entering-permanent-phases-out
       -- scenario.
-      permanent oid
-        | Set.member oid (GameState.battlefield gs) = fmap ((,) oid) (Projection.controllerOf oid gs)
+      --
+      -- A spell is a side while it is on the stack and none once it has left
+      -- (Perplexing Chimera's rulings of 2014-02-01). The perplexing-chimera-*
+      -- and sudden-substitution-* scenarios prove it.
+      side oid
+        | Set.member oid (GameState.battlefield gs) || Game.zoneOf oid gs == Just Zone.Stack = fmap ((,) oid) (Projection.controllerOf oid gs)
         | otherwise = Nothing
-      -- Perplexing Chimera's "this creature and that spell": its rulings (2014-02-01)
-      -- make a spell that has left the stack no side either. The
-      -- perplexing-chimera-* scenarios prove it.
-      permanentOrSpell oid
-        | Game.zoneOf oid gs == Just Zone.Stack = fmap ((,) oid) (Projection.controllerOf oid gs)
-        | otherwise = permanent oid
       -- A target slot's CR 608.2b-legal recipients, or the group earlier
       -- instructions of this resolution bound (CR 608.2c).
       named slot = Set.toList (Map.findWithDefault Set.empty slot (Binding.objectsBySlot legal (Slots.slotBindings resolving gs)))
       single (oid, pid) = ([oid], pid)
-      -- A group side: nonempty, every member a permanent, all under one
+      -- A group side: nonempty, every member a permanent or spell, all under one
       -- controller.
-      group oids = case traverse permanent oids of
+      group oids = case traverse side oids of
         Just ((oid, pid) : rest) | Foldable.all ((== pid) . snd) rest -> Just (oid : fmap fst rest, pid)
         _ -> Nothing
       twoSides = case sides of
         ControlSides.WithinSlot slot -> case named slot of
-          [one, two] -> (,) <$> fmap single (permanent one) <*> fmap single (permanent two)
+          [one, two] -> (,) <$> fmap single (side one) <*> fmap single (side two)
           _ -> Nothing
         -- CR 113.7's source object, found through the funnel Filter.IsSource
         -- reads it by rather than off Object.source: a permanent that is a COPY
@@ -6918,7 +6916,7 @@ exchangeSides legal resolving controller source sides gs =
         -- 701.12b's "controlled by the same player" says it is.
         ControlSides.WithSource slot ->
           case (Slots.battlefieldMatching legal resolving controller source gs Filter.Type.IsSource, named slot) of
-            ([self], [other]) -> (,) <$> fmap single (permanent self) <*> fmap single (permanentOrSpell other)
+            ([self], [other]) -> (,) <$> fmap single (side self) <*> fmap single (side other)
             _ -> Nothing
         -- Each slot's whole group: Spawnbroker's one target each, Karona, False
         -- God Avatar's two random picks bound by ChoosePermanents, Cultural
