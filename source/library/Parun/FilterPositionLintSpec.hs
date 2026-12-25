@@ -4815,6 +4815,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
         ("Oppressive Rays", 1), -- a printed player ability's own effect (Parun.PlayerEffectSpec)
         ("Observed Stasis", 1), -- the ObjectRef of its removal from combat
         ("Power Artifact", 1), -- Oppressive Rays' wording: a printed player ability's own effect
+        ("Robe of Stars", 1), -- "equipped creature phases out", an Effect.PhaseOut's ObjectRef
         ("Pariah", 1), -- a CR 614.1 replacement row's own Filter (Parun.ReplacementSpec)
         ("Artifact Ward", 1), -- Pariah's wording: a CR 614.1 replacement row's own Filter
         ("Pariah's Shield", 1), -- Pariah's wording on an Equipment (CR 301.5a)
