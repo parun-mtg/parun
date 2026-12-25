@@ -337,6 +337,9 @@ activateAbilityWith refused runSubgame pid srcId ability = Event.announcing . Ev
       printedCost <- case offeredCosts of
         _ : _ : _ -> CandidateCost.cost <$> Game.choose (Prompt.ChooseCost decider pid abilId (fmap Cost.untagged offeredCosts) Seq.empty CostStep.Announcement)
         [only] -> pure only
+        -- Unpayable, so the gate below rejects it. Reading costsFor keeps the
+        -- permanent chosen to unattach; a fence, one being offered only where a
+        -- cost with it is payable.
         [] -> pure (Maybe.fromMaybe (ActivatedAbility.cost ability) (Maybe.listToMaybe costsFor))
       -- CR 601.2b: a choice that defines X is made as X would be announced
       -- rather than as the ability resolves (Caller of the Untamed's ruling of
