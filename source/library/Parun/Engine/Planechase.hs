@@ -69,7 +69,6 @@ import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkAway as PlaneswalkAway
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlaneswalkedFrom as PlaneswalkedFrom
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRelation as PlayerRelation
@@ -354,7 +353,7 @@ encounterAll marker pid cards walked away = do
 -- planeswalks" watches, as one event with the card it turned face up.
 planeswalked :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
 planeswalked pid oid away =
-  Event.simultaneouslyPure (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Planeswalk pid)) . turnedUp pid oid away)
+  Event.simultaneouslyPure (Event.recordAct PlayerAction.Planeswalk pid . turnedUp pid oid away)
 
 -- CR 701.31d: a card this player turned face up off their planar deck.
 turnedUp :: PlayerId.PlayerId -> ObjectId.ObjectId -> Set.Set ObjectId.ObjectId -> GameState.GameState -> GameState.GameState

@@ -19,6 +19,7 @@ import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BecameTarget as BecameTarget
 import qualified Parun.Types.BecameUnattached as BecameUnattached
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
 import qualified Parun.Types.CoinFlipped as CoinFlipped
@@ -631,7 +632,7 @@ data GameEvent
     -- reveal it made: CR 701.44a's explore, where the library had a card.
     PermanentActed (PermanentActed.PermanentActed (Maybe Revealed.Revealed) (Maybe Mana.Mana) [PlayerId.PlayerId] (Maybe AbilityName.AbilityName) ObjectId.ObjectId)
   | -- | CR 603.2: a player performed a Parun.Types.PlayerAction.
-    PlayerActed (PlayerActed.PlayerActed PlayerId.PlayerId)
+    PlayerActed (PlayerActed.PlayerActed (Maybe Cause.Cause) PlayerId.PlayerId)
   | -- | CR 603.2: a player performed a Parun.Types.PlayerAction for a number,
     -- which Parun.Types.TriggerCondition's PlayerActs matches as that action.
     CountedAct CountedAct.CountedAct

@@ -2521,7 +2521,7 @@ namesRecipients watched =
    in (Foldable.any isPlayer recipients, not (Foldable.all isPlayer recipients))
 
 -- CR 609.1: the spell or ability whose effect made this
--- event, on the four events that record one. Every other event records no
+-- event, on the five events that record one. Every other event records no
 -- cause, so a CausedBy condition never matches it: a card whose condition
 -- reads a cause off another event would add its field here.
 causeOf :: GameEvent.GameEvent -> Maybe Cause.Cause
@@ -2530,4 +2530,5 @@ causeOf event = case event of
   GameEvent.Discarded discarded -> Discarded.causedBy discarded
   GameEvent.LifeGained change -> LifeChange.causedBy change
   GameEvent.LifeLost change -> LifeChange.causedBy change
+  GameEvent.PlayerActed acted -> PlayerActed.causedBy acted
   _ -> Nothing

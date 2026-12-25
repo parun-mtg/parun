@@ -19,13 +19,13 @@ spec s = Spec.describe s "Parun.Codec.PlayerActsTrigger" $ do
     CommonSpec.assertCodec
       s
       PlayerActsTrigger.codec
-      (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You) TriggerFrequency.EveryTime)
+      (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Scry PlayerRelation.You ()) TriggerFrequency.EveryTime)
       " {\"action\":\"Scry\",\"player\":\"You\"} "
   -- Whispering Snitch: the first time each turn.
   Spec.it s "round-trips FirstTimeEachTurn" $
     CommonSpec.assertCodec
       s
       PlayerActsTrigger.codec
-      (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Surveil PlayerRelation.You) TriggerFrequency.FirstTimeEachTurn)
+      (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Surveil PlayerRelation.You ()) TriggerFrequency.FirstTimeEachTurn)
       " {\"action\":\"Surveil\",\"player\":\"You\",\"frequency\":\"FirstTimeEachTurn\"} "
   Spec.it s "has a schema" $ CommonSpec.assertHasSchema s PlayerActsTrigger.codec

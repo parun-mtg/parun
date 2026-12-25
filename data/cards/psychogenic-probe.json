@@ -12,10 +12,16 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "PlayerActs",
+            "type": "CausedBy",
             "value": {
-              "action": "Shuffle",
-              "player": "AnyPlayer"
+              "condition": {
+                "type": "PlayerActs",
+                "value": {
+                  "action": "Shuffle",
+                  "player": "AnyPlayer"
+                }
+              },
+              "controller": "AnyPlayer"
             }
           },
           "modal": {

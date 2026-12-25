@@ -40,6 +40,7 @@ import qualified Parun.Codec.TriggerCondition as TriggerCondition.Codec
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Children as Children
+import qualified Parun.Engine.Event.Binding as Event.Binding
 import qualified Parun.Engine.Filter as Filter
 import qualified Parun.Engine.Keyword as Keyword.Engine
 import qualified Parun.Engine.Mint as Mint
@@ -258,6 +259,9 @@ import qualified Parun.Types.PayObligation as PayObligation
 import qualified Parun.Types.PayerGrouping as PayerGrouping
 import qualified Parun.Types.PerCreature as PerCreature
 import qualified Parun.Types.PermanentIsDealtDamage as PermanentIsDealtDamage
+import qualified Parun.Types.PlayerActed as PlayerActed
+import qualified Parun.Types.PlayerAction as PlayerAction
+import qualified Parun.Types.PlayerActsTrigger as PlayerActsTrigger
 import qualified Parun.Types.PlayerCounterKind as PlayerCounterKind
 import qualified Parun.Types.PlayerEffect as PlayerEffect
 import qualified Parun.Types.PlayerId as PlayerId
@@ -3099,7 +3103,8 @@ timesPaidOffends surveyed =
 -- And a CausedBy around a state trigger, at any depth: it narrows an event to
 -- one an effect caused (CR 609.1), and a CR 603.8 state has no event. Unprinted, so
 -- Parun.Engine.Event.Binding.stateBindingSlots reads `became` off a bare StateIs
--- alone.
+-- alone. Nor one narrowed to the causer's controller over a condition that names
+-- no player (CausedBy.toController), which nothing could satisfy.
 anyOfOffends :: TriggerCondition.TriggerCondition -> Bool
 anyOfOffends condition =
   let inside c = case c of
@@ -3110,7 +3115,7 @@ anyOfOffends condition =
         TriggerCondition.AnyOf conditions -> Foldable.any inside conditions || Foldable.any anyOfOffends conditions
         TriggerCondition.CausedBy narrowed -> case CausedBy.condition narrowed of
           TriggerCondition.StateIs _ -> True
-          wrapped -> anyOfOffends wrapped
+          wrapped -> (CausedBy.toController narrowed && Set.notMember Binding.triggerPlayer (Event.Binding.eventBindingSlots wrapped)) || anyOfOffends wrapped
         _ -> False
 
 -- | A position lint's accepting side: each author's atoms, as many as named,
@@ -3263,7 +3268,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
   -- pool with no AnyOf at all would pass this without examining anything.
   -- The pool's AnyOf cards -- Balemurk Leech, Bartered Cow and their like -- are
   -- all ACCEPTED here.
-  Spec.it s "CR 603.2 no AnyOf mixes in a state trigger or nests another AnyOf, and no CausedBy wraps a state trigger" $ do
+  Spec.it s "CR 603.2 no AnyOf mixes in a state trigger or nests another AnyOf, and no CausedBy wraps a state trigger or asks after a player its condition lacks" $ do
     ps <- S.allPrintings s corpus
     let conditions c = fmap TriggeredAbility.condition (Face.triggeredAbilities c)
         isAnyOf c = case c of TriggerCondition.AnyOf _ -> True; _ -> False
@@ -3291,7 +3296,7 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     Spec.assertBool s (leavesHostOffends (aura Pool.Permanents)) "the same trigger on an Aura that enchants a permanent offends"
   -- The REJECTING direction, against hand-built offenders rather than card files,
   -- as the repeated-face-name lint above does it.
-  Spec.it s "the lint itself catches a state trigger and a nested AnyOf inside an AnyOf, and a state trigger inside a CausedBy" $ do
+  Spec.it s "the lint itself catches a state trigger and a nested AnyOf inside an AnyOf, and a state trigger or a missing player inside a CausedBy" $ do
     let never = Condition.Type.Compares (Compares.MkCompares (Quantity.Type.Literal 0) Comparison.Exactly (Quantity.Type.Literal 1))
         fine = TriggerCondition.AnyOf [TriggerCondition.Enters EntersTrigger.defaultValue, TriggerCondition.RoomFullyUnlocked PlayerRelation.You]
     Spec.assertBool s (not (anyOfOffends fine)) "the control: two event triggers side by side are fine"
@@ -3304,7 +3309,11 @@ filterPositionLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
     -- card in the pool is written, and this lint must not reject those.
     Spec.assertBool s (not (anyOfOffends (TriggerCondition.StateIs (StateTrigger.ofSelf never)))) "a bare state trigger is left alone"
     -- CR 609.1: no event, so no cause, for a CR 603.8 state.
-    let causedBy c = TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = c}
+    let causing toController c = TriggerCondition.CausedBy CausedBy.MkCausedBy {CausedBy.controller = PlayerRelation.AnyPlayer, CausedBy.toController = toController, CausedBy.sourceKeyword = Nothing, CausedBy.sourceKind = Nothing, CausedBy.sourceFilter = Nothing, CausedBy.condition = c}
+        causedBy = causing False
+        shuffles = TriggerCondition.PlayerActs (PlayerActsTrigger.MkPlayerActsTrigger (PlayerActed.MkPlayerActed PlayerAction.Shuffle PlayerRelation.AnyPlayer ()) TriggerFrequency.EveryTime)
+    Spec.assertBool s (not (anyOfOffends (causing True shuffles))) "the control: an act names its player"
+    Spec.assertBool s (anyOfOffends (causing True (TriggerCondition.RoomFullyUnlocked PlayerRelation.You))) "a condition naming no player is rejected under toController"
     Spec.assertBool s (not (anyOfOffends (causedBy (TriggerCondition.Enters EntersTrigger.defaultValue)))) "the control: a CausedBy around an event trigger is fine"
     Spec.assertBool s (anyOfOffends (causedBy (TriggerCondition.StateIs (StateTrigger.ofSelf never)))) "a CausedBy around a state trigger is rejected"
     Spec.assertBool s (anyOfOffends (TriggerCondition.AnyOf [TriggerCondition.Enters EntersTrigger.defaultValue, causedBy (TriggerCondition.StateIs (StateTrigger.ofSelf never))])) "and so is one inside an AnyOf"

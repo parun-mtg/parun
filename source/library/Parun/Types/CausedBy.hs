@@ -17,6 +17,9 @@ import qualified Parun.Types.StackObjectKind as StackObjectKind
 -- Parun.Types.TriggerCondition can hold one without a module cycle.
 data CausedBy condition = MkCausedBy
   { controller :: PlayerRelation.PlayerRelation,
+    -- | CR 603.2: True narrows to an event whose player ("that player") is that
+    -- controller -- Widespread Panic's "causes its controller to shuffle".
+    toController :: Bool,
     -- | CR 702.72c: Just narrows further, to an ability of the BEARER that a
     -- keyword of this family represents -- Mistbind Clique's "championed with
     -- this creature". Nothing admits any spell or ability.

@@ -92,7 +92,6 @@ import qualified Parun.Types.PermanentActed as PermanentActed
 import qualified Parun.Types.PermanentAction as PermanentAction
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerId as PlayerId
 import qualified Parun.Types.PlayerRef as PlayerRef
@@ -636,8 +635,9 @@ tempt pid = do
   -- counts and what a "Whenever the Ring tempts you" ability triggers on.
   State.modify'
     ( \g ->
-        Event.recordEvent
-          (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.TemptedByRing pid))
+        Event.recordAct
+          PlayerAction.TemptedByRing
+          pid
           g
             { GameState.players =
                 Map.adjust (\p -> p {Player.ringTemptations = Player.ringTemptations p + 1}) pid (GameState.players g)

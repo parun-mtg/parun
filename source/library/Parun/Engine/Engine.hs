@@ -154,7 +154,6 @@ import qualified Parun.Types.PendingTrigger as PendingTrigger
 import qualified Parun.Types.Phase as Phase
 import qualified Parun.Types.PhaseSelector as PhaseSelector
 import qualified Parun.Types.Player as Player
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1324,7 +1323,7 @@ placeBorne srcId pending = do
         State.modify' (Event.recordEvent (GameEvent.FacedDilemma (FacedDilemma.MkFacedDilemma controller abilId)))
       -- CR 700.2b: drawn at random, whether or not one selection alone was legal.
       Monad.when (Modal.drawsModes selection) $
-        State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.ChooseModeAtRandom controller)))
+        State.modify' (Event.recordAct PlayerAction.ChooseModeAtRandom controller)
       -- Remembered as chosen, before targets: a mode chosen for an instance
       -- that never resolves still counts (Demonic Pact's rulings), which
       -- data/scenarios' demonic-pact-counts-a-mode-chosen-for-a-countered-trigger

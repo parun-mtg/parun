@@ -164,7 +164,6 @@ import qualified Parun.Types.PermissionVerb as PermissionVerb
 import qualified Parun.Types.PlanarDieFace as PlanarDieFace
 import qualified Parun.Types.PlanarDieRolled as PlanarDieRolled
 import qualified Parun.Types.PlanarRollCause as PlanarRollCause
-import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
 import qualified Parun.Types.PlayerControl as PlayerControl
 import qualified Parun.Types.PlayerId as PlayerId
@@ -1448,7 +1447,8 @@ proposeDice runSubgame controller sides named ignore perDie = do
   pure $ case settled of
     Left land -> flip fmap land . LandedThrow.finishing $ \flipped -> do
       let events = fmap snd flipped
-      Foldable.for_ (events <> Foldable.toList (Event.flipAct events)) (State.modify' . Event.recordEvent)
+      flipping <- State.gets (\gs -> Event.flipAct gs events)
+      Foldable.for_ (events <> Foldable.toList flipping) (State.modify' . Event.recordEvent)
       pure (fmap fst flipped, fmap (const (controller, [])) flipped, [])
     Right roll ->
       -- A roll standing for Pokey's flip throws with no modifier of the
@@ -1469,7 +1469,7 @@ throwRecorded runSubgame roll = flip fmap (throwSettled runSubgame roll (pure 0)
   Monad.unless (Foldable.null results) $ case Throw.kind roll of
     -- CR 901.9d: a roll of dice, but no number came up for "whenever you roll
     -- a 6" to read.
-    ThrowKind.PlanarDie -> State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice (Throw.thrower roll))))
+    ThrowKind.PlanarDie -> State.modify' (Event.recordAct PlayerAction.RollDice (Throw.thrower roll))
     _ -> Common.recordRoll (Throw.thrower roll) throwers results
   pure results
 
@@ -1894,7 +1894,8 @@ throwSettled runSubgame roll perDie = do
       -- (docs/decisions/which-result-a-rerolls-trigger-reads.md). The scenario
       -- night-shift-of-the-living-dead-triggers-for-a-6-rerolled-away proves
       -- it.
-      recordRerolls pending =
+      recordRerolls pending = do
+        board <- State.get
         let -- A reroll of the planar die is a roll of the planar die too, with no
             -- result of its own: it modifies the roll's, which
             -- Parun.Engine.Planechase.roll records
@@ -1902,7 +1903,7 @@ throwSettled runSubgame roll perDie = do
             rolled by faces =
               if numbered
                 then [Common.rolledDice by faces]
-                else [GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.RollDice by), planarRolled by Nothing]
+                else [Event.actEvent board PlayerAction.RollDice by, planarRolled by Nothing]
             over landed = fmap (\event -> (event, landed))
             settled by face landed = Monad.guard numbered *> [(Common.settledResult RollReading.FinalResult by face, landed)]
             groups seen entries = case entries of
@@ -1931,10 +1932,10 @@ throwSettled runSubgame roll perDie = do
             flips =
               fmap snd . ListUtils.nubOrdOn fst $ do
                 (stamp, _, Left event, landed) <- pending
-                act <- Foldable.toList (Event.flipAct [event])
+                act <- Foldable.toList (Event.flipAct board [event])
                 pure (stamp, (act, landed))
-         in Foldable.for_ (groups Set.empty pending <> flips) $ \(event, landed) ->
-              State.modify' (Event.recordEventOver landed event)
+        Foldable.for_ (groups Set.empty pending <> flips) $ \(event, landed) ->
+          State.modify' (Event.recordEventOver landed event)
       planarRolled by face = GameEvent.PlanarDieRolled (PlanarDieRolled.MkPlanarDieRolled by face PlanarRollCause.Instruction)
       rethrowOne by = fmap (Maybe.fromMaybe (DoneDie (by, 1, [], [])) . Maybe.listToMaybe) (rethrow by Nothing (1 :: Natural.Type.Natural))
       readBack again natural = if Throw.instead again then maybe natural Event.resultOfFace (Event.faceOfResult natural) else natural

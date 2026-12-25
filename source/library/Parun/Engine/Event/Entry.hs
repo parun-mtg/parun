@@ -20,6 +20,7 @@ import qualified Parun.Engine.Battle as Battle
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Card as Card
 import qualified Parun.Engine.Decide as Decide
+import qualified Parun.Engine.Event.Caused as Caused
 import qualified Parun.Engine.Event.Counters as Counters
 import qualified Parun.Engine.Event.Library as Library
 import qualified Parun.Engine.Event.Record as Record
@@ -37,6 +38,7 @@ import qualified Parun.Types.ArrivalEnd as ArrivalEnd
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardType as CardType
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ContinuousEffect as ContinuousEffect
 import qualified Parun.Types.CounterKind as CounterKind
 import qualified Parun.Types.Effect as Effect.Type
@@ -350,7 +352,7 @@ alreadyIn oid obj dest gs =
 -- being revealed and become[s] a new object" -- shown by a live window or by
 -- this turn's log -- so it is re-minted where it now lies, still unlogged.
 -- data/scenarios/zone-change's Threats Undetected scenario is the proof.
-stayPut :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> LibraryPosition.LibraryPosition -> Bool -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
+stayPut :: ObjectId.ObjectId -> Object.Object -> Zone.Zone -> LibraryPosition.LibraryPosition -> Maybe (Maybe Cause.Cause) -> Game.Type.Game (Seq.Seq ObjectId.ObjectId)
 stayPut oid obj requestedDest position shuffling = case Object.zone obj of
   Zone.Library -> do
     let owner = Object.owner obj
@@ -358,10 +360,10 @@ stayPut oid obj requestedDest position shuffling = case Object.zone obj of
     placed <- State.state (Reveal.forgetShown oid)
     -- The answer names the card a caller may log (GameEvent.Milled), so it is
     -- re-minted once shuffled (CR 701.24a).
-    Monad.when shuffling $ do
-      Library.shuffleAroundArrivals owner
+    Foldable.for_ shuffling $ \cause -> do
+      Caused.causedBy cause (Library.shuffleAroundArrivals owner)
       State.modify' (snd . Reveal.remint placed)
-    Monad.when (requestedDest /= Zone.Library && not shuffling) $
+    Monad.when (requestedDest /= Zone.Library && Maybe.isNothing shuffling) $
       State.modify' (Record.noteArrival owner (ArrivalEnd.IntoLibrary position) (Seq.singleton placed))
     pure (Seq.singleton placed)
   _ -> pure Seq.empty

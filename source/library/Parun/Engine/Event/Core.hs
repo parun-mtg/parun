@@ -538,7 +538,8 @@ tap cause tapper oid = do
 -- the destination exile, or Nothing when the move was headed there on its own
 -- instruction. The caller files it once the arriving incarnation has an id.
 --
--- And CR 701.24's shuffle: whether any row that applied carries it. Reported
+-- And CR 701.24's shuffle: whether any row that applied carries it, and as whose
+-- effect (candidateCause; CR 609.1, docs/decisions/which-spell-or-ability-causes-a-gain-or-a-draw-a-replacement-substitutes.md). Reported
 -- rather than performed, because a card cannot be shuffled INTO a library it is
 -- not in yet -- the move happens after this returns, so changeZoneAttaching is
 -- the earliest moment the action is well defined. The reveal is not reported
@@ -548,7 +549,7 @@ tap cause tapper oid = do
 --
 -- And CR 122.1's arrival counters (`arrivingAfter`), reported for the shuffle's
 -- reason: the object they go on is minted by the move.
-resolveZoneChange :: Maybe GameState.GameState -> Maybe DiscardCause.DiscardCause -> LibraryPosition.LibraryPosition -> Bool -> ZoneChange.ZoneChange -> Game.Type.Game (Maybe ZoneChange.ZoneChange, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, LibraryPosition.LibraryPosition)
+resolveZoneChange :: Maybe GameState.GameState -> Maybe DiscardCause.DiscardCause -> LibraryPosition.LibraryPosition -> Bool -> ZoneChange.ZoneChange -> Game.Type.Game (Maybe ZoneChange.ZoneChange, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, LibraryPosition.LibraryPosition)
 resolveZoneChange asOf discarded requestedPosition resolving zc = do
   (outcome, _, _, exiledBy, shuffling, arriving, splitEarly, _) <- applyReplacementsFully Settle.none asOf Set.empty Map.empty Set.empty (ProposedEvent.WouldChangeZone zc discarded requestedPosition resolving)
   -- CR 401.2's end as the loop left it: a redirect into a library may state one.
@@ -739,13 +740,13 @@ applyReplacementsIn settle asOf batch spent event = do
 -- and carried in per event: it caps what a countdown covers here, and a share of 0
 -- keeps its row out of CR 616.1's offer entirely. Empty for every caller but
 -- the batch, which is every caller but resolveDamage.
-applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
-applyReplacementsFully settle asOf batch allowances spent = loop settle asOf batch Nothing allowances spent mempty Nothing False [] Map.empty
+applyReplacementsFully :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyReplacementsFully settle asOf batch allowances spent = loop settle asOf batch Nothing allowances spent mempty Nothing Nothing [] Map.empty
 
 -- The last accumulator is the component split: CR 903.9c's, taken when the
 -- owner accepted CR 903.9b's offer for a melded or merged commander inside the
 -- loop (`offerCommandZoneFirst`), and CR 731.3e's (`chooseAndApply`).
-loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+loop :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 loop settle asOf batch diverting allowances applied0 prevented exiledBy shuffling arriving split event = do
   gs <- State.get
   let -- CR 614.4 / 614.12: an entry's rows are read off the live board, which
@@ -829,7 +830,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               continue (redirected, shuffles) = case redirected of
                 Just (ProposedEvent.WouldChangeZone zc _ _ _)
                   | ZoneChange.to zc == Zone.Battlefield -> loop settle asOf batch Nothing allowances applied prevented exiledBy shuffling arriving split event
-                _ -> pure (redirected, [], prevented, exiledBy, shuffling || shuffles, arriving, split, applied)
+                _ -> pure (redirected, [], prevented, exiledBy, Foldable.asum [shuffling, shuffles], arriving, split, applied)
           if Foldable.null bucket || Foldable.null redirects || not (Foldable.all ((== ReplacementBucket.Other) . Replacement.bucketOf) redirects)
             then continue =<< divertEntry gathered batch from oid
             else do
@@ -837,7 +838,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
               case picked of
                 Just candidate
                   | isRedirect candidate -> do
-                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered batch Nothing Map.empty Set.empty mempty Nothing False [] Map.empty candidate (Mint.enteringFrom from oid)
+                      (redirected, _, _, _, shuffles, _, _, _) <- applyChosen Settle.none gathered batch Nothing Map.empty Set.empty mempty Nothing Nothing [] Map.empty candidate (Mint.enteringFrom from oid)
                       continue (redirected, shuffles)
                   | otherwise -> applyPicked settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
                 -- Unreachable: the offer is non-empty, so `choose` picks.
@@ -853,7 +854,7 @@ loop settle asOf batch diverting allowances applied0 prevented exiledBy shufflin
 -- The CR 616.1 choice among the card-borne candidates of one bucket, and its
 -- application. Split out of `loop` so `offerCommandZoneFirst` can stand in front
 -- of it.
-chooseAndApply :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+chooseAndApply :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> [ReplacementCandidate.ReplacementCandidate] -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event bucket = do
   picked <- Replacement.choose gs event (Step.inCreationOrder gs event bucket)
   case picked of
@@ -866,13 +867,13 @@ chooseAndApply settle asOf batch diverting allowances applied prevented exiledBy
 
 -- The application of the candidate CR 616.1 picked, once its share of a
 -- spanning ceiling's surplus is settled (Replacement.claimSurplus).
-applyPicked :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyPicked :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyPicked settle asOf batch diverting allowances0 applied prevented exiledBy shuffling arriving split gs event candidate = do
   allowances <- Replacement.claimSurplus prevented allowances0 candidate event
   applyClaimed settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
 
 -- `applyPicked`'s application, by the shape of what the candidate covers.
-applyClaimed :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyClaimed :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> GameState.GameState -> ProposedEvent.ProposedEvent -> ReplacementCandidate.ReplacementCandidate -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyClaimed settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split gs event candidate
   -- CR 614.9 over a countdown (CR 615.7's shape, which that rule states
   -- only for preventions; Harm's Way's rulings supply the redirect's):
@@ -951,7 +952,7 @@ applyClaimed settle asOf batch diverting allowances applied prevented exiledBy s
 -- One iteration of `loop`: apply the chosen candidate to the event and continue
 -- with what comes back. Split out so the partial-cover branch above and the
 -- ordinary one apply a candidate the same way.
-applyChosen :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
+applyChosen :: Settle.Settle -> Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Maybe Zone.Zone -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId)
 applyChosen settle asOf batch diverting allowances applied prevented exiledBy shuffling arriving split candidate event = do
   stepped <- stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event
   case stepped of
@@ -961,7 +962,7 @@ applyChosen settle asOf batch diverting allowances applied prevented exiledBy sh
 -- The application itself, short of continuing the loop: Left for an outcome that
 -- ends this thread, Right for the rewritten event and the accumulators the loop
 -- continues it with.
-stepChosen :: Settle.Settle -> Set.Set ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Bool -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Either (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId) (Set.Set CandidateId.CandidateId, Replacement.Tally, Maybe ObjectId.ObjectId, Bool, Counters.Arriving, ProposedEvent.ProposedEvent))
+stepChosen :: Settle.Settle -> Set.Set ObjectId.ObjectId -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> Maybe ObjectId.ObjectId -> Maybe (Maybe Cause.Cause) -> Counters.Arriving -> CommandZone.ComponentSplit -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Game.Type.Game (Either (Maybe ProposedEvent.ProposedEvent, [Either Replacement.DamageThread Replacement.DamageThread], Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, CommandZone.ComponentSplit, Set.Set CandidateId.CandidateId) (Set.Set CandidateId.CandidateId, Replacement.Tally, Maybe ObjectId.ObjectId, Maybe (Maybe Cause.Cause), Counters.Arriving, ProposedEvent.ProposedEvent))
 stepChosen settle batch applied prevented exiledBy shuffling arriving split candidate event = do
   gs <- State.get
   -- CR 615.12: the chosen effect is a prevention effect and this damage
@@ -1028,7 +1029,7 @@ stepChosen settle batch applied prevented exiledBy shuffling arriving split cand
     Just rewritten
       | Just moved <- Damage.movedDamage event rewritten ->
           Left (Nothing, [Left (moved, applied1)], prevented1, exiledBy, shuffling, arriving, split, applied1)
-    Just rewritten -> Right (applied1, prevented1, Step.exiledByAfter candidate event rewritten exiledBy, shuffling || Step.shufflesAfter candidate, Step.arrivingAfter gs candidate event rewritten arriving, rewritten)
+    Just rewritten -> Right (applied1, prevented1, Step.exiledByAfter candidate event rewritten exiledBy, Foldable.asum [shuffling, Caused.candidateCause candidate <$ Monad.guard (Step.shufflesAfter candidate)], Step.arrivingAfter gs candidate event rewritten arriving, rewritten)
 
 -- CR 614.6: apply one chosen effect. Nothing means the event does not happen.
 --
@@ -4441,7 +4442,7 @@ runEntry settle seat diverting origin given oid = do
   outcome <-
     if barredBefore
       then pure Nothing
-      else (\(settled, _, _, _, shuffles, _, _, _) -> fmap (\event -> (event, shuffles)) settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing False [] Map.empty (ProposedEvent.WouldEnter oid)
+      else (\(settled, _, _, _, shuffles, _, _, _) -> fmap (\event -> (event, shuffles)) settled) <$> loop settle Nothing batch diverting Map.empty Set.empty mempty Nothing Nothing [] Map.empty (ProposedEvent.WouldEnter oid)
   barredAfter <- case outcome of
     Just (ProposedEvent.WouldChangeZone {}, _) -> pure False
     Just _ -> barred
@@ -4755,7 +4756,8 @@ proposeFlips settle pid calls stated = do
         land <- Flip.flipSettled (Settle.reflipWindow settle) pid stated (fmap snd flips)
         pure . pure . flip fmap land . LandedThrow.finishing $ \faces -> do
           let flipped = fmap (\(_, _, event) -> event) (Foldable.concat faces)
-          Foldable.for_ (flipped <> Foldable.toList (Flip.flipAct flipped)) (State.modify' . Record.recordEvent)
+          flipping <- State.gets (\gs -> Flip.flipAct gs flipped)
+          Foldable.for_ (flipped <> Foldable.toList flipping) (State.modify' . Record.recordEvent)
           pure (zip (fmap fst flips) (fmap read_ faces))
   pure (coins <> fmap (\(place, land) -> fmap (LandedThrow.finishing (\results -> pure [(place, (Flip.faceOfRoll results, False))])) land) rolls)
 
@@ -5154,7 +5156,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
     -- data/scenarios/ante's "already in the graveyard" scenario the proof, and
     -- data/scenarios/leaves-trigger's "a card moved from a library into a
     -- library" the library's.
-    Just obj | Entry.alreadyIn oid obj requestedDest gs -> Entry.stayPut oid obj requestedDest requestedPosition False
+    Just obj | Entry.alreadyIn oid obj requestedDest gs -> Entry.stayPut oid obj requestedDest requestedPosition Nothing
     -- CR 101.2 / 701.13a: an effect says the spell or ability exiling this
     -- can't cause it (The Master, Multiplied). Asked of the destination the
     -- instruction names, so a move a replacement redirects into exile still
@@ -6133,7 +6135,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               -- CR 401.4 / 404.3, as for `dest` below.
               Foldable.for_ (Map.keys splitGroups) $ \(zone, at) -> do
                 let into = fmap (\(_, _, splitId) -> splitId) (filter (\(zone', at', _) -> (zone' == zone) && (at' == at)) (Foldable.toList splitIds))
-                Monad.when (zone == Zone.Library && not shuffling) (State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary at) (Seq.fromList into)))
+                Monad.when (zone == Zone.Library && Maybe.isNothing shuffling) (State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary at) (Seq.fromList into)))
                 Monad.when (zone == Zone.Graveyard) (State.modify' (Record.noteArrival pid ArrivalEnd.OntoGraveyard (Seq.fromList into)))
               let trailingIds = trailingIds0 <> fmap (\(_, _, splitId) -> splitId) splitIds
               -- `newId` heads the answer, so a caller that can only act on one
@@ -6194,14 +6196,14 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
               --
               -- CR 701.24g: around the cards this scope already put at an end of
               -- that library (shuffleAroundArrivals).
-              Monad.when shuffling (Library.shuffleAroundArrivals pid)
+              Foldable.for_ shuffling (\cause -> Caused.causedBy cause (Library.shuffleAroundArrivals pid))
               -- CR 401.4: a redirect INTO a library at a stated end, for the
               -- scope's owner to arrange (arrangeArrivals). A move headed for
               -- a library already had its order settled by its instruction
               -- (Parun.Engine.Resolve.Common.settleArrivals), and a shuffle
               -- leaves no position to arrange. CR 404.3: every move into a
               -- graveyard, whatever sent it there.
-              Monad.when (dest == Zone.Library && requestedDest /= Zone.Library && not shuffling) $
+              Monad.when (dest == Zone.Library && requestedDest /= Zone.Library && Maybe.isNothing shuffling) $
                 State.modify' (Record.noteArrival pid (ArrivalEnd.IntoLibrary position) (newId <| trailingIds0))
               Monad.when (dest == Zone.Graveyard) $
                 State.modify' (Record.noteArrival pid ArrivalEnd.OntoGraveyard (newId <| trailingIds0))
@@ -6309,7 +6311,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                       Just (EntryRefusal.Diverted zone end shuffles) -> do
                         State.modify' (Carry.unenter unentered oid newId)
                         landed <- changeZoneWithCause settle discarded Nothing Nothing asOf batch oid zone end Nothing TapState.Untapped Map.empty Nothing Nothing Facing.FaceUp False False CarryOver.NotCarried resolving Seq.empty
-                        Monad.when shuffles (Library.shuffleForEntry pid)
+                        Foldable.for_ shuffles (\cause -> Caused.causedBy cause (Library.shuffleForEntry pid))
                         pure landed
                     -- CR 614.6 / 608.2f: a card an entry sent elsewhere was where
                     -- it was until then. One that stayed put is no new object.
@@ -6529,7 +6531,7 @@ changeZoneWithCause settle discarded tappedIf seat asOf batch oid requestedDest 
                   -- CR 701.24a: the redirect's shuffle came before the Moved
                   -- event named the arrivals, so the ones it showed are
                   -- re-minted now, where the shuffle left them.
-                  Monad.when shuffling (State.modify' (Reveal.forgetAllShown arrivals))
+                  Monad.when (Maybe.isJust shuffling) (State.modify' (Reveal.forgetAllShown arrivals))
                   pure arrivals
 
 -- CR 701.3b and CR 701.3c: store the attachment, restamp, and record it -- and
@@ -6762,9 +6764,9 @@ removing removal oid move = do
 -- applied, so the redirect's filter reads the object as it will exist on the
 -- battlefield (CR 614.12), a copy and its entry controller included. `batch` is
 -- runEntry's and `sources` the board `loop` gathers the entry's rows from, the
--- subject's own among them (Replacement.matchesPrinted). The Bool is CR
--- 701.24's shuffle, as resolveZoneChange reports it.
-divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Bool)
+-- subject's own among them (Replacement.matchesPrinted). The second is
+-- CR 701.24's shuffle, as resolveZoneChange reports it.
+divertEntry :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Zone.Zone -> ObjectId.ObjectId -> Game.Type.Game (Maybe ProposedEvent.ProposedEvent, Maybe (Maybe Cause.Cause))
 divertEntry sources batch from oid = do
   (redirected, _, _, _, shuffles, _, _, _) <- applyReplacementsFully Settle.none sources batch Map.empty Set.empty (Mint.enteringFrom from oid)
   pure (redirected, shuffles)

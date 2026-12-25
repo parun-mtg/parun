@@ -443,7 +443,7 @@ runPendingShuffles = do
   pending <- State.gets (Scratch.pendingShuffles . GameState.scratch)
   Monad.unless (open || Seq.null pending) $ do
     State.modify' (\gs -> gs {GameState.scratch = (GameState.scratch gs) {Scratch.pendingShuffles = Seq.empty}})
-    Foldable.for_ (ListUtils.nubOrd (Foldable.toList pending)) (Event.shuffleLibraryExcept Set.empty)
+    Foldable.for_ (ListUtils.nubOrdOn snd (Foldable.toList pending)) (\(cause, pid) -> Event.causedBy cause (Event.shuffleLibrary pid))
 
 -- `bound` without the objects in `gone`, the tokens an action minted that did
 -- not enter (Event.enteringAtOnce). A binding left naming nothing is dropped,
@@ -982,7 +982,7 @@ carriedOut effects before after =
       recorded p = Foldable.any (p . LoggedEvent.event) (Seq.drop (Seq.length (logged before)) (logged after))
       every p = not (Foldable.null effects) && Foldable.all p effects
       isShuffle event = case event of
-        GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle _) -> True
+        GameEvent.PlayerActed PlayerActed.MkPlayerActed {PlayerActed.action = PlayerAction.Shuffle} -> True
         _ -> False
       isPlay event = case event of
         GameEvent.SpellCast {} -> True
@@ -5375,7 +5375,7 @@ proliferateOnce source controller = do
           (filter (\pid -> Set.member pid pickedPlayers) players)
   -- "Whenever you proliferate" fires even when nothing was chosen (Tekuthal,
   -- Inquiry Dominus's ruling), so the event is recorded outside the guard.
-  State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Proliferate controller)))
+  State.modify' (Event.recordAct PlayerAction.Proliferate controller)
   pure given
 
 -- CR 122.1: the kinds of counter on a permanent, and on a player, in `gs`.
@@ -6570,7 +6570,7 @@ clash resolving source controller named = do
       Foldable.for_ clashers $ \pid -> do
         let wonIt = wonBy pid
         State.modify' (Event.recordEvent (GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Clash pid (if wonIt then 1 else 0) Nothing)))
-        Monad.when wonIt (State.modify' (Event.recordEvent (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.WinClash pid))))
+        Monad.when wonIt (State.modify' (Event.recordAct PlayerAction.WinClash pid))
       pure (if wonBy controller then 1 else 0, opponents)
 
 -- CR 701.44a: one permanent's explore.

@@ -5585,10 +5585,10 @@ countedActions = Set.fromList [PlayerAction.Clash, PlayerAction.Discover, Player
 -- | CR 603.2: the Parun.Types.PlayerAction an event records, and who did it --
 -- GameEvent.PlayerActed's own, and a GameEvent.CountedAct's, which carries a
 -- count beside the act.
-actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed PlayerId.PlayerId)
+actOf :: GameEvent.GameEvent -> Maybe (PlayerActed.PlayerActed () PlayerId.PlayerId)
 actOf event = case event of
-  GameEvent.PlayerActed acted -> Just acted
-  GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted}
+  GameEvent.PlayerActed acted -> Just acted {PlayerActed.causedBy = ()}
+  GameEvent.CountedAct counted -> Just PlayerActed.MkPlayerActed {PlayerActed.action = CountedAct.action counted, PlayerActed.player = CountedAct.player counted, PlayerActed.causedBy = ()}
   _ -> Nothing
 
 -- | CR 603.2: the Parun.Types.PermanentAction an event records, and which

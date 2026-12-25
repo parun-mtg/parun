@@ -20,6 +20,8 @@ codec condition =
   Fields.object $
     CausedBy.MkCausedBy
       <$> Fields.required "controller" PlayerRelation.codec CausedBy.controller
+      -- Defaulted: only "causes its controller to" asks it.
+      <*> Fields.defaulted "toController" False Common.boolean CausedBy.toController
       -- Defaulted: only "championed" narrows by the ability, only "a white instant
       -- or sorcery spell" by kind and source.
       <*> Fields.defaulted "sourceKeyword" Nothing (Common.maybe KeywordFamily.codec) CausedBy.sourceKeyword

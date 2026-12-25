@@ -53,7 +53,7 @@ import qualified Parun.Types.StoredEffects as StoredEffects
 -- source's damage to one recipient across the batch (Replacement.Tally).
 applyReplacementsReporting :: Maybe GameState.GameState -> Set.Set ObjectId.ObjectId -> Replacement.Allowances -> Set.Set CandidateId.CandidateId -> Replacement.Tally -> ProposedEvent.ProposedEvent -> Game.Type.Game ([Replacement.DamageThread], [Replacement.DamageThread], Replacement.Tally)
 applyReplacementsReporting asOf batch allowances spent earlier event = do
-  (outcome, residue, prevented, _, _, _, _, applied) <- Core.loop Settle.none asOf batch Nothing allowances spent earlier Nothing False [] Map.empty event
+  (outcome, residue, prevented, _, _, _, _, applied) <- Core.loop Settle.none asOf batch Nothing allowances spent earlier Nothing Nothing [] Map.empty event
   let (added, dealt) = Either.partitionEithers residue
   pure (fmap (\de -> (de, applied)) (Maybe.maybeToList (outcome >>= Replacement.asDamageEvent)) <> dealt, added, prevented)
 

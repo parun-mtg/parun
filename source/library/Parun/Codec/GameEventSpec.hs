@@ -43,6 +43,7 @@ import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.CandidateId as CandidateId
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CastOrigin as CastOrigin
+import qualified Parun.Types.Cause as Cause
 import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.ClassLevel as ClassLevel
 import qualified Parun.Types.ClassLevelChange as ClassLevelChange
@@ -699,14 +700,19 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
       GameEvent.codec
       (GameEvent.Milled (Milled.MkMilled (PlayerId.MkPlayerId 1) (Seq.fromList [ObjectId.MkObjectId 3, ObjectId.MkObjectId 4])))
       " {\"type\":\"Milled\",\"value\":{\"player\":1,\"cards\":[3,4]}} "
-  -- CR 603.2. The action and the acting player, and nothing else: each action's
-  -- own rule names the player and no object.
+  -- CR 603.2 / 609.1. The action, the acting player and what caused the act.
   Spec.it s "PlayerActed" $
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.CompleteDungeon (PlayerId.MkPlayerId 5)))
+      (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.CompleteDungeon (PlayerId.MkPlayerId 5) Nothing))
       " {\"type\":\"PlayerActed\",\"value\":{\"action\":\"CompleteDungeon\",\"player\":5}} "
+  Spec.it s "PlayerActed under a cause" $
+    CommonSpec.assertCodec
+      s
+      GameEvent.codec
+      (GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Shuffle (PlayerId.MkPlayerId 5) (Just (Cause.MkCause (PlayerId.MkPlayerId 1) (ObjectId.MkObjectId 7) Nothing Nothing))))
+      " {\"type\":\"PlayerActed\",\"value\":{\"action\":\"Shuffle\",\"player\":5,\"causedBy\":{\"controller\":1,\"source\":7}}} "
   -- CR 103.5 / 103.5c.
   Spec.it s "MulliganDeclared" $
     CommonSpec.assertCodec

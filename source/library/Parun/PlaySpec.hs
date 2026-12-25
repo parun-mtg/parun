@@ -214,7 +214,7 @@ spec s registry = Spec.describe s "Play" $ do
 
   Spec.it s "an entry told to its own seat names it you, in the second person" $ do
     gs <- started s registry
-    let acted action pid = GameEvent.PlayerActed (PlayerActed.MkPlayerActed action pid)
+    let acted action pid = GameEvent.PlayerActed (PlayerActed.MkPlayerActed action pid Nothing)
         poison putter pid n = GameEvent.PlayerCountersPut (PlayerCountersPlaced.MkPlayerCountersPlaced putter pid PlayerCounterKind.Poison 0 n)
         look oid name = GameEvent.Looked (Looked.MkLooked S.alice (ObjectId.MkObjectId oid) S.emptyCharacteristics {ProjectedCharacteristics.names = Set.singleton (CardName.MkCardName (Text.pack name))} (Set.singleton S.alice))
         logged =
@@ -317,7 +317,7 @@ spec s registry = Spec.describe s "Play" $ do
     gs <- started s registry
     let logged =
           [ GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.Scry S.alice 2 Nothing),
-            GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Surveil S.bob),
+            GameEvent.PlayerActed (PlayerActed.MkPlayerActed PlayerAction.Surveil S.bob Nothing),
             GameEvent.CountedAct (CountedAct.MkCountedAct PlayerAction.RollDice S.alice 4 (Just 4)),
             GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.result = 4, DieResult.reading = RollReading.FinalResult},
             GameEvent.DieResultSettled DieResult.MkDieResult {DieResult.roller = S.alice, DieResult.result = 4, DieResult.reading = RollReading.NaturalResult}
