@@ -114,6 +114,17 @@
     },
     {
       "do": {
+        "OrderTriggers": [
+          "$lucy",
+          "$lucy"
+        ]
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
         "ChooseTargets": {
           "player": [
             "$carol"
