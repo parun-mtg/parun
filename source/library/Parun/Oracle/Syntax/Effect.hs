@@ -43,6 +43,7 @@ import qualified Parun.Oracle.Target as Target
 import qualified Parun.Types.Amass as Amass
 import qualified Parun.Types.AmassKind as AmassKind
 import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChooseBetween as ChooseBetween
@@ -543,7 +544,7 @@ special =
           Grammar.exactly "venture into the dungeon" (Effect.Venture Nothing),
           Grammar.exactly "open an Attraction" Effect.OpenAttraction,
           Grammar.exactly "roll to visit your Attractions" Effect.RollToVisit,
-          numbered "bolster" Effect.Bolster (\e -> case e of Effect.Bolster n -> Just n; _ -> Nothing),
+          numbered "bolster" (\n -> Effect.Bolster (Bolster.MkBolster n Nothing)) (\e -> case e of Effect.Bolster (Bolster.MkBolster n Nothing) -> Just n; _ -> Nothing),
           numbered "adapt" Effect.Adapt (\e -> case e of Effect.Adapt n -> Just n; _ -> Nothing),
           -- CR 701.66a, CR 701.41a: each announces targets its words leave unsaid.
           Grammar.embed

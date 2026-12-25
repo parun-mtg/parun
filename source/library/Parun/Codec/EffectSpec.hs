@@ -43,6 +43,7 @@ import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.CardType as CardType
@@ -2876,15 +2877,23 @@ spec s = Spec.describe s "Parun.Codec.Effect" $ do
       fromJson
       Effect.ExileThisSpell
       " {\"type\":\"ExileThisSpell\"} "
-  -- CR 701.39a: the count alone, because rule 701.39a fixes the chooser, the kind
-  -- of counter and the candidate pool, leaving an author only N to write.
+  -- CR 701.39a: rule 701.39a fixes the chooser, the kind of counter and the
+  -- candidate pool, leaving an author N and a name for the creature chosen.
   Spec.it s "Bolster" $
     CommonSpec.assertJsonCodec
       s
       toJson
       fromJson
-      (Effect.Bolster (Quantity.Literal 3))
-      " {\"type\":\"Bolster\",\"value\":{\"type\":\"Literal\",\"value\":3}} "
+      (Effect.Bolster (Bolster.MkBolster (Quantity.Literal 3) Nothing))
+      " {\"type\":\"Bolster\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":3}}} "
+  -- Optimus Prime, Autobot Leader's "the chosen creature".
+  Spec.it s "Bolster, binding the chosen creature" $
+    CommonSpec.assertJsonCodec
+      s
+      toJson
+      fromJson
+      (Effect.Bolster (Bolster.MkBolster (Quantity.Literal 2) (Just (SlotName.MkSlotName (Text.pack "chosen")))))
+      " {\"type\":\"Bolster\",\"value\":{\"quantity\":{\"type\":\"Literal\",\"value\":2},\"slot\":\"chosen\"}} "
   -- CR 701.46a: the count alone; the adapter is the source, by the rule.
   Spec.it s "Adapt" $
     CommonSpec.assertJsonCodec

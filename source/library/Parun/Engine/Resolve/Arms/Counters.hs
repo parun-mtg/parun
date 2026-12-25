@@ -91,6 +91,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
@@ -1489,8 +1490,8 @@ anotherOrRemoveOne source controller gs candidates = do
 -- Toughness is the PROJECTED value (CR 613.1g's layer 7); a creature the
 -- projection gives no toughness is dropped rather than sorted as zero, and the
 -- pool is swept before the counters land (CR 608.2h).
-bolster :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Quantity.Type.Quantity -> Game.Type.Game ()
-bolster resolving source controller legal quantity = do
+bolster :: ObjectId.ObjectId -> ObjectId.ObjectId -> PlayerId.PlayerId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> Bolster.Bolster -> Game.Type.Game ()
+bolster resolving source controller legal (Bolster.MkBolster quantity mSlot) = do
   gs <- State.get
   let viewOf = Slots.effectViewOf resolving source legal gs
       context = Slots.effectContext gs resolving controller source legal (Slots.slotBindings resolving gs)
@@ -1514,6 +1515,9 @@ bolster resolving source controller legal quantity = do
         -- replacements get their opportunity.
         Monad.when (n > 0) . Monad.void $
           Event.putCounters (CounterCause.ByEffect controller) bolstered CounterKind.PlusOnePlusOne (Integer.toNaturalSaturating n)
+        -- Bound off the CHOICE and not off the counters, blight's reason: a
+        -- creature whose counters a replacement kept off was chosen all the same.
+        Common.bindObjects resolving mSlot [bolstered]
 
 -- CR 701.46a: "adapt N" -- the source, a permanent with no +1/+1 counters on
 -- it, gets N of them; CR 609.4's "as though it had no +1/+1 counters on it"

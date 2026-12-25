@@ -153,6 +153,7 @@ import qualified Parun.Types.BlockCount as BlockCount
 import qualified Parun.Types.BlockPermission as BlockPermission
 import qualified Parun.Types.BlockRequirement as BlockRequirement
 import qualified Parun.Types.BlockTrigger as BlockTrigger
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CantAttackPlayer as CantAttackPlayer
 import qualified Parun.Types.CantBeBlockedBy as CantBeBlockedBy
 import qualified Parun.Types.CantBlockCreatures as CantBlockCreatures
@@ -6416,7 +6417,7 @@ effectFilters effect = case effect of
   Effect.ExileThisSpell -> []
   -- Only the count's Filters: rule 701.39a describes the candidate pool, so no
   -- Filter on the card names it.
-  Effect.Bolster quantity -> frame Unframed (quantityFilters quantity)
+  Effect.Bolster (Bolster.MkBolster quantity _) -> frame Unframed (quantityFilters quantity)
   Effect.Adapt quantity -> frame Unframed (quantityFilters quantity)
   -- Only the count's Filters: rule 701.47a describes the candidate pool, so no
   -- Filter on the card names it.

@@ -100,6 +100,7 @@ import qualified Parun.Types.AttachAll as AttachAll
 import qualified Parun.Types.AttackTrigger as AttackTrigger
 import qualified Parun.Types.Batching as Batching
 import qualified Parun.Types.BindAmount as BindAmount
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.BoundMeasure as BoundMeasure
 import qualified Parun.Types.BoundReading as BoundReading
 import qualified Parun.Types.Card as Card.Type
@@ -2572,13 +2573,14 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           Mint.oneModeTargeting (Map.singleton slot targetSlot) (Seq.fromList readers)
         modeWith targetSlot reader = modeReading targetSlot [reader]
         two = TargetSlot.upTo 2 Pool.Creatures Nothing
+        bolster quantity = Effect.Bolster (Bolster.MkBolster quantity Nothing)
         -- A NUMBER reading the same name: Quantity.InSlot asks for the slot's
         -- amount (Parun.Engine.Binding.amountOf), never for an object.
-        amountReader = Effect.Bolster (Quantity.Type.InSlot slot)
+        amountReader = bolster (Quantity.Type.InSlot slot)
         -- ONE number reading the same name both ways: the sum of that amount and
         -- an inner number aimed at the object the slot names.
         bothReader =
-          Effect.Bolster
+          bolster
             ( Quantity.Type.Arithmetic
                 ( Arithmetic.Plus
                     ( Plus.MkPlus

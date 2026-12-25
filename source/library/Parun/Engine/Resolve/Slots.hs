@@ -76,6 +76,7 @@ import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Blight as Blight.Type
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.Card as Card.Type
 import qualified Parun.Types.CardAbilities as CardAbilities
 import qualified Parun.Types.CardGuess as CardGuess
@@ -1417,7 +1418,8 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- target and so nothing was announced (CR 601.2c).
   Effect.FromOutsideTheGame _ -> Map.empty
   Effect.ExileThisSpell -> Map.empty
-  Effect.Bolster quantity -> quantitySlots quantity
+  -- The count only: the slot is a DEFINITION, Amass's reason below.
+  Effect.Bolster (Bolster.MkBolster quantity _) -> quantitySlots quantity
   Effect.Adapt quantity -> quantitySlots quantity
   -- The COUNT only: the amass slot is a DEFINITION, not a read, Create's reason.
   Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> quantitySlots quantity
@@ -2516,7 +2518,7 @@ ownSlotsAreExhaustive effect = case effect of
   Effect.ChooseQuality _ -> True
   Effect.FromOutsideTheGame _ -> True
   Effect.ExileThisSpell -> True
-  Effect.Bolster quantity -> Quantity.slotsAreExhaustive quantity
+  Effect.Bolster (Bolster.MkBolster quantity _) -> Quantity.slotsAreExhaustive quantity
   Effect.Adapt quantity -> Quantity.slotsAreExhaustive quantity
   Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> Quantity.slotsAreExhaustive quantity
   Effect.Blight (Blight.Type.MkBlight _ quantity _) -> Quantity.slotsAreExhaustive quantity
@@ -2853,7 +2855,7 @@ hasRead wanted =
         Effect.ChooseQuality _ -> False
         Effect.FromOutsideTheGame _ -> False
         Effect.ExileThisSpell -> False
-        Effect.Bolster quantity -> Quantity.hasRead wanted quantity
+        Effect.Bolster (Bolster.MkBolster quantity _) -> Quantity.hasRead wanted quantity
         Effect.Adapt quantity -> Quantity.hasRead wanted quantity
         Effect.Amass (Amass.Type.MkAmass _ quantity _ _) -> Quantity.hasRead wanted quantity
         Effect.Blight (Blight.Type.MkBlight _ quantity _) -> Quantity.hasRead wanted quantity
@@ -3195,7 +3197,8 @@ boundSlots effect = case effect of
   Effect.ChooseQuality _ -> Set.empty
   Effect.FromOutsideTheGame _ -> Set.empty
   Effect.ExileThisSpell -> Set.empty
-  Effect.Bolster _ -> Set.empty
+  -- CR 701.39a's creature, the one the bolstering player chose.
+  Effect.Bolster (Bolster.MkBolster _ mSlot) -> foldMap Set.singleton mSlot
   Effect.Adapt _ -> Set.empty
   -- CR 701.47c's "the amassed Army": the creature the amasser chose.
   Effect.Amass (Amass.Type.MkAmass _ _ _ mSlot) -> foldMap Set.singleton mSlot

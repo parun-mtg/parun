@@ -20,6 +20,7 @@ import qualified Parun.Types.BindLeaders as BindLeaders
 import qualified Parun.Types.BindObjects as BindObjects
 import qualified Parun.Types.BindPlayers as BindPlayers
 import qualified Parun.Types.Blight as Blight
+import qualified Parun.Types.Bolster as Bolster
 import qualified Parun.Types.CastOffer as CastOffer
 import qualified Parun.Types.ChangeTargets as ChangeTargets
 import qualified Parun.Types.ChangeText as ChangeText
@@ -789,7 +790,7 @@ data Effect card ability
   | -- | CR 701.39a: "bolster N" -- choose a creature the resolving controller
     -- controls with the least toughness, or tied for least, then put that many
     -- +1\/+1 counters on it. Choose, not target.
-    Bolster Quantity.Quantity
+    Bolster Bolster.Bolster
   | -- | CR 701.46a: "adapt N" -- the effect's source, if it is a permanent with
     -- no +1\/+1 counters on it, gets N of them (Sauroform Hybrid).
     Adapt Quantity.Quantity

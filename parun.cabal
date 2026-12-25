@@ -406,6 +406,7 @@ library
     Parun.Codec.BlockTriggerSpec
     Parun.Codec.Board
     Parun.Codec.BoardSpec
+    Parun.Codec.Bolster
     Parun.Codec.BoundMeasure
     Parun.Codec.BoundMeasureSpec
     Parun.Codec.BoundReading
@@ -3142,6 +3143,7 @@ library
     Parun.Types.BlockStatus
     Parun.Types.BlockTrigger
     Parun.Types.Board
+    Parun.Types.Bolster
     Parun.Types.Bookkeeping
     Parun.Types.BoundMeasure
     Parun.Types.BoundReading
