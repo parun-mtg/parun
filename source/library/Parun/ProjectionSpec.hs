@@ -9,7 +9,7 @@
 -- proven independently of any card wiring; the card-level proofs live alongside.
 -- Also Parun.Engine.Subtype: the CR 205.3i land-type and CR 205.3m creature-type
 -- classifications the layer-4 LandSubtype, CreatureSubtype and
--- AddEveryCreatureSubtype arms fold with, the correlatedCardTypes map
+-- AddEverySubtype arms fold with, the correlatedCardTypes map
 -- (CR 205.1a) the LoseEverySubtype arm folds with, and the untagged Subtype
 -- beside them.
 module Parun.ProjectionSpec where
@@ -1629,8 +1629,8 @@ spec s registry = Spec.describe s "Parun.Engine.Projection" $ do
   -- applySubtypeDefining for any live id in any zone -- so the graveyard leg
   -- below is the one that answers the rule. viewOfCard is built from a face
   -- rather than folded through CR 613 and so applies the ability itself, devoid's
-  -- posture at CR 702.114a; it has no engine caller, so its leg here is about
-  -- that builder rather than about a route a card can reach.
+  -- posture at CR 702.114a; coax-from-the-blind-eternities-fetches-mistform-ultimus-from-outside-the-game
+  -- is its gameplay proof, for a static ability in place of the keyword.
   Spec.it s "CR 702.73a a changeling is every creature type OFF the battlefield too" $ do
     changeling <- S.printingOf s registry "Woodland Changeling"
     let view = Projection.viewOfCard (S.combinedFace changeling)

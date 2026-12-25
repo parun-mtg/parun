@@ -5405,10 +5405,12 @@ damageDealtToPlayerThisTurn kind by gs pid =
     )
 
 -- CR 120.1 / 608.2i: how much damage was dealt to, or by, this OBJECT this
--- turn -- wasDealtDamage's twin over CR 120.1's other three recipients,
--- summing amounts where that one asks a yes or no. Burning-Eye Zubera's "if 4
--- or more damage was dealt to it this turn" reads DealtTo and Chandra, Fire of
--- Kaladesh's "if Chandra has dealt 3 or more damage this turn" DealtBy, through
+-- turn, keyed by the event's other side: each source, or each recipient by
+-- Recipient.referent, so one permanent hit under two CR 115.4 tags is one key.
+-- wasDealtDamage's twin over CR 120.1's other three recipients, summing amounts
+-- where that one asks a yes or no. Burning-Eye Zubera's "if 4 or more damage was
+-- dealt to it this turn" reads DealtTo and Chandra, Fire of Kaladesh's "if
+-- Chandra has dealt 3 or more damage this turn" DealtBy, through
 -- Parun.Engine.Quantity's DamageDealtThisTurn arm.
 --
 -- The LOG and not Object.damage, which is the marks CR 120.3e leaves rather than
@@ -5419,15 +5421,18 @@ damageDealtToPlayerThisTurn kind by gs pid =
 -- from. Its extent already IS the turn: Parun.Engine.Engine.beginTurnOf clears it
 -- at the handoff and nothing else does. `admits` keeps only the events whose
 -- source passes the caller's ObjectDamage.by.
-damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Natural.Type.Natural
+damageDealtThisTurn :: DamageDirection.DamageDirection -> (DamageEvent.DamageEvent -> Bool) -> GameState.GameState -> ObjectId.ObjectId -> Map.Map Recipient.Recipient Natural.Type.Natural
 damageDealtThisTurn direction admits gs oid =
-  let endOf recipient ev = case direction of
-        DamageDirection.DealtTo -> Recipient.objectOf recipient
-        DamageDirection.DealtBy -> Just (DamageEvent.source ev)
-   in Foldable.sum
+  let source ev = Recipient.ToObject (DamageEvent.source ev)
+      ends recipient ev = case direction of
+        DamageDirection.DealtTo -> (Recipient.referent recipient, source ev)
+        DamageDirection.DealtBy -> (source ev, Recipient.referent recipient)
+   in Map.fromListWith
+        (+)
         ( Maybe.mapMaybe
             ( \logged -> case (damageDealt (LoggedEvent.event logged), LoggedEvent.event logged) of
-                (Just (recipient, amount), GameEvent.DamageDealt ev) | endOf recipient ev == Just oid && admits ev -> Just amount
+                (Just (recipient, amount), GameEvent.DamageDealt ev)
+                  | (this, other) <- ends recipient ev, this == Recipient.ToObject oid, admits ev -> Just (other, amount)
                 _ -> Nothing
             )
             (Foldable.toList (Turn.eventsThisTurn gs))

@@ -125,7 +125,7 @@ codec abilityCodec =
           Arm.payload "LandSubtype" subtype (uncurry Modification.LandSubtype) (\x -> case x of Modification.LandSubtype mode y -> Just (mode, y); _ -> Nothing),
           Arm.payload "ChosenSubtype" chosenSubtype (\(ordinal, mode, y) -> Modification.ChosenSubtype ordinal mode y) (\x -> case x of Modification.ChosenSubtype ordinal mode y -> Just (ordinal, mode, y); _ -> Nothing),
           Arm.payload "CreatureSubtype" subtype (uncurry Modification.CreatureSubtype) (\x -> case x of Modification.CreatureSubtype mode y -> Just (mode, y); _ -> Nothing),
-          Arm.nullary "AddEveryCreatureSubtype" Modification.AddEveryCreatureSubtype,
+          Arm.payload "AddEverySubtype" SubtypeFamily.codec Modification.AddEverySubtype (\x -> case x of Modification.AddEverySubtype y -> Just y; _ -> Nothing),
           Arm.payload "LoseEverySubtype" CardType.codec Modification.LoseEverySubtype (\x -> case x of Modification.LoseEverySubtype y -> Just y; _ -> Nothing),
           Arm.payload "SetCreatureSubtypesOfLastCardExiledWith" (Filter.codec Keyword.codec) Modification.SetCreatureSubtypesOfLastCardExiledWith (\x -> case x of Modification.SetCreatureSubtypesOfLastCardExiledWith y -> Just y; _ -> Nothing),
           Arm.payload "Subtype" subtype (uncurry Modification.Subtype) (\x -> case x of Modification.Subtype mode y -> Just (mode, y); _ -> Nothing),
@@ -180,7 +180,7 @@ tagOf x = case x of
   Modification.LandSubtype {} -> "LandSubtype"
   Modification.ChosenSubtype {} -> "ChosenSubtype"
   Modification.CreatureSubtype {} -> "CreatureSubtype"
-  Modification.AddEveryCreatureSubtype {} -> "AddEveryCreatureSubtype"
+  Modification.AddEverySubtype {} -> "AddEverySubtype"
   Modification.LoseEverySubtype {} -> "LoseEverySubtype"
   Modification.SetCreatureSubtypesOfLastCardExiledWith {} -> "SetCreatureSubtypesOfLastCardExiledWith"
   Modification.Subtype {} -> "Subtype"

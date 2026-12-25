@@ -177,6 +177,7 @@ exist and on an entry the index misses.
 - [Whether a departed meld card is still one you own and control](whether-a-departed-meld-card-is-still-one-you-own-and-control.md)
 - [A guess at a secret number offers only the numbers it could be](a-guess-at-a-secret-number-offers-only-the-numbers-it-could-be.md)
 - [Whether an attach to the host it is already on can be chosen](whether-an-attach-to-the-host-it-is-already-on-can-be-chosen.md)
+- [Maddening Hex moves off the player it now enchants](maddening-hex-moves-off-the-player-it-now-enchants.md)
 - [Whether destroying all of only indestructible permanents can be chosen](whether-destroying-all-of-only-indestructible-permanents-can-be-chosen.md)
 - [What a mandatory blight puts its counters on when no creature can take them](what-a-mandatory-blight-puts-its-counters-on-when-no-creature-can-take-them.md)
 - [Whose mana value Runadi's X reads](whose-mana-value-runadis-x-reads.md)
@@ -411,3 +412,4 @@ exist and on an entry the index misses.
 - [Whether Soulflayer keeps the keywords of a card that has left exile](whether-soulflayer-keeps-the-keywords-of-a-card-that-has-left-exile.md)
 - [Whether a copy of a spell has the cards exiled to pay for it](whether-a-copy-of-a-spell-has-the-cards-exiled-to-pay-for-it.md)
 - [A creature you had already goaded is still goaded this way](a-creature-you-had-already-goaded-is-still-goaded-this-way.md)
+- [Whether one source's damage to one recipient adds up over the turn](whether-one-sources-damage-to-one-recipient-adds-up-over-the-turn.md)

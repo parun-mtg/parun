@@ -294,27 +294,18 @@ data Modification ability
     -- type. A card setting two (Otherworldly Escort's "It's a Spirit Detective")
     -- lists a Replace, then an InAddition, in one effect.
     CreatureSubtype ChangeMode.ChangeMode Subtype.Subtype
-  | -- | layer 4, CR 205.1b add over the WHOLE of CR 205.3m: this object gains
-    -- every creature type. "Gains all creature types" (Wings of Velis Vel) and
-    -- "is every creature type" (Maskwood Nexus) are the two printed wordings.
-    --
-    -- NULLARY, where CreatureSubtype above carries one type: rule 205.3m's
-    -- list is the payload, it grows with every set, and no card enumerates it.
-    -- A card that could would be authoring the rulebook.
-    --
-    -- An ADD, so the object keeps its other families (a Vehicle stays a Vehicle)
-    -- and its own creature types. That is CR 702.73a's changeling stated as an
-    -- ordinary timestamped effect -- which is exactly what the keyword becomes
-    -- when anything GRANTS it, a static ability or a resolution alike (CR 604.3a
-    -- denies the granted instance CDA status), so
-    -- Parun.Engine.Projection.grantedDefiningParts mints this arm.
-    AddEveryCreatureSubtype
+  | -- | layer 4, CR 205.1b: this object gains every subtype of the family, as
+    -- the CR lists it: every creature type (Maskwood Nexus), land type (Omo,
+    -- Queen of Vesuva) or nonbasic land type (Planar Nexus). A changeling
+    -- GRANTED (CR 604.3a) becomes this in
+    -- Parun.Engine.Projection.grantedDefiningParts.
+    AddEverySubtype SubtypeFamily.SubtypeFamily
   | -- | layer 4, CR 613.1d / CR 205.1a: this object loses every subtype that
     -- corresponds to the card type (CR 205.3d): "loses all creature types"
     -- (Nameless Inversion), "lose all land types" (Alpine Moon).
     --
-    -- A CARD TYPE and not a list, for AddEveryCreatureSubtype's reason: the
-    -- family's list is the payload and no card enumerates it.
+    -- A CARD TYPE and not a list, for AddEverySubtype's reason: the
+    -- family's list grows with the CR and no card enumerates it.
     --
     -- A REMOVAL rather than a CreatureSubtype Replace over an empty set, which is
     -- LoseAllAbilities' shape: CR 205.1a's last sentence -- "removing an
