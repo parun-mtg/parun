@@ -32,9 +32,9 @@ import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility.Type
 import qualified Parun.Types.Object as Object
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.PermanentCandidate as PermanentCandidate
 import qualified Parun.Types.PrintingId as PrintingId
 import qualified Parun.Types.ProposedEvent as ProposedEvent
-import qualified Parun.Types.ReplacementBucket as ReplacementBucket
 import qualified Parun.Types.ReplacementCandidate as ReplacementCandidate
 import qualified Parun.Types.ReplacementEffect as ReplacementEffect
 import qualified Parun.Types.ReplacementOrigin as ReplacementOrigin
@@ -310,26 +310,38 @@ applyInertly candidate rewrite event = do
 spentWith :: ReplacementCandidate.ReplacementCandidate -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
 spentWith candidate = Set.insert (ReplacementCandidate.identity candidate)
 
--- CR 614.5 across a copy made as an object enters. An entering object's own
--- "enter as a copy" row is an ability it no longer has once it applies, so a
--- copied one of equal value is another effect with its own opportunity (CR
--- 707.5): The Mimeoplasm copying a The Mimeoplasm, a Clone an uncopied Clone.
--- CandidateId names a row by its value, so that row is left unspent, `before`
--- and `after` being the boards around its application.
+-- CR 614.5 across a copy made as an object enters or is turned face up. The
+-- abilities it brings are new effects, each with its own opportunity (CR 707.5,
+-- 708.11), even one equal by value to a row of the object's own that already
+-- applied or was declined: The Mimeoplasm copying a The Mimeoplasm, a Clone an
+-- uncopied Clone. CandidateId names a row by its value, so a copy leaves the
+-- object's own rows unspent, whosever row made it, `before` and `after` being
+-- the boards around its application.
 --
--- Only where applying it changed the copy or what is in exile: a copy of the
--- same thing over again leaves the same offer as before, and spending it there
--- is what ends an answerer that always picks the same object.
+-- The object's own row counts only where applying it changed the copy or what is
+-- in exile: a copy of the same thing over again leaves the same offer as before,
+-- and spending it there is what ends an answerer that always picks the same
+-- object. Another object's row is spent as it applies, so it needs no such
+-- bound.
 --
 -- The scenarios copy/cr-607-5-the-mimeoplasm-entering-as-another-copies-again-from-new-exiles
--- and copy/cr-614-5-a-clone-copying-an-uncopied-clone-may-copy-again prove it.
+-- and copy/cr-614-5-a-* prove it.
 spentUnlessCopied :: GameState.GameState -> GameState.GameState -> ReplacementCandidate.ReplacementCandidate -> ProposedEvent.ProposedEvent -> Set.Set CandidateId.CandidateId -> Set.Set CandidateId.CandidateId
-spentUnlessCopied before after candidate event =
-  let stampIn gs oid = Game.lookupObject oid gs >>= Game.copyStampOf
-   in case event of
-        ProposedEvent.WouldEnter oid
-          | ReplacementCandidate.source candidate == oid,
-            Replacement.bucketOfEffect (ReplacementCandidate.effect candidate) == ReplacementBucket.CopyOnEntry,
-            stampIn before oid /= stampIn after oid || GameState.exile before /= GameState.exile after ->
-              id
-        _ -> spentWith candidate
+spentUnlessCopied before after candidate event applied =
+  let -- The stored copies included, a copy with a duration being one.
+      copyOn gs oid = Game.lookupLayerOne oid gs >>= Game.copyStampOf
+      copied oid
+        | not (Replacement.copiesSubject (ReplacementCandidate.effect candidate)) = False
+        | ReplacementCandidate.source candidate == oid = copyOn before oid /= copyOn after oid || GameState.exile before /= GameState.exile after
+        | otherwise = Maybe.isJust (copyOn after oid)
+      ownRow oid identity = case identity of
+        CandidateId.OfPermanent row -> PermanentCandidate.source row == oid
+        CandidateId.OfFloating _ -> False
+      subject = case event of
+        ProposedEvent.WouldEnter oid -> Just oid
+        ProposedEvent.WouldTurnFaceUp oid _ -> Just oid
+        _ -> Nothing
+      spent = spentWith candidate applied
+   in case subject of
+        Just oid | copied oid -> Set.filter (not . ownRow oid) spent
+        _ -> spent

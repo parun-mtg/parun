@@ -17,16 +17,20 @@ import qualified Data.Text as Text
 import qualified GHC.Stack as Stack
 import qualified Parun.Engine.Binding as Binding
 import qualified Parun.Engine.Engine as Engine
+import qualified Parun.Engine.Projection as Projection
+import qualified Parun.Engine.Stack as Stack
 import qualified Parun.Play.Tactics as Tactics
 import qualified Parun.Registry as Registry
 import qualified Parun.SearchSpec as SearchSpec
 import qualified Parun.Spec as Spec
 import qualified Parun.Support as S
 import qualified Parun.Types.Asked as Asked
+import qualified Parun.Types.CardName as CardName
 import qualified Parun.Types.Decider as Decider
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.Label as Label
 import qualified Parun.Types.ObjectId as ObjectId
+import qualified Parun.Types.ProjectedCharacteristics as PC
 import qualified Parun.Types.Prompt as Prompt
 import qualified Parun.Types.Recipient as Recipient
 import qualified Parun.Types.Seat as Seat
@@ -102,6 +106,30 @@ spec s registry =
       Spec.assertEqWith s "the Craw Wurm on top, with lands to spare" (scrying flooded) (Just (splitAt 1 (snd flooded)))
       (gs, mine, _) <- facing s registry ["Craw Wurm", "Grizzly Bears", "Air Elemental"] [] (20, 20)
       Spec.assertEqWith s "the Bears" (Tactics.cheapest 1 mine gs) (Set.singleton (mine !! 1))
+
+    Spec.it s "CR 707.5 an entering copy settles where a Mirror Image and a Mocking Doppelganger offer each other, and takes a Hill Giant past them" $ do
+      let table =
+            [ ("a Doppelganger", [], "Mocking Doppelganger"),
+              ("the Hill Giant", ["Hill Giant"], "Hill Giant")
+            ]
+      Foldable.for_ table $ \(what, others, expected) -> do
+        let islands = fmap S.cardSetup (replicate 3 "Island")
+            alice = (S.battlefield S.alice (islands <> fmap S.cardSetup ["Glorious Anthem", "Mocking Doppelganger"])) {Seat.hand = Seq.fromList [S.cardSetup "Mirror Image"]}
+            bob = S.battlefield S.bob (fmap S.cardSetup (["Glorious Anthem", "Mirror Image"] <> others))
+        gs <- Staged.state <$> S.buildBoardOrFail s registry (S.board (alice :| [bob]) S.alice S.precombatMain)
+        image <- maybe (Spec.assertFailure s "no Mirror Image") pure (Maybe.listToMaybe (SearchSpec.handIds gs S.alice))
+        let -- Declines from the tenth question on, so an endless answerer fails.
+            answering :: Asked.Asked GameState.GameState r -> State.State Int r
+            answering asked = case Asked.prompt asked of
+              Prompt.ChooseCopyTarget {} -> do
+                asks <- State.get
+                State.put (asks + 1)
+                pure (if asks >= 10 then Nothing else Maybe.fromMaybe Nothing (Tactics.judged asked))
+              prompt -> pure (S.identityAnswer prompt)
+            ((_, after), count) = State.runState (Engine.runGameAsked answering gs (S.cast S.alice image >> Stack.resolveTop)) 0
+            entered = Set.toList (Set.difference (GameState.battlefield after) (GameState.battlefield gs))
+        Spec.assertEqWith s (what <> ", asked") count 2
+        Spec.assertEqWith s what (fmap (\oid -> PC.names (Projection.project oid after)) entered) [Set.singleton (CardName.MkCardName (Text.pack expected))]
 
 -- | Alice's declare attackers step, each side's creatures settled and at this
 -- much life: the game, her creatures and Bob's.
