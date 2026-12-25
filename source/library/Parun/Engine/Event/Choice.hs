@@ -36,6 +36,7 @@ import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChoiceOrdinal as ChoiceOrdinal.Type
 import qualified Parun.Types.ChooseBetween as ChooseBetween
+import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Color as Color
@@ -64,15 +65,18 @@ import qualified Parun.Types.SubtypeChoice as SubtypeChoice
 -- relation, made by the object's controller other than the earlier ordinals'
 -- (Sower of Discord's ruling, 2018-07-13: two different players) and written to
 -- ObjectChoices.players at the ordinal, replacing it and every later one, NOT
--- to the copiable snapshot -- see EntryRewrite.ChoosePlayer.
-choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> ChoiceOrdinal.Type.ChoiceOrdinal -> PlayerRelation.PlayerRelation -> ObjectId.ObjectId -> Game.Type.Game ()
-choosePlayerAs candidate ordinal relation oid = do
+-- to the copiable snapshot -- see EntryRewrite.ChoosePlayer. Only a `secret`
+-- choice (Guardian Archon) is logged, through recordSecretChoice: an open one is
+-- there to see on the object.
+choosePlayerAs :: ReplacementCandidate.ReplacementCandidate -> ChoiceOrdinal.Type.ChoiceOrdinal -> PlayerRelation.PlayerRelation -> Bool -> ObjectId.ObjectId -> Game.Type.Game ()
+choosePlayerAs candidate ordinal relation secret oid = do
   gs <- State.get
   let earlier choice = case choice of
         PlayerChoice.ChosenPlayer other -> other < ordinal
         _ -> False
       taken = foldMap (Game.chosenPlayersAmong . Map.filterWithKey (\choice _ -> earlier choice)) (Game.choiceWithLastKnown Chosen.Players (Game.acquisitionOf oid gs) oid gs)
-  picked <- case Projection.controllerOf oid gs of
+      chooser = Projection.controllerOf oid gs
+  picked <- case chooser of
     -- Unreachable, and defensive for ChoiceOf's reason: the object is on the
     -- battlefield (an entering one is materialized before the entry loop
     -- runs) or a face-up scheme, so controllerOf falls back to its owner.
@@ -92,6 +96,9 @@ choosePlayerAs candidate ordinal relation oid = do
         chosen | Map.null chosen -> Nothing
         chosen -> Just chosen
   State.modify' $ \g -> Game.recordChoice Chosen.Players (Game.acquisitionOf oid g) withPick oid g
+  Monad.when secret . Foldable.for_ ((,) <$> chooser <*> picked) $ \(who, pid) -> do
+    acquisition <- State.gets (Game.acquisitionOf oid)
+    recordSecretChoice acquisition (SecretChoice.MkSecretChoice who oid (AnnouncedChoice.MkPlayer pid))
 
 -- CR 614.1c / 607.2d: an "as this enters" (Painter's Servant) or "as this
 -- becomes attached" (Sanctuary Blade) choice, made by a player in `relation`
@@ -309,15 +316,28 @@ askNumber least most except chooser oid =
       let clamped = max least (maybe id min most answer)
       pure (Just (if Set.member clamped except then first else clamped))
 
+-- A Killer Among Us's ruling (2024-02-02): a choice just made in secret, and
+-- already written to its object under `acquisition`, remembers its chooser, the
+-- one player who may reveal it (CostComponent.RevealSecretChoice), and is shown
+-- to them and whoever controls them (CR 724.4) alone.
+recordSecretChoice :: Acquisition.Acquisition -> SecretChoice.SecretChoice -> Game.Type.Game ()
+recordSecretChoice acquisition secret = do
+  let chooser = SecretChoice.player secret
+  State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser chooser . Maybe.fromMaybe Map.empty) (SecretChoice.object secret))
+  recorded <- State.get
+  State.modify' (Record.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly secret (Decide.privyTo chooser recorded))))
+
 -- A Killer Among Us's ruling (2024-02-02): the choice made in secret for `oid`
 -- under `acquisition` and not yet revealed, through its last known information
 -- (CR 608.2h); Nothing where there is none.
 secretChoiceOf :: Acquisition.Acquisition -> ObjectId.ObjectId -> GameState.GameState -> Maybe SecretChoice.SecretChoice
 secretChoiceOf acquisition oid gs = do
-  chooser <- Map.lookup PlayerChoice.SecretChooser =<< Game.choiceWithLastKnown Chosen.Players acquisition oid gs
+  players <- Game.choiceWithLastKnown Chosen.Players acquisition oid gs
+  chooser <- Map.lookup PlayerChoice.SecretChooser players
   let subtype = AnnouncedChoice.MkSubtype . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Subtype acquisition oid gs
       number = AnnouncedChoice.MkNumber . NonEmpty.last <$> Game.choiceWithLastKnown Chosen.Number acquisition oid gs
-  SecretChoice.MkSecretChoice chooser oid <$> Monad.mplus subtype number
+      player = AnnouncedChoice.MkPlayer <$> Game.firstChosenPlayer players
+  SecretChoice.MkSecretChoice chooser oid <$> Foldable.asum [subtype, number, player]
 
 -- The secret choice secretChoiceOf found, shown to every player, and secret no
 -- longer.

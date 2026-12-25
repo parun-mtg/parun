@@ -46,6 +46,7 @@ import qualified Parun.Types.EntryRewrite as EntryRewrite
 import qualified Parun.Types.ExiledPile as ExiledPile
 import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InstructionR as InstructionR
 import qualified Parun.Types.InstructionRewrite as InstructionRewrite
 import qualified Parun.Types.Keyword as Keyword
@@ -283,8 +284,8 @@ spec s =
           CommonSpec.assertCodec
             s
             codec
-            (ReplacementEffect.DieRollR (DieRollR.MkDieRollR (ControllerRelation.Related PlayerRelation.You) DieRollRewrite.ExtraIgnoringLowest))
-            " {\"type\":\"DieRollR\",\"value\":{\"whose\":{\"type\":\"You\"},\"rewrite\":\"ExtraIgnoringLowest\"}} "
+            (ReplacementEffect.DieRollR (DieRollR.MkDieRollR (ControllerRelation.Related PlayerRelation.You) (DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest)))
+            " {\"type\":\"DieRollR\",\"value\":{\"whose\":{\"type\":\"You\"},\"rewrite\":{\"type\":\"ExtraIgnoring\",\"value\":\"Lowest\"}}} "
         -- The Unstable FAQ: Steamflogger Boss, its Filter trimmed to the subtype,
         -- with Leader, Super-Genius's instruction and rewrite.
         Spec.it s "PerformerR" $

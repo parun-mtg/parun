@@ -65,6 +65,7 @@ import qualified Parun.Codec.HostOfBoundSpec
 import qualified Parun.Codec.HybridSpec
 import qualified Parun.Codec.IfTakenSpec
 import qualified Parun.Codec.IgnoredAbilitySpec
+import qualified Parun.Codec.IgnoredRollSpec
 import qualified Parun.Codec.IllegalTargetSpec
 import qualified Parun.Codec.ImpendingSpec
 import qualified Parun.Codec.InZoneSpec
@@ -213,6 +214,7 @@ spec s = do
   Parun.Codec.HopSpec.spec s
   Parun.Codec.HostOfBoundSpec.spec s
   Parun.Codec.HybridSpec.spec s
+  Parun.Codec.IgnoredRollSpec.spec s
   Parun.Codec.IfTakenSpec.spec s
   Parun.Codec.InsteadCostSpec.spec s
   Parun.Codec.IgnoredAbilitySpec.spec s

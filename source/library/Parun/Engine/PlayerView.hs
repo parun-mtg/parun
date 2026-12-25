@@ -379,6 +379,14 @@ objectView viewpoint gs oid = do
       -- secret by a player this viewpoint is not privy to.
       unprivy players = maybe False (\chooser -> not (Visibility.within viewpoint (Decide.privyTo chooser gs))) (Map.lookup PlayerChoice.SecretChooser players)
       secrets = Map.keysSet (Map.filter unprivy (ObjectChoices.players (Object.chosen object)))
+      -- Of a secret choice's players, its chooser is shown and the player
+      -- chosen is not.
+      isChosenPlayer which = case which of
+        PlayerChoice.ChosenPlayer _ -> True
+        PlayerChoice.OtherChosenPlayers _ -> True
+        PlayerChoice.Promised _ _ -> False
+        PlayerChoice.SecretChooser -> False
+        PlayerChoice.Targeted _ _ -> False
       chosen :: Chosen.Chosen a -> Map.Map Acquisition.Acquisition a
       chosen field = if public || seen then Map.withoutKeys (Game.choicesIn field (Object.chosen object)) secrets else Map.empty
       shown = public || (seen && not faceDown)
@@ -476,7 +484,7 @@ objectView viewpoint gs oid = do
               ObjectChoices.subtype = chosen Chosen.Subtype,
               ObjectChoices.cardType = chosen Chosen.CardType,
               ObjectChoices.names = chosen Chosen.Names,
-              ObjectChoices.players = if public || seen then ObjectChoices.players (Object.chosen object) else Map.empty,
+              ObjectChoices.players = if public || seen then Map.mapWithKey (\acquisition -> if Set.member acquisition secrets then Map.filterWithKey (\which _ -> not (isChosenPlayer which)) else id) (ObjectChoices.players (Object.chosen object)) else Map.empty,
               ObjectChoices.number = chosen Chosen.Number,
               ObjectChoices.numberBy = ObjectChoices.numberBy (Object.chosen object),
               ObjectChoices.objects = chosen Chosen.Objects

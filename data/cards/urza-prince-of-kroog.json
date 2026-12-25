@@ -26,8 +26,14 @@
                               "value": {
                                 "type": "Numbers",
                                 "value": {
-                                  "power": 1,
-                                  "toughness": 1
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 1
+                                  }
                                 }
                               }
                             },

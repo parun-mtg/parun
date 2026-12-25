@@ -32,6 +32,6 @@ codec abilityCodec =
       <*> Fields.defaulted "targets" CopyTargets.defaultValue CopyTargets.codec CopyStackObject.targets
       <*> Fields.defaulted "quantity" CopyStackObject.defaultQuantity Quantity.codec CopyStackObject.quantity
       <*> Fields.defaulted "copier" CopyStackObject.defaultCopier PlayerRef.codec CopyStackObject.copier
-      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CopyStackObject.exceptions
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Quantity.codec abilityCodec)) CopyStackObject.exceptions
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CopyStackObject.slot
       <*> Fields.defaulted "carrier" Nothing (Common.maybe ObjectRef.codec) CopyStackObject.carrier

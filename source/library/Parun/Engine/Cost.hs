@@ -11939,8 +11939,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- has already checked, so reaching it means the graveyard or the Food went away
   -- between the check and the payment.
   --
-  -- The forage BINDS NOTHING: rule 701.61a names neither the cards exiled nor the
-  -- Food sacrificed afterwards, so no printing has anything to read.
+  -- The Food is bound for an activation's record alone (Game.activationPaidFor),
+  -- and the cards exiled not at all: no printing names either afterwards.
   CostComponent.Forage foods -> do
     admitted <- State.gets (admitsFood pid oid foods)
     did <- Forage.forage (ManaAbilityPerformer.settle perform) admitted pid oid

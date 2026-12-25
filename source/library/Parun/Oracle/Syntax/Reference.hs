@@ -54,6 +54,37 @@ type Grammar = Grammar.Grammar Scope.Scope
 self :: String
 self = "~"
 
+-- | The word standing, in a quoted ability, for the name of the object granting
+-- it, where 'self' is the object holding it.
+granter :: String
+granter = "^"
+
+-- | The object granting a quoted ability, by name (CR 201.5a).
+granting :: Grammar SlotName.SlotName
+granting =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.starting [granter],
+      Grammar.parse = \s t -> do
+        slot <- foldMap pure (Scope.granter s)
+        Grammar.parse (Grammar.exactly granter slot) s t,
+      Grammar.render = \s slot -> Monad.guard (Scope.granter s == Just slot) *> [(Text.pack granter, s)]
+    }
+
+-- | What an object of such a description is, as far as an ability of its own
+-- cares.
+bearing :: [Noun.Conjunct] -> Scope.Scope -> Scope.Scope
+bearing fs s =
+  let kind f = case f of
+        Filter.HasCardType _ -> [f]
+        Filter.HasSubtype subtype
+          | Maybe.isJust (Subtype.creatureTypeWord subtype) -> [Filter.HasCardType CardType.Creature]
+          | Foldable.elem subtype [Subtype.Plains, Subtype.Island, Subtype.Swamp, Subtype.Mountain, Subtype.Forest] -> [Filter.HasCardType CardType.Land]
+        Filter.And gs -> foldMap kind gs
+        Filter.Or (g : gs) | Foldable.all ((== kind g) . kind) gs -> kind g
+        _ -> []
+      kinds = if Foldable.elem Filter.IsSource fs then Scope.kinds s else Set.fromList (foldMap kind fs)
+   in s {Scope.bearer = kinds}
+
 -- | A slot's words, after which "it" names that slot.
 naming :: Oracle.Filter.Number -> Grammar SlotName.SlotName -> Grammar SlotName.SlotName
 naming number = noting (\slot s -> s {Scope.antecedent = [slot], Scope.called = [], Scope.gathered = Nothing, Scope.plural = number == Oracle.Filter.Plural})
@@ -119,7 +150,7 @@ noting named g =
 
 -- | The source by name.
 source :: Grammar SlotName.SlotName
-source = noting (\slot s -> s {Scope.antecedent = [slot], Scope.gathered = Nothing, Scope.plural = False}) (Grammar.exactly self Target.selfSlot)
+source = noting (\slot s -> bearing [Filter.IsSource] s {Scope.antecedent = [slot], Scope.gathered = Nothing, Scope.plural = False}) (Grammar.choice [Grammar.exactly self Target.selfSlot, granting])
 
 -- | "It", or another word for the object named last (CR 608.2c).
 pronoun :: String -> Grammar SlotName.SlotName
@@ -171,16 +202,17 @@ announced :: Grammar TargetSlot.TargetSlot -> Grammar SlotName.SlotName
 announced g =
   let -- "That player" after "target creature an opponent controls".
       opponents = Filter.HeldBy Holder.Controller (ControllerRelation.Related PlayerRelation.Opponent)
+      held slot = bearing ((Monad.guard (TargetSlot.pool slot == Pool.Creatures) *> [Filter.HasCardType CardType.Creature]) <> foldMap Noun.conjuncts (TargetSlot.filter slot))
       holding name slot = Monad.guard (Foldable.elem opponents (foldMap Noun.conjuncts (TargetSlot.filter slot))) *> Just (PlayerRef.HolderOfBound Holder.Controller Hop.Itself name)
    in Grammar.MkGrammar
         { Grammar.opens = Grammar.opens g,
           Grammar.parse = \s t -> do
             (slot, after, rest) <- Grammar.parse g s t
             (name, names) <- foldMap pure (List.uncons (Scope.supply after))
-            pure (name, after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot}, rest),
+            pure (name, held slot after {Scope.slots = Map.insert name slot (Scope.slots after), Scope.supply = names, Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot}, rest),
           Grammar.render = \s name -> do
             slot <- foldMap pure (Map.lookup name (Scope.slots s))
-            fmap (fmap (\after -> after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
+            fmap (fmap (\after -> held slot after {Scope.targeted = Scope.targeted after <> [name], Scope.whom = holding name slot})) (Grammar.render g s {Scope.slots = Map.delete name (Scope.slots s)} slot)
         }
 
 -- | A target slot of the pool and filter given, with how many it takes before the
@@ -399,12 +431,17 @@ targetDivided total =
       permanents = Grammar.partials [pooled Pool.Creatures creature, pooled Pool.Permanents []] (Noun.phrase Noun.Permanent Oracle.Filter.Plural)
    in naming Oracle.Filter.Plural (announced (divided (Grammar.choice [unrestricted, counted Oracle.Filter.Plural permanents permanents])))
 
+-- | The object a slot holds. What grants an ability is the object it was then, and
+-- no other it has since become (CR 400.7), which a filter asks.
 inSlot :: Grammar SlotName.SlotName -> Grammar ObjectRef.ObjectRef
-inSlot = Grammar.embed ObjectRef.InSlot (\r -> case r of ObjectRef.InSlot s -> Just s; _ -> Nothing)
+inSlot =
+  Grammar.embed
+    (\slot -> if slot == Target.grantingSlot then ObjectRef.EachMatching (Filter.IsBound slot) else ObjectRef.InSlot slot)
+    (\r -> case r of ObjectRef.InSlot slot -> Just slot; ObjectRef.EachMatching (Filter.IsBound slot) -> Just slot; _ -> Nothing)
 
 gathering :: ObjectRef.ObjectRef -> Scope.Scope -> Scope.Scope
 gathering r s = case r of
-  ObjectRef.EachMatching f -> s {Scope.gathered = Just f}
+  ObjectRef.EachMatching f -> bearing (Noun.conjuncts f) s {Scope.gathered = Just f}
   _ -> s
 
 -- | The permanents a description last took in, by the words given.

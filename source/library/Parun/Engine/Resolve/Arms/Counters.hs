@@ -97,7 +97,6 @@ import qualified Parun.Types.ChoiceDistinct as ChoiceDistinct
 import qualified Parun.Types.ChooseCardName as ChooseCardName
 import qualified Parun.Types.ChooseNumber as ChooseNumber
 import qualified Parun.Types.ChooseQuality as ChooseQuality
-import qualified Parun.Types.ChoseSecretly as ChoseSecretly
 import qualified Parun.Types.Chosen as Chosen
 import qualified Parun.Types.ChosenQuality as ChosenQuality
 import qualified Parun.Types.Cloak as Cloak.Type
@@ -160,7 +159,6 @@ import qualified Parun.Types.Planeswalk as Planeswalk
 import qualified Parun.Types.PlaneswalkCause as PlaneswalkCause
 import qualified Parun.Types.PlayerActed as PlayerActed
 import qualified Parun.Types.PlayerAction as PlayerAction
-import qualified Parun.Types.PlayerChoice as PlayerChoice
 import qualified Parun.Types.PlayerCounters as PlayerCounters
 import qualified Parun.Types.PlayerCountersPart as PlayerCountersPart
 import qualified Parun.Types.PlayerId as PlayerId
@@ -610,13 +608,8 @@ chooseQuality resolving source controller legal choice = do
       Foldable.for_ asked $ \chooser -> do
         chosen <- Event.chooseQuality quality chooser (Slots.resolvingAbilityName resolving gs) acquisition source
         Monad.unless (ChooseQuality.secret choice) (Event.announce chooser source chosen)
-        -- A Killer Among Us's ruling: a secret choice remembers its chooser, the one
-        -- player who may reveal it (CostComponent.RevealSecretChoice), and is shown
-        -- to them and whoever controls them (CR 724.4) alone.
-        Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret -> do
-          State.modify' (Game.recordChoice Chosen.Players acquisition (Just . Map.insert PlayerChoice.SecretChooser chooser . Maybe.fromMaybe Map.empty) source)
-          recorded <- State.get
-          State.modify' (Event.recordEvent (GameEvent.ChoseSecretly (ChoseSecretly.MkChoseSecretly (SecretChoice.MkSecretChoice chooser source secret) (Decide.privyTo chooser recorded))))
+        Monad.when (ChooseQuality.secret choice) . Foldable.for_ chosen $ \secret ->
+          Event.recordSecretChoice acquisition (SecretChoice.MkSecretChoice chooser source secret)
 
 -- CR 400.11c: the resolving controller reveals a card they own from outside the
 -- game matching the filter and puts it into their hand -- Burning Wish.

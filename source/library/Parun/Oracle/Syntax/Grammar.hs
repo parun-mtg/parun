@@ -179,6 +179,10 @@ admitting admits g =
 embed :: (Eq b) => (a -> b) -> (b -> Maybe a) -> Grammar s a -> Grammar s b
 embed make match = partial (Just . make) (\b -> Monad.mfilter ((== b) . make) (match b))
 
+-- | A list of one.
+only :: (Eq a) => Grammar s a -> Grammar s [a]
+only = embed pure (\as -> case as of [a] -> Just a; _ -> Nothing)
+
 -- | The words for one value.
 exactly :: (Eq a) => String -> a -> Grammar s a
 exactly literal a = embed (const a) (const (Just ())) (word literal)

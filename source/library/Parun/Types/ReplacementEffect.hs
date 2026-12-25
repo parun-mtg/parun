@@ -201,7 +201,7 @@ data ReplacementEffect card ability effect
     -- Valeyard, Bruvac the Grandiloquent) -- ProposedEvent's WouldPerform.
     InstructionR InstructionR.InstructionR
   | -- | CR 706.1 / 614.1a: "if you would roll one or more dice, instead roll that
-    -- many dice plus one and ignore the lowest roll" (Pixie Guide). Its own arm
+    -- many dice plus one and ignore the lowest roll" (Pixie Guide), planar dice's too (Ichor Elixir). Its own arm
     -- beside InstructionR because rule 706's roll carries two counts, the dice
     -- and the ignored (CR 706.6), where a flip carries one.
     --

@@ -1275,8 +1275,8 @@ apply settle batch applied batchPrevented candidate event =
       --
       -- Written to ObjectChoices.players, NOT to the copiable snapshot -- see
       -- EntryRewrite.ChoosePlayer.
-      EntryRewrite.ChoosePlayer ordinal relation -> do
-        Choice.choosePlayerAs candidate ordinal relation oid
+      EntryRewrite.ChoosePlayer ordinal relation secret -> do
+        Choice.choosePlayerAs candidate ordinal relation secret oid
         pure (Just event)
       -- CR 614.1c with CR 201.4: Null Chamber's as-enters name choices. Unlike
       -- the two arms above, this one has to settle WHO is asked before it can
@@ -3751,19 +3751,20 @@ apply settle batch applied batchPrevented candidate event =
     -- Unreachable: `applies` admits InstructionR only against an instruction.
     (ReplacementEffect.InstructionR {}, _) -> pure (Just event)
     -- CR 706.1 / 614.1a: Pixie Guide's "instead roll that many dice plus one and
-    -- ignore the lowest roll". The event is left STANDING with one more die and
+    -- ignore the lowest roll", and Ichor Elixir's "ignore one" of planar dice.
+    -- The event is left STANDING with one more die and
     -- one more ignore rather than cancelled, the InstructionR arm above for its
     -- reason: CR 616.2's next iteration re-collects against it, so a second such
     -- row adds a second die and a second ignore -- and CR 614.5 is what keeps
     -- THIS row off the modified event it just made.
     --
     -- WHICH roll is ignored is not decided here. The rewrite says how many dice
-    -- the instruction throws and how many of the lowest go, and
+    -- the instruction throws and how many go, and
     -- Resolve.Effect.throwSettled throws them all before Parun.Engine.Dice.ignoreLowest
-    -- takes any -- the order CR 706.6 requires, since the lowest roll is not
-    -- known until every die has come up.
+    -- takes any -- the order CR 706.6 requires, since neither the lowest roll
+    -- nor the one its roller would drop is known until every die has come up.
     (ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ rewrite), ProposedEvent.WouldThrow throw) -> case rewrite of
-      DieRollRewrite.ExtraIgnoringLowest -> do
+      DieRollRewrite.ExtraIgnoring _ -> do
         Replacement.consume (ReplacementCandidate.identity candidate)
         pure
           ( Just
@@ -4320,13 +4321,13 @@ apply settle batch applied batchPrevented candidate event =
     -- Shinryu, Transcendent Rival's "choose an opponent", the entry arm's
     -- process.
     (ReplacementEffect.TransformR (TransformR.MkTransformR _ (TransformRewrite.ChoosePlayer relation)), ProposedEvent.WouldTransform oid) -> do
-      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation False oid
       pure (Just event)
     -- Unreachable: `applies` admits TransformR only against WouldTransform.
     (ReplacementEffect.TransformR {}, _) -> pure (Just event)
     -- Bow to My Command's "choose an opponent", the transform arm's process.
     (ReplacementEffect.SetInMotionR relation, ProposedEvent.WouldSetInMotion oid) -> do
-      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation oid
+      Choice.choosePlayerAs candidate ChoiceOrdinal.First relation False oid
       pure (Just event)
     -- Unreachable: `applies` admits SetInMotionR only against WouldSetInMotion.
     (ReplacementEffect.SetInMotionR {}, _) -> pure (Just event)

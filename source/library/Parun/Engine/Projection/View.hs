@@ -1205,7 +1205,7 @@ copiableCharacteristics oid gs =
 -- 707.2) -- re-applies them in the order they first applied. `this` and `own`
 -- are applyCopyException's; a re-application passes Nothing for both, which the
 -- settled list no longer asks about.
-withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+withCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 withCopyExceptions this own exceptions pc =
   (Foldable.foldl' (applyCopyException this own) pc exceptions)
     { PC.exceptions = PC.exceptions pc <> Foldable.concatMap (settleCopyException this own) exceptions
@@ -1234,7 +1234,7 @@ withCopyExceptions this own exceptions pc =
 -- and mirrorhall-mimic-copying-an-animated-treetop-village-is-no-spirit prove
 -- the two, and mirrorhall-mimic-copying-an-animated-room-is-no-spirit the
 -- recorded list.
-applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+applicableCopyExceptions :: PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 applicableCopyExceptions copied exceptions =
   let types = Foldable.foldl' typesAfter (PC.cardTypes copied) exceptions
       typesAfter current exception = case exception of
@@ -1279,7 +1279,7 @@ exceptedCardTypes mode stated current = case mode of
 -- halves (copiableCharacteristics) re-applies a settled list, which Vesuvan
 -- Doppelganger, Unstable Shapeshifter and Hulking Metamorph reach by copying an
 -- animated Room, and no test builds that board.
-settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)]
+settleCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)]
 settleCopyException this own exception = case exception of
   CopyException.GainThisAbility -> case this of
     Just (Source.OfTrigger triggered) -> [CopyException.GainAbility (GrantedAbility.Triggered (TriggeredAbilitySource.ability triggered))]
@@ -1334,7 +1334,7 @@ withoutExceptedAbilities pc = Foldable.foldl' withoutExceptedAbility pc (PC.exce
 
 -- One arm per CopyException constructor, applyCopyException's reason. Each
 -- removes the LAST equal instance, the one applyCopyException appended.
-withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
+withoutExceptedAbility :: PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 withoutExceptedAbility pc exception = case exception of
   CopyException.GainKeywords keywords ->
     let less :: Keyword.Type.Keyword -> Map.Map Keyword.Type.Keyword Natural.Type.Natural -> Map.Map Keyword.Type.Keyword Natural.Type.Natural
@@ -1395,7 +1395,7 @@ deleteLast x = reverse . List.delete x . reverse
 -- One arm per CopyException constructor, no wildcard, for Event.apply's reason: a
 -- new exception shape must break the build here rather than silently copy without
 -- it.
-applyCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
+applyCopyException :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics -> CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card) -> PC.ProjectedCharacteristics
 applyCopyException this own snapshot exception = case exception of
   -- CR 707.9b sets the pair; CR 707.9d is the second write -- an exception that
   -- "provides a specific set of values for a certain characteristic" does not

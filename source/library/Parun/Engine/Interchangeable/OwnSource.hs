@@ -81,7 +81,7 @@ visitors asked =
       Children.onPayGate = answering (const True),
       Children.onEntryRiders = answering (/= EntryRiders.defaultValue),
       Children.onPlacement = answering (/= LibraryPlacement.defaultValue),
-      Children.onCopyException = answering (const True),
+      Children.onCopyException = const (answering (const True)),
       Children.onFaceDown = answering (const True),
       Children.onManaAddition = answering (const True),
       Children.onOnset = answering (const True),

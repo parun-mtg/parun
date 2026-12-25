@@ -345,8 +345,7 @@ proposeDiceRoll reflip pid sides named ignore = do
   if named == 0
     then pure (Right proposed)
     else do
-      outcome <- Core.applyReplacements (ProposedEvent.WouldThrow proposed)
-      let settled = Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow)
+      settled <- replacedThrow proposed
       case Throw.kind settled of
         ThrowKind.Dice _ -> pure (Right settled)
         -- Unreachable: no row turns a roll into the planar die.
@@ -357,6 +356,13 @@ proposeDiceRoll reflip pid sides named ignore = do
           member <- State.gets (Scratch.thrownFor . GameState.scratch)
           land <- Flip.flipSettled reflip (Throw.thrower settled) statements [(member, settled, Nothing)]
           pure (Left (fmap (LandedThrow.finishing (pure . fmap (\(face, _, flipped) -> (Flip.resultOfFace face, flipped)) . Foldable.concat)) land))
+
+-- | A roll of at least one die through CR 614's loop, for `proposeDiceRoll`
+-- and the planar die (CR 901.9), which no row turns into coins.
+replacedThrow :: Throw.Throw -> Game.Type.Game Throw.Throw
+replacedThrow proposed = do
+  outcome <- Core.applyReplacements (ProposedEvent.WouldThrow proposed)
+  pure (Maybe.fromMaybe proposed (outcome >>= Replacement.asThrow))
 
 -- CR 705's flips of one instruction, whole: each player's number of coins, all
 -- flipped at once (CR 608.2f), answering coin by coin whether each hit -- was

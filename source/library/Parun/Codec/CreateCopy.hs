@@ -38,7 +38,7 @@ codec cardCodec abilityCodec =
       <*> Fields.required "original" (CopyOriginal.codec cardCodec) CreateCopy.original
       <*> Fields.defaulted "riders" EntryRiders.defaultValue (EntryRiders.codec abilityCodec) CreateCopy.riders
       <*> Fields.defaulted "slot" Nothing (Common.maybe SlotName.codec) CreateCopy.slot
-      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec abilityCodec)) CreateCopy.exceptions
+      <*> Fields.defaulted "exceptions" [] (Common.list (CopyException.codec Quantity.codec abilityCodec)) CreateCopy.exceptions
       <*> Fields.defaulted "creator" (PlayerRef.Relative PlayerRelation.You) PlayerRef.codec CreateCopy.creator
       <*> Fields.defaulted "linked" False Common.boolean CreateCopy.linked
       <*> Fields.defaulted "linkExiled" Nothing (Common.maybe SlotName.codec) CreateCopy.linkExiled

@@ -218,8 +218,14 @@
                               "value": {
                                 "type": "Numbers",
                                 "value": {
-                                  "power": 0,
-                                  "toughness": 2
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 0
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 2
+                                  }
                                 }
                               }
                             },

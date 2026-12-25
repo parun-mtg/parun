@@ -148,6 +148,7 @@ import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstanceOrdinal as InstanceOrdinal
 import qualified Parun.Types.InstructionR as InstructionR
@@ -1391,13 +1392,19 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.DieRollR (DieRollR.MkDieRollR whose rewrite), ProposedEvent.WouldThrow throw) -> case Throw.kind throw of
           ThrowKind.Coins -> False
           -- CR 901.9d: an effect reading a die's number ignores the planar
-          -- die, and both rewrites do: Pixie Guide ignores the lowest roll,
-          -- Pokey reads a d20.
-          ThrowKind.PlanarDie -> False
+          -- die: Pixie Guide ignores the lowest roll, Pokey reads a d20.
+          -- Ichor Elixir's "one or more planar dice" reads none.
+          ThrowKind.PlanarDie ->
+            matchesPlayer gs candidate whose (Throw.thrower throw)
+              && case rewrite of
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
+                DieRollRewrite.FlipCoinInstead -> False
           ThrowKind.Dice sides ->
             matchesPlayer gs candidate whose (Throw.thrower throw)
               && case rewrite of
-                DieRollRewrite.ExtraIgnoringLowest -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a: which instruction the row watches and the permanent
         -- carrying it out, judged by the row's Filter (Steamflogger Boss's "a
@@ -1637,7 +1644,7 @@ admitsEntry gs oid rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> True
   EntryRewrite.ChoiceByCoinFlip _ -> True
   EntryRewrite.ChooseQuality {} -> True
-  EntryRewrite.ChoosePlayer _ _ -> True
+  EntryRewrite.ChoosePlayer {} -> True
   EntryRewrite.ChooseCardNames _ -> True
   EntryRewrite.WithCounters {} -> True
   EntryRewrite.ChoiceOfCounters _ -> True
@@ -1826,7 +1833,7 @@ entryCostOf rewrite = case rewrite of
   EntryRewrite.ChoiceOf _ -> Nothing
   EntryRewrite.ChoiceByCoinFlip _ -> Nothing
   EntryRewrite.ChooseQuality {} -> Nothing
-  EntryRewrite.ChoosePlayer _ _ -> Nothing
+  EntryRewrite.ChoosePlayer {} -> Nothing
   EntryRewrite.ChooseCardNames _ -> Nothing
   EntryRewrite.WithCounters _ -> Nothing
   EntryRewrite.ChoiceOfCounters _ -> Nothing
@@ -2671,7 +2678,7 @@ bucketOfEffect re = case re of
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOf _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceByCoinFlip _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseQuality {})) -> ReplacementBucket.Other
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _ _)) -> ReplacementBucket.Other
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChooseCardNames _)) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.WithCounters {})) -> ReplacementBucket.Other
   ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoiceOfCounters _)) -> ReplacementBucket.Other
@@ -2856,7 +2863,7 @@ readsApplier re = case re of
   -- applier's: the players in the game standing in the relation to the
   -- entering object's controller are the whole offer whoever's row is applying
   -- (Stuffy Doll, Booby Trap).
-  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer _ _)) -> False
+  ReplacementEffect.EntryR (EntryR.MkEntryR _ (EntryRewrite.ChoosePlayer {})) -> False
   -- Two choosers rather than one, and neither is the candidate's: the entering
   -- object's controller is read live off the board for ChooseQuality's reason, and
   -- CR 102.2's opponent is derived from that same player. The restriction rides
@@ -3155,7 +3162,7 @@ readsApplier re = case re of
   -- effect's own field, so two rows alike in `effect` leave the same roller the
   -- same number of dice and the same number ignored whoever holds them.
   -- InstructionR's answer, and for its reason.
-  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.ExtraIgnoringLowest) -> False
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring _)) -> False
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
@@ -3211,7 +3218,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.InstructionR row -> instructionRewriteSubstitutes (InstructionR.rewrite row)
   ReplacementEffect.PerformerR row -> instructionRewriteSubstitutes (PerformerR.rewrite row)
   ReplacementEffect.DieRollR row -> case DieRollR.rewrite row of
-    DieRollRewrite.ExtraIgnoringLowest -> False
+    DieRollRewrite.ExtraIgnoring _ -> False
     DieRollRewrite.FlipCoinInstead -> True
   ReplacementEffect.DrawR {} -> False
   ReplacementEffect.ZoneChangeR {} -> False
@@ -3786,7 +3793,7 @@ entryAccess counting gs seat oid =
         EntryRewrite.ChoiceByCoinFlip _ -> mempty
         EntryRewrite.ChooseQuality PlayerRelation.You _ -> mempty
         EntryRewrite.ChooseQuality {} -> seeingEverything
-        EntryRewrite.ChoosePlayer _ _ -> mempty
+        EntryRewrite.ChoosePlayer {} -> mempty
         EntryRewrite.ChooseCardNames _ -> seeingEverything
         EntryRewrite.WithCounters counters -> countsFrom (Just counters)
         EntryRewrite.ChoiceOfCounters choice -> countsFrom (Just (ChoiceOfCounters.from choice))
@@ -4175,7 +4182,7 @@ recordsAChoice :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbi
 recordsAChoice effect = case effect of
   ReplacementEffect.EntryR (EntryR.MkEntryR matching rewrite) -> case rewrite of
     EntryRewrite.ChooseQuality {} -> True
-    EntryRewrite.ChoosePlayer _ _ -> True
+    EntryRewrite.ChoosePlayer {} -> True
     -- An opponent chooses too (Null Chamber).
     EntryRewrite.ChooseCardNames _ -> False
     -- Writes the copiable values rather than a record (CR 707.2).
@@ -4469,7 +4476,7 @@ applyEntryOption source oid option gs =
 -- Parun.FlipSpec's flipped Sakashima. The retained value the CR 707.9c arm writes
 -- is the subject's UNFLIPPED reading in both, since no flip card prints a
 -- decline-to-copy clause.
-applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
+applyCopyExceptions :: Maybe Source.Source -> Maybe PC.ProjectedCharacteristics -> [CopyException.CopyException Integer (GrantedAbility.GrantedAbility Card.Type.Card)] -> PC.ProjectedCharacteristics -> PC.ProjectedCharacteristics
 applyCopyExceptions this own exceptions snapshot =
   let excepted copied = Projection.withCopyExceptions this own (Projection.applicableCopyExceptions copied exceptions) copied
    in (excepted snapshot) {PC.flipped = fmap excepted (PC.flipped snapshot)}
