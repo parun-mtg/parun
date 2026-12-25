@@ -1489,7 +1489,7 @@ assimilatedCards = SlotName.MkSlotName (Text.pack "thoseAssimilatedCards")
 -- counterspell, or a second Presence of the Master), which is the case CR 608.2h
 -- is about, and CR 701.6a's funnel no-ops on an id that names nothing.
 --
--- Parun.Engine.Cost.armSpendTriggers binds it too, for the same object: the
+-- Parun.Engine.Cost.armSpentOnSpell binds it too, for the same object: the
 -- spell CR 106.6's spend-triggering mana was spent to cast (Pyromancer's
 -- Goggles' "copy that spell").
 --
@@ -1626,7 +1626,8 @@ targetingObject = SlotName.MkSlotName (Text.pack "thatTargetingObject")
 -- Ancient's and Firebender Ascension's "copy that ability". `castSpell`'s
 -- posture: not a target. An ability countered while the
 -- trigger waits is still copied, from what Parun.Engine.Game.cease filed in
--- Snapshots.stackArchive (CR 608.2h).
+-- Snapshots.stackArchive (CR 608.2h). Parun.Engine.Cost.armSpentOnAbility binds
+-- it too: the ability Sunken Palace's mana was spent to activate.
 thatAbility :: SlotName.SlotName
 thatAbility = SlotName.MkSlotName (Text.pack "thatAbility")
 

@@ -986,11 +986,12 @@ armingCostSlots card =
         )
 
 -- The fourth half: CR 106.6's spend trigger, armed at payment with "that spell"
--- bound as Binding.castSpell (Parun.Engine.Cost.armSpendTriggers) -- Pyromancer's
--- Goggles' copy. LOOSE about which ability that AddMana names, armingTargetSlots'
--- caveat.
+-- bound as Binding.castSpell (Parun.Engine.Cost.armSpentOnSpell) -- Pyromancer's
+-- Goggles' copy -- or, where it watches activations too, "that ability" as
+-- Binding.thatAbility (armSpentOnAbility) -- Sunken Palace's. LOOSE about which
+-- ability that AddMana names, armingTargetSlots' caveat.
 armingSpendSlots :: Face.Face Card.Type.Card -> Set.Set SlotName.SlotName
-armingSpendSlots card = if Set.null (spendArmedAbilities card) then Set.empty else Set.singleton Binding.castSpell
+armingSpendSlots card = foldMap (\whenSpent -> Set.fromList (Binding.castSpell : filter (const (WhenSpent.activations whenSpent)) [Binding.thatAbility])) (spendTriggers card)
 
 -- The fifth half: the reserved slot a CR 118.12 cost paid AS the arming spell or
 -- ability RESOLVES binds (payGateBound), which Parun.Engine.Resolve.Common.foldPaid
@@ -1005,14 +1006,18 @@ armingPayGateSlots card =
           <> fmap (CardSpec.payGateBound . TriggeredAbility.modal) (Face.triggeredAbilities card)
     )
 
--- The delayed abilities a face's AddMana instructions arm as their mana is spent.
-spendArmedAbilities :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
-spendArmedAbilities card =
-  let named effect = case effect of
-        Effect.AddMana addition -> fmap WhenSpent.ability (ManaAddition.whenSpent addition)
-        Effect.Firebend addition -> fmap WhenSpent.ability (ManaAddition.whenSpent addition)
+-- What a face's AddMana instructions arm as their mana is spent.
+spendTriggers :: Face.Face Card.Type.Card -> [WhenSpent.WhenSpent]
+spendTriggers card =
+  let armed effect = case effect of
+        Effect.AddMana addition -> ManaAddition.whenSpent addition
+        Effect.Firebend addition -> ManaAddition.whenSpent addition
         _ -> Nothing
-   in Set.fromList (Maybe.mapMaybe named (CardSpec.cardAuthoredEffects card))
+   in Maybe.mapMaybe armed (CardSpec.cardAuthoredEffects card)
+
+-- The delayed abilities those name.
+spendArmedAbilities :: Face.Face Card.Type.Card -> Set.Set AbilityName.AbilityName
+spendArmedAbilities = Set.fromList . fmap WhenSpent.ability . spendTriggers
 
 -- The delayed abilities a face's own casting permissions create as it is cast
 -- under them (CR 603.7g, Spider Climb).

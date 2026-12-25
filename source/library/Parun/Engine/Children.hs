@@ -4481,7 +4481,7 @@ manaAdditionChildren c (ManaAddition.MkManaAddition adder production count reten
     <*> pure retention
     <*> traverse (manaRestrictionChildren c) restriction
     <*> traverse (manaRiderChildren c) rider
-    <*> traverse (\(WhenSpent.MkWhenSpent casts ability) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure ability) whenSpent
+    <*> traverse (\(WhenSpent.MkWhenSpent casts activations spender ability) -> WhenSpent.MkWhenSpent <$> manaCriterion c casts <*> pure activations <*> pure spender <*> pure ability) whenSpent
     <*> pure choosesColor
 
 -- | A mana production's children. The types a permanent could produce (CR

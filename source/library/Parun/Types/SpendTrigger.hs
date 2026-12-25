@@ -8,6 +8,7 @@ import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayerId as PlayerId
+import qualified Parun.Types.PlayerRelation as PlayerRelation
 import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 
 -- | CR 603.7a: the delayed triggered ability a Parun.Types.WhenSpent created as its
@@ -19,6 +20,8 @@ import qualified Parun.Types.TriggeredAbility as TriggeredAbility
 -- source may be gone.
 data SpendTrigger = MkSpendTrigger
   { casts :: Filter.Filter Keyword.Keyword,
+    activations :: Bool,
+    spender :: PlayerRelation.PlayerRelation,
     ability :: TriggeredAbility.TriggeredAbility Card.Card (GrantedAbility.GrantedAbility Card.Card),
     source :: ObjectId.ObjectId,
     controller :: PlayerId.PlayerId

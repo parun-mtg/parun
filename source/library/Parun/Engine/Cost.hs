@@ -10256,24 +10256,19 @@ recordPayment sid spent gs =
       recorded = gs {GameState.objects = Map.adjust add sid (GameState.objects gs)}
    in ManaRider.granted sid spent recorded
 
--- CR 106.6 / 603.7a: each delayed ability on the mana spent to cast `sid`
--- (Object.manaSpent, an assisting player's included) triggers where its filter,
--- "you" its controller (CR 603.7e), matches the spell -- one per unit (CR
--- 106.6a), with "that spell" bound as Binding.castSpell. Armed as a reflexive entry, whose existence is the trigger
+-- CR 106.6 / 603.7a: each delayed ability on this mana, held by the player who
+-- spent it, triggers where it watches this spending (`watches`) and its
+-- controller is the one it says must spend it (SpendTrigger.spender) -- one per
+-- unit (CR 106.6a). Armed as a reflexive entry, whose existence is the trigger
 -- (Parun.Engine.Event.Trigger.isReflexive), so it goes on the stack the next
 -- time a player would receive priority (CR 603.3).
 --
 -- The entry's creation moment is minted here rather than at production. Only
 -- CR 701.27g reads it, and no spend trigger in data/cards/ transforms anything.
---
--- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
--- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
--- types "immediately after you cast", when the whole cost is paid.
--- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
-armSpendTriggers :: ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
-armSpendTriggers sid gs =
-  let spent = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
-      fires trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
+armSpendTriggers :: (SpendTrigger.SpendTrigger -> Bool) -> Map.Map SlotName.SlotName Binding.Type.Binding -> [(PlayerId.PlayerId, [ManaUnit.ManaUnit])] -> GameState.GameState -> GameState.GameState
+armSpendTriggers watches captured spent gs =
+  let spentBy payer trigger = PlayerRelation.holds (Game.teams gs) (SpendTrigger.spender trigger) (SpendTrigger.controller trigger) payer
+      fired = Foldable.concatMap (\(payer, units) -> filter (\trigger -> spentBy payer trigger && watches trigger) (Maybe.mapMaybe ManaUnit.spendTrigger units)) spent
       arm g trigger =
         Event.armDelayed
           DelayedKind.Ordinary
@@ -10283,11 +10278,38 @@ armSpendTriggers sid gs =
           (Game.acquisitionOf (SpendTrigger.source trigger) g)
           Nothing
           (SpendTrigger.controller trigger)
-          (Map.singleton Binding.castSpell (Binding.toObject sid))
+          captured
           (Just TurnWindow.AnyTurn)
           Nothing
           g
-   in Foldable.foldl' arm gs (filter fires (Maybe.mapMaybe ManaUnit.spendTrigger spent))
+   in Foldable.foldl' arm gs fired
+
+-- `armSpendTriggers` for the mana spent to cast `sid` (Object.manaSpent): what
+-- the caster's own payment holds, and the rest the assisting player's (CR
+-- 702.132a), recorded ahead of it and spent by them to cast it
+-- (docs/decisions/mana-paid-through-assist-is-the-helpers-expend.md). Each filter is matched with "you" its
+-- controller (CR 603.7e), and "that spell" is bound as Binding.castSpell.
+--
+-- Called by Parun.Engine.Cast as the spell becomes cast (CR 601.2i), not as the
+-- mana is paid: Path of Ancestry's 2023-07-28 ruling checks the commander's
+-- types "immediately after you cast", when the whole cost is paid.
+-- data/scenarios/commander's cr-601-2i-903-3e pair proves it.
+armSpentOnSpell :: PlayerId.PlayerId -> Maybe PlayerId.PlayerId -> Maybe ManaPayment.ManaPayment -> ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpentOnSpell caster helper payment sid gs =
+  let recorded = foldMap (Mana.Type.unwrap . Object.manaSpent) (Game.lookupObject sid gs)
+      own = foldMap ManaPayment.units payment
+      assisted = take (Foldable.length recorded - Foldable.length own) recorded
+      watches trigger = ManaRider.spentOnMatches (Just (SpendTrigger.controller trigger)) sid gs (SpendTrigger.casts trigger)
+   in armSpendTriggers watches (Map.singleton Binding.castSpell (Binding.toObject sid)) (foldMap (\x -> [(x, assisted)]) helper <> [(caster, own)]) gs
+
+-- `armSpendTriggers` for the mana this player spent to activate an ability (CR
+-- 602.2b), called as it becomes activated. "That ability" is bound as
+-- Binding.thatAbility where one is on the stack. A mana ability never is (CR
+-- 605.3b), so the trigger copies nothing: Sunken Palace's "Mana abilities can't
+-- be copied."
+armSpentOnAbility :: PlayerId.PlayerId -> [ManaUnit.ManaUnit] -> Maybe ObjectId.ObjectId -> GameState.GameState -> GameState.GameState
+armSpentOnAbility activator units abilId =
+  armSpendTriggers SpendTrigger.activations (foldMap (Map.singleton Binding.thatAbility . Binding.toObject) abilId) [(activator, units)]
 
 payMana :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentSubject.PaymentSubject -> ManaSpending.ManaSpending -> PlayerId.PlayerId -> ManaCost.ManaCost -> Game.Type.Game Bool
 payMana perform = payManaExcept perform Set.empty Nothing
@@ -10762,6 +10784,8 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   -- CR 602.2b / 605.3b: the activation, at the same moment and for
                   -- the same reason, with no stack object to name.
                   State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
+                  -- CR 106.6: the delayed abilities on the mana spent to activate it.
+                  State.modify' (armSpentOnAbility controller nestedSpent Nothing)
                   -- CR 107.3a / 608.2h: the other effects read the amounts the cost
                   -- paid, as the yield does -- Springjack Pasture's "You gain X
                   -- life" (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
