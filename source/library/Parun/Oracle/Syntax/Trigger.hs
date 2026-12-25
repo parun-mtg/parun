@@ -347,6 +347,7 @@ damaging =
       recipients =
         [ (" to a player", [players PlayerRelation.AnyPlayer], person),
           (" to an opponent", [players PlayerRelation.Opponent], person),
+          (" to one of your opponents", [players PlayerRelation.Opponent], person),
           (" to a player or planeswalker", [players PlayerRelation.AnyPlayer, permanents CardType.Planeswalker], id),
           (" to a player or battle", [players PlayerRelation.AnyPlayer, permanents CardType.Battle], id),
           (" to a creature", [permanents CardType.Creature], victim),
