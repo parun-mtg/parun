@@ -156,6 +156,9 @@ zonesFunctionedAgainst itself delayed effect =
           ObjectRef.LastDamagerController _ -> Set.empty
           ObjectRef.DamageSourcesThisTurn _ -> Set.empty
           ObjectRef.FromAnywhere _ -> Set.empty
+          -- Objects the granting resolution named, never the holder itself.
+          ObjectRef.AtGrant _ -> Set.empty
+          ObjectRef.Specific _ -> Set.empty
           -- CR 608.2f's one action on several objects moves the object it's on when
           -- any member names it: Sandman, Shifting Scoundrel's "return this card and
           -- target land card from your graveyard".

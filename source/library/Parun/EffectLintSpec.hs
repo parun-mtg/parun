@@ -1824,6 +1824,8 @@ questionOf ref = case ref of
   ObjectRef.LastDamagerController {} -> Nothing
   ObjectRef.DamageSourcesThisTurn {} -> Nothing
   ObjectRef.FromAnywhere {} -> Nothing
+  ObjectRef.AtGrant inner -> questionOf inner
+  ObjectRef.Specific _ -> Nothing
   -- The first question a member puts, so a member that asks is fenced as it would be alone.
   ObjectRef.AllOf refs -> Foldable.asum (fmap questionOf refs)
 
@@ -6883,6 +6885,9 @@ movesAtMostOne ref = case ref of
   ObjectRef.DamageSourcesThisTurn _ -> False
   -- TRUE, InSlot's answer: the slot's object, followed.
   ObjectRef.FromAnywhere _ -> True
+  -- What the grant's own reference names.
+  ObjectRef.AtGrant inner -> movesAtMostOne inner
+  ObjectRef.Specific oids -> Set.size oids <= 1
   -- TRUE: one draw or pick names one object, however many the pool holds.
   ObjectRef.OneAmong _ _ -> True
   -- FALSE: several refs together name several objects.

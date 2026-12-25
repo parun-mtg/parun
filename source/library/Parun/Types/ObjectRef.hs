@@ -3,6 +3,7 @@
 module Parun.Types.ObjectRef where
 
 import qualified Data.List.NonEmpty as NonEmpty
+import qualified Data.Set as Set
 import qualified Parun.Types.AttachedToBound as AttachedToBound
 import qualified Parun.Types.CardSelection as CardSelection
 import qualified Parun.Types.ChosenCardFromAmong as ChosenCardFromAmong
@@ -18,6 +19,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.FromAnywhere as FromAnywhere
 import qualified Parun.Types.HostOfBound as HostOfBound
 import qualified Parun.Types.Keyword as Keyword
+import qualified Parun.Types.ObjectId as ObjectId
 import qualified Parun.Types.PlayersWho as PlayersWho
 import qualified Parun.Types.RandomCard as RandomCard
 import qualified Parun.Types.RandomCardInGraveyard as RandomCardInGraveyard
@@ -166,6 +168,13 @@ data ObjectRef
   | -- | CR 400.7j with the printed "from anywhere": the object a slot holds,
     -- followed to wherever it is now.
     FromAnywhere FromAnywhere.FromAnywhere
+  | -- | CR 113.10 / 607.2a: in a granted ability, the objects this names as the
+    -- grant applies (Massimo, the Magician's "the exiled card").
+    AtGrant ObjectRef
+  | -- | AtGrant's BAKED half, and runtime-only: these objects, while each is
+    -- still the object it was (CR 400.7). Written by
+    -- Parun.Engine.Resolve.Common.bakeAtGrant; no card may write it.
+    Specific (Set.Set ObjectId.ObjectId)
   | -- | CR 608.2f: every object each ref names, as one action on all of them --
     -- Hanweir Battlements' source and chosen permanent, proved by Parun.MeldSpec's
     -- "CR 608.2f the pair leaves the battlefield in one event".

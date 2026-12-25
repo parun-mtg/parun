@@ -1325,6 +1325,7 @@ objectRefNames asking ref =
         ObjectRef.ChosenPermanents chosen -> chosenPermanentsNames asking chosen
         ObjectRef.EachCardInExiledPile pile -> exilePile asking <> (if EachCardInExiledPile.departed pile then exileTally asking else mempty) <> nested
         ObjectRef.HostOfBound bound -> hoppedNames asking Hop.Host (HostOfBound.slot bound) <> nested
+        ObjectRef.Specific oids -> foldMap (\oid -> names asking (== oid)) oids
         _ -> nested
 
 operandNames :: (Monoid r) => Asking r -> Operand.Operand -> r
