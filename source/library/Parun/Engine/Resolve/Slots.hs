@@ -112,6 +112,8 @@ import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.Conjure as Conjure
 import qualified Parun.Types.ConjureCards as ConjureCards
+import qualified Parun.Types.ConjureDestination as ConjureDestination
+import qualified Parun.Types.ConjureEntry as ConjureEntry
 import qualified Parun.Types.Connive as Connive
 import qualified Parun.Types.ControlPlayer as ControlPlayer
 import qualified Parun.Types.ControlPlayerNext as ControlPlayerNext
@@ -1547,10 +1549,10 @@ slotsOf effect = joinTwo (joinTwo (joinSlots (fmap objectRefSlots (effectObjectR
   -- riders' counts are: CR 111.3 has the CREATING effect define it, in this
   -- resolution's slots (tokenBoxQuantities).
   Effect.Create create -> joinSlots [joinSlots (fmap quantitySlots (createQuantities create)), riderSlots (Create.riders create)]
-  -- The COUNT and a reference pick's bound: the conjure's other candidates are
-  -- literal card data, its destination is a constructor, and the conjurer is
-  -- the resolving controller.
-  Effect.Conjure conjure -> joinSlots (fmap quantitySlots (conjureQuantities conjure))
+  -- The COUNT, a reference pick's bound and the host it enters attached to: the
+  -- conjure's other candidates are literal card data, and the conjurer is
+  -- reported at the head with every other PlayerRef.
+  Effect.Conjure conjure -> joinSlots (foldMap (pure . oneSlot) (conjureHost conjure) <> fmap quantitySlots (conjureQuantities conjure))
   -- CR 607.1d: the exiled cards whose links move to the token, a read of
   -- every card the slot holds (CR 607.3).
   Effect.CreateCopy (CreateCopy.MkCreateCopy quantity original riders _ exceptions _ _ linkExiled) -> joinSlots [quantitySlots quantity, joinSlots (fmap quantitySlots (riderQuantities riders <> originalQuantities original <> copyExceptionQuantities exceptions)), riderSlots riders, foldMap (\y -> Map.singleton y SlotArity.Many) linkExiled]
@@ -4459,6 +4461,15 @@ conjureQuantities conjure =
     ConjureCards.Written {} -> []
     ConjureCards.Duplicate {} -> []
     ConjureCards.Reference from -> Maybe.maybeToList (FromReference.amount from)
+
+-- The slot naming what a conjured card enters attached to (CR 303.4i).
+conjureHost :: Conjure.Conjure card -> Maybe SlotName.SlotName
+conjureHost conjure = case Conjure.destination conjure of
+  ConjureDestination.Hand -> Nothing
+  ConjureDestination.Library _ -> Nothing
+  ConjureDestination.Graveyard -> Nothing
+  ConjureDestination.Exile -> Nothing
+  ConjureDestination.Battlefield entry -> ConjureEntry.attachedTo entry
 
 -- The quantities a copy's original reads: a reference pick's bound
 -- (Parun.Types.FromReference's amount).

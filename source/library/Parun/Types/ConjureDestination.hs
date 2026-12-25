@@ -41,8 +41,9 @@ data ConjureDestination
     --
     -- The 'Parun.Types.ConjureEntry.ConjureEntry' is what the sentence states
     -- about the arrival: CR 110.5b's status (Foundry Groundbreaker\'s "onto the
-    -- battlefield tapped") and CR 508.4's combat state (Kari Zev, Crew of
-    -- Two\'s "tapped and attacking").
+    -- battlefield tapped"), CR 508.4's combat state (Kari Zev, Crew of
+    -- Two\'s "tapped and attacking") and CR 303.4i's host (Perforator
+    -- Crocodile\'s "attached to that creature").
     --
     -- On the ARM rather than beside 'Parun.Types.Conjure.destination', which is
     -- what makes a conjure into a hand, a library, a graveyard or exile unable to
