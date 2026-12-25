@@ -3280,6 +3280,9 @@ namedTokens =
       -- Ginger, Queen of Sweets' "a Gingerbrute token", its reminder text the
       -- card Gingerbrute's.
       CardName.MkCardName (Text.pack "Gingerbrute"),
+      -- Murmuration's "1/2 blue Bird creature token with flying named Storm
+      -- Crow".
+      CardName.MkCardName (Text.pack "Storm Crow"),
       -- Svella, Ice Shaper's "a colorless snow artifact token named Icy
       -- Manalith".
       CardName.MkCardName (Text.pack "Icy Manalith"),

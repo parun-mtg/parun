@@ -1,0 +1,156 @@
+{
+  "faces": [
+    {
+      "castingRestrictions": [
+        {
+          "type": "DuringPhase",
+          "value": {
+            "scope": {
+              "type": "PlayersTurn",
+              "value": {
+                "type": "Relative",
+                "value": "Opponent"
+              }
+            },
+            "window": {
+              "type": "Step",
+              "value": {
+                "type": "Combat",
+                "value": "DeclareBlockers"
+              }
+            }
+          }
+        }
+      ],
+      "manaCost": [
+        {
+          "type": "Generic",
+          "value": 2
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        },
+        {
+          "type": "OfType",
+          "value": {
+            "type": "Colored",
+            "value": "Blue"
+          }
+        }
+      ],
+      "name": "Illusionist's Gambit",
+      "oracleText": "Cast this spell only during the declare blockers step on an opponent's turn.\nRemove all attacking creatures from combat and untap them. After this phase, there is an additional combat phase. Each of those creatures attacks that combat if able. They can't attack you or planeswalkers you control that combat.",
+      "spell": {
+        "modes": [
+          {
+            "clauses": [
+              {
+                "effects": [
+                  {
+                    "type": "BindObjects",
+                    "value": {
+                      "objects": {
+                        "type": "EachMatching",
+                        "value": {
+                          "type": "And",
+                          "value": [
+                            {
+                              "type": "HasCardType",
+                              "value": "Creature"
+                            },
+                            {
+                              "type": "IsAttacking"
+                            }
+                          ]
+                        }
+                      },
+                      "slot": "attackers"
+                    }
+                  },
+                  {
+                    "type": "RemoveFromCombat",
+                    "value": {
+                      "removed": {
+                        "type": "InSlot",
+                        "value": "attackers"
+                      },
+                      "unblocking": "SoleBlockedUnblocked"
+                    }
+                  },
+                  {
+                    "type": "Untap",
+                    "value": {
+                      "type": "InSlot",
+                      "value": "attackers"
+                    }
+                  },
+                  {
+                    "type": "AddPhases",
+                    "value": {
+                      "phases": [
+                        "ExtraCombat"
+                      ]
+                    }
+                  },
+                  {
+                    "type": "RequireAttack",
+                    "value": {
+                      "attacker": {
+                        "type": "Named",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "attackers"
+                        }
+                      },
+                      "duration": {
+                        "type": "DuringThatCombatPhase",
+                        "value": "ThisPhase"
+                      }
+                    }
+                  },
+                  {
+                    "type": "ForbidAttack",
+                    "value": {
+                      "affected": {
+                        "type": "Named",
+                        "value": {
+                          "type": "InSlot",
+                          "value": "attackers"
+                        }
+                      },
+                      "aimedAt": {
+                        "defenders": {
+                          "type": "Scoped",
+                          "value": {
+                            "type": "You"
+                          }
+                        },
+                        "kinds": [
+                          "OfPlayer",
+                          "OfPlaneswalker"
+                        ]
+                      },
+                      "duration": {
+                        "type": "DuringThatCombatPhase",
+                        "value": "ThisPhase"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "typeLine": {
+        "types": [
+          "Instant"
+        ]
+      }
+    }
+  ]
+}
