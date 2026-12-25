@@ -36,7 +36,7 @@
             "card": "Swamp"
           },
           {
-            "card": "Wastes"
+            "card": "Shock"
           },
           {
             "card": "Forest"
@@ -49,10 +49,10 @@
         "hand": [],
         "library": [
           {
-            "card": "Island"
+            "card": "Wastes"
           },
           {
-            "card": "Island"
+            "card": "Wastes"
           }
         ],
         "name": "bob"
@@ -61,7 +61,7 @@
     "step": "PrecombatMain"
   },
   "description": "CR 614.5: two Topography Trackers have a creature explore four times",
-  "note": "Each of the first Tracker's two explores is replaced by the second. The top four lands are taken and the fifth stays: two or three explores would leave more.",
+  "note": "Each of the first Tracker's two explores is replaced by the second. The four lands on top are taken and Shock stays: two or three explores would leave more.",
   "timeline": [
     {
       "do": {
@@ -110,7 +110,7 @@
       "check": {
         "View": {
           "is": [
-            "Wastes",
+            "Shock",
             "Forest#2"
           ],
           "of": "Zone",

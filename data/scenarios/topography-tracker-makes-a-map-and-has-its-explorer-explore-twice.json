@@ -58,10 +58,10 @@
         "hand": [],
         "library": [
           {
-            "card": "Island"
+            "card": "Wastes"
           },
           {
-            "card": "Island"
+            "card": "Wastes"
           }
         ],
         "name": "bob"
@@ -78,7 +78,8 @@
           "mana": [
             "$f1",
             "$f2",
-            "$f3"
+            "$f3",
+            null
           ],
           "object": "$tracker"
         }
@@ -138,6 +139,20 @@
         "Answer": {
           "prompt": "ChooseExplore",
           "with": "Exercises"
+        }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
+    },
+    {
+      "do": {
+        "Answer": {
+          "prompt": "OrderTriggers",
+          "with": [
+            0,
+            1
+          ]
         }
       },
       "player": "alice",

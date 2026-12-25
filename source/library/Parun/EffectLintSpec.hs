@@ -788,7 +788,7 @@ phasePatternOffends replacement = case replacement of
 -- Every printed row is Multiply 2, AddMore 1, Eligeth's DrawInstead on a scry,
 -- Pokey, the Scallywagg's RollD20Instead on a flip, Leader, Super-Genius's
 -- PerformFirst DrawCards on a connive, Twists and Turns' PerformFirst Scry on
--- an explore, Topography Tracker's Multiply 2 on one, Plots That Span Centuries' SetTo 3 on a set in motion or
+-- an explore, Plots That Span Centuries' SetTo 3 on a set in motion or
 -- Retriever Phoenix's ReturnSourceInstead on a learn.
 -- Exhaustive rather than a wildcard, this file's discipline for a sum.
 instructionRowOffends :: ReplacementEffect.ReplacementEffect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card) (Effect.Effect Card.Type.Card (GrantedAbility.GrantedAbility Card.Type.Card)) -> Bool
