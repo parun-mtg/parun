@@ -148,6 +148,7 @@ import qualified Parun.Types.GameLossR as GameLossR
 import qualified Parun.Types.GameState as GameState
 import qualified Parun.Types.GrantedAbility as GrantedAbility
 import qualified Parun.Types.Holder as Holder
+import qualified Parun.Types.IgnoredRoll as IgnoredRoll
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.InstanceOrdinal as InstanceOrdinal
 import qualified Parun.Types.InstructionR as InstructionR
@@ -1391,13 +1392,19 @@ matchesPrinted viewOf gs event candidate =
         (ReplacementEffect.DieRollR (DieRollR.MkDieRollR whose rewrite), ProposedEvent.WouldThrow throw) -> case Throw.kind throw of
           ThrowKind.Coins -> False
           -- CR 901.9d: an effect reading a die's number ignores the planar
-          -- die, and both rewrites do: Pixie Guide ignores the lowest roll,
-          -- Pokey reads a d20.
-          ThrowKind.PlanarDie -> False
+          -- die: Pixie Guide ignores the lowest roll, Pokey reads a d20.
+          -- Ichor Elixir's "one or more planar dice" reads none.
+          ThrowKind.PlanarDie ->
+            matchesPlayer gs candidate whose (Throw.thrower throw)
+              && case rewrite of
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> False
+                DieRollRewrite.FlipCoinInstead -> False
           ThrowKind.Dice sides ->
             matchesPlayer gs candidate whose (Throw.thrower throw)
               && case rewrite of
-                DieRollRewrite.ExtraIgnoringLowest -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.Lowest -> True
+                DieRollRewrite.ExtraIgnoring IgnoredRoll.OnePlanar -> False
                 DieRollRewrite.FlipCoinInstead -> sides == 20
         -- CR 614.1a: which instruction the row watches and the permanent
         -- carrying it out, judged by the row's Filter (Steamflogger Boss's "a
@@ -3155,7 +3162,7 @@ readsApplier re = case re of
   -- effect's own field, so two rows alike in `effect` leave the same roller the
   -- same number of dice and the same number ignored whoever holds them.
   -- InstructionR's answer, and for its reason.
-  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.ExtraIgnoringLowest) -> False
+  ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ (DieRollRewrite.ExtraIgnoring _)) -> False
   -- InstructionR's RollD20Instead answer, and for its reason.
   ReplacementEffect.DieRollR (DieRollR.MkDieRollR _ DieRollRewrite.FlipCoinInstead) -> False
   ReplacementEffect.PerformerR row -> instructionRewriteReadsApplier (PerformerR.rewrite row)
@@ -3211,7 +3218,7 @@ substitutesAction effect = case effect of
   ReplacementEffect.InstructionR row -> instructionRewriteSubstitutes (InstructionR.rewrite row)
   ReplacementEffect.PerformerR row -> instructionRewriteSubstitutes (PerformerR.rewrite row)
   ReplacementEffect.DieRollR row -> case DieRollR.rewrite row of
-    DieRollRewrite.ExtraIgnoringLowest -> False
+    DieRollRewrite.ExtraIgnoring _ -> False
     DieRollRewrite.FlipCoinInstead -> True
   ReplacementEffect.DrawR {} -> False
   ReplacementEffect.ZoneChangeR {} -> False

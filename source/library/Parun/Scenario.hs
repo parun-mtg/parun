@@ -1549,7 +1549,7 @@ withinOffer prompt chosen = case prompt of
   Prompt.Type.RandomFirstPlayer players -> Foldable.elem chosen players
   Prompt.Type.RandomObject objects -> Foldable.elem chosen objects
   Prompt.Type.RandomStickerSheet slots -> Foldable.elem chosen slots
-  Prompt.Type.ChooseDieResult _ _ _ results -> toInteger chosen < toInteger (Foldable.length results)
+  Prompt.Type.ChooseDieResult _ _ _ _ results -> toInteger chosen < toInteger (Foldable.length results)
   Prompt.Type.ChooseCoinResult _ _ faces _ _ -> Foldable.elem chosen faces
   Prompt.Type.ChooseDiscard _ _ cards _ _ -> Foldable.all (\y -> Foldable.elem y cards) chosen
   Prompt.Type.ChooseScry _ _ cards -> Foldable.all (\y -> Foldable.elem y cards) (uncurry (<>) chosen)

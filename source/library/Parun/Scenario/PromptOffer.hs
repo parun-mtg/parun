@@ -573,8 +573,9 @@ offerOf namer gs prompt = case prompt of
   -- CR 706.4: each result as its number and, where any was thrown by another
   -- player or carries events, each one's thrower and events under "carries",
   -- in the same order, with the places of the rerolls it carries under
-  -- "rerolls" where it carries any.
-  Prompt.ChooseDieResult _ roller source results ->
+  -- "rerolls" where it carries any; "ignored" where the result chosen is the
+  -- one ignored (CR 706.6).
+  Prompt.ChooseDieResult _ roller source ignored results ->
     indexing
       namer
       prompt
@@ -587,6 +588,7 @@ offerOf namer gs prompt = case prompt of
                   (fmap (\(_, thrower, events, rerolls) -> fields ([("thrower", Reply.encode Reply.player namer thrower), ("events", R.Array (fmap (delayedEvent namer (Driver.deciderOf prompt)) events))] <> (Monad.guard (not (Foldable.null rerolls)) *> [("rerolls", R.Array (fmap natural rerolls))]))) (NonEmpty.toList results))
               )
         )
+          <> (Monad.guard ignored *> [("ignored", R.Boolean True)])
           <> thrownBeside namer gs
       )
       (fmap (\(n, _, _, _) -> natural n) (NonEmpty.toList results))

@@ -25,6 +25,7 @@ import qualified Parun.Engine.Cost as Cost
 import qualified Parun.Engine.Decide as Decide
 import qualified Parun.Engine.Event.Core as Event
 import qualified Parun.Engine.Event.Leave as Event
+import qualified Parun.Engine.Event.Propose as Event
 import qualified Parun.Engine.Event.Record as Event
 import qualified Parun.Engine.Event.Trigger as Trigger
 import qualified Parun.Engine.Expiry as Expiry
@@ -490,7 +491,8 @@ roll perform pid = do
       rollFor throw PlanarRollCause.SpecialAction pid
 
 -- | CR 901.9 / 901.9a-d: `pid` rolls the planar die, for the special action or
--- an effect (Fractured Powerstone), through CR 706.2's modifiers from other
+-- an effect (Fractured Powerstone), through CR 614.1a's replacements
+-- (Ichor Elixir) and CR 706.2's modifiers from other
 -- sources (`throw`, Resolve.Effect.throwRecorded, which records
 -- PlayerAction.RollDice, CR 901.9d). The final face records PlanarDieRolled,
 -- which CR 901.8's planeswalking ability triggers on, and for the chaos symbol
@@ -502,8 +504,9 @@ rollFor :: (Throw.Throw -> Game.Type.Game (LandedThrow.LandedThrow [Natural.Type
 rollFor throw cause pid = do
   planechase <- State.gets isPlanechase
   Monad.when planechase $ do
-    kept <- Throwing.together . pure $ throw Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
-    -- Exactly one: nothing adds a die to the planar die's roll.
+    settled <- Event.replacedThrow Throw.MkThrow {Throw.thrower = pid, Throw.kind = ThrowKind.PlanarDie, Throw.units = Seq.singleton 1, Throw.ignored = 0, Throw.instead = False}
+    kept <- Throwing.together [throw settled]
+    -- Exactly one: a die Ichor Elixir adds comes with an ignore (CR 706.6).
     Foldable.for_ (Maybe.listToMaybe (Foldable.concat kept)) $ \rolled -> do
       let face = faceOf rolled
       chaos <- State.gets (PlayerEffect.isChaosRoll pid face)

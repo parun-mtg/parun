@@ -30,7 +30,10 @@
           "effect": {
             "type": "DieRollR",
             "value": {
-              "rewrite": "ExtraIgnoringLowest",
+              "rewrite": {
+                "type": "ExtraIgnoring",
+                "value": "Lowest"
+              },
               "whose": {
                 "type": "You"
               }
