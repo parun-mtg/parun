@@ -764,6 +764,7 @@ manaPaymentSlots =
     manaPaymentAmountSlots
     ( Set.fromList
         [ Binding.sacrificedPermanent,
+          Binding.sacrificedBeside,
           Binding.exiledPermanent,
           Binding.exiledCard,
           Binding.totalledExiles,
@@ -783,7 +784,7 @@ manaPaymentSlots =
 -- The manaPaymentSlots whose binding is an amount (Binding.toAmount), which
 -- Parun.Engine.Cost.tapForManaWith publishes on Scratch.ambientAmounts.
 manaPaymentAmountSlots :: Set.Set SlotName.SlotName
-manaPaymentAmountSlots = Set.fromList [Binding.removedCounters, Binding.loyaltyRemoved, Binding.waterbendCost, Binding.blightCost]
+manaPaymentAmountSlots = Set.fromList [Binding.removedCounters, Binding.loyaltyRemoved, Binding.waterbendCost, Binding.blightCost, Binding.lifePaid]
 
 -- CR 405.6c / 608.2h: does a mana ability's other effects, clause conditions
 -- or gates read an object its own cost's payment binds?
@@ -2325,7 +2326,7 @@ abilitySlotLintSpec s registry corpus pool = Spec.describe s "Lint" $ do
           _ -> effect
         respellMode mode = mode {Mode.clauses = fmap (\clause -> clause {Clause.effects = fmap respell (Clause.effects clause)}) (Mode.clauses mode)}
         respellAbility ability = ability {TriggeredAbility.modal = (TriggeredAbility.modal ability) {Modal.modes = fmap respellMode (Modal.modes (TriggeredAbility.modal ability))}}
-        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
+        unlooped = Effect.ChoosePlayer (ChoosePlayer.MkChoosePlayer (PlayerScope.Related PlayerRelation.Opponent) (SlotName.MkSlotName (Text.pack "opponent")) (Just Binding.chosenForOthers) False False False (PlayerRef.Relative PlayerRelation.You) (PlayerRef.Relative PlayerRelation.You))
     Spec.assertBool s (not (Foldable.any triggeredAbilityOffends (Face.triggeredAbilities dack))) "Dack Fayden, Helping Hand's exclusion inside its ForEach is accepted"
     Spec.assertBool s (Foldable.any (triggeredAbilityOffends . respellAbility) (Face.triggeredAbilities dack)) "a misspelt exclusion slot is rejected"
     Spec.assertBool s (triggeredAbilityOffends (modalTrigger (TriggerCondition.Enters EntersTrigger.defaultValue) [CardSpec.lintMode [unlooped] []])) "the loop's reserved slot outside a ForEach is rejected"

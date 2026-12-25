@@ -118,17 +118,8 @@
                         "targetSlots": {
                           "target": {
                             "filter": {
-                              "type": "And",
-                              "value": [
-                                {
-                                  "type": "HasSubtype",
-                                  "value": "Sliver"
-                                },
-                                {
-                                  "type": "HasCardType",
-                                  "value": "Creature"
-                                }
-                              ]
+                              "type": "HasSubtype",
+                              "value": "Sliver"
                             },
                             "pool": {
                               "type": "Creatures"

@@ -1100,10 +1100,11 @@ evaluateAgainst viewOf context gs announcedOn mOid mView quantity =
         Quantity.DeclaredDuring during declarations ref -> case (playersOf ref, mOid) of
           (Just [pid], Just oid) -> Just (if Game.declaredDuring gs during declarations pid oid then 1 else 0)
           _ -> Nothing
-        -- CR 508.1b / 800.4i: AttackersDeclaredThisTurn's footing, over every
-        -- player's own last turn rather than this one.
-        Quantity.AttackersInTheirLastTurn ref -> case playersOf ref of
-          Just [pid] -> Just (toInteger (Game.attackersInTheirLastTurn gs pid))
+        -- CR 508.1b / 800.4i: AttackersDeclaredThisTurn's footing, over each
+        -- attacker's own last turn rather than this one. The attackers are the
+        -- history roster, Tallied's.
+        Quantity.AttackersInTheirLastTurn attackers ref -> case (historyPlayersOf attackers, playersOf ref) of
+          (Just pids, Just [pid]) -> Just (toInteger (Game.attackersInTheirLastTurn gs pids pid))
           _ -> Nothing
         -- CR 608.2i: how many times the players the reference names did what the
         -- tally names during the turn it names, SUMMED -- Heliod, the Warped
@@ -2147,7 +2148,7 @@ talliesWhatHappened quantity = case quantity of
   Quantity.AttackersDeclaredThisTurn _ -> False
   Quantity.AttackersDeclaredThisCombat -> False
   Quantity.DeclaredDuring {} -> False
-  Quantity.AttackersInTheirLastTurn _ -> False
+  Quantity.AttackersInTheirLastTurn _ _ -> True
   Quantity.Tallied _ _ -> True
   Quantity.LifeChanged _ -> True
   Quantity.PlayersDealtDamage _ -> True

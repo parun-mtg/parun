@@ -2,6 +2,7 @@
 
 module Parun.Codec.AbilityWasActivated where
 
+import qualified Data.Set as Set
 import qualified Parun.Codec.AbilityKind as AbilityKind
 import qualified Parun.Codec.AbilityName as AbilityName
 import qualified Parun.Codec.Keyword as Keyword
@@ -22,7 +23,7 @@ import qualified Parun.Types.AbilityWasActivated as AbilityWasActivated
 codec :: Codec.Codec AbilityWasActivated.AbilityWasActivated
 codec =
   Fields.object $
-    ( \player ability source keyword name kind loyalty costs activationCost ->
+    ( \player ability source keyword name kind loyalty costs activationCost lifePaid sacrificed ->
         AbilityWasActivated.MkAbilityWasActivated
           { AbilityWasActivated.player = player,
             AbilityWasActivated.ability = ability,
@@ -35,7 +36,9 @@ codec =
                   AbilityFacts.loyalty = loyalty,
                   AbilityFacts.costs = costs
                 },
-            AbilityWasActivated.activationCost = activationCost
+            AbilityWasActivated.activationCost = activationCost,
+            AbilityWasActivated.lifePaid = lifePaid,
+            AbilityWasActivated.sacrificed = sacrificed
           }
     )
       <$> Fields.required "player" PlayerId.codec AbilityWasActivated.player
@@ -47,3 +50,5 @@ codec =
       <*> Fields.required "loyalty" LoyaltyKind.codec (AbilityFacts.loyalty . AbilityWasActivated.facts)
       <*> Fields.required "costs" (Common.set ProhibitedCost.codec) (AbilityFacts.costs . AbilityWasActivated.facts)
       <*> Fields.defaulted "activationCost" Nothing (Common.maybe ManaCost.codec) AbilityWasActivated.activationCost
+      <*> Fields.defaulted "lifePaid" 0 Common.natural AbilityWasActivated.lifePaid
+      <*> Fields.defaulted "sacrificed" Set.empty (Common.set ObjectId.codec) AbilityWasActivated.sacrificed

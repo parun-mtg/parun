@@ -650,8 +650,10 @@ eventBindingsOver board atEvent gs bearerBecame becameInPublicZone bearer you co
   -- (docs/decisions/whether-copying-an-activation-that-never-reached-the-stack-copies-anything.md).
   -- And CR 113.7's source under CR 400.7e's slot, the thing the event names,
   -- as watchedAbilityBindings binds it: Haunting Wind's "that artifact".
+  -- And what was paid to activate it, where life was or a permanent was
+  -- sacrificed (eventBindingSlotsSometimes).
   (TriggerCondition.AbilityActivated _, GameEvent.AbilityActivated activated) ->
-    Binding.setTriggerPlayer (AbilityWasActivated.player activated) (Binding.setBecame (AbilityWasActivated.source activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) Map.empty))
+    Binding.setTriggerPlayer (AbilityWasActivated.player activated) (Binding.setBecame (AbilityWasActivated.source activated) (maybe id Binding.setThatAbility (AbilityWasActivated.ability activated) (Binding.setLifePaid (AbilityWasActivated.lifePaid activated) (Binding.setSacrificed (AbilityWasActivated.sacrificed activated) Map.empty))))
   -- CR 601.2i / 602.2b / 603.3 / 707.10's arrival and its controller, the object under
   -- the cast spell's slot whichever kind it is: Grip of Chaos's "it" is one
   -- slot for every road (eventBindingSlots). A match leaves the arrival on the
@@ -2453,6 +2455,9 @@ eventBindingSlotsSometimes cond = case cond of
   -- data/cards/paranormal-analyst.json is the reader, and finding nothing there
   -- is the rule's own answer.
   TriggerCondition.PlayerManifestsDread _ -> Set.singleton Binding.became
+  -- CR 601.2h's life paid (Verrak, Warped Sengir) and permanents sacrificed
+  -- (Ashnod the Uncaring) to activate the ability, each only where some was.
+  TriggerCondition.AbilityActivated _ -> Set.fromList [Binding.lifePaid, Binding.sacrificedPermanent]
   -- CR 706.2's highest result of a numbered roll and its results' total
   -- (Common.rolledDice), which the planar die has none of (CR 901.9d).
   -- data/cards/farideh-devils-chosen.json reads the one and

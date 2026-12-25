@@ -125,8 +125,14 @@
                               "value": {
                                 "type": "Numbers",
                                 "value": {
-                                  "power": 5,
-                                  "toughness": 5
+                                  "power": {
+                                    "type": "Literal",
+                                    "value": 5
+                                  },
+                                  "toughness": {
+                                    "type": "Literal",
+                                    "value": 5
+                                  }
                                 }
                               }
                             },

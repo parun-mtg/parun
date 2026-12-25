@@ -392,7 +392,7 @@ spec s = Spec.describe s "Parun.Codec.GameEvent" $ do
     CommonSpec.assertCodec
       s
       GameEvent.codec
-      (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated (PlayerId.MkPlayerId 1) (Just (ObjectId.MkObjectId 8)) (ObjectId.MkObjectId 7) (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.LoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing))
+      (GameEvent.AbilityActivated (AbilityWasActivated.MkAbilityWasActivated (PlayerId.MkPlayerId 1) (Just (ObjectId.MkObjectId 8)) (ObjectId.MkObjectId 7) (AbilityFacts.MkAbilityFacts Nothing Nothing AbilityKind.NonManaAbility LoyaltyKind.LoyaltyAbility (Set.singleton ProhibitedCost.EveryCost)) Nothing 0 Set.empty))
       " {\"type\":\"AbilityActivated\",\"value\":{\"player\":1,\"ability\":8,\"source\":7,\"kind\":\"NonManaAbility\",\"loyalty\":\"LoyaltyAbility\",\"costs\":[\"EveryCost\"]}} "
   Spec.it s "LifeLost" $
     CommonSpec.assertCodec

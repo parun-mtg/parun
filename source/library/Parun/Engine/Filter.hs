@@ -1807,7 +1807,8 @@ data Context = MkContext
     -- separate from `slotObjects` because an id
     -- is not a controller until a board has been asked, lazy so that a filter
     -- omitting the atom never forces the projection, and read through CR 608.2h's
-    -- last-known reader so a bound object that has left is still answerable.
+    -- last-known reader so a bound object that has left is still answerable. A
+    -- PLAYER a slot holds is here as themselves (Portal Manipulator).
     --
     -- What keeps a card out of the positions this is empty in is Parun.FilterPositionLintSpec's
     -- "CR 110.2 no card asks ControllerRelatesToBound outside a mode's target slot, an attach destination, a stored class, an effect's object, a clause's if or a resolution's amount",
@@ -1952,8 +1953,9 @@ data Context = MkContext
     -- resolving object's own stamped amounts, which is the position that operand
     -- is written in, and CR 603.4's two intervening-"if" checks
     -- (Parun.Engine.Event.Trigger.interveningHolds and CR 608.2a's re-check,
-    -- Parun.Engine.Stack.interveningStillHolds) supply CR 107.3m's announced X
-    -- through Parun.Engine.Condition.inheritedX -- an enters-the-battlefield
+    -- Parun.Engine.Stack.interveningStillHolds) supply the amounts the trigger
+    -- event bound and CR 107.3m's announced X through
+    -- Parun.Engine.Condition.interveningAmounts -- the X an enters-the-battlefield
     -- trigger's alone, and off the entering PERMANENT, which CR 400.7 left with no
     -- bindings to stamp it on.
     -- Parun.Engine.Projection.printedRowLives supplies the same X to a printed
@@ -2572,6 +2574,7 @@ measureOf measure = case measure of
   Measure.ManaValue -> manaValue
   Measure.ColorCount -> Just . toInteger . Set.size . colors
   Measure.CreatureTypeCount -> Just . toInteger . Set.size . Set.filter Subtype.Engine.isCreatureType . subtypes
+  Measure.CardTypeCount -> Just . toInteger . Set.size . cardTypes
   -- CR 306.5: only a planeswalker has loyalty. Off the battlefield it is the
   -- printed number (CR 306.5a, Fluros of Myra's Marvels' cast trigger); on it,
   -- CR 306.5c's counters (Drain Life's target), its toughness under
@@ -4366,6 +4369,7 @@ manaValueThresholds predicate = case predicate of
       Measure.ManaValue -> [n]
       Measure.ColorCount -> []
       Measure.CreatureTypeCount -> []
+      Measure.CardTypeCount -> []
       Measure.Loyalty -> []
       Measure.UnlockedDoors -> []
       Measure.LockedDoors -> []

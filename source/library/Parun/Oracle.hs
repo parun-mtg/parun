@@ -172,12 +172,12 @@ scopeOf face =
       paid = do
         Monad.guard (Text.isInfixOf opening (Text.toLower (Foldable.fold (Face.oracleText face))))
         passage <- filter (Text.isPrefixOf opening) (passages face)
-        Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty [] passage)
+        Ability.Additional (Syntax.Cost.Paid cs) <- take 1 (Ability.parse Scope.empty passage)
         cs
       -- What the text says is chosen as it enters.
       chosen = do
         passage <- filter (\t -> Text.isPrefixOf (Text.pack "as ") t && Text.isInfixOf (Text.pack "enters, choose ") t) (passages face)
-        Ability.Entering r <- take 1 (Ability.parse Scope.empty [] passage)
+        Ability.Entering r <- take 1 (Ability.parse Scope.empty passage)
         [Static.choices r]
    in Scope.empty
         { Scope.choices = Set.unions chosen,
@@ -208,7 +208,7 @@ readings = fmap fst . stopping
 stopping :: Face.Face Card.Card -> [((Text.Text, [Ability.Ability]), Text.Text)]
 stopping face =
   let scope = scopeOf face
-      reading passage = let (found, rest) = Ability.stopping scope [] passage in ((passage, found), rest)
+      reading passage = let (found, rest) = Ability.stopping scope passage in ((passage, found), rest)
       others = fmap (\by -> passagesBy by face) [Normalise.fullReferences, \_ t -> Normalise.nounReferences t]
       settle (passage, candidates) = Maybe.fromMaybe (reading passage) (Foldable.find (not . Foldable.null . snd . fst) (fmap reading (ListUtils.nubOrd (passage : candidates))))
       aligned = filter ((== Foldable.length own) . Foldable.length) others
@@ -395,9 +395,10 @@ described named =
       -- Free: a spell's next sentence may open a paragraph (CR 113.3a).
       broken t =
         t : do
-          (before, after) <- Text.Extra.breakOnAll ('.' :| " ") t
+          stop@(_ :| more) <- ['.' :| " ", '.' :| "\" "]
+          (before, after) <- Text.Extra.breakOnAll stop t
           heading <- Text.empty : headings
-          pure (before <> Text.pack ".\n" <> heading <> Text.drop 2 after)
+          pure (before <> Text.pack ('.' : List.dropWhileEnd (== ' ') more <> "\n") <> heading <> Text.drop (Foldable.length stop) after)
       phrased = do
         stated <- Effect.modal context {Target.breaks = [Text.pack " ", Text.pack "\n"]} (Face.spell face)
         heading <- Text.empty : Trigger.effectWord stated

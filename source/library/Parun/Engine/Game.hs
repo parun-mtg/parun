@@ -52,6 +52,7 @@ import qualified Parun.Types.AttackerBlocked as AttackerBlocked
 import qualified Parun.Types.AttackerDeclared as AttackerDeclared
 import qualified Parun.Types.BecameTapped as BecameTapped
 import qualified Parun.Types.BeginningStep as BeginningStep
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.BlocksDeclared as BlocksDeclared
 import qualified Parun.Types.Bookkeeping as Bookkeeping
 import qualified Parun.Types.Card as Card.Type
@@ -3569,8 +3570,20 @@ activationBy kind pid onStack srcId ability =
       AbilityWasActivated.ability = onStack,
       AbilityWasActivated.source = srcId,
       AbilityWasActivated.facts = abilityFacts kind ability,
-      AbilityWasActivated.activationCost = Cost.mana . ActivatedAbility.cost =<< ability
+      AbilityWasActivated.activationCost = Cost.mana . ActivatedAbility.cost =<< ability,
+      AbilityWasActivated.lifePaid = 0,
+      AbilityWasActivated.sacrificed = Set.empty
     }
+
+-- CR 601.2h via 602.2b: the activation with what its payment bound: the life
+-- (CR 119.4) and every permanent sacrificed.
+activationPaidFor :: Map.Map SlotName.SlotName Binding.Type.Binding -> AbilityWasActivated.AbilityWasActivated -> AbilityWasActivated.AbilityWasActivated
+activationPaidFor paid activation =
+  let taken slot = foldMap (Set.fromList . Maybe.mapMaybe Recipient.objectOf . Set.toList) (Map.lookup slot (Binding.targetsOf paid))
+   in activation
+        { AbilityWasActivated.lifePaid = Maybe.fromMaybe 0 (Binding.amountOf Binding.lifePaid paid),
+          AbilityWasActivated.sacrificed = Set.union (taken Binding.sacrificedPermanent) (taken Binding.sacrificedBeside)
+        }
 
 -- | Every ProhibitedCost reaching a printed activation cost with or without
 -- {T} (Filter.reachesTapping), AbilityFacts.costs.
@@ -5724,12 +5737,13 @@ declaredDuring gs during parts pid oid =
 attackedInOwnLastTurns :: ObjectId.ObjectId -> GameState.GameState -> Set.Set PlayerId.PlayerId
 attackedInOwnLastTurns oid gs = Set.fromList (filter (\pid -> declaredDuring gs AttackedDuring.TheirLastTurn (Set.singleton CombatPart.Attacker) pid oid) (GameState.seating gs))
 
--- CR 508.1b / 800.4i: how many players attacked this player during their OWN
--- most recent turn -- Avenge's "a player attacked you during their last turn".
--- Every seat counts, a departed player's among them, CR 800.4i's limb on
--- actions of a player who left the game, until attacksInOwnLastTurn expires it.
-attackersInTheirLastTurn :: GameState.GameState -> PlayerId.PlayerId -> Natural.Type.Natural
-attackersInTheirLastTurn gs victim = Natural.length (filter (\attacking -> attacked gs AttackedDuring.TheirLastTurn (Set.singleton AttackTargetKind.OfPlayer) attacking victim) (GameState.seating gs))
+-- CR 508.1b / 800.4i: how many of these players attacked this player during
+-- their OWN most recent turn -- Avenge's "a player attacked you during their
+-- last turn", O-Kagachi, Vengeful Kami's "if that player attacked you during
+-- their last turn". A departed player among them counts (CR 800.4i) until
+-- attacksInOwnLastTurn expires it.
+attackersInTheirLastTurn :: GameState.GameState -> [PlayerId.PlayerId] -> PlayerId.PlayerId -> Natural.Type.Natural
+attackersInTheirLastTurn gs attackers victim = Natural.length (filter (\attacking -> attacked gs AttackedDuring.TheirLastTurn (Set.singleton AttackTargetKind.OfPlayer) attacking victim) attackers)
 
 -- CR 508.1b / 508.5: did @attacking@ declare an attacker, in the window, at
 -- @victim@ or at a permanent of one of these kinds @victim@ defended? Weathered

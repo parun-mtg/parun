@@ -383,13 +383,12 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
   gripOfChaosSpec s registry
   pentarchPaladinSpec s registry
   -- CR 110.2 / 601.2c: ControllerRelatesToBound against a sibling slot. A slot
-  -- answered with a PLAYER names no object and so no controller, and the atom
-  -- refuses; so does an "up to one" slot answered with none. Only a slot nobody
-  -- has answered yet is absent, where it widens. Binding.recipientsBySlot keys
-  -- every slot the announcement bound to tell them apart. No card in
-  -- data/cards/ aims the atom at a slot that can hold a player or be answered
-  -- empty, so this reads the target-slot context directly.
-  Spec.it s "CR 110.2 ControllerRelatesToBound refuses a slot answered with a player and widens on an unanswered one" $ do
+  -- answered with a PLAYER compares against that player (Portal Manipulator's
+  -- "their opponents control"); an "up to one" slot answered with none refuses.
+  -- Only a slot nobody has answered yet is absent, where it widens.
+  -- Binding.recipientsBySlot keys every slot the announcement bound to tell
+  -- them apart.
+  Spec.it s "CR 110.2 ControllerRelatesToBound reads a slot's player, refuses one answered with none and widens on an unanswered one" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (pikerId, gs) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         slot = SlotName.MkSlotName (Text.pack "who")
@@ -397,22 +396,22 @@ spec s registry = Spec.describe s "Parun.Engine.Target" $ do
         admits bindings = Filter.matches (context bindings) (Projection.viewOfObject pikerId gs) (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)
     Spec.assertEqWith
       s
-      "a slot holding bob refuses bob's Piker, so does a slot answered with none, and an unanswered slot admits it"
-      (admits (Map.singleton slot (Binding.toPlayer S.bob)), admits (Map.singleton slot (Binding.toRecipients Set.empty)), admits Map.empty)
-      (False, False, True)
+      "a slot holding bob admits bob's Piker, one holding alice or answered with none refuses it, and an unanswered slot admits it"
+      (admits (Map.singleton slot (Binding.toPlayer S.bob)), admits (Map.singleton slot (Binding.toPlayer S.alice)), admits (Map.singleton slot (Binding.toRecipients Set.empty)), admits Map.empty)
+      (True, False, False, True)
   -- The same keying for a COST's candidate pool, which reads the recipient map
   -- Parun.Engine.Cost carries (Projection.contextWithSlots): a slot the
-  -- announcement answered with a player refuses there too.
-  Spec.it s "CR 110.2 a cost pool's ControllerRelatesToBound refuses a slot holding a player" $ do
+  -- announcement answered with a player is read there too.
+  Spec.it s "CR 110.2 a cost pool's ControllerRelatesToBound reads a slot holding a player" $ do
     piker <- S.printingOf s registry "Goblin Piker"
     let (pikerId, gs) = S.addPermanent piker S.bob (Setup.emptyGame S.bothPlayers)
         slot = SlotName.MkSlotName (Text.pack "who")
         admits slots = Filter.matches (Projection.contextWithSlots gs (Just S.alice) Nothing slots) (Projection.viewOfObject pikerId gs) (Filter.Type.ControllerRelatesToBound PlayerRelation.You Hop.Itself slot)
     Spec.assertEqWith
       s
-      "a pool whose slot holds bob refuses bob's Piker, and one with no such slot admits it"
-      (admits (Map.singleton slot (Set.singleton (Recipient.ToPlayer S.bob))), admits Map.empty)
-      (False, True)
+      "a pool whose slot holds alice refuses bob's Piker, and one holding bob or with no such slot admits it"
+      (admits (Map.singleton slot (Set.singleton (Recipient.ToPlayer S.alice))), admits (Map.singleton slot (Set.singleton (Recipient.ToPlayer S.bob))), admits Map.empty)
+      (False, True, True)
   -- CR 701.10b's "that creature" under ModifyTarget's `each`: the slot is
   -- narrowed to one of its two targets per freeze, and every slot-derived field
   -- must follow it -- the names as much as the objects. Two Goblin Pikers and

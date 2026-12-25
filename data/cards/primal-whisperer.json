@@ -56,39 +56,13 @@
               "type": "ModifyPowerToughness",
               "value": {
                 "power": {
-                  "type": "Plus",
+                  "type": "Times",
                   "value": {
-                    "left": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "IsFaceDown"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                    "factor": {
+                      "type": "Literal",
+                      "value": 2
                     },
-                    "right": {
+                    "quantity": {
                       "type": "Count",
                       "value": {
                         "aggregation": {
@@ -121,39 +95,13 @@
                   }
                 },
                 "toughness": {
-                  "type": "Plus",
+                  "type": "Times",
                   "value": {
-                    "left": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Members"
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": [
-                            {
-                              "type": "HasCardType",
-                              "value": "Creature"
-                            },
-                            {
-                              "type": "IsFaceDown"
-                            }
-                          ]
-                        },
-                        "scope": {
-                          "type": "InZone",
-                          "value": {
-                            "player": {
-                              "type": "Relative",
-                              "value": "AnyPlayer"
-                            },
-                            "zone": "Battlefield"
-                          }
-                        }
-                      }
+                    "factor": {
+                      "type": "Literal",
+                      "value": 2
                     },
-                    "right": {
+                    "quantity": {
                       "type": "Count",
                       "value": {
                         "aggregation": {

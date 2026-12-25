@@ -9534,9 +9534,9 @@ paidInSecondPass slots pid oid gs component = case component of
 -- One pass's parts, paid in this order, and the slots they bind.
 --
 -- CR 607.2i: a part another effect's cost lent binds only what a keyword ability
--- it came with reads (`keywordBound`). The other slots are read by
--- the paid-for object's own text, whose "the sacrificed creature" and "if
--- evidence was collected" mean its own cost (Fling's ruling of 2019-10-04,
+-- it came with, or an activation's record, reads (`lentBound`). The other slots
+-- are read by the paid-for object's own text, whose "the sacrificed creature"
+-- and "if evidence was collected" mean its own cost (Fling's ruling of 2019-10-04,
 -- Conspiracy Unraveler's of 2024-02-02). The cr-607-2i-* scenarios in
 -- data/scenarios/cost prove it.
 payInOrder :: ManaAbilityPerformer.ManaAbilityPerformer -> PaymentMoment.PaymentMoment -> Maybe ObjectId.ObjectId -> Map.Map SlotName.SlotName (Set.Set Recipient.Recipient) -> PlayerId.PlayerId -> [Part] -> Game.Type.Game Payment.Payment
@@ -9546,7 +9546,7 @@ payInOrder perform moment paidFor slots pid parts = case parts of
     outcome <- payPart perform moment paidFor slots pid part
     case outcome of
       Payment.Unpaid -> pure Payment.Unpaid
-      Payment.Paid bound -> fmap (mergeBound (if isLent part then keywordBound bound else bound)) (payInOrder perform moment paidFor slots pid rest)
+      Payment.Paid bound -> fmap (mergeBound (if isLent part then lentBound bound else bound)) (payInOrder perform moment paidFor slots pid rest)
 
 -- One part paid, and what its event ends or returns observed before anything
 -- else is paid: the step every payment takes, a combat toll's (`payTagged`)
@@ -9578,8 +9578,19 @@ payPart perform moment paidFor slots pid part = do
 -- ninja-teen-drains-pumps-and-sneaks-creatures-out-of-the-graveyard proves it)
 -- and the creatures teamwork tapped, which Parun.Engine.Cast records. The second
 -- is a fence: no card in data/cards/ grants teamwork.
-keywordBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
-keywordBound bound = Map.restrictKeys bound (Set.fromList [Binding.returnedPermanent, Binding.tappedForTotalPower])
+--
+-- And what was paid to activate the ability, which a lent part is as much as
+-- its own (CR 601.2f, Game.activationPaidFor): the life, a Phyrexian symbol's
+-- included (`addedPast`), and the permanents sacrificed, apart from the
+-- ability's own. The scenarios
+-- verrak-copies-an-ability-whose-phyrexian-symbol-was-paid-with-life and
+-- ashnod-counts-the-land-brutal-suppression-has-a-rebel-s-ability-sacrifice
+-- prove it.
+lentBound :: Map.Map SlotName.SlotName Binding.Type.Binding -> Map.Map SlotName.SlotName Binding.Type.Binding
+lentBound bound =
+  Binding.mergePaid
+    (Map.restrictKeys bound (Set.fromList [Binding.returnedPermanent, Binding.tappedForTotalPower, Binding.lifePaid, Binding.sacrificedBeside]))
+    (maybe Map.empty (Map.singleton Binding.sacrificedBeside) (Map.lookup Binding.sacrificedPermanent bound))
 
 -- Which of `components`, by position, are these `lent` ones: each takes the last
 -- it equals with every amount blanked, CR 601.2b's announced counts and X being
@@ -10731,7 +10742,7 @@ tapForManaWith perform window singled inFlight refused activator oid = do
                   State.modify' (ActivationRestriction.logActivation gs controller oid (ManaOption.ability chosen) AbilityKind.ManaAbility Set.empty)
                   -- CR 602.2b / 605.3b: the activation, at the same moment and for
                   -- the same reason, with no stack object to name.
-                  State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen))))
+                  State.modify' (Event.recordEvent (GameEvent.AbilityActivated (Game.activationPaidFor paidSlots (Game.activationBy AbilityKind.ManaAbility controller Nothing oid (ManaOption.ability chosen)))))
                   -- CR 107.3a / 608.2h: the other effects read the amounts the cost
                   -- paid, as the yield does -- Springjack Pasture's "You gain X
                   -- life" (data/scenarios/mana/cr-107-3a-405-6c-springjack-pasture-*).
@@ -11110,7 +11121,8 @@ payTogether perform moment paidFor slots pid oid parts = do
       case act of
         CausedAct.Sacrifice -> do
           Event.sacrificeAll settle (fmap ((,) pid) members)
-          pure (Foldable.foldr (mergeBound . Binding.paidObjects Binding.sacrificedPermanent . Set.map Recipient.ToObject . snd) bindsNothing (filter ((== Nothing) . sourceOnly . fst) picks))
+          let slotOf part = if Maybe.isNothing (sourceOnly part) then Binding.sacrificedPermanent else Binding.sacrificedBeside
+          pure (Foldable.foldr (\(part, chosen) -> mergeBound (Binding.paidObjects (slotOf part) (Set.map Recipient.ToObject chosen))) bindsNothing picks)
         CausedAct.Discard -> discardsBound settle pid members
         CausedAct.Exile -> do
           arrived <- Event.changeZonesTogether settle (fmap (\member -> (member, Zone.Exile)) members)
@@ -11230,7 +11242,7 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- this" is its controller.
   CostComponent.SacrificeThis -> do
     Event.sacrifice (ManaAbilityPerformer.settle perform) pid oid
-    pure bindsNothing
+    pure (Payment.Paid (Binding.paidObjects Binding.sacrificedBeside (Set.singleton (Recipient.ToObject oid))))
   -- Through Event.changeZone, the CR 400.7 funnel, and never a direct zone poke,
   -- SacrificeThis' call above and for its reason. CR 400.3 is what makes the bare
   -- Zone.Hand right: an object that would go to a hand other than its owner's
@@ -11245,8 +11257,8 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- The cast-restriction scenario "CR 601.2h a caster without the life to pay
   -- has the cast rewound" is the proof.
   CostComponent.PayLife amount -> paidAnnounced amount $ \n -> do
-    _ <- Event.payLife (ManaAbilityPerformer.settle perform) pid n
-    pure bindsNothing
+    paid <- Event.payLife (ManaAbilityPerformer.settle perform) pid n
+    pure (Payment.Paid (Binding.setLifePaid paid Map.empty))
   -- PayLife's arm over the live half: `announce` fixes the component first, so
   -- only one joining after it (PayLife's caveat above) is measured here. A FENCE:
   -- no card in `data/cards/` adds a computed life cost that way. Undefined is
@@ -11927,12 +11939,12 @@ payPayable perform moment paidFor slots pid oid component = case component of
   -- has already checked, so reaching it means the graveyard or the Food went away
   -- between the check and the payment.
   --
-  -- The forage BINDS NOTHING: rule 701.61a names neither the cards exiled nor the
-  -- Food sacrificed afterwards, so no printing has anything to read.
+  -- The Food is bound for an activation's record alone (Game.activationPaidFor),
+  -- and the cards exiled not at all: no printing names either afterwards.
   CostComponent.Forage foods -> do
     admitted <- State.gets (admitsFood pid oid foods)
     did <- Forage.forage (ManaAbilityPerformer.settle perform) admitted pid oid
-    pure (if did then bindsNothing else Payment.Unpaid)
+    pure (maybe Payment.Unpaid (maybe bindsNothing (Payment.Paid . Binding.paidObjects Binding.sacrificedBeside . Set.singleton . Recipient.ToObject)) did)
   -- CR 705.1's flip as a payment, through Event.flipTogether so a cost's coin
   -- is the same CR 705.1 event an effect's coin is -- Karplusan Minotaur's own
   -- two triggers watch the flip its cumulative upkeep pays.

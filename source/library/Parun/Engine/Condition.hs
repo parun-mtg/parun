@@ -47,6 +47,7 @@ import qualified Parun.Engine.Quantity as Quantity
 import qualified Parun.Engine.QuantitySlot as QuantitySlot
 import qualified Parun.Engine.Turn as Turn
 import qualified Parun.Types.ActingPermanent as ActingPermanent
+import qualified Parun.Types.Binding as Binding.Type
 import qualified Parun.Types.Compares as Compares
 import qualified Parun.Types.Condition as Condition.Type
 import qualified Parun.Types.DuringPhase as DuringPhase
@@ -135,9 +136,10 @@ isNumber kind n = case kind of
   NumberClass.OfParity Parity.Odd -> odd n
   NumberClass.Exactly m -> n == toInteger m
 
--- CR 107.3m: the amounts a triggered ability's condition may read off the spell
--- that became its source. Seeded into Filter.Context's boundAmounts by CR 603.4's
--- gather-time check (Parun.Engine.Event.Trigger.interveningHolds) and CR 608.2a's
+-- CR 603.4: the amounts a triggered ability's intervening "if" may read: those
+-- its event bound (Verrak, Warped Sengir's life paid), and CR 107.3m's X off
+-- the spell that became its source. Seeded into Filter.Context's boundAmounts by
+-- CR 603.4's gather-time check (Parun.Engine.Event.Trigger.interveningHolds) and CR 608.2a's
 -- re-check (Parun.Engine.Stack.interveningStillHolds) alike, which is what keeps
 -- the two from disagreeing.
 --
@@ -162,11 +164,13 @@ isNumber kind n = case kind of
 -- data/scenarios/entry-replacement's cr-702-156a pair is what proves it: CR
 -- 702.156a's "if X is 5 or more" is the one condition in the pool that reads
 -- this.
-inheritedX :: TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Integer
-inheritedX condition oid gs = case condition of
-  TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) ->
-    Map.singleton Binding.variableX (toInteger (Game.announcedXOf oid gs))
-  _ -> Map.empty
+interveningAmounts :: Map.Map SlotName.SlotName Binding.Type.Binding -> TriggerCondition.TriggerCondition -> ObjectId.ObjectId -> GameState.GameState -> Map.Map SlotName.SlotName Integer
+interveningAmounts bindings condition oid gs =
+  let amounts = Map.mapMaybe Binding.Type.amount bindings
+   in case condition of
+        TriggerCondition.Enters (EntersTrigger.MkEntersTrigger ActingPermanent.Self _ _ _) ->
+          Map.insert Binding.variableX (toInteger (Game.announcedXOf oid gs)) amounts
+        _ -> amounts
 
 -- CR 611.2b: the condition with every slot-reading PlayerRef inside it baked to
 -- the seat or object the resolution's chosen recipients name (Quantity.bakeBound,

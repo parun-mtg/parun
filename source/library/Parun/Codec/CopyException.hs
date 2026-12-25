@@ -19,10 +19,11 @@ import qualified Parun.JsonCodec.Common as Common
 import qualified Parun.JsonCodec.Fields as Fields
 import qualified Parun.Types.CopyException as CopyException
 
--- | The ability codec is a PARAMETER rather than an import, for the reason
+-- | The number's codec is Parun.Codec.CopyPowerToughness's parameter. The
+-- ability codec is a PARAMETER rather than an import, for the reason
 -- Parun.Types.CopyException is parametric: the ability codec reaches this one.
-codec :: (Typeable.Typeable ability, Eq ability) => Codec.Codec ability -> Codec.Codec (CopyException.CopyException ability)
-codec abilityCodec =
+codec :: (Typeable.Typeable count, Typeable.Typeable ability, Eq count, Eq ability) => Codec.Codec count -> Codec.Codec ability -> Codec.Codec (CopyException.CopyException count ability)
+codec countCodec abilityCodec =
   let cardTypes =
         Fields.object $
           (,)
@@ -35,7 +36,7 @@ codec abilityCodec =
             <*> Fields.required "colors" (Common.set Color.codec) snd
    in Arm.tagged
         tagOf
-        [ Arm.payload "SetPowerToughness" CopyPowerToughness.codec CopyException.SetPowerToughness $ \x -> case x of
+        [ Arm.payload "SetPowerToughness" (CopyPowerToughness.codec countCodec) CopyException.SetPowerToughness $ \x -> case x of
             CopyException.SetPowerToughness y -> Just y
             _ -> Nothing,
           Arm.payload "GainKeywords" (Common.set Keyword.codec) CopyException.GainKeywords $ \x -> case x of
@@ -75,7 +76,7 @@ codec abilityCodec =
             _ -> Nothing
         ]
 
-tagOf :: CopyException.CopyException ability -> String
+tagOf :: CopyException.CopyException count ability -> String
 tagOf x = case x of
   CopyException.SetPowerToughness {} -> "SetPowerToughness"
   CopyException.GainKeywords {} -> "GainKeywords"

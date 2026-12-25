@@ -24,6 +24,8 @@ data Measure
     ColorCount
   | -- | CR 205.3m: how many creature types the object has.
     CreatureTypeCount
+  | -- | CR 205.2a: how many card types the object has.
+    CardTypeCount
   | -- | CR 306.5c: a planeswalker's loyalty, its loyalty counters.
     Loyalty
   | -- | CR 709.5c / 709.5j: how many unlocked doors a permanent has.
@@ -56,6 +58,7 @@ every =
     ManaValue,
     ColorCount,
     CreatureTypeCount,
+    CardTypeCount,
     Loyalty,
     UnlockedDoors,
     LockedDoors,

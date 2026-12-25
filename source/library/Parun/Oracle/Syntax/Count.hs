@@ -199,11 +199,17 @@ counting number =
           Grammar.exactly (plural "card" "cards" <> " you've drawn this turn") (Quantity.Tallied (TurnTally.CardsDrawn WhichTurn.ThisTurn) Reference.you)
         ]
 
--- | "Charge counter on ~", "+1/+1 counters on it" (CR 122.1), the source's.
+-- | "Charge counter on ~", "+1/+1 counters on it" (CR 122.1), the source's, or
+-- those of what grants the ability.
 counters :: String -> Grammar Quantity.Quantity
 counters noun =
-  let itself = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
-   in Grammar.partial (Just . Quantity.ObjectCounters . fst) (\q -> case q of Quantity.ObjectCounters k -> Just (k, ()); _ -> Nothing) (Grammar.both (Grammar.after Cost.counterKind noun) itself)
+  let itself = Grammar.admitting (const (== Target.selfSlot)) (Grammar.choice [Grammar.exactly Reference.self Target.selfSlot, Reference.lastKnown (Reference.pronoun "it")])
+      make (kind, slot) = if slot == Target.selfSlot then Quantity.ObjectCounters kind else Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters kind))
+      match q = case q of
+        Quantity.ObjectCounters kind -> Just (kind, Target.selfSlot)
+        Quantity.AgainstSlot (AgainstSlot.MkAgainstSlot slot (Quantity.ObjectCounters kind)) -> Just (kind, slot)
+        _ -> Nothing
+   in Grammar.embed make match (Grammar.both (Grammar.after Cost.counterKind noun) (Grammar.choice [itself, Reference.granting]))
 
 -- | "Nonland card revealed this way" (CR 701.20a).
 shown :: Oracle.Filter.Number -> Grammar Count
@@ -266,7 +272,7 @@ characteristic =
             (Text.pack "total toxic value", Measure.TotalKeywordValue KeywordFamily.Toxic)
           ]
       named = Grammar.exactly (Reference.self <> "'s") Target.selfSlot
-      whose = Reference.lastKnown (Grammar.choice [named, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
+      whose = Reference.lastKnown (Grammar.choice [named, Reference.possessed Reference.granting, Reference.pronoun "its", Reference.possessed Reference.that, Reference.possessed Reference.victim])
    in Grammar.partial
         (\(slot, m) -> Just (measured slot m))
         ( \q -> case q of
