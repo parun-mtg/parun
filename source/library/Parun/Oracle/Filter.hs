@@ -189,6 +189,9 @@ phraseJoining joining f named = case f of
   Filter.Measures (Measures.MkMeasures Measure.CastOrdinal Comparison.Exactly (Operand.Literal n)) -> do
     nth <- Prose.ordinal n
     [qualifier (Text.pack "that's the " <> nth <> Text.pack " spell cast this turn") (Text.pack "that are the " <> nth <> Text.pack " spell cast this turn")]
+  -- Ulamog's Dreadsire's "permanent with mana value 1 or greater".
+  Filter.Measures (Measures.MkMeasures Measure.ManaValue Comparison.AtLeast (Operand.Literal n)) ->
+    let words_ = Text.pack ("with mana value " <> show n <> " or greater") in [qualifier words_ words_]
   Filter.IsTapped -> [adjective (Text.pack "tapped")]
   Filter.Not Filter.IsTapped -> [adjective (Text.pack "untapped")]
   Filter.IsAttacking Nothing -> [adjective (Text.pack "attacking")]
