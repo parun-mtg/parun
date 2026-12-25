@@ -1,0 +1,173 @@
+{
+  "board": {
+    "active": "alice",
+    "seats": [
+      {
+        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Xolatoyac, the Smiling Flood",
+            "ready": true,
+            "label": "x"
+          },
+          {
+            "card": "Grizzly Bears",
+            "label": "countered",
+            "tapped": true,
+            "counters": [
+              {
+                "key": {
+                  "type": "PlusOnePlusOne"
+                },
+                "value": 1
+              }
+            ]
+          },
+          {
+            "card": "Savannah Lions",
+            "label": "bare",
+            "tapped": true
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      },
+      {
+        "name": "bob",
+        "battlefield": [
+          {
+            "card": "Mountain",
+            "label": "land"
+          },
+          {
+            "card": "Forest"
+          }
+        ],
+        "library": [
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          },
+          {
+            "card": "Island"
+          }
+        ]
+      }
+    ],
+    "step": "PrecombatMain"
+  },
+  "description": "CR 122.1, 611.2b: Xolatoyac's flood counter makes a land an Island too, and its end step untaps only permanents you control with a counter",
+  "timeline": [
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "do": {
+        "Attack": [
+          "$x"
+        ]
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "do": {
+        "ChooseTargets": {
+          "target": [
+            "$land"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "DeclareAttackers",
+      "check": {
+        "Subtypes": {
+          "object": "$land",
+          "subtypes": [
+            "Mountain",
+            "Island"
+          ]
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "EndStep",
+      "do": "Pass"
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "EndStep",
+      "check": {
+        "Tapped": {
+          "object": "$countered",
+          "tapped": false
+        }
+      }
+    },
+    {
+      "turn": 1,
+      "player": "alice",
+      "step": "EndStep",
+      "check": {
+        "Tapped": {
+          "object": "$bare",
+          "tapped": true
+        }
+      }
+    }
+  ]
+}
