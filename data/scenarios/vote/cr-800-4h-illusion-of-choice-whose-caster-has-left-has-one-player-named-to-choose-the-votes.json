@@ -1,12 +1,14 @@
 {
-  "description": "CR 800.4g / 800.4h Illusion of Choice's caster has left the game, so the next player in turn order names who chooses the votes, once for the whole vote",
-  "note": "Bob casts Illusion of Choice, then carol's Lightning Bolt takes his last 3 life. Carol, next after him, names dave, who then chooses all three votes on alice's Plea for Power; a second ask for a name would find no entry.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "hand": [
+          {
+            "card": "Plea for Power",
+            "label": "plea"
+          }
+        ],
         "library": [
           {
             "card": "Plains"
@@ -24,16 +26,16 @@
             "card": "Plains"
           }
         ],
-        "hand": [
-          {
-            "card": "Plea for Power",
-            "label": "plea"
-          }
-        ],
-        "manaPool": "UUUU"
+        "manaPool": "UUUU",
+        "name": "alice"
       },
       {
-        "name": "bob",
+        "hand": [
+          {
+            "card": "Illusion of Choice",
+            "label": "illusion"
+          }
+        ],
         "library": [
           {
             "card": "Plains"
@@ -52,43 +54,16 @@
           }
         ],
         "life": 3,
-        "hand": [
-          {
-            "card": "Illusion of Choice",
-            "label": "illusion"
-          }
-        ],
-        "manaPool": "U"
+        "manaPool": "U",
+        "name": "bob"
       },
       {
-        "name": "carol",
-        "library": [
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          }
-        ],
         "hand": [
           {
             "card": "Lightning Bolt",
             "label": "bolt"
           }
         ],
-        "manaPool": "R"
-      },
-      {
-        "name": "dave",
         "library": [
           {
             "card": "Plains"
@@ -105,31 +80,53 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "manaPool": "R",
+        "name": "carol"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "dave"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 800.4g / 800.4h Illusion of Choice's caster has left the game, so the next player in turn order names who chooses the votes, once for the whole vote",
+  "note": "Bob casts Illusion of Choice, then carol's Lightning Bolt takes his last 3 life. Carol, next after him, names dave, who then chooses all three votes on alice's Plea for Power; a second ask for a name would find no entry.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
           "object": "$illusion"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "carol",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "carol",
       "do": {
         "Cast": {
           "object": "$bolt",
@@ -137,120 +134,123 @@
             "$bob"
           ]
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$plea"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "carol",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChoosePlayer",
           "with": "dave"
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "dave",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "knowledge"
         }
-      }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "dave",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "time"
         }
-      }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "dave",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "knowledge"
         }
-      }
+      },
+      "player": "dave",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Witnessed",
-          "player": "alice",
           "is": [
             "alice voted knowledge",
             "carol voted time",
             "dave voted knowledge"
-          ]
+          ],
+          "of": "Witnessed",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Plains",
-          "count": 3
+          "count": 3,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

@@ -1,39 +1,14 @@
 {
-  "description": "CR 613.11 of two Illusions of Choice, the one that resolved most recently has its caster choose the votes",
-  "note": "Bob's resolves first and carol's after it, so every vote on alice's Plea for Power is keyed by carol and bob is never asked, not even for his own.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
-        "library": [
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          }
-        ],
         "hand": [
           {
             "card": "Plea for Power",
             "label": "plea"
           }
         ],
-        "manaPool": "UUUU"
-      },
-      {
-        "name": "bob",
         "library": [
           {
             "card": "Plains"
@@ -51,16 +26,16 @@
             "card": "Plains"
           }
         ],
+        "manaPool": "UUUU",
+        "name": "alice"
+      },
+      {
         "hand": [
           {
             "card": "Illusion of Choice",
             "label": "first"
           }
         ],
-        "manaPool": "U"
-      },
-      {
-        "name": "carol",
         "library": [
           {
             "card": "Plains"
@@ -78,144 +53,169 @@
             "card": "Plains"
           }
         ],
+        "manaPool": "U",
+        "name": "bob"
+      },
+      {
         "hand": [
           {
             "card": "Illusion of Choice",
             "label": "second"
           }
         ],
-        "manaPool": "U"
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "manaPool": "U",
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 613.11 of two Illusions of Choice, the one that resolved most recently has its caster choose the votes",
+  "note": "Bob's resolves first and carol's after it, so every vote on alice's Plea for Power is keyed by carol and bob is never asked, not even for his own.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Cast": {
           "object": "$first"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "carol",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "carol",
       "do": {
         "Cast": {
           "object": "$second"
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$plea"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "carol",
+      "turn": 1
+    },
+    {
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "knowledge"
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "carol",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "time"
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "carol",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "knowledge"
         }
-      }
+      },
+      "player": "carol",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Witnessed",
-          "player": "alice",
           "is": [
             "alice voted knowledge",
             "bob voted time",
             "carol voted knowledge"
-          ]
+          ],
+          "of": "Witnessed",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "alice",
-          "zone": "Hand",
           "card": "Plains",
-          "count": 3
+          "count": 3,
+          "player": "alice",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }

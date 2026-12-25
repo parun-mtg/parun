@@ -1,12 +1,20 @@
 {
-  "description": "CR 701.38a Illusion of Choice's caster chooses how each player votes, and each player's ballot is still their own",
-  "note": "Bob answers alice's Plea for Power with Illusion of Choice and chooses all three votes, so no entry is keyed by alice or carol. Alice's Erestor of the Council reads the voters: carol voted as alice did and gets the Treasure, and bob, who chose every vote but voted otherwise himself, gets none. Time wins, two votes to one. The Plains alice witnesses is the one she scries.",
   "board": {
     "active": "alice",
-    "step": "PrecombatMain",
     "seats": [
       {
-        "name": "alice",
+        "battlefield": [
+          {
+            "card": "Erestor of the Council",
+            "label": "erestor"
+          }
+        ],
+        "hand": [
+          {
+            "card": "Plea for Power",
+            "label": "plea"
+          }
+        ],
         "library": [
           {
             "card": "Plains",
@@ -25,49 +33,16 @@
             "card": "Plains"
           }
         ],
-        "battlefield": [
-          {
-            "card": "Erestor of the Council",
-            "label": "erestor"
-          }
-        ],
-        "hand": [
-          {
-            "card": "Plea for Power",
-            "label": "plea"
-          }
-        ],
-        "manaPool": "UUUU"
+        "manaPool": "UUUU",
+        "name": "alice"
       },
       {
-        "name": "bob",
-        "library": [
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          },
-          {
-            "card": "Plains"
-          }
-        ],
         "hand": [
           {
             "card": "Illusion of Choice",
             "label": "illusion"
           }
         ],
-        "manaPool": "U"
-      },
-      {
-        "name": "carol",
         "library": [
           {
             "card": "Plains"
@@ -84,92 +59,114 @@
           {
             "card": "Plains"
           }
-        ]
+        ],
+        "manaPool": "U",
+        "name": "bob"
+      },
+      {
+        "library": [
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          },
+          {
+            "card": "Plains"
+          }
+        ],
+        "name": "carol"
       }
-    ]
+    ],
+    "step": "PrecombatMain"
   },
+  "description": "CR 701.38a Illusion of Choice's caster chooses how each player votes, and each player's ballot is still their own",
+  "note": "Bob answers alice's Plea for Power with Illusion of Choice and chooses all three votes, so no entry is keyed by alice or carol. Alice's Erestor of the Council reads the voters: carol voted as alice did and gets the Treasure, and bob, who chose every vote but voted otherwise himself, gets none. Time wins, two votes to one. The Plains alice witnesses is the one she scries.",
   "timeline": [
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Cast": {
           "object": "$plea"
         }
-      }
-    },
-    {
-      "turn": 1,
-      "step": "PrecombatMain",
+      },
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
+      "do": "Pass",
+      "player": "alice",
       "step": "PrecombatMain",
-      "player": "bob",
+      "turn": 1
+    },
+    {
       "do": {
         "Cast": {
           "object": "$illusion"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "time"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "knowledge"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "bob",
       "do": {
         "Answer": {
           "prompt": "ChooseVote",
           "with": "time"
         }
-      }
+      },
+      "player": "bob",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
+      "do": "Pass",
       "player": "alice",
-      "do": "Pass"
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "do": {
         "Answer": {
           "prompt": "ChooseScry",
@@ -180,63 +177,66 @@
             []
           ]
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
+          "card": "Treasure Token",
+          "count": 1,
           "player": "carol",
-          "zone": "Battlefield",
-          "card": "Treasure Token",
-          "count": 1
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Battlefield",
           "card": "Treasure Token",
-          "count": 0
+          "count": 0,
+          "player": "bob",
+          "zone": "Battlefield"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "View": {
-          "of": "Witnessed",
-          "player": "alice",
           "is": [
             "alice voted time",
             "bob voted knowledge",
             "carol voted time",
             "Plains"
-          ]
+          ],
+          "of": "Witnessed",
+          "player": "alice"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     },
     {
-      "turn": 1,
-      "step": "PrecombatMain",
-      "player": "alice",
       "check": {
         "Count": {
-          "player": "bob",
-          "zone": "Hand",
           "card": "Plains",
-          "count": 1
+          "count": 1,
+          "player": "bob",
+          "zone": "Hand"
         }
-      }
+      },
+      "player": "alice",
+      "step": "PrecombatMain",
+      "turn": 1
     }
   ]
 }
