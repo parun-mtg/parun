@@ -2801,6 +2801,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Just (\context view -> meets (Sector.sectorsIn (designations view)) (sourceSectors context))
           Trait.CreatureType -> Just (\context view -> meets (creatureTypes view) (sourceCreatureTypes context))
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           -- CR 508.1b: the scenarios named for Kitesail Skirmisher prove it.
@@ -2818,6 +2819,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2848,6 +2850,7 @@ sharesAnchored trait anchor =
           -- on the candidate's side alone, which is enough, since a type outside them
           -- then has nothing to meet.
           Trait.CardType among -> Just (\context view -> maybe True (meets (cardTypesAmong among view)) (Map.lookup slot (slotCardTypes context)))
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2866,6 +2869,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Just (\context view -> maybe False (meets (held view) . held) (evaluatedView context))
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2962,6 +2966,7 @@ sharesAnchored trait anchor =
                 -- CR 202.3, one number a side. The scenarios named for Thought Prison
                 -- prove it.
                 Trait.ManaValue -> peerShares (foldMap Set.singleton . manaValue)
+                Trait.CardTypeSet -> Nothing
                 Trait.Attacked -> Nothing
                 Trait.Owner -> Nothing
                 Trait.Sector -> Nothing
@@ -2975,6 +2980,7 @@ sharesAnchored trait anchor =
           Trait.Controller -> Nothing
           Trait.Sector -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -2989,6 +2995,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3002,6 +3009,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -3017,6 +3025,7 @@ sharesAnchored trait anchor =
           Trait.Sector -> Nothing
           Trait.CreatureType -> Nothing
           Trait.CardType _ -> Nothing
+          Trait.CardTypeSet -> Nothing
           Trait.LandType -> Nothing
           Trait.ManaValue -> Nothing
           Trait.Attacked -> Nothing
@@ -4833,6 +4842,7 @@ readsSourceValues predicate = case predicate of
       Trait.Sector -> False
       Trait.CreatureType -> False
       Trait.CardType _ -> False
+      Trait.CardTypeSet -> False
       Trait.LandType -> False
       Trait.ManaValue -> False
       Trait.Attacked -> False
@@ -5197,6 +5207,7 @@ traitValues trait view = case trait of
   Trait.CreatureType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isCreatureType (subtypes view))
   Trait.LandType -> Set.map DifferingValue.MkSubtype (Set.filter Subtype.Engine.isLandType (subtypes view))
   Trait.CardType among -> Set.map DifferingValue.MkCardType (cardTypesAmong among view)
+  Trait.CardTypeSet -> if Set.null (cardTypes view) then Set.empty else Set.singleton (DifferingValue.MkCardTypeSet (cardTypes view))
   Trait.ManaValue -> foldMap (Set.singleton . DifferingValue.MkNumber) (manaValue view)
   Trait.Attacked -> Set.map DifferingValue.MkAttackTarget (attackTargets view)
 
