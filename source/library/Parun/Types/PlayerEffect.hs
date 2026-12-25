@@ -12,7 +12,6 @@ import qualified Parun.Types.CantSearchLibraries as CantSearchLibraries
 import qualified Parun.Types.CastFromZone as CastFromZone
 import qualified Parun.Types.CastsCounted as CastsCounted
 import qualified Parun.Types.Color as Color
-import qualified Parun.Types.CombatDeclaration as CombatDeclaration
 import qualified Parun.Types.CostModifier as CostModifier
 import qualified Parun.Types.CounterProhibition as CounterProhibition
 import qualified Parun.Types.DamagePattern as DamagePattern
@@ -23,6 +22,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.ForbiddenAct as ForbiddenAct
 import qualified Parun.Types.FreeCast as FreeCast
 import qualified Parun.Types.GameOutcome as GameOutcome
+import qualified Parun.Types.HandedChoice as HandedChoice
 import qualified Parun.Types.HexproofExemption as HexproofExemption
 import qualified Parun.Types.InZone as InZone
 import qualified Parun.Types.Keyword as Keyword
@@ -236,11 +236,11 @@ data PlayerEffect
   | -- | CR 724.2 / Opposition Agent: while this player searches their library,
     -- CR 109.5's "you" of the row controls them.
     ControlledWhileSearching
-  | -- | CR 508.1a / 509.1a / 613.11 / Master Warcraft, Invasion Plans: CR
-    -- 109.5's "you" of the row (Nothing), or the role's holder (CR 506.2's
-    -- attacking player), chooses which of this player's creatures attack, or
-    -- which block and how; announcements and payments stay theirs.
-    YouChoose (Maybe PlayerRole.PlayerRole) CombatDeclaration.CombatDeclaration
+  | -- | CR 508.1a / 509.1a / 701.38a / 613.11 / Master Warcraft, Invasion
+    -- Plans, Illusion of Choice: CR 109.5's "you" of the row (Nothing), or the
+    -- role's holder (CR 506.2's attacking player), makes this choice for this
+    -- player, who still attacks, blocks, pays or votes.
+    YouChoose (Maybe PlayerRole.PlayerRole) HandedChoice.HandedChoice
   | -- | CR 509.1 / 700.3 / Camouflage: instead of declaring blockers, this player
     -- divides creatures they control into piles, one per creature attacking
     -- them, assigned to those attackers at random.

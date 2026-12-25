@@ -5333,14 +5333,15 @@ kindsCanCross gs from to kinds =
         MovedKinds.UpToOneChosen -> not (Map.null onFrom)
 
 -- | Log one ballot, shown to every player still in the game in an open vote
--- (CR 101.4b) and, in a secret one, to the voter and the player making their
--- decisions (CR 724.4).
-logBallot :: Bool -> Ballot.Ballot -> Game.Type.Game ()
-logBallot secret ballot = do
+-- (CR 101.4b) and, in a secret one, to the voter, the player who chose it, who
+-- is another where an effect hands the vote on (Illusion of Choice), and the
+-- players making either's decisions (CR 724.4).
+logBallot :: Bool -> PlayerId.PlayerId -> Ballot.Ballot -> Game.Type.Game ()
+logBallot secret chooser ballot = do
   gs <- State.get
   let audience =
         if secret
-          then Decide.privyTo (Ballot.voter ballot) gs
+          then Set.unions (fmap (\pid -> Decide.privyTo pid gs) [Ballot.voter ballot, chooser])
           else Set.fromList (Game.stillPlaying gs)
   State.modify' (Event.recordEvent (GameEvent.Voted (Voted.MkVoted ballot audience secret)))
 

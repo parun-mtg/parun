@@ -32,8 +32,11 @@
           "effect": {
             "type": "YouChoose",
             "value": {
-              "chooser": "Active",
-              "declaration": "Blockers"
+              "choice": {
+                "type": "Declaration",
+                "value": "Blockers"
+              },
+              "chooser": "Active"
             }
           },
           "scope": {
