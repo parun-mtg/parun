@@ -1246,6 +1246,7 @@ measureNames asking x = case x of
   Measure.ManaValue -> mempty
   Measure.ColorCount -> mempty
   Measure.CreatureTypeCount -> mempty
+  Measure.CardTypeCount -> mempty
   Measure.Loyalty -> mempty
   Measure.UnlockedDoors -> mempty
   Measure.LockedDoors -> mempty

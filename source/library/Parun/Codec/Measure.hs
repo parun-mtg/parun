@@ -22,6 +22,7 @@ arms =
     Arm.nullary "ManaValue" Measure.ManaValue,
     Arm.nullary "ColorCount" Measure.ColorCount,
     Arm.nullary "CreatureTypeCount" Measure.CreatureTypeCount,
+    Arm.nullary "CardTypeCount" Measure.CardTypeCount,
     Arm.nullary "Loyalty" Measure.Loyalty,
     Arm.nullary "UnlockedDoors" Measure.UnlockedDoors,
     Arm.nullary "LockedDoors" Measure.LockedDoors,
@@ -42,6 +43,7 @@ tagOf x = case x of
   Measure.ManaValue -> "ManaValue"
   Measure.ColorCount -> "ColorCount"
   Measure.CreatureTypeCount -> "CreatureTypeCount"
+  Measure.CardTypeCount -> "CardTypeCount"
   Measure.Loyalty -> "Loyalty"
   Measure.UnlockedDoors -> "UnlockedDoors"
   Measure.LockedDoors -> "LockedDoors"
