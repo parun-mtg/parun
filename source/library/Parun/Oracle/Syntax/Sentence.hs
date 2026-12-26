@@ -1,0 +1,415 @@
+{-# LANGUAGE Safe #-}
+
+-- Instructions as sentences and clauses (CR 608.2c), whatever they instruct: how
+-- they join, what later ones speak of, and when they are done.
+module Parun.Oracle.Syntax.Sentence where
+
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.Functor.Const as Const
+import qualified Data.Map.Strict as Map
+import qualified Data.Maybe as Maybe
+import qualified Data.Sequence as Seq
+import qualified Data.Set as Set
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Reflexive as Reflexive
+import qualified Parun.Oracle.SharedAmount as SharedAmount
+import qualified Parun.Oracle.Syntax.Changing as Changing
+import qualified Parun.Oracle.Syntax.Count as Count
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
+import qualified Parun.Types.AnyNumberDiscard as AnyNumberDiscard
+import qualified Parun.Types.Arithmetic as Arithmetic
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Clause as Clause
+import qualified Parun.Types.CountedDiscard as CountedDiscard
+import qualified Parun.Types.Create as Create
+import qualified Parun.Types.CreateCopy as CreateCopy
+import qualified Parun.Types.DamagePart as DamagePart
+import qualified Parun.Types.DealDamage as DealDamage
+import qualified Parun.Types.Discard as Discard
+import qualified Parun.Types.Draw as Draw
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.IfTaken as IfTaken
+import qualified Parun.Types.ManaAddition as ManaAddition
+import qualified Parun.Types.ManaProduction as ManaProduction
+import qualified Parun.Types.MayPass as MayPass
+import qualified Parun.Types.Modal as Modal
+import qualified Parun.Types.Mode as Mode
+import qualified Parun.Types.ModeMemory as ModeMemory
+import qualified Parun.Types.ModeSelection as ModeSelection
+import qualified Parun.Types.ModifyTarget as ModifyTarget
+import qualified Parun.Types.MoveToZone as MoveToZone
+import qualified Parun.Types.Optionality as Optionality
+import qualified Parun.Types.PlayerRelation as PlayerRelation
+import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.SacrificeEffect as SacrificeEffect
+import qualified Parun.Types.SlotCount as SlotCount
+import qualified Parun.Types.TargetSlot as TargetSlot
+import qualified Parun.Types.Times as Times
+import qualified Parun.Types.Zone as Zone
+
+type Ability = GrantedAbility.GrantedAbility Card.Card
+
+type Effect = Effect.Effect Card.Card Ability
+
+type Grammar = Grammar.Grammar Scope.Scope
+
+-- | What a clause instructs.
+effects :: Clause.Clause Card.Card Ability -> [Effect]
+effects = Foldable.toList . Clause.effects
+
+-- | "You may".
+may :: Optionality.Optionality
+may = Optionality.Optional Reference.you MayPass.AllSeatsFirst
+
+-- | Instructions as a clause of nothing else.
+mandatory :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+mandatory = Grammar.embed (clause Optionality.Mandatory Nothing) (Just . effects)
+
+-- | "You may" and instructions, as a clause of nothing else.
+offered :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability)
+offered = Grammar.embed (clause may Nothing) (Just . effects) . Grammar.before "you may "
+
+-- | One clause, then another.
+two :: Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability) -> Grammar [Clause.Clause Card.Card Ability]
+two g h = Grammar.partial (\(a, b) -> Just [a, b]) (\cs -> case cs of [a, b] -> Just (a, b); _ -> Nothing) (Grammar.both g h)
+
+-- | Instructions, and what X is in them.
+defining :: Grammar [Effect] -> Grammar [Effect]
+defining = Count.defining (SharedAmount.bind SharedAmount.counted) SharedAmount.unbind
+
+-- | Whether a clause draws as many as it did something to, which an offer could
+-- not judge (CR 121.2b).
+recounting :: Clause.Clause Card.Card Ability -> Bool
+recounting c =
+  let counted e = case e of
+        Effect.Discard (Discard.AnyNumber d) -> foldMap (\slot -> [Quantity.BoundCount slot]) (AnyNumberDiscard.discarded d)
+        Effect.Sacrifice x -> foldMap (\slot -> [Quantity.InSlot slot]) (SacrificeEffect.sacrificed x)
+        _ -> []
+      drawn e = case e of
+        Effect.Draw d -> [Draw.quantity d]
+        _ -> []
+   in Foldable.any (\q -> Foldable.elem q (Foldable.concatMap counted (effects c))) (Foldable.concatMap drawn (effects c))
+
+-- | Whether this is only to be done later.
+isLater :: Effect -> Bool
+isLater e = case e of
+  Effect.ArmDelayedTrigger _ -> True
+  _ -> False
+
+-- | Whether this puts something onto the battlefield. Exiled instead, a card was
+-- not returned (CR 614.6), which the ability cannot tell:
+-- "cr-603-12-back-for-more-s-creature-exiled-instead-fights-nothing".
+enters :: Effect -> Bool
+enters e = case e of
+  Effect.MoveToZone m -> MoveToZone.zone m == Zone.Battlefield
+  _ -> False
+
+-- | How long the first of the pieces instructions are said in may be: "add
+-- {G}{G}" is never two, which would double the wordings with each mana.
+cuts :: [Effect] -> [Int]
+cuts es =
+  let symbol e = case e of
+        Effect.AddMana a | ManaProduction.OfType _ <- ManaAddition.production a -> Just (ManaAddition.restriction a, ManaAddition.count a)
+        _ -> Nothing
+      joined a b = Maybe.isJust (symbol a) && symbol a == symbol b
+   in Grammar.between (\a b -> Changing.separable a b && not (joined a b)) es
+
+-- | A clause with nothing but effects, taken or not as told.
+clause :: Optionality.Optionality -> Maybe IfTaken.IfTaken -> [Effect] -> Clause.Clause Card.Card Ability
+clause optionality taken es =
+  Clause.MkClause
+    { Clause.ifTaken = taken,
+      Clause.condition = Nothing,
+      Clause.orElse = Nothing,
+      Clause.optionality = optionality,
+      Clause.payGate = Nothing,
+      Clause.simultaneous = False,
+      Clause.effects = Seq.fromList es
+    }
+
+-- | One, then what the words of the other depend on it for.
+against :: Grammar a -> (a -> Grammar b) -> Grammar (a, b)
+against first second =
+  Grammar.MkGrammar
+    { Grammar.opens = Grammar.followed (Grammar.opens first) Grammar.anything,
+      Grammar.parse = \s t -> do
+        (a, s1, t1) <- Grammar.parse first s t
+        (b, s2, t2) <- Grammar.parse (second a) s1 t1
+        pure ((a, b), s2, t2),
+      Grammar.render = \s (a, b) -> do
+        (t1, s1) <- Grammar.render first s a
+        (t2, s2) <- Grammar.render (second a) s1 b
+        pure (t1 <> t2, s2)
+    }
+
+-- | One, then another of which the first was not done, so that what is named and
+-- where the cards looked at are is as before it.
+undone :: Grammar a -> Grammar b -> Grammar (a, b)
+undone first second =
+  let before_ s after = after {Scope.pile = Scope.pile s, Scope.antecedent = if Foldable.null (Scope.antecedent s) then Scope.antecedent after else Scope.antecedent s, Scope.called = if Foldable.null (Scope.antecedent s) then Scope.called after else Scope.called s, Scope.plural = if Foldable.null (Scope.antecedent s) then Scope.plural after else Scope.plural s}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens first,
+          Grammar.parse = \s t -> do
+            (a, s1, t1) <- Grammar.parse first s t
+            (b, s2, t2) <- Grammar.parse second (before_ s s1) t1
+            pure ((a, b), s2, t2),
+          Grammar.render = \s (a, b) -> do
+            (t1, s1) <- Grammar.render first s a
+            (t2, s2) <- Grammar.render second (before_ s s1) b
+            pure (t1 <> t2, s2)
+        }
+
+-- | An instruction said again in another amount alone: "it deals 4 damage",
+-- "create five of those tokens".
+revised :: [Effect] -> Grammar [Effect]
+revised es =
+  let amounted n = traverse (SharedAmount.amounts (const (Just (Quantity.Literal n)))) es
+      stated e = case e of
+        Effect.DealDamage d | [p] <- Foldable.toList (DealDamage.parts d) -> Just (DamagePart.quantity p)
+        Effect.Create c | Foldable.null (Create.also c) -> Just (Create.quantity c)
+        Effect.CreateCopy c -> Just (CreateCopy.quantity c)
+        _ -> Nothing
+      copies n = case es of
+        [Effect.CreateCopy c] -> Just [Effect.CreateCopy c {CreateCopy.quantity = Quantity.Literal n}]
+        _ -> amounted n
+      said = Grammar.partial copies (\others -> case others of [e] | Just (Quantity.Literal n) <- stated e, copies n == Just others -> Just n; _ -> Nothing)
+   in case es of
+        [Effect.DealDamage d] | Foldable.length (DealDamage.parts d) == 1 -> said (Grammar.choice (fmap (\who -> Grammar.before (who <> " deals ") (Grammar.after Grammar.digits " damage")) ["it", Reference.self]))
+        [Effect.Create c] | Foldable.null (Create.also c) -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        [Effect.CreateCopy _] -> said (Grammar.before "create " (Grammar.after Number.several " of those tokens"))
+        _ -> Grammar.choice []
+
+-- | Sentences written first with what Oracle text says in one breath in one:
+-- changes to the same thing, a loss of life and then a gain, a draw and then a
+-- discard.
+inBreaths :: Grammar [Effect] -> Grammar [Effect] -> Grammar [Effect]
+inBreaths sentence g =
+  let joined a b = case (a, b) of
+        (Effect.ModifyTarget x, Effect.ModifyTarget y) -> ModifyTarget.ref x == ModifyTarget.ref y
+        (Effect.LoseLife _, Effect.GainLife _) -> True
+        (Effect.Draw d, Effect.Discard (Discard.Counted c)) -> Draw.player d == CountedDiscard.player c
+        _ -> False
+      breath e said = case said of
+        (next : more) : others | joined e next -> (e : next : more) : others
+        _ -> [e] : said
+      spoken s groups = case groups of
+        [] -> []
+        [es] -> Grammar.render sentence s es
+        es : rest -> do
+          (t1, s1) <- Grammar.render sentence s es
+          (t2, s2) <- Grammar.render (Reference.apart ". ") s1 ()
+          (t3, s3) <- spoken s2 rest
+          pure (t1 <> t2 <> t3, s3)
+   in g {Grammar.render = \s es -> spoken s (Foldable.foldr breath [] es) <> Grammar.render g s es}
+
+-- | One instruction, or the same "at the beginning of the next end step" (CR
+-- 603.7), which announces no target of its own.
+postponing :: Grammar [Effect] -> Grammar [Effect]
+postponing g =
+  let whole es = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (clause Optionality.Mandatory Nothing es), Mode.targetSlots = Map.empty}]
+      moment = Time.later
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            now@(es, after, rest) <- Grammar.parse g s t
+            pure now <> do
+              -- What chance decides then is asked of then, by sentences this would
+              -- leave behind.
+              Monad.guard (Foldable.length es == 1 && Scope.slots after == Scope.slots s && Scope.filled after == Scope.filled s && Scope.chance after == Scope.chance s)
+              ((onset, condition), final, end) <- Grammar.parse moment after rest
+              pure ([Reflexive.delay onset condition (whole es)], final, end),
+          Grammar.render = \s es -> case es of
+            [e]
+              | Just (when_, m) <- Reflexive.delayed e,
+                [x] <- Foldable.toList (Modal.modes m),
+                [c] <- Foldable.toList (Mode.clauses x),
+                let inner = Foldable.toList (Clause.effects c),
+                -- Of two it might be said of the second alone.
+                Foldable.length inner == 1,
+                m == whole inner -> do
+                  (t1, s1) <- Grammar.render g s inner
+                  (t2, s2) <- Grammar.render moment s1 when_
+                  pure (t1 <> t2, s2)
+            _ -> Grammar.render g s es
+        }
+
+-- | "At the beginning of the next end step, return that card to the battlefield":
+-- a delayed ability of one sentence (CR 603.7), whose targets are its own.
+awaiting :: Grammar (Clause.Clause Card.Card Ability) -> Grammar Effect
+awaiting g =
+  let one = Grammar.partial (Just . pure) (\cs -> case cs of [c] -> Just c; _ -> Nothing) g
+      whole x = payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [x]
+      single m = case Foldable.toList (Modal.modes m) of
+        [x] | m == whole x -> Just x
+        _ -> Nothing
+      -- What is named only then is not named after it.
+      restored s after = s {Scope.supply = Scope.supply after, Scope.unread = Scope.unread after, Scope.filled = Scope.filled after}
+      apart_ = Grammar.MkGrammar {Grammar.opens = Grammar.opens (moded one), Grammar.parse = \s t -> fmap (\(x, after, rest) -> (x, restored s after, rest)) (Grammar.parse (moded one) s t), Grammar.render = \s x -> fmap (fmap (const s)) (Grammar.render (moded one) s x)}
+   in Grammar.partial (\((onset, condition), x) -> Just (Reflexive.delay onset condition (whole x))) (Reflexive.delayed Monad.>=> traverse single) (Grammar.both Time.then_ apart_)
+
+-- | A clause and the sentences after it that speak of what it filled a slot
+-- with, which are a part of it: "you may return target creature card from your
+-- graveyard to the battlefield. That creature gains haste".
+continued :: Grammar [Effect] -> Grammar (Clause.Clause Card.Card Ability) -> Grammar (Clause.Clause Card.Card Ability)
+continued sentence g =
+  let new s after = Set.difference (Scope.unread after) (Scope.unread s)
+      also c es = c {Clause.effects = Clause.effects c <> Seq.fromList es}
+      next = Grammar.both (Grammar.choice (fmap Reference.apart [". ", ". then "])) sentence
+      -- Each sentence speaks of one of them.
+      spoken slots after = after {Scope.unread = Set.union slots (Scope.unread after)}
+      heard slots after = not (Set.isSubsetOf slots (Scope.unread after))
+      done slots left after = after {Scope.unread = Set.union left (Set.difference (Scope.unread after) slots)}
+      parsing slots left (c, after, rest) = do
+        ((_, es), after1, rest1) <- Grammar.parse next (spoken slots after) rest
+        Monad.guard (heard slots after1)
+        let now = (also c es, after1, rest1)
+            left1 = Set.intersection left (Scope.unread after1)
+        pure (left1, now) <> parsing slots left1 now
+      rendering slots left (t, after) es = do
+        n <- [1 .. Foldable.length es]
+        let (first, more) = splitAt n es
+        (t1, after1) <- Grammar.render next (spoken slots after) ((), first)
+        Monad.guard (heard slots after1)
+        let left1 = Set.intersection left (Scope.unread after1)
+            now = (t <> t1, after1)
+        if Foldable.null more then [(left1, now)] else rendering slots left1 now more
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            now@(_, after, _) <- Grammar.parse g s t
+            let slots = new s after
+            pure now <> do
+              Monad.guard (not (Set.null slots))
+              (left, (c, final, end)) <- parsing slots slots now
+              pure (c, done slots left final, end),
+          Grammar.render = \s c -> do
+            let es = Foldable.toList (Clause.effects c)
+            n <- [1 .. max 1 (Foldable.length es)]
+            let (first, more) = splitAt n es
+            now@(_, after) <- Grammar.render g s c {Clause.effects = Seq.fromList first}
+            let slots = Set.difference (Scope.filled after) (Scope.filled s)
+            if Foldable.null more
+              then [now]
+              else do
+                Monad.guard (not (Set.null slots))
+                (_, (t, final)) <- rendering slots slots now more
+                [(t, final)]
+        }
+
+-- | Words that name nothing for the words after them but what was named before
+-- them, and that leave nothing they filled a slot with unspoken of.
+sealing :: Grammar a -> Grammar a
+sealing g =
+  let forgotten s after =
+        let new = Set.difference (Scope.filled after) (Scope.filled s)
+         in after {Scope.antecedent = filter (\slot -> Set.notMember slot new) (Scope.antecedent after), Scope.exiled = Monad.mfilter (\(slot, _) -> Set.notMember slot new) (Scope.exiled after)}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(a, after, rest) -> (a, forgotten s after, rest)) (Monad.mfilter (\(_, after, _) -> Set.isSubsetOf (Scope.unread after) (Scope.unread s)) (Grammar.parse g s t)),
+          Grammar.render = \s a -> fmap (fmap (forgotten s)) (Grammar.render g s a)
+        }
+
+-- | "For each creature you control, create a 1/1 white Soldier creature token and
+-- you gain 1 life": each instruction as many times over as there are, where "it"
+-- would be one of them.
+overall :: Grammar [Effect] -> Grammar [Effect]
+overall g =
+  let make (q, es) = fmap (SharedAmount.bind SharedAmount.counted q) (traverse (scale q) es)
+      match es = case SharedAmount.unbind es of
+        Just (q, counting) -> fmap ((,) q) (traverse (unscale q) counting)
+        Nothing -> do
+          q <- Maybe.listToMaybe es >>= Maybe.listToMaybe . amount
+          let one = case q of
+                Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal _) n)) -> n
+                _ -> q
+          fmap ((,) one) (traverse (unscale one) es)
+      amount :: Effect -> [Quantity.Quantity]
+      amount = Const.getConst . SharedAmount.amounts (Const.Const . pure)
+      unnamed s = s {Scope.antecedent = [], Scope.befallen = [], Scope.gathered = Nothing}
+      body = g {Grammar.parse = Grammar.parse g . unnamed, Grammar.render = Grammar.render g . unnamed}
+   in Grammar.partial make (\es -> Monad.mfilter ((== Just es) . make) (match es)) (Grammar.both (Grammar.before "for each " (Grammar.choice [Grammar.after (Count.counting Oracle.Filter.Singular) ", ", Grammar.exactly "opponent, " Count.opponents])) body)
+
+-- | An instruction so many times over, where that is one instruction of as much.
+-- Damage dealt so many times is not.
+scale :: Quantity.Quantity -> Effect -> Maybe Effect
+scale q e =
+  let times n = case n of
+        Quantity.Literal 1 -> Just q
+        Quantity.Literal k | k > 1 -> Just (Count.times k q)
+        _ -> Nothing
+   in Monad.guard (scalable e) *> SharedAmount.amounts times e
+
+unscale :: Quantity.Quantity -> Effect -> Maybe Effect
+unscale q e =
+  let once n = case n of
+        Quantity.Arithmetic (Arithmetic.Times (Times.MkTimes (Quantity.Literal k) m)) | m == q -> Just (Quantity.Literal k)
+        _ -> Monad.guard (n == q) *> Just (Quantity.Literal 1)
+   in Monad.guard (scalable e) *> SharedAmount.amounts once e
+
+scalable :: Effect -> Bool
+scalable e = case e of
+  Effect.AddMana _ -> True
+  Effect.Create c -> Foldable.null (Create.also c)
+  Effect.Draw _ -> True
+  Effect.GainLife _ -> True
+  Effect.PutCounters p -> Foldable.null (PutCounters.also p)
+  _ -> False
+
+-- | Whether a clause is a player's to take or leave, or to pay for.
+voluntary :: Clause.Clause Card.Card Ability -> Bool
+voluntary c = Clause.optionality c /= Optionality.Mandatory || Maybe.isJust (Clause.payGate c)
+
+payload :: ModeSelection.ModeSelection -> ModeMemory.ModeMemory -> [Mode.Mode Card.Card Ability] -> Modal.Modal Card.Card Ability
+payload selection memory modes = Modal.MkModal {Modal.modes = Seq.fromList modes, Modal.selection = selection, Modal.memory = memory, Modal.shared = Seq.empty}
+
+-- | Clauses with the target slots their words announce.
+moded :: Grammar [Clause.Clause Card.Card Ability] -> Grammar (Mode.Mode Card.Card Ability)
+moded g =
+  let -- Each slot filled in here has been read.
+      settled s (_, after, _) = Set.isSubsetOf (Scope.unread after) (Scope.unread s)
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> fmap (\(cs, after, rest) -> (Mode.MkMode {Mode.clauses = Seq.fromList cs, Mode.targetSlots = Scope.slots after}, after, rest)) (Monad.mfilter (settled s) (Grammar.parse g s {Scope.slots = Map.empty} t)),
+          Grammar.render = \s m -> do
+            (t, after) <- Grammar.render g s {Scope.slots = Mode.targetSlots m} (Foldable.toList (Mode.clauses m))
+            -- A slot the words never announced would be lost.
+            Monad.guard (Map.null (Scope.slots after))
+            pure (t, after)
+        }
+
+-- | Whether the first thing done is to roll a die.
+rolling :: [Clause.Clause Card.Card Ability] -> Bool
+rolling cs = case Foldable.toList . Clause.effects =<< take 1 cs of
+  Effect.RollDie _ : _ -> True
+  _ -> False
+
+-- | "Choose target creature." and what is done with it, where nothing done with
+-- it says "target creature" itself, unless the text wanted is so or a die says
+-- what that is.
+choosing :: Grammar [Clause.Clause Card.Card Ability] -> Grammar [Clause.Clause Card.Card Ability]
+choosing g =
+  let chosenBefore joints = Grammar.before "choose " (Grammar.choice (fmap (Grammar.after (Grammar.choice [Reference.targetPermanent Oracle.Filter.Singular, Reference.targetPermanent Oracle.Filter.Plural, Reference.targetCardFrom PlayerRelation.You Nothing " in your graveyard" Oracle.Filter.Singular])) joints))
+      target = chosenBefore [". ", ", then "]
+      worked n = case n of
+        SlotCount.Computed _ -> True
+        _ -> False
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens target,
+          Grammar.parse = \s t -> do
+            (_, after, rest) <- Grammar.parse target s t
+            Grammar.parse g after rest,
+          Grammar.render = \s a -> do
+            -- A number worked out may be said apart from what is done with them.
+            Monad.guard (Foldable.any (worked . TargetSlot.count) (Scope.slots s) || Maybe.isJust (Scope.wanted s) || rolling a || not (Foldable.any (Map.null . Scope.slots . snd) (Grammar.render g s a)))
+            slot <- Map.keys (Scope.slots s)
+            (t1, s1) <- Grammar.render (chosenBefore [if rolling a then ", then " else ". "]) s slot
+            (t2, s2) <- Grammar.render g s1 a
+            pure (t1 <> t2, s2)
+        }

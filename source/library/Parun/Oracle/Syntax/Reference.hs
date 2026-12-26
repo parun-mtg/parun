@@ -1020,3 +1020,30 @@ player =
             otherPlayers
           ]
     ]
+
+-- | A separator after which a subject is said again.
+apart :: String -> Grammar ()
+apart = noting (\_ s -> s {Scope.trailing = False}) . Grammar.word
+
+-- | An instruction whose objects later words may name, read both without a slot
+-- for them and with one, where more is said.
+-- 'Parun.Oracle.Syntax.Sentence.moded' drops the readings with a slot no words
+-- read.
+filling :: String -> (e -> Maybe SlotName.SlotName) -> (Maybe SlotName.SlotName -> e -> e) -> (SlotName.SlotName -> e -> Scope.Scope -> Scope.Scope) -> Grammar e -> Grammar e
+filling name get set named g =
+  let numbered = fmap (SlotName.MkSlotName . Text.pack) (name : fmap (\n -> name <> show n) [2 :: Integer ..])
+      filled slot e s = named slot e s {Scope.filled = Set.insert slot (Scope.filled s)}
+   in Grammar.MkGrammar
+        { Grammar.opens = Grammar.opens g,
+          Grammar.parse = \s t -> do
+            (e, after, rest) <- Grammar.parse g s t
+            let bound = do
+                  Monad.guard (Text.length rest > 1 && Maybe.isNothing (get e))
+                  slot <- take 1 (filter (\n -> Set.notMember n (Scope.filled after)) numbered)
+                  let final = filled slot e after
+                  [(set (Just slot) e, final {Scope.unread = Set.insert slot (Scope.unread final)}, rest)]
+            Attempt.each ((e, after, rest) : bound),
+          Grammar.render = \s e -> case get e of
+            Nothing -> Grammar.render g s e
+            Just slot -> fmap (fmap (filled slot e)) (Grammar.render g s (set Nothing e))
+        }

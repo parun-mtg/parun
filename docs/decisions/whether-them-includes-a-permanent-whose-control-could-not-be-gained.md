@@ -14,7 +14,7 @@
   Coveted Falcon's "for each one they gained control of this way". Kiora
   Bests the Sea God's "Untap it" is the target whatever became of its
   control, and a group reads no differently.
-- **Site**: `Parun.Oracle.Syntax.Effect`'s `seized`, which reads such a group as
+- **Site**: `Parun.Oracle.Syntax.Control`'s `seized`, which reads such a group as
   bound before control of it is gained, and every card whose later sentence
   names the group, Mob Rule and Insurrection among them; proved by the scenarios
   `broadcast-takeover-untaps-an-artifact-guardian-beast-keeps-from-it` and

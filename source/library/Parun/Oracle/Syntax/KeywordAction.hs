@@ -1,0 +1,134 @@
+{-# LANGUAGE Safe #-}
+
+-- Instructions of a word or two of their own (CR 701).
+module Parun.Oracle.Syntax.KeywordAction where
+
+import qualified Control.Monad as Monad
+import qualified Data.Foldable as Foldable
+import qualified Data.List as List
+import qualified Data.Text as Text
+import qualified Parun.Oracle.Filter as Oracle.Filter
+import qualified Parun.Oracle.Prose as Prose
+import qualified Parun.Oracle.Syntax.Counters as Counters
+import qualified Parun.Oracle.Syntax.Grammar as Grammar
+import qualified Parun.Oracle.Syntax.Minting as Minting
+import qualified Parun.Oracle.Syntax.Mood as Mood
+import qualified Parun.Oracle.Syntax.Number as Number
+import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Target as Target
+import qualified Parun.Types.Amass as Amass
+import qualified Parun.Types.AmassKind as AmassKind
+import qualified Parun.Types.Bolster as Bolster
+import qualified Parun.Types.Card as Card
+import qualified Parun.Types.Connive as Connive
+import qualified Parun.Types.CopyStackObject as CopyStackObject
+import qualified Parun.Types.CopyTargets as CopyTargets
+import qualified Parun.Types.Counter as Counter
+import qualified Parun.Types.CounterDestination as CounterDestination
+import qualified Parun.Types.CounteredEnd as CounteredEnd
+import qualified Parun.Types.Earthbend as Earthbend
+import qualified Parun.Types.Effect as Effect
+import qualified Parun.Types.Fight as Fight
+import qualified Parun.Types.Filter as Filter
+import qualified Parun.Types.GrantedAbility as GrantedAbility
+import qualified Parun.Types.Hop as Hop
+import qualified Parun.Types.ObjectRef as ObjectRef
+import qualified Parun.Types.PlayerRecord as PlayerRecord
+import qualified Parun.Types.PutCounters as PutCounters
+import qualified Parun.Types.Quantity as Quantity
+import qualified Parun.Types.Zone as Zone
+
+type Ability = GrantedAbility.GrantedAbility Card.Card
+
+type Effect = Effect.Effect Card.Card Ability
+
+type Grammar = Grammar.Grammar Scope.Scope
+
+-- | "Counter target spell" (CR 701.6).
+stack :: Grammar Effect
+stack =
+  let spell = Reference.inSlot (Grammar.choice [Reference.targetSpell, Reference.source, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell])
+      -- "If that spell is countered this way, exile it instead of putting it into
+      -- its owner's graveyard" (CR 701.6a).
+      going = Grammar.choice [Grammar.exactly "" Nothing, Grammar.exactly ". if that spell is countered this way, exile it instead of putting it into its owner's graveyard" (Just CounterDestination.MkCounterDestination {CounterDestination.zone = Zone.Exile, CounterDestination.position = CounteredEnd.defaultValue, CounterDestination.only = Nothing, CounterDestination.slot = Nothing})]
+   in Grammar.embed
+        (\(r, to) -> Effect.Counter Counter.MkCounter {Counter.ref = r, Counter.slot = Nothing, Counter.sources = Nothing, Counter.instead = to})
+        (\e -> case e of Effect.Counter c -> Just (Counter.ref c, Counter.instead c); _ -> Nothing)
+        (Grammar.before "counter " (Grammar.both spell going))
+
+-- | Instructions of a word or two of their own.
+special :: Grammar Effect
+special =
+  let spell = Reference.inSlot (Grammar.choice [Reference.targetSpell, Grammar.admitting (const (/= Target.selfSlot)) (Reference.pronoun "it"), Reference.thatSpell])
+      copied = Grammar.before "copy " (Grammar.choice (fmap (Grammar.after spell) [". you may choose new targets for the copy", ", and you may choose new targets for the copy"]))
+      copy r = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = r, CopyStackObject.targets = CopyTargets.ChosenByController, CopyStackObject.quantity = CopyStackObject.defaultQuantity, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+      replicated how = Effect.CopyStackObject CopyStackObject.MkCopyStackObject {CopyStackObject.ref = ObjectRef.EachOnStack Filter.IsSource, CopyStackObject.targets = how, CopyStackObject.quantity = Quantity.Recorded PlayerRecord.CommanderCasts Reference.you, CopyStackObject.copier = CopyStackObject.defaultCopier, CopyStackObject.exceptions = [], CopyStackObject.slot = Nothing, CopyStackObject.carrier = Nothing}
+      empower n = Effect.Amass Amass.MkAmass {Amass.player = Reference.you, Amass.quantity = n, Amass.kind = AmassKind.EmpowerJace, Amass.slot = Nothing}
+      numbered name make match = Grammar.embed make match (Grammar.before (name <> " ") Number.amount)
+   in Grammar.choice
+        [ Grammar.exactly ("abandon " <> Reference.self) Effect.Abandon,
+          Grammar.exactly "proliferate" (Effect.Proliferate Nothing),
+          Grammar.exactly "populate" (Effect.Populate Nothing),
+          Grammar.exactly "learn" Effect.Learn,
+          Grammar.exactly "forage" Effect.Forage,
+          Grammar.exactly "time travel" Effect.TimeTravel,
+          Grammar.exactly "recruit" Effect.Recruit,
+          Grammar.exactly "venture into the dungeon" (Effect.Venture Nothing),
+          Grammar.exactly "open an Attraction" Effect.OpenAttraction,
+          Grammar.exactly "roll to visit your Attractions" Effect.RollToVisit,
+          numbered "bolster" (\n -> Effect.Bolster (Bolster.MkBolster n Nothing)) (\e -> case e of Effect.Bolster (Bolster.MkBolster n Nothing) -> Just n; _ -> Nothing),
+          numbered "adapt" Effect.Adapt (\e -> case e of Effect.Adapt n -> Just n; _ -> Nothing),
+          -- CR 701.66a, CR 701.41a: each announces targets its words leave unsaid.
+          Grammar.embed
+            (\(n, slot) -> Effect.Earthbend Earthbend.MkEarthbend {Earthbend.quantity = n, Earthbend.ref = ObjectRef.InSlot slot})
+            (\e -> case e of Effect.Earthbend b | ObjectRef.InSlot slot <- Earthbend.ref b -> Just (Earthbend.quantity b, slot); _ -> Nothing)
+            (Grammar.before "earthbend " (Grammar.both Number.amount Reference.earthbent)),
+          Grammar.embed
+            (Counters.growing (Quantity.Literal 1))
+            (\e -> case e of Effect.PutCounters p | ObjectRef.InSlot slot <- PutCounters.ref p -> Just slot; _ -> Nothing)
+            (Grammar.before "support " Reference.supported),
+          Grammar.embed copy (\e -> case e of Effect.CopyStackObject c -> Just (CopyStackObject.ref c); _ -> Nothing) copied,
+          -- CR 903.8. A spell copies itself on the stack.
+          Grammar.before "copy it for each time you've cast your commander from the command zone this game" $
+            Grammar.admitting (\s _ -> Scope.antecedent s == [Target.selfSlot]) (Grammar.choice [Grammar.exactly "" (replicated CopyTargets.Copied), Grammar.exactly ". you may choose new targets for the copies" (replicated CopyTargets.ChosenByController)]),
+          Grammar.embed empower (\e -> case e of Effect.Amass a -> Just (Amass.quantity a); _ -> Nothing) (Grammar.before "empower Jace " Number.amount)
+        ]
+
+-- | What a permanent is said to do: "~ explores", "it connives", "it fights
+-- target creature you don't control" (CR 701.44a, CR 701.50a, CR 701.14a).
+acts :: Mood.Mood -> Grammar Effect
+acts mood =
+  let verb number base third = if mood == Mood.Had || number == Oracle.Filter.Plural then " " <> base else " " <> third
+      doing :: String -> String -> Grammar ObjectRef.ObjectRef
+      doing base third = Grammar.choice (fmap (\number -> Grammar.after (Reference.subject number) (verb number base third)) [Oracle.Filter.Singular, Oracle.Filter.Plural])
+      explores = Grammar.choice [doing "explore" "explores", doing "explore again" "explores again"]
+      -- CR 701.50d: "connives" is "connives 1".
+      connived = Grammar.choice [Grammar.exactly "" (Quantity.Literal 1), Grammar.admitting (const (/= Quantity.Literal 1)) (Grammar.before " " Number.amount)]
+      fighter =
+        Grammar.choice
+          [ Grammar.partial (\slot -> Just (slot, Hop.Itself)) (\(slot, hop) -> Monad.guard (hop == Hop.Itself) *> Just slot) (Grammar.choice [Reference.again Reference.source (Reference.pronoun "it"), Reference.that, Reference.targetPermanent Oracle.Filter.Singular]),
+            Grammar.partial (const (Just (Target.selfSlot, Hop.Host))) (\f -> Monad.guard (f == (Target.selfSlot, Hop.Host)) *> Just (ObjectRef.EachMatching Filter.IsHostOfSource)) Reference.hosting
+          ]
+   in Grammar.choice
+        [ Grammar.embed Effect.Explore (\e -> case e of Effect.Explore r -> Just r; _ -> Nothing) explores,
+          Grammar.embed
+            (\(r, n) -> Effect.Connive Connive.MkConnive {Connive.quantity = n, Connive.ref = r})
+            (\e -> case e of Effect.Connive c -> Just (Connive.ref c, Connive.quantity c); _ -> Nothing)
+            (Grammar.both (doing "connive" "connives") connived),
+          Grammar.embed
+            (\((first, hop), second) -> Effect.Fight Fight.MkFight {Fight.first = first, Fight.second = second, Fight.hop = hop, Fight.excessTally = Nothing, Fight.paired = False})
+            (\e -> case e of Effect.Fight f -> Just ((Fight.first f, Fight.hop f), Fight.second f); _ -> Nothing)
+            (Grammar.both (Grammar.after fighter (verb Oracle.Filter.Singular "fight" "fights" <> " ")) (Reference.targetPermanent Oracle.Filter.Singular))
+        ]
+
+-- | One action done over, each time an instruction of its own (CR 608.2c):
+-- "investigate twice".
+repeated :: Grammar [Effect]
+repeated =
+  let verbs = Grammar.choice [Grammar.exactly "investigate" (Minting.investigated Reference.you), Grammar.exactly "proliferate" (Effect.Proliferate Nothing), Grammar.exactly "populate" (Effect.Populate Nothing)]
+      times = Grammar.spelled ((Text.pack "twice", 2) : fmap (\n -> (Prose.cardinal n <> Text.pack " times", n)) [3 .. 5])
+   in Grammar.partial
+        (\(e, n) -> Just (List.genericReplicate n e))
+        (\es -> case es of e : _ | Foldable.all (== e) es -> Just (e, List.genericLength es); _ -> Nothing)
+        (Grammar.both (Grammar.after verbs " ") (times :: Grammar Integer))

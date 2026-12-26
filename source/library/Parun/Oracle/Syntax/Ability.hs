@@ -27,6 +27,7 @@ import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Section as Section
+import qualified Parun.Oracle.Syntax.Sentence as Sentence
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
 import qualified Parun.Oracle.Target as Target
@@ -151,7 +152,7 @@ spread a = case a of
         alone = do
           (gained, apart) <- fmap mconcat (traverse qualified within)
           Just (having (Section.boxed symbol <> gained) <> apart)
-        designating effect = Effect.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (Effect.clause Optionality.Mandatory Nothing [effect]), Mode.targetSlots = Map.empty}]
+        designating effect = Sentence.payload (ModeSelection.ChooseExactly 1) ModeMemory.NoMemory [Mode.MkMode {Mode.clauses = Seq.singleton (Sentence.clause Optionality.Mandatory Nothing [effect]), Mode.targetSlots = Map.empty}]
      in case symbol of
           Section.Bar cost n ->
             let named = Keyword.ClassLevel (Section.level n)
