@@ -17,6 +17,7 @@ import qualified Parun.Oracle.Syntax.Keyword as Syntax.Keyword
 import qualified Parun.Oracle.Syntax.Pricing as Pricing
 import qualified Parun.Oracle.Syntax.Quotation as Quotation
 import qualified Parun.Oracle.Syntax.Reference as Reference
+import qualified Parun.Oracle.Syntax.Replacement as Replacement
 import qualified Parun.Oracle.Syntax.Scope as Scope
 import qualified Parun.Oracle.Syntax.Static as Static
 import qualified Parun.Oracle.Syntax.Trigger as Trigger
@@ -50,6 +51,8 @@ data Ability
     Static Static.Statics
   | -- | How the source enters (CR 614.1d).
     Entering Static.Replacement
+  | -- | The replacement effects one sentence states (CR 614.1a, CR 615.1).
+    Replacing [Static.Replacement]
   | -- | The power and toughness it says the source has (CR 604.3).
     Defining (Maybe Quantity.Quantity) (Maybe Quantity.Quantity)
   | -- | A rule for players (CR 604.1).
@@ -73,8 +76,9 @@ ability =
       Grammar.embed Activated (\a -> case a of Activated t -> Just t; _ -> Nothing) (Quotation.activated Effect.activated),
       own (\a -> case a of Static x -> Just x; _ -> Nothing) Static Effect.statics,
       own (\a -> case a of Entering r -> Just r; _ -> Nothing) Entering Static.entering,
+      own (\a -> case a of Replacing rs -> Just rs; _ -> Nothing) Replacing (Replacement.replacing Effect.instructing),
       own (\a -> case a of Defining p t -> Just (p, t); _ -> Nothing) (uncurry Defining) Static.characteristic,
-      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule Static.governing,
+      own (\a -> case a of Rule r -> Just r; _ -> Nothing) Rule (Grammar.choice [Static.governing, Replacement.unpreventable]),
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
