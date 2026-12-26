@@ -1396,7 +1396,8 @@ placed =
                       }
               )
               (\c -> case c of TriggerCondition.CountersChange t | Right kind <- CounterTrigger.kind t -> fmap (flip (,) kind) (CounterTrigger.threshold t); _ -> Nothing)
-              (Grammar.before "the " (Grammar.both (Grammar.after nth " ") (Grammar.after kinds (" counter is put on " <> Reference.self)))),
+              -- Lore counters are chapters' (CR 715.2b), said by their numbers.
+              (Grammar.admitting (const ((/= WhichCounters.OfKind CounterKind.Lore) . snd)) (Grammar.before "the " (Grammar.both (Grammar.after nth " ") (Grammar.after kinds (" counter is put on " <> Reference.self))))),
           put CounterGrouping.EachCounter PlayerRelation.AnyPlayer (Grammar.before "a " (Grammar.after kinds " counter is put on "))
         ]
 
