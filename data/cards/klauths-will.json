@@ -93,14 +93,7 @@
             "targetSlots": {
               "targets": {
                 "count": {
-                  "type": "Computed",
-                  "value": {
-                    "type": "UpTo",
-                    "value": {
-                      "type": "InSlot",
-                      "value": "X"
-                    }
-                  }
+                  "type": "UpToAnnouncedX"
                 },
                 "filter": {
                   "type": "Or",

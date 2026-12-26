@@ -109,26 +109,6 @@
                 ],
                 "targetSlots": {
                   "target": {
-                    "amount": {
-                      "type": "Count",
-                      "value": {
-                        "aggregation": {
-                          "type": "Greatest",
-                          "value": {
-                            "type": "Measure",
-                            "value": "ManaValue"
-                          }
-                        },
-                        "filter": {
-                          "type": "And",
-                          "value": []
-                        },
-                        "scope": {
-                          "type": "OverBoundBeforeMove",
-                          "value": "became"
-                        }
-                      }
-                    },
                     "filter": {
                       "type": "And",
                       "value": [
@@ -142,7 +122,11 @@
                             "comparison": "LessThan",
                             "measure": "ManaValue",
                             "operand": {
-                              "type": "EnclosingAmount"
+                              "type": "OfBound",
+                              "value": {
+                                "measure": "ManaValue",
+                                "slot": "thatDepartedPermanent"
+                              }
                             }
                           }
                         }

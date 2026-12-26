@@ -378,8 +378,8 @@ chosen =
       ofThem = Grammar.choice [Grammar.word " of them", Scope.rarely (Grammar.word " of those cards"), Scope.rarely (Grammar.word "")]
       unsaid g = Grammar.partial (Just . fst) (\n -> Just (n, ())) (Grammar.both g ofThem)
       some = Grammar.choice [Grammar.exactly "any number of them" (HowMany.UpTo Nothing), Scope.rarely (Grammar.exactly "any number of those cards" (HowMany.UpTo Nothing))]
-      phrase = Noun.filtered . Noun.phrase Noun.Card
-      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Cost.articled Noun.Card)
+      phrase = Noun.workedOut . Noun.filtered . Noun.phrase Noun.Card
+      single = Grammar.partial (\f -> Just (HowMany.one, f)) (\(n, f) -> Monad.guard (n == HowMany.one) *> Just f) (Noun.workedOut (Cost.articled Noun.Card))
    in Reference.forgetting . from make match taking $
         Grammar.choice
           [ anyCard (Grammar.choice [unsaid (Grammar.choice [Grammar.exactly "one" HowMany.one, exact Number.several, lone, ceiling_ (Grammar.before "up to " Number.several)]), some]),
@@ -853,6 +853,7 @@ casting =
       narrowed g r = case r of
         ObjectRef.EachCardFromAmong e -> ObjectRef.EachCardFromAmong e {EachCardFromAmong.filter = g}
         _ -> r
+      -- An offer has no source to measure a spell against.
       qualified :: Grammar (Oracle.Filter.Number, (ObjectRef.ObjectRef, Maybe Noun.Conjunct))
       qualified =
         Reference.forgetting $
@@ -861,13 +862,13 @@ casting =
             (\pile (number, (r, f)) -> Monad.guard (Just r == among (Filter.And []) pile) *> Just (number, Maybe.fromMaybe (Filter.And []) f))
             (\_ pile -> pile {Scope.parted = True, Scope.left = Nothing, Scope.sought = Nothing})
             ( Grammar.choice
-                [ Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among them without paying its mana cost"),
-                  Scope.rarely (Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Cost.articled Noun.Spell) " from among those cards without paying its mana cost")),
+                [ Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Noun.workedOut (Cost.articled Noun.Spell)) " from among them without paying its mana cost"),
+                  Scope.rarely (Grammar.both (Grammar.exactly "" Oracle.Filter.Singular) (Grammar.after (Noun.workedOut (Cost.articled Noun.Spell)) " from among those cards without paying its mana cost")),
                   Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among them without paying their mana costs"),
                   Scope.rarely (Grammar.both (Grammar.exactly "any number of " Oracle.Filter.Plural) (Grammar.after spells " from among those cards without paying their mana costs"))
                 ]
             )
-      spells = Noun.filtered (Noun.phrase Noun.Spell Oracle.Filter.Plural)
+      spells = Noun.workedOut . Noun.filtered $ Noun.phrase Noun.Spell Oracle.Filter.Plural
       -- What the source exiled, as "hideaway" does (CR 702.75a).
       hidden :: Grammar (Oracle.Filter.Number, (ObjectRef.ObjectRef, Maybe Noun.Conjunct))
       hidden = Grammar.partial (const (Just hoard)) (\r -> Monad.guard (r == hoard)) (Grammar.admitting (\s _ -> Maybe.isNothing (Scope.pile s)) (Grammar.word "the exiled card without paying its mana cost"))

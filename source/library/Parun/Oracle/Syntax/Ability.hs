@@ -253,7 +253,7 @@ unqualified =
       own ruled ruling Casting.rules,
       Grammar.exactly (Reference.self <> " can't be countered.") (Uncounterable Nothing),
       Grammar.exactly (Reference.self <> " can be your commander.") Commanding,
-      Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after Cost.additional "."),
+      Grammar.embed Additional (\a -> case a of Additional c -> Just c; _ -> Nothing) (Grammar.after (Reference.supposing (\s -> s {Scope.known = Scope.Announced}) Cost.additional) "."),
       Grammar.embed Costing (\a -> case a of Costing r -> Just r; _ -> Nothing) (Grammar.after Pricing.own "."),
       own (\a -> case a of Alternative c -> Just c; _ -> Nothing) Alternative Casting.alternative,
       own (\a -> case a of Restricted rs -> Just rs; _ -> Nothing) Restricted Casting.restricted,

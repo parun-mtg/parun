@@ -239,19 +239,22 @@ losesItself e = case e of
 -- | An activation cost, any X in which is announced (CR 602.2b).
 paidFor :: Grammar (Cost.Type.Cost Keyword.Keyword) -> Grammar (Cost.Type.Cost Keyword.Keyword)
 paidFor =
-  Reference.noting
-    ( \c s ->
-        let granter = Cost.granterNamed (Cost.Type.components c)
-         in s
-              { Scope.announced = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c),
-                Scope.victim = Cost.victims (Cost.Type.components c),
-                -- A loyalty ability is no mana ability (CR 605.1a): its "or" is
-                -- chosen as it resolves.
-                Scope.modes = not (Foldable.any Cost.isLoyalty (Cost.Type.components c)),
-                Scope.granter = Monad.mplus granter (Scope.granter s),
-                Scope.antecedent = maybe (Scope.antecedent s) pure granter
-              }
-    )
+  let varies c = Foldable.any (Foldable.elem ManaSymbol.Variable . ManaCost.unwrap) (Cost.Type.mana c) || Cost.announcing (Cost.Type.components c)
+   in (. Reference.supposing (\s -> s {Scope.known = Scope.Announced})) $
+        Reference.noting
+          ( \c s ->
+              let granter = Cost.granterNamed (Cost.Type.components c)
+               in s
+                    { Scope.announced = varies c,
+                      Scope.known = if varies c then Scope.Announced else Scope.Unknown,
+                      Scope.victim = Cost.victims (Cost.Type.components c),
+                      -- A loyalty ability is no mana ability (CR 605.1a): its "or" is
+                      -- chosen as it resolves.
+                      Scope.modes = not (Foldable.any Cost.isLoyalty (Cost.Type.components c)),
+                      Scope.granter = Monad.mplus granter (Scope.granter s),
+                      Scope.antecedent = maybe (Scope.antecedent s) pure granter
+                    }
+          )
 
 -- | "Activate only ..." (CR 602.5).
 restrictions :: Grammar [ActivationRestriction.ActivationRestriction]

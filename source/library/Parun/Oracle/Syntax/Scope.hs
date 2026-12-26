@@ -15,6 +15,7 @@ import qualified Parun.Types.Filter as Filter
 import qualified Parun.Types.Keyword as Keyword
 import qualified Parun.Types.ManaProduction as ManaProduction
 import qualified Parun.Types.PlayerRef as PlayerRef
+import qualified Parun.Types.PlayerSlot as PlayerSlot
 import qualified Parun.Types.Quantity as Quantity
 import qualified Parun.Types.SlotName as SlotName
 import qualified Parun.Types.SubtypeFamily as SubtypeFamily
@@ -78,6 +79,17 @@ data Hand = MkHand
   }
   deriving (Eq, Ord, Show)
 
+-- | Whether the slot of an X the sentence does not define holds a number (CR
+-- 107.3).
+data Known
+  = -- | Nothing told of one.
+    Unknown
+  | -- | The one paid as the ability resolves, after its targets were chosen.
+    Paid
+  | -- | The one announced, for the source or the ability (CR 601.2b, CR 107.3m).
+    Announced
+  deriving (Bounded, Enum, Eq, Ord, Show)
+
 -- | What chance decided last, each in the slot holding what came of it.
 data Chance
   = -- | A clash, won or not (CR 701.30d).
@@ -113,6 +125,8 @@ data Scope = MkScope
     departed :: Maybe SlotName.SlotName,
     -- | Whether an X was announced (CR 601.2b), so that no one chooses it later.
     announced :: Bool,
+    -- | Whether an X that nothing defines has a number by now.
+    known :: Known,
     -- | What "that" may call the antecedent besides a creature, by how it was
     -- described: "that Hero".
     called :: [Text.Text],
@@ -219,6 +233,15 @@ data Scope = MkScope
     -- | In a quoted ability, the object granting it, which it calls by name (CR
     -- 201.5a). None in one a token is created with.
     granter :: Maybe SlotName.SlotName,
+    -- | In a target slot's description, what an X in it is, which the slot holds
+    -- (CR 601.2c), if it holds anything. None outside one.
+    limit :: Maybe (Maybe Quantity.Quantity),
+    -- | The players a target slot is announced once for each of (CR 601.2c): "for
+    -- each opponent".
+    apiece :: Maybe PlayerSlot.PlayerSlot,
+    -- | The target card put onto the battlefield last, which "that card" and "its"
+    -- still name and "it" does not (CR 400.7).
+    risen :: Maybe SlotName.SlotName,
     -- | What was exiled last, in the slot holding it since, and whether it is
     -- several: "that card", where "it" is what it was before.
     exiled :: Maybe (SlotName.SlotName, Bool),
@@ -244,7 +267,7 @@ data Scope = MkScope
 
 -- | The scope of a source nothing is known of, before it says anything.
 empty :: Scope
-empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing}
+empty = MkScope {lax = False, slots = Map.empty, supply = fmap (SlotName.MkSlotName . Text.pack . ("target" <>)) ("" : fmap show [2 :: Integer .. 9]), antecedent = [], befallen = [], departed = Nothing, announced = False, called = [], titles = Map.empty, kindred = [], gathered = Nothing, plural = False, person = Nothing, whom = Nothing, defending = Nothing, joint = [], targeted = [], defined = Nothing, spent = False, trailing = False, spoken = False, modes = False, picked = Nothing, offered = [], permanent = False, host = [], kinds = Set.empty, cited = [], above = Set.empty, offers = Set.empty, extra = Nothing, victim = [], choices = Set.empty, settled = Set.empty, hand = Nothing, demanded = Nothing, exposed = Nothing, chance = Nothing, much = Nothing, pile = Nothing, hidden = Nothing, ballot = [], shown = Nothing, bearer = Set.empty, granter = Nothing, title = Text.empty, struck = Nothing, quoted = False, exiled = Nothing, arrived = Nothing, filled = Set.empty, unread = Set.empty, variable = Nothing, lent = False, wanted = Nothing, known = Unknown, limit = Nothing, apiece = Nothing, risen = Nothing}
 
 -- | A grammar read, and written only of a text wanted: for words another says
 -- better. It stands last in a 'Grammar.choice'.

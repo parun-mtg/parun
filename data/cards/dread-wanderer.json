@@ -50,7 +50,7 @@
               "value": {
                 "type": "Compares",
                 "value": {
-                  "comparison": "AtLeast",
+                  "comparison": "AtMost",
                   "measured": {
                     "type": "Count",
                     "value": {
@@ -58,23 +58,17 @@
                         "type": "Members"
                       },
                       "filter": {
-                        "type": "Not",
-                        "value": {
-                          "type": "CardsInZone",
-                          "value": {
-                            "margin": {
-                              "type": "AtLeast",
-                              "value": 2
-                            },
-                            "zone": "Hand"
-                          }
-                        }
+                        "type": "And",
+                        "value": []
                       },
                       "scope": {
-                        "type": "OverPlayers",
+                        "type": "InZone",
                         "value": {
-                          "type": "Relative",
-                          "value": "You"
+                          "player": {
+                            "type": "Relative",
+                            "value": "You"
+                          },
+                          "zone": "Hand"
                         }
                       }
                     }

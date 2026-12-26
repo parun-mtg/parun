@@ -70,7 +70,11 @@
                             "value": 5
                           }
                         }
-                      },
+                      }
+                    ]
+                  },
+                  {
+                    "effects": [
                       {
                         "type": "MoveToZone",
                         "value": {
@@ -83,13 +87,6 @@
                             "value": {
                               "chooser": {
                                 "type": "TheController"
-                              },
-                              "count": {
-                                "type": "UpTo",
-                                "value": {
-                                  "type": "Literal",
-                                  "value": 1
-                                }
                               },
                               "filter": {
                                 "type": "HasCardType",
@@ -106,7 +103,10 @@
                           "zone": "Library"
                         }
                       }
-                    ]
+                    ],
+                    "optionality": {
+                      "type": "Optional"
+                    }
                   }
                 ]
               }

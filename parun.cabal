@@ -2878,6 +2878,7 @@ library
     Parun.Oracle.Syntax.Quotation
     Parun.Oracle.Syntax.Reference
     Parun.Oracle.Syntax.Replacement
+    Parun.Oracle.Syntax.Return
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Section
     Parun.Oracle.Syntax.Spending
