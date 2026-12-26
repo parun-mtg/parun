@@ -14,20 +14,8 @@
                     "value": "X"
                   },
                   "whichPermanents": {
-                    "type": "And",
-                    "value": [
-                      {
-                        "type": "HasSubtype",
-                        "value": "Mountain"
-                      },
-                      {
-                        "type": "HeldBy",
-                        "value": {
-                          "holder": "Controller",
-                          "relation": "You"
-                        }
-                      }
-                    ]
+                    "type": "HasSubtype",
+                    "value": "Mountain"
                   }
                 }
               }

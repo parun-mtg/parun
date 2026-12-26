@@ -160,11 +160,6 @@ conditionOver ofSource sourceStatus =
       itself literal = Grammar.partial (\slot -> Monad.guard (slot == Target.selfSlot) *> Just ()) (const (Just Target.selfSlot)) (Reference.pronoun literal)
       about subject = Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both subject status)
       named = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) (Grammar.after Reference.source " is ")
-      named_ = Grammar.partial (const (Just ())) (const (Just Target.selfSlot)) Reference.source
-      -- CR 508.1, CR 509.1: declared so, whatever became of it since.
-      fought subject =
-        let declared = compares (Quantity.Count (ofSource (Filter.Or [Filter.DeclaredAttackerThisCombat, Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Blocked Nothing)]))) Comparison.AtLeast 1
-         in Grammar.partial (const (Just declared)) (\c -> Monad.guard (c == declared) *> Just ()) (Grammar.after subject " attacked or blocked this combat")
       cardsInHand :: Grammar (Comparison.Comparison, Integer) -> Grammar ((Comparison.Comparison, Integer), Noun.Conjunct)
       cardsInHand = Grammar.partial (\n -> Just (n, Filter.And [])) (\(n, f) -> Monad.guard (f == Filter.And []) *> Just n)
       -- CR 601.2h: the mana that paid for the spell the event cast.
@@ -183,6 +178,7 @@ conditionOver ofSource sourceStatus =
       -- CR 601.2a: from where, or from anywhere.
       castFrom from = compares (Quantity.WasCastFrom CastFrom.MkCastFrom {CastFrom.caster = Reference.you, CastFrom.from = fmap (\zone -> InZone.MkInZone zone Reference.you) from, CastFrom.ordinal = Nothing}) Comparison.AtLeast 1
       wasCast literal from = Grammar.partial (const (Just (castFrom from))) (\c -> Monad.guard (c == castFrom from) *> Just ()) (Grammar.before "you cast " (Grammar.after (itself "it") literal))
+      fought = compares (Quantity.Count (ofSource (Filter.Or [Filter.DeclaredAttackerThisCombat, Filter.DeclaredThisTurn AttackWindow.ThisCombat (DeclaredRole.Blocked Nothing)]))) Comparison.AtLeast 1
       monstrous = compares (Quantity.HasDesignation Designation.Monstrous) Comparison.AtLeast 1
       powers = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Distinct DistinctOf.Powers})
       total = Quantity.Count ((permanents (Filter.And [Filter.HasCardType CardType.Creature, held PlayerRelation.You])) {Count.Type.aggregation = Aggregation.Total (Quantity.Measure Measure.Power)})
@@ -232,10 +228,9 @@ conditionOver ofSource sourceStatus =
           life (Grammar.before "you have " (Grammar.after Grammar.digits " or less life")),
           holding permanents (besides (Filter.IsAttackingPlayer (ControllerRelation.Related PlayerRelation.You)) (Grammar.after (one Noun.Permanent) " is attacking you")),
           Grammar.before "at least " castFor,
+          Grammar.partial (const (Just fought)) (\c -> Monad.guard (c == fought) *> Just Target.selfSlot) (Grammar.after Reference.source " attacked or blocked this combat"),
           Grammar.partial (Just . snd) (\c -> Just (Target.selfSlot, c)) (Grammar.both (Grammar.after (Reference.possessed Reference.source) " ") statistic),
           Grammar.partial (Just . snd) (\c -> Just ((), c)) (Grammar.both (itself "its ") statistic),
-          fought (itself "it"),
-          fought named_,
           about (itself "it's "),
           about (itself "it is "),
           about named

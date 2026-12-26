@@ -23,6 +23,7 @@ import qualified Parun.Oracle.Syntax.Noun as Noun
 import qualified Parun.Oracle.Syntax.Number as Number
 import qualified Parun.Oracle.Syntax.Reference as Reference
 import qualified Parun.Oracle.Syntax.Scope as Scope
+import qualified Parun.Oracle.Syntax.Time as Time
 import qualified Parun.Oracle.Syntax.Verb as Verb
 import qualified Parun.Oracle.Target as Target
 import qualified Parun.Oracle.Trigger as Trigger
@@ -164,7 +165,7 @@ condition =
       opening "Whenever " "When " recurring,
       Grammar.before "At the beginning of " step,
       Grammar.exactly "At the beginning of the game" TriggerCondition.GameBegins,
-      Grammar.exactly "At end of combat" (stepAt (Phase.Combat CombatStep.EndOfCombat) PlayerRelation.AnyPlayer),
+      Grammar.exactly "At end of combat" Time.endOfCombat,
       Grammar.exactly "At end of combat on your turn" (stepAt (Phase.Combat CombatStep.EndOfCombat) PlayerRelation.You),
       Grammar.before "When " lacking,
       exerting,
@@ -1047,11 +1048,13 @@ acting =
         _ -> p
       to zone relation = OwnedZone.MkOwnedZone {OwnedZone.zone = zone, OwnedZone.owner = relation}
       graveyard = to Zone.Graveyard
+      -- The source is attached to nothing now.
+      loosed v = v {Verb.noted = \s -> (Verb.noted v s) {Scope.host = []}}
       -- What the source is attached to, whose card is in a slot of its own, or in
       -- the event's where card data describes the host as any permanent.
-      bereft words_ destinations = (left words_ [Verb.Attached] destinations) {Verb.slots = [Trigger.departedCard]}
+      bereft words_ destinations = (loosed (left words_ [Verb.Attached] destinations)) {Verb.slots = [Trigger.departedCard]}
       bereftly words_ destinations =
-        (left words_ [Verb.Attached] destinations)
+        (loosed (left words_ [Verb.Attached] destinations))
           { Verb.make = \a -> TriggerCondition.Leaves LeavesTrigger.defaultValue {LeavesTrigger.permanent = case a of ActingPermanent.Self -> LeavingPermanent.Self; ActingPermanent.Matching f -> LeavingPermanent.Matching f, LeavesTrigger.destinations = Set.fromList destinations},
             Verb.match = \c -> case c of
               TriggerCondition.Leaves t | LeavingPermanent.Matching f <- LeavesTrigger.permanent t -> Just (ActingPermanent.Matching f)

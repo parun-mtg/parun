@@ -2872,6 +2872,7 @@ library
     Parun.Oracle.Syntax.Scope
     Parun.Oracle.Syntax.Section
     Parun.Oracle.Syntax.Static
+    Parun.Oracle.Syntax.Time
     Parun.Oracle.Syntax.Token
     Parun.Oracle.Syntax.Trigger
     Parun.Oracle.Syntax.Verb
