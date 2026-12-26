@@ -2,14 +2,19 @@
 # printing of a pool card, by set code and collector number, with its card's
 # faces' names joined with " // " (Parun.Ingest.cardKey's key) and the numbers
 # CR 718.1 says it lights, a meld card by its own face (cardKey). $pool is
-# those keys, one per pool card file. Run as
+# those keys, one per pool card file. A funny card that shares a real
+# card's name (Red Herring) is left out, by its Oracle id: an un-set's basic
+# land is the real card. Run as
 #   jq -r --slurpfile pool <(jq '[.faces[].name] | join(" // ")' data/cards/*.json) \
 #     -f script/ingest/printings.jq _scratch/AllPrintings.json > data/printings.json
 # One printing a line, so a new set's diff names its printings.
 def entry: {card} + (if (.lights | length) > 0 then {lights: (.lights | sort)} else {} end);
 .meta.date as $date
 | ($pool | map({(.): true}) | add) as $known
-| [.data[] | .code as $set | .cards[] | (if .layout == "meld" then .faceName else .name end) as $name | select($known[$name]) | {set: $set, number, card: $name, lights: (.attractionLights // [])}]
+| [.data[] | .code as $set | .cards[] | (if .layout == "meld" then .faceName else .name end) as $name | select($known[$name])
+    | {set: $set, name: $name, funny: (.isFunny // false), oracle: .identifiers.scryfallOracleId, number, lights: (.attractionLights // [])}]
+| (reduce (.[] | select(.funny | not)) as $printing ({}; .[$printing.name][$printing.oracle] = true)) as $real
+| map(select($real[.name] == null or $real[.name][.oracle]) | {set, number, card: .name, lights})
 | unique
 | group_by(.set)
 | map("    \(.[0].set | tojson): {\n" + (map("      \(.number | tojson): \(entry | tojson)") | join(",\n")) + "\n    }")
