@@ -136,7 +136,10 @@ printed self keyword = case keyword of
           before <- Cost.cost self (keywordWord self) (Equip.cost e)
           choices <- traverse (fmap fst . Cost.paymentChoice self (keywordWord self)) options
           let shared = Monad.guard (not (Foldable.null (Cost.Type.components (Equip.cost e))) || maybe False (not . Foldable.null . ManaCost.unwrap) (Cost.Type.mana (Equip.cost e))) *> [before]
-          [Text.pack "Equip\8212" <> Prose.sentence (Text.intercalate (Text.pack ", ") (shared <> choices))]
+          let mana = Foldable.all (Foldable.all (Foldable.null . Cost.Type.components)) options
+          -- Mana alone has no dash: "Equip {2} or {B}".
+          (Text.pack "Equip\8212" <> Prose.sentence (Text.intercalate (Text.pack ", ") (shared <> choices)))
+            : (Monad.guard (mana && Foldable.null shared) *> fmap (\text -> Text.pack "Equip " <> Text.replace (Text.pack "pay ") Text.empty text) choices)
       -- CR 602.5b: its own sentence, after "Equip {0}" (Leather Armor) or the
       -- cost's (Shredder's Armor).
       rider <- case Equip.timesEachTurn e of

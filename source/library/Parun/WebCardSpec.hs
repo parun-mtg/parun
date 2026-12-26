@@ -97,18 +97,18 @@ spec s registry = Spec.describe s "WebCard" $ do
     Spec.assertBool s (not (has "aria-pressed" stripped) && has "It has no abilities." stripped) "Rendered"
 
   Spec.it s "an ability the renderer can't word is a note in the rendered view, and the Oracle text once changed has its own" $ do
-    ghoul <- printedOf "Abattoir Ghoul"
+    glissa <- printedOf "Glissa Sunseeker"
     let unworded = Text.pack "It has abilities this can't word yet."
-    (unchanged, plain) <- sheetOf "Abattoir Ghoul" [] still True Nothing
+    (unchanged, plain) <- sheetOf "Glissa Sunseeker" [] still True Nothing
     Spec.assertEqWith s "unchanged" (textsIn Side.MkRendered unchanged) [[Text.pack "First strike", unworded]]
     Spec.assertBool s (pressed "Oracle" plain && not (has note plain)) "unchanged, opens on Oracle"
-    (flying, html) <- sheetOf "Abattoir Ghoul" ["Levitation"] still True Nothing
+    (flying, html) <- sheetOf "Glissa Sunseeker" ["Levitation"] still True Nothing
     Spec.assertEqWith s "Rendered" (textsIn Side.MkRendered flying) [[Text.pack "First strike", Text.pack "Flying", unworded]]
-    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle flying) ghoul
+    Spec.assertEqWith s "Oracle" (textsIn Side.MkOracle flying) glissa
     Spec.assertBool s (pressed "Oracle" html && has note html) "opens on Oracle under the note"
-    (_, preview) <- sheetOf "Abattoir Ghoul" ["Levitation"] still False Nothing
+    (_, preview) <- sheetOf "Glissa Sunseeker" ["Levitation"] still False Nothing
     Spec.assertBool s (has note preview) "the preview has the note"
-    (_, picked) <- sheetOf "Abattoir Ghoul" ["Levitation"] still True (Just Side.MkRendered)
+    (_, picked) <- sheetOf "Glissa Sunseeker" ["Levitation"] still True (Just Side.MkRendered)
     Spec.assertBool s (pressed "Rendered" picked && not (has note picked)) "rendered, no such note"
 
   Spec.it s "the choice covers both faces of a double-faced card, the other rendered from its card data" $ do

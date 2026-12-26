@@ -49,85 +49,63 @@
       "triggeredAbilities": [
         {
           "condition": {
-            "type": "Enters",
-            "value": {
-              "permanent": {
-                "type": "Matching",
-                "value": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
-                      "type": "HasChosenSubtype"
-                    }
-                  ]
-                }
-              }
-            }
-          },
-          "modal": {
-            "modes": [
+            "type": "AnyOf",
+            "value": [
               {
-                "clauses": [
-                  {
-                    "effects": [
-                      {
-                        "type": "Draw",
-                        "value": {
-                          "player": {
-                            "type": "Relative",
-                            "value": "You"
-                          },
-                          "quantity": {
-                            "type": "Literal",
-                            "value": 1
+                "type": "Enters",
+                "value": {
+                  "permanent": {
+                    "type": "Matching",
+                    "value": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
                           }
+                        },
+                        {
+                          "type": "HasChosenSubtype"
                         }
-                      }
-                    ]
+                      ]
+                    }
                   }
-                ]
+                }
+              },
+              {
+                "type": "Attacks",
+                "value": {
+                  "type": "Attacker",
+                  "value": {
+                    "creature": {
+                      "type": "And",
+                      "value": [
+                        {
+                          "type": "HasCardType",
+                          "value": "Creature"
+                        },
+                        {
+                          "type": "HeldBy",
+                          "value": {
+                            "holder": "Controller",
+                            "relation": "You"
+                          }
+                        },
+                        {
+                          "type": "HasChosenSubtype"
+                        }
+                      ]
+                    }
+                  }
+                }
               }
             ]
-          }
-        },
-        {
-          "condition": {
-            "type": "Attacks",
-            "value": {
-              "type": "Attacker",
-              "value": {
-                "creature": {
-                  "type": "And",
-                  "value": [
-                    {
-                      "type": "HasCardType",
-                      "value": "Creature"
-                    },
-                    {
-                      "type": "HeldBy",
-                      "value": {
-                        "holder": "Controller",
-                        "relation": "You"
-                      }
-                    },
-                    {
-                      "type": "HasChosenSubtype"
-                    }
-                  ]
-                }
-              }
-            }
           },
           "modal": {
             "modes": [
